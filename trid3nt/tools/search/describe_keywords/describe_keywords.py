@@ -17,6 +17,8 @@ from trid3nt.inputs.user_input import nearest
 from trid3nt.tools import register_tool
 from trid3nt.settings import dictionary as settings_dictionary
 from trid3nt.settings import input_dir as settings_input_dir
+from trid3nt.workflows.epanet.modules.module import (
+    module_input_dir as epanet_input_dir)
 from trid3nt.workflows.geoclaw.modules.module import (
     module_input_dir as geoclaw_input_dir)
 from trid3nt.workflows.modflow.modules.module import (
@@ -58,7 +60,8 @@ def _carried() -> dict[str, Path]:
     """Every dictionary the system carries, by module name: wherever its wrapper loads its slots from."""
     return {path.stem: directory
             for directory in (module_input_dir(), modflow_input_dir(),
-                              geoclaw_input_dir(), pestpp_input_dir(), settings_input_dir())
+                              geoclaw_input_dir(), pestpp_input_dir(), epanet_input_dir(),
+                              settings_input_dir())
             for path in directory.glob("*.json")}
 
 

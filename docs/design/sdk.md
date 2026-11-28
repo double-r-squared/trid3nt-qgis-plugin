@@ -15,7 +15,7 @@ runtime's own (`docs/design/workflows.md`).
 
 - `case.<template>(**values)` makes a Model over any registered template; each value is set as an attribute is.
 - `c.model("telemac2d", **values)` opens a bare TELEMAC model. The same form works for `telemac3d`,
-  `artemis`, `tomawac`, `mf6_gwf`, `geoclaw`, and `pestpp`. The case-owned Python declaration form
+  `artemis`, `tomawac`, `mf6_gwf`, `epanet`, `geoclaw`, and `pestpp`. The case-owned Python declaration form
   takes a path under `templates/`.
 - An attribute is a name through the workflow's ONE lookup (`Workflow.input`): a template input by its own
   name, an engine keyword by its identifier or its lowercase alias (`m.friction_coefficient`), the dictionary's
@@ -36,7 +36,8 @@ For a bare model, state the native keywords and use `files={deck_name: source}` 
 its local input files into the case. `c.model("mf6_gwf", simulation="mfsim.nam")` loads the native
 package graph through FloPy, retaining its grid and external files. The fill labels imported values
 with origin `file`. In chat the same entries take staged object URIs. MODFLOW takes a ZIP with
-`mfsim.nam` at its root, so package paths resolve together.
+`mfsim.nam` at its root, so package paths resolve together. `c.model("epanet", inp="net.inp", DURATION="48:00")`
+solves a supplied EPANET network, its stated keywords overriding the file's keyword sections (`docs/design/epanet.md`).
 
 To attach a TELEMAC body, supply `coupling=[{"module": "waqtel", "process": process}]` and state its
 keywords on `m.waqtel`. Use `steering` on the body declaration to change its generated steering name,

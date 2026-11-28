@@ -28,6 +28,7 @@ def test_bare_telemac_exposes_the_selected_body(tmp_path):
     ("artemis", ("GEOMETRY FILE", "BOUNDARY CONDITIONS FILE", "RESULTS FILE")),
     ("tomawac", ("PERIOD FOR GRAPHIC PRINTOUTS", "2D RESULTS FILE")),
     ("mf6_gwf", ("DIS, DISV or DISU", "IC_STRT", "NPF_K", "TDIS_PERIODDATA", "IMS_OUTER_MAXIMUM")),
+    ("epanet", ("inp",)),
     ("geoclaw", ("CLAW_LOWER", "CLAW_UPPER", "CLAW_TFINAL", "TOPO_TOPOFILES")),
     ("pestpp", ("tool", "trial", "files", "parameters", "observations", "templates", "instructions")),
 ])

@@ -2,7 +2,7 @@
 
 # Templates
 
-30 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
+31 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
 
 ## [`artemis`](artemis.md)
 
@@ -21,6 +21,12 @@ Module `artemis`.
 Assimilate timed MODFLOW 6 observations across ordered cycle windows with PESTPP-DA.
 
 Module `pestpp`.
+
+## [`epanet`](epanet.md)
+
+Solve an EPANET 2.2 water distribution network from its .inp file.
+
+Module `epanet`.
 
 ## [`geoclaw`](geoclaw.md)
 

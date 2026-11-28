@@ -451,6 +451,16 @@ package SteeringSurface {
         port stageOut : StageOut;
     }
 
+    part nativeEpanetStage : Sheet {
+        doc /*
+        The supplied EPANET network is the model: the stager pins the .inp the engine
+        checks and solves, with the stated keywords written over only the keyword sections.
+
+        code: trid3nt/workflows/epanet/bare.py
+        */
+        port stageOut : StageOut;
+    }
+
     part geoclawStage : Sheet {
         doc /*
         GeoClaw's half of the filled sheet: the .data set written by Clawpack,
@@ -627,6 +637,9 @@ package SteeringSurface {
 
     interface nativeModflowStaged : StageRequest
         connect nativeModflowStage.stageOut to stager.stageIn;
+
+    interface nativeEpanetStaged : StageRequest
+        connect nativeEpanetStage.stageOut to stager.stageIn;
 
     interface geoclawStaged : StageRequest
         connect geoclawStage.stageOut to stager.stageIn;

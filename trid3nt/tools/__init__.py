@@ -208,5 +208,6 @@ from trid3nt.workflows.telemac.templates.tomawac.tomawac import tomawac as _toma
 from trid3nt.workflows.modflow.templates.mf6_gwf.mf6_gwf import mf6_gwf as _mf6_gwf  # noqa: E402,F401
 from trid3nt.workflows.geoclaw.templates.geoclaw.geoclaw import geoclaw as _geoclaw  # noqa: E402,F401
 from trid3nt.workflows.pestpp.templates.pestpp.pestpp import pestpp as _pestpp  # noqa: E402,F401
+from trid3nt.workflows.epanet.templates.epanet.epanet import epanet as _epanet  # noqa: E402,F401
 from trid3nt.tools.mesh.tool import build_mesh as _build_mesh  # noqa: E402,F401
 from trid3nt.tools.mesh.op_tool import mesh_op as _mesh_op  # noqa: E402,F401

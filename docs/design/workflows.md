@@ -9,7 +9,7 @@ fill, mesh, settle, one review, solve. The launch is split at its deck: the engi
 including the written, checked deck and its review card and returns a `Deck` (the fill, the run's tag, the staged
 run, what the run said on the way); its `solve` hands that deck to the box and publishes. The daemon calls both in
 order in one task (`Workflow._launched`); the SDK's fill ends at `prepare` and its run solves the deck it holds. The skeleton is `workflows/runtime/workflow.py`; the TELEMAC
-facade is `workflows/telemac/workflow.py`, the MODFLOW one `workflows/modflow/workflow.py` and the GeoClaw one `workflows/geoclaw/workflow.py`. The
+facade is `workflows/telemac/workflow.py`, the MODFLOW one `workflows/modflow/workflow.py`, the GeoClaw one `workflows/geoclaw/workflow.py` and the EPANET one `workflows/epanet/bare.py`. The
 publish is the runtime's (`publish_reads`, `workflows/runtime/primitives.py`): each engine hands it
 how a solved module is opened, its module table of what the run wrote, and the run's record.
 

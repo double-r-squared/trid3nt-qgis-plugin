@@ -51,6 +51,7 @@ EXPECTED_TEMPLATES = {
     "mf6_gwf",
     "geoclaw",
     "pestpp",
+    "epanet",
 }
 
 # The 10 deleted engine-door concierge tools.

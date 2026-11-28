@@ -1,0 +1,1085 @@
+{
+  "module": "epanet",
+  "engine": {
+    "name": "EPANET",
+    "version": "2.2.0",
+    "source": "https://raw.githubusercontent.com/USEPA/EPANET2.2/2.2.0/User_Manual/docs/input_keywords.rst",
+    "source_sha256": "673933b8a2af0e87122bf9fdd9c7d8fc3f59c356db23689556c9bc627ac9724d"
+  },
+  "keywords": [
+    {
+      "keyword": "UNITS",
+      "identifier": "OPTIONS_UNITS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "UNITS sets the units in which flow rates are expressed where: CFS = cubic feet per second GPM = gallons per minute MGD = million gallons per day IMGD = Imperial MGD AFD = acre-feet per day LPS = liters per second LPM = liters per minute MLD = million liters per day CMH = cubic meters per hour CMD = cubic meters per day For CFS, GPM, MGD, IMGD, and AFD other input quantities are expressed in US Customary Units. If flow units are in liters or cubic meters then Metric Units must be used for all other input quantities as well. (See Appendix A. Units of Measurement). The default flow units are GPM.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "GPM",
+      "choices": [
+        "CFS",
+        "GPM",
+        "MGD",
+        "IMGD",
+        "AFD",
+        "LPS",
+        "LPM",
+        "MLD",
+        "CMH",
+        "CMD"
+      ]
+    },
+    {
+      "keyword": "HEADLOSS",
+      "identifier": "OPTIONS_HEADLOSS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "HEADLOSS selects a formula to use for computing head loss for flow through a pipe. The choices are the Hazen-Williams (H-W), Darcy-Weisbach (D-W), or Chezy-Manning (C-M) formulas. The default is H-W.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "H-W",
+      "choices": [
+        "H-W",
+        "D-W",
+        "C-M"
+      ]
+    },
+    {
+      "keyword": "HYDRAULICS",
+      "identifier": "OPTIONS_HYDRAULICS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "HYDRAULICS option allows you to either SAVE the current hydraulics solution to a file or USE a previously saved hydraulics solution. This is useful when studying factors that only affect water quality behavior. Takes USE, SAVE filename.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "QUALITY",
+      "identifier": "OPTIONS_QUALITY",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "QUALITY selects the type of water quality analysis to perform. The choices are NONE, CHEMICAL, AGE, and TRACE. In place of CHEMICAL the actual name of the chemical can be used followed by its concentration units (e.g., CHLORINE mg/L). If TRACE is selected it must be followed by the ID label of the node being traced. The default selection is NONE (no water quality analysis). Takes NONE, CHEMICAL, AGE, TRACE id.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "VISCOSITY",
+      "identifier": "OPTIONS_VISCOSITY",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "VISCOSITY is the kinematic viscosity of the fluid being modeled relative to that of water at 20 deg. C (1.0 centistoke). The default value is 1.0.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1.0
+    },
+    {
+      "keyword": "DIFFUSIVITY",
+      "identifier": "OPTIONS_DIFFUSIVITY",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "DIFFUSIVITY is the molecular diffusivity of the chemical being analyzed relative to that of chlorine in water. The default value is 1.0. Diffusivity is only used when mass transfer limitations are considered in pipe wall reactions. A value of 0 will cause EPANET to ignore mass transfer limitations.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1.0
+    },
+    {
+      "keyword": "SPECIFIC GRAVITY",
+      "identifier": "OPTIONS_SPECIFIC_GRAVITY",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "SPECIFIC GRAVITY is the ratio of the density of the fluid being modeled to that of water at 4 deg. C (unitless).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "TRIALS",
+      "identifier": "OPTIONS_TRIALS",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "TRIALS are the maximum number of trials used to solve network hydraulics at each hydraulic time step of a simulation. The default is 200.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 200.0
+    },
+    {
+      "keyword": "ACCURACY",
+      "identifier": "OPTIONS_ACCURACY",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "ACCURACY prescribes the convergence criterion that determines when a hydraulic solution has been reached. The trials end when the sum of all flow changes from the previous solution divided by the total flow in all links is less than this number. The default is 0.001.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.001
+    },
+    {
+      "keyword": "HEADERROR",
+      "identifier": "OPTIONS_HEADERROR",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "HEADERROR augments ACCURACY option. Sets the maximum head loss error that any network link can have for hydraulic convergence to occur. A link's head loss error is the difference between the head loss found as a function of computed flow in the link (such as by the Hazen-Williams equation for a pipe) and the difference in computed heads for the link's end nodes. The units of this parameter are feet (US) or meters (SI). The default value of 0 indicates that no head error limit applies.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "FLOWCHANGE",
+      "identifier": "OPTIONS_FLOWCHANGE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "FLOWCHANGE augments the ACCURACY option. Sets the largest change in flow that any network element (link, emitter, or pressure driven demand) can have for hydraulic convergence to occur. It is specified in whatever flow units the project is using. The default value of 0 indicates that no flow change limit applies.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "UNBALANCED",
+      "identifier": "OPTIONS_UNBALANCED",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "UNBALANCED determines what happens if a hydraulic solution cannot be reached within the prescribed number of TRIALS at some hydraulic time step into the simulation. \"STOP\" will halt the entire analysis at that point. \"CONTINUE\" will continue the analysis with a warning message issued. \"CONTINUE n\" will continue the search for a solution for another \"n\" trials with the status of all links held fixed at their current settings. The simulation will be continued at this point with a message issued about whether convergence was achieved or not. The default choice is \"STOP\". Takes STOP, CONTINUE, CONTINUE n.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "STOP"
+    },
+    {
+      "keyword": "PATTERN",
+      "identifier": "OPTIONS_PATTERN",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "PATTERN provides the ID label of a default demand pattern to be applied to all junctions where no demand pattern was specified. If no such pattern exists in the [PATTERNS] section then by default the pattern consists of a single multiplier equal to 1.0. If this option is not used, then the global default demand pattern has a label of \"1\".",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "DEMAND MODEL",
+      "identifier": "OPTIONS_DEMAND_MODEL",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "DEMAND MODEL determines nodal demand model -- Demand Driven Analysis (DDA) or Pressure Driven Analysis (PDA). DDA assumes a nodal demand at a given point in time is a fixed value D. This sometimes results in hydraulic solutions with negative pressures (a physical impossibility). PDA assumes the demand delivered, d, is a function of nodal pressure, p, as follows: .. math:: d = D \\left[ \\frac{p - P_{min}}{P_{req} - P_{min}} \\right]^{Pexp} where D is the full demand required, Pmin is the pressure below which demand is zero, Preq is the pressure required to deliver the full required demand and Pexp is an exponent. The units of the pressures are psi (US) or meters (SI). When p < Pmin demand is 0 and when p > Preq demand equals D. The default value is DDA.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "DDA",
+      "choices": [
+        "DDA",
+        "PDA"
+      ]
+    },
+    {
+      "keyword": "MINIMUM PRESSURE",
+      "identifier": "OPTIONS_MINIMUM_PRESSURE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "MINIMUM PRESSURE specifies the value for Pmin. Default value is 0.0.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.0
+    },
+    {
+      "keyword": "REQUIRED PRESSURE",
+      "identifier": "OPTIONS_REQUIRED_PRESSURE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "REQUIRED PRESSURE specifies the value for Preq. Default value is 0.1.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.1
+    },
+    {
+      "keyword": "PRESSURE EXPONENT",
+      "identifier": "OPTIONS_PRESSURE_EXPONENT",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "PRESSURE EXPONENT specifies the value for Pexp. Default value is 0.5.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.5
+    },
+    {
+      "keyword": "DEMAND MULTIPLIER",
+      "identifier": "OPTIONS_DEMAND_MULTIPLIER",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "DEMAND MULTIPLIER is used to adjust the values of baseline demands for all junctions and all demand categories. For example, a value of 2 doubles all baseline demands, while a value of 0.5 would halve them. The default value is 1.0.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1.0
+    },
+    {
+      "keyword": "EMITTER EXPONENT",
+      "identifier": "OPTIONS_EMITTER_EXPONENT",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "EMITTER EXPONENT specifies the power to which the pressure at a junction is raised when computing the flow issuing from an emitter. The default is 0.5.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.5
+    },
+    {
+      "keyword": "TOLERANCE",
+      "identifier": "OPTIONS_TOLERANCE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "TOLERANCE is the difference in water quality level below which one can say that one parcel of water is essentially the same as another. The default is 0.01 for all types of quality analyses (chemical, age (measured in hours), or source tracing (measured in percent)).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "MAP",
+      "identifier": "OPTIONS_MAP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "MAP is used to supply the name of a file containing coordinates of the network's nodes so that a map of the network can be drawn. It is not used for any hydraulic or water quality computations.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "DURATION",
+      "identifier": "TIMES_DURATION",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "DURATION is the duration of the simulation. Use 0 to run a single period snapshot analysis. The default is 0.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "0"
+    },
+    {
+      "keyword": "HYDRAULIC TIMESTEP",
+      "identifier": "TIMES_HYDRAULIC_TIMESTEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "HYDRAULIC TIMESTEP determines how often a new hydraulic state of the network is computed. If greater than either the PATTERN or REPORT time step it will be automatically reduced. The default is 1 hour.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "QUALITY TIMESTEP",
+      "identifier": "TIMES_QUALITY_TIMESTEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "QUALITY TIMESTEP is the time step used to track changes in water quality throughout the network. The default is 1/10 of the hydraulic time step.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "RULE TIMESTEP",
+      "identifier": "TIMES_RULE_TIMESTEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "RULE TIMESTEP is the time step used to check for changes in system status due to activation of rule-based controls between hydraulic time steps. The default is 1/10 of the hydraulic time step.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "PATTERN TIMESTEP",
+      "identifier": "TIMES_PATTERN_TIMESTEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "PATTERN TIMESTEP is the interval between time periods in all time patterns. The default is 1 hour.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "PATTERN START",
+      "identifier": "TIMES_PATTERN_START",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "PATTERN START is the time offset at which all patterns will start. For example, a value of 6 hours would start the simulation with each pattern in the time period that corresponds to hour 6. The default is 0.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "0"
+    },
+    {
+      "keyword": "REPORT TIMESTEP",
+      "identifier": "TIMES_REPORT_TIMESTEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "REPORT TIMESTEP sets the time interval between which output results are reported. The default is 1 hour.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "REPORT START",
+      "identifier": "TIMES_REPORT_START",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "REPORT START is the length of time into the simulation at which output results begin to be reported. The default is 0.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "0"
+    },
+    {
+      "keyword": "START CLOCKTIME",
+      "identifier": "TIMES_START_CLOCKTIME",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "START CLOCKTIME is the time of day (e.g., 3:00 PM) at which the simulation begins. The default is 12:00 AM midnight.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "STATISTIC",
+      "identifier": "TIMES_STATISTIC",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "STATISTIC determines what kind of statistical post-processing should be done on the time series of simulation results generated. AVERAGED reports a set of time-averaged results, MINIMUM reports only the minimum values, MAXIMUM the maximum values, and RANGE reports the difference between the minimum and maximum values. NONE reports the full time series for all quantities for all nodes and links and is the default.",
+      "rubrique": [
+        "TIMES"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "choices": [
+        "NONE",
+        "AVERAGED",
+        "MINIMUM",
+        "MAXIMUM",
+        "RANGE"
+      ]
+    },
+    {
+      "keyword": "PAGESIZE",
+      "identifier": "REPORT_PAGESIZE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "PAGESIZE sets the number of lines written per page of the output report. The default is 0, meaning that no line limit per page is in effect.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "FILE",
+      "identifier": "REPORT_FILE",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "FILE supplies the name of a file to which the output report will be written (ignored by the Windows version of EPANET).",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "STATUS",
+      "identifier": "REPORT_STATUS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "STATUS determines whether a hydraulic status report should be generated. If YES is selected the report will identify all network components that change status during each time step of the simulation. If FULL is selected, then the status report will also include information from each trial of each hydraulic analysis. This level of detail is only useful for de-bugging networks that become hydraulically unbalanced. The default is NO.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "YES",
+        "NO",
+        "FULL"
+      ]
+    },
+    {
+      "keyword": "SUMMARY",
+      "identifier": "REPORT_SUMMARY",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "SUMMARY determines whether a summary table of number of network components and key analysis options is generated. The default is YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "YES",
+      "choices": [
+        "YES",
+        "NO"
+      ]
+    },
+    {
+      "keyword": "ENERGY",
+      "identifier": "REPORT_ENERGY",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "ENERGY determines if a table reporting average energy usage and cost for each pump is provided. The default is NO.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "YES",
+        "NO"
+      ]
+    },
+    {
+      "keyword": "NODES",
+      "identifier": "REPORT_NODES",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "NODES identifies which nodes will be reported on. You can either list individual node ID labels or use the keywords NONE or ALL. Additional NODES lines can be used to continue the list. The default is NONE.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NONE"
+    },
+    {
+      "keyword": "LINKS",
+      "identifier": "REPORT_LINKS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "LINKS identifies which links will be reported on. You can either list individual link ID labels or use the keywords NONE or ALL. Additional LINKS lines can be used to continue the list. The default is NONE. The \u201cparameter\u201d reporting option is used to identify which quantities are reported on, how many decimal places are displayed, and what kind of filtering should be used to limit output reporting. Node parameters that can be reported on include: - Elevation - Demand - Head - Pressure - Quality. Link parameters include: - Length - Diameter - Flow - Velocity - Headloss - Position (same as status \u2013 open, active, closed) - Setting (Roughness for pipes, speed for pumps, pressure/flow setting for valves) - Reaction (reaction rate) - F-Factor (friction factor). The default quantities reported are Demand, Head, Pressure, and Quality for nodes and Flow, Velocity, and Headloss for links. The default precision is two decimal places.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NONE"
+    },
+    {
+      "keyword": "GLOBAL PRICE",
+      "identifier": "ENERGY_GLOBAL_PRICE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "Defines parameters used to compute pumping energy and cost. Price: average cost per kW-hour.",
+      "rubrique": [
+        "ENERGY"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "GLOBAL PATTERN",
+      "identifier": "ENERGY_GLOBAL_PATTERN",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Defines parameters used to compute pumping energy and cost. Pattern: ID label of time pattern describing how energy price varies with time.",
+      "rubrique": [
+        "ENERGY"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "GLOBAL EFFIC",
+      "identifier": "ENERGY_GLOBAL_EFFIC",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "Defines parameters used to compute pumping energy and cost. Effic: either a single percent efficiency for global setting or the ID label of an efficiency curve for a specific pump.",
+      "rubrique": [
+        "ENERGY"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "DEMAND CHARGE",
+      "identifier": "ENERGY_DEMAND_CHARGE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "Defines parameters used to compute pumping energy and cost. Demand Charge: added cost per maximum kW usage during the simulation period.",
+      "rubrique": [
+        "ENERGY"
+      ],
+      "is_file": false,
+      "mandatory": false
+    }
+  ],
+  "sections": {
+    "BACKDROP": {
+      "purpose": "Identifies a backdrop image and dimensions for the network map.",
+      "format": [
+        "=============== =============================",
+        "DIMENSIONS  LLx LLy URx URy",
+        "UNITS       FEET/METERS/DEGREES/NONE",
+        "FILE        filename",
+        "OFFSET      X Y",
+        "=============== ============================="
+      ],
+      "remarks": [
+        "a. The [BACKDROP] section is optional and is not used at all when EPANET is run as a console application.",
+        "b. Only Windows Enhanced Metafiles and bitmap files can be used as backdrops."
+      ]
+    },
+    "CONTROLS": {
+      "purpose": "Defines simple controls that modify links based on a single condition.",
+      "format": [
+        "One line for each control which can be of the form:",
+        "==== ======== ======== == ========= ======== =========== =======",
+        "LINK linkID status IF NODE      nodeID ABOVE/BELOW value",
+        "LINK linkID status AT TIME      time",
+        "LINK linkID status AT CLOCKTIME time   AM/PM",
+        "==== ======== ======== == ========= ======== =========== =======",
+        "where:",
+        "| linkID = a link ID label",
+        "| status = OPEN or CLOSED, a pump speed setting, or a control valve setting",
+        "| nodeID = a node ID label",
+        "| value  = a pressure for a junction or a water level for a tank",
+        "| time   = a time since the start of the simulation in decimal hours or in",
+        "hours:minutes format",
+        "| time = a 12-hour clock time (hours:minutes)"
+      ],
+      "remarks": [
+        "a. Simple controls are used to change link status or settings based on tank water level, junction pressure, time into the simulation or time of day.",
+        "b. See the notes for the [STATUS] section for conventions used in specifying link status and setting, particularly for control valves."
+      ]
+    },
+    "COORDINATES": {
+      "purpose": "Assigns map coordinates to network nodes.",
+      "format": [
+        "One line for each node containing:",
+        "-  Node ID label",
+        "-  X-coordinate",
+        "-  Y-coordinate"
+      ],
+      "remarks": [
+        "a. Include one line for each node displayed on the map.",
+        "b. The coordinates represent the distance from the node to an arbitrary origin at the lower left of the map. Any convenient units of measure for this distance can be used.",
+        "c. There is no requirement that all nodes be included in the map, and their locations need not be to actual scale.",
+        "d. A [COORDINATES] section is optional and is not used at all when EPANET is run as a console application."
+      ]
+    },
+    "CURVES": {
+      "purpose": "Defines data curves and their X,Y points.",
+      "format": [
+        "One line for each X,Y point on each curve containing:",
+        "- Curve ID label",
+        "- X value",
+        "- Y value"
+      ],
+      "remarks": [
+        "a. Curves can be used to represent the following relations:",
+        "- Head v. Flow for pumps - Efficiency v. Flow for pumps - Volume v. Depth for tanks - Headloss v. Flow for General Purpose Valves",
+        "b. The points of a curve must be entered in order of increasing X-values (lower to higher).",
+        "c. If the input file will be used with the Windows version of EPANET, then adding a comment which contains the curve type and description, separated by a colon, directly above the first entry for a curve will ensure that these items appear correctly in EPANET\u2019s Curve Editor. Curve types include PUMP, EFFICIENCY, VOLUME, and HEADLOSS. See the examples below."
+      ]
+    },
+    "DEMANDS": {
+      "purpose": "Supplement to [JUNCTIONS] section for defining multiple water demands at junction nodes.",
+      "format": [
+        "One line for each category of demand at a junction containing:",
+        "-  Junction ID label",
+        "-  Base demand (flow units)",
+        "-  Demand pattern ID (optional)",
+        "-  Name of demand category preceded by a semicolon (optional)"
+      ],
+      "remarks": [
+        "a. Only use for junctions whose demands need to be changed or supplemented from entries in [JUNCTIONS] section.",
+        "b. Data in this section replaces any demand entered in [JUNCTIONS] section for the same junction.",
+        "c. Unlimited number of demand categories can be entered per junction.",
+        "d. If no demand pattern is supplied then the junction demand follows the Default Demand Pattern specified in the [OPTIONS] section or Pattern 1 if no default pattern is specified. If the default pattern (or Pattern 1) does not exist, then the demand remains constant."
+      ]
+    },
+    "EMITTERS": {
+      "purpose": "Defines junctions modeled as emitters (sprinklers or orifices).",
+      "format": [
+        "One line for each emitter containing:",
+        "-  Junction ID label",
+        "-  Flow coefficient, flow units at 1 psi (1 meter) pressure drop"
+      ],
+      "remarks": [
+        "a. Emitters are used to model flow through sprinkler heads or pipe leaks.",
+        "b. Flow out of the emitter equals the product of the flow coefficient and the junction pressure raised to a power.",
+        "c. The power can be specified using the EMITTER EXPONENT option in the [OPTIONS] section. The default power is 0.5, which normally applies to sprinklers and nozzles.",
+        "d. Actual demand reported in the program's results includes both the normal demand at the junction plus flow through the emitter.",
+        "e. An [EMITTERS] section is optional."
+      ]
+    },
+    "JUNCTIONS": {
+      "purpose": "Defines junction nodes contained in the network.",
+      "format": [
+        "One line for each junction containing:",
+        "-  ID label",
+        "-  Elevation, ft (m)",
+        "-  Base demand flow (flow units) (optional)",
+        "-  Demand pattern ID (optional)"
+      ],
+      "remarks": [
+        "a. A [JUNCTIONS] section with at least one junction is required.",
+        "b. If no demand pattern is supplied then the junction demand follows the Default Demand Pattern specified in the [OPTIONS] section or Pattern 1 if no default pattern is specified. If the default pattern (or Pattern 1) does not exist, then the demand remains constant.",
+        "c. Demands can also be entered in the [DEMANDS] section and include multiple demand categories per junction."
+      ]
+    },
+    "LABELS": {
+      "purpose": "Assigns coordinates to map labels.",
+      "format": [
+        "One line for each label containing:",
+        "-  X-coordinate",
+        "-  Y-coordinate",
+        "-  Text of label in double quotes",
+        "-  ID label of an anchor node (optional)"
+      ],
+      "remarks": [
+        "a. Include one line for each label on the map.",
+        "b. The coordinates refer to the upper left corner of the label and are with respect to an arbitrary origin at the lower left of the map.",
+        "c. The optional anchor node anchors the label to the node when the map is re-scaled during zoom-in operations.",
+        "d. The [LABELS] section is optional and is not used at all when EPANET is run as a console application."
+      ]
+    },
+    "MIXING": {
+      "purpose": "Identifies the model that governs mixing within storage tanks.",
+      "format": [
+        "One line per tank containing:",
+        "-  Tank ID label",
+        "-  Mixing model (MIXED, 2COMP, FIFO, or LIFO)",
+        "-  Compartment volume (fraction)"
+      ],
+      "remarks": [
+        "a. Mixing models include:",
+        "- Completely Mixed (MIXED) - Two-Compartment Mixing (2COMP) - Plug Flow (FIFO) - Stacked Plug Flow (LIFO)",
+        "b. The compartment volume parameter only applies to the two-compartment model and represents the fraction of the total tank volume devoted to the inlet/outlet compartment.",
+        "c. The [MIXING] section is optional. Tanks not described in this section are assumed to be completely mixed."
+      ]
+    },
+    "PATTERNS": {
+      "purpose": "Defines time patterns.",
+      "format": [
+        "One or more lines for each pattern containing:",
+        "-  Pattern ID label",
+        "-  One or more multipliers"
+      ],
+      "remarks": [
+        "Multipliers define how some base quantity (e.g., demand) is adjusted for each time period.",
+        "a. All patterns share the same time period interval as defined in the [TIMES] section.",
+        "b. Each pattern can have a different number of time periods.",
+        "c. When the simulation time exceeds the pattern length the pattern wraps around to its first period.",
+        "d. Use as many lines as it takes to include all multipliers for each pattern."
+      ]
+    },
+    "PIPES": {
+      "purpose": "Defines all pipe links contained in the network.",
+      "format": [
+        "One line for each pipe containing:",
+        "-  ID label of pipe",
+        "-  ID of start node",
+        "-  ID of end node",
+        "-  Length, ft (m)",
+        "-  Diameter, inches (mm)",
+        "-  Roughness coefficient",
+        "-  Minor loss coefficient",
+        "-  Status (OPEN, CLOSED, or CV)"
+      ],
+      "remarks": [
+        "a. Roughness coefficient is unitless for the Hazen-Williams and Chezy-Manning head loss formulas and has units of millifeet (mm) for the Darcy-Weisbach formula. Choice of head loss formula is supplied in the [OPTIONS] section.",
+        "b. Setting status to CV means that the pipe contains a check valve restricting flow to one direction.",
+        "c. If minor loss coefficient is 0 and pipe is OPEN then these two items can be dropped form the input line."
+      ]
+    },
+    "PUMPS": {
+      "purpose": "Defines all pump links contained in the network.",
+      "format": [
+        "One line for each pump containing:",
+        "-  ID label of pump",
+        "-  ID of start node",
+        "-  ID of end node",
+        "-  Keyword and Value (can be repeated)"
+      ],
+      "remarks": [
+        "a. Keywords consists of:",
+        "| **POWER** \u2013 power value for constant energy pump, hp (kW)\\ | **HEAD** - ID of curve that describes head versus flow for the pump | **SPEED** - relative speed setting (normal speed is 1.0, 0 means pump is off) | **PATTERN** - ID of time pattern that describes how speed setting varies with time",
+        "b. Either **POWER** or **HEAD** must be supplied for each pump. The other keywords are optional."
+      ]
+    },
+    "QUALITY": {
+      "purpose": "Defines initial water quality at nodes.",
+      "format": [
+        "One line per node containing:",
+        "-  Node ID label",
+        "-  Initial quality"
+      ],
+      "remarks": [
+        "a. Quality is assumed to be zero for nodes not listed.",
+        "b. Quality represents concentration for chemicals, hours for water age, or percent for source tracing.",
+        "c. The [QUALITY] section is optional."
+      ]
+    },
+    "REACTIONS": {
+      "purpose": "Defines parameters related to chemical reactions occurring in the network.",
+      "format": [
+        "========================= ======================= =====",
+        "ORDER                 BULK/WALL/TANK      value",
+        "GLOBAL                BULK/WALL           value",
+        "BULK/WALL/TANK        pipeID                  value",
+        "LIMITING POTENTIAL    value",
+        "ROUGHNESS CORRELATION value",
+        "========================= ======================= ====="
+      ],
+      "remarks": [
+        "a. Remember to use positive numbers for growth reaction coefficients and negative numbers for decay coefficients.",
+        "b. The time units for all reaction coefficients are 1/days.",
+        "c. All entries in this section are optional. Items offset by slashes (/) indicate allowable choices."
+      ]
+    },
+    "RESERVOIRS": {
+      "purpose": "Defines all reservoir nodes contained in the network.",
+      "format": [
+        "One line for each reservoir containing:",
+        "-  ID label",
+        "-  Head, ft (m)",
+        "-  Head pattern ID (optional)"
+      ],
+      "remarks": [
+        "a. Head is the hydraulic head (elevation + pressure head) of water in the reservoir.",
+        "b. A head pattern can be used to make the reservoir head vary with time.",
+        "c. At least one reservoir or tank must be contained in the network."
+      ]
+    },
+    "RULES": {
+      "purpose": "Defines rule-based controls that modify links based on a combination of conditions.",
+      "format": [
+        "Each rule is a series of statements of the form:",
+        "============ ===========",
+        "RULE     ruleID",
+        "IF       condition_1",
+        "AND      condition_2",
+        "OR       condition_3",
+        "AND      condition_4",
+        "etc.",
+        "THEN     action_1",
+        "AND      action_2",
+        "etc.",
+        "ELSE     action_3",
+        "AND      action_4",
+        "etc.",
+        "PRIORITY value",
+        "============ ===========",
+        "where:",
+        "| ruleID  = an ID label assigned to the rule",
+        "| conditon_n = a condition clause",
+        "| action_n = an action clause",
+        "| Priority = a priority value (e.g., a number from 1 to 5)",
+        "Condition Clause Format:",
+        "A condition clause in a Rule-Based Control takes the form of:",
+        "====== == ========= ======== =====",
+        "object id attribute relation value",
+        "====== == ========= ======== =====",
+        "where:",
+        "| object = a category of network object",
+        "| id = the object's ID label",
+        "| attribute = an attribute or property of the object",
+        "| relation = a relational operator",
+        "| value = an attribute value",
+        "Some example conditional clauses are:",
+        "::",
+        "JUNCTION 23 PRESSURE > 20",
+        "TANK T200 FILLTIME BELOW 3.5",
+        "LINK 44 STATUS IS OPEN",
+        "SYSTEM DEMAND >= 1500",
+        "SYSTEM CLOCKTIME = 7:30 AM",
+        "The Object keyword can be any of the following:",
+        "============= ========= ==========",
+        "NODE      LINK  SYSTEM",
+        "JUNCTION  PIPE",
+        "RESERVOIR PUMP",
+        "TANK      VALVE",
+        "============= ========= ==========",
+        "When SYSTEM is used in a condition no ID is supplied.",
+        "The following attributes can be used with Node-type objects:",
+        "- DEMAND",
+        "- HEAD",
+        "- PRESSURE",
+        "The following attributes can be used with Tanks:",
+        "- LEVEL",
+        "- FILLTIME (hours needed to fill a tank)",
+        "- DRAINTIME (hours needed to empty a tank)",
+        "These attributes can be used with Link-Type objects:",
+        "- FLOW",
+        "- STATUS (OPEN, CLOSED, or ACTIVE)",
+        "- SETTING (pump speed or valve setting)",
+        "The SYSTEM object can use the following attributes:",
+        "- DEMAND (total system demand)",
+        "- TIME (hours from the start of the simulation expressed either as a decimal number or in hours:minutes format)",
+        "- CLOCKTIME (24-hour clock time with AM or PM appended)",
+        "Relation operators consist of the following:",
+        "====== =========",
+        "=  IS",
+        "<> NOT",
+        "<  BELOW",
+        ">  ABOVE",
+        "<= >=",
+        "====== =========",
+        "Action Clause Format:",
+        "An action clause in a Rule-Based Control takes the form of:",
+        "====== == ============== == =====",
+        "object id STATUS/SETTING IS value",
+        "====== == ============== == =====",
+        "where:",
+        "| object = LINK, PIPE, PUMP, or VALVE keyword",
+        "| id = the object's ID label",
+        "| value = a status condition (OPEN or CLOSED), pump speed setting, or valve",
+        "| setting",
+        "Some example action clauses are:",
+        "::",
+        "LINK 23 STATUS IS CLOSED",
+        "PUMP P100 SETTING IS 1.5",
+        "VALVE 123 SETTING IS 90"
+      ],
+      "remarks": [
+        "a. Only the **RULE**, **IF** and **THEN** portions of a rule are required; the other portions are optional.",
+        "b. When mixing **AND** and **OR** clauses, the **OR** operator has higher precedence than **AND**, i.e.,",
+        "::",
+        "IF A or B and C",
+        "is equivalent to",
+        "::",
+        "IF (A or B) and C.",
+        "If the interpretation was meant to be",
+        "::",
+        "IF A or (B and C)",
+        "then this can be expressed using two rules as in",
+        "::",
+        "IF A THEN ... IF B and C THEN ...",
+        "c. The **PRIORITY** value is used to determine which rule applies when two or more rules require that conflicting actions be taken on a link. A rule without a priority value always has a lower priority than one with a value. For two rules with the same priority value, the rule that appears first is given the higher priority."
+      ]
+    },
+    "SOURCES": {
+      "purpose": "Defines locations of water quality sources.",
+      "format": [
+        "One line for each water quality source containing:",
+        "-  Node ID label",
+        "-  Source type (CONCEN, MASS, FLOWPACED, or SETPOINT)",
+        "-  Baseline source strength",
+        "-  Time pattern ID (optional)"
+      ],
+      "remarks": [
+        "a. For **MASS** type sources, strength is measured in mass flow per minute. All other types measure source strength in concentration units.",
+        "b. Source strength can be made to vary over time by specifying a time pattern.",
+        "c. A **CONCEN** source:",
+        "- represents the concentration of any external source inflow to the node - applies only when the node has a net negative demand (water enters the network at the node) - if the node is a junction, reported concentration is the result of mixing the source flow and inflow from the rest of the network - if the node is a reservoir, the reported concentration is the source concentration - if the node is a tank, the reported concentration is the internal concentration of the tank - is best used for nodes that represent source water supplies or treatment works (e.g., reservoirs or nodes assigned a negative demand) - should not be used at storage tanks with simultaneous inflow/outflow.",
+        "d. A **MASS, FLOWPACED**, or **SETPOINT** source:",
+        "- represents a booster source, where the substance is injected directly into the network irregardless of what the demand at the node is - affects water leaving the node to the rest of the network in the following way:",
+        "- A **MASS** booster adds a fixed mass flow to that resulting from inflow to the node - A **FLOWPACED** booster adds a fixed concentration to the resultant inflow concentration at the node - A **SETPOINT** booster fixes the concentration of any flow leaving the node (as long as the concentration resulting from the inflows is below the setpoint) - the reported concentration at a junction or reservoir booster source is the concentration that results after the boosting is applied; the reported concentration for a tank with a booster source is the internal concentration of the tank - is best used to model direct injection of a tracer or disinfectant into the network or to model a contaminant intrusion.",
+        "e. A [SOURCES] section is not needed for simulating water age or source tracing."
+      ]
+    },
+    "STATUS": {
+      "purpose": "Defines initial status of selected links at the start of a simulation.",
+      "format": [
+        "One line per link being controlled containing:",
+        "- Link ID label",
+        "- Status or setting"
+      ],
+      "remarks": [
+        "a. Links not listed in this section have a default status of **OPEN** (for pipes and pumps) or **ACTIVE** (for valves).",
+        "b. The status value can be **OPEN** or **CLOSED**. For control valves (e.g., PRVs, FCVs, etc.) this means that the valve is either fully opened or closed, not active at its control setting.",
+        "c. The setting value can be a speed setting for pumps or valve setting for valves.",
+        "d. The initial status of pipes can also be set in the [PIPES] section.",
+        "e. Check valves cannot have their status be preset.",
+        "f. Use [CONTROLS] or [RULES] to change status or setting at some future point in the simulation.",
+        "g. If a **CLOSED** or **OPEN** control valve is to become **ACTIVE** again, then its pressure or flow setting must be specified in the control or rule that re-activates it."
+      ]
+    },
+    "TAGS": {
+      "purpose": "Associates category labels (tags) with specific nodes and links.",
+      "format": [
+        "One line for each node and link with a tag containing",
+        "- the keyword NODE or LINK",
+        "- the node or link ID label",
+        "- the text of the tag label (with no spaces)"
+      ],
+      "remarks": [
+        "a. Tags can be useful for assigning nodes to different pressure zones or for classifying pipes by material or age.",
+        "b. If a node or link\u2019s tag is not identified in this section then it is assumed to be blank.",
+        "c. The [TAGS] section is optional and has no effect on the hydraulic or water quality calculations."
+      ]
+    },
+    "TANKS": {
+      "purpose": "Defines all tank nodes contained in the network.",
+      "format": [
+        "One line for each tank containing:",
+        "- ID label",
+        "- Bottom elevation, ft (m)",
+        "- Initial water level, ft (m)",
+        "- Minimum water level, ft (m)",
+        "- Maximum water level, ft (m)",
+        "- Nominal diameter, ft (m)",
+        "- Minimum volume, cubic ft (cubic meters)",
+        "- Volume curve ID (optional)"
+      ],
+      "remarks": [
+        "a. Water surface elevation equals bottom elevation plus water level.",
+        "b. Non-cylindrical tanks can be modeled by specifying a curve of volume versus water depth in the [CURVES] section.",
+        "c. If a volume curve is supplied the diameter value can be any non-zero number",
+        "d. Minimum volume (tank volume at minimum water level) can be zero for a cylindrical tank or if a volume curve is supplied.",
+        "e. A network must contain at least one tank or reservoir."
+      ]
+    },
+    "TITLE": {
+      "purpose": "Attaches a descriptive title to the network being analyzed.",
+      "format": [
+        "Any number of lines of text."
+      ],
+      "remarks": [
+        "The [TITLE] section is optional."
+      ]
+    },
+    "VALVES": {
+      "purpose": "Defines all control valve links contained in the network.",
+      "format": [
+        "One line for each valve containing:",
+        "- ID label of valve",
+        "- ID of start node",
+        "- ID of end node",
+        "- Diameter, inches (mm)",
+        "- Valve type",
+        "- Valve setting",
+        "- Minor loss coefficient"
+      ],
+      "remarks": [
+        "a. Valve types and settings include:",
+        "================================== ========================= Valve Type                         Setting PRV (pressure reducing valve)      Pressure, psi (m) PSV (pressure sustaining valve)    Pressure, psi (m) PBV (pressure breaker valve)       Pressure, psi (m) FCV (flow control valve)           Flow (flow units) TCV (throttle control valve)       Loss Coefficient GPV (general purpose valve)        ID of head loss curve ================================== =========================",
+        "b. Shutoff valves and check valves are considered to be part of a pipe, not a separate control valve component (see [PIPES])."
+      ]
+    },
+    "VERTICES": {
+      "purpose": "Assigns interior vertex points to network links.",
+      "format": [
+        "One line for each point in each link containing such points that",
+        "includes:",
+        "-  Link ID label",
+        "-  X-coordinate",
+        "-  Y-coordinate"
+      ],
+      "remarks": [
+        "a. Vertex points allow links to be drawn as polylines instead of simple straight-lines between their end nodes.",
+        "b. The coordinates refer to the same coordinate system used for node and label coordinates.",
+        "c. A [VERTICES] section is optional and is not used at all when EPANET is run as a console application."
+      ]
+    }
+  },
+  "unexposed": [
+    "[REPORT] parameter YES/NO",
+    "[REPORT] parameter BELOW/ABOVE/PRECISION value",
+    "[ENERGY] PUMP PumpID PRICE/PATTERN/EFFIC"
+  ]
+}
