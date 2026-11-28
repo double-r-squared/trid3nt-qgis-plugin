@@ -28,6 +28,11 @@ base model's own outputs: a synthetic benchmark, read here for file shapes only.
   two whose printed or manual value the binary refuses back (`opt_direction`,
   `mou_simplex_factors`), and `ies_save_binary`, which the binary reads as `save_binary`. The
   dictionary extractor reads them all.
+  `defaults/da/` and `defaults/mou/` hold the same study run by `pestpp-da` and `pestpp-mou` 5.2.27 in the image:
+  `pestpp.rec` (`pestpp.pst`, noptmax 1), and `names.rec` over `names.pst`, the names `extract_pestpp_dictionary.py
+  --tool-names <tool>` prints stated with `forgive_unknown_args`. The `da/` study carries a cycle column in its two
+  tables, a fixed parameter `p1` beside the adjustable `p2`, and the file `x` that the names study states as a cycle
+  table or noptmax schedule.
 - `calibrate/` - from the `calibrate_modflow_check` canary (a SYNTHETIC zero-fetch aquifer held to a
   REAL USGS well): `deck/` and `manifest.json`, the deck and case section the finished water-table run staged;
   `study/`, the pestpp-ies study over it (`pestpp.pst` as the template wrote it, `pestpp.phi.actual.csv`, the

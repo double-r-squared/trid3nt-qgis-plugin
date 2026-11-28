@@ -200,3 +200,46 @@ def test_a_log_parameter_stated_a_relative_change_limit_refuses(tmp_path):
     with pytest.raises(PestppError, match="log-transformed") as refused:
         _study(tmp_path, parchglim="relative")
     assert refused.value.error_code == "PESTPP_OPTION_CONFLICT"
+
+
+_DA_READ = ["da_num_reals", "da_use_mda", "da_parameter_cycle_table", "da_noptmax_schedule", "da_verbose_level",
+            "da_lambda_mults", "da_localizer", "da_hotstart_cycle", "da_observation_ensemble",
+            "da_parameter_ensemble", "da_restart_observation_ensemble", "da_subset_how", "da_drop_conflicts",
+            "da_autoadaloc"]
+
+
+def test_every_da_and_mou_option_the_binary_reads_is_a_row_from_its_own_record():
+    held = {row["keyword"]: row for row in _rows()}
+    for name in _DA_READ + ["mou_risk_objective", "mou_ppd_beta"]:
+        assert name in held, name
+        tool = name.split("_", 1)[0]
+        assert held[name]["rubrique"] == [f"pestpp-{tool}"]
+        assert f"defaults/{tool}/pestpp.rec" in held[name]["source"]
+    assert held["da_hotstart_cycle"]["default"] == 0
+    assert held["da_num_reals"]["default"] == held["ies_num_reals"]["default"] == 50
+    assert held["da_lambda_mults"]["type"] == "ARRAY"
+
+
+def test_a_name_the_tool_warns_it_does_not_read_is_no_row():
+    tool = _extractor()
+    held = {row["keyword"] for row in _rows()}
+    for name in ("da", "mou"):
+        record = (_RECORDS / name / "names.rec").read_text()
+        assert not tool.unread(record) & held
+    assert {"mou_crossover_prob", "mou_mutation_prob"} <= tool.unread((_RECORDS / "mou" / "names.rec").read_text())
+    assert not held & {"da_scale_fac", "da_prior", "da_cov_aad", "mou_crossover_prob", "mou_mutation_prob"}
+
+
+def test_a_record_row_default_is_the_value_its_tool_prints_unstated():
+    tool = _extractor()
+    checked = 0
+    for row in _rows():
+        if "/defaults/" not in row["source"] and "defaults/" not in row["source"]:
+            continue
+        name = row["source"].split("defaults/")[1].split("/")[0]
+        echoes = tool.printed((_RECORDS / name / "pestpp.rec").read_text())
+        echoed = row["source"].rsplit("echoes as ", 1)[-1] if "echoes as" in row["source"] else row["keyword"]
+        if row.get("default") is not None:
+            assert tool._same(row["default"], tool._typed(row["type"], echoes[echoed])), row["keyword"]
+            checked += 1
+    assert checked > 30

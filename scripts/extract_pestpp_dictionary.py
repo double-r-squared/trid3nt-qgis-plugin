@@ -34,7 +34,9 @@ MANUAL_URL = (f"https://raw.githubusercontent.com/pestpp/pestpp/{PESTPP_VERSION}
 #: (``control.rec``, every control-data variable printed at the value it takes unstated), stating
 #: ``noptmax 1`` (``pestpp.rec``, every ``++`` option so printed; an unstated noptmax of 0 resets
 #: max_run_fail) and stating every name with ``forgive_unknown_args`` (``names.rec`` over
-#: ``names.pst``, each name it does not read warned).
+#: ``names.pst``, each name it does not read warned). A subdirectory ``<tool>/`` holds the same study
+#: recorded by ``pestpp-<tool>`` (``pestpp.rec`` stating ``noptmax 1``, ``names.rec`` over the ``names.pst``
+#: that ``--tool-names <tool>`` prints): the names that tool reads and the ies record does not.
 RECORDS = ROOT / "tests" / "fixtures" / "pestpp" / "defaults"
 
 OUT = ROOT / "trid3nt" / "workflows" / "pestpp" / "modules" / "module_input" / "pestpp.json"
@@ -231,7 +233,7 @@ def printed(record: str) -> dict[str, str]:
     block = record.split("PEST++ OPTIONS:", 1)[1].split("Model command line", 1)[0]
     found: dict[str, str] = {}
     for line in block.splitlines():
-        held = re.match(r"^([a-z][a-z0-9_]*):\s?(.*)$", line)
+        held = re.match(r"^([a-z][a-z0-9_]*):[ \t]?(.*)$", line)
         if held and held.group(2).strip():
             found[held.group(1)] = held.group(2).strip()
     return found
@@ -267,16 +269,58 @@ def unread(record: str) -> set[str]:
         r"unused 'control data keyword' option,value:([A-Za-z0-9_]+),", record)}
 
 
-def build(text: str, defaults: str, control: str, accepted: str, study: str) -> tuple[list[dict], dict[str, Any]]:
+def printed_names(record: str) -> set[str]:
+    """Every option the record's options block prints, with or without a value."""
+    block = record.split("PEST++ OPTIONS:", 1)[1].split("Model command line", 1)[0]
+    return {m.group(1) for m in re.finditer(r"^([a-z][a-z0-9_]*):", block, re.M)}
+
+
+def tool_dirs() -> list[str]:
+    """The tools a record of their own was made by: one subdirectory each of the records."""
+    return sorted(p.name for p in RECORDS.iterdir() if p.is_dir())
+
+
+def tool_names(tool: str, rows: dict[str, dict], ies_unread: set[str], record: str) -> dict[str, str]:
+    """The names the forgiving parse of ``pestpp-<tool>`` states -> the value it states.
+
+    The manual's names of that tool the ies parse does not read, the names the tool's record prints under its
+    own prefix that the manual lacks, and the tool-prefixed name of each ies option (``da_num_reals`` for
+    ``ies_num_reals``). A value is the one the record prints, else the first choice, else the type's."""
+    prefix, echoes, own = f"{tool}_", printed(record), printed_names(record)
+    found = {n for n, row in rows.items() if f"pestpp-{tool}" in row["tools"] and n in ies_unread}
+    found |= {n for n in own if n.startswith(prefix) and n not in rows}
+    found |= {prefix + n.removeprefix("ies_") for n in rows if n.startswith("ies_")} - set(rows)
+    names = {}
+    for name in sorted(found):
+        row = rows.get(name) or rows.get("ies_" + name.removeprefix(prefix))
+        kinds = {_TYPES.get(k) for k in row["kinds"]} - {None} if row else set()
+        names[name] = echoes.get(name) or (_CHOICES.get("ies_" + name.removeprefix(prefix)) or [None])[0] \
+            or {"LOGICAL": "false", "INTEGER": "1", "REAL": "1.0", "ARRAY": "1"}.get(
+                next(iter(kinds)) if len(kinds) == 1 else "", "x" if name in own else "1")
+    return names
+
+
+def build(text: str, defaults: str, control: str, accepted: str, study: str,
+          tools: dict[str, dict[str, str]] | None = None) -> tuple[list[dict], dict[str, Any]]:
     """The dictionary rows, and what the extraction left out and why.
 
     A printed value is the default only where the every-name study stated that same value and the binary
-    read it back; a value the binary prints but refuses when stated keeps the manual's."""
+    read it back; a value the binary prints but refuses when stated keeps the manual's. ``tools`` holds each
+    other tool's records (``pestpp.rec``, ``names.pst``, ``names.rec``): a name the manual lists for it that
+    the ies parse does not read is a row where that tool reads it, and a name that tool's record prints, or
+    echoes under an ies name, that the manual lacks is a row typed from the value the record prints."""
     rows, skipped, back = table_rows(text), unread(accepted), stated_back(study)
+    tools = tools or {}
+    reads = {tool: set(stated_back(held["names.pst"])) - unread(held["names.rec"]) for tool, held in tools.items()}
+    skipped -= set().union(*reads.values())
     said = {**{name: value for name, value in printed(defaults).items()
                if back.get(name, "").strip(",") == value.strip(",")}, **controlled(control), **grouped(control)}
+    for tool, held in tools.items():
+        stated = stated_back(held["names.pst"])
+        said.update({n: v for n, v in printed(held["pestpp.rec"]).items()
+                     if n in reads[tool] and stated.get(n, "").strip(",") == v.strip(",")})
     out, report = [], {"not_read_by_the_binary": sorted(skipped), "default_unreadable": [],
-                       "binary_differs_from_manual": []}
+                       "binary_differs_from_manual": [], "not_read_by_the_tool": {}}
     for name, row in sorted(rows.items(), key=lambda item: item[0]):
         if name in skipped:
             continue
@@ -313,7 +357,35 @@ def build(text: str, defaults: str, control: str, accepted: str, study: str) -> 
         if name in _CHOICES:
             entry["choices"] = _CHOICES[name]
         out.append(entry)
-    return out, report
+    held_rows = {entry["keyword"]: entry for entry in out}
+    for tool, held in tools.items():
+        wanted = tool_names(tool, rows, unread(accepted), held["pestpp.rec"])
+        stated = set(stated_back(held["names.pst"]))
+        if wanted.keys() - stated:
+            raise SystemExit(f"the {tool} names study lacks {sorted(wanted.keys() - stated)}; "
+                             f"record --tool-names {tool} again")
+        report["not_read_by_the_tool"][f"pestpp-{tool}"] = sorted(wanted.keys() - reads[tool])
+        echoes, own = printed(held["pestpp.rec"]), printed_names(held["pestpp.rec"])
+        for name in sorted(wanted.keys() & reads[tool] - held_rows.keys()):
+            alias = None if name in own else held_rows["ies_" + name.removeprefix(f"{tool}_")]
+            kind = alias["type"] if alias else _from_printed(echoes.get(name))
+            entry = {"keyword": name, "identifier": name.upper(), "type": kind, "shape": "", "size": 1,
+                     "unbounded": False, "help": "", "rubrique": [f"pestpp-{tool}"], "is_file": False,
+                     "mandatory": False,
+                     "source": f"PEST++ {PESTPP_VERSION} pestpp-{tool} parse-only record "
+                               f"tests/fixtures/pestpp/defaults/{tool}/pestpp.rec: "
+                               + (f"the option it prints as {name}" if alias is None
+                                  else f"the option it echoes as {alias['keyword']}")}
+            try:
+                typed = _typed(kind, echoes.get(name if alias is None else alias["keyword"]))
+            except ValueError:
+                typed = None
+            if typed is not None:
+                entry["default"] = typed
+            if alias and "choices" in alias:
+                entry["choices"] = alias["choices"]
+            held_rows[name] = entry
+    return sorted(held_rows.values(), key=lambda entry: entry["keyword"]), report
 
 
 def _same(a: Any, b: Any) -> bool:
@@ -355,6 +427,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manual", type=Path, default=None, help="a local copy of the manual; unstated, the tag's")
     ap.add_argument("--names", action="store_true", help="print the lines of the forgiving parse and stop")
+    ap.add_argument("--tool-names", metavar="TOOL", default=None,
+                    help="print the lines of the forgiving parse of pestpp-TOOL and stop")
     ns = ap.parse_args(argv)
     text = manual(ns.manual)
     if ns.names:
@@ -362,7 +436,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     read = {name: (RECORDS / name).read_text(encoding="utf-8")
             for name in ("pestpp.rec", "control.rec", "names.rec", "names.pst")}
-    rows, report = build(text, read["pestpp.rec"], read["control.rec"], read["names.rec"], read["names.pst"])
+    if ns.tool_names:
+        held = (RECORDS / ns.tool_names / "pestpp.rec").read_text(encoding="utf-8")
+        for name, value in tool_names(ns.tool_names, table_rows(text), unread(read["names.rec"]), held).items():
+            sys.stdout.write(f"{name} {value}\n")
+        return 0
+    tools = {tool: {name: (RECORDS / tool / name).read_text(encoding="utf-8")
+                    for name in ("pestpp.rec", "names.rec", "names.pst")} for tool in tool_dirs()}
+    rows, report = build(text, read["pestpp.rec"], read["control.rec"], read["names.rec"], read["names.pst"], tools)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     held = json.loads(OUT.read_text()) if OUT.is_file() else {}
     OUT.write_text(json.dumps({"module": "pestpp", "keywords": rows, "inputs": held.get("inputs") or {}},

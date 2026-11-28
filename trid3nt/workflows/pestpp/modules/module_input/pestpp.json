@@ -18,6 +18,452 @@
       "source": "PEST++ 5.2.27 users manual: 6.4.3 PEST++ Control Variables; 8.4 Summary of Control Variables"
     },
     {
+      "keyword": "da_accept_phi_fac",
+      "identifier": "DA_ACCEPT_PHI_FAC",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_accept_phi_fac",
+      "default": 1.05
+    },
+    {
+      "keyword": "da_add_base",
+      "identifier": "DA_ADD_BASE",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_add_base"
+    },
+    {
+      "keyword": "da_autoadaloc",
+      "identifier": "DA_AUTOADALOC",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_autoadaloc",
+      "default": false
+    },
+    {
+      "keyword": "da_autoadaloc_indicator_pars",
+      "identifier": "DA_AUTOADALOC_INDICATOR_PARS",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_autoadaloc_indicator_pars"
+    },
+    {
+      "keyword": "da_autoadaloc_sigma_dist",
+      "identifier": "DA_AUTOADALOC_SIGMA_DIST",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_autoadaloc_sigma_dist",
+      "default": 1.0
+    },
+    {
+      "keyword": "da_bad_phi",
+      "identifier": "DA_BAD_PHI",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_bad_phi",
+      "default": 1.79769e+308
+    },
+    {
+      "keyword": "da_bad_phi_sigma",
+      "identifier": "DA_BAD_PHI_SIGMA",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_bad_phi_sigma",
+      "default": 1.79769e+308
+    },
+    {
+      "keyword": "da_center_on",
+      "identifier": "DA_CENTER_ON",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_center_on"
+    },
+    {
+      "keyword": "da_csv_by_reals",
+      "identifier": "DA_CSV_BY_REALS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_csv_by_reals",
+      "default": true
+    },
+    {
+      "keyword": "da_drop_conflicts",
+      "identifier": "DA_DROP_CONFLICTS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_drop_conflicts",
+      "default": false
+    },
+    {
+      "keyword": "da_enforce_bounds",
+      "identifier": "DA_ENFORCE_BOUNDS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_enforce_bounds",
+      "default": true
+    },
+    {
+      "keyword": "da_enforce_chglim",
+      "identifier": "DA_ENFORCE_CHGLIM",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_enforce_chglim",
+      "default": false
+    },
+    {
+      "keyword": "da_group_draws",
+      "identifier": "DA_GROUP_DRAWS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_group_draws",
+      "default": true
+    },
+    {
+      "keyword": "da_hotstart_cycle",
+      "identifier": "DA_HOTSTART_CYCLE",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it prints as da_hotstart_cycle",
+      "default": 0
+    },
+    {
+      "keyword": "da_initial_lambda",
+      "identifier": "DA_INITIAL_LAMBDA",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_initial_lambda",
+      "default": 0.0
+    },
+    {
+      "keyword": "da_lambda_dec_fac",
+      "identifier": "DA_LAMBDA_DEC_FAC",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_lambda_dec_fac",
+      "default": 0.75
+    },
+    {
+      "keyword": "da_lambda_inc_fac",
+      "identifier": "DA_LAMBDA_INC_FAC",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_lambda_inc_fac",
+      "default": 10.0
+    },
+    {
+      "keyword": "da_lambda_mults",
+      "identifier": "DA_LAMBDA_MULTS",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_lambda_mults",
+      "default": [
+        0.1,
+        1,
+        10
+      ]
+    },
+    {
+      "keyword": "da_localizer",
+      "identifier": "DA_LOCALIZER",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_localizer"
+    },
+    {
+      "keyword": "da_mda_init_fac",
+      "identifier": "DA_MDA_INIT_FAC",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_mda_init_fac",
+      "default": 10.0
+    },
+    {
+      "keyword": "da_multimodal_alpha",
+      "identifier": "DA_MULTIMODAL_ALPHA",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_multimodal_alpha",
+      "default": 0.0
+    },
+    {
+      "keyword": "da_multimodal_phi_weight",
+      "identifier": "DA_MULTIMODAL_PHI_WEIGHT",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_multimodal_phi_weight",
+      "default": 0.5
+    },
+    {
+      "keyword": "da_multimodal_weight_exponent",
+      "identifier": "DA_MULTIMODAL_WEIGHT_EXPONENT",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_multimodal_weight_exponent",
+      "default": 0.0
+    },
+    {
+      "keyword": "da_n_iter_reinflate",
+      "identifier": "DA_N_ITER_REINFLATE",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_n_iter_reinflate"
+    },
+    {
+      "keyword": "da_no_noise",
+      "identifier": "DA_NO_NOISE",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_no_noise",
+      "default": false
+    },
+    {
+      "keyword": "da_noptmax_schedule",
+      "identifier": "DA_NOPTMAX_SCHEDULE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it prints as da_noptmax_schedule"
+    },
+    {
+      "keyword": "da_num_reals",
+      "identifier": "DA_NUM_REALS",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_num_reals",
+      "default": 50
+    },
+    {
+      "keyword": "da_num_threads",
+      "identifier": "DA_NUM_THREADS",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_num_threads",
+      "default": -1
+    },
+    {
       "keyword": "da_observation_cycle_table",
       "identifier": "DA_OBSERVATION_CYCLE_TABLE",
       "type": "STRING",
@@ -31,6 +477,253 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 users manual: 12.4.3 PEST++ Control Variables"
+    },
+    {
+      "keyword": "da_observation_ensemble",
+      "identifier": "DA_OBSERVATION_ENSEMBLE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_observation_ensemble"
+    },
+    {
+      "keyword": "da_ordered_binary",
+      "identifier": "DA_ORDERED_BINARY",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_ordered_binary",
+      "default": true
+    },
+    {
+      "keyword": "da_parameter_cycle_table",
+      "identifier": "DA_PARAMETER_CYCLE_TABLE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it prints as da_parameter_cycle_table"
+    },
+    {
+      "keyword": "da_parameter_ensemble",
+      "identifier": "DA_PARAMETER_ENSEMBLE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_parameter_ensemble"
+    },
+    {
+      "keyword": "da_pdc_sigma_distance",
+      "identifier": "DA_PDC_SIGMA_DISTANCE",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_pdc_sigma_distance",
+      "default": -1.0
+    },
+    {
+      "keyword": "da_phi_factor_file",
+      "identifier": "DA_PHI_FACTOR_FILE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_phi_factor_file"
+    },
+    {
+      "keyword": "da_phi_factors_by_real",
+      "identifier": "DA_PHI_FACTORS_BY_REAL",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_phi_factors_by_real",
+      "default": false
+    },
+    {
+      "keyword": "da_reg_factor",
+      "identifier": "DA_REG_FACTOR",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_reg_factor",
+      "default": 0.0
+    },
+    {
+      "keyword": "da_reinflate_factor",
+      "identifier": "DA_REINFLATE_FACTOR",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_reinflate_factor"
+    },
+    {
+      "keyword": "da_reinflate_num_reals",
+      "identifier": "DA_REINFLATE_NUM_REALS",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_reinflate_num_reals"
+    },
+    {
+      "keyword": "da_restart_observation_ensemble",
+      "identifier": "DA_RESTART_OBSERVATION_ENSEMBLE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_restart_observation_ensemble"
+    },
+    {
+      "keyword": "da_restart_parameter_ensemble",
+      "identifier": "DA_RESTART_PARAMETER_ENSEMBLE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_restart_parameter_ensemble"
+    },
+    {
+      "keyword": "da_run_realname",
+      "identifier": "DA_RUN_REALNAME",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_run_realname",
+      "default": "ies_reinflate_num_reals:"
+    },
+    {
+      "keyword": "da_save_binary",
+      "identifier": "DA_SAVE_BINARY",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_save_binary"
+    },
+    {
+      "keyword": "da_save_lambda_ensembles",
+      "identifier": "DA_SAVE_LAMBDA_ENSEMBLES",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_save_lambda_ensembles",
+      "default": false
+    },
+    {
+      "keyword": "da_save_rescov",
+      "identifier": "DA_SAVE_RESCOV",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_save_rescov",
+      "default": false
     },
     {
       "keyword": "da_stop_cycle",
@@ -49,6 +742,154 @@
       "default": 1000000000
     },
     {
+      "keyword": "da_subset_how",
+      "identifier": "DA_SUBSET_HOW",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_subset_how",
+      "default": "RANDOM",
+      "choices": [
+        "first",
+        "last",
+        "random",
+        "phi_based"
+      ]
+    },
+    {
+      "keyword": "da_subset_size",
+      "identifier": "DA_SUBSET_SIZE",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_subset_size",
+      "default": -10
+    },
+    {
+      "keyword": "da_update_by_reals",
+      "identifier": "DA_UPDATE_BY_REALS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_update_by_reals"
+    },
+    {
+      "keyword": "da_upgrades_in_memory",
+      "identifier": "DA_UPGRADES_IN_MEMORY",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_upgrades_in_memory",
+      "default": true
+    },
+    {
+      "keyword": "da_use_approx",
+      "identifier": "DA_USE_APPROX",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_use_approx",
+      "default": true
+    },
+    {
+      "keyword": "da_use_empirical_prior",
+      "identifier": "DA_USE_EMPIRICAL_PRIOR",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_use_empirical_prior",
+      "default": false
+    },
+    {
+      "keyword": "da_use_mda",
+      "identifier": "DA_USE_MDA",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_use_mda",
+      "default": false
+    },
+    {
+      "keyword": "da_use_phi_lambda_iters",
+      "identifier": "DA_USE_PHI_LAMBDA_ITERS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_use_phi_lambda_iters"
+    },
+    {
+      "keyword": "da_use_prior_scaling",
+      "identifier": "DA_USE_PRIOR_SCALING",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_use_prior_scaling",
+      "default": false
+    },
+    {
       "keyword": "da_use_simulated_states",
       "identifier": "DA_USE_SIMULATED_STATES",
       "type": "LOGICAL",
@@ -65,6 +906,22 @@
       "default": true
     },
     {
+      "keyword": "da_verbose_level",
+      "identifier": "DA_VERBOSE_LEVEL",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_verbose_level",
+      "default": 1
+    },
+    {
       "keyword": "da_weight_cycle_table",
       "identifier": "DA_WEIGHT_CYCLE_TABLE",
       "type": "STRING",
@@ -78,6 +935,21 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 users manual: 12.4.3 PEST++ Control Variables"
+    },
+    {
+      "keyword": "da_weight_ensemble",
+      "identifier": "DA_WEIGHT_ENSEMBLE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-da"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_weight_ensemble"
     },
     {
       "keyword": "der_forgive",
@@ -1408,6 +2280,22 @@
       "default": 0.8
     },
     {
+      "keyword": "mou_debug_dv_handling",
+      "identifier": "MOU_DEBUG_DV_HANDLING",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_debug_dv_handling",
+      "default": 0
+    },
+    {
       "keyword": "mou_dv_population_file",
       "identifier": "MOU_DV_POPULATION_FILE",
       "type": "STRING",
@@ -1437,6 +2325,38 @@
       "mandatory": false,
       "source": "PEST++ 5.2.27 users manual: 13.4.3 PEST++ Control Variables",
       "default": "NSGA"
+    },
+    {
+      "keyword": "mou_fit_epsilon",
+      "identifier": "MOU_FIT_EPSILON",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_fit_epsilon",
+      "default": 0.05
+    },
+    {
+      "keyword": "mou_fit_gamma",
+      "identifier": "MOU_FIT_GAMMA",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_fit_gamma",
+      "default": 0.25
     },
     {
       "keyword": "mou_generator",
@@ -1549,6 +2469,38 @@
       "default": 100
     },
     {
+      "keyword": "mou_ppd_beta",
+      "identifier": "MOU_PPD_BETA",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_ppd_beta",
+      "default": 0.5
+    },
+    {
+      "keyword": "mou_pso_alpha",
+      "identifier": "MOU_PSO_ALPHA",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_pso_alpha",
+      "default": 1
+    },
+    {
       "keyword": "mou_pso_cognitive_const",
       "identifier": "MOU_PSO_COGNITIVE_CONST",
       "type": "REAL",
@@ -1602,6 +2554,22 @@
       ]
     },
     {
+      "keyword": "mou_pso_omega",
+      "identifier": "MOU_PSO_OMEGA",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_pso_omega",
+      "default": 0.7
+    },
+    {
       "keyword": "mou_pso_rfit",
       "identifier": "MOU_PSO_RFIT",
       "type": "REAL",
@@ -1650,6 +2618,38 @@
       "default": 2.0
     },
     {
+      "keyword": "mou_pso_vmax_factor",
+      "identifier": "MOU_PSO_VMAX_FACTOR",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_pso_vmax_factor",
+      "default": 0.8
+    },
+    {
+      "keyword": "mou_risk_objective",
+      "identifier": "MOU_RISK_OBJECTIVE",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_risk_objective",
+      "default": 0
+    },
+    {
       "keyword": "mou_save_population_every",
       "identifier": "MOU_SAVE_POPULATION_EVERY",
       "type": "INTEGER",
@@ -1664,6 +2664,22 @@
       "mandatory": false,
       "source": "PEST++ 5.2.27 users manual: 13.4.3 PEST++ Control Variables",
       "default": -1
+    },
+    {
+      "keyword": "mou_shuffle_fixed_pars",
+      "identifier": "MOU_SHUFFLE_FIXED_PARS",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "pestpp-mou"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_shuffle_fixed_pars",
+      "default": 0
     },
     {
       "keyword": "mou_simplex_factors",

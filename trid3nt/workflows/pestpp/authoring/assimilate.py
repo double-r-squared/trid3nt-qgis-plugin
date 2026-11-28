@@ -15,16 +15,7 @@ from ..errors import PestppError
 from ..modules import LOCKED, PESTPP
 from .control import _spelled
 
-__all__ = ["DA_OPTIONS", "author_assimilate"]
-
-#: PEST++ DA controls the 5.2.27 binary reads - from DataAssimilator.cpp and the tagged
-#: benchmarks - that the generated dictionary does not carry (logged for the orchestrator).
-DA_OPTIONS = frozenset({
-    "da_num_reals", "da_use_mda", "da_parameter_cycle_table", "da_noptmax_schedule",
-    "da_verbose_level", "da_lambda_mults", "da_scale_fac", "da_localizer", "da_hotstart_cycle",
-    "da_obs_en", "da_par_en", "da_prior", "da_restart_obs_en", "da_subset_how",
-    "da_drop_conflicts", "da_autoadaloc", "da_cov_aad",
-})
+__all__ = ["author_assimilate"]
 
 #: The options the study states itself; a run naming one refuses rather than silently overwriting it.
 _OWN = {"da_parameter_cycle_table": "par_cycle_tbl.csv",
@@ -265,11 +256,6 @@ def _option(identifier: Any, value: Any) -> tuple[str, Any]:
                          "PESTPP_OPTION_CONFLICT")
         slot.check(value)
         return slot.keyword, value
-    if key.lower() in DA_OPTIONS:
-        if key.lower() in _OWN:
-            raise _error(f"{key.lower()} is the study's own cycle table; it refuses a stated value.",
-                         "PESTPP_OPTION_CONFLICT")
-        return key.lower(), value
     raise _error(f"pestpp has no option {identifier!r}", "PESTPP_OPTION_UNKNOWN")
 
 

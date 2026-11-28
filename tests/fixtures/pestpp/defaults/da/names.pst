@@ -1,0 +1,73 @@
+pcf version=2
+* control data keyword
+pestmode estimation
+noptmax 1
+debug_parse_only true
+forgive_unknown_args true
+da_accept_phi_fac 1.0
+da_add_base false
+da_autoadaloc false
+da_autoadaloc_indicator_pars 1
+da_autoadaloc_sigma_dist 1.0
+da_bad_phi 1.0
+da_bad_phi_sigma 1.0
+da_center_on 1
+da_csv_by_reals false
+da_drop_conflicts false
+da_enforce_bounds false
+da_enforce_chglim false
+da_group_draws false
+da_hostart_cycle 1
+da_hotstart_cycle 0
+da_initial_lambda 1.0
+da_lambda_dec_fac 1.0
+da_lambda_inc_fac 1.0
+da_lambda_mults 1
+da_localizer 1
+da_mda_decl_fac 1.0
+da_mda_init_fac 1.0
+da_multimodal_alpha 1.0
+da_multimodal_phi_weight 1.0
+da_multimodal_weight_exponent 1.0
+da_n_iter_reinflate 1
+da_no_noise false
+da_noptmax_schedule x
+da_num_reals 1
+da_num_threads 1
+da_observation_ensemble 1
+da_ordered_binary false
+da_parameter_cycle_table x
+da_parameter_ensemble 1
+da_pdc_sigma_distance 1.0
+da_phi_factor_file 1
+da_phi_factors_by_real false
+da_reg_factor 1.0
+da_reinflate_factor 1
+da_reinflate_num_reals 1
+da_restart_observation_ensemble 1
+da_restart_parameter_ensemble 1
+da_run_realname 1
+da_save_binary false
+da_save_lambda_ensembles false
+da_save_rescov false
+da_subset_how first
+da_subset_size 1
+da_update_by_reals false
+da_upgrades_in_memory false
+da_use_approx false
+da_use_empirical_prior false
+da_use_mda false
+da_use_phi_lambda_iters false
+da_use_prior_scaling false
+da_verbose_level 1
+da_weight_ensemble 1
+* parameter data external
+par.csv
+* observation data external
+obs.csv
+* model command line
+true
+* model input external
+tpl.csv
+* model output external
+ins.csv

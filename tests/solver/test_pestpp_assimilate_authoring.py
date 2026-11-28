@@ -7,6 +7,7 @@ import pytest
 
 from trid3nt.workflows.pestpp.authoring.assimilate import author_assimilate
 from trid3nt.workflows.pestpp.errors import PestppError
+from trid3nt.workflows.runtime.module import SlotRefused
 
 
 def _deck(tmp_path: Path) -> Path:
@@ -179,11 +180,19 @@ def test_a_state_link_to_a_parameter_that_is_not_fixed_or_absent_refuses(tmp_pat
      "PESTPP_DA_OBSERVATION_SOURCE", "obs_a"),
     ({"options": {"not_a_pestpp_option": 1}}, "PESTPP_OPTION_UNKNOWN", "not_a_pestpp_option"),
     ({"options": {"save_binary": True}}, "PESTPP_OPTION_LOCKED", "save_binary"),
+    ({"options": {"da_bogus": 1}}, "PESTPP_OPTION_UNKNOWN", "da_bogus"),
+    ({"options": {"da_scale_fac": 1.0}}, "PESTPP_OPTION_UNKNOWN", "da_scale_fac"),
+    ({"options": {"da_parameter_cycle_table": "mine.csv"}}, "PESTPP_OPTION_CONFLICT", "da_parameter_cycle_table"),
 ])
 def test_authoring_refuses_a_missing_or_mismatched_choice_by_name(tmp_path, overrides, code, name):
     with pytest.raises(PestppError, match=name) as refused:
         _write(tmp_path, **overrides)
     assert refused.value.error_code == code
+
+
+def test_a_da_option_is_held_to_its_dictionary_row(tmp_path):
+    with pytest.raises(SlotRefused, match="da_num_reals is INTEGER"):
+        _write(tmp_path, options={"da_num_reals": "five"})
 
 
 def test_a_cycle_must_name_a_one_based_existing_stress_period(tmp_path):

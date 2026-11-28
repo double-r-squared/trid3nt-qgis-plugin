@@ -1,0 +1,82 @@
+pcf version=2
+* control data keyword
+pestmode estimation
+noptmax 1
+debug_parse_only true
+forgive_unknown_args true
+mou_accept_phi_fac 1.0
+mou_add_base false
+mou_autoadaloc false
+mou_autoadaloc_indicator_pars 1
+mou_autoadaloc_sigma_dist 1.0
+mou_bad_phi 1.0
+mou_bad_phi_sigma 1.0
+mou_center_on 1
+mou_crossover_prob 0.75
+mou_csv_by_reals false
+mou_debug_dv_handling 0
+mou_drop_conflicts false
+mou_enforce_bounds false
+mou_enforce_chglim false
+mou_fit_epsilon 0.05
+mou_fit_gamma 0.25
+mou_group_draws false
+mou_initial_lambda 1.0
+mou_lambda_dec_fac 1.0
+mou_lambda_inc_fac 1.0
+mou_lambda_mults 1
+mou_localizer 1
+mou_mda_decl_fac 1.0
+mou_mda_init_fac 1.0
+mou_multimodal_alpha 1.0
+mou_multimodal_phi_weight 1.0
+mou_multimodal_weight_exponent 1.0
+mou_mutation_prob -999
+mou_n_iter_reinflate 1
+mou_no_noise false
+mou_num_reals 1
+mou_num_threads 1
+mou_observation_ensemble 1
+mou_ordered_binary false
+mou_parameter_ensemble 1
+mou_pdc_sigma_distance 1.0
+mou_phi_factor_file 1
+mou_phi_factors_by_real false
+mou_ppd_beta 0.5
+mou_pso_alpha 1
+mou_pso_cognitive x
+mou_pso_omega 0.7
+mou_pso_vmax_factor 0.8
+mou_reg_factor 1.0
+mou_reinflate_factor 1
+mou_reinflate_num_reals 1
+mou_restart_observation_ensemble 1
+mou_restart_parameter_ensemble 1
+mou_risk_obj false
+mou_risk_objective 0
+mou_run_realname 1
+mou_save_binary false
+mou_save_lambda_ensembles false
+mou_save_rescov false
+mou_shuffle_fixed_pars 0
+mou_subset_how first
+mou_subset_size 1
+mou_update_by_reals false
+mou_upgrades_in_memory false
+mou_use_approx false
+mou_use_empirical_prior false
+mou_use_mda false
+mou_use_multigen 0
+mou_use_phi_lambda_iters false
+mou_use_prior_scaling false
+mou_weight_ensemble 1
+* parameter data external
+par.csv
+* observation data external
+obs.csv
+* model command line
+true
+* model input external
+tpl.csv
+* model output external
+ins.csv

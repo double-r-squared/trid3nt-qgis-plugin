@@ -42,14 +42,15 @@ posterior from the observations' weights (`pestpp.post.cov`, `pestpp.par.usum.cs
 
 ## The dictionary
 
-`modules/module_input/pestpp.json` holds every option of the release's tools the 5.2.27 binary reads - 187 -
+`modules/module_input/pestpp.json` holds every option of the release's tools the 5.2.27 binary reads - 251 -
 extracted by `scripts/extract_pestpp_dictionary.py` from the users manual at the release tag (its control-variable
 tables, run-management paragraphs, the appendix's table of control-data variables, and the parameter-group
 variables and parameter columns of sections 4.8.2 and 4.9.2), read against the
 binary's own parse-only records (`tests/fixtures/pestpp/defaults`): a manual name the binary does not read, or
 reads and ignores (its forgiving parse warns `unused`), is no row (eight are not read at all: `da_hostart_cycle`,
 `glm_norm_form`, `ies_mda_decl_fac`, `mou_crossover_prob`, `mou_mutation_prob`, `mou_risk_obj`,
-`opt_external_dec_var_groups`, `opt_iter_toll`), and a row's default is the
+`opt_external_dec_var_groups`, `opt_iter_toll`; the `pestpp-mou` record warns the same for `mou_crossover_prob` and
+`mou_mutation_prob`), and a row's default is the
 value the binary takes unstated, the manual's beside it where the two differ (ten do, `ies_subset_size` -10
 against 4 among them). `describe_keywords(module="pestpp")` reads it; a run states any option by name,
 `keywords={"ies_num_reals": 20}`, held to its row's type and choices at fill. Five options are LOCKED, each
@@ -57,6 +58,12 @@ refusing naming why (`modules/module.py`): `save_binary` and its other name `ies
 `ies_csv_by_reals` (the outputs are read from the CSVs PEST++ writes under their defaults), and
 `sweep_output_csv_file` (everything the manager writes is uploaded by the `pestpp` stem). An unstated `noptmax`
 is the binary's 0 - the ensemble evaluated, nothing calibrated - so a calibration refuses one.
+
+The extractor also reads one record per tool beside the ies ones (`defaults/da`, `defaults/mou`, each the same
+parse-only study run by `pestpp-<tool>`; `--tool-names <tool>` prints the names study to run): a name that tool's
+record prints under its own prefix, or echoes under an `ies_` name (`da_num_reals` for `ies_num_reals`), that the
+manual lacks and the tool's forgiving parse does not warn is a row for that tool, typed from the printed value
+(`mou_risk_objective`, `mou_ppd_beta`, `da_hotstart_cycle`, 51 `da_` spellings of ies options).
 
 The control-data variables the binary reads are rows (`relparmax`, `facparmax`, `facorig`, `phiredswh`,
 `noptswitch`, `splitswh`, `noptmax`, `phiredstp`, `nphistp`, `nphinored`, `relparstp`, `nrelpar`), rubrique `control
@@ -428,8 +435,8 @@ trace, and for each state pair the analysis value at a cycle beside the next cyc
 It charts the cycle objective and each active observation's observed, forecast and analysis trace.
 No native re-solve or raster is published: no cycle or realization is selected silently.
 
-`da_num_reals`, `da_use_mda`, `da_parameter_cycle_table` and the release's other DA-specific controls
-are read by the 5.2.27 binary but absent from the generated dictionary (the extractor covers the
-manual's control tables); the DA authoring passes them by their names through an explicit allow-list
-and logs the gap for the dictionary's next regeneration. Every other control goes through the
-dictionary as usual.
+A DA option is stated by its PEST++ name and goes through the dictionary like every other name: the manual's DA
+table names four, and the `pestpp-da` record (`tests/fixtures/pestpp/defaults/da`) adds `da_parameter_cycle_table`,
+`da_hotstart_cycle`, `da_noptmax_schedule` and the `da_` spelling of each `ies_` option the binary reads
+(`da_num_reals`, `da_use_mda`, `da_localizer`, ...). A name the binary warns it does not read (`da_scale_fac`,
+`da_prior`, `da_cov_aad`) is no row and refuses as unknown.
