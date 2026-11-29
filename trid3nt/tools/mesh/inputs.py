@@ -297,9 +297,9 @@ def op_geometry(source: Any) -> dict[str, Any]:
 def _read_vector(path: Path) -> dict[str, Any]:
     if path.suffix.lower() in (".geojson", ".json"):
         return json.loads(path.read_text())
-    import geopandas as gpd
+    from trid3nt.inputs.geometry import read_geometry_doc
 
-    return json.loads(gpd.read_file(path).to_crs(4326).to_json())
+    return read_geometry_doc(str(path))
 
 
 _RASTER_DIR: ContextVar[Path | None] = ContextVar("mesh_raster_dir", default=None)
