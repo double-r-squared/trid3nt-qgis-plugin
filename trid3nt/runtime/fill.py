@@ -22,11 +22,11 @@ from trid3nt_contracts.common import Origin
 from trid3nt_contracts.coverage import CoverageExtent, SourceChoice
 
 from trid3nt.inputs.geometry import METRES_PER_DEGREE
-from trid3nt.inputs.instant import NO_MOMENT_WORD
+from trid3nt.inputs.instant import NO_MOMENT_WORD, instant_or_none
 from trid3nt.render.emission import current_emitter, substep
 from trid3nt.render.uri_registry import lookup_uri_for_handle
 from trid3nt.runtime.match import (
-    AROUND_PLACE_DEG, HELD_NOTHING, Need, dropped_from, filled, instant, match, sources_with_coverage)
+    AROUND_PLACE_DEG, HELD_NOTHING, Need, dropped_from, filled, match, sources_with_coverage)
 
 from .data import Producer, refuse_wrong_shape
 from .sheet import Keyword
@@ -733,7 +733,7 @@ def _closes(opens: Any, window_s: float | None) -> str | None:
     """When the run's window closes, off the deck's own length."""
     if not opens or window_s is None:
         return None
-    started = instant(opens)
+    started = instant_or_none(opens)
     if started is None:
         return None
     return (started + timedelta(seconds=float(window_s))).isoformat()

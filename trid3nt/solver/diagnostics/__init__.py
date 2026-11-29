@@ -240,6 +240,10 @@ def read_run_diagnostics(
             reader=solver._read_object_bytes,
         )
 
+    if engine not in _PARSERS:
+        from trid3nt.solver.solver import load_engine
+
+        load_engine(engine)
     parser = _PARSERS[engine]
     diag = parser(art, status)
 

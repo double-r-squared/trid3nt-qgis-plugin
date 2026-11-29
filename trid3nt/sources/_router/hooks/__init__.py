@@ -84,14 +84,30 @@ class HookResolutionError(ValueError):
     """A row referenced a ``hooks.*`` name absent from the registry."""
 
 
-HOOK_REGISTRY: dict[str, Callable[..., Any]] = {}
+class _HookRegistry(dict):
+    """The registered hooks. A name not registered yet is looked for in the hook modules, the shared ones first and
+    then every row's own, so reading a hook never depends on which module imported."""
+
+    def __missing__(self, name: str) -> Callable[..., Any]:
+        if _import_until(name):
+            return dict.__getitem__(self, name)
+        raise KeyError(name)
+
+    def __contains__(self, name: object) -> bool:
+        return dict.__contains__(self, name) or _import_until(name)
+
+    def get(self, name: str, default: Any = None) -> Any:
+        return self[name] if name in self else default
+
+
+HOOK_REGISTRY: dict[str, Callable[..., Any]] = _HookRegistry()
 
 
 def register_hook(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a pure hook under ``<source_key>.<point>``; a duplicate name raises rather than last-wins."""
 
     def _wrap(fn: Callable[..., Any]) -> Callable[..., Any]:
-        if name in HOOK_REGISTRY and HOOK_REGISTRY[name] is not fn:
+        if dict.__contains__(HOOK_REGISTRY, name) and dict.__getitem__(HOOK_REGISTRY, name) is not fn:
             raise HookResolutionError(f"duplicate hook name {name!r}")
         HOOK_REGISTRY[name] = fn
         return fn
@@ -100,12 +116,12 @@ def register_hook(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any
 
 
 def resolve_hook(name: str) -> Callable[..., Any]:
-    fn = HOOK_REGISTRY.get(name)
-    if fn is None:
+    if name not in HOOK_REGISTRY:
+        _import_until(None)
         raise HookResolutionError(
             f"no hook registered under {name!r}; known: {sorted(HOOK_REGISTRY)}"
         )
-    return fn
+    return HOOK_REGISTRY[name]
 
 
 def has_hook(name: str) -> bool:
@@ -115,23 +131,50 @@ def has_hook(name: str) -> bool:
 # Hook modules register at import and BOTH homes are WALKED, not listed: a row's own
 # ``fetchers/<group>/<spec>/hooks.py`` and the shared modules beside this one.
 
+_IMPORTED: set[str] = set()
 
-def _import_hook_modules() -> None:
+
+def _import_shared() -> None:
     import importlib
     from pathlib import Path
 
     here = Path(__file__).resolve().parent
-    fetchers_root = here.parents[1]
-    fetchers_pkg = __name__.rsplit(".", 2)[0]
     for path in sorted(here.glob("*.py")):
-        if path.stem.startswith("_"):
-            continue
-        importlib.import_module(f"{__name__}.{path.stem}")
-    for path in sorted(fetchers_root.rglob("hooks.py")):
-        parts = path.relative_to(fetchers_root).with_suffix("").parts
-        if parts[0] == here.parent.name:
-            continue
-        importlib.import_module(fetchers_pkg + "." + ".".join(parts))
+        if not path.stem.startswith("_"):
+            importlib.import_module(f"{__name__}.{path.stem}")
 
 
-_import_hook_modules()
+def import_row_hooks(source_yaml: Any) -> None:
+    """Import the ``hooks.py`` beside one row's ``source.yaml``, which registers that row's hooks."""
+    import importlib
+    from pathlib import Path
+
+    hooks_file = Path(source_yaml).parent / "hooks.py"
+    root = Path(__file__).resolve().parents[2]
+    if hooks_file.is_file() and hooks_file.is_relative_to(root):
+        importlib.import_module(
+            __name__.rsplit(".", 2)[0] + "." + ".".join(hooks_file.relative_to(root).with_suffix("").parts))
+
+
+def _import_rows() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for path in sorted(root.rglob("hooks.py")):
+        if path.relative_to(root).parts[0] != "_router":
+            import_row_hooks(path)
+
+
+def _import_until(name: object) -> bool:
+    """Import hook modules, the shared ones and then every row's, until ``name`` is registered; ``None`` imports them all."""
+    for stage, importer in (("shared", _import_shared), ("rows", _import_rows)):
+        if name is not None and dict.__contains__(HOOK_REGISTRY, name):
+            return True
+        if stage not in _IMPORTED:
+            _IMPORTED.add(stage)
+            try:
+                importer()
+            except BaseException:
+                _IMPORTED.discard(stage)
+                raise
+    return name is not None and dict.__contains__(HOOK_REGISTRY, name)

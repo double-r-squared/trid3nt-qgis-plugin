@@ -372,14 +372,14 @@ def _where(grid: Any) -> str:
 
 def _aged(surfaces: list[Any], labels: list[str]) -> str:
     """State how far apart in time the surfaces were measured, and which state no instant -> the line."""
-    from trid3nt.runtime.match import instant
+    from trid3nt.inputs.instant import instant_or_none
 
     from .run_notes import cut_coverage
 
     dated, undated = [], []
     for surface, name in zip(surfaces, labels):
-        stamp = next((instant(_said(surface, field)) for field in ("reference_time", "valid_from")
-                      if instant(_said(surface, field)) is not None), None)
+        stamp = next((instant_or_none(_said(surface, field)) for field in ("reference_time", "valid_from")
+                      if instant_or_none(_said(surface, field)) is not None), None)
         (dated.append((stamp, name)) if stamp is not None else undated.append(name))
     parts = []
     if len(dated) > 1:

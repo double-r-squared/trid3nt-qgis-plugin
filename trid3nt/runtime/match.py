@@ -20,12 +20,13 @@ from trid3nt_contracts.coverage import (
     PROVENANCE_KINDS, Coverage, CoverageExtent, CoveragePoint, SourceChoice,
     SourceOption)
 
+from trid3nt.inputs.instant import instant_or_none
 from trid3nt.runtime.errors import DeclarationError
 
 logger = logging.getLogger(__name__)
 
 __all__ = ["HELD_NOTHING", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need", "RANKED_ROWS",
-           "ask_for", "base_ask", "covered_sources", "dropped_from", "excluded", "filled", "instant",
+           "ask_for", "base_ask", "covered_sources", "dropped_from", "excluded", "filled",
            "match", "needed", "picked_row", "remedy", "shown_params", "sources_with_coverage",
            "unreached", "window_params"]
 
@@ -303,7 +304,7 @@ def base_ask(choice: SourceChoice, purpose: str, bbox: Sequence[float] | None,
     params = dict(getattr(spec, "params", {}) or {})
     ask: dict[str, Any] = {"purpose": purpose}
     switch = getattr(getattr(picked_row(choice), "window", None), "series_param", "")
-    if switch in params and opens and until and instant(until) != instant(opens):
+    if switch in params and opens and until and instant_or_none(until) != instant_or_none(opens):
         ask[switch] = True
     if "bbox" in params and bbox is not None:
         ask["bbox"] = [float(v) for v in bbox]
@@ -340,7 +341,7 @@ def _cadence(row: Coverage | None) -> dt.timedelta:
 
 def _moved(stamp: str, step: dt.timedelta, cut: int | None) -> str:
     """One end of the asked window, moved one cadence OUTWARD so the run's own opening and close are measured, not just inside it."""
-    moment = instant(stamp)
+    moment = instant_or_none(stamp)
     if moment is None:
         return str(stamp)[:cut]
     return (moment + step).isoformat()[:cut]
@@ -578,11 +579,11 @@ def _off_the_water(need: Need, extent: CoverageExtent) -> str:
 
 def _outside_window(need: Need, coverage: Coverage) -> str:
     """Whether the run's window falls outside what a series source holds."""
-    opens, until = instant(need.opens), instant(need.until or need.opens)
+    opens, until = instant_or_none(need.opens), instant_or_none(need.until or need.opens)
     if opens is None:
         return ""
-    earliest, latest = (instant(coverage.window.earliest),
-                        instant(coverage.window.latest))
+    earliest, latest = (instant_or_none(coverage.window.earliest),
+                        instant_or_none(coverage.window.latest))
     if latest is None and coverage.kind == "measured":
         # An instrument has not recorded tomorrow: a measured series that states
         # no close reports TO NOW, and a run opening past now has no record from
@@ -598,19 +599,6 @@ def _outside_window(need: Need, coverage: Coverage) -> str:
         return (f"reports to {coverage.window.latest} and this run closes at "
                 f"{need.until or need.opens}")
     return ""
-
-
-def instant(value: str | None) -> dt.datetime | None:
-    """One ISO stamp as a UTC instant, or ``None`` where it is unreadable."""
-    text = str(value or "").strip()
-    if not text:
-        return None
-    try:
-        read = dt.datetime.fromisoformat(
-            text[:-1] + "+00:00" if text.endswith("Z") else text)
-    except ValueError:
-        return None
-    return read if read.tzinfo is not None else read.replace(tzinfo=dt.timezone.utc)
 
 
 def _rank(need: Need, coverage: Coverage) -> tuple[float, ...]:
@@ -643,7 +631,7 @@ def _cell_rank(need: Need, coverage: Coverage) -> float:
 
 def _recency(coverage: Coverage) -> float:
     """How current this source's records are, as a sortable instant; a source reporting TO NOW states no ``latest`` and is infinite."""
-    latest = instant(coverage.window.latest)
+    latest = instant_or_none(coverage.window.latest)
     return latest.timestamp() if latest is not None else float("inf")
 
 

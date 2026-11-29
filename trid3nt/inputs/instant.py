@@ -12,7 +12,7 @@ from typing import Any, Mapping
 
 from .user_input import WireArgsError
 
-__all__ = ["NO_MOMENT_WORD", "event_time", "instant"]
+__all__ = ["NO_MOMENT_WORD", "event_time", "instant", "instant_or_none"]
 
 #: The word a stated ABSENCE is said in: an event_time with no moment (the coercion passes it through), or a data row
 #: nothing is fetched for; the fill reads either as stated and empty.
@@ -43,6 +43,19 @@ def instant(value: Any, *, label: str = "event_time",
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=dt.timezone.utc)
     return moment.astimezone(dt.timezone.utc).isoformat()
+
+
+def instant_or_none(value: str | None) -> dt.datetime | None:
+    """One ISO stamp as a UTC instant, or ``None`` where it is unreadable."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        read = dt.datetime.fromisoformat(
+            text[:-1] + "+00:00" if text.endswith("Z") else text)
+    except ValueError:
+        return None
+    return read if read.tzinfo is not None else read.replace(tzinfo=dt.timezone.utc)
 
 
 def event_time(*, label: str = "event_time",

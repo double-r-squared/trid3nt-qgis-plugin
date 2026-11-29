@@ -1,11 +1,4 @@
 """Generic data-router engine: a declared row becomes a fetch tool.
 
-A helper package, not a tool. Importing it is side-effect-free -- it walks no
-tree and registers nothing; a caller triggers registration explicitly through
-``registration.register_specs_from_tree()``."""
-
-from __future__ import annotations
-
-from . import errors, router, spec
-
-__all__ = ["errors", "router", "spec"]
+A helper package, not a tool. Importing it loads no submodule, walks no tree and registers nothing; the tool
+registry reads the rows off the tree and ``registration.register_source`` promotes one on first use."""

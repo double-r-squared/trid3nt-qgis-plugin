@@ -8,7 +8,7 @@ in `templates/<engine>/`; the fill and the machinery that runs them in `runtime/
 
 | file | what it is |
 | --- | --- |
-| `__init__.py` | Exports nothing; importing it registers each engine's local solve spec. |
+| `__init__.py` | Exports nothing; an engine's solve spec registers when its `engine` module imports, which the solver does on demand for the engine a run names. |
 
 ## Subfolders
 

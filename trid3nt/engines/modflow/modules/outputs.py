@@ -609,9 +609,9 @@ def _saved_at(solved: Solved, t: float) -> str:
     """A saved time as the UTC instant it stands for on the run's own clock."""
     from datetime import timedelta
 
-    from trid3nt.runtime.match import instant
+    from trid3nt.inputs.instant import instant_or_none
 
-    return (instant(solved.run.get("reference_time"))
+    return (instant_or_none(solved.run.get("reference_time"))
             + timedelta(seconds=float(t))).isoformat()
 
 
@@ -622,17 +622,17 @@ def _sampled_step(observed: Observation, solved: Solved, times: Any) -> int:
 
     from trid3nt.inputs.observation import _in_window
     from trid3nt.settings import setting
-    from trid3nt.runtime.match import instant
+    from trid3nt.inputs.instant import instant_or_none
 
     if len(times) == 1:
         return 0
-    opened, sampled = instant(solved.run.get("reference_time")), instant(observed.sampled)
+    opened, sampled = instant_or_none(solved.run.get("reference_time")), instant_or_none(observed.sampled)
     if opened is None or sampled is None:
         raise _uncomparable(
             f"the run saved {len(times)} times and the reading "
             + ("states no instant" if sampled is None else "has no run start to count it from")
             + ", so no saved time is the one it was measured at.")
-    asked = instant(observed.asked) or sampled
+    asked = instant_or_none(observed.asked) or sampled
     saved = [opened + timedelta(seconds=float(t)) for t in times]
     held = [i for i, at in enumerate(saved) if _in_window(at.isoformat(), asked.isoformat())]
     if not held:

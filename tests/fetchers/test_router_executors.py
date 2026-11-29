@@ -15,7 +15,7 @@ import rasterio
 import rasterio.transform as rtransform
 
 from trid3nt_contracts.source_spec import SourceSpec
-from trid3nt.render.cog import array_to_cog_bytes
+from trid3nt.cog import array_to_cog_bytes
 from trid3nt.sources._router.errors import (
     RouterEmptyError,
     RouterInputError,

@@ -427,7 +427,7 @@ def _rasters(read: Rasters, solved: Any, *, caption: str, quantity: str, style: 
     from rasterio.transform import from_bounds
 
     from trid3nt.render import presets
-    from trid3nt.render.cog import array_to_cog_bytes
+    from trid3nt.cog import array_to_cog_bytes
     from trid3nt.render.formats import instant_token
     from trid3nt.store import objects as storage
 

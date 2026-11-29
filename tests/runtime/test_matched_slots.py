@@ -249,6 +249,7 @@ def world(monkeypatch):
     from trid3nt.sources._router import registration
 
     monkeypatch.setattr(registration, "_SPEC_REGISTRY", dict(SPECS))
+    monkeypatch.setattr(registration, "_SPEC_ROWS", {})
     token = bind_domain(Domain(bbox=WILLAMETTE, geometry={}, label="reach"))
     chosen = bind_choices()
     try:

@@ -22,7 +22,6 @@ declared beside them.
 | --- | --- |
 | `__init__.py` | The format set, stated. |
 | `charts.py` | The one Vega-Lite chart-envelope builder every chart routes through. |
-| `cog.py` | The array-to-COG writer for a product made in memory: float32 DEFLATE, tiled, CRS-tagged, with a nodata. |
 | `emission.py` | The emission hook: the emitter, dispatched tool and turn case a host binds around one call; unbound, every accessor answers `None` and nothing reaches a map. |
 | `formats.py` | The four kinds a product arrives in, and the publish of one outputs list into layers and charts. |
 | `layer_uri_emit.py` | The single seam every client-bound `LayerURI` crosses, the auto-publish of a raster on its way, and `summary_of`, the one row a case and a session both carry. |

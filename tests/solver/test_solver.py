@@ -16,8 +16,8 @@ from trid3nt.store import objects as storage
 from trid3nt.solver.solver import (
     LOCAL_SOLVER_SPEC_REGISTRY,
     SolverNotRegisteredError,
-    run_solver,
 )
+from trid3nt.solver.tool import run_solver
 
 
 

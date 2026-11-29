@@ -1,13 +1,14 @@
 # `sources/` - the registry of sources
 
 Every source the system fetches from is a declared row the router executes: one folder per source in a phenomenon group,
-registered at import time through the tree walk. A fetcher produces data from outside; its body is the row, never a function
+named by the tree walk (`declared.py`) and registered when first read. A fetcher produces data from outside; its body is the row, never a function
 of its own. The cache shim and the router are the two seams every source passes through.
 
 ## Files
 
 | file | what it is |
 | --- | --- |
+| `declared.py` | The source rows by name, read off the tree without parsing a row or importing a fetcher. |
 | `_fetch_common.py` | The typed fetch errors and bbox helpers every fetcher shares. |
 | `_public_s3.py` | Anonymous access to public AWS S3 buckets, independent of the caller's credentials. |
 | `_proj_grids.py` | The offline vertical seam: NGVD29, NAVD88 and EGM2008 heights converted per point on PROJ grids `scripts/fetch_proj_grids.sh` installs (`TRID3NT_PROJ_GRIDS`, else `third_party/proj`). |

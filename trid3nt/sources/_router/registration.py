@@ -9,16 +9,15 @@ from __future__ import annotations
 import inspect
 import logging
 import sys
+import threading
 import types
 from pathlib import Path
 from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
-from . import router
-from .params import annotation_for
-from .executors.qgis_provider import ACCESS as QGIS_PROVIDER_ACCESS
-from .spec import compose_specs_from_tree
+from ..declared import source_rows
+from .spec import SpecLoadError, compose_specs_from_tree, load_spec_from_path
 
 logger = logging.getLogger(
     "trid3nt.sources._router.registration"
@@ -26,16 +25,25 @@ logger = logging.getLogger(
 
 __all__ = [
     "promoted_signature",
+    "register_source",
     "register_spec",
     "register_specs_from_tree",
     "registered_spec_names",
     "clear_specs_for_tests",
 ]
 
+#: The rows read so far, by name; every row in ``_SPEC_ROWS`` is read on first use.
 _SPEC_REGISTRY: dict[str, SourceSpec] = {}
+
+#: Every declared row's ``source.yaml``, by tool name; ``None`` until the tree is first read.
+_SPEC_ROWS: dict[str, Path] | None = None
+
+_REGISTER_LOCK = threading.Lock()
 
 def promoted_signature(spec: SourceSpec) -> tuple[inspect.Signature, dict[str, Any]]:
     """Synthesize the promoted signature from ``spec.params``: required params, defaulted, then a VAR_KEYWORD absorber."""
+    from .params import annotation_for
+
     required: list[inspect.Parameter] = []
     optional: list[inspect.Parameter] = []
     annotations: dict[str, Any] = {}
@@ -73,6 +81,8 @@ def _synthesize_doc(spec: SourceSpec) -> str:
 
 def _estimator_module(spec: SourceSpec) -> str:
     """Create a per-spec synthetic module carrying ``estimate_payload_mb``; the payload seam resolves it off ``entry.module``."""
+    from . import router
+
     mod_name = f"trid3nt.sources._router._promoted.{spec.name}"
     mod = types.ModuleType(mod_name)
     mod.estimate_payload_mb = router.synthesize_payload_estimator(spec)  # type: ignore[attr-defined]
@@ -82,8 +92,11 @@ def _estimator_module(spec: SourceSpec) -> str:
 
 def _validate_hooks(spec: SourceSpec) -> None:
     """Assert every ``hooks.*`` name the row declares resolves, failing LOUDLY at registration rather than at first call."""
-    from .hooks import HookResolutionError, has_hook
+    from .executors.qgis_provider import ACCESS as QGIS_PROVIDER_ACCESS
+    from .hooks import HookResolutionError, has_hook, import_row_hooks
 
+    if spec.name in _rows():
+        import_row_hooks(_rows()[spec.name])
     if spec.hooks is not None:
         # Every HookSpec field IS a hook point; a hand-kept list drifts.
         for point in type(spec.hooks).model_fields:
@@ -163,15 +176,24 @@ def _validate_hooks(spec: SourceSpec) -> None:
 def register_spec(spec: SourceSpec) -> str:
     """Register the row-driven surface as THE tool under ``spec.name`` and return it; idempotent (a repeat re-records the row)."""
     from trid3nt import tools as _tools
+    from . import router  # noqa: F401 -- imported before the lock, which guards only the register itself
 
     _validate_hooks(spec)
     name = spec.name
-    if name in _tools.TOOL_REGISTRY:
-        _SPEC_REGISTRY[name] = spec
-        return name
-
-    mod_name = _estimator_module(spec)
     sig, annotations = promoted_signature(spec)
+    with _REGISTER_LOCK:
+        if _tools.TOOL_REGISTRY.peek(name) is not None:
+            _SPEC_REGISTRY[name] = spec
+            return name
+        return _promote(spec, sig, annotations)
+
+
+def _promote(spec: SourceSpec, sig: inspect.Signature, annotations: dict[str, Any]) -> str:
+    from trid3nt import tools as _tools
+    from . import router
+
+    name = spec.name
+    mod_name = _estimator_module(spec)
 
     def _promoted(**kwargs: Any):
         return router.route(spec, kwargs)
@@ -205,15 +227,41 @@ def register_specs_from_tree(root: Path | None = None) -> list[str]:
     return registered
 
 
+def _rows() -> dict[str, Path]:
+    global _SPEC_ROWS
+    if _SPEC_ROWS is None:
+        _SPEC_ROWS = source_rows()
+    return _SPEC_ROWS
+
+
 def registered_spec_names() -> set[str]:
-    return set(_SPEC_REGISTRY)
+    """Every row-served tool name, declared on the tree or registered, without reading a row."""
+    return set(_rows()) | set(_SPEC_REGISTRY)
 
 
 def get_spec(name: str) -> SourceSpec | None:
-    """The promoted ``SourceSpec`` for ``name``, or None when it is not row-served."""
-    return _SPEC_REGISTRY.get(name)
+    """The promoted ``SourceSpec`` for ``name`` - read from its ``source.yaml`` on first use - or None when it is not row-served."""
+    found = _SPEC_REGISTRY.get(name)
+    if found is not None or name not in _rows():
+        return found
+    path = _rows()[name]
+    spec = load_spec_from_path(path)
+    if spec.name != name:
+        raise SpecLoadError(f"{path}: the row is named {spec.name!r} but its directory is {name!r}")
+    _SPEC_REGISTRY[name] = spec
+    return spec
+
+
+def register_source(name: str) -> str:
+    """Read the declared row ``name`` and register it as its tool -> the name."""
+    spec = get_spec(name)
+    if spec is None:
+        raise SpecLoadError(f"no source row is declared under {name!r}")
+    return register_spec(spec)
 
 
 def clear_specs_for_tests() -> None:
     """Drop all recorded rows (tests only); does NOT unregister from TOOL_REGISTRY."""
+    global _SPEC_ROWS
     _SPEC_REGISTRY.clear()
+    _SPEC_ROWS = {}

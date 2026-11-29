@@ -30,12 +30,6 @@ from trid3nt.mesh.recipe import (
     recipe_from_plan_value,
     recipe_plan_value,
 )
-# Importing a mesher REGISTERS it; the roster is this block and nothing else.
-from trid3nt.mesh.meshers import claw_grid as _claw_grid  # noqa: F401,E402
-from trid3nt.mesh.meshers import flopy_grid as _flopy_grid  # noqa: F401,E402
-from trid3nt.mesh.meshers import om2d as _om2d  # noqa: F401,E402
-from trid3nt.mesh.meshers import reg_grid as _reg_grid  # noqa: F401,E402
-
 #: The registered mesher roster as the type ``build_mesh`` reads its mesher by,
 #: so the input's accept rule and its dropdown are the registry itself.
 MesherName = Literal[registered_meshers()]

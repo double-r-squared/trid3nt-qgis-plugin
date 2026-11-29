@@ -12,7 +12,7 @@ import zipfile
 from typing import Any, Callable
 
 from trid3nt_contracts.source_spec import SourceSpec
-from trid3nt.render.cog import array_to_cog_bytes
+from trid3nt.cog import array_to_cog_bytes
 
 from .._router.errors import router_empty_error, router_input_error, router_upstream_error
 from .._router.hooks import FrameDegraded

@@ -14,7 +14,7 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
-from trid3nt.render.cog import array_to_cog_bytes
+from trid3nt.cog import array_to_cog_bytes
 
 from ..errors import (
     RouterError,

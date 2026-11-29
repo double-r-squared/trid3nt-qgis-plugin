@@ -26,7 +26,7 @@ from ..errors import (
     router_upstream_error,
 )
 from ..transport import READ_POLICY
-from trid3nt.render.cog import array_to_cog_bytes
+from trid3nt.cog import array_to_cog_bytes
 from trid3nt.settings import setting
 
 logger = logging.getLogger(

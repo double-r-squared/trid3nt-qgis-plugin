@@ -1,13 +1,14 @@
-"""The atomic-tool registry: ``@register_tool`` collects decorated functions into
-``TOOL_REGISTRY`` at import time, keyed by ``metadata.name``. Importing this package
-eagerly imports every tool module so a registration-time ``ValidationError`` or
-``ToolRegistrationError`` surfaces at startup rather than at first use. The cache
-shim that mediates external-API calls lives in ``.cache``."""
+"""The atomic-tool registry: ``@register_tool`` collects decorated functions into ``TOOL_REGISTRY``, keyed by
+``metadata.name``. Every tool is declared by name when this package loads - the rows in ``.rows`` and the source
+rows on the sources tree - and its implementation imports when the tool is first read, so a registration-time
+``ValidationError`` or ``ToolRegistrationError`` surfaces there; ``load_all`` reads every one at once."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import importlib
+from collections.abc import Callable, Iterator, MutableMapping
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
@@ -16,6 +17,7 @@ __all__ = [
     "RegisteredTool",
     "ToolRegistrationError",
     "TOOL_REGISTRY",
+    "ToolRegistry",
     "MOUNTED_TOOLS",
     "mount_tool",
     "mounted_tool_names",
@@ -41,8 +43,76 @@ class RegisteredTool:
     module: str
 
 
-#: Keyed by ``metadata.name``; populated at import time by ``@register_tool``.
-TOOL_REGISTRY: dict[str, RegisteredTool] = {}
+class ToolRegistry(MutableMapping[str, RegisteredTool]):
+    """The one registry: a name is known once declared, and its entry exists once its module has registered it.
+
+    Membership, iteration and ``len`` answer from the declared names without importing; reading an entry imports
+    that tool's module; ``values()``, ``items()`` and ``dict(...)`` read every entry. Iteration order is the
+    order the names were declared, then registered."""
+
+    def __init__(self) -> None:
+        self._entries: dict[str, RegisteredTool] = {}
+        self._loaders: dict[str, Callable[[], None]] = {}
+        self._names: dict[str, None] = {}
+
+    def declare(self, name: str, loader: Callable[[], None]) -> None:
+        """Name a tool whose ``loader`` registers it on first read; a name already registered keeps its entry."""
+        if name not in self._entries:
+            self._loaders[name] = loader
+        self._names.setdefault(name)
+
+    def peek(self, name: str) -> RegisteredTool | None:
+        """The entry if its module has registered it, without importing anything."""
+        return self._entries.get(name)
+
+    def load_all(self) -> int:
+        """Read every declared tool, so a registration error anywhere surfaces now -> the registry's size."""
+        for name in list(self._names):
+            self[name]
+        return len(self._names)
+
+    def __getitem__(self, name: str) -> RegisteredTool:
+        entry = self._entries.get(name)
+        if entry is not None:
+            return entry
+        loader = self._loaders.get(name)
+        if loader is None:
+            raise KeyError(name)
+        loader()
+        entry = self._entries.get(name)
+        if entry is None:
+            raise ToolRegistrationError(f"tool {name!r} is declared, but loading it registered no tool of that name.")
+        return entry
+
+    def __setitem__(self, name: str, entry: RegisteredTool) -> None:
+        self._entries[name] = entry
+        self._loaders.pop(name, None)
+        self._names.setdefault(name)
+
+    def __delitem__(self, name: str) -> None:
+        if name not in self._names:
+            raise KeyError(name)
+        self._entries.pop(name, None)
+        self._loaders.pop(name, None)
+        del self._names[name]
+
+    def __contains__(self, name: object) -> bool:
+        return name in self._names
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(list(self._names))
+
+    def __len__(self) -> int:
+        return len(self._names)
+
+    def clear(self) -> None:
+        self._entries.clear()
+        self._loaders.clear()
+        self._names.clear()
+
+
+#: Keyed by ``metadata.name``; a decorated tool registers when its module imports.
+TOOL_REGISTRY = ToolRegistry()
 
 
 # An atomic tool is a fetcher or an irreducible primitive. An ANALYSIS (tools composed, a threshold applied)
@@ -85,7 +155,7 @@ def register_tool(
 
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         name = metadata.name
-        existing = TOOL_REGISTRY.get(name)
+        existing = TOOL_REGISTRY.peek(name)
         if existing is not None:
             raise ToolRegistrationError(
                 f"tool {name!r} is already registered "
@@ -148,65 +218,22 @@ def clear_registry_for_tests() -> None:
     MOUNTED_TOOLS.clear()
 
 
-# Eager import so a registration error surfaces at startup. Explicit and sorted; row-driven fetchers
-# register through the tree walk below and need no line here.
+def _declare_all() -> None:
+    from ..sources.declared import source_rows
+    from .rows import HEAD, TAIL
 
-from ..sources.climate.lookup_precip_return_period import lookup_precip_return_period  # noqa: E402,F401
+    for name, module in HEAD:
+        TOOL_REGISTRY.declare(name, partial(importlib.import_module, module))
+    for name in source_rows():
+        TOOL_REGISTRY.declare(name, partial(_load_source, name))
+    for name, module in TAIL:
+        TOOL_REGISTRY.declare(name, partial(importlib.import_module, module))
 
 
-from ..sources.socioeconomic.geocode_location import geocode_location  # noqa: E402,F401
+def _load_source(name: str) -> None:
+    from ..sources._router.registration import register_source
 
-from ..sources._router.registration import register_specs_from_tree as _register_router_specs  # noqa: E402,F401
+    register_source(name)
 
-_register_router_specs()
 
-import trid3nt.routines.drop_minor_divergences  # noqa: E402,F401
-import trid3nt.routines.interpolate_surface  # noqa: E402,F401
-import trid3nt.routines.mark_lake_outlets  # noqa: E402,F401
-import trid3nt.routines.merge_surfaces  # noqa: E402,F401
-import trid3nt.inputs.soil  # noqa: E402,F401
-import trid3nt.probe  # noqa: E402,F401
-import trid3nt.qgis  # noqa: E402,F401
-import trid3nt.render.generate_chart  # noqa: E402,F401
-import trid3nt.render.restyle_layer  # noqa: E402,F401
-
-from trid3nt.solver.diagnostics import read_run_diagnostics  # noqa: E402,F401
-from trid3nt.solver import solver  # noqa: E402,F401
-
-from .meta.describe_keywords.describe_keywords import describe_keywords  # noqa: E402,F401
-from .meta.set_config.set_config import set_config  # noqa: E402,F401
-
-from trid3nt.templates.telemac.dye_release.dye_release import telemac_dye_release as _telemac_dye_release  # noqa: E402,F401
-from trid3nt.templates.telemac.do_sag.do_sag import telemac_do_sag as _telemac_do_sag  # noqa: E402,F401
-from trid3nt.templates.telemac.oil_spill.oil_spill import telemac_oil_spill as _telemac_oil_spill  # noqa: E402,F401
-from trid3nt.templates.telemac.bed_scour.bed_scour import telemac_bed_scour as _telemac_bed_scour  # noqa: E402,F401
-from trid3nt.templates.telemac.sediment_plume.sediment_plume import telemac_sediment_plume as _telemac_sediment_plume  # noqa: E402,F401
-from trid3nt.templates.telemac.water_temperature.water_temperature import telemac_water_temperature as _telemac_water_temperature  # noqa: E402,F401
-from trid3nt.templates.telemac.micropollutant_release.micropollutant_release import telemac_micropollutant_release as _telemac_micropollutant_release  # noqa: E402,F401
-from trid3nt.templates.telemac.eutrophication.eutrophication import telemac_eutrophication as _telemac_eutrophication  # noqa: E402,F401
-from trid3nt.templates.telemac.ice_cover.ice_cover import telemac_ice_cover as _telemac_ice_cover  # noqa: E402,F401
-from trid3nt.templates.telemac.channel_dredging.channel_dredging import telemac_channel_dredging as _telemac_channel_dredging  # noqa: E402,F401
-from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import telemac_rain_on_grid as _telemac_rain_on_grid  # noqa: E402,F401
-from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import telemac_rain_on_soil as _telemac_rain_on_soil  # noqa: E402,F401
-from trid3nt.templates.telemac.agitation.agitation import artemis_harbor_agitation as _artemis_harbor_agitation  # noqa: E402,F401
-from trid3nt.templates.telemac.nearshore_waves.nearshore_waves import tomawac_nearshore_waves as _tomawac_nearshore_waves  # noqa: E402,F401
-from trid3nt.templates.telemac.wave_driven_currents.wave_driven_currents import tomawac_wave_driven_currents as _tomawac_wave_driven_currents  # noqa: E402,F401
-from trid3nt.templates.telemac.stratified_flow.stratified_flow import telemac3d_stratified_flow as _telemac3d_stratified_flow  # noqa: E402,F401
-from trid3nt.templates.modflow.water_table.water_table import modflow_water_table as _modflow_water_table  # noqa: E402,F401
-from trid3nt.templates.modflow.plume.plume import modflow_plume as _modflow_plume  # noqa: E402,F401
-from trid3nt.templates.geoclaw.tsunami_inundation.tsunami_inundation import geoclaw_tsunami_inundation as _geoclaw_tsunami_inundation  # noqa: E402,F401
-from trid3nt.templates.geoclaw.storm_surge.storm_surge import geoclaw_storm_surge as _geoclaw_storm_surge  # noqa: E402,F401
-from trid3nt.templates.pestpp.assimilate.assimilate import assimilate as _assimilate  # noqa: E402,F401
-from trid3nt.templates.pestpp.calibrate.calibrate import calibrate as _calibrate  # noqa: E402,F401
-from trid3nt.templates.pestpp.optimize.optimize import optimize as _optimize  # noqa: E402,F401
-from trid3nt.templates.pestpp.tradeoff.tradeoff import tradeoff as _tradeoff  # noqa: E402,F401
-from trid3nt.templates.telemac.telemac2d.telemac2d import telemac2d as _telemac2d  # noqa: E402,F401
-from trid3nt.templates.telemac.telemac3d.telemac3d import telemac3d as _telemac3d  # noqa: E402,F401
-from trid3nt.templates.telemac.artemis.artemis import artemis as _artemis  # noqa: E402,F401
-from trid3nt.templates.telemac.tomawac.tomawac import tomawac as _tomawac  # noqa: E402,F401
-from trid3nt.templates.modflow.mf6_gwf.mf6_gwf import mf6_gwf as _mf6_gwf  # noqa: E402,F401
-from trid3nt.templates.geoclaw.geoclaw.geoclaw import geoclaw as _geoclaw  # noqa: E402,F401
-from trid3nt.templates.pestpp.pestpp.pestpp import pestpp as _pestpp  # noqa: E402,F401
-from trid3nt.templates.epanet.epanet.epanet import epanet as _epanet  # noqa: E402,F401
-from trid3nt.mesh.tool import build_mesh as _build_mesh  # noqa: E402,F401
-from trid3nt.mesh.op_tool import mesh_op as _mesh_op  # noqa: E402,F401
+_declare_all()

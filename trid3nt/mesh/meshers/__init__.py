@@ -377,6 +377,17 @@ class Mesher:
 
 _MESHERS: dict[str, Mesher] = {}
 
+#: Each mesher by name with the module under this package that registers it when imported, so a name is known
+#: without importing the library behind it; a module registering several names is listed under each.
+_MESHER_MODULES: dict[str, str] = {
+    "claw_grid": "claw_grid",
+    "gridgen": "flopy_grid",
+    "om2d": "om2d",
+    "reg_grid": "reg_grid",
+    "triangle": "flopy_grid",
+    "voronoi": "flopy_grid",
+}
+
 
 def register_mesher(
     name: str,
@@ -411,15 +422,20 @@ def register_mesher(
 
 def get_mesher(name: str) -> Mesher:
     """The mesher registered under ``name``, or a typed refusal naming the roster."""
-    found = _MESHERS.get(str(name))
+    key = str(name)
+    if key not in _MESHERS and key in _MESHER_MODULES:
+        import importlib
+
+        importlib.import_module(f"{__name__}.{_MESHER_MODULES[key]}")
+    found = _MESHERS.get(key)
     if found is None:
         raise MeshToolError(
             "MESH_UNKNOWN_MESHER",
             f"no mesher named {name!r} is registered "
-            f"({nearest_names(name, _MESHERS)}).")
+            f"({nearest_names(name, registered_meshers())}).")
     return found
 
 
 def registered_meshers() -> tuple[str, ...]:
-    """The registered mesher names, sorted."""
-    return tuple(sorted(_MESHERS))
+    """The registered mesher names, sorted: every declared mesher, imported or not."""
+    return tuple(sorted(set(_MESHER_MODULES) | set(_MESHERS)))

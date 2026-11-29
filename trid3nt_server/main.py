@@ -1,7 +1,7 @@
 """Entry point for the ``trid3nt-server`` console script.
 
-Importing ``trid3nt.tools`` populates ``TOOL_REGISTRY`` through the
-import-time ``@register_tool`` decorators; a tool whose ``AtomicToolMetadata``
+``TOOL_REGISTRY`` names every tool when ``trid3nt.tools`` imports and reads each one when
+loaded; the daemon loads them all at start-up, so a tool whose ``AtomicToolMetadata``
 is misconfigured raises there and the service refuses to start."""
 
 from __future__ import annotations
@@ -14,16 +14,13 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 def _import_tools_registry() -> int:
-    """Import ``trid3nt.tools`` to populate ``TOOL_REGISTRY`` and return
+    """Load every tool in ``TOOL_REGISTRY`` and return
     the number of registered tools; an empty registry is a packaging fault.
     """
-    from trid3nt import tools  # noqa: F401 -- side-effect: registers atomic tools
+    from trid3nt import tools
     import trid3nt_harness  # noqa: F401 -- side-effect: registers the gate and the model's own tools
-    # Coded tools register only when imported; row-driven fetchers need no import.
-    from trid3nt.sources.climate.lookup_precip_return_period import lookup_precip_return_period  # noqa: F401
-    from trid3nt.sources.socioeconomic.geocode_location import geocode_location  # noqa: F401
-    from trid3nt.solver import solver  # noqa: F401
 
+    tools.TOOL_REGISTRY.load_all()
     return len(tools.TOOL_REGISTRY)
 
 

@@ -26,9 +26,8 @@ from trid3nt.store import objects as storage
 from trid3nt.solver.solver import (
     LOCAL_DOCKER_WORKFLOW_NAME,
     SolverDispatchError,
-    run_solver,
-    wait_for_completion,
 )
+from trid3nt.solver.tool import run_solver, wait_for_completion
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.execution import ExecutionHandle, RunResult
 

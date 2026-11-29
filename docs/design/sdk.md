@@ -157,6 +157,16 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   holds several, refuses with the run ids as its remedies; the review card offers them to a person as before. A
   value the fill derives deterministically and a gate offers is still taken, labeled.
 
+## What loads when
+
+Each subsystem loads when it is used. `import trid3nt` and `from trid3nt import case` load the front and no engine; a
+model over a template loads that template's engine and nothing of the others. The tool registry names every tool when
+`trid3nt.tools` imports - the registration rows and the source rows on the sources tree - and imports a tool's module
+when the tool is first read; one source loads its own row, its own hooks and the router, never another source. The
+solver imports the engine a run names when the run starts, and a mesher loads by name (`oceanmesh` only when `om2d`
+builds). The daemon reads every tool at start-up. `tests/contracts/test_import_walls.py` pins each of these in a fresh
+interpreter, with a time ceiling on `from trid3nt import case` and on making a model.
+
 ## Templates
 
     c.copy_template("telemac_dye_release")

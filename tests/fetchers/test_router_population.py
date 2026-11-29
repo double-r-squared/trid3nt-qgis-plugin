@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from trid3nt.render.cog import array_to_cog_bytes
+from trid3nt.cog import array_to_cog_bytes
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import (
     RouterEmptyError,
