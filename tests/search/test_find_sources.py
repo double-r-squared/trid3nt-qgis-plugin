@@ -216,7 +216,7 @@ async def test_the_gauge_row_is_called_by_the_code_its_vocabulary_names():
     """A slot naming the variable it observes reaches the gauges through the
     same ``need:of`` the portal is reached through: the row maps TEMPERATURE
     onto the source's own word, which here is the NWIS parameter code."""
-    from trid3nt.tools.search.match import (
+    from trid3nt.workflows.runtime.match import (
         Need, ask_for, base_ask, match, sources_with_coverage)
 
     need = Need(slot="observe", data_class="water quality sample",

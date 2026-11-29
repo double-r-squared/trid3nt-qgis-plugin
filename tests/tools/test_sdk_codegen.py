@@ -20,7 +20,7 @@ _DYE = "telemac_dye_release"
 
 
 def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch, tmp_path):
-    from trid3nt_harness.codegen import generate
+    from trid3nt.assist.codegen import generate
 
     _SUPPORT["_stubbed"](monkeypatch)
     bootstrap = tmp_path / "support"
@@ -57,7 +57,7 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     ({"bed": {"source": "fetch_dem", "bbox": [0]}}, "DEM_INPUT_ERROR"),
 ])
 def test_invalid_lines_refuse_without_a_script(tmp_path, values, code):
-    from trid3nt_harness.codegen import generate
+    from trid3nt.assist.codegen import generate
 
     result = generate(_DYE, values, Form({}, ready=True), case_dir=tmp_path)
     assert result.refusal[0] == code and not result.checked
@@ -65,7 +65,7 @@ def test_invalid_lines_refuse_without_a_script(tmp_path, values, code):
 
 
 def test_fetched_input_renders_its_named_request_and_rank(monkeypatch, tmp_path):
-    import trid3nt_harness.codegen as codegen
+    import trid3nt.assist.codegen as codegen
     from trid3nt.sdk.model import Staged
 
     monkeypatch.setattr(codegen, "_check", lambda path: ("from-harness", None))

@@ -407,7 +407,7 @@ No GOES and no ASOS refuses `DATA_NEED_UNMATCHED`.
 is which SHAPE of that class is asked for, a filter on the match, never a
 conversion. A slot whose ingestion reads one shape states it once (`reads=`):
 the weather reads station points and the rain a record, so a gridded product
-serving the same class is excluded before it is fetched. The match (`tools/search/match.py`) filters the rows on
+serving the same class is excluded before it is fetched. The match (`workflows/runtime/match.py`) filters the rows on
 class and place, holds a series source to the run's window, ranks on the cell
 against the mesh (a row that states no cell ranks after every row that does),
 on recency and on the native datum, and calls the survivors in rank order. A

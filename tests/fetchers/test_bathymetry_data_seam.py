@@ -468,7 +468,7 @@ def test_the_composite_row_is_gone_from_the_registry() -> None:
 
 
 def _bed_rank(lon: float, lat: float) -> list[str]:
-    from trid3nt.tools.search.match import Need, match, sources_with_coverage
+    from trid3nt.workflows.runtime.match import Need, match, sources_with_coverage
 
     choice = match(
         Need(slot="bed", data_class="bathymetry", lon=lon, lat=lat,
@@ -485,7 +485,7 @@ def test_the_bed_ladder_over_a_coastal_box_is_the_rows_in_the_sorts_own_order(
     The sort reads facts, not names: the measured records come first and the
     finest of them leads, and the global relief MODEL ranks below every one of
     them because of how its numbers were come by."""
-    from trid3nt.tools.search.match import Need, match, sources_with_coverage
+    from trid3nt.workflows.runtime.match import Need, match, sources_with_coverage
 
     laid = _bed_rank(-85.50, 29.90)
     assert laid == ["fetch_ehydro_surveys", "fetch_bluetopo", "fetch_cudem",

@@ -68,7 +68,7 @@ def test_a_pond_beside_the_pour_point_is_not_this_question_s_catchment():
     """Hydrography is one class and many things: a 50 m NHD waterbody within
     the seed's own search distance is mapped water and no catchment, and the
     feature the row asks for is what keeps it off the slot."""
-    from trid3nt.tools.search.match import (
+    from trid3nt.workflows.runtime.match import (
         Need, match, sources_with_coverage)
 
     domain = _rows()["domain"]

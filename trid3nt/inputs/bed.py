@@ -372,7 +372,7 @@ def _where(grid: Any) -> str:
 
 def _aged(surfaces: list[Any], labels: list[str]) -> str:
     """State how far apart in time the surfaces were measured, and which state no instant -> the line."""
-    from trid3nt.tools.search.match import instant
+    from trid3nt.workflows.runtime.match import instant
 
     from .run_notes import cut_coverage
 

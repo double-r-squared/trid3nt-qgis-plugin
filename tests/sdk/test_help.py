@@ -6,7 +6,7 @@ import pytest
 
 from trid3nt import case
 from trid3nt.inputs.user_input import WireArgsError
-from trid3nt.tools.search.describe_keywords.describe_keywords import (
+from trid3nt.tools.meta.describe_keywords.describe_keywords import (
     describe_keywords,
 )
 

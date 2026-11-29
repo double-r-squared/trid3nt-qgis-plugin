@@ -12,7 +12,7 @@ from trid3nt_contracts.coverage import DATA_CLASSES
 
 from trid3nt_server import server as agent_server
 from trid3nt_harness.tools.search.find_sources.find_sources import FIND_SOURCES
-from trid3nt.tools.search.match import covered_sources
+from trid3nt.workflows.runtime.match import covered_sources
 
 
 @pytest.fixture(scope="module")

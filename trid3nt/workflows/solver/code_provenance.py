@@ -26,6 +26,7 @@ ENGINE_PATHS: dict[str, tuple[str, ...]] = {
     "geoclaw": ("workers/geoclaw/", "trid3nt/workflows/geoclaw/"),
     "pestpp": ("workers/pestpp/", "trid3nt/workflows/pestpp/"),
     "epanet": ("workers/epanet/", "trid3nt/workflows/epanet/"),
+    "swmm": ("workers/swmm/", "trid3nt/workflows/swmm/"),
 }
 
 #: A commit list is a warning, not a changelog: past this many, the warning says how many and shows the newest.

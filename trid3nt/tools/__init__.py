@@ -174,7 +174,7 @@ from .derive.run_qgis_algorithm import run_qgis_algorithm  # noqa: E402,F401
 from trid3nt.workflows.solver.diagnostics import read_run_diagnostics  # noqa: E402,F401
 from trid3nt.workflows.solver import solver  # noqa: E402,F401
 
-from .search.describe_keywords.describe_keywords import describe_keywords  # noqa: E402,F401
+from .meta.describe_keywords.describe_keywords import describe_keywords  # noqa: E402,F401
 from .meta.set_config.set_config import set_config  # noqa: E402,F401
 
 from trid3nt.workflows.telemac.templates.dye_release.dye_release import telemac_dye_release as _telemac_dye_release  # noqa: E402,F401

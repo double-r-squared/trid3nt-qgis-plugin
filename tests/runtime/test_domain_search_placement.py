@@ -69,7 +69,7 @@ def test_with_neither_a_point_nor_a_domain_the_domain_is_never_guessed(asked):
 
 
 def test_a_row_with_no_span_asks_the_ground_the_point_stands_on():
-    from trid3nt.tools.search.match import AROUND_PLACE_DEG
+    from trid3nt.workflows.runtime.match import AROUND_PLACE_DEG
 
     west, south, east, north = fill._about(-100.0, 0.0, None)
     assert north - south == pytest.approx(2 * AROUND_PLACE_DEG)

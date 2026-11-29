@@ -110,7 +110,7 @@ def test_the_soil_row_asks_its_silt_clay_and_organic_carbon_beside_it():
 
 
 def test_a_soil_need_reaches_soilgrids_alone_asking_the_property_in_its_own_word(monkeypatch):
-    import trid3nt.tools.search.match as match_mod
+    import trid3nt.workflows.runtime.match as match_mod
 
     rows = {name: row for name, row in match_mod.sources_with_coverage() if row.data_class == "soil"}
     need = match_mod.Need(slot="soil", data_class="soil", of="sand", lon=-83.4, lat=35.05)

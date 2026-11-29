@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.tools.search.describe_keywords.describe_keywords import (
+from trid3nt.tools.meta.describe_keywords.describe_keywords import (
     DescribeKeywordsError,
     describe_keywords,
 )
@@ -118,7 +118,7 @@ def test_a_module_with_no_catalog_refuses_naming_the_ones_there_are():
 
 
 def _carried() -> list[str]:
-    from trid3nt.tools.search.describe_keywords.describe_keywords import (
+    from trid3nt.tools.meta.describe_keywords.describe_keywords import (
         _carried as carried)
 
     return sorted(carried())
@@ -137,7 +137,7 @@ def test_describing_a_keyword_of_every_carried_module_returns_its_entry():
     """Each carried module's FIRST dictionary keyword, asked by its exact
     name, comes back as that dictionary's own entry - no module is special."""
     from trid3nt.workflows.runtime.module import load_module_input
-    from trid3nt.tools.search.describe_keywords.describe_keywords import (
+    from trid3nt.tools.meta.describe_keywords.describe_keywords import (
         _carried as carried)
 
     for module, directory in carried().items():
@@ -212,7 +212,7 @@ def test_every_corpus_phrasing_surfaces_the_tool_model_free():
     import yaml
 
     import trid3nt_server.main as main
-    from trid3nt.tools.search.describe_keywords.describe_keywords import (
+    from trid3nt.tools.meta.describe_keywords.describe_keywords import (
         __file__ as here)
     from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
 

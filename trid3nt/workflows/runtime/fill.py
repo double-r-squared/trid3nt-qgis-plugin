@@ -25,7 +25,7 @@ from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.inputs.instant import NO_MOMENT_WORD
 from trid3nt.render.emission import current_emitter, substep
 from trid3nt.render.uri_registry import lookup_uri_for_handle
-from trid3nt.tools.search.match import (
+from trid3nt.workflows.runtime.match import (
     AROUND_PLACE_DEG, HELD_NOTHING, Need, dropped_from, filled, instant, match, sources_with_coverage)
 
 from .data import Producer, refuse_wrong_shape

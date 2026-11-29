@@ -22,7 +22,6 @@ _SUBSYSTEM_BY_MODULE: tuple[tuple[str, str], ...] = (
     ("trid3nt.tools.fetchers", "fetchers"),
     ("trid3nt.tools.derive", "derives"),
     ("trid3nt_harness.tools.search", "search"),
-    ("trid3nt.tools.search", "search"),
     ("trid3nt.render", "render"),
     ("trid3nt.tools.mesh", "mesh"),
     ("trid3nt.workflows.solver", "solver"),
@@ -119,7 +118,7 @@ def _data_entry(fetcher: str, row: Any) -> dict[str, Any]:
 def _classes() -> list[dict[str, Any]]:
     """Every row under its class and then its kind. The class is the row's own declaration, never
     inferred."""
-    from trid3nt.tools.search.match import sources_with_coverage
+    from trid3nt.workflows.runtime.match import sources_with_coverage
 
     grouped: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for name, row in sources_with_coverage():

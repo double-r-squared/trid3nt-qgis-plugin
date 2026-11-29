@@ -45,7 +45,7 @@ def test_the_domain_is_asked_for_as_the_land_water_edge():
 def test_the_coastline_is_the_only_hydrography_source_this_row_can_take():
     """The feature the row asks for is what selects: a waterbody, a reach and a
     traced basin are the same class and none of them is a land-water edge."""
-    from trid3nt.tools.search.match import (
+    from trid3nt.workflows.runtime.match import (
         Need, match, sources_with_coverage)
 
     domain = _rows()["domain"]

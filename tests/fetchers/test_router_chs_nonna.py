@@ -24,7 +24,7 @@ from trid3nt.tools.fetchers._router.errors import (
 from trid3nt.tools.fetchers._router.spec import (
     SpecLoadError, compose_specs_from_tree, load_spec, served_frames)
 from trid3nt.tools.fetchers.ocean.fetch_chs_nonna import hooks as nonna
-from trid3nt.tools.search.match import Need, match
+from trid3nt.workflows.runtime.match import Need, match
 
 #: Port Huron, on the St. Clair River where it leaves Lake Huron.
 PORT_HURON = (-82.4213, 42.9636)

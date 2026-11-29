@@ -27,7 +27,7 @@ def shapes_of(data_class: str) -> frozenset[str]:
     """The artifact CLASSES one data class arrives in, off the sources that measure it.
     Read from the rows, so a source published in a new shape widens what a slot accepts."""
     from trid3nt.tools.fetchers._router.registration import _SPEC_REGISTRY
-    from trid3nt.tools.search.match import sources_with_coverage
+    from trid3nt.workflows.runtime.match import sources_with_coverage
 
     return frozenset(
         str(_SPEC_REGISTRY[name].output.layer_type)

@@ -302,7 +302,7 @@ def test_a_required_series_need_with_no_moment_stated_refuses_naming_the_slot():
     name, and that no moment was stated."""
     from trid3nt.workflows.runtime import fill
     from trid3nt.workflows.runtime.errors import StepFailedError
-    from trid3nt.tools.search.match import NO_MOMENT
+    from trid3nt.workflows.runtime.match import NO_MOMENT
 
     class DATA:
         discharge = Input(DISCHARGE).need("discharge series")

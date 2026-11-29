@@ -21,7 +21,7 @@ from trid3nt.inputs.point import point as ingest_point
 from trid3nt.render.uri_registry import mint_source_handle
 from trid3nt.settings import setting
 from trid3nt.tools import register_tool
-from trid3nt.tools.search.match import (
+from trid3nt.workflows.runtime.match import (
     AROUND_PLACE_DEG, RANKED_ROWS, Need, excluded, filled, match, needed, picked_row,
     remedy, shown_params, sources_with_coverage)
 

@@ -1,0 +1,1431 @@
+{
+  "module": "swmm",
+  "engine": {
+    "name": "SWMM",
+    "version": "5.2.4",
+    "source": "https://github.com/USEPA/Stormwater-Management-Model/archive/refs/tags/v5.2.4.tar.gz",
+    "source_sha256": "2671c29306c6e59d94296a0a3f2173dc4e396a3a08ade18ae35dbe111b9af8b8",
+    "files": {
+      "keywords.c": "72b57bdeeef2a0dcb13fda205366b8c4fdad645b39b6afe822797f08866474fe",
+      "text.h": "ee576830c3f25ffc009ddd67805fc5221676eb8937fe2bc9fc98f9ebd327049b",
+      "enums.h": "4335e503d53ce29d4d0f6d6787b8e988641e29da3d7eec2fd505296a3cb29776",
+      "infil.h": "ff483f01cd72768482a49e732649fd1c37239359d68bee0ba801c4d58fe580a6",
+      "project.c": "e3c05dacbe0bc7c64382ea871117ceb3f9507f87060989fdf0393a45b124b38e",
+      "report.c": "0237998af9a36a6e397ca7a3c07d333a0c78188a668bcf82ed4b0d000c0f3efb"
+    }
+  },
+  "keywords": [
+    {
+      "keyword": "FLOW_UNITS",
+      "identifier": "OPTIONS_FLOW_UNITS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": " Engine default comment: CFS flow units.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "CFS",
+      "choices": [
+        "CFS",
+        "GPM",
+        "MGD",
+        "CMS",
+        "LPS",
+        "MLD"
+      ]
+    },
+    {
+      "keyword": "INFILTRATION",
+      "identifier": "OPTIONS_INFILTRATION",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "choice of infiltration modeling method Engine default comment: Horton infiltration method.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "HORTON",
+      "choices": [
+        "HORTON",
+        "MODIFIED_HORTON",
+        "GREEN_AMPT",
+        "MODIFIED_GREEN_AMPT",
+        "CURVE_NUMBER"
+      ]
+    },
+    {
+      "keyword": "FLOW_ROUTING",
+      "identifier": "OPTIONS_FLOW_ROUTING",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "choice of flow routing method Engine default comment: Dynamic wave flow routing method.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "DYNWAVE",
+      "choices": [
+        "NONE",
+        "STEADY",
+        "KINWAVE",
+        "XKINWAVE",
+        "DYNWAVE",
+        "NF",
+        "KW",
+        "EKW",
+        "DW"
+      ]
+    },
+    {
+      "keyword": "START_DATE",
+      "identifier": "OPTIONS_START_DATE",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "simulation start date",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "START_TIME",
+      "identifier": "OPTIONS_START_TIME",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "simulation start time of day",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "00:00:00"
+    },
+    {
+      "keyword": "END_DATE",
+      "identifier": "OPTIONS_END_DATE",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "simulation ending date",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "END_TIME",
+      "identifier": "OPTIONS_END_TIME",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "simulation ending time of day",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "00:00:00"
+    },
+    {
+      "keyword": "REPORT_START_DATE",
+      "identifier": "OPTIONS_REPORT_START_DATE",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "reporting start date",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "REPORT_START_TIME",
+      "identifier": "OPTIONS_REPORT_START_TIME",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "reporting start time of day",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "SWEEP_START",
+      "identifier": "OPTIONS_SWEEP_START",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "day of year when street sweeping begins or when it ends (year is arbitrarily set to 1947 so that the dayOfYear function can be applied)",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "SWEEP_END",
+      "identifier": "OPTIONS_SWEEP_END",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "day of year when street sweeping begins or when it ends (year is arbitrarily set to 1947 so that the dayOfYear function can be applied)",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "DRY_DAYS",
+      "identifier": "OPTIONS_DRY_DAYS",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "number of antecedent dry days Engine default comment: Antecedent dry days.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.0
+    },
+    {
+      "keyword": "WET_STEP",
+      "identifier": "OPTIONS_WET_STEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "runoff or reporting time steps (input is in hrs:min:sec format, time step saved as seconds) Engine default comment: Runoff wet time step (secs).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "00:05:00"
+    },
+    {
+      "keyword": "DRY_STEP",
+      "identifier": "OPTIONS_DRY_STEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "runoff or reporting time steps (input is in hrs:min:sec format, time step saved as seconds) Engine default comment: Runoff dry time step (secs).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "01:00:00"
+    },
+    {
+      "keyword": "ROUTING_STEP",
+      "identifier": "OPTIONS_ROUTING_STEP",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "routing or lengthening time step (in decimal seconds) (lengthening time step is used in Courant stability formula to artificially lengthen conduits for dynamic wave flow routing (a value of 0 means that no lengthening is used)) Engine default comment: Routing time step (secs).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 20.0
+    },
+    {
+      "keyword": "RULE_STEP",
+      "identifier": "OPTIONS_RULE_STEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "runoff or reporting time steps (input is in hrs:min:sec format, time step saved as seconds) Engine default comment: Rules evaluated at each routing step.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "00:00:00"
+    },
+    {
+      "keyword": "REPORT_STEP",
+      "identifier": "OPTIONS_REPORT_STEP",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "runoff or reporting time steps (input is in hrs:min:sec format, time step saved as seconds) Engine default comment: Reporting time step (secs).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "00:15:00"
+    },
+    {
+      "keyword": "ALLOW_PONDING",
+      "identifier": "OPTIONS_ALLOW_PONDING",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: No ponding at nodes.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "INERTIAL_DAMPING",
+      "identifier": "OPTIONS_INERTIAL_DAMPING",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "type of damping applied to inertial terms of dynamic wave routing Engine default comment: Partial inertial damping.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "PARTIAL",
+      "choices": [
+        "NONE",
+        "PARTIAL",
+        "FULL"
+      ]
+    },
+    {
+      "keyword": "SLOPE_WEIGHTING",
+      "identifier": "OPTIONS_SLOPE_WEIGHTING",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Use slope weighting.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "YES",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "VARIABLE_STEP",
+      "identifier": "OPTIONS_VARIABLE_STEP",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "safety factor applied to variable time step estimates under dynamic wave flow routing (value of 0 indicates that variable time step option not used) Engine default comment: Variable time step reduced to 75%.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.75
+    },
+    {
+      "keyword": "NORMAL_FLOW_LIMITED",
+      "identifier": "OPTIONS_NORMAL_FLOW_LIMITED",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": " Engine default comment: Default normal flow limitation.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "BOTH",
+      "choices": [
+        "SLOPE",
+        "FROUDE",
+        "BOTH",
+        "NONE"
+      ]
+    },
+    {
+      "keyword": "LENGTHENING_STEP",
+      "identifier": "OPTIONS_LENGTHENING_STEP",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "routing or lengthening time step (in decimal seconds) (lengthening time step is used in Courant stability formula to artificially lengthen conduits for dynamic wave flow routing (a value of 0 means that no lengthening is used)) Engine default comment: No lengthening of conduits.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.0
+    },
+    {
+      "keyword": "MIN_SURFAREA",
+      "identifier": "OPTIONS_MIN_SURFAREA",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "minimum surface area (ft2 or sq. meters) associated with nodes under dynamic wave flow routing Engine default comment: Force use of default min. surface area.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.0
+    },
+    {
+      "keyword": "COMPATIBILITY",
+      "identifier": "OPTIONS_COMPATIBILITY",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "compatibility option for selecting solution method for dynamic wave flow routing (NOT CURRENTLY USED) Engine default comment: Use SWMM 4 up/dn weighting method.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "4",
+      "choices": [
+        "3",
+        "4",
+        "5"
+      ]
+    },
+    {
+      "keyword": "SKIP_STEADY_STATE",
+      "identifier": "OPTIONS_SKIP_STEADY_STATE",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Do flow routing in steady state periods.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "TEMPDIR",
+      "identifier": "OPTIONS_TEMPDIR",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Temporary Directory",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "IGNORE_RAINFALL",
+      "identifier": "OPTIONS_IGNORE_RAINFALL",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Analyze rainfall/runoff.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "FORCE_MAIN_EQUATION",
+      "identifier": "OPTIONS_FORCE_MAIN_EQUATION",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": " Engine default comment: Hazen-Williams eqn. for force mains.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "H-W",
+      "choices": [
+        "H-W",
+        "D-W"
+      ]
+    },
+    {
+      "keyword": "LINK_OFFSETS",
+      "identifier": "OPTIONS_LINK_OFFSETS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": " Engine default comment: Use depth for link offsets.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "DEPTH",
+      "choices": [
+        "DEPTH",
+        "ELEVATION"
+      ]
+    },
+    {
+      "keyword": "MIN_SLOPE",
+      "identifier": "OPTIONS_MIN_SLOPE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "minimum conduit slope (%) Engine default comment: No user supplied minimum conduit slope.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.0
+    },
+    {
+      "keyword": "IGNORE_SNOWMELT",
+      "identifier": "OPTIONS_IGNORE_SNOWMELT",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Analyze snowmelt.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "IGNORE_GROUNDWATER",
+      "identifier": "OPTIONS_IGNORE_GROUNDWATER",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Analyze groundwater.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "IGNORE_ROUTING",
+      "identifier": "OPTIONS_IGNORE_ROUTING",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Analyze flow routing.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "IGNORE_QUALITY",
+      "identifier": "OPTIONS_IGNORE_QUALITY",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Analyze water quality.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "MAX_TRIALS",
+      "identifier": "OPTIONS_MAX_TRIALS",
+      "type": "INTEGER",
+      "size": 1,
+      "unbounded": false,
+      "help": "maximum trials / time step for dynamic wave routing Engine default comment: Force use of default max. trials.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "HEAD_TOLERANCE",
+      "identifier": "OPTIONS_HEAD_TOLERANCE",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "head convergence tolerance for dynamic wave routing Engine default comment: Force use of default head tolerance.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.0
+    },
+    {
+      "keyword": "SYS_FLOW_TOL",
+      "identifier": "OPTIONS_SYS_FLOW_TOL",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "steady state tolerance on system inflow - outflow Engine default comment: System flow tolerance for steady state.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 5.0
+    },
+    {
+      "keyword": "LAT_FLOW_TOL",
+      "identifier": "OPTIONS_LAT_FLOW_TOL",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": "steady state tolerance on nodal lateral inflow Engine default comment: Lateral flow tolerance for steady state.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 5.0
+    },
+    {
+      "keyword": "IGNORE_RDII",
+      "identifier": "OPTIONS_IGNORE_RDII",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Yes/No options (NO = 0, YES = 1) Engine default comment: Analyze RDII.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "MINIMUM_STEP",
+      "identifier": "OPTIONS_MINIMUM_STEP",
+      "type": "REAL",
+      "size": 1,
+      "unbounded": false,
+      "help": " Engine default comment: Minimum variable time step (sec).",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.5
+    },
+    {
+      "keyword": "THREADS",
+      "identifier": "OPTIONS_THREADS",
+      "type": "INTEGER",
+      "size": 1,
+      "unbounded": false,
+      "help": " Engine default comment: Number of parallel threads to use.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1
+    },
+    {
+      "keyword": "SURCHARGE_METHOD",
+      "identifier": "OPTIONS_SURCHARGE_METHOD",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "method used for surcharging in dynamic wave flow routing Engine default comment: Use EXTRAN method for surcharging.",
+      "rubrique": [
+        "OPTIONS"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "EXTRAN",
+      "choices": [
+        "EXTRAN",
+        "SLOT"
+      ]
+    },
+    {
+      "keyword": "DISABLED",
+      "identifier": "REPORT_DISABLED",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Report flag DISABLED; takes NO or YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "INPUT",
+      "identifier": "REPORT_INPUT",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Report flag INPUT; takes NO or YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "SUBCATCH",
+      "identifier": "REPORT_SUBCATCH",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Reports NONE or ALL of the objects, or only the listed IDs.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NONE"
+    },
+    {
+      "keyword": "NODE",
+      "identifier": "REPORT_NODE",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Reports NONE or ALL of the objects, or only the listed IDs.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NONE"
+    },
+    {
+      "keyword": "LINK",
+      "identifier": "REPORT_LINK",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Reports NONE or ALL of the objects, or only the listed IDs.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NONE"
+    },
+    {
+      "keyword": "CONTINUITY",
+      "identifier": "REPORT_CONTINUITY",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Report flag CONTINUITY; takes NO or YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "YES",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "FLOWSTATS",
+      "identifier": "REPORT_FLOWSTATS",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Report flag FLOWSTATS; takes NO or YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "YES",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "CONTROL",
+      "identifier": "REPORT_CONTROL",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Report flag CONTROL; takes NO or YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    },
+    {
+      "keyword": "AVERAGES",
+      "identifier": "REPORT_AVERAGES",
+      "type": "STRING",
+      "size": 1,
+      "unbounded": false,
+      "help": "Report flag AVERAGES; takes NO or YES.",
+      "rubrique": [
+        "REPORT"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "NO",
+      "choices": [
+        "NO",
+        "YES"
+      ]
+    }
+  ],
+  "sections": {
+    "TITLE": {
+      "match": "[TITLE"
+    },
+    "OPTION": {
+      "match": "[OPTION"
+    },
+    "FILE": {
+      "match": "[FILE"
+    },
+    "RAINGAGE": {
+      "match": "[RAINGAGE"
+    },
+    "TEMPERATURE": {
+      "match": "[TEMPERATURE"
+    },
+    "EVAP": {
+      "match": "[EVAP"
+    },
+    "SUBCATCHMENT": {
+      "match": "[SUBCATCHMENT"
+    },
+    "SUBAREA": {
+      "match": "[SUBAREA"
+    },
+    "INFIL": {
+      "match": "[INFIL"
+    },
+    "AQUIFER": {
+      "match": "[AQUIFER"
+    },
+    "GROUNDWATER": {
+      "match": "[GROUNDWATER"
+    },
+    "SNOWPACK": {
+      "match": "[SNOWPACK"
+    },
+    "JUNC": {
+      "match": "[JUNC"
+    },
+    "OUTFALL": {
+      "match": "[OUTFALL"
+    },
+    "STORAGE": {
+      "match": "[STORAGE"
+    },
+    "DIVIDER": {
+      "match": "[DIVIDER"
+    },
+    "CONDUIT": {
+      "match": "[CONDUIT"
+    },
+    "PUMP": {
+      "match": "[PUMP"
+    },
+    "ORIFICE": {
+      "match": "[ORIFICE"
+    },
+    "WEIR": {
+      "match": "[WEIR"
+    },
+    "OUTLET": {
+      "match": "[OUTLET"
+    },
+    "XSECT": {
+      "match": "[XSECT"
+    },
+    "TRANSECT": {
+      "match": "[TRANSECT"
+    },
+    "LOSS": {
+      "match": "[LOSS"
+    },
+    "CONTROL": {
+      "match": "[CONTROL"
+    },
+    "POLLUT": {
+      "match": "[POLLUT"
+    },
+    "LANDUSE": {
+      "match": "[LANDUSE"
+    },
+    "BUILDUP": {
+      "match": "[BUILDUP"
+    },
+    "WASHOFF": {
+      "match": "[WASHOFF"
+    },
+    "COVERAGE": {
+      "match": "[COVERAGE"
+    },
+    "INFLOW": {
+      "match": "[INFLOW"
+    },
+    "DWF": {
+      "match": "[DWF"
+    },
+    "PATTERN": {
+      "match": "[PATTERN"
+    },
+    "RDII": {
+      "match": "[RDII"
+    },
+    "HYDROGRAPH": {
+      "match": "[HYDROGRAPH"
+    },
+    "LOADING": {
+      "match": "[LOADING"
+    },
+    "TREATMENT": {
+      "match": "[TREATMENT"
+    },
+    "CURVE": {
+      "match": "[CURVE"
+    },
+    "TIMESERIES": {
+      "match": "[TIMESERIES"
+    },
+    "REPORT": {
+      "match": "[REPORT"
+    },
+    "COORDINATE": {
+      "match": "[COORDINATE"
+    },
+    "VERTICES": {
+      "match": "[VERTICES"
+    },
+    "POLYGON": {
+      "match": "[POLYGON"
+    },
+    "LABEL": {
+      "match": "[LABEL"
+    },
+    "SYMBOL": {
+      "match": "[SYMBOL"
+    },
+    "BACKDROP": {
+      "match": "[BACKDROP"
+    },
+    "TAG": {
+      "match": "[TAG"
+    },
+    "PROFILE": {
+      "match": "[PROFILE"
+    },
+    "MAP": {
+      "match": "[MAP"
+    },
+    "LID_CONTROL": {
+      "match": "[LID_CONTROL"
+    },
+    "LID_USAGE": {
+      "match": "[LID_USAGE"
+    },
+    "GWF": {
+      "match": "[GWF"
+    },
+    "ADJUSTMENT": {
+      "match": "[ADJUSTMENT"
+    },
+    "EVENT": {
+      "match": "[EVENT"
+    },
+    "STREET": {
+      "match": "[STREET"
+    },
+    "INLET_USAGE": {
+      "match": "[INLET_USAGE"
+    },
+    "INLET": {
+      "match": "[INLET"
+    }
+  },
+  "vocabularies": {
+    "BuildupTypeWords": [
+      "NONE",
+      "POW",
+      "EXP",
+      "SAT",
+      "EXT"
+    ],
+    "CurveTypeWords": [
+      "STORAGE",
+      "DIVERSION",
+      "TIDAL",
+      "RATING",
+      "CONTROL",
+      "SHAPE",
+      "WEIR",
+      "PUMP1",
+      "PUMP2",
+      "PUMP3",
+      "PUMP4",
+      "PUMP5"
+    ],
+    "DividerTypeWords": [
+      "CUTOFF",
+      "TABULAR",
+      "WEIR",
+      "OVERFLOW"
+    ],
+    "EvapTypeWords": [
+      "CONSTANT",
+      "MONTHLY",
+      "TIMESERIES",
+      "TEMPERATURE",
+      "FILE",
+      "RECOVERY",
+      "DRY_ONLY"
+    ],
+    "FileTypeWords": [
+      "RAINFALL",
+      "RUNOFF",
+      "HOTSTART",
+      "RDII",
+      "INFLOWS",
+      "OUTFLOWS"
+    ],
+    "FileModeWords": [
+      "NO",
+      "SCRATCH",
+      "USE",
+      "SAVE"
+    ],
+    "FlowUnitWords": [
+      "CFS",
+      "GPM",
+      "MGD",
+      "CMS",
+      "LPS",
+      "MLD"
+    ],
+    "ForceMainEqnWords": [
+      "H-W",
+      "D-W"
+    ],
+    "GageDataWords": [
+      "TIMESERIES",
+      "FILE"
+    ],
+    "InfilModelWords": [
+      "HORTON",
+      "MODIFIED_HORTON",
+      "GREEN_AMPT",
+      "MODIFIED_GREEN_AMPT",
+      "CURVE_NUMBER"
+    ],
+    "InertDampingWords": [
+      "NONE",
+      "PARTIAL",
+      "FULL"
+    ],
+    "LinkOffsetWords": [
+      "DEPTH",
+      "ELEVATION"
+    ],
+    "LinkTypeWords": [
+      "CONDUIT",
+      "PUMP",
+      "ORIFICE",
+      "WEIR",
+      "OUTLET"
+    ],
+    "LoadUnitsWords": [
+      "lbs",
+      "kg",
+      "LogN"
+    ],
+    "NodeTypeWords": [
+      "JUNCTION",
+      "OUTFALL",
+      "STORAGE",
+      "DIVIDER"
+    ],
+    "NoneAllWords": [
+      "NONE",
+      "ALL"
+    ],
+    "NormalFlowWords": [
+      "SLOPE",
+      "FROUDE",
+      "BOTH",
+      "NONE"
+    ],
+    "NormalizerWords": [
+      "AREA",
+      "CURB"
+    ],
+    "NoYesWords": [
+      "NO",
+      "YES"
+    ],
+    "OffOnWords": [
+      "OFF",
+      "ON"
+    ],
+    "OldRouteModelWords": [
+      "NONE",
+      "NF",
+      "KW",
+      "EKW",
+      "DW"
+    ],
+    "OptionWords": [
+      "FLOW_UNITS",
+      "INFILTRATION",
+      "FLOW_ROUTING",
+      "START_DATE",
+      "START_TIME",
+      "END_DATE",
+      "END_TIME",
+      "REPORT_START_DATE",
+      "REPORT_START_TIME",
+      "SWEEP_START",
+      "SWEEP_END",
+      "DRY_DAYS",
+      "WET_STEP",
+      "DRY_STEP",
+      "ROUTING_STEP",
+      "RULE_STEP",
+      "REPORT_STEP",
+      "ALLOW_PONDING",
+      "INERTIAL_DAMPING",
+      "SLOPE_WEIGHTING",
+      "VARIABLE_STEP",
+      "NORMAL_FLOW_LIMITED",
+      "LENGTHENING_STEP",
+      "MIN_SURFAREA",
+      "COMPATIBILITY",
+      "SKIP_STEADY_STATE",
+      "TEMPDIR",
+      "IGNORE_RAINFALL",
+      "FORCE_MAIN_EQUATION",
+      "LINK_OFFSETS",
+      "MIN_SLOPE",
+      "IGNORE_SNOWMELT",
+      "IGNORE_GROUNDWATER",
+      "IGNORE_ROUTING",
+      "IGNORE_QUALITY",
+      "MAX_TRIALS",
+      "HEAD_TOLERANCE",
+      "SYS_FLOW_TOL",
+      "LAT_FLOW_TOL",
+      "IGNORE_RDII",
+      "MINIMUM_STEP",
+      "THREADS",
+      "SURCHARGE_METHOD"
+    ],
+    "OrificeTypeWords": [
+      "SIDE",
+      "BOTTOM"
+    ],
+    "OutfallTypeWords": [
+      "FREE",
+      "NORMAL",
+      "FIXED",
+      "TIDAL",
+      "TIMESERIES"
+    ],
+    "PatternTypeWords": [
+      "MONTHLY",
+      "DAILY",
+      "HOURLY",
+      "WEEKEND"
+    ],
+    "PondingUnitsWords": [
+      "Feet",
+      "Meters"
+    ],
+    "ProcessVarWords": [
+      "HRT",
+      "DT",
+      "FLOW",
+      "DEPTH",
+      "AREA"
+    ],
+    "PumpTypeWords": [
+      "TYPE1",
+      "TYPE2",
+      "TYPE3",
+      "TYPE4",
+      "TYPE5",
+      "IDEAL"
+    ],
+    "QualUnitsWords": [
+      "MG/L",
+      "UG/L",
+      "#/L"
+    ],
+    "RainTypeWords": [
+      "INTENSITY",
+      "VOLUME",
+      "CUMULATIVE"
+    ],
+    "RainUnitsWords": [
+      "IN",
+      "MM"
+    ],
+    "RelationWords": [
+      "TABULAR",
+      "FUNCTIONAL",
+      "CYLINDRICAL",
+      "CONICAL",
+      "PARABOLIC",
+      "PYRAMIDAL"
+    ],
+    "ReportWords": [
+      "DISABLED",
+      "INPUT",
+      "SUBCATCH",
+      "NODE",
+      "LINK",
+      "CONTINUITY",
+      "FLOWSTATS",
+      "CONTROL",
+      "AVERAGES",
+      "NODESTATS"
+    ],
+    "RouteModelWords": [
+      "NONE",
+      "STEADY",
+      "KINWAVE",
+      "XKINWAVE",
+      "DYNWAVE"
+    ],
+    "RuleKeyWords": [
+      "RULE",
+      "IF",
+      "AND",
+      "OR",
+      "THEN",
+      "ELSE",
+      "PRIORITY"
+    ],
+    "SectWords": [
+      "[TITLE",
+      "[OPTION",
+      "[FILE",
+      "[RAINGAGE",
+      "[TEMPERATURE",
+      "[EVAP",
+      "[SUBCATCHMENT",
+      "[SUBAREA",
+      "[INFIL",
+      "[AQUIFER",
+      "[GROUNDWATER",
+      "[SNOWPACK",
+      "[JUNC",
+      "[OUTFALL",
+      "[STORAGE",
+      "[DIVIDER",
+      "[CONDUIT",
+      "[PUMP",
+      "[ORIFICE",
+      "[WEIR",
+      "[OUTLET",
+      "[XSECT",
+      "[TRANSECT",
+      "[LOSS",
+      "[CONTROL",
+      "[POLLUT",
+      "[LANDUSE",
+      "[BUILDUP",
+      "[WASHOFF",
+      "[COVERAGE",
+      "[INFLOW",
+      "[DWF",
+      "[PATTERN",
+      "[RDII",
+      "[HYDROGRAPH",
+      "[LOADING",
+      "[TREATMENT",
+      "[CURVE",
+      "[TIMESERIES",
+      "[REPORT",
+      "[COORDINATE",
+      "[VERTICES",
+      "[POLYGON",
+      "[LABEL",
+      "[SYMBOL",
+      "[BACKDROP",
+      "[TAG",
+      "[PROFILE",
+      "[MAP",
+      "[LID_CONTROL",
+      "[LID_USAGE",
+      "[GWF",
+      "[ADJUSTMENT",
+      "[EVENT",
+      "[STREET",
+      "[INLET_USAGE",
+      "[INLET"
+    ],
+    "SnowmeltWords": [
+      "PLOWABLE",
+      "IMPERV",
+      "PERV",
+      "REMOVAL"
+    ],
+    "SurchargeWords": [
+      "EXTRAN",
+      "SLOT"
+    ],
+    "TempKeyWords": [
+      "TIMESERIES",
+      "FILE",
+      "WINDSPEED",
+      "SNOWMELT",
+      "ADC"
+    ],
+    "TransectKeyWords": [
+      "NC",
+      "X1",
+      "GR"
+    ],
+    "TreatTypeWords": [
+      "REMOVAL",
+      "CONCEN"
+    ],
+    "UHTypeWords": [
+      "SHORT",
+      "MEDIUM",
+      "LONG"
+    ],
+    "VolUnitsWords": [
+      "10^6 gal",
+      "10^6 ltr"
+    ],
+    "VolUnitsWords2": [
+      "gal",
+      "ltr"
+    ],
+    "WashoffTypeWords": [
+      "NONE",
+      "EXP",
+      "RC",
+      "EMC"
+    ],
+    "WeirTypeWords": [
+      "TRANSVERSE",
+      "SIDEFLOW",
+      "V-NOTCH",
+      "TRAPEZOIDAL",
+      "ROADWAY"
+    ],
+    "XsectTypeWords": [
+      "DUMMY",
+      "CIRCULAR",
+      "FILLED_CIRCULAR",
+      "RECT_CLOSED",
+      "RECT_OPEN",
+      "TRAPEZOIDAL",
+      "TRIANGULAR",
+      "PARABOLIC",
+      "POWER",
+      "RECT_TRIANGULAR",
+      "RECT_ROUND",
+      "MODBASKETHANDLE",
+      "HORIZ_ELLIPSE",
+      "VERT_ELLIPSE",
+      "ARCH",
+      "EGG",
+      "HORSESHOE",
+      "GOTHIC",
+      "CATENARY",
+      "SEMIELLIPTICAL",
+      "BASKETHANDLE",
+      "SEMICIRCULAR",
+      "IRREGULAR",
+      "CUSTOM",
+      "FORCE_MAIN",
+      "STREET"
+    ]
+  },
+  "unexposed": [
+    "[REPORT] NODESTATS (read and ignored)"
+  ]
+}

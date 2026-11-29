@@ -207,7 +207,7 @@ next where that held nothing - so a chat run picks as it always has.
 
 ## Generating a case script
 
-The harness entry point is `trid3nt_harness.codegen.generate(template, values, form, case_dir=...)`,
+The entry point is `trid3nt.assist.codegen.generate(template, values, form, case_dir=...)`,
 where `form` comes from a strict SDK fill with the harness loaded.
 `Script` carries `text`, `path`, `checked`, and a typed `refusal`.
 The generator supports called templates with a checked staged deck. Each

@@ -212,7 +212,7 @@ def test_the_weather_is_asked_over_a_window_bracketing_the_deck():
     source spells that window under, and a source that spells them as INSTANTS
     is asked at the instant, so a window shorter than a day is not two of the
     same day."""
-    from trid3nt.tools.search.match import (
+    from trid3nt.workflows.runtime.match import (
         Need, base_ask, match, sources_with_coverage)
     from trid3nt.workflows.runtime.fill import _closes
 

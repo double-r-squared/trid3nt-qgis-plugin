@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.tools.search.describe_keywords.describe_keywords import describe_keywords
+from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 from trid3nt.workflows.pestpp.authoring.control import Observed, Parameter, write_control
 from trid3nt.workflows.pestpp.errors import PestppError
 from trid3nt.workflows.pestpp.modules import LOCKED, PESTPP

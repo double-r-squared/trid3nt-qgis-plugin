@@ -619,7 +619,7 @@ class Model:
 
     def _help_named(self, name: str) -> str:
         from trid3nt.inputs.user_input import WireArgsError
-        from trid3nt.tools.search.describe_keywords.describe_keywords import (
+        from trid3nt.tools.meta.describe_keywords.describe_keywords import (
             DescribeKeywordsError, describe_keywords)
 
         try:
@@ -815,7 +815,7 @@ def _short(value: Any) -> str:
 
 def _keyword_line(held: Keyword) -> str:
     """One keyword's dictionary help as one line; empty where the dictionary carries no entry for it."""
-    from trid3nt.tools.search.describe_keywords.describe_keywords import (
+    from trid3nt.tools.meta.describe_keywords.describe_keywords import (
         DescribeKeywordsError, describe_keywords)
 
     try:

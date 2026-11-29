@@ -7,7 +7,7 @@ import asyncio
 from trid3nt_contracts import new_ulid
 
 from trid3nt.inputs.input import Input
-from trid3nt.tools.search.match import Need, match, sources_with_coverage
+from trid3nt.workflows.runtime.match import Need, match, sources_with_coverage
 
 from ..runtime.bare import BareWorkflow, native_files
 from ..runtime.fill import MISSING, Fill, Verdict, production

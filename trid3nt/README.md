@@ -21,8 +21,9 @@ with nothing registered nothing is emitted and nothing asks.
 | `inputs/` | Every input into the system as a typed value: a Point, an Extent and a Shape, each with one ingestion from every form a user hands it in, and the user's own file adopted as a layer. |
 | `sdk/` | The SDK's own front: `case(name)` and a Model over a pinned called or copied template, set by attribute, filled and run in-process, unattended. |
 | `render/` | The format set a product reaches the map in - a COG raster, a GeoJSON vector, an MDAL mesh, a chart payload - and everything it passes through on the way. |
+| `assist/` | What assists a run beyond its tools: the case-script codegen and the fill policy the control plane registers. |
 | `session/` | The requests a live QGIS session answers - a processing run, a provider layer - and the replies they park on; with no session bound each refuses. |
 | `settings/` | The changeable judgments: one keyword dictionary, three levels (default, the user's file, the run), and the one reader every module calls. |
 | `store/` | What the daemon keeps: the object store, the case documents, and the sweep over the cache. |
-| `tools/` | The registered tool surface: fetchers and derive tools, the mesh front, with search and meta beside them. |
+| `tools/` | The registered tool surface: fetchers and derive tools, the mesh front, with meta beside them. |
 | `workflows/` | The engine layer: the template runtime, the executor, the engine packages. |

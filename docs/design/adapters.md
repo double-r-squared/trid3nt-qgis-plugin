@@ -91,7 +91,7 @@ Every source's phrasings index as documents named `find_sources`, so a message
 about its data ranks the door and spends one slot.
 
 Each `find_sources` row is FILLED: the request is built by the match's filler
-(`tools/search/match.py` `filled`, the same function a template's need row is
+(`workflows/runtime/match.py` `filled`, the same function a template's need row is
 filled through) and held server-side under a handle `S<n>`, minted per Case in the
 session's layer registry beside the `L<n>` handles and persisted with them, so a
 number the model has seen is never reused within the Case. The row shows, in our

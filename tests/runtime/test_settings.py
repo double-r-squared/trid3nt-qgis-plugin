@@ -36,7 +36,7 @@ def test_every_entry_carries_its_family_default_and_where_the_default_comes_from
 
 
 def test_describe_keywords_serves_the_dictionary_with_its_source():
-    from trid3nt.tools.search.describe_keywords.describe_keywords import describe_keywords
+    from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 
     found = describe_keywords(module="settings", query="how far a fill searches")
     top = found["matches"][0]["keywords"][0]

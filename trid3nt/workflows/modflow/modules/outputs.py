@@ -609,7 +609,7 @@ def _saved_at(solved: Solved, t: float) -> str:
     """A saved time as the UTC instant it stands for on the run's own clock."""
     from datetime import timedelta
 
-    from trid3nt.tools.search.match import instant
+    from trid3nt.workflows.runtime.match import instant
 
     return (instant(solved.run.get("reference_time"))
             + timedelta(seconds=float(t))).isoformat()
@@ -622,7 +622,7 @@ def _sampled_step(observed: Observation, solved: Solved, times: Any) -> int:
 
     from trid3nt.inputs.observation import _in_window
     from trid3nt.settings import setting
-    from trid3nt.tools.search.match import instant
+    from trid3nt.workflows.runtime.match import instant
 
     if len(times) == 1:
         return 0

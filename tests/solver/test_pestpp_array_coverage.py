@@ -175,7 +175,7 @@ def test_a_gwt_array_is_tuned_when_the_deck_couples_gwt(tmp_path):
 
 
 def test_describe_keywords_lists_a_list_column_read_only():
-    from trid3nt.tools.search.describe_keywords.describe_keywords import describe_keywords
+    from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 
     entry = describe_keywords(module="gwf", keyword="RIV_COND")["entry"]
     assert entry["settable"] is False and entry["calibration_target"] is True

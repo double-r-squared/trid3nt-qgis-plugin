@@ -67,7 +67,7 @@ def test_the_sea_state_is_a_row_on_the_reserved_wave_slot():
 def test_the_buoys_are_what_answers_the_sea_state_row():
     """The class the row states has to reach a source that measures it here; a
     row no source serves is a question that cannot be asked."""
-    from trid3nt.tools.search.match import (
+    from trid3nt.workflows.runtime.match import (
         Need, match, sources_with_coverage)
 
     wave = _rows()["wave"]

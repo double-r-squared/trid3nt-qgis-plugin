@@ -275,7 +275,7 @@ def test_a_box_with_no_cloud_cover_is_a_missing_reading_not_a_clear_one():
 # -- the match -------------------------------------------------------------------------------------------------------- #
 
 def _ranked(lon, lat, opens="2026-11-19T21:00:00+00:00", until="2026-11-19T22:00:00+00:00"):
-    from trid3nt.tools.search.match import Need, match, sources_with_coverage
+    from trid3nt.workflows.runtime.match import Need, match, sources_with_coverage
 
     need = Need(slot="cloud", data_class="cloud cover", lon=lon, lat=lat, geometry="point", opens=opens, until=until)
     return match(need, sources_with_coverage())
@@ -297,7 +297,7 @@ def test_a_window_before_goes_holds_anything_is_left_to_asos():
 
 
 def test_the_goes_row_is_asked_by_the_point_and_the_window():
-    from trid3nt.tools.search.match import Need, base_ask
+    from trid3nt.workflows.runtime.match import Need, base_ask
 
     choice = _ranked(-93.6, 41.6)
     ask = base_ask(choice, "cloud", None, -93.6, 41.6, "2026-11-19T21:00:00+00:00", "2026-11-19T22:00:00+00:00")

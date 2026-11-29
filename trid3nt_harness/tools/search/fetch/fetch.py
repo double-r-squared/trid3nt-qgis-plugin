@@ -18,7 +18,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.render.uri_registry import SOURCE_HANDLE_RE, held_source_request
 from trid3nt.tools import TOOL_REGISTRY, register_tool
 from trid3nt_harness.tools.search.find_sources.find_sources import params_line, window_of
-from trid3nt.tools.search.match import (
+from trid3nt.workflows.runtime.match import (
     AROUND_PLACE_DEG, Need, filled, unreached, window_params)
 from trid3nt_harness.tools.tool_arg_normalizer import _SILENT_DROP, normalize_args
 

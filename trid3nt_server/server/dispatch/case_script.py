@@ -24,7 +24,7 @@ from trid3nt.store import objects
 from trid3nt.store.objects import sha256_of
 from trid3nt.workflows.runtime.script import Capture
 from trid3nt.workflows.runtime.workflow import Deck
-from trid3nt_harness.codegen import check_lines, check_study_lines
+from trid3nt.assist.codegen import check_lines, check_study_lines
 
 _ID = TypeAdapter(ULIDStr)
 

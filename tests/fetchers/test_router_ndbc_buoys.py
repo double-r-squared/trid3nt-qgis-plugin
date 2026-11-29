@@ -286,7 +286,7 @@ def test_the_rows_floor_is_the_first_measured_wave_and_not_a_files_existence(
 async def test_a_1973_window_at_46001_lists_no_buoy(monkeypatch):
     """Under the floor there is nothing to ask: the match drops the source by
     name rather than selling a window whose files measure no sea state."""
-    from trid3nt.tools.search import match
+    from trid3nt.workflows.runtime import match
     from trid3nt_harness.tools.search.find_sources import find_sources
 
     monkeypatch.setattr(nb, "get_client", lambda: object())
