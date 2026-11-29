@@ -80,21 +80,6 @@ if ! kill -0 "$AGENT_PID" 2>/dev/null; then
   exit 1
 fi
 
-# Best-effort Ollama keep-alive pin. The model unloads after Ollama's default
-# 5m idle window, so the FIRST prompt after any idle gap pays a ~60-75s
-# cold-load; a manual keep_alive=24h pin does not survive an Ollama restart, so
-# it is re-armed here on every agent (re)start. Backgrounded, because a cold
-# model load can itself take the full 60-75s, and fully non-fatal -- Ollama may
-# be down, or the box may be pointed at a non-Ollama provider, and neither may
-# fail agent startup. The model comes from the env sourced above.
-WARM_MODEL="${TRID3NT_OPENAI_MODEL:-qwen3:8b-24k}"
-(
-  curl -s -m 90 http://127.0.0.1:11434/api/generate \
-    -d '{"model":"'"$WARM_MODEL"'","keep_alive":"24h"}' \
-    >/dev/null 2>&1 || true
-) &
-disown
-echo "[start_agent] Ollama keep-alive warmup fired in background (model=$WARM_MODEL keep_alive=24h)"
 
 TOKEN_FILE="${TRID3NT_HOME:-$HOME/.trid3nt}/access_token"
 echo "[start_agent] server token -> $TOKEN_FILE (paste it into the plugin's Settings > Server token)"
