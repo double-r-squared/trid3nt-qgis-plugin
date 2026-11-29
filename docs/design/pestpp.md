@@ -62,7 +62,8 @@ is the binary's 0 - the ensemble evaluated, nothing calibrated - so a calibratio
 The extractor also reads one record per tool beside the ies ones (`defaults/da`, `defaults/mou`, each the same
 parse-only study run by `pestpp-<tool>`; `--tool-names <tool>` prints the names study to run): a name that tool's
 record prints under its own prefix, or echoes under an `ies_` name (`da_num_reals` for `ies_num_reals`), that the
-manual lacks and the tool's forgiving parse does not warn is a row for that tool, typed from the printed value
+manual lacks and the tool's forgiving parse does not warn is a row for that tool, typed from the printed value: REAL
+where the value prints as a number, INTEGER only where the manual declares the option one
 (`mou_risk_objective`, `mou_ppd_beta`, `da_hotstart_cycle`, 51 `da_` spellings of ies options).
 
 The control-data variables the binary reads are rows (`relparmax`, `facparmax`, `facorig`, `phiredswh`,

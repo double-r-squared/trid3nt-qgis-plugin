@@ -185,6 +185,12 @@ def table_rows(text: str) -> dict[str, dict]:
     return rows
 
 
+def _sentence_says_integer(name: str, body: str) -> bool:
+    """Whether the sentence that names ``name`` in ``body`` calls it an integer, as in "(an integer)"."""
+    return any(name in sentence and re.search(r"\ban? integer\b", sentence)
+               for sentence in re.split(r"(?<=[.!?])\s", body))
+
+
 def _prose_kind(name: str, body: str, said: Any) -> str:
     """A run-management option's type, as its own paragraph states it of that option, else as the
     default it states reads; "" where it states neither."""
@@ -194,7 +200,7 @@ def _prose_kind(name: str, body: str, said: Any) -> str:
     if re.search(rf"{own}\s*\(?\)?\s*(is an? Boolean|\((true|false)\)|is set to (true|false)\b)", body) \
             or re.search(r"\bis an? Boolean\b", body):
         return "boolean"
-    if re.search(r"\b(is|must be) (also )?an? integer\b", body):
+    if re.search(r"\b(is|must be) (also )?an? integer\b", body) or _sentence_says_integer(name, body):
         return "integer"
     if said is not None:
         value = said.group(1)
@@ -228,13 +234,20 @@ def _typed(kind: str, value: str | None) -> Any:
     return value
 
 
+#: Another option's name inside a printed value: the binary prints two options on one line when the first
+#: prints no value, so the first one's value is the next name, not a value.
+_NAME_IN_VALUE = re.compile(r"(?:^|[\s,])[a-z][a-z0-9_]*:")
+
+
 def printed(record: str) -> dict[str, str]:
-    """Each option the record prints in its options block -> the value printed on its own line."""
+    """Each option the record prints in its options block -> the value printed on its own line.
+
+    A value that holds another option's name is not read: that option's value is unreadable and it has no default."""
     block = record.split("PEST++ OPTIONS:", 1)[1].split("Model command line", 1)[0]
     found: dict[str, str] = {}
     for line in block.splitlines():
         held = re.match(r"^([a-z][a-z0-9_]*):[ \t]?(.*)$", line)
-        if held and held.group(2).strip():
+        if held and held.group(2).strip() and not _NAME_IN_VALUE.search(held.group(2)):
             found[held.group(1)] = held.group(2).strip()
     return found
 
@@ -400,11 +413,10 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def _from_printed(value: str | None) -> str:
-    """The type of an option whose manual type names none, off the value the binary prints for it."""
+    """The type of an option whose manual type names none. A printed number is REAL: the record prints a value,
+    never a type, and the manual declares no integer for any such option."""
     if value is None:
         return "STRING"
-    if re.fullmatch(r"[-+]?\d+", value):
-        return "INTEGER"
     try:
         float(value)
         return "REAL"

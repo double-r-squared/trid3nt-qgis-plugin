@@ -225,7 +225,7 @@
     {
       "keyword": "da_hotstart_cycle",
       "identifier": "DA_HOTSTART_CYCLE",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -236,7 +236,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it prints as da_hotstart_cycle",
-      "default": 0
+      "default": 0.0
     },
     {
       "keyword": "da_initial_lambda",
@@ -675,8 +675,7 @@
       ],
       "is_file": false,
       "mandatory": false,
-      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_run_realname",
-      "default": "ies_reinflate_num_reals:"
+      "source": "PEST++ 5.2.27 pestpp-da parse-only record tests/fixtures/pestpp/defaults/da/pestpp.rec: the option it echoes as ies_run_realname"
     },
     {
       "keyword": "da_save_binary",
@@ -1919,8 +1918,7 @@
       ],
       "is_file": false,
       "mandatory": false,
-      "source": "PEST++ 5.2.27 users manual: 9.4 Summary of Control Variables",
-      "default": "ies_reinflate_num_reals:"
+      "source": "PEST++ 5.2.27 users manual: 9.4 Summary of Control Variables"
     },
     {
       "keyword": "ies_save_binary",
@@ -2282,7 +2280,7 @@
     {
       "keyword": "mou_debug_dv_handling",
       "identifier": "MOU_DEBUG_DV_HANDLING",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -2293,7 +2291,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_debug_dv_handling",
-      "default": 0
+      "default": 0.0
     },
     {
       "keyword": "mou_dv_population_file",
@@ -2487,7 +2485,7 @@
     {
       "keyword": "mou_pso_alpha",
       "identifier": "MOU_PSO_ALPHA",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -2498,7 +2496,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_pso_alpha",
-      "default": 1
+      "default": 1.0
     },
     {
       "keyword": "mou_pso_cognitive_const",
@@ -2636,7 +2634,7 @@
     {
       "keyword": "mou_risk_objective",
       "identifier": "MOU_RISK_OBJECTIVE",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -2647,7 +2645,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_risk_objective",
-      "default": 0
+      "default": 0.0
     },
     {
       "keyword": "mou_save_population_every",
@@ -2668,7 +2666,7 @@
     {
       "keyword": "mou_shuffle_fixed_pars",
       "identifier": "MOU_SHUFFLE_FIXED_PARS",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -2679,7 +2677,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 pestpp-mou parse-only record tests/fixtures/pestpp/defaults/mou/pestpp.rec: the option it prints as mou_shuffle_fixed_pars",
-      "default": 0
+      "default": 0.0
     },
     {
       "keyword": "mou_simplex_factors",
@@ -2826,7 +2824,7 @@
     {
       "keyword": "num_tpl_ins_threads",
       "identifier": "NUM_TPL_INS_THREADS",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -2837,7 +2835,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 users manual: 5.3.5 Run Management Control Variables",
-      "default": 1
+      "default": 1.0
     },
     {
       "keyword": "obscov",
@@ -3092,7 +3090,7 @@
     {
       "keyword": "panther_agent_freeze_on_fail",
       "identifier": "PANTHER_AGENT_FREEZE_ON_FAIL",
-      "type": "INTEGER",
+      "type": "REAL",
       "shape": "",
       "size": 1,
       "unbounded": false,
@@ -3103,7 +3101,7 @@
       "is_file": false,
       "mandatory": false,
       "source": "PEST++ 5.2.27 users manual: 5.3.5 Run Management Control Variables",
-      "default": 0
+      "default": 0.0
     },
     {
       "keyword": "panther_agent_no_ping_timeout_secs",

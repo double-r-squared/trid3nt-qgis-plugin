@@ -243,3 +243,36 @@ def test_a_record_row_default_is_the_value_its_tool_prints_unstated():
             assert tool._same(row["default"], tool._typed(row["type"], echoes[echoed])), row["keyword"]
             checked += 1
     assert checked > 30
+
+
+def test_a_printed_integer_option_the_manual_does_not_call_an_integer_is_real():
+    tool = _extractor()
+    assert tool._from_printed("1") == "REAL"
+    assert tool._from_printed("-999") == "REAL"
+    rows = {row["keyword"]: row for row in _rows()}
+    assert rows["mou_pso_alpha"]["type"] == "REAL"
+    assert rows["mou_risk_objective"]["type"] == "REAL"
+    assert rows["max_run_fail"]["type"] == "INTEGER"
+    assert rows["panther_poll_interval"]["type"] == "INTEGER"
+
+
+def test_a_real_option_accepts_a_fractional_value():
+    assert accept(PESTPP, "mou_pso_alpha", 0.5)[:2] == ("MOU_PSO_ALPHA", 0.5)
+    with pytest.raises(SlotRefused, match="mou_pso_alpha is REAL"):
+        accept(PESTPP, "mou_pso_alpha", "fast")
+
+
+def test_a_printed_value_never_holds_another_options_name():
+    tool = _extractor()
+    record = (_RECORDS / "pestpp.rec").read_text()
+    printed = tool.printed(record)
+    assert "ies_run_realname" not in printed
+    assert all(not tool._NAME_IN_VALUE.search(value) for value in printed.values())
+
+
+def test_the_realname_options_carry_no_default_the_record_does_not_state():
+    rows = {row["keyword"]: row for row in _rows()}
+    for name in ("ies_run_realname", "da_run_realname"):
+        assert "default" not in rows[name], name
+    for row in _rows():
+        assert "default" not in row or not isinstance(row["default"], str) or ":" not in row["default"], row["keyword"]
