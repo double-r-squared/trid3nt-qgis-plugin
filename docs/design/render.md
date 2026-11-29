@@ -96,8 +96,7 @@ outlives both.
 
 ## Files
 
-Described one by one in `trid3nt/render/README.md`. The seam is modeled
-in `docs/model/render-seam.sysml`.
+Described one by one in `trid3nt/render/README.md`.
 
 ## Invariants
 
@@ -111,3 +110,6 @@ in `docs/model/render-seam.sysml`.
   already holds.
 - MemoryFile-backed raster reads keep the file alive for the dataset lifetime
   (orphaning is GC-timing corruption).
+- A layer reaches the model as a short minted handle, never a store path.
+- A user's restyle overrides the declared style field by field; a field the user did not state keeps the declaration.
+- A step that ends red states a typed code and a sentence; a run never stops silently.

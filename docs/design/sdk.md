@@ -450,3 +450,13 @@ instructions, per-cycle `values` and `weights`, and an optional `state_par_link`
 `fill()` stages the study for review. `run().value` returns an `AssimilateResult` with each cycle's
 forecast and analysis phi and ensembles, the parameter evolution, the phi trace and the state
 transfer. The reviewed chat run archives `assimilate.py` and its lock.
+
+## The session code path
+
+- The session is the one code path: the daemon holds no interpreter or container for model-written code, and the modules that carry a session request spawn no process.
+- Consequential session code is user-gated: the tool body refuses an unconfirmed call, the confirmation is the server's to grant, and a model-supplied approval flag is stripped before the gate.
+- A session request resolves as the session's answer, a typed refusal when no session is live (before anything is sent), a typed refusal when the window passes (pending entry dropped), or the session's own error raised as the tool's error. A reply from a session that is not the owner is refused.
+- A borrowed provider layer opened in mode open is map context only: one journal line, no store entry, no packet row. An input row is materialised through the session and lands under its row-shaped cache key.
+- A derive tool never fetches: it refuses naming the fetch tool when the layer was not given, and never reaches the registry, the cache read-through or a fetch module.
+- The keyword read answers out of the module's own dictionary (keyword, help, choices, default, level, whether it names a file); the keyword surface is reached, never carried in a docstring.
+- The tool library lists every registered tool once under one subsystem (unknown prefixes list as other) and every row under the class and kind it declares.

@@ -134,3 +134,6 @@ and AUTO refuses `SOLVE_OVER_BUDGET` naming the estimate, the budget, `mesh_reso
 - A key is entered on the key card or in Settings and nowhere else; no tool argument carries one.
 - The model never invents physics for an input nothing measures: such an input
   declares no default, and the fill refuses it unstated before any card opens.
+- A borrowed provider row names the credential it needs; the session resolves it in its own credential store and attaches it as the uri's `authcfg=` token, so a key never reaches the wire, a log or the daemon. A row whose credential nothing stored refuses by name toward the keys form.
+- A key a source needs is stated once, on the source's own row (name, label, env var); the resolver takes the session's pushed key first, then the row's env var.
+- The mesh recipe is the one mesh-defining object: no record, no edit chain. A change swaps the recipe and rebuilds the whole mesh; a hand edit is adopted and flagged, and a later recipe edit refuses rather than discard it.

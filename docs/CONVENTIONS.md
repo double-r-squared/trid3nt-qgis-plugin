@@ -3,7 +3,7 @@
 Each fact lives in exactly one place, and the checkable place beats the readable
 one: names and types carry what the code is, an inline comment carries the
 constraint at the line it governs, the docstring carries the caller's contract,
-the SysML model carries structure and requirements, `docs/` carries method and
+`docs/design` carries structure and requirements, `docs/` carries method and
 maps, and the tests carry the behaviour. Prose that repeats one of those is a
 maintenance liability. The RULINGS record - what was decided and why - is kept
 outside the repo, so a constraint that only a ruling states has to be lifted into
@@ -17,11 +17,9 @@ something that will be gone - state the fact where the fact lives, and let the
 acceptance render its own packet. The only durable images are the doc-sized
 figures a generated template page embeds, which are committed beside it.
 
-A drawing of LIVE STRUCTURE is the model's, regenerated: `docs/model/` is
-derived from its own `.sysml` sources and the suite fails while a view is stale,
-so a second hand-drawn copy of the same system is drift with nothing to catch
-it. A spec draws the MECHANISM it is committing to and cites the model for the
-structure it builds on.
+A drawing of LIVE STRUCTURE is generated from the code, never hand-drawn: a
+second hand-drawn copy of the same system is drift with nothing to catch it. A
+spec draws the MECHANISM it is committing to.
 
 ## The spec
 

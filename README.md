@@ -108,7 +108,7 @@ Each has its own map README.
 | `trid3nt_server/` | The daemon: the WebSocket protocol, sessions, turn loop and dispatch, emission to the canvas. |
 | `contracts/` | The shared pydantic contracts both sides import. |
 | `workers/` | The solver worker images - the engine room. |
-| `scripts/` | The entry points you type, and the model checker. |
+| `scripts/` | The entry points you type. |
 | `dev/` | The dev tools - lints, instruments, packet renderers, drivers, the live harness. Not product, not on the remote. |
 | `tests/` | The suite, one directory per subsystem. |
 | `docs/` | Method, rulings and maps. |
@@ -125,5 +125,5 @@ Three, independent; a git commit deploys none of them.
 
 `docs/site/` the manual · `docs/templates/` the template gallery ·
 `docs/modules.md` the engine wrappers · `docs/authoring/` how to extend it ·
-`docs/model/` the suite-checked model · `docs/design/` how a feature works ·
+`docs/design/` how a feature works ·
 `AGENTS.md` the charter.

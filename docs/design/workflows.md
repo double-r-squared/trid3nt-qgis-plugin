@@ -1004,3 +1004,53 @@ case names the module and the worker runs `xgeoclaw`, or `mpiexec -n <cores> xge
 keyword on a shallow-water run. `CLAW_NUM_EQN` is the module's, never a template's or a run's: 3 on `geoclaw`, 5 on
 `geoclaw_bouss` (the equation count each executable is compiled for), and a stated value the module cannot run refuses
 (`GEOCLAW_NUM_EQN_FIXED`). The aux layout stays the template's.
+
+## Standing constraints - data, mesh, solve and module surface
+
+Data
+- A source row is the only statement of what it covers (class, place, time span, cell, vertical zero, unit per value column); no caveat prose repeats it.
+- A bed row states its vertical datum from the dataset's documentation, never inferred from bytes; a row that cannot state one is refused as a bed. A mosaic mixing datums is not a bed source. The run counts every elevation from the bed's one zero.
+- Thalweg and stream burning are never a bed source.
+- A catalog library fetches STAC rows; datum, resolution and style stay on the source row.
+- A bed lays an ordered list of surfaces first-wins, states over water and land what each painted and what nothing measured, and paints nothing silently; a wider surface paints only outside the cut polygon.
+- An object a run consumed is pinned by its journal record while a case holds one of the run's layers; a deleted case releases it.
+- A domain is one closed polygon however filled; its own boundary, minus inflow/outflow/open/rating_curve runs, is the shoreline. A box is not a domain; a question that cuts its domain from a box declares the box as its own slot.
+- A boundary run is two Points on the domain edge and a type (wall by default); stating none is an answer.
+- A series opens at the instant asked about, inside the record, with earlier readings at negative times; a record not spanning the window refuses naming the nearest sample.
+- A data source is reached through find_sources and fetch; no fetcher is a tool the model is told of.
+- A rung whose load-bearing assumption fails live is not shipped.
+
+Mesh
+- A bed is topobathy from one source; an unmeasured node refuses by name with the coverage feedback, never a mean, zero or plane.
+- A boundary role is a contiguous run; a node two faces claim refuses. A boundary walk that visits a node twice refuses by name.
+- Topology is written for every accepted mesh; a closed basin states its whole boundary is wall.
+- A result or geometry pair that cannot be read or written refuses naming the file; a half-written pair is a refusal, never a return value.
+- An op's kwargs bind to the real callable's signature; an unknown op refuses with the nearest names.
+- The mesh front knows no engine; no mesh module imports an engine's workflows. Scripts run inside a solver box import nothing of the server.
+
+Solve
+- The run report is written whatever the child does; success is a clean exit and every declared result file on disk; a case declaring no results refuses.
+- Server-known facts are copied verbatim by the worker; a worker-measured fact that cannot be measured is an absent key, never a zero.
+- A strict gate refuses unknown fields and names the parser stamp.
+- A solve is sized in cores through the module's own parallel-processors keyword; a count past the box's cores refuses.
+- A continuation fills the module's previous-computation slot with the earlier result's layer; a result whose node count differs refuses with both counts.
+- The executor imports no engine; workers import no product package; readers import no worker code; a result format has one parser, the engine's.
+- One typed check stands between the authored run directory and the image: every steering-named file present, boundary file matching the geometry walk, every liquid face carrying a value, series covering the window, bed whole.
+- A reach outflow stage is the normal depth for the discharge the same run prescribes. A catchment outlet holds a derived stage-discharge curve.
+- One declared half-width defines a structure's cut and the deck's solid; two numbers are never stated.
+- A dredge cuts only what the stock under the fairway holds.
+- A boundary states itself twice, as the code quad per node and as a prescribed value at its number; the two always agree.
+
+Module surface
+- Keyword names are the dictionary's own, verbatim; every slot carries the dictionary's help as plain words; the engine default is surfaced and never written to the deck.
+- A keyword with no dictionary default and nothing set is open, lists included; unstated, it is the template's to state.
+- A value the engine takes as constant or as a file of instants is stated as whichever the record measured.
+- A keyword's plausibility bounds live in a sidecar beside the dictionary row; the dictionary is the image's and is never written into.
+- A composite sets only presence (the arming keyword, the file it writes), never a choice the dictionary offers; a capability expressed as keywords on a host deck is a composite on the host wrapper.
+- A body extends its wrapper and nothing else; a body reads no value a fill produced; a structural fork is a template, never a param switch.
+- A filled slot names the layer that answered it (template, fill, composite, run); an engine default is the slot's absence.
+- The review is the workflow's view of the sheet; nothing executes until the user runs or AUTO is on.
+- The serializer is the one writer of the steering format; no other module spells and assigns a keyword in a string.
+- The settle and each input fill their own keywords by the engine's names; a template-stated keyword wins over the settle's, the floor over both.
+- The run holds one mapping keyed by plain name.
+- The committed dictionary is compared to the image's; a missing image skips and says so.

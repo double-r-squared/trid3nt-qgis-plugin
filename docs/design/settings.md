@@ -82,3 +82,6 @@ paired peer. Keep it separate from the plugin's daemon token.
 The two daemons use the same served object store settings. The receiving
 daemon sets its own `LOCAL_CORES`, `CONTAINER_CORES` and
 `SOLVE_BUDGET_S` and holds the engine images it runs.
+
+The object store's endpoint, key pair and region are passed to the client explicitly, from the settings file first and the process second; ambient credentials are never what a write carries. A store with no endpoint stated refuses by name.
+The connect token is minted at first start into the daemon's own config and verified on every connection; the socket's origin never substitutes for it.

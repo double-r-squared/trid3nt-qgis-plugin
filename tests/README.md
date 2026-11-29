@@ -19,7 +19,6 @@ rest and make up the sixth slice.
 | `gates/` | the gates, a declined card at each of them, the key card and the retry after it, the code-exec approval gate, the context budget, the circuit breaker | 21 | 306 |
 | `inputs/` | the typed inputs: a Point, an Extent, a Shape, the domain with the companions its producer measured, the bed it reads as elevations on the run's own vertical frame, the boundary runs, the line a placed read follows, the observation a run opens on and the weather, rain and sea state a record measured, each from every form it arrives in, the user-input normalizers under them, a user's own file adopted as a layer, and a finished run of the case, named or taken from the case | 30 | 377 |
 | `mesh/` | the meshers, the mesh gate, topology, the bed over the one source it takes, the runs that prescribe a role and the shoreline the domain's own edge is | 11 | 294 |
-| `model/` | the SysML model conformance check | 1 | 23 |
 | `plugin/` | the QGIS dock: the client, the Qt bridge, the cards, the render seams; the Qt-wiring subset runs in a subprocess harness | 40 | 409 |
 | `runtime/` | the template runtime, its engine-neutral slots and dictionary marks, the run journal, the optional need, each engine's launch split at its deck with the card between the halves | 20 | 337 |
 | `scripts/` | the dev instruments, the live-run harness and the proof renderers, skipped when `dev/` is absent | 12 | 178 |
@@ -49,7 +48,7 @@ Six slices by subsystem, each its own foreground invocation, from the repo root:
     make test-fetchers        # tests/fetchers                                                                              2597
     make test-spatial         # tests/derive tests/render tests/mesh                                         851
     make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk                                  3430
-    make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/model tests/scripts       1400
+    make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/scripts       1384
     make test-model-surface   # tests/adapters tests/tools                                                                   607
     make test-packages        # tests/contracts tests/plugin                                                                  784
 
