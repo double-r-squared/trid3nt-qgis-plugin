@@ -14,9 +14,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from trid3nt.workflows.pestpp import outputs, staging
-from trid3nt.workflows.pestpp.charts import fit_chart, parameter_chart, phi_chart, residual_chart
-from trid3nt.workflows.pestpp.errors import PestppError
+from trid3nt.engines.pestpp import outputs, staging
+from trid3nt.engines.pestpp.charts import fit_chart, parameter_chart, phi_chart, residual_chart
+from trid3nt.engines.pestpp.errors import PestppError
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp"
 _GLM = _FIXTURES / "glm"
@@ -97,7 +97,7 @@ def test_a_glm_study_is_staged_held_to_what_glm_writes(tmp_path, monkeypatch):
 
 
 def test_the_study_states_its_method_ies_unstated_and_refuses_another():
-    from trid3nt.workflows.pestpp.workflow import METHODS, _calibration, _method
+    from trid3nt.engines.pestpp.workflow import METHODS, _calibration, _method
 
     assert (_method(None), _method("GLM"), set(METHODS)) == ("ies", "glm", {"ies", "glm"})
     with pytest.raises(PestppError) as refused:

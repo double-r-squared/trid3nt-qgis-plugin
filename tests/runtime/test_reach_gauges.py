@@ -21,8 +21,8 @@ from trid3nt.inputs.domain import Domain
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.observation import ObservationError, observation
 from trid3nt.inputs.slots import DISCHARGE, DOMAIN, LEVEL
-from trid3nt.tools.fetchers._router.registration import get_spec
-from trid3nt.workflows.runtime import fill
+from trid3nt.sources._router.registration import get_spec
+from trid3nt.runtime import fill
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 _NLDI = _FIXTURES / "nhdplus_nldi"

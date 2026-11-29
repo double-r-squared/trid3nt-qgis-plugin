@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 from trid3nt import case
 from trid3nt.store import objects
-from trid3nt.tools.mesh import step as mesh_step
-from trid3nt.workflows.telemac import workflow as tw
-from trid3nt.workflows.telemac.authoring import mesh_files, opening, release_point
+from trid3nt.mesh import step as mesh_step
+from trid3nt.engines.telemac import workflow as tw
+from trid3nt.engines.telemac.authoring import mesh_files, opening, release_point
 
 #: The zero-fetch dye release: a drawn ring, a stated depth, a stated flow and outflow level.
 _ZERO_FETCH = dict(
@@ -114,7 +114,7 @@ _TEMPLATE = "telemac_dye_release"
 def _template_source(monkeypatch, tmp_path):
     from pathlib import Path
 
-    from trid3nt.sdk.case import _workflow
+    from trid3nt.workspace.case import _workflow
 
     module = _workflow(_TEMPLATE).template
     original = Path(module.__file__).read_bytes()
@@ -235,7 +235,7 @@ def test_case_template_overrides_captions_over_the_pinned_upstream(monkeypatch, 
     path.parent.mkdir()
     path.write_text(
         "import sys\n"
-        "from trid3nt.workflows.telemac.templates.dye_release.dye_release import "
+        "from trid3nt.templates.telemac.dye_release.dye_release import "
         "INPUTS, STEERING, OUTPUTS, CAPTIONS as BaseCaptions, _METADATA, _RELEASE, "
         "TelemacWorkflow, register_workflow, telemac_dye_release\n"
         "CAPTIONS = {**BaseCaptions, \"T1\": \"tracer concentration\"}\n"
@@ -248,7 +248,7 @@ def test_case_template_overrides_captions_over_the_pinned_upstream(monkeypatch, 
     upstream.write_bytes(_changed(original))
     path.write_text(
         "import sys\n"
-        "from trid3nt.workflows.telemac.templates.dye_release import dye_release as base\n"
+        "from trid3nt.templates.telemac.dye_release import dye_release as base\n"
         "INPUTS, STEERING, OUTPUTS, _RELEASE = base.INPUTS, base.STEERING, base.OUTPUTS, base._RELEASE\n"
         "CAPTIONS = {**base.CAPTIONS, \"T1\": \"tracer concentration\"}\n"
         "tool = base.register_workflow(base.TelemacWorkflow, base._METADATA, sys.modules[__name__], "

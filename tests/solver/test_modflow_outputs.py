@@ -20,12 +20,12 @@ from pyproj import Transformer
 from trid3nt.inputs.observation import Observation
 from trid3nt.render.formats import Mesh
 from trid3nt.store import objects as storage
-from trid3nt.tools.mesh.artifact import MeshArtifact
-from trid3nt.workflows.modflow.errors import ModflowError
-from trid3nt.workflows.modflow.modules import GWF
-from trid3nt.workflows.modflow.modules.outputs import Solved
-from trid3nt.workflows.runtime import primitives as P
-from trid3nt.workflows.runtime.sheet import fill
+from trid3nt.mesh.artifact import MeshArtifact
+from trid3nt.engines.modflow.errors import ModflowError
+from trid3nt.engines.modflow.modules import GWF
+from trid3nt.engines.modflow.modules.outputs import Solved
+from trid3nt.runtime import primitives as P
+from trid3nt.runtime.sheet import fill
 
 _FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "modflow" / "lattice_solved"
 _DAY = 86400.0
@@ -70,7 +70,7 @@ def solved(monkeypatch, tmp_path, fake_s3):
         shutil.copy(_FIXTURE / basename, dest)
         return str(dest)
 
-    monkeypatch.setattr("trid3nt.workflows.solver.solver.download_result", download)
+    monkeypatch.setattr("trid3nt.solver.solver.download_result", download)
 
     def build(**over) -> Solved:
         display = _lattice(tmp_path / "mesh.2dm")
@@ -183,7 +183,7 @@ def test_the_budget_discrepancy_is_the_listings_own(solved):
 
 
 def test_a_package_that_never_closed_is_named_with_the_discrepancy_its_own_budget_prints():
-    from trid3nt.workflows.modflow.modules.outputs import _package_budgets
+    from trid3nt.engines.modflow.modules.outputs import _package_budgets
 
     block = ("  {} BUDGET FOR ENTIRE MODEL AT END OF TIME STEP    1, STRESS PERIOD   1\n  ----\n"
              "            TOTAL IN =        1095.9405\n PERCENT DISCREPANCY =  {}     PERCENT DISCREPANCY =  {}\n\n")
@@ -205,7 +205,7 @@ def test_the_budget_read_journals_each_package_s_own_discrepancy(solved, monkeyp
         return str(dest)
 
     run = solved()
-    monkeypatch.setattr("trid3nt.workflows.solver.solver.download_result", download)
+    monkeypatch.setattr("trid3nt.solver.solver.download_result", download)
     token = bind_notes()
     GWF.READS["mass_balance"](P.mass_balance(), run)
 
@@ -228,7 +228,7 @@ def test_the_budget_read_is_quiet_when_every_package_is_within_the_threshold(sol
         return str(dest)
 
     run = solved()
-    monkeypatch.setattr("trid3nt.workflows.solver.solver.download_result", download)
+    monkeypatch.setattr("trid3nt.solver.solver.download_result", download)
     token = bind_notes()
     GWF.READS["mass_balance"](P.mass_balance(), run)
 

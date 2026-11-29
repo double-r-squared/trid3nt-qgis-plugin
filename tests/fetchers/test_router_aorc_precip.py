@@ -15,18 +15,18 @@ from typing import Any
 import numpy as np
 import pytest
 
-from trid3nt.tools.fetchers._router import router
-from trid3nt.tools.fetchers._router.errors import (
+from trid3nt.sources._router import router
+from trid3nt.sources._router.errors import (
     RouterEmptyError,
     RouterInputError,
     RouterNotAvailableError,
 )
-from trid3nt.tools.fetchers.weather.fetch_aorc_precip import hooks as ap
-from trid3nt.tools.fetchers._router.spec import load_spec_from_path
+from trid3nt.sources.weather.fetch_aorc_precip import hooks as ap
+from trid3nt.sources._router.spec import load_spec_from_path
 
 AORC_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/tools/fetchers/weather/fetch_aorc_precip/source.yaml"
+    / "trid3nt/sources/weather/fetch_aorc_precip/source.yaml"
 )
 
 # Coweeta fork bbox (the proof AOI).
@@ -58,7 +58,7 @@ def _synthetic_year(year: int, ndays: int = 3) -> Any:
 
 
 def _inject_read_through(monkeypatch, store: dict[str, bytes]):
-    from trid3nt.tools.cache import (
+    from trid3nt.sources.cache import (
         CACHE_BUCKET, ReadThroughResult, cache_path, compute_cache_key, is_cacheable,
     )
     now = _dt.datetime(2026, 8, 8, 12, 0, 0, tzinfo=_dt.timezone.utc)

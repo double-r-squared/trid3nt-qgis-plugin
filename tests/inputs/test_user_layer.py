@@ -413,7 +413,7 @@ def test_an_upload_is_staged_under_the_cache_bucket(monkeypatch):
     monkeypatch.delenv("TRID3NT_CACHE_BUCKET", raising=False)
     puts = _mock_s3_object(monkeypatch, b"")
     uri = iul.upload_layer_file("../a b.geojson", b"{}")
-    from trid3nt.tools.cache import CACHE_BUCKET
+    from trid3nt.sources.cache import CACHE_BUCKET
 
     assert uri.startswith(f"s3://{CACHE_BUCKET}/{iul.USER_UPLOAD_PREFIX}/")
     assert uri.endswith("/a_b.geojson")

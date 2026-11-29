@@ -59,7 +59,7 @@ def _download_uri_bytes(uri: str, storage_client: object | None = None) -> bytes
     del storage_client
     # The shared boto3 reader, never s3fs: only boto3 picks up the instance role.
     if uri.startswith("s3://"):
-        from trid3nt.tools.cache import read_object_bytes_s3
+        from trid3nt.sources.cache import read_object_bytes_s3
 
         try:
             return read_object_bytes_s3(uri)

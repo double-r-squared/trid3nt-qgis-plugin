@@ -2,7 +2,7 @@
 
 import pytest
 
-from trid3nt.sdk.model import Form, Staged
+from trid3nt.workspace.model import Form, Staged
 
 _DYE = "telemac_dye_release"
 _READY = Form({}, True, deck=Staged("RUN", {}, "reviewed"), checked=True)

@@ -181,7 +181,7 @@ def _s3_titiler(monkeypatch: pytest.MonkeyPatch) -> None:
     TiTiler exit: no TRID3NT_TILE_SERVER_BASE - publish_layer emits the raw
     s3:// COG uri and the legend stash is keyed by that uri.
     """
-    from trid3nt.tools import cache as cache_mod
+    from trid3nt.sources import cache as cache_mod
 
     monkeypatch.setattr(cache_mod, "storage_scheme", lambda: "s3")
 

@@ -1,7 +1,7 @@
 """The base of the typed-error tree: a failure carrying the code the emitter renders.
 
 It lives at the package root because the input layer sits below the library and both raise over it;
-importing any workflows module registers the TELEMAC solver and would close an import cycle.
+importing any engines module registers the TELEMAC solver and would close an import cycle.
 """
 
 from __future__ import annotations

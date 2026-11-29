@@ -91,7 +91,7 @@ Every source's phrasings index as documents named `find_sources`, so a message
 about its data ranks the door and spends one slot.
 
 Each `find_sources` row is FILLED: the request is built by the match's filler
-(`workflows/runtime/match.py` `filled`, the same function a template's need row is
+(`runtime/match.py` `filled`, the same function a template's need row is
 filled through) and held server-side under a handle `S<n>`, minted per Case in the
 session's layer registry beside the `L<n>` handles and persisted with them, so a
 number the model has seen is never reused within the Case. The row shows, in our
@@ -137,7 +137,7 @@ window stays an environment fact (`TRID3NT_OPENAI_NUM_CTX`,
 ## Invariants / extension points
 
 - Provider vocabulary is quarantined here -- no provider nouns leak into
-  `server/`, `data/`, or `workflows/`.
+  `server/`, `data/`, or `engines/`.
 - Prompt-caching carries across any model swap (cost-discipline). Trimming is
   cache-safe by construction: it rewrites only the conversation, and every
   provider's breakpoints sit on tools/system, which render BEFORE messages.

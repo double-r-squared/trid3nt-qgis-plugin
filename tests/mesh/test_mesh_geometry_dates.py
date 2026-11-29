@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from trid3nt.tools.mesh.inputs import op_geometry
+from trid3nt.mesh.inputs import op_geometry
 
 
 def test_a_date_column_reads_back_as_its_iso_text(tmp_path):

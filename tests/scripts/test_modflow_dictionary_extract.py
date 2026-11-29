@@ -105,7 +105,7 @@ def test_the_prt_body_has_the_clock_alone_and_drops_what_mf6_removed_or_runs_wit
 
 
 def test_the_committed_dictionary_carries_each_arrays_element_type_and_its_list_columns():
-    directory = _SCRIPT.resolve().parents[1] / "trid3nt" / "workflows" / "modflow" / "modules" / "module_input"
+    directory = _SCRIPT.resolve().parents[1] / "trid3nt" / "engines" / "modflow" / "modules" / "module_input"
     rows = {row["identifier"]: row for row in json.loads((directory / "gwf.json").read_text())["keywords"]}
     assert rows["NPF_K"]["dtype"] == "REAL"
     assert rows["NPF_ICELLTYPE"]["dtype"] == "INTEGER"

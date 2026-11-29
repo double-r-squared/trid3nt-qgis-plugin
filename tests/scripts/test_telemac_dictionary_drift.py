@@ -1,6 +1,6 @@
 """The committed TELEMAC dictionaries are the image's dictionaries, not a copy of them.
 
-The dictionary under ``workflows/telemac/modules/module_input/`` is generated data, valid only
+The dictionary under ``engines/telemac/modules/module_input/`` is generated data, valid only
 while it agrees with the engine's own keyword dictionaries, so this re-extracts
 in-image and compares. Without the image the check SKIPS - it never passes on
 absence."""

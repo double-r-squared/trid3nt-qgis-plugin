@@ -1,7 +1,7 @@
 """The fill policy: how a run's unstated input is picked and whether a coverage shortfall refuses."""
 
 from trid3nt.inputs.coverage import register_strict
-from trid3nt.workflows.runtime.fill import register_rank_pick
+from trid3nt.runtime.fill import register_rank_pick
 
 
 def by_rank(_choice: object) -> bool:

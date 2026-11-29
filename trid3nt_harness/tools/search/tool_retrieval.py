@@ -250,7 +250,7 @@ def _full_registry_floor(floor: set[str]) -> set[str]:
     # Engine templates (tier=template) are ordinary retrieval-pool members, so the
     # FAIL-OPEN dump INCLUDES them. Only tier="internal" (an absorbed in-process
     # seam: registry-resolvable, never model-facing) stays out of the visible set, and so does a data source.
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     sources = registered_spec_names()
     visible = {
@@ -275,7 +275,7 @@ def retrieve_visible_tools(
     floor: set[str] = set(CORE_FLOOR) | set(mounted_tool_names())
     if called:
         # A data source a Case called before sources left the declared sets is not declared again.
-        from trid3nt.tools.fetchers._router.registration import registered_spec_names
+        from trid3nt.sources._router.registration import registered_spec_names
 
         floor |= set(called) - registered_spec_names()
 

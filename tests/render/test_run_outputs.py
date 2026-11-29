@@ -10,7 +10,7 @@ import pytest
 
 from trid3nt.store import journal as store_journal
 from trid3nt.store.journal import run_outputs
-from trid3nt.workflows.runtime import journal
+from trid3nt.runtime import journal
 
 RID = "01JRUNRUNRUNRUNRUNRUNRUNRU"
 

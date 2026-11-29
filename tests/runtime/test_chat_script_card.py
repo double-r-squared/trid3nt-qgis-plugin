@@ -2,10 +2,10 @@
 
 from types import SimpleNamespace
 
-from trid3nt.sdk.model import Form
-from trid3nt.workflows.runtime.fill import ACCEPTED, Verdict
-from trid3nt.workflows.runtime.journal import bind_choices, drain_choices
-from trid3nt.workflows.runtime.review import card_rows
+from trid3nt.workspace.model import Form
+from trid3nt.runtime.fill import ACCEPTED, Verdict
+from trid3nt.runtime.journal import bind_choices, drain_choices
+from trid3nt.runtime.review import card_rows
 from trid3nt_contracts.common import Origin
 from trid3nt_contracts.coverage import SourceChoice, SourceOption
 
@@ -28,8 +28,8 @@ def test_form_review_choices_keep_the_wire_rows_and_order():
 
 async def _edited_card(monkeypatch):
     from trid3nt.inputs import review as gate
-    from trid3nt.workflows.runtime import script
-    from trid3nt.workflows.runtime.review import _review
+    from trid3nt.runtime import script
+    from trid3nt.runtime.review import _review
 
     sheet = SimpleNamespace(body=SimpleNamespace(MODULE_INPUT={}), filled={},
                             required=lambda: (), engine_rows=lambda: ([], set()))

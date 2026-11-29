@@ -8,9 +8,9 @@ launches on an explicit act, and the engine's run is straight-line code in one o
 fill, mesh, settle, one review, solve. The launch is split at its deck: the engine's `prepare` runs up to and
 including the written, checked deck and its review card and returns a `Deck` (the fill, the run's tag, the staged
 run, what the run said on the way); its `solve` hands that deck to the box and publishes. The daemon calls both in
-order in one task (`Workflow._launched`); the SDK's fill ends at `prepare` and its run solves the deck it holds. The skeleton is `workflows/runtime/workflow.py`; the TELEMAC
-facade is `workflows/telemac/workflow.py`, the MODFLOW one `workflows/modflow/workflow.py`, the GeoClaw one `workflows/geoclaw/workflow.py` and the EPANET one `workflows/epanet/bare.py`. The
-publish is the runtime's (`publish_reads`, `workflows/runtime/primitives.py`): each engine hands it
+order in one task (`Workflow._launched`); the SDK's fill ends at `prepare` and its run solves the deck it holds. The skeleton is `runtime/workflow.py`; the TELEMAC
+facade is `engines/telemac/workflow.py`, the MODFLOW one `engines/modflow/workflow.py`, the GeoClaw one `engines/geoclaw/workflow.py` and the EPANET one `engines/epanet/bare.py`. The
+publish is the runtime's (`publish_reads`, `runtime/primitives.py`): each engine hands it
 how a solved module is opened, its module table of what the run wrote, and the run's record.
 
 ## From-zero entry points
@@ -117,7 +117,7 @@ handed in before it refuses, and the refusal is the honest end: there is no
 absence, no authored sentence about what the run did without, and no eager
 asking. A row STATES its slot as its type - `Input(BED)`, one of the types in
 `inputs/slots.py` - or the producer that fills it
-(`Input(tool(...))`; the producer is the runtime's, `workflows/runtime/data.py`)
+(`Input(tool(...))`; the producer is the runtime's, `runtime/data.py`)
 and is named freely; a row that states neither is a plain one, read by whatever
 declared it. A class the stated slot does not read refuses where it is written.
 `need(geometry=...)` with no class is the USER-PROMPT FETCH - the shape the
@@ -252,7 +252,7 @@ refuses `CHECK_STEPS_UNSUPPORTED` naming the control.
 The runtime declares no input of its own. A template carries, without restating
 them, the inputs whoever reads them declares (`Workflow.seated`):
 `mesh_resolution_m`, `mesh_grade` and `mesh_max_edge_m` are the mesh ask's
-(`RESOLUTION`, `GRADE`, `MAX_EDGE` in `tools/mesh/recipe.py`), each seated only
+(`RESOLUTION`, `GRADE`, `MAX_EDGE` in `mesh/recipe.py`), each seated only
 where the ask names it, and the two sizing inputs carry no default - a template
 that names one restates it with its own number or the run asks for it; `event_time` is the engine's - the workflow names it as its `moment` and the fill reads the moment under that name - read through the
 engine's own coercion (required on the wire wherever a row reads a record, stated-only elsewhere; `none` states that the ask has no moment, so no source is asked for one and an unfilled record need refuses naming that need), and each module writes it into its deck in its own date
@@ -299,7 +299,7 @@ own coupling composite and merge onto the template's statement of that deck -
 one run statement beats the template's value and never replaces the template's
 statement of the body.
 
-The fill (`workflows/runtime/fill.py`) answers every input in one loop and
+The fill (`runtime/fill.py`) answers every input in one loop and
 leaves one `Verdict` each: the state, the value taken, and where it came from -
 the origin (user, template, producer, derived; `Origin`, in the contracts) and
 the source or producer that names it. A refusal names every held input once:
@@ -407,7 +407,7 @@ No GOES and no ASOS refuses `DATA_NEED_UNMATCHED`.
 is which SHAPE of that class is asked for, a filter on the match, never a
 conversion. A slot whose ingestion reads one shape states it once (`reads=`):
 the weather reads station points and the rain a record, so a gridded product
-serving the same class is excluded before it is fetched. The match (`workflows/runtime/match.py`) filters the rows on
+serving the same class is excluded before it is fetched. The match (`runtime/match.py`) filters the rows on
 class and place, holds a series source to the run's window, ranks on the cell
 against the mesh (a row that states no cell ranks after every row that does),
 on recency and on the native datum, and calls the survivors in rank order. A
@@ -690,7 +690,7 @@ partition the run states) and the default of the engine's parallel keyword when 
 runs its trials on; MODFLOW and shallow-water
 GeoClaw have no parallel form and take the limit only. Its range is 1 to the docker host's cores (`docker info`, read once) and
 its default all but one when the docker host is this box, all when it is not. A stated keyword wins and is held to the docker
-host's cores; the run notes say `CONTAINER_CORES` when the default was taken. One module, `workflows/solver/cores.py`, reads both hosts.
+host's cores; the run notes say `CONTAINER_CORES` when the default was taken. One module, `solver/cores.py`, reads both hosts.
 
 ## The solve wait - no clock, the engine's own step, a stop keeps what was written
 
@@ -761,7 +761,7 @@ coupling, the publish transform and the worker - is `docs/design/modflow.md`;
 this section is the workflows-runtime view.
 
 A MODFLOW run is the GWF module's sheet solved on a mesh the shared front built
-or the caller supplied (`workflows/modflow/workflow.py`). `prepare` and `solve` run one
+or the caller supplied (`engines/modflow/workflow.py`). `prepare` and `solve` run one
 order: the mesh, the sheet filled under its one review - each fill writes the
 simulation, runs mf6's own validate over it and stages it with the staged check
 (`authoring/staged_check.py`) into the run's one tag - the solve on the box, and
@@ -834,14 +834,14 @@ are `docs/design/pestpp.md`.
 
 The mesh is a stated() row: AUTHORED (the person's own mesh, which the builder
 replaces when unstated) or
-GENERATED by the shared front in `tools/mesh/`, which knows no engine. The mesh
+GENERATED by the shared front in `mesh/`, which knows no engine. The mesh
 ask carries the mesher, the extent, the resolution and the mesh's own
 operations (`mesh_op`), validated against the chosen mesher's namespaces. A
 mesh of another species (a structured grid, a node-link network) is a typed
 refusal, never a silent conversion.
 
 GeoClaw has no mesh; its grid is a RECIPE on the same front. The `claw_grid`
-mesher (`tools/mesh/meshers/claw_grid.py`) takes the lon/lat level-1 box, the
+mesher (`mesh/meshers/claw_grid.py`) takes the lon/lat level-1 box, the
 level-1 cell edge along a meridian as `resolution_m` (fitted to the box as a whole
 number of cells, and said so), the integer `refinement_ratios` as a build
 parameter (one list for x, y and t), and `flagregion` ops, each one Clawpack
@@ -854,7 +854,7 @@ read-only row off the same probe fact; no budget is enforced, the resolution bei
 user's lever. Refinement is stated as flagregions only:
 old-style `REGION_REGIONS` refuses by name pointing at `FLAGREGION_FLAGREGIONS`. A
 flagregion level above the levels the ratios give refuses by name. Authoring
-(`workflows/geoclaw/authoring/grid.py`) lands the accepted grid on `CLAW_LOWER`,
+(`engines/geoclaw/authoring/grid.py`) lands the accepted grid on `CLAW_LOWER`,
 `CLAW_UPPER`, `CLAW_NUM_CELLS`, `AMR_AMR_LEVELS_MAX`, `AMR_REFINEMENT_RATIOS_X/Y/T`
 and `FLAGREGION_FLAGREGIONS`, and a template stating any of them beside the recipe
 refuses by name. A run may state `FLAGREGION_FLAGREGIONS` itself, in the engine's record shape (name, minlevel, maxlevel, t1, t2, then type 1 and a box `[x1, x2, y1, y2]` or type 2 and a ruled rectangle's fields): its records replace the recipe's flagregion ops and are built and checked as they are; a record of another shape refuses (`GEOCLAW_FLAGREGION_RECORD`). A flagregion op that states `with_rupture` ends at the run's stated
@@ -884,7 +884,7 @@ The bed is the engine's own list of topofiles, coarse to fine. The `Topography`
 composite on the wrapper takes the surfaces in that order, each a bed (a raster or
 a case layer, with the measured `offset` onto the run's `vertical_frame` where its
 zero differs; a pair nothing measures refuses by name), and states one
-`TOPO_TOPOFILES` row per surface. Authoring (`workflows/geoclaw/authoring/topo.py`)
+`TOPO_TOPOFILES` row per surface. Authoring (`engines/geoclaw/authoring/topo.py`)
 writes each as topotype 3, centre-registered, in EPSG:4326 with Clawpack's own
 `Topography.write`; a projected surface is reprojected and trimmed of the corner
 wedges the reprojection leaves unmeasured, and a node nothing measured refuses.
@@ -897,7 +897,7 @@ value of each subfault under Clawpack's own `SubFault` names (location, depth, s
 dip, rake, slip, length, width, `coordinate_specification`) and the lon/lat grid the
 Okada displacement is summed on. A value left out refuses by name; nothing is scaled
 from a magnitude or defaulted, and the magnitude is Clawpack's output, logged with the
-rigidity it used. Authoring (`workflows/geoclaw/authoring/dtopo.py`) writes one
+rigidity it used. Authoring (`engines/geoclaw/authoring/dtopo.py`) writes one
 topotype-3 dtopo with `DTopography.write` and states one `DTOPO_DTOPOFILES` row. Every
 subfault's surface projection must lie in the level-1 box, and where the run states
 topofiles at least one grid node under the projection must stand on water (finest
@@ -938,7 +938,7 @@ A primitive's `at`, `along` and `within` name run inputs; the runtime's one `anc
 
 ### The GeoClaw template: `geoclaw_tsunami_inundation`
 
-The first GeoClaw template (`workflows/geoclaw/templates/tsunami_inundation/`) takes R. J. LeVeque's Copalis Beach tutorial
+The first GeoClaw template (`templates/geoclaw/tsunami_inundation/`) takes R. J. LeVeque's Copalis Beach tutorial
 (`CopalisBeach/example2/setrun.py`) as its values. The caller states the places: `extent` (the level-1 box), `source` and
 `approach` (the rupture's sea and the sea to the coast), `domain` (the coast) and `seed` (a point on the water), plus
 `event_time`, the label of the rupture's t = 0 - a scenario has no date, the solve's start is never one, and a run that
@@ -965,17 +965,17 @@ dtopo at the instants `times` lists, each subfault's share of its slip at that i
 one interval in seconds, the instants then running from 0 to the first multiple at or past the largest TRUP + RISE; a `Fault`
 whose last instant precedes the rupture's end refuses (`GEOCLAW_FAULT_KINEMATIC_UNFINISHED`), since the engine holds the last
 frame. A `FiniteFault` stating `event_id` (and a `finite_fault` name) has the workflow fetch the record as a declared row, the
-way it fetches SIFT unit sources; a record the run already holds under that name wins and nothing is fetched. `SlabFault` is a rupture the user states on the real subduction interface: the record `fetch_slab_geometry` reads from USGS Slab2 (one tarball downloaded once through the cache; depth, strike and dip per zone, positive-down depth) and a rectangle - an anchor point (top-edge midpoint or centre), `length` along strike, `width` down dip, the subfault size, `rake` and `slip` - none defaulted, the lengths required to divide into whole subfaults. Subfaults are walked along the interface in half-subfault steps and each centre reads depth, strike and dip from the slab at that centre, so a planar subfault is an approximation of a curved surface; a place Slab2 masks or two zones hold refuses (the nearest node named, the zone to state). It is static, and refuses beside any other rupture. `MomentTensorFault` is a magnitude-only source: the record `fetch_moment_tensor` reads (every ComCat moment-tensor product of the event, none preferred; the centroid is the product's derived origin) and four picks the user states - the solution by code, the nodal plane (1 or 2), the published scaling relation by name and the placement (the published centroid, or the depth `fetch_slab_geometry` reads at that centroid). The relation is a pure helper (`workflows/geoclaw/helpers/scaling.py`), one paper table each, cited by table and page; Wells and Coppersmith 1994 Table 2A (subsurface length and downdip width, by slip type) and Thingbaijam, Mai and Goda 2017 (subduction-interface length and width, coefficients read from OpenQuake's `thingbaijam2017.py`, range the paper's database Mw 5.4 to 9.2) are built; Strasser 2010 and Blaser 2010 have no open copy. Length and width come from Mw at the scalar moment; a magnitude outside the regression's fitted range refuses. The one subfault carries the plane's strike, dip and rake and slip M0 / (mu L W) with Clawpack's SubFault rigidity. It is static and refuses beside any other rupture. `InitialSurface` opens the sea at a stated raster instead (a qinit file of type 4). The workflow stages only the
+way it fetches SIFT unit sources; a record the run already holds under that name wins and nothing is fetched. `SlabFault` is a rupture the user states on the real subduction interface: the record `fetch_slab_geometry` reads from USGS Slab2 (one tarball downloaded once through the cache; depth, strike and dip per zone, positive-down depth) and a rectangle - an anchor point (top-edge midpoint or centre), `length` along strike, `width` down dip, the subfault size, `rake` and `slip` - none defaulted, the lengths required to divide into whole subfaults. Subfaults are walked along the interface in half-subfault steps and each centre reads depth, strike and dip from the slab at that centre, so a planar subfault is an approximation of a curved surface; a place Slab2 masks or two zones hold refuses (the nearest node named, the zone to state). It is static, and refuses beside any other rupture. `MomentTensorFault` is a magnitude-only source: the record `fetch_moment_tensor` reads (every ComCat moment-tensor product of the event, none preferred; the centroid is the product's derived origin) and four picks the user states - the solution by code, the nodal plane (1 or 2), the published scaling relation by name and the placement (the published centroid, or the depth `fetch_slab_geometry` reads at that centroid). The relation is a pure helper (`engines/geoclaw/helpers/scaling.py`), one paper table each, cited by table and page; Wells and Coppersmith 1994 Table 2A (subsurface length and downdip width, by slip type) and Thingbaijam, Mai and Goda 2017 (subduction-interface length and width, coefficients read from OpenQuake's `thingbaijam2017.py`, range the paper's database Mw 5.4 to 9.2) are built; Strasser 2010 and Blaser 2010 have no open copy. Length and width come from Mw at the scalar moment; a magnitude outside the regression's fitted range refuses. The one subfault carries the plane's strike, dip and rake and slip M0 / (mu L W) with Clawpack's SubFault rigidity. It is static and refuses beside any other rupture. `InitialSurface` opens the sea at a stated raster instead (a qinit file of type 4). The workflow stages only the
 case section the worker reads (`stage_run(case=)`), publishes the module table through `publish_reads`, and its record is the
 outline of the fixed grids. The verification twin (`geoclaw_tsunami_zero_fetch`) runs Thacker's oscillating paraboloid, stated
 and synthetic, against its analytic solution; `geoclaw_tsunami_continued` runs it in two legs, the second restarted from the first's checkpoint.
 
 ### The GeoClaw storm-surge template: `geoclaw_storm_surge`
 
-The second GeoClaw template (`workflows/geoclaw/templates/storm_surge/`) takes Clawpack's `storm-surge/ike` setrun for its
+The second GeoClaw template (`templates/geoclaw/storm_surge/`) takes Clawpack's `storm-surge/ike` setrun for its
 values and a real storm for its forcing. `Storm` is a composite beside the faults: it reads the points `fetch_storm_tracks`
 returns for ONE storm (several refuse naming them) and writes the fixes spanning CLAW_T0 to CLAW_TFINAL as GeoClaw's storm
-file through Clawpack's `Storm` writer, in SI units (`workflows/geoclaw/authoring/storm.py`), setting `SURGE_STORM_FILE`. The
+file through Clawpack's `Storm` writer, in SI units (`engines/geoclaw/authoring/storm.py`), setting `SURGE_STORM_FILE`. The
 wind model, drag law and refinement are the body's own keywords (`SURGE_STORM_SPECIFICATION_TYPE` takes any model the engine
 reads a track for, by its integer or Clawpack's own lower-case name; the DeMaria model is stated as 7, since the writer lower-cases a name and its table keys that one 'DeMaria'); Clawpack's writer omits a kept fix without the radius of maximum wind and gives one without the outer radius its 500 km
 default, the review card saying how many fixes were omitted and which took the default; a track that begins after the run or ends

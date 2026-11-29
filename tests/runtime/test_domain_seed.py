@@ -9,8 +9,8 @@ import pytest
 
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.slots import DOMAIN
-from trid3nt.workflows.runtime import fill
-from trid3nt.workflows.runtime.errors import StepFailedError
+from trid3nt.runtime import fill
+from trid3nt.runtime.errors import StepFailedError
 
 
 def _domain():

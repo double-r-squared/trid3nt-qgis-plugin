@@ -14,9 +14,9 @@ import pytest
 
 from trid3nt.store import objects as storage
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.workflows.solver import solver
-from trid3nt.workflows.solver import diagnostics as _diag
-from trid3nt.workflows.solver.diagnostics import (
+from trid3nt.solver import solver
+from trid3nt.solver import diagnostics as _diag
+from trid3nt.solver.diagnostics import (
     DiagnosticsEngineUnknown,
     DiagnosticsParseError,
     DiagnosticsRunNotFound,

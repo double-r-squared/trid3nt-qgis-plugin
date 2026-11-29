@@ -254,11 +254,11 @@ def test_a_point_the_service_does_not_reach_refuses_naming_it(
     import json
 
     from trid3nt.inputs.vertical_datum import OFFSET_FETCH, offset_ask
-    from trid3nt.tools.fetchers._router.registration import get_spec
-    from trid3nt.tools.fetchers._router.errors import RouterEmptyError
-    from trid3nt.tools.fetchers.ocean.fetch_vertical_datum_offset.hooks \
+    from trid3nt.sources._router.registration import get_spec
+    from trid3nt.sources._router.errors import RouterEmptyError
+    from trid3nt.sources.ocean.fetch_vertical_datum_offset.hooks \
         import record
-    from trid3nt.tools.fetchers import _proj_grids
+    from trid3nt.sources import _proj_grids
 
     _standing_on_the_box(monkeypatch)
     # The refusal names what the local grids convert at the point; the naming

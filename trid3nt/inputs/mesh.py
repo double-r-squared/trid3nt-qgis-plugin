@@ -15,10 +15,10 @@ def mesh(value: Any, *, label: str = "mesh", kinds: Sequence[str] = (),
     So does one with no bed painted on it, and one off the lon/lat box ``over`` the run solves over."""
     from trid3nt.inputs.extent import bbox_overlaps
     from trid3nt.store import objects as storage
-    from trid3nt.tools.mesh.artifact import (MeshArtifact,
+    from trid3nt.mesh.artifact import (MeshArtifact,
                                                     read_mesh_artifact_sidecar)
-    from trid3nt.tools.mesh.meshers import MeshToolError
-    from trid3nt.tools.mesh.step import mesh_record
+    from trid3nt.mesh.meshers import MeshToolError
+    from trid3nt.mesh.step import mesh_record
 
     art = value if isinstance(value, MeshArtifact) else read_mesh_artifact_sidecar(
         str(value), storage.client())

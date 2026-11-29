@@ -11,8 +11,8 @@ import pytest
 
 from trid3nt.inputs.boundary import BoundaryRun
 from trid3nt.inputs.point import Point
-from trid3nt.tools.mesh.meshers import Mesh, MeshToolError
-from trid3nt.tools.mesh.shared import primitives as P
+from trid3nt.mesh.meshers import Mesh, MeshToolError
+from trid3nt.mesh.shared import primitives as P
 
 
 def _lattice_mesh() -> Mesh:
@@ -54,7 +54,7 @@ def test_a_stated_depth_is_a_flat_bed_below_the_free_surface():
 
 def _written_under(monkeypatch, tmp_path):
     """Every raster the bed slot writes lands under the test's own directory."""
-    from trid3nt.ops import _hydrology_common as common
+    from trid3nt.routines import _hydrology_common as common
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(
@@ -194,7 +194,7 @@ def test_the_nodes_a_source_may_enter_the_water_at_are_the_interior_ones():
     source placed there is one the solver reads as outside its own domain."""
     import numpy as np
 
-    from trid3nt.tools.mesh.shared.nodes import interior_nodes
+    from trid3nt.mesh.shared.nodes import interior_nodes
 
     # a 3x3 lattice cut into triangles: the middle node is the only inside
     nodes = [[i, j] for i in range(3) for j in range(3)]

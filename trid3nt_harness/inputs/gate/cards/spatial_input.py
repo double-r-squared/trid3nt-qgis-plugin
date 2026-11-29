@@ -170,7 +170,7 @@ def _spatial_response_to_result(
 def _drawn_constraints(parsed: Any) -> dict[str, Any]:
     """What a drawing states beyond an area, a point or a section: the mesh constraints as
     ``mesh_op`` calls, and each breach line for the TELEMAC-2D ``breach`` composite."""
-    from trid3nt.tools.mesh.op_tool import drawn_ops
+    from trid3nt.mesh.op_tool import drawn_ops
 
     out: dict[str, Any] = {}
     ops = drawn_ops(parsed)

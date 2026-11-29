@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 
 from seated import REACH, SEATED
-from trid3nt.workflows.telemac.workflow import stated
-from trid3nt.workflows.telemac.templates.sediment_plume import (
+from trid3nt.engines.telemac.workflow import stated
+from trid3nt.templates.telemac.sediment_plume import (
     sediment_plume as template,
 )
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN

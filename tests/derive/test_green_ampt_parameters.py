@@ -19,7 +19,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.ops import OpsError
+from trid3nt.routines import OpsError
 from trid3nt.inputs.soil import (
     CLASSES, NODATA, _NAMES, classes, derived, green_ampt_parameters, saxton_rawls)
 

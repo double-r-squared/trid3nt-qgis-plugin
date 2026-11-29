@@ -3,7 +3,7 @@ import csv
 import numpy as np
 import pytest
 
-from trid3nt.workflows.pestpp.authoring.control import Observed, Parameter, write_control
+from trid3nt.engines.pestpp.authoring.control import Observed, Parameter, write_control
 
 
 def test_named_native_parameter_columns_reach_the_control_table(tmp_path):
@@ -24,7 +24,7 @@ def test_named_native_parameter_columns_reach_the_control_table(tmp_path):
 
 
 def test_pilot_point_method_and_neighbours_are_applied():
-    from trid3nt.workflows.pestpp.helpers.geostat import covariance, kriging_factors
+    from trid3nt.engines.pestpp.helpers.geostat import covariance, kriging_factors
 
     points = np.array([[0., 0.], [2., 0.], [4., 0.]])
     cells = np.array([[1., 0.]])
@@ -36,8 +36,8 @@ def test_pilot_point_method_and_neighbours_are_applied():
 
 
 def test_stage_plan_preserves_default_and_checks_dependencies():
-    from trid3nt.workflows.pestpp.workflow import stage_order
-    from trid3nt.workflows.pestpp.errors import PestppError
+    from trid3nt.engines.pestpp.workflow import stage_order
+    from trid3nt.engines.pestpp.errors import PestppError
 
     assert stage_order(None, screen=True) == ("screen", "calibrate", "resolve")
     assert stage_order(None, screen=False) == ("calibrate", "resolve")
@@ -48,7 +48,7 @@ def test_stage_plan_preserves_default_and_checks_dependencies():
 
 
 def test_native_rename_and_tie_reach_the_template_and_external_table(tmp_path):
-    from trid3nt.workflows.pestpp.authoring.control import complete_values
+    from trid3nt.engines.pestpp.authoring.control import complete_values
 
     template = tmp_path / "input.tpl"
     template.write_text("ptf ~\n~first          ~ ~second         ~\n")
@@ -71,8 +71,8 @@ def test_native_rename_and_tie_reach_the_template_and_external_table(tmp_path):
 
 def test_geostruct_choices_reach_modflow_factors_and_prior(monkeypatch, tmp_path):
     from pathlib import Path
-    from trid3nt.workflows.pestpp.authoring import modflow
-    from trid3nt.workflows.pestpp.helpers import geostat
+    from trid3nt.engines.pestpp.authoring import modflow
+    from trid3nt.engines.pestpp.helpers import geostat
 
     source = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp" / "calibrate" / "deck"
     the_deck = modflow.deck(source)
@@ -109,11 +109,11 @@ async def test_sdk_and_template_stages_share_control_and_skip_resolve(monkeypatc
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from trid3nt.sdk.study import StudyResult, calibrate, open_study, resolve, screen
-    from trid3nt.workflows.pestpp import engine, outputs, staging, study
-    from trid3nt.workflows.pestpp.authoring import modflow
-    from trid3nt.workflows.pestpp.errors import PestppError
-    from trid3nt.workflows.pestpp.templates.calibrate.calibrate import calibrate as template
+    from trid3nt.workspace.study import StudyResult, calibrate, open_study, resolve, screen
+    from trid3nt.engines.pestpp import engine, outputs, staging, study
+    from trid3nt.engines.pestpp.authoring import modflow
+    from trid3nt.engines.pestpp.errors import PestppError
+    from trid3nt.templates.pestpp.calibrate.calibrate import calibrate as template
 
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp" / "calibrate"
     finished = SimpleNamespace(engine="modflow", record={}, staged={}, run_id="finished")

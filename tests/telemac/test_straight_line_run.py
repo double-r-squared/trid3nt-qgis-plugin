@@ -8,13 +8,13 @@ import asyncio
 import pytest
 
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.workflows.runtime import fill as fill_mod
-from trid3nt.workflows.runtime.fill import Fill
+from trid3nt.runtime import fill as fill_mod
+from trid3nt.runtime.fill import Fill
 from seated import resolve_params
-from trid3nt.workflows.telemac import workflow as tw
-from trid3nt.workflows.telemac.authoring import (mesh_files, opening,
+from trid3nt.engines.telemac import workflow as tw
+from trid3nt.engines.telemac.authoring import (mesh_files, opening,
                                                         release_point)
-from trid3nt.tools.mesh import step as mesh_step
+from trid3nt.mesh import step as mesh_step
 from seated import value_inputs
 
 
@@ -50,7 +50,7 @@ def _launched(monkeypatch, *, keywords=None, restart_clean=False):
     calls: list = []
     _faked(monkeypatch, calls)
     from trid3nt_contracts.common import Origin
-    from trid3nt.workflows.runtime.fill import ACCEPTED, Verdict
+    from trid3nt.runtime.fill import ACCEPTED, Verdict
 
     state = Fill(workflow=workflow, carried={"restart_clean": restart_clean},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
@@ -88,7 +88,7 @@ def test_the_solve_is_handed_the_run_the_sheet_stage_staged(monkeypatch):
 
     monkeypatch.setattr(tw, "stage_sheet", staged)
     monkeypatch.setattr(tw, "fill_sheet", sheet)
-    from trid3nt.workflows.runtime.fill import Fill
+    from trid3nt.runtime.fill import Fill
 
     state = Fill(workflow=workflow, carried={"restart_clean": False},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
@@ -138,7 +138,7 @@ def test_the_settle_s_keywords_go_straight_to_the_sheet(monkeypatch):
 
 
 def test_a_launch_that_raises_carries_its_own_error_and_its_notes(monkeypatch):
-    from trid3nt.workflows.runtime.errors import StepFailedError
+    from trid3nt.runtime.errors import StepFailedError
     from trid3nt.inputs.run_notes import journal_note
 
     class Refused(Exception):
@@ -266,8 +266,8 @@ class _Store:
 def _card_edited(monkeypatch, tmp_path, *, cancel):
     """Launch a run whose card is edited once, then cancelled or proceeded on -> the store, the solve's staged run."""
     from trid3nt.store import objects
-    from trid3nt.workflows.solver import staging
-    from trid3nt.workflows.telemac.errors import TelemacError
+    from trid3nt.solver import staging
+    from trid3nt.engines.telemac.errors import TelemacError
 
     store, solved = _Store(), []
     monkeypatch.setattr(objects, "_CLIENT", store)

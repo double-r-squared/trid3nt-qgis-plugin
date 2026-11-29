@@ -1,0 +1,71 @@
+# Mesh-router routing phrasings: walked into the main retrieval index directly
+# (mesh/**/corpus.yaml). Question class = "build the mesh a solver runs on",
+# never place-based.
+build_mesh:
+- build the computational mesh for this area with a specific mesher
+- author the model domain and let me inspect it before running anything
+- make a uniform grid over this extent at a given cell size
+- build a structured grid for the domain and keep it in the case
+- generate the mesh a solver runs on, then let me edit it
+- I want to build the mesh first and choose the mesh library myself
+- create the model grid at a cell size I pick, refine it, then accept it
+- build a mesh, show me its node and element counts, and let me restart it
+- rebuild the mesh from its recipe so the same spec gives the same mesh
+- set up the domain lattice for a structured solver over this bounding box
+- build a computational mesh for this watershed, generate the model domain grid
+- mesh this coastline / bay, make an unstructured triangulation of the water
+- create a triangular mesh of the catchment I can reuse for TELEMAC
+- generate a grid for the basin refined along the river network
+- make an unstructured mesh of this drainage basin with a min and max edge length
+- build a coastal water-edge mesh following the real shoreline, not a bbox
+- produce a bathymetric mesh of the estuary for a hydrodynamic solver
+- build a channel-refined rain-on-grid mesh I can inspect then solve on
+- author a graded 2D cell mesh, fine along the river and coarse on the hillslopes
+- generate a mesh refined to the channel network for a design-storm run
+- mesh the river reach I am modeling, following the real banks not a ribbon
+- build the corridor mesh for this reach before authoring the deck
+- use OceanMesh2D to mesh this coast, sized by distance to shore and by depth
+- adopt a mesh somebody else built and let me edit it here
+- bring my own geometry file in as the domain instead of generating one
+- punch a breakwater out of the mesh and keep the cut on its outline
+- cut an island or a structure out of the water and mesh around it
+- refine the mesh inside the region I drew, leave the rest alone
+- mark the seaward edge as the open boundary so a tide can be forced there
+- classify which side of the domain is open water and which is a wall
+- triangulate this domain with Triangle, not oceanmesh
+- build the mesh with Triangle's own constrained triangulation at a max area
+- cut a Voronoi mesh over this domain, one polygon per node
+- make the Voronoi dual of a triangle build for this reach
+- quadtree this domain with gridgen and refine along the river
+- build a DISV-shaped quadtree mesh from a rectilinear base grid
+- quadtree this domain and refine a level along this line
+- punch a rectangular hole in the triangulation and mesh around it
+- set the grid GeoClaw runs on, with its base cell size, refinement levels and flagregions
+- build the AMR grid for a tsunami run, fine near the coast and coarse in the open ocean
+
+# mesh_op routing phrasings: the runtime face of the word a recipe is written in.
+# Question class = "change how this mesh was built and rebuild it", never
+# place-based.
+mesh_op:
+- make the mesh finer along the channel and rebuild it
+- refine the mesh near the river network, leave the rest coarse
+- size the mesh by water depth so the shelf is coarser than the shore
+- tighten the resolution along this line and show me the mesh again
+- add a sizing step to the mesh recipe and regenerate
+- change how the mesh I just built was sized
+- smooth the mesh, it has slivers along the boundary
+- clean up the mesh elements connected to only one face
+- limit how fast the element size may grow across the domain
+- paint the bed onto the mesh nodes from this raster
+- set the bed elevations on the mesh from topobathy
+- mark which stretch of the boundary is the inflow and which the outflow
+- designate the seaward edge as the open boundary so a tide can be forced there
+- identify the ocean boundary sections on this mesh from its depths
+- undo the last change to the mesh recipe
+- remove the third step from the mesh recipe and rebuild
+- change the gradation I set on the mesh to something gentler
+- what steps built this mesh, and can I edit one of them
+- add a second refinement corridor along the other tributary
+- call oceanmesh's own sizing function on the mesh I am building
+- edit the mesh program rather than the mesh itself
+- rebuild the mesh with one more step in its recipe

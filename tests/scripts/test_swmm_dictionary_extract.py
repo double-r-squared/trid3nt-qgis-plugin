@@ -15,7 +15,7 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _FIXTURES = _ROOT / "tests" / "fixtures" / "swmm"
-_COMMITTED = _ROOT / "trid3nt" / "workflows" / "swmm" / "modules" / "module_input" / "swmm.json"
+_COMMITTED = _ROOT / "trid3nt" / "engines" / "swmm" / "modules" / "module_input" / "swmm.json"
 
 
 def _extractor():

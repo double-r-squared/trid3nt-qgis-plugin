@@ -18,11 +18,11 @@ import numpy as np
 import pytest
 from pyproj import Transformer
 
-from trid3nt.workflows.pestpp.authoring import telemac as piece
-from trid3nt.workflows.pestpp.authoring.control import Observed, prior
-from trid3nt.workflows.pestpp.errors import PestppError
-from trid3nt.workflows.telemac.authoring.selafin_io import read_selafin, write_telemac_pair
-from trid3nt.workflows.telemac.authoring.staged_check import read_steering
+from trid3nt.engines.pestpp.authoring import telemac as piece
+from trid3nt.engines.pestpp.authoring.control import Observed, prior
+from trid3nt.engines.pestpp.errors import PestppError
+from trid3nt.engines.telemac.authoring.selafin_io import read_selafin, write_telemac_pair
+from trid3nt.engines.telemac.authoring.staged_check import read_steering
 
 _ROOT = Path(__file__).resolve().parents[2]
 _MISSOURI = _ROOT / "tests" / "fixtures" / "telemac_missouri"
@@ -31,7 +31,7 @@ _TRIAL = _ROOT / "workers" / "pestpp" / "telemac_trial.py"
 
 
 def _engine_installed() -> bool:
-    from trid3nt.workflows.telemac.authoring.cas_validate import EngineHomeMissing, engine_home
+    from trid3nt.engines.telemac.authoring.cas_validate import EngineHomeMissing, engine_home
 
     try:
         engine_home()
@@ -363,9 +363,9 @@ def _trial_module():
 @_ENGINE
 @pytest.mark.asyncio
 async def test_default_scalar_friction_authors_byte_identical_files(tmp_path, monkeypatch):
-    from trid3nt.workflows.pestpp import staging
-    from trid3nt.workflows.pestpp.study import Study
-    from trid3nt.tools.mesh.shared.nodes import read_accepted_mesh_nodes
+    from trid3nt.engines.pestpp import staging
+    from trid3nt.engines.pestpp.study import Study
+    from trid3nt.mesh.shared.nodes import read_accepted_mesh_nodes
 
     steering = "telemac2d_telemac_dye_release.cas"
     work = tmp_path / "work"

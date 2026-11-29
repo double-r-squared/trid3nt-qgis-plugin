@@ -15,8 +15,8 @@ import geopandas as gpd
 import pytest
 
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.ops import OpsError
-from trid3nt.ops.drop_minor_divergences import (
+from trid3nt.routines import OpsError
+from trid3nt.routines.drop_minor_divergences import (
     dendritic, drop_minor_divergences)
 
 _FIXTURE = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "nhd_hr" / "des_moines_braid_flowlines.geojson"

@@ -40,7 +40,7 @@ _DEFAULT = re.compile(
 
 def module_input_dir() -> Path:
     """Where the committed module input lives."""
-    return (Path(__file__).resolve().parents[1] / "trid3nt" / "workflows" / "epanet" / "modules" / "module_input")
+    return (Path(__file__).resolve().parents[1] / "trid3nt" / "engines" / "epanet" / "modules" / "module_input")
 
 
 def fetch_manual(ref: str = EPANET_REF) -> str:

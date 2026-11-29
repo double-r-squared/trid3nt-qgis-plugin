@@ -13,11 +13,11 @@ import pytest
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.inputs.input import Input
-from trid3nt.workflows.runtime import DeclarationError, tool
+from trid3nt.runtime import DeclarationError, tool
 from seated import REACH, SEATED
-from trid3nt.tools.mesh.recipe import RESOLUTION
-from trid3nt.workflows.telemac.modules import T2D
-from trid3nt.workflows.telemac.workflow import TelemacWorkflow
+from trid3nt.mesh.recipe import RESOLUTION
+from trid3nt.engines.telemac.modules import T2D
+from trid3nt.engines.telemac.workflow import TelemacWorkflow
 from trid3nt.inputs.slots import BED, DOMAIN
 from seated import value_inputs, row_inputs
 
@@ -97,8 +97,8 @@ def test_a_sizing_input_is_the_meshers_and_seated_only_where_the_ask_names_it():
     """The grade and the coarsest edge are declared once, by the mesher, with no
     default of their own: an ask that names one seats it REQUIRED, a template's
     restatement gives it the template's number, and an ask naming neither seats none."""
-    from trid3nt.tools.mesh.recipe import GRADE, MAX_EDGE
-    from trid3nt.tools.mesh.tool import mesh_op
+    from trid3nt.mesh.recipe import GRADE, MAX_EDGE
+    from trid3nt.mesh.tool import mesh_op
 
     def asking(inputs: type) -> TelemacWorkflow:
         named = SimpleNamespace(
@@ -129,7 +129,7 @@ def test_a_sizing_input_is_the_meshers_and_seated_only_where_the_ask_names_it():
 def test_the_frame_is_the_beds_and_every_reader_reads_that_one():
     """The bed's type declares the frame; the match's need and the level read
     the value the run stated for it, and the bed's own default without one."""
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     frame, = BED.states
     assert (frame.name, frame.default) == ("vertical_frame", "NAVD88")
@@ -166,7 +166,7 @@ def test_a_template_with_no_bed_refuses_at_import():
 
 
 def _built(kind: str, **fields):
-    from trid3nt.tools.mesh.artifact import MeshArtifact
+    from trid3nt.mesh.artifact import MeshArtifact
 
     return MeshArtifact(**{**dict(
         mesh_id="01MINE", name="ring", mode="om2d",
@@ -184,7 +184,7 @@ def _filled_with(monkeypatch, mesh, **stated):
     import asyncio
 
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.workflows.runtime.fill import Fill, fill
+    from trid3nt.runtime.fill import Fill, fill
 
     workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
     # Only what the call states is filled: the rows the template names go out to sources.
@@ -247,7 +247,7 @@ def test_a_drawn_geometry_handed_to_a_row_is_the_rows_value(monkeypatch):
     import asyncio
 
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.workflows.runtime.fill import Fill, fill
+    from trid3nt.runtime.fill import Fill, fill
 
     workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
     monkeypatch.setattr(workflow, "named_rows", lambda held=(): ())
@@ -271,7 +271,7 @@ def test_a_row_named_by_a_layer_handle_is_read_at_its_uri(monkeypatch, tmp_path)
     from trid3nt.render.uri_registry import (
         activate_registry, deactivate_registry, get_uri_registry)
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.workflows.runtime.fill import Fill, fill
+    from trid3nt.runtime.fill import Fill, fill
 
     outline = tmp_path / "outline.geojson"
     outline.write_text(json.dumps({"type": "Polygon", "coordinates": [[*_RING, _RING[0]]]}))
@@ -322,7 +322,7 @@ def test_a_composite_naming_the_mesh_stage_does_not_fill_the_seated_mesh_row():
 def test_the_moment_is_the_engines_input_and_no_template_seats_or_coerces_it():
     """The skeleton declares no moment; the engine seats the row and reads it
     through its own coercion, so a template with no coercion still pins one."""
-    from trid3nt.workflows.runtime import Workflow
+    from trid3nt.runtime import Workflow
 
     bare = Workflow(metadata=_METADATA, inputs=DATA, template=_template())
     assert "event_time" not in {prm.name for prm in value_inputs(bare)}
@@ -337,7 +337,7 @@ def test_every_registered_template_carries_the_moment_and_the_beds_frame():
     bed: it stands on that run's frame, and carries the moment its wells are asked at."""
     from trid3nt.inputs.slots import RUN
     from trid3nt.tools import TOOL_REGISTRY
-    import trid3nt.workflows.telemac.templates  # noqa: F401
+    import trid3nt.templates.telemac  # noqa: F401
 
     templates = [tool.fn.workflow for tool in TOOL_REGISTRY.values()
                  if hasattr(tool.fn, "workflow") and not getattr(tool.fn.workflow, "bare", False)]
@@ -351,7 +351,7 @@ def test_every_registered_template_carries_the_moment_and_the_beds_frame():
 def _filled_by(workflow, values):
     import asyncio
 
-    from trid3nt.workflows.runtime.fill import Fill, fill
+    from trid3nt.runtime.fill import Fill, fill
 
     return asyncio.run(fill(Fill(workflow=workflow), values))
 

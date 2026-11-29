@@ -17,9 +17,9 @@ import pytest
 
 from trid3nt.inputs.run_notes import bind_notes, drain_notes
 from trid3nt.credentials.resolver import bind_session, clear_session, set_session_credential, unbind_session
-from trid3nt.tools.mesh.inputs import raster_scope, solve_estimated_by
-from trid3nt.tools.mesh.meshers import MeshToolError
-from trid3nt.tools.mesh.session import _in_child, to_build_thread
+from trid3nt.mesh.inputs import raster_scope, solve_estimated_by
+from trid3nt.mesh.meshers import MeshToolError
+from trid3nt.mesh.session import _in_child, to_build_thread
 
 
 def _gone(pid: int, within_s: float = 5.0) -> bool:

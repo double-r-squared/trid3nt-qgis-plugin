@@ -7,7 +7,7 @@ Build a GeoClaw model from scratch.
 |  |  |
 |---|---|
 | module | `geoclaw` - 159 keywords in its dictionary, of which this template states 0 |
-| solves | `trid3nt.workflows.geoclaw.engine.solve_case` |
+| solves | `trid3nt.engines.geoclaw.engine.solve_case` |
 | engine defaults | every keyword this template does not state keeps the engine's own default; `describe_keywords` names it with that default, and `keywords={...}` sets it |
 
 ## The data it consumes

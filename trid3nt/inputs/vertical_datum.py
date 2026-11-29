@@ -110,7 +110,7 @@ def one_frame(datums: Sequence[str]) -> str | None:
 
 
 def _stated(name: str) -> str:
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     return (getattr(get_spec(name), "vertical_datum", None) or "").strip()
 
@@ -316,7 +316,7 @@ def offset_ask(source: Any, frame: Any, *, at: Any = None
 
 def _served_frames() -> tuple[str, ...]:
     """The frames the offset fetch transforms between, as it names them."""
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     try:
         return tuple((get_spec(OFFSET_FETCH).params["from_frame"]).values or ())

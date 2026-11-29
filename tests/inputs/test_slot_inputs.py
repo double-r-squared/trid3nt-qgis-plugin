@@ -139,7 +139,7 @@ def test_a_domain_says_its_own_name_when_it_is_read_as_text():
     """A mesh session, a layer title and a run's own name are all written from
     the domain, so a domain that read as its geometry named every one of them
     after its coordinates."""
-    from trid3nt.tools.mesh.step import _session_name
+    from trid3nt.mesh.step import _session_name
 
     named = domain({"type": "FeatureCollection", "name": "Willamette River",
                     "features": [{"type": "Feature", "properties": {},
@@ -181,7 +181,7 @@ def test_a_row_states_its_slot_and_its_name_is_free():
 def test_a_slot_states_which_classes_it_serves_and_a_row_outside_them_refuses():
     """The bed reads a measurement or the ground; a level reads a level."""
     from trid3nt.inputs.input import Input
-    from trid3nt.workflows.runtime import DeclarationError
+    from trid3nt.runtime import DeclarationError
 
     assert BED.classes == frozenset(
         {"bathymetry", "terrain", "channel survey"})
@@ -301,8 +301,8 @@ def test_an_empty_artifact_and_an_absent_producer_refuse_DIFFERENTLY(tmp_path):
 
 
 @pytest.mark.parametrize("module", ["trid3nt.inputs.slots",
-                                    "trid3nt.workflows.runtime.data",
-                                    "trid3nt.workflows.runtime.fill"])
+                                    "trid3nt.runtime.data",
+                                    "trid3nt.runtime.fill"])
 def test_each_slot_module_imports_first_in_a_fresh_interpreter(module):
     ran = subprocess.run([sys.executable, "-c", f"import {module}"],
                          capture_output=True, text=True, timeout=240)

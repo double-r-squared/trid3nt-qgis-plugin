@@ -16,13 +16,13 @@ import pytest
 from trid3nt.inputs.observation import Observation
 from trid3nt.render.formats import Published
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.workflows.runtime.fill import (
+from trid3nt.runtime.fill import (
     REJECTED,
     Fill,
     fill,
 )
-from trid3nt.workflows.telemac.modules import T2D, series
-from trid3nt.workflows.telemac import workflow as door
+from trid3nt.engines.telemac.modules import T2D, series
+from trid3nt.engines.telemac import workflow as door
 
 
 def _reach(telemac_result) -> dict[str, Any]:
@@ -43,9 +43,9 @@ def _reach(telemac_result) -> dict[str, Any]:
 def solved(monkeypatch, telemac_result):
     _reach(telemac_result)
     monkeypatch.setattr(
-        "trid3nt.workflows.solver.solver.download_result",
+        "trid3nt.solver.solver.download_result",
         lambda run_id, basename, error_code=None: "/tmp/does-not-matter.slf")
-    from trid3nt.workflows.telemac.modules.outputs import Solved
+    from trid3nt.engines.telemac.modules.outputs import Solved
 
     return Solved({"run_id": "RID", "utm_epsg": 32610,
                    "result_basename": "r2d.slf",
@@ -68,7 +68,7 @@ def published(monkeypatch):
             layer_type="raster", uri="s3://runs/RID/temperature.tif",
             quantity="water_temperature"),), charts={})
 
-    monkeypatch.setattr("trid3nt.workflows.runtime.primitives.publish",
+    monkeypatch.setattr("trid3nt.runtime.primitives.publish",
                         _publish)
     return seen
 
@@ -201,7 +201,7 @@ async def test_the_only_buoy_matched_is_the_one_the_run_was_forced_with(tool):
     dropped from the run's reads, taken out of what may be charted, and the
     journal says why there is no independent check."""
     from trid3nt.inputs.run_notes import bind_notes, drain_notes
-    from trid3nt.workflows.runtime.fill import production
+    from trid3nt.runtime.fill import production
 
     workflow = TOOL_REGISTRY[tool].fn.workflow
     env = production(Fill(workflow=workflow))
@@ -221,7 +221,7 @@ async def test_a_buoy_other_than_the_forcing_one_is_kept_for_the_run_to_read_at(
     """The observe row matched a different station than the sea state came from,
     so the observation stays held for every read and chart to answer at."""
     from trid3nt.inputs.run_notes import bind_notes, drain_notes
-    from trid3nt.workflows.runtime.fill import production
+    from trid3nt.runtime.fill import production
 
     workflow = TOOL_REGISTRY["tomawac_nearshore_waves"].fn.workflow
     env = production(Fill(workflow=workflow))
@@ -243,8 +243,8 @@ async def test_a_run_that_has_not_held_the_buoy_reads_it_before_dropping_it(
     the observe row the way any other read does - and drops that result too when
     it turns out to be the forcing station itself."""
     from trid3nt.inputs.run_notes import bind_notes, drain_notes
-    from trid3nt.workflows.runtime import fill as fill_mod
-    from trid3nt.workflows.runtime.fill import production
+    from trid3nt.runtime import fill as fill_mod
+    from trid3nt.runtime.fill import production
 
     async def _buoy(_env, _row) -> Observation:
         return _matched("44097")

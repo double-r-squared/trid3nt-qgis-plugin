@@ -16,19 +16,19 @@ import numpy as np
 import pytest
 
 from trid3nt.render.cog import array_to_cog_bytes
-from trid3nt.tools.fetchers._router import router
-from trid3nt.tools.fetchers._router.errors import (
+from trid3nt.sources._router import router
+from trid3nt.sources._router.errors import (
     RouterEmptyError,
     RouterInputError,
     RouterUpstreamError,
 )
-from trid3nt.tools.fetchers._router.executors import library_delegate, raster_cog
-from trid3nt.tools.fetchers.socioeconomic.fetch_population import hooks as worldpop
-from trid3nt.tools.fetchers._router.spec import load_spec_from_path
+from trid3nt.sources._router.executors import library_delegate, raster_cog
+from trid3nt.sources.socioeconomic.fetch_population import hooks as worldpop
+from trid3nt.sources._router.spec import load_spec_from_path
 
 POP_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/tools/fetchers/socioeconomic/fetch_population/source.yaml"
+    / "trid3nt/sources/socioeconomic/fetch_population/source.yaml"
 )
 
 FORT_MYERS_BBOX = (-81.92, 26.55, -81.80, 26.68)  # small in-USA AOI

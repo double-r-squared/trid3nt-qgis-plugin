@@ -20,9 +20,9 @@ def _import_tools_registry() -> int:
     from trid3nt import tools  # noqa: F401 -- side-effect: registers atomic tools
     import trid3nt_harness  # noqa: F401 -- side-effect: registers the gate and the model's own tools
     # Coded tools register only when imported; row-driven fetchers need no import.
-    from trid3nt.tools.fetchers.climate.lookup_precip_return_period import lookup_precip_return_period  # noqa: F401
-    from trid3nt.tools.fetchers.socioeconomic.geocode_location import geocode_location  # noqa: F401
-    from trid3nt.workflows.solver import solver  # noqa: F401
+    from trid3nt.sources.climate.lookup_precip_return_period import lookup_precip_return_period  # noqa: F401
+    from trid3nt.sources.socioeconomic.geocode_location import geocode_location  # noqa: F401
+    from trid3nt.solver import solver  # noqa: F401
 
     return len(tools.TOOL_REGISTRY)
 
@@ -150,7 +150,7 @@ def run(argv: list[str] | None = None) -> int:
         logger.info("--startup-only: tool registry verified; exiting without serving")
         return 0
 
-    from trid3nt.workflows.runtime.script import register
+    from trid3nt.runtime.script import register
     from .server.dispatch.case_script import host
     from .server.dispatch.remote_run import runner_url
     from .server.dispatch.script_child import run as run_case_script

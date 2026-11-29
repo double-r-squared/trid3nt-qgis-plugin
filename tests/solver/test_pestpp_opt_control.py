@@ -4,8 +4,8 @@ import csv
 
 import pytest
 
-from trid3nt.workflows.pestpp.authoring.control import Parameter, write_opt_control
-from trid3nt.workflows.pestpp.errors import PestppError
+from trid3nt.engines.pestpp.authoring.control import Parameter, write_opt_control
+from trid3nt.engines.pestpp.errors import PestppError
 
 
 def _write(tmp_path, **overrides):

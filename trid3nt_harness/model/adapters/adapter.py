@@ -609,7 +609,7 @@ def build_layers_present_note(
     # fetched / context layer used as an input), and for a fetched layer the DATASET it carries,
     # read off the address its bytes are cached under. Imported here: the tool package pulls the
     # server in at import time.
-    from trid3nt.tools.cache import parse_cache_path
+    from trid3nt.sources.cache import parse_cache_path
 
     lines: list[str] = []
     for layer in loaded_layers or []:

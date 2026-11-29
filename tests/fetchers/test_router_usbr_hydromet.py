@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-from trid3nt.tools.fetchers._router.errors import RouterEmptyError, RouterInputError
-from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
-from trid3nt.tools.fetchers.hydrology.fetch_usbr_hydromet import hooks as uh
+from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
+from trid3nt.sources._router.spec import compose_specs_from_tree
+from trid3nt.sources.hydrology.fetch_usbr_hydromet import hooks as uh
 
 #: Recorded from ``GET /rise/api/location?itemsPerPage=100&page=1`` (trimmed to
 #: three locations: two coded, one stating no code at all).

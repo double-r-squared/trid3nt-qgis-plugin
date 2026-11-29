@@ -18,7 +18,7 @@ from trid3nt.inputs.user_input import UserInputError
 from trid3nt.settings import (
     entry, refuse_person_only, resolve, session_run, state_session_run, typed, user_values, write_user)
 from trid3nt.tools import register_tool
-from trid3nt.workflows.runtime.module import SlotRefused
+from trid3nt.runtime.module import SlotRefused
 
 __all__ = ["SettingDeclinedError", "set_config"]
 

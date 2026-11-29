@@ -9,14 +9,14 @@ already answered by one of those or by the user's QGIS session.
    tool of ours: the model runs it in the user's session through
    `run_qgis_algorithm`, and a composed analysis through `run_pyqgis`.
 2. **A fetcher is a row, not code.** Data from a source is DECLARED as a
-   `source.yaml` beside a `corpus.yaml` under `trid3nt/tools/fetchers/`;
+   `source.yaml` beside a `corpus.yaml` under `trid3nt/sources/`;
    the router promotes the row into a registered tool. See
    `trid3nt/tools/README.md`.
 3. **The derive law: a derive never fetches.** A derive takes a layer or a
    value and gives one back, useful on its own outside any template. The fetch
    that declares the data runs first; the derive refuses, naming that fetch,
    when the layer was not given. `dev/lint/derive_fetches.py` refuses a
-   registry lookup, a `read_through` or a fetcher import in the module of an operation (`ops/`, `probe.py`, `qgis.py`).
+   registry lookup, a `read_through` or a fetcher import in the module of an operation (`routines/`, `probe.py`, `qgis.py`).
 
 ## The one real example
 

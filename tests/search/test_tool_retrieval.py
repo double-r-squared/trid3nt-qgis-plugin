@@ -112,7 +112,7 @@ def _assert_full_failopen(res):
     # The fail-open floor filters ONLY tier=internal (a cold index must not leak
     # the internal seam); engine templates are pool members and MUST appear.
     # Expect the full registry MINUS the internal seam and the data sources, which are called through fetch.
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     full = _full_registry_names() - _pool_hidden_names() - registered_spec_names()
     assert full <= res, f"fail-open dropped: {sorted(full - res)}"
@@ -263,11 +263,11 @@ def _full_registry_names() -> set[str]:
 
 
 def test_every_registered_tool_has_corpus_queries():
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     corpus = _load_corpus()
     # Engine templates ARE required to have corpus queries -- their co-located
-    # workflows/<engine>/<template>/corpus.yaml is walked into the composed
+    # templates/<engine>/<template>/corpus.yaml is walked into the composed
     # corpus. tier=internal (never model-facing) carries no corpus, and neither
     # does a data source: it is never ranked as a tool, its documents are named
     # find_sources, and the door's own pins cover it.

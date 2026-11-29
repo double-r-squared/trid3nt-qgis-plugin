@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 from trid3nt.errors import DeclarativeError
 
 if TYPE_CHECKING:
-    from trid3nt.workflows.runtime.module import Slot
+    from trid3nt.runtime.module import Slot
 
 __all__ = [
     "SettingsFileError", "bind_run", "clear_session_run", "dictionary", "entry",
@@ -48,8 +48,8 @@ def dictionary() -> "Mapping[str, Slot]":
     from dataclasses import replace
     from types import MappingProxyType
 
-    from trid3nt.workflows.runtime.module import load_module_input
-    from trid3nt.workflows.solver.cores import host_rows
+    from trid3nt.runtime.module import load_module_input
+    from trid3nt.solver.cores import host_rows
 
     table = load_module_input("settings", directory=input_dir())
     held = {name: replace(table[name], engine_default=default, unit="cores", bounds=((1.0, float(most)),))
@@ -65,7 +65,7 @@ def user_file() -> Path:
 
 def entry(name: str) -> "Slot":
     """The entry ``name`` spells, by identifier or keyword in any case, or the refusal offering the nearest."""
-    from trid3nt.workflows.runtime.module import SlotRefused
+    from trid3nt.runtime.module import SlotRefused
 
     table = dictionary()
     wanted = str(name).strip().upper()
@@ -156,7 +156,7 @@ def _session_id() -> str | None:
 
 def refuse_person_only(ident: str) -> None:
     """Refuse by name a setting only the person changes, where a run would state it."""
-    from trid3nt.workflows.runtime.module import SlotRefused
+    from trid3nt.runtime.module import SlotRefused
 
     if ident in _PERSON_ONLY:
         raise SlotRefused(
@@ -209,7 +209,7 @@ def resolve(name: str) -> tuple[Any, str]:
 def setting(name: str) -> Any:
     """The value in force for ``name``, journaled on the run in progress with its level."""
     slot = entry(name)
-    from trid3nt.workflows.runtime import journal
+    from trid3nt.runtime import journal
 
     value, level = resolve(slot.identifier)
     journal.setting_read(slot.identifier, value, level)
@@ -221,7 +221,7 @@ def split_keywords(keywords: Mapping[str, Any] | None
     """A run's keyword floor -> ``(settings stated, refusals by name, the rest)``.
 
     A name under the ``settings`` body (``"settings: FILL_MAX_DISTANCE"``) is a setting; each is held to its entry."""
-    from trid3nt.workflows.runtime.module import SlotRefused
+    from trid3nt.runtime.module import SlotRefused
 
     stated: dict[str, Any] = {}
     refused: dict[str, str] = {}

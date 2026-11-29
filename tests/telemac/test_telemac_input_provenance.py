@@ -48,8 +48,8 @@ def test_an_unsupplied_moment_is_no_verdict_and_never_invented(
     """Nobody sent a moment: a template reading a record refuses naming event_time and holds none;
     one reading no record proceeds with none."""
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.workflows.runtime import fill as fill_mod
-    from trid3nt.workflows.runtime.fill import Fill, fill
+    from trid3nt.runtime import fill as fill_mod
+    from trid3nt.runtime.fill import Fill, fill
 
     async def _held(env, decl):
         return decl.name
@@ -71,7 +71,7 @@ def test_an_unsupplied_moment_leaves_no_provenance_row(tool_name: str,
                                                        location: str) -> None:
     """No moment stated: no derived row for the LAYER or the input-review gate
     to read - an unstated moment is no input."""
-    from trid3nt.workflows.runtime import provenance_entries
+    from trid3nt.runtime import provenance_entries
 
     workflow, sheet = _resolve_bare(tool_name, location)
     entries = [e for e in provenance_entries(sheet, value_inputs(workflow))
@@ -95,8 +95,8 @@ def test_a_supplied_moment_still_reads_as_the_users() -> None:
 async def _normalized(workflow, args):
     """The accepted params of one fill, and the refusal where one was rejected;
     the rows the fill produces are stood in for, so the params alone answer."""
-    from trid3nt.workflows.runtime import fill as fill_mod
-    from trid3nt.workflows.runtime.fill import ACCEPTED, REJECTED, Fill, fill
+    from trid3nt.runtime import fill as fill_mod
+    from trid3nt.runtime.fill import ACCEPTED, REJECTED, Fill, fill
 
     async def _held(env, decl):
         return decl.name

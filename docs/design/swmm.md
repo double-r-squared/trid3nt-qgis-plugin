@@ -1,7 +1,7 @@
 # SWMM - the stormwater engine, engine side
 
 A SWMM run is one `.inp` the worker's image solves with EPA SWMM 5.2.4 (`runswmm` and `libswmm5.so`, the
-USEPA/Stormwater-Management-Model release, public domain). The engine package is `workflows/swmm/`: the engine file
+USEPA/Stormwater-Management-Model release, public domain). The engine package is `engines/swmm/`: the engine file
 the executor is specialized by, its typed errors and the committed dictionary. The module wrapper, the PySWMM
 authoring, the outputs and the templates are the SDK side and are not built here.
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from trid3nt import case
-from trid3nt.workflows.epanet.authoring import native
+from trid3nt.engines.epanet.authoring import native
 
 _INP = Path(__file__).resolve().parents[1] / "fixtures" / "epanet" / "verification.inp"
 

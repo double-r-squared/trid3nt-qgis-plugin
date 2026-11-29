@@ -7,8 +7,8 @@ import pytest
 
 from trid3nt_contracts.common import Origin, SyntheticInput
 
-from trid3nt.sdk.run_messages import RunEvent
-from trid3nt.sdk.script_run import ReviewRequest, ReviewResponse
+from trid3nt.workspace.run_messages import RunEvent
+from trid3nt.workspace.script_run import ReviewRequest, ReviewResponse
 from trid3nt.inputs.review import ReviewOutcome
 
 

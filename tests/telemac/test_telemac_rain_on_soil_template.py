@@ -15,8 +15,8 @@ import pytest
 
 from trid3nt.inputs.slots import SOIL, needs_of
 from trid3nt.inputs.soil import Soil, soil
-from trid3nt.workflows.runtime.module import SlotRefused
-from trid3nt.workflows.telemac.authoring.selafin_io import BOUNDARY_CONDITIONS_FILE, GEOMETRY_FILE
+from trid3nt.runtime.module import SlotRefused
+from trid3nt.engines.telemac.authoring.selafin_io import BOUNDARY_CONDITIONS_FILE, GEOMETRY_FILE
 from seated import row_inputs
 
 _FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "green_ampt"
@@ -59,9 +59,9 @@ def _mesh():
 @pytest.fixture()
 def ros_run(monkeypatch, tmp_path):
     """The seated settle and the fill over it, with the accepted mesh's reads and every raster stood in for."""
-    import trid3nt.tools.mesh.shared.nodes as nodes_mod
-    from trid3nt.workflows.telemac.authoring import accepted_mesh as mesh_mod
-    from trid3nt.workflows.telemac.authoring import opening as asm_mod
+    import trid3nt.mesh.shared.nodes as nodes_mod
+    from trid3nt.engines.telemac.authoring import accepted_mesh as mesh_mod
+    from trid3nt.engines.telemac.authoring import opening as asm_mod
 
     monkeypatch.setenv("TRID3NT_RUNS_DIR", str(tmp_path))
     monkeypatch.setattr(nodes_mod, "read_accepted_mesh_nodes", lambda _uri, utm_epsg=None: _NODES)
@@ -71,8 +71,8 @@ def ros_run(monkeypatch, tmp_path):
                         lambda layer, lonlat, interp=None, fill_holes=True: np.array(under[layer["uri"]], dtype=float))
 
     async def _fill(keywords=None, under_k=None, **params):
-        from trid3nt.workflows.telemac.modules import fill
-        from trid3nt.workflows.telemac.templates.rain_on_soil.rain_on_soil import STEERING
+        from trid3nt.engines.telemac.modules import fill
+        from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING
 
         if under_k is not None:
             under["s3://soil/k.tif"] = under_k
@@ -96,7 +96,7 @@ def ros_run(monkeypatch, tmp_path):
 
 def test_registered_with_the_soil_row_and_green_ampt_on_the_deck():
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.workflows.telemac.templates.rain_on_soil.rain_on_soil import STEERING, telemac_rain_on_soil
+    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING, telemac_rain_on_soil
 
     assert TOOL_REGISTRY["telemac_rain_on_soil"].metadata.tier == "template"
     rows = {row.name: row for row in row_inputs(telemac_rain_on_soil.workflow)}
@@ -110,7 +110,7 @@ def test_the_soil_row_asks_its_silt_clay_and_organic_carbon_beside_it():
 
 
 def test_a_soil_need_reaches_soilgrids_alone_asking_the_property_in_its_own_word(monkeypatch):
-    import trid3nt.workflows.runtime.match as match_mod
+    import trid3nt.runtime.match as match_mod
 
     rows = {name: row for name, row in match_mod.sources_with_coverage() if row.data_class == "soil"}
     need = match_mod.Need(slot="soil", data_class="soil", of="sand", lon=-83.4, lat=35.05)
@@ -191,7 +191,7 @@ async def test_a_measured_storm_compiles_the_green_ampt_routine_reading_the_bloc
 
 
 def test_the_authored_routine_is_the_engine_s_with_the_block_branch_only():
-    from trid3nt.workflows.telemac.authoring.storm import block_routine
+    from trid3nt.engines.telemac.authoring.storm import block_routine
 
     name, text = block_routine(3)
     scs_name, scs = block_routine(1)
@@ -238,9 +238,9 @@ def card(monkeypatch, ros_run):
 
 
 def _asked(keywords=None):
-    from trid3nt.workflows.runtime.review import ask_unstated
-    from trid3nt.workflows.telemac.templates.rain_on_soil.rain_on_soil import STEERING
-    from trid3nt.workflows.telemac.workflow import stated
+    from trid3nt.runtime.review import ask_unstated
+    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING
+    from trid3nt.engines.telemac.workflow import stated
 
     keywords = dict(keywords or {})
     return ask_unstated(steering=STEERING, produced={"soil": _SOIL, "mesh": _mesh()}, workflow="telemac_rain_on_soil",

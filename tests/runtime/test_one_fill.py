@@ -7,9 +7,9 @@ import types
 import pytest
 
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.workflows.runtime import fill as fill_mod
-from trid3nt.workflows.runtime.workflow import Workflow
-from trid3nt.workflows.runtime.fill import (
+from trid3nt.runtime import fill as fill_mod
+from trid3nt.runtime.workflow import Workflow
+from trid3nt.runtime.fill import (
     ACCEPTED,
     DEFAULTED,
     MISSING,
@@ -17,15 +17,15 @@ from trid3nt.workflows.runtime.fill import (
     Fill,
     fill,
 )
-from trid3nt.workflows.runtime.module import (
+from trid3nt.runtime.module import (
     ENGINE_UNAVAILABLE,
     SlotRefused,
     accept,
 )
-from trid3nt.workflows.telemac.modules import (
+from trid3nt.engines.telemac.modules import (
     module as module_mod,
 )
-from trid3nt.workflows.telemac.modules import wrapper_for
+from trid3nt.engines.telemac.modules import wrapper_for
 
 
 def _wf():
@@ -42,7 +42,7 @@ def _filled(values):
 
 
 def _skeleton(*inputs):
-    from trid3nt.workflows.runtime import Workflow
+    from trid3nt.runtime import Workflow
 
     return Workflow(metadata=types.SimpleNamespace(name="probe", engine=""),
                     inputs=inputs, template=types.SimpleNamespace())
@@ -351,8 +351,8 @@ def test_a_card_edit_refills_through_the_modules_accept_rule(monkeypatch):
         seen.append(name)
         return real(body, name, value)
 
-    from trid3nt.workflows.runtime import review
-    from trid3nt.workflows.runtime import review as tw
+    from trid3nt.runtime import review
+    from trid3nt.runtime import review as tw
 
     monkeypatch.setattr(review, "accept", _spy)
     monkeypatch.setattr(review, "card_rows", lambda sheet: [])
@@ -418,8 +418,8 @@ def test_a_refusal_keeps_the_code_of_its_reason_through_the_review(
     from trid3nt.errors import DeclarativeError
     from trid3nt.inputs import review as input_review
     from trid3nt.inputs.review import ReviewOutcome
-    from trid3nt.workflows.runtime import review
-    from trid3nt.workflows.runtime import review as tw
+    from trid3nt.runtime import review
+    from trid3nt.runtime import review as tw
 
     monkeypatch.setattr(review, "card_rows", lambda sheet: [])
 
@@ -443,8 +443,8 @@ def test_what_producing_said_at_the_fill_is_restated_on_the_run(monkeypatch, use
     """The fill runs before the run's channels open, so the site a row chose
     and what a cut covers reach the run only because the launch restates them."""
     from trid3nt.inputs import run_notes
-    from trid3nt.workflows.runtime import journal
-    from trid3nt.workflows.runtime.workflow import RunResult
+    from trid3nt.runtime import journal
+    from trid3nt.runtime.workflow import RunResult
 
     async def _produce(env, decl):
         run_notes.cut_coverage(f"the {decl.name} covers the cut")

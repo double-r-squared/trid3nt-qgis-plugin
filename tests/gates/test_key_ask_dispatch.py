@@ -16,7 +16,7 @@ from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS
 from trid3nt.credentials import resolver
 from trid3nt_server.server import SessionState, _invoke_tool_via_emitter
 from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
-from trid3nt.tools.fetchers._fetch_common import KeyRejectedError, KeyRequiredError
+from trid3nt.sources._fetch_common import KeyRejectedError, KeyRequiredError
 
 _NAME = "keyed_dummy_tool"
 _TYPED = "typed-test-key-91c2"

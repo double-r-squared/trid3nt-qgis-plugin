@@ -40,7 +40,7 @@ def _non_template_names() -> set[str]:
     pool-hidden ``internal`` tier and the data sources. What reaches
     ``build_tool_declarations`` is a NEW filtered dict, not the live registry."""
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     return {
         name

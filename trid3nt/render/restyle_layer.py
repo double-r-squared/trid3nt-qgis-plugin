@@ -13,7 +13,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.render import presets
 from trid3nt.tools import register_tool
-from trid3nt.ops import OpsError
+from trid3nt.routines import OpsError
 from trid3nt.render.restyle import (
     RestyleError,
     apply_style,

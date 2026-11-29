@@ -16,10 +16,10 @@ from pyproj import Transformer
 from rasterio.transform import from_origin
 
 from tests.solver.test_modflow_lakes import _CELLS, _N, _POINTS, _fill, _mesh, _rundir, staged_beside  # noqa: F401
-from trid3nt.workflows.modflow.authoring.simulation import serialize
-from trid3nt.workflows.modflow.authoring.stress import place, place_river_areas, river_area
-from trid3nt.workflows.modflow.authoring.validate import validate_authored_simulation
-from trid3nt.workflows.modflow.errors import ModflowError
+from trid3nt.engines.modflow.authoring.simulation import serialize
+from trid3nt.engines.modflow.authoring.stress import place, place_river_areas, river_area
+from trid3nt.engines.modflow.authoring.validate import validate_authored_simulation
+from trid3nt.engines.modflow.errors import ModflowError
 
 _TO_LONLAT = Transformer.from_crs(32617, 4326, always_xy=True).transform
 _FRAME = ("meters", "days")

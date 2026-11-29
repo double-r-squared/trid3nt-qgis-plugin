@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.workflows.runtime.module import SlotRefused
-from trid3nt.workflows.runtime.sheet import fill, fill_coupled
-from trid3nt.workflows.telemac.modules import ART, T2D
-from trid3nt.workflows.telemac.modules.coupling import bare_coupling
+from trid3nt.runtime.module import SlotRefused
+from trid3nt.runtime.sheet import fill, fill_coupled
+from trid3nt.engines.telemac.modules import ART, T2D
+from trid3nt.engines.telemac.modules.coupling import bare_coupling
 
 
 def test_attach_uses_native_composite_and_stages_qualified_keywords():

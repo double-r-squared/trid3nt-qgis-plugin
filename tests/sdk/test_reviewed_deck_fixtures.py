@@ -26,17 +26,17 @@ from trid3nt.inputs.soil import Soil
 from trid3nt.inputs.temporal import Series
 from trid3nt.inputs.wave import Wave
 from trid3nt.inputs.weather import Weather
-from trid3nt.sdk.case import Case, _workflow
-from trid3nt.sdk.script_run import load_deck, save_deck
-from trid3nt.tools.fetchers._router.registration import get_spec
-from trid3nt.tools.mesh.artifact import MeshArtifact
-from trid3nt.tools.mesh.shared.nodes import read_accepted_mesh_nodes
-from trid3nt.workflows.geoclaw.authoring.restart import Previous
-from trid3nt.workflows.geoclaw.modules import body_on
-from trid3nt.workflows.runtime.fill import ACCEPTED, Fill, SourceRequest, Verdict, production
-from trid3nt.workflows.runtime.module import UNSET
-from trid3nt.workflows.runtime.sheet import Filled, Provenance
-from trid3nt.workflows.runtime.workflow import Deck, Said
+from trid3nt.workspace.case import Case, _workflow
+from trid3nt.workspace.script_run import load_deck, save_deck
+from trid3nt.sources._router.registration import get_spec
+from trid3nt.mesh.artifact import MeshArtifact
+from trid3nt.mesh.shared.nodes import read_accepted_mesh_nodes
+from trid3nt.engines.geoclaw.authoring.restart import Previous
+from trid3nt.engines.geoclaw.modules import body_on
+from trid3nt.runtime.fill import ACCEPTED, Fill, SourceRequest, Verdict, production
+from trid3nt.runtime.module import UNSET
+from trid3nt.runtime.sheet import Filled, Provenance
+from trid3nt.runtime.workflow import Deck, Said
 from trid3nt_contracts.common import Origin
 from trid3nt_contracts.coverage import SourceChoice, SourceOption
 from trid3nt_contracts.execution import DemLayerURI, LayerURI
@@ -164,7 +164,7 @@ async def test_the_registered_template_deck_state_survives_the_reviewed_handoff(
     deck = Deck(state, run_id="FIXTURE", staged={"case": {"module": original.engine}}, held=held,
                 said=Said(choices=[choice]))
     if portable:
-        from trid3nt.sdk.deck_state import decode, encode
+        from trid3nt.workspace.deck_state import decode, encode
 
         received = decode(json.loads(json.dumps(encode(deck, original, str))), pinned, Path)
     else:

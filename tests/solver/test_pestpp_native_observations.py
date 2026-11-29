@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.workflows.modflow.authoring.observations import NativeObservation, author_native_observations
-from trid3nt.workflows.modflow.errors import ModflowError
-from trid3nt.workflows.pestpp.authoring.modflow import observe_csv
+from trid3nt.engines.modflow.authoring.observations import NativeObservation, author_native_observations
+from trid3nt.engines.modflow.errors import ModflowError
+from trid3nt.engines.pestpp.authoring.modflow import observe_csv
 
 
 def _deck(root: Path):
@@ -71,7 +71,7 @@ def test_csv_writer_names_an_unplaced_output(tmp_path):
 
 
 def test_opt_deck_links_a_single_well_period_to_native_forecasts(tmp_path):
-    from trid3nt.workflows.pestpp.authoring.optimize import author_optimize
+    from trid3nt.engines.pestpp.authoring.optimize import author_optimize
 
     _deck(tmp_path)
     nam = tmp_path / "flow.nam"
@@ -106,7 +106,7 @@ def test_opt_deck_links_a_single_well_period_to_native_forecasts(tmp_path):
 
 
 def test_opt_result_reads_signed_constraints_and_preserves_infeasibility(tmp_path):
-    from trid3nt.workflows.pestpp.optimization import read_result
+    from trid3nt.engines.pestpp.optimization import read_result
 
     trace = tmp_path / "pestpp.slp.iobj.csv"
     trace.write_text("iteration,objective_function\n1,-4\n")

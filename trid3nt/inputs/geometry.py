@@ -57,7 +57,7 @@ def source_uri(source: Any) -> Any:
 
 def read_geometry_doc(source: Any) -> dict[str, Any]:
     """A geometry source -> GeoJSON, whatever vector format it arrived in."""
-    from trid3nt.ops._hydrology_common import _stage_uri_local
+    from trid3nt.routines._hydrology_common import _stage_uri_local
 
     resolved = source_uri(source)
     if isinstance(resolved, Mapping):
@@ -168,7 +168,7 @@ def _in_mesh_cells(line: Any, uri: str, epsg: int | None) -> tuple[float, float,
     import shapely
     from shapely.geometry import LineString
 
-    from trid3nt.tools.mesh.shared.nodes import (
+    from trid3nt.mesh.shared.nodes import (
         read_accepted_mesh_nodes, read_centerline_utm,
     )
 

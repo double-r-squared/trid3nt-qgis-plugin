@@ -36,7 +36,7 @@ def produced_by(layer: Any) -> tuple[str, dict[str, Member]] | None:
     """The source a fetched layer came from and its map, by the handle or uri the layer is registered
     under; ``None`` for a layer no registered source produced."""
     from trid3nt.render.uri_registry import producer_of_handle
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     uri = layer if isinstance(layer, str) else (
         layer.get("uri") if isinstance(layer, Mapping) else getattr(layer, "uri", None))
@@ -147,7 +147,7 @@ class Record:
         # A flattened vector record carries a nested field under its dotted name; a record layer nests it.
         if field in self.raw:
             return self.raw[field]
-        from trid3nt.tools.fetchers._router.field_map import read_path
+        from trid3nt.sources._router.field_map import read_path
 
         return read_path(dict(self.raw), field)
 

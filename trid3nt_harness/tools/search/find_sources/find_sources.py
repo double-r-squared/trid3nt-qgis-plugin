@@ -21,7 +21,7 @@ from trid3nt.inputs.point import point as ingest_point
 from trid3nt.render.uri_registry import mint_source_handle
 from trid3nt.settings import setting
 from trid3nt.tools import register_tool
-from trid3nt.workflows.runtime.match import (
+from trid3nt.runtime.match import (
     AROUND_PLACE_DEG, RANKED_ROWS, Need, excluded, filled, match, needed, picked_row,
     remedy, shown_params, sources_with_coverage)
 
@@ -154,7 +154,7 @@ def _source_row(name: str, about: str, bbox: Sequence[float] | None,
                 lon: float | None, lat: float | None, opens: str,
                 until: str | None) -> dict[str, Any]:
     """One source a query reached: what it is, and the request it is filled with."""
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     classes = sorted({row.data_class for row in getattr(get_spec(name), "coverage", ())})
     picked = SourceChoice(slot="query", need=classes[0] if classes else "query",

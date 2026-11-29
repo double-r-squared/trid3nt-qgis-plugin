@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.tools.fetchers._fetch_common import KeyAskError, UpstreamAPIError
+from trid3nt.sources._fetch_common import KeyAskError, UpstreamAPIError
 from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
 from trid3nt_harness.tools.tool_arg_normalizer import autofill_missing_bbox, normalize_args
 from trid3nt.render.emission import bind_turn_case
@@ -229,8 +229,8 @@ def _reusable_fetch_layer(
 ) -> LayerURI | None:
     """The layer already on this Case whose bytes THIS fetch would re-produce, by the cache key
     both address. ``None`` for an undeclared, uncacheable or unmatched source."""
-    from trid3nt.tools.fetchers._router.registration import get_spec
-    from trid3nt.tools.fetchers._router.router import prospective_cache_key
+    from trid3nt.sources._router.registration import get_spec
+    from trid3nt.sources._router.router import prospective_cache_key
 
     spec = get_spec(tool_name)
     if spec is None or state.emitter is None:

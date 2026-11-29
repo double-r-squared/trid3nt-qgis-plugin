@@ -2,13 +2,13 @@
 
 import pytest
 
-from trid3nt.workflows.runtime.fill import Fill
-from trid3nt.workflows.runtime.workflow import Deck, RunResult, Workflow
+from trid3nt.runtime.fill import Fill
+from trid3nt.runtime.workflow import Deck, RunResult, Workflow
 
 
 @pytest.mark.asyncio
 async def test_lifecycle_drafts_from_the_prepared_deck_and_keeps_the_solve(monkeypatch):
-    from trid3nt.workflows.runtime import script
+    from trid3nt.runtime import script
 
     events = []
     flow = object.__new__(Workflow)

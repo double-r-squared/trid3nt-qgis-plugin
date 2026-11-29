@@ -19,9 +19,9 @@ from trid3nt.tools import (
     TOOL_REGISTRY,
     clear_registry_for_tests,
 )
-from trid3nt.tools.fetchers._router import registration, router
-from trid3nt.tools.fetchers._router.errors import RouterInputError
-from trid3nt.tools.fetchers._router.executors import raster_cog
+from trid3nt.sources._router import registration, router
+from trid3nt.sources._router.errors import RouterInputError
+from trid3nt.sources._router.executors import raster_cog
 
 _PINNED_NOW = datetime(2026, 7, 28, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -202,7 +202,7 @@ def test_route_end_to_end_writes_cache_and_emits_layeruri(fake_s3, monkeypatch):
 
 
 def test_route_vector_source_class_in_uri(fake_s3, monkeypatch):
-    from trid3nt.tools.fetchers._router.executors import vector_ogr
+    from trid3nt.sources._router.executors import vector_ogr
 
     spec = SourceSpec.model_validate({
         "name": "fetch_demo_vector", "source_class": "demo_vector", "shape": "vector-fgb",

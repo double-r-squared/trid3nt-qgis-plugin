@@ -44,14 +44,14 @@ def docker_on_this_box(monkeypatch):
     """The docker host of every test is this box, so no test asks docker."""
     import os
 
-    from trid3nt.workflows.solver import cores
+    from trid3nt.solver import cores
 
     monkeypatch.setattr(cores, "_HOST", (os.cpu_count() or 1, True))
 
 
 # Shared in-memory S3 double (GCP decommissioned — cache shim is S3-only).
 #
-# The cache read-through (``trid3nt.tools.cache``) and every tool
+# The cache read-through (``trid3nt.sources.cache``) and every tool
 # download-helper build their boto3 S3 client lazily via ``boto3.client``.
 # Tests that exercise the cache miss/hit/write paths monkeypatch that factory
 # to this in-memory double so no AWS credentials / network are needed and the

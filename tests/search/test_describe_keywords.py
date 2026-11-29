@@ -136,7 +136,7 @@ def test_an_empty_module_lists_every_carried_dictionary():
 def test_describing_a_keyword_of_every_carried_module_returns_its_entry():
     """Each carried module's FIRST dictionary keyword, asked by its exact
     name, comes back as that dictionary's own entry - no module is special."""
-    from trid3nt.workflows.runtime.module import load_module_input
+    from trid3nt.runtime.module import load_module_input
     from trid3nt.tools.meta.describe_keywords.describe_keywords import (
         _carried as carried)
 

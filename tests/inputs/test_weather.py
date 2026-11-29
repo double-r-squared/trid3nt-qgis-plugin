@@ -147,7 +147,7 @@ def test_the_weather_row_is_told_the_run_s_window_and_the_moment_it_opens_at():
     from types import SimpleNamespace
 
     from trid3nt.inputs.input import Input
-    from trid3nt.workflows.runtime.fill import _what_the_record_reports
+    from trid3nt.runtime.fill import _what_the_record_reports
 
     told = _what_the_record_reports(
         SimpleNamespace(window_s=7200.0,

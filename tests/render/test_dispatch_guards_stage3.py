@@ -219,9 +219,9 @@ _FETCHES: list[dict] = []
 def _cache_uri(tool_name: str, params: dict) -> str:
     """The uri a real fetch of ``tool_name`` would land these params under - the
     address the reuse guard keys on, so a stub has to land at it too."""
-    from trid3nt.tools.cache import cache_path
-    from trid3nt.tools.fetchers._router.registration import get_spec
-    from trid3nt.tools.fetchers._router.router import prospective_cache_key
+    from trid3nt.sources.cache import cache_path
+    from trid3nt.sources._router.registration import get_spec
+    from trid3nt.sources._router.router import prospective_cache_key
 
     spec = get_spec(tool_name)
     key = prospective_cache_key(spec, params)

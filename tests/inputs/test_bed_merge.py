@@ -24,7 +24,7 @@ from trid3nt.inputs.bed import RASTER, bed
 from trid3nt.inputs.run_notes import bind_coverage, drain_coverage
 from trid3nt.inputs.user_input import UserInputError
 from trid3nt.settings import bind_run, reset_run
-from trid3nt.ops._raster_layers import FILLED, UNMEASURED
+from trid3nt.routines._raster_layers import FILLED, UNMEASURED
 
 _NAN = float("nan")
 
@@ -32,7 +32,7 @@ _NAN = float("nan")
 @pytest.fixture(autouse=True)
 def _written_locally(monkeypatch, tmp_path):
     """Every raster the bed writes lands under the test's own directory, never the store."""
-    from trid3nt.ops import _hydrology_common as common
+    from trid3nt.routines import _hydrology_common as common
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(
@@ -298,8 +298,8 @@ def test_a_case_layer_by_id_carries_its_datum_and_quantity_into_the_list():
 
 def test_a_fetched_layer_carries_the_datum_and_the_quantity_its_row_states():
     import trid3nt_server.main as main
-    from trid3nt.tools.fetchers._router.registration import get_spec
-    from trid3nt.tools.fetchers._router.router import build_layer_uri
+    from trid3nt.sources._router.registration import get_spec
+    from trid3nt.sources._router.router import build_layer_uri
 
     main._import_tools_registry()
     box = {"bbox": [-82.47, 42.88, -82.40, 42.99]}
@@ -337,8 +337,8 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
         activate_registry, deactivate_registry, get_uri_registry, lookup_layer_for_handle)
     from trid3nt.store import objects as storage
     from trid3nt import qgis
-    from trid3nt.tools.fetchers._router import router
-    from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
+    from trid3nt.sources._router import router
+    from trid3nt.sources._router.spec import compose_specs_from_tree
 
     spec = compose_specs_from_tree()["fetch_ehydro_surveys"]
     rows = gpd.GeoDataFrame(

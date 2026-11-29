@@ -17,7 +17,7 @@ import yaml
 def class_routes_to_the_match():
     from trid3nt_harness.tools.search import find_sources as pkg
     from trid3nt_harness.tools.search.find_sources.find_sources import FIND_SOURCES
-    from trid3nt.workflows.runtime.match import covered_sources
+    from trid3nt.runtime.match import covered_sources
     from trid3nt_harness.tools.search.search_tools import search_tools as dd
     from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
 

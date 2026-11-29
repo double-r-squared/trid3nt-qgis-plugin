@@ -143,7 +143,7 @@ def test_the_split_is_what_offers_the_second_steps_tool(warm_index, user_setting
 def test_every_corpus_phrasing_offers_its_tool(warm_index):
     from trid3nt_contracts.coverage import DATA_CLASSES
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     corpus = dd._load_corpus()
     sources = registered_spec_names()
@@ -157,7 +157,7 @@ def test_every_corpus_phrasing_offers_its_tool(warm_index):
 
 
 def _sources_index(monkeypatch, sims):
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     names = sorted(registered_spec_names())[: len(sims)]
     monkeypatch.setattr(dd, "_SOURCE_INDEX", _index(sims, names))

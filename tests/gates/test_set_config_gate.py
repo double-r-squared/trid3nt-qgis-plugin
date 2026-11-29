@@ -14,7 +14,7 @@ from trid3nt_harness.inputs.gate.input_review import GateCard
 from trid3nt.render import emission as pe
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.tools.meta.set_config.set_config import SettingDeclinedError, set_config
-from trid3nt.workflows.runtime.module import SlotRefused
+from trid3nt.runtime.module import SlotRefused
 
 from tests.gates.test_input_review_gate import _FakeEmitter, _drive
 

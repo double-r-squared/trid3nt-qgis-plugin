@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 from trid3nt.inputs.temporal import convert_units
-from trid3nt.workflows.modflow.authoring.griddata import frame_of, place, sample
-from trid3nt.workflows.modflow.errors import ModflowError
-from trid3nt.workflows.modflow.modules import GWF
-from trid3nt.workflows.runtime.sheet import fill
+from trid3nt.engines.modflow.authoring.griddata import frame_of, place, sample
+from trid3nt.engines.modflow.errors import ModflowError
+from trid3nt.engines.modflow.modules import GWF
+from trid3nt.runtime.sheet import fill
 
 _POINTS = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0),
            (20.0, 0.0), (20.0, 5.0)]

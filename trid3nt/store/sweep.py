@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterator, Mapping, Sequence
 
 from trid3nt.store import objects as storage
-from trid3nt.tools.cache import CACHE_BUCKET, ttl_bucket_vintage
+from trid3nt.sources.cache import CACHE_BUCKET, ttl_bucket_vintage
 from trid3nt.store import journal
 
 __all__ = ["pinned_uris", "reap"]

@@ -16,18 +16,18 @@ from affine import Affine
 from rasterio.crs import CRS
 
 from trid3nt.render.cog import array_to_cog_bytes
-from trid3nt.tools.fetchers._router import router
-from trid3nt.tools.fetchers._router.errors import (
+from trid3nt.sources._router import router
+from trid3nt.sources._router.errors import (
     RouterEmptyError,
     RouterInputError,
     RouterUpstreamError,
 )
-from trid3nt.tools.fetchers._router.executors import raster_cog
-from trid3nt.tools.fetchers._router.spec import load_spec_from_path
+from trid3nt.sources._router.executors import raster_cog
+from trid3nt.sources._router.spec import load_spec_from_path
 
 STATSGO_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/tools/fetchers/soil/fetch_statsgo_soils/source.yaml"
+    / "trid3nt/sources/soil/fetch_statsgo_soils/source.yaml"
 )
 
 _KANSAS = (-95.30, 39.00, -95.20, 39.10)  # small in-CONUS AOI

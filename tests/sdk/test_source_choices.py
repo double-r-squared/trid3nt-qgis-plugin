@@ -8,9 +8,9 @@ from trid3nt import case
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.slots import BED
 from trid3nt.inputs.user_input import UserInputError
-from trid3nt.sdk.model import _form
-from trid3nt.tools.fetchers._router.errors import RouterInputError
-from trid3nt.workflows.runtime import fill
+from trid3nt.workspace.model import _form
+from trid3nt.sources._router.errors import RouterInputError
+from trid3nt.runtime import fill
 from trid3nt_contracts.coverage import SourceChoice, SourceOption
 
 

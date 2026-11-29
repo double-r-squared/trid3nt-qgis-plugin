@@ -16,8 +16,8 @@ import geopandas as gpd
 import pytest
 
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.ops import OpsError
-from trid3nt.ops.mark_lake_outlets import RECEIVES, mark_lake_outlets, marked
+from trid3nt.routines import OpsError
+from trid3nt.routines.mark_lake_outlets import RECEIVES, mark_lake_outlets, marked
 
 _FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "nhd_hr"
 _JOHNS, _COONAMESSETT, _PARKER_ROAD = "136693229", "136693233", "136665259"

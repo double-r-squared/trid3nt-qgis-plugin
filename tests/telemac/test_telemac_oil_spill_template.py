@@ -12,9 +12,9 @@ import pytest
 
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN
 from seated import REACH, SEATED
-from trid3nt.workflows.telemac.modules import T2D
-from trid3nt.workflows.telemac.workflow import stated
-from trid3nt.workflows.telemac.templates.oil_spill import (
+from trid3nt.engines.telemac.modules import T2D
+from trid3nt.engines.telemac.workflow import stated
+from trid3nt.templates.telemac.oil_spill import (
     oil_spill as template,
 )
 from seated import value_inputs, row_inputs
@@ -132,7 +132,7 @@ def test_the_source_is_stated_as_the_four_source_keywords_by_name():
 def test_the_sources_composite_writes_only_the_sources_file():
     """``Sources(window_s=)`` reads the discharge and the tracer value
     off the sheet by the keywords stated above, and writes the SOURCES FILE."""
-    from trid3nt.workflows.telemac.modules.telemac2d import SOURCES_FILENAME
+    from trid3nt.engines.telemac.modules.telemac2d import SOURCES_FILENAME
 
     slots, files = T2D.COMPOSITES["sources"].expand(
         {"window_s": 300.0, "settled": {"until_s": 3600.0},

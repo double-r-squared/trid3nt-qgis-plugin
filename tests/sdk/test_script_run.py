@@ -6,12 +6,12 @@ import pytest
 
 from trid3nt import case
 from trid3nt.inputs.slots import DOMAIN
-from trid3nt.workflows.runtime.fill import Fill, production
-from trid3nt.workflows.runtime.workflow import Deck
+from trid3nt.runtime.fill import Fill, production
+from trid3nt.runtime.workflow import Deck
 
 
 def test_snapshot_rebinds_the_pinned_workflow_and_slot_identities(tmp_path):
-    from trid3nt.sdk.script_run import load_deck, save_deck
+    from trid3nt.workspace.script_run import load_deck, save_deck
 
     source = case(tmp_path / "daemon").telemac_dye_release()
     destination = case(tmp_path / "child").telemac_dye_release()
@@ -28,7 +28,7 @@ def test_snapshot_rebinds_the_pinned_workflow_and_slot_identities(tmp_path):
 @pytest.mark.parametrize("code", ["CODEGEN_DECK_MISSING", "CODEGEN_LITERAL_UNSUPPORTED"])
 @pytest.mark.asyncio
 async def test_launch_with_no_script_uses_the_prepared_in_process_solve(tmp_path, monkeypatch, code):
-    from trid3nt.workflows.runtime import script
+    from trid3nt.runtime import script
 
     c = case(tmp_path / "case")
     model = c.calibrate() if code == "CODEGEN_DECK_MISSING" else c.telemac_dye_release()

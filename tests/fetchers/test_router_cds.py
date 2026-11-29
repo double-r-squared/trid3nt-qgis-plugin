@@ -15,10 +15,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from trid3nt.tools.fetchers._router import hooks
-from trid3nt.tools.fetchers._router.spec import load_spec_from_path
+from trid3nt.sources._router import hooks
+from trid3nt.sources._router.spec import load_spec_from_path
 
-_BASE = Path(__file__).resolve().parents[2] / "trid3nt/tools/fetchers"
+_BASE = Path(__file__).resolve().parents[2] / "trid3nt/sources"
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +109,7 @@ def test_hooks_registered():
 ])
 def test_era5_validate_input_error(era5_spec, params):
     """The params model refuses the bbox, the hook the variable and the dates."""
-    from trid3nt.tools.fetchers._router import router
+    from trid3nt.sources._router import router
 
     with pytest.raises(Exception) as ei:
         hooks.HOOK_REGISTRY["era5.validate"](era5_spec, router.validate_params(era5_spec, params))
@@ -124,7 +124,7 @@ def test_era5_validate_input_error(era5_spec, params):
 ])
 def test_gtsm_validate_input_error(gtsm_spec, params):
     """The params model refuses the bbox and the output, the hook the dates."""
-    from trid3nt.tools.fetchers._router import router
+    from trid3nt.sources._router import router
 
     with pytest.raises(Exception) as ei:
         hooks.HOOK_REGISTRY["gtsm.validate"](gtsm_spec, router.validate_params(gtsm_spec, params))

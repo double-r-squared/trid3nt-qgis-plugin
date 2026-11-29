@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.workflows.pestpp.errors import PestppError
-from trid3nt.workflows.pestpp.tradeoff import read_result
+from trid3nt.engines.pestpp.errors import PestppError
+from trid3nt.engines.pestpp.tradeoff import read_result
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp" / "tradeoff"
 

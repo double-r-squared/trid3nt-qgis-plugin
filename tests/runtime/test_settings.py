@@ -13,11 +13,11 @@ import pytest
 from trid3nt import settings
 from trid3nt.settings import reader
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.workflows.runtime import fill as fill_mod
-from trid3nt.workflows.runtime import journal
-from trid3nt.workflows.runtime.fill import Fill, fill
-from trid3nt.workflows.runtime.module import SlotRefused
-from trid3nt.workflows.runtime.workflow import RunResult, Workflow
+from trid3nt.runtime import fill as fill_mod
+from trid3nt.runtime import journal
+from trid3nt.runtime.fill import Fill, fill
+from trid3nt.runtime.module import SlotRefused
+from trid3nt.runtime.workflow import RunResult, Workflow
 
 
 def test_every_entry_carries_its_family_default_and_where_the_default_comes_from():

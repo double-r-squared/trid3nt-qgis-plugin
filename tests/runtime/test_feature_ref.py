@@ -15,10 +15,10 @@ import dataclasses
 import pytest
 
 from trid3nt.inputs.point import Point
-from trid3nt.workflows.runtime import fill
+from trid3nt.runtime import fill
 from trid3nt.inputs.input import Input
 from seated import resolve_params
-from trid3nt.workflows.runtime.errors import DeclarationError
+from trid3nt.runtime.errors import DeclarationError
 from trid3nt.inputs.slots import DOMAIN, OBSERVE, RAIN, WEATHER
 
 
@@ -88,7 +88,7 @@ async def test_a_slot_asks_only_the_sources_its_ingestion_reads(
     """A gridded product serving the class is excluded before it is fetched: the
     station reader takes points and the hyetograph reader a record."""
     import trid3nt.tools  # noqa: F401 - registers the fetcher rows
-    from trid3nt.workflows.runtime.match import match, sources_with_coverage
+    from trid3nt.runtime.match import match, sources_with_coverage
 
     row = dataclasses.replace(Input(slot).need(data_class), name="row")
     need = dataclasses.replace(

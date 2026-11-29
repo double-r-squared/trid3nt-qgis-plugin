@@ -18,11 +18,11 @@ from rasterio.crs import CRS
 from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
 
-from trid3nt.tools.fetchers._router import router
-from trid3nt.tools.fetchers._router.errors import RouterError
-from trid3nt.tools.fetchers._router.executors import raster_cog
-from trid3nt.tools.fetchers.weather.fetch_mrms_qpe import hooks as mq
-from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
+from trid3nt.sources._router import router
+from trid3nt.sources._router.errors import RouterError
+from trid3nt.sources._router.executors import raster_cog
+from trid3nt.sources.weather.fetch_mrms_qpe import hooks as mq
+from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _NODATA = -9999.0
 _CONUS = (-130.0, 20.0, -60.0, 55.0)
@@ -176,7 +176,7 @@ def _synthetic_mrms_gz(*, sentinels=True, shape=(350, 700)):
 def patch_transport(monkeypatch, spec):
     """Patch the shared transport GET so grib_object receives a synthetic .grib2.gz."""
     def _install(gz_bytes):
-        import trid3nt.tools.fetchers._router.transport as tp
+        import trid3nt.sources._router.transport as tp
         monkeypatch.setattr(tp, "get_client", lambda: object())
         monkeypatch.setattr(tp, "get_bytes", lambda *a, **k: (gz_bytes, "application/octet-stream", "u"))
     return _install

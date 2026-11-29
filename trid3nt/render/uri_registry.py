@@ -193,7 +193,7 @@ class SessionUriRegistry:
         if uri:
             # The uri IS the cache-key address of the fetch that landed it, so the key a repeat fetch computes is matchable here.
             # Imported here: the tool package pulls the server in at import time.
-            from trid3nt.tools.cache import parse_cache_path
+            from trid3nt.sources.cache import parse_cache_path
 
             fetched = parse_cache_path(uri)
             if fetched is not None:

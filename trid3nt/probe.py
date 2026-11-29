@@ -104,11 +104,11 @@ async def layers_from_case(
 def stage_layer_local(uri: str, tmpdir: str, label: str) -> str:
     """Materialize an ``s3://`` or local layer uri to a local path; a failure
     raises, for the caller to record as a per-layer entry."""
-    from trid3nt.tools._uri_util import _strip_query
+    from trid3nt._uri_util import _strip_query
 
     resolved = uri
     if resolved.startswith("s3://"):
-        from trid3nt.tools.cache import read_object_bytes_s3
+        from trid3nt.sources.cache import read_object_bytes_s3
 
         name = resolved.rstrip("/").rsplit("/", 1)[-1] or f"{label}.bin"
         local = os.path.join(tmpdir, f"{label}_{name}")

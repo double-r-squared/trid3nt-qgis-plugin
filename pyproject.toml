@@ -210,8 +210,8 @@ include = ["trid3nt", "trid3nt.*", "trid3nt_harness", "trid3nt_harness.*", "trid
 [tool.setuptools.package-data]
 trid3nt = [
     "tools/README.md",
-    "workflows/telemac/authoring/*/*.f",
-    "workflows/telemac/authoring/engine_scripts/*.py",
+    "engines/telemac/authoring/*/*.f",
+    "engines/telemac/authoring/engine_scripts/*.py",
 ]
 trid3nt_harness = [
     "tools/tool_query_corpus.yaml",

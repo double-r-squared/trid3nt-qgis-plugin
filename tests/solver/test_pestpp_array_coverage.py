@@ -13,8 +13,8 @@ from pathlib import Path
 import flopy
 import pytest
 
-from trid3nt.workflows.pestpp.authoring import modflow as piece
-from trid3nt.workflows.pestpp.errors import PestppError
+from trid3nt.engines.pestpp.authoring import modflow as piece
+from trid3nt.engines.pestpp.errors import PestppError
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp"
 

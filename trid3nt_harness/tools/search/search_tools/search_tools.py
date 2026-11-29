@@ -236,14 +236,14 @@ def _read_corpus_yaml(p: Path) -> dict[str, list[str]]:
 
 def _compose_corpus_from_tree() -> dict[str, list[str]]:
     """The flat ``{key: [queries]}`` corpus: every co-located ``corpus.yaml`` under
-    ``tools/`` and ``workflows/`` - engine templates are ordinary pool members.
+    the tool, source, mesh, solver and template trees - engine templates are ordinary pool members.
     A key is a tool name or a DATA CLASS; the residual file merges on top."""
     harness_dir = Path(__file__).resolve().parents[3]
     # The tool tree spans both packages; sorting by the package-relative path keeps one merge order.
     roots = (Path(trid3nt.__file__).resolve().parent, harness_dir)
     composed: dict[str, list[str]] = {}
-    for sub in ("tools", "workflows"):
-        found = [(cpath.relative_to(root), cpath) for root in roots
+    for sub in ("tools", "sources", "mesh", "solver", "templates"):
+        found = [(cpath.relative_to(root), cpath) for root in roots if (root / sub).is_dir()
                  for cpath in (root / sub).rglob("corpus.yaml")]
         for _, cpath in sorted(found):
             composed.update(_read_corpus_yaml(cpath))
@@ -441,7 +441,7 @@ def _build_index(
 ) -> _DiscoverIndex:
     """The BM25 + dense index over the registry and the composed corpus."""
     from trid3nt_contracts.coverage import DATA_CLASSES
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
     from trid3nt_harness.tools.search.find_sources.find_sources import FIND_SOURCES
 
     snapshot = registry_snapshot if registry_snapshot is not None else dict(TOOL_REGISTRY)
@@ -493,7 +493,7 @@ def _build_source_index(
     registry_snapshot: dict[str, Any] | None = None,
 ) -> _DiscoverIndex:
     """The BM25 + dense index over the data sources alone: one document per spec-served fetcher."""
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     snapshot = registry_snapshot if registry_snapshot is not None else dict(TOOL_REGISTRY)
     corpus = _load_corpus(corpus_path)

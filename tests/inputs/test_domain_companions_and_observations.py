@@ -27,7 +27,7 @@ from trid3nt.inputs.observation import (
 )
 from trid3nt.inputs.user_input import UserInputError
 from trid3nt.inputs.input import Input
-from trid3nt.workflows.runtime.data import tool
+from trid3nt.runtime.data import tool
 from trid3nt.inputs.slots import OBSERVE, ingest_slot
 from seated import row_inputs
 

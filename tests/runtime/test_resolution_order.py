@@ -13,10 +13,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from trid3nt.workflows.runtime.errors import StepFailedError
+from trid3nt.runtime.errors import StepFailedError
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.slots import DOMAIN
-from trid3nt.workflows.runtime import fill
+from trid3nt.runtime import fill
 
 
 @pytest.fixture
@@ -112,9 +112,9 @@ async def test_a_row_with_no_source_is_drawn_then_refused(rungs):
 
 
 def test_the_fill_over_the_template_over_the_engine_default():
-    from trid3nt.workflows.telemac.templates.dye_release.dye_release import (
+    from trid3nt.templates.telemac.dye_release.dye_release import (
         STEERING)
-    from trid3nt.workflows.telemac.workflow import stated
+    from trid3nt.engines.telemac.workflow import stated
 
     engine = STEERING.slot("FRICTION_COEFFICIENT").engine_default
     template = stated(steering=STEERING, keywords={})["FRICTION_COEFFICIENT"]

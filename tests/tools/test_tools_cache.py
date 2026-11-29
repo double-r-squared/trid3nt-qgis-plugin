@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.tools.cache import (
+from trid3nt.sources.cache import (
     CACHE_KEY_HEX_LEN,
     PROVENANCE_SCHEMA,
     ProvenanceRecorder,

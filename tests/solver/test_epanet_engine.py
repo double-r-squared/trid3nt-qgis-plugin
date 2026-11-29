@@ -12,14 +12,14 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.workflows.epanet.engine import (
+from trid3nt.engines.epanet.engine import (
     DEFAULT_EPANET_IMAGE,
     EPANET_SOLVER_NAME,
     _build_argv,
     classify_exit,
 )
-from trid3nt.workflows.solver.code_provenance import engine_paths, resolve_engine
-from trid3nt.workflows.solver.solver import LOCAL_SOLVER_SPEC_REGISTRY
+from trid3nt.solver.code_provenance import engine_paths, resolve_engine
+from trid3nt.solver.solver import LOCAL_SOLVER_SPEC_REGISTRY
 
 _WORKER = Path(__file__).resolve().parents[2] / "workers" / "epanet" / "entrypoint.py"
 
@@ -35,7 +35,7 @@ def _entrypoint():
 def test_the_engine_holds_its_registry_rows():
     assert EPANET_SOLVER_NAME in LOCAL_SOLVER_SPEC_REGISTRY
     assert resolve_engine("epanet") == "epanet"
-    assert engine_paths("epanet") == ("workers/epanet/", "trid3nt/workflows/epanet/")
+    assert engine_paths("epanet") == ("workers/epanet/", "trid3nt/engines/epanet/", "trid3nt/templates/epanet/")
 
 
 def test_the_spec_is_local_docker_with_network_none():

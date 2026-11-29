@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 from pyproj import Transformer
 
-from trid3nt.tools.mesh.artifact import MeshArtifact
-from trid3nt.workflows.modflow.authoring import mesh_files as MF
-from trid3nt.workflows.modflow.authoring.simulation import serialize
-from trid3nt.workflows.modflow.authoring.stress import place
-from trid3nt.workflows.modflow.errors import ModflowError
-from trid3nt.workflows.modflow.modules import GWF
-from trid3nt.workflows.runtime.sheet import fill
+from trid3nt.mesh.artifact import MeshArtifact
+from trid3nt.engines.modflow.authoring import mesh_files as MF
+from trid3nt.engines.modflow.authoring.simulation import serialize
+from trid3nt.engines.modflow.authoring.stress import place
+from trid3nt.engines.modflow.errors import ModflowError
+from trid3nt.engines.modflow.modules import GWF
+from trid3nt.runtime.sheet import fill
 
 _POINTS = [(x, y) for y in (0.0, 10.0, 20.0) for x in (0.0, 10.0, 20.0)]
 _CELLS = [tri for r in range(2) for c in range(2)
@@ -206,7 +206,7 @@ def test_a_line_off_the_mesh_refuses_by_name():
 
 def test_a_well_in_an_inactive_cell_refuses_naming_the_nearest_active_one():
     from trid3nt.inputs.point import PointNotViableError
-    from trid3nt.workflows.modflow.authoring.stress import point_cell
+    from trid3nt.engines.modflow.authoring.stress import point_cell
     from trid3nt.inputs.point import Point
 
     lon, lat = _geo("Point", (5.0, 2.0))["coordinates"]
@@ -364,7 +364,7 @@ _NINE = [(r * 4 + c, r * 4 + c + 1, r * 4 + c + 5, r * 4 + c + 4)
 
 
 def test_the_edge_is_the_cells_with_a_face_no_other_cell_shares():
-    from trid3nt.workflows.modflow.authoring.stress import edge_cells
+    from trid3nt.engines.modflow.authoring.stress import edge_cells
 
     assert edge_cells(_NINE) == [0, 1, 2, 3, 5, 6, 7, 8]
 

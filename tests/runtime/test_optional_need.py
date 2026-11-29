@@ -15,8 +15,8 @@ import pytest
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.run_notes import bind_notes, drain_notes
-from trid3nt.workflows.runtime import fill
-from trid3nt.workflows.runtime.errors import StepFailedError
+from trid3nt.runtime import fill
+from trid3nt.runtime.errors import StepFailedError
 
 _NOTHING = SimpleNamespace(sentence="nothing measures aquifer property here")
 

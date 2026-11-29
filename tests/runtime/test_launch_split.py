@@ -11,15 +11,15 @@ import pytest
 
 from trid3nt.inputs.point import Point
 from trid3nt.inputs.review import ReviewOutcome
-from trid3nt.sdk.script_run import load_deck, save_deck
+from trid3nt.workspace.script_run import load_deck, save_deck
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.tools.mesh import step as mesh_step
-from trid3nt.workflows.geoclaw import workflow as gw
-from trid3nt.workflows.modflow import workflow as mw
-from trid3nt.workflows.runtime import fill as fill_mod
-from trid3nt.workflows.runtime.fill import ACCEPTED, Fill, Verdict
-from trid3nt.workflows.telemac import workflow as tw
-from trid3nt.workflows.telemac.authoring import mesh_files, opening, release_point
+from trid3nt.mesh import step as mesh_step
+from trid3nt.engines.geoclaw import workflow as gw
+from trid3nt.engines.modflow import workflow as mw
+from trid3nt.runtime import fill as fill_mod
+from trid3nt.runtime.fill import ACCEPTED, Fill, Verdict
+from trid3nt.engines.telemac import workflow as tw
+from trid3nt.engines.telemac.authoring import mesh_files, opening, release_point
 from seated import resolve_params, value_inputs
 
 _ENGINES = {"telemac_dye_release": tw, "modflow_water_table": mw, "geoclaw_tsunami_inundation": gw}
@@ -104,7 +104,7 @@ def test_the_daemon_shows_the_card_between_the_written_deck_and_the_solve(monkey
     """The card is the real review over the written sheet: its deck is written before it is drawn, and a proceed
     is followed by the solve alone."""
     from trid3nt.inputs import review as gate
-    from trid3nt.workflows.runtime import review
+    from trid3nt.runtime import review
 
     calls: list = []
     state = _stubbed(monkeypatch, "telemac_dye_release", calls)

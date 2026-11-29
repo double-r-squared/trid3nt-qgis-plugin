@@ -15,8 +15,8 @@ from trid3nt_contracts.execution import LayerURI
 
 from trid3nt_server import server
 from trid3nt.render.uri_registry import reset_uri_registries_for_tests
-from trid3nt.tools.fetchers._router.registration import get_spec, registered_spec_names
-from trid3nt.tools.fetchers._router.emit_on_fetch import maybe_emit_input_on_fetch
+from trid3nt.sources._router.registration import get_spec, registered_spec_names
+from trid3nt.sources._router.emit_on_fetch import maybe_emit_input_on_fetch
 
 
 class FakeWS:

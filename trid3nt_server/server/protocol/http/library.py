@@ -19,8 +19,8 @@ from trid3nt_server.server.protocol.http.transport import failure, json_reply
 #: the metadata before this table, because a template is a subsystem by what it
 #: is rather than by where it sits.
 _SUBSYSTEM_BY_MODULE: tuple[tuple[str, str], ...] = (
-    ("trid3nt.tools.fetchers", "fetchers"),
-    ("trid3nt.ops", "derives"),
+    ("trid3nt.sources", "fetchers"),
+    ("trid3nt.routines", "derives"),
     ("trid3nt.inputs.soil", "derives"),
     ("trid3nt.probe", "derives"),
     ("trid3nt.qgis", "derives"),
@@ -28,10 +28,10 @@ _SUBSYSTEM_BY_MODULE: tuple[tuple[str, str], ...] = (
     ("trid3nt.render.restyle_layer", "derives"),
     ("trid3nt_harness.tools.search", "search"),
     ("trid3nt.render", "render"),
-    ("trid3nt.tools.mesh", "mesh"),
-    ("trid3nt.workflows.solver", "solver"),
-    ("trid3nt.workflows.runtime", "runtime"),
-    ("trid3nt.workflows.telemac", "engine"),
+    ("trid3nt.mesh", "mesh"),
+    ("trid3nt.solver", "solver"),
+    ("trid3nt.runtime", "runtime"),
+    ("trid3nt.engines.telemac", "engine"),
     ("trid3nt_harness.inputs.gate", "gates"),
     ("trid3nt.tools.meta", "meta"),
 )
@@ -123,7 +123,7 @@ def _data_entry(fetcher: str, row: Any) -> dict[str, Any]:
 def _classes() -> list[dict[str, Any]]:
     """Every row under its class and then its kind. The class is the row's own declaration, never
     inferred."""
-    from trid3nt.workflows.runtime.match import sources_with_coverage
+    from trid3nt.runtime.match import sources_with_coverage
 
     grouped: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for name, row in sources_with_coverage():

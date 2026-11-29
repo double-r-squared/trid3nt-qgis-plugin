@@ -13,10 +13,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from trid3nt.workflows.pestpp.authoring import telemac as piece
-from trid3nt.workflows.pestpp.authoring.control import Parameter
-from trid3nt.workflows.pestpp.errors import PestppError
-from trid3nt.workflows.telemac.authoring.staged_check import read_steering
+from trid3nt.engines.pestpp.authoring import telemac as piece
+from trid3nt.engines.pestpp.authoring.control import Parameter
+from trid3nt.engines.pestpp.errors import PestppError
+from trid3nt.engines.telemac.authoring.staged_check import read_steering
 
 _MISSOURI = Path(__file__).resolve().parents[1] / "fixtures" / "telemac_missouri"
 _STEERING = "telemac2d_telemac_dye_release.cas"
@@ -25,7 +25,7 @@ _TRIAL = Path(__file__).resolve().parents[2] / "workers" / "pestpp" / "telemac_t
 
 @pytest.fixture
 def staged(tmp_path, monkeypatch):
-    from trid3nt.tools.mesh.shared.nodes import read_accepted_mesh_nodes
+    from trid3nt.mesh.shared.nodes import read_accepted_mesh_nodes
 
     shutil.copy(_MISSOURI / _STEERING, tmp_path / _STEERING)
     shutil.copy(_MISSOURI / "domain.cli", tmp_path / "domain.cli")
@@ -129,8 +129,8 @@ def _trial_module():
 
 def _study_authoring(tmp_path, the_deck, *, zones=None):
     """A study over the Missouri deck as ``Study.prepare`` holds it, ready to author its one chosen friction."""
-    from trid3nt.workflows.pestpp.authoring.control import Observed
-    from trid3nt.workflows.pestpp.study import Study
+    from trid3nt.engines.pestpp.authoring.control import Observed
+    from trid3nt.engines.pestpp.study import Study
 
     work = tmp_path / "work"
     (work / "deck").mkdir(parents=True)
@@ -148,7 +148,7 @@ def _study_authoring(tmp_path, the_deck, *, zones=None):
 
 @pytest.mark.asyncio
 async def test_study_author_hands_the_telemac_piece_what_it_takes(staged, tmp_path, monkeypatch):
-    from trid3nt.workflows.pestpp import staging
+    from trid3nt.engines.pestpp import staging
 
     _directory, the_deck = staged
     study = _study_authoring(tmp_path, the_deck)

@@ -266,8 +266,8 @@ def test_build_mesh_lists_the_registered_meshers() -> None:
     """The mesher dropdown is the mesher registry: every registered one, and a
     name it does not hold is refused by the same rule."""
     from trid3nt.inputs.accept import InputRefused, accept, offers
-    from trid3nt.tools.mesh.meshers import registered_meshers
-    from trid3nt.tools.mesh.tool import build_mesh
+    from trid3nt.mesh.meshers import registered_meshers
+    from trid3nt.mesh.tool import build_mesh
 
     fn = getattr(build_mesh, "__wrapped__", build_mesh)
     roster = registered_meshers()
@@ -280,7 +280,7 @@ def test_build_mesh_lists_the_registered_meshers() -> None:
 def test_build_mesh_types_its_extent_so_the_card_lists_what_it_takes(layers) -> None:
     """A tool no workflow stands behind states the slot on the parameter itself."""
     from trid3nt.inputs.accept import offers
-    from trid3nt.tools.mesh.tool import build_mesh
+    from trid3nt.mesh.tool import build_mesh
 
     fn = getattr(build_mesh, "__wrapped__", build_mesh)
     assert offers(fn, "extent", layers) == [("L-poly", "harbour outline")]

@@ -15,13 +15,13 @@ import numpy as np
 import pytest
 
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.tools.fetchers._router import registration as reg
-from trid3nt.tools.fetchers._router import router
-from trid3nt.tools.fetchers._router.errors import RouterInputError
-from trid3nt.tools.fetchers._router.executors import animation_frames as EX
-from trid3nt.tools.fetchers._router.hooks import FrameDegraded
-from trid3nt.tools.fetchers.weather.fetch_glm_lightning import hooks as GLM
-from trid3nt.tools.fetchers.imagery._goes_archive_core import _grid_for_bbox
+from trid3nt.sources._router import registration as reg
+from trid3nt.sources._router import router
+from trid3nt.sources._router.errors import RouterInputError
+from trid3nt.sources._router.executors import animation_frames as EX
+from trid3nt.sources._router.hooks import FrameDegraded
+from trid3nt.sources.weather.fetch_glm_lightning import hooks as GLM
+from trid3nt.sources.imagery._goes_archive_core import _grid_for_bbox
 
 
 def _scrubs(layers) -> bool:

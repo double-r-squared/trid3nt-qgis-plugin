@@ -6,7 +6,7 @@ import pytest
 
 from trid3nt import case
 from trid3nt.errors import DeclarationError
-from trid3nt.sdk.study import AppliedStudy
+from trid3nt.workspace.study import AppliedStudy
 
 
 def test_case_study_is_pinned_and_reuses_no_taken_name(tmp_path, monkeypatch):
@@ -53,13 +53,13 @@ async def test_applied_deck_matches_the_recorded_resolve_files(tmp_path, monkeyp
     from types import SimpleNamespace
 
     from trid3nt.inputs.run import FinishedRun
-    from trid3nt.sdk.lock import Lock
-    from trid3nt.sdk.model import _deck
-    from trid3nt.sdk.study import solve_applied, stage_applied
-    from trid3nt.sdk.version import hold_finished
+    from trid3nt.workspace.lock import Lock
+    from trid3nt.workspace.model import _deck
+    from trid3nt.workspace.study import solve_applied, stage_applied
+    from trid3nt.workspace.version import hold_finished
     from trid3nt.store.objects import sha256_of
-    from trid3nt.workflows.pestpp.authoring import modflow
-    from trid3nt.workflows.runtime.fill import Fill, production
+    from trid3nt.engines.pestpp.authoring import modflow
+    from trid3nt.runtime.fill import Fill, production
 
     c = case(tmp_path / "case")
     model = c.modflow_water_table()
@@ -113,8 +113,8 @@ async def test_applied_deck_matches_the_recorded_resolve_files(tmp_path, monkeyp
 
 
 def test_split_template_has_no_one_piece_launch():
-    from trid3nt.workflows.pestpp.workflow import PestppWorkflow
-    from trid3nt.workflows.runtime.workflow import Workflow
+    from trid3nt.engines.pestpp.workflow import PestppWorkflow
+    from trid3nt.runtime.workflow import Workflow
 
     assert PestppWorkflow.launch is Workflow.launch
     assert PestppWorkflow.prepare is not Workflow.prepare
@@ -132,9 +132,9 @@ async def test_a_pinned_check_run_cannot_be_a_finished_base():
 
 
 def test_strict_apply_invalidates_a_written_deck_even_for_the_same_values(tmp_path):
-    from trid3nt.sdk.model import _Written
-    from trid3nt.workflows.runtime.fill import Fill
-    from trid3nt.workflows.runtime.workflow import Deck
+    from trid3nt.workspace.model import _Written
+    from trid3nt.runtime.fill import Fill
+    from trid3nt.runtime.workflow import Deck
 
     c = case(tmp_path / "case", strict=True)
     model = c.modflow_water_table(NPF_K=2.0)

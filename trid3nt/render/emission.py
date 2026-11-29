@@ -84,7 +84,7 @@ async def substep(emitter: Any, raw_name: str):
         async with emitter.substep(raw_name) as child_id:
             yield child_id
         return
-    from trid3nt.sdk.script_run import current
+    from trid3nt.workspace.script_run import current
 
     child = current()
     if child is None:
@@ -121,7 +121,7 @@ async def emit_chart_payloads(payloads: Any) -> None:
     because a builder returns one when the series it needs is absent.
     """
     emitter = current_emitter()
-    from trid3nt.sdk.script_run import current
+    from trid3nt.workspace.script_run import current
 
     child = current()
     if emitter is None and child is None:

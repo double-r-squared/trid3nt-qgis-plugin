@@ -12,7 +12,7 @@ from trid3nt_contracts.coverage import DATA_CLASSES
 
 from trid3nt_server import server as agent_server
 from trid3nt_harness.tools.search.find_sources.find_sources import FIND_SOURCES
-from trid3nt.workflows.runtime.match import covered_sources
+from trid3nt.runtime.match import covered_sources
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +69,7 @@ async def _top(query: str, k: int = 8) -> list[str]:
 
 
 def test_no_source_is_a_tool_of_the_index_and_each_has_documents_under_the_door(index, registry):
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     assert not set(index.tool_names) & registered_spec_names()
     assert FIND_SOURCES in index.tool_names
@@ -79,7 +79,7 @@ def test_no_source_is_a_tool_of_the_index_and_each_has_documents_under_the_door(
 
 def test_a_source_dropped_from_the_registry_takes_its_document_with_it(registry):
     import trid3nt_harness.tools.search.search_tools.search_tools as dd
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     snapshot = {n: e for n, e in registry.items() if n != "fetch_fema_nfhl_zones"}
     smaller = dd._build_index(registry_snapshot=snapshot)
@@ -115,7 +115,7 @@ async def test_every_class_phrasing_routes_to_the_match(index):
 async def test_every_source_phrasing_routes_to_the_door(registry, index):
     """MODEL-FREE: a question in a source's own words ranks find_sources in the top 8."""
     import trid3nt_harness.tools.search.search_tools.search_tools as dd
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     corpus = dd._load_corpus()
     missed = [(name, query) for name in sorted(registered_spec_names())
@@ -134,7 +134,7 @@ def test_the_model_is_given_the_door_with_the_vocabulary_on_it_and_no_source(reg
 
 
 def test_the_door_and_the_call_stand_on_the_floor_and_no_source_does(registry):
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
     from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
 
     assert {FIND_SOURCES, "fetch"} <= CORE_FLOOR
@@ -145,7 +145,7 @@ def test_no_source_is_named_in_the_prompt_or_in_any_declared_set_for_thirty_mess
     import trid3nt_harness.tools.search.search_tools.search_tools as dd
     from trid3nt_harness.model.adapters.adapter import system_prompt
     from trid3nt_server.server.dispatch.helpers import _default_declarable_registry
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
     from trid3nt_harness.tools.search.tool_retrieval import (
         _full_registry_floor, retrieve_visible_tools)
 

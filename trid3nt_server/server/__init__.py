@@ -32,7 +32,7 @@ from . import spatial as _spatial
 from trid3nt_harness.inputs.gate import confirm as _gates_confirm
 from trid3nt_harness.inputs.gate import pending as _gates_pending
 from trid3nt_harness.inputs.gate import errors as _gates_errors
-from trid3nt.tools.fetchers._router import fetch_resolution as _gates_cards_confirm
+from trid3nt.sources._router import fetch_resolution as _gates_cards_confirm
 
 # The gate's cards go out on this daemon's wire.
 _gates_confirm.register_wire(_turn_wire._send_envelope)

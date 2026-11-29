@@ -17,16 +17,16 @@ from trid3nt.inputs.user_input import nearest
 from trid3nt.tools import register_tool
 from trid3nt.settings import dictionary as settings_dictionary
 from trid3nt.settings import input_dir as settings_input_dir
-from trid3nt.workflows.epanet.modules.module import (
+from trid3nt.engines.epanet.modules.module import (
     module_input_dir as epanet_input_dir)
-from trid3nt.workflows.geoclaw.modules.module import (
+from trid3nt.engines.geoclaw.modules.module import (
     module_input_dir as geoclaw_input_dir)
-from trid3nt.workflows.modflow.modules.module import (
+from trid3nt.engines.modflow.modules.module import (
     module_input_dir as modflow_input_dir)
-from trid3nt.workflows.pestpp.modules.module import (
+from trid3nt.engines.pestpp.modules.module import (
     module_input_dir as pestpp_input_dir)
-from trid3nt.workflows.runtime.module import load_module_input
-from trid3nt.workflows.telemac.modules.module import (
+from trid3nt.runtime.module import load_module_input
+from trid3nt.engines.telemac.modules.module import (
     module_input_dir)
 
 __all__ = ["DescribeKeywordsError", "describe_keywords"]

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.workflows.epanet.authoring import native
-from trid3nt.workflows.epanet.authoring.staged_check import check_staged_run
-from trid3nt.workflows.epanet.errors import EpanetError
+from trid3nt.engines.epanet.authoring import native
+from trid3nt.engines.epanet.authoring.staged_check import check_staged_run
+from trid3nt.engines.epanet.errors import EpanetError
 
 NETWORK = (Path(__file__).resolve().parents[1] / "fixtures" / "epanet" / "verification.inp").read_text()
 

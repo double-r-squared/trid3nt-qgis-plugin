@@ -43,7 +43,7 @@ _HOURS = Decimal(3600)
 
 def module_input_dir() -> Path:
     """Where the committed module input lives."""
-    return Path(__file__).resolve().parents[1] / "trid3nt" / "workflows" / "swmm" / "modules" / "module_input"
+    return Path(__file__).resolve().parents[1] / "trid3nt" / "engines" / "swmm" / "modules" / "module_input"
 
 
 def fetch_source(ref: str = SWMM_REF) -> dict[str, str]:

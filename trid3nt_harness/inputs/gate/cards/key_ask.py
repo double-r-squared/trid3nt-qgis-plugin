@@ -12,7 +12,7 @@ from typing import Any
 from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
 
 from trid3nt_harness.inputs.gate.errors import UserDeclinedError
-from trid3nt.tools.fetchers._fetch_common import KeyAskError, KeyRejectedError
+from trid3nt.sources._fetch_common import KeyAskError, KeyRejectedError
 
 __all__ = ["KeyDeclinedError", "ask_for_key"]
 

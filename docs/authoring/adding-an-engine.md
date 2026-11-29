@@ -6,7 +6,7 @@ process to the steps that author its deck, a **worker** runs the solver inside
 its image, and a **postprocess** turns the raw outputs into published layers plus
 the typed scalars the agent narrates from.
 
-The live engine is TELEMAC (`trid3nt/workflows/telemac/`), and it is the
+The live engine is TELEMAC (`trid3nt/engines/telemac/`), and it is the
 precedent every path below names. This doc covers the two patterns:
 
 - **Adding a template to an existing engine** (a new QUESTION the engine can
@@ -34,18 +34,18 @@ wrappers and its worker. A template declares no data operation: data that does
 not fit a slot is refused by name, naming the step that makes it fit. The seam
 list, from the TELEMAC templates:
 
-1. **The declarations** -- `workflows/<engine>/<template>/declarations.py`: the
+1. **The declarations** -- `templates/<engine>/<template>/declarations.py`: the
    value `Input` rows (each with where its value may come from, bounds, units and
    consequence tag) and the model-facing `DOC`. Nothing here executes.
 
-2. **The template** -- `workflows/<engine>/<template>/<template>.py`: the `DATA`
+2. **The template** -- `templates/<engine>/<template>/<template>.py`: the `DATA`
    rows (every world-read a class the match fills, or a slot the person fills),
    the `tool.build_mesh` ask with its `mesh_op`s, the module's keywords stated by
    their own names, the `Measured` placed reads, `OUTPUTS` and `CAPTIONS`, and
    the `register_workflow(...)` call. Model it on
-   `workflows/telemac/templates/rain_on_grid/rain_on_grid.py`.
+   `templates/telemac/rain_on_grid/rain_on_grid.py`.
 
-3. **The module** -- `workflows/<engine>/modules/`: the wrapper over the
+3. **The module** -- `engines/<engine>/modules/`: the wrapper over the
    engine's own dictionary, its composites and its output table. A keyword the
    module does not carry refuses by name.
 
@@ -76,7 +76,7 @@ Each new engine adds, roughly in order:
    network and no defaults of its own. Copy the shape from `workers/telemac/`.
    The engine is dispatched with `run_solver` from the agent side.
 
-3. **A facade** at `workflows/<engine>/workflow.py`: the `Workflow` subclass
+3. **A facade** at `engines/<engine>/workflow.py`: the `Workflow` subclass
    that owns the stages a run of that engine walks - fill, write, solve, read,
    publish - and the one engine file the executor is specialized by.
 

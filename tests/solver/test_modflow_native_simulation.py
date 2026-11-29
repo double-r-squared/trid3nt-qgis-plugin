@@ -5,8 +5,8 @@ import zipfile
 import flopy
 import pytest
 
-from trid3nt.workflows.modflow.authoring import native
-from trid3nt.workflows.modflow.errors import ModflowError
+from trid3nt.engines.modflow.authoring import native
+from trid3nt.engines.modflow.errors import ModflowError
 
 
 def test_native_simulation_retains_structured_grid_values_and_external_files(tmp_path):

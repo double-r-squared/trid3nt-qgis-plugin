@@ -123,7 +123,7 @@ async def publish(*, run_id: str, engine: str, name: str,
     product of a run ranks another; the camera rides the run's own record."""
     from trid3nt.render.layer_uri_emit import publish_input_layer
     from trid3nt.render.emission import current_emitter, emit_chart_payloads
-    from trid3nt.workflows.runtime.run_output import persist_run_products
+    from trid3nt.runtime.run_output import persist_run_products
 
     shared = _shared_ranges(items)
     items = _one_row_per_quantity(items)
@@ -157,8 +157,8 @@ async def publish(*, run_id: str, engine: str, name: str,
 def record_run_outputs(layers: Sequence[LayerURI]) -> None:
     """Write every published layer onto the run in progress, for the record: whole, as a reader loads it.
     The legend is the emission seam's to resolve, and the notes and inputs are the record's own fields."""
-    from trid3nt.sdk.script_run import current
-    from trid3nt.workflows.runtime.journal import journal_outputs
+    from trid3nt.workspace.script_run import current
+    from trid3nt.runtime.journal import journal_outputs
 
     exclude = {"legend", "notes", "synthetic_inputs"} if current() is None else None
     journal_outputs([layer.model_dump(mode="json", exclude=exclude) for layer in layers])

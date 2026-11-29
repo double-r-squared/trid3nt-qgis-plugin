@@ -1,7 +1,7 @@
 # MODFLOW 6 - the second engine
 
 A MODFLOW run is one simulation directory the worker's image solves with mf6
-6.7.0. The engine facade is `workflows/modflow/workflow.py`; it sits on the
+6.7.0. The engine facade is `engines/modflow/workflow.py`; it sits on the
 runtime's skeleton the TELEMAC facade sits on, and the runtime's fill, review,
 publish and journal are shared unchanged. What is the engine's own is the
 simulation the authoring writes, the three module wrappers, the coupling, and
@@ -409,7 +409,7 @@ is proven the same way: ex-gwe-vsc's VSC-on branch (flow, transport and energy,
 31 x 46 cells) authored on DISV equals its DIS reference to 2e-14 (temperature
 bitwise).
 
-THE COUPLING COMPOSITES LIVE IN `workflows/modflow/`. `Transport` and `Energy` are
+THE COUPLING COMPOSITES LIVE IN `engines/modflow/`. `Transport` and `Energy` are
 composites of the GWF wrapper (`modules/gwf.py`), one factory over the coupled
 module word (`gwt`, `gwe`); each takes `given` (the inputs that carry
 the body - a body whose given inputs all hold nothing composes nothing) and
@@ -426,7 +426,7 @@ expands into the second model and the exchange - into the simulation authoring,
 not into keyword values on the carrier's sheet.
 
 A run's `keywords` reach these bodies through ONE floor (`keyword_floor`,
-`workflows/runtime/module.py`; `modflow/workflow.py::_floor` hands it
+`runtime/module.py`; `modflow/workflow.py::_floor` hands it
 `run_bodies`): a `gwt: KEYWORD` qualifier resolves on the transport deck alone,
 a bare name resolves where exactly one body spells it and two (`IMS_PRINT_OPTION`,
 `IC_STRT`, the `OC_*` family) refuse naming both, and `TDIS_*`/`DISV_*` - the

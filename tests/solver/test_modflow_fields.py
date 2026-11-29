@@ -15,15 +15,15 @@ import pytest
 from pyproj import Transformer
 
 from trid3nt.inputs.geometry import flatten_features, flatten_geometries
-from trid3nt.tools.mesh.artifact import MeshArtifact
-from trid3nt.workflows.modflow.authoring import mesh_files as MF
-from trid3nt.workflows.modflow.authoring.movers import mover_rows
-from trid3nt.workflows.modflow.authoring.simulation import serialize
-from trid3nt.workflows.modflow.authoring.stress import place, place_lakes, place_streams
-from trid3nt.workflows.modflow.authoring.validate import validate_authored_simulation
-from trid3nt.workflows.modflow.errors import ModflowError
-from trid3nt.workflows.modflow.modules import GWF
-from trid3nt.workflows.runtime.sheet import fill
+from trid3nt.mesh.artifact import MeshArtifact
+from trid3nt.engines.modflow.authoring import mesh_files as MF
+from trid3nt.engines.modflow.authoring.movers import mover_rows
+from trid3nt.engines.modflow.authoring.simulation import serialize
+from trid3nt.engines.modflow.authoring.stress import place, place_lakes, place_streams
+from trid3nt.engines.modflow.authoring.validate import validate_authored_simulation
+from trid3nt.engines.modflow.errors import ModflowError
+from trid3nt.engines.modflow.modules import GWF
+from trid3nt.runtime.sheet import fill
 
 _SIDE = 3
 _N = _SIDE * _SIDE

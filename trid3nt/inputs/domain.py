@@ -367,8 +367,8 @@ def _water_left_by(doc: Any, extent: Any, label: str,
     """The water a LAND-WATER EDGE leaves inside the window this question was asked in.
 
     Without a window there is nothing to cut against; a cut that does not close refuses."""
-    from trid3nt.tools.mesh.meshers import MeshToolError
-    from trid3nt.tools.mesh.water import water_polygon
+    from trid3nt.mesh.meshers import MeshToolError
+    from trid3nt.mesh.water import water_polygon
 
     if extent is None:
         raise UserInputError(

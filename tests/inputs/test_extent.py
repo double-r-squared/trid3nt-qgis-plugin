@@ -79,10 +79,10 @@ def test_two_boxes_are_the_same_extent_within_a_tenth_of_a_metre():
 def test_a_touching_edge_overlaps_here_and_in_every_fetcher_that_asks():
     """One shapely rule behind three call sites, with one documented semantics."""
     from trid3nt.inputs.extent import bbox_overlaps
-    from trid3nt.tools.fetchers.socioeconomic.fetch_field_boundaries.hooks import (
+    from trid3nt.sources.socioeconomic.fetch_field_boundaries.hooks import (
         _bbox_intersects as fields_intersects,
     )
-    from trid3nt.tools.fetchers.terrain.fetch_dem.hooks import (
+    from trid3nt.sources.terrain.fetch_dem.hooks import (
         _bbox_intersects as dem_intersects,
     )
 

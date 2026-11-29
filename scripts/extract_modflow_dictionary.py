@@ -46,7 +46,7 @@ def _get(url: str) -> bytes:
 
 def module_input_dir() -> Path:
     """Where the committed module inputs live."""
-    return (Path(__file__).resolve().parents[1] / "trid3nt" / "workflows"
+    return (Path(__file__).resolve().parents[1] / "trid3nt" / "engines"
             / "modflow" / "modules" / "module_input")
 
 

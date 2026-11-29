@@ -47,7 +47,7 @@ def world(monkeypatch):
     each source states, so the ask is built off declarations alone."""
     from trid3nt_contracts.tool_registry import AtomicToolMetadata
     from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
-    from trid3nt.tools.fetchers._router import registration
+    from trid3nt.sources._router import registration
 
     def _register(pairs, params=None):
         rows: dict[str, list] = {}
@@ -216,7 +216,7 @@ async def test_the_gauge_row_is_called_by_the_code_its_vocabulary_names():
     """A slot naming the variable it observes reaches the gauges through the
     same ``need:of`` the portal is reached through: the row maps TEMPERATURE
     onto the source's own word, which here is the NWIS parameter code."""
-    from trid3nt.workflows.runtime.match import (
+    from trid3nt.runtime.match import (
         Need, ask_for, base_ask, match, sources_with_coverage)
 
     need = Need(slot="observe", data_class="water quality sample",

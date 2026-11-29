@@ -15,7 +15,7 @@ from trid3nt_contracts.processing_contracts import CodeExecRequestPayload
 from trid3nt_contracts.ws import ErrorPayload, SpatialInputResponsePayload
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt_harness.inputs.gate.cards import _build_spatial_input_request_payload, _get_hard_cap_mb, _get_warning_threshold_mb, _resolve_payload_estimator, _spatial_response_to_result
-from trid3nt.tools.card_estimate import call_provider
+from trid3nt.inputs.card_estimate import call_provider
 from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS, _PENDING_SPATIAL_INPUTS
 from trid3nt_harness.inputs.gate.spatial_input_tool import SPATIAL_INPUT_SENTINEL_KEY
 from trid3nt.settings import setting

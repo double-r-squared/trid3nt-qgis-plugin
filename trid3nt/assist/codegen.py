@@ -15,8 +15,8 @@ from typing import Any, Mapping
 
 from trid3nt import case
 from trid3nt.errors import DeclarationError
-from trid3nt.sdk import Form, Model
-from trid3nt.workflows.runtime.fill import SourceRequest
+from trid3nt.workspace import Form, Model
+from trid3nt.runtime.fill import SourceRequest
 
 __all__ = ["Script", "check_lines", "generate"]
 

@@ -6,9 +6,9 @@ import mesh_builds
 import pytest
 
 from trid3nt import settings
-from trid3nt.tools.mesh.meshers import MeshToolError
-from trid3nt.tools.mesh.session import MeshSession
-from trid3nt.tools.mesh.tool import tool
+from trid3nt.mesh.meshers import MeshToolError
+from trid3nt.mesh.session import MeshSession
+from trid3nt.mesh.tool import tool
 
 _AOI = (-83.50, 35.00, -83.40, 35.09)
 
@@ -66,7 +66,7 @@ def _bed_session(tmp_path, cell_deg, **stated):
     import rasterio
     from rasterio.transform import from_origin
 
-    from trid3nt.tools.mesh.tool import mesh_op
+    from trid3nt.mesh.tool import mesh_op
 
     tif = tmp_path / "bed.tif"
     with rasterio.open(tif, "w", driver="GTiff", height=200, width=200, count=1,

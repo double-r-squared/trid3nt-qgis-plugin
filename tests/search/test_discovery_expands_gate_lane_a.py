@@ -84,7 +84,7 @@ def _discoverable_names(n: int) -> list[str]:
     These are the candidates a search returns -- they must be OUTSIDE the
     trimmed visible set so the union actually adds them.
     """
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     out = [
         name

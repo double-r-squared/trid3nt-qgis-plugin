@@ -18,7 +18,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.render.uri_registry import SOURCE_HANDLE_RE, held_source_request
 from trid3nt.tools import TOOL_REGISTRY, register_tool
 from trid3nt_harness.tools.search.find_sources.find_sources import params_line, window_of
-from trid3nt.workflows.runtime.match import (
+from trid3nt.runtime.match import (
     AROUND_PLACE_DEG, Need, filled, unreached, window_params)
 from trid3nt_harness.tools.tool_arg_normalizer import _SILENT_DROP, normalize_args
 
@@ -69,7 +69,7 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
     """The source a ``fetch`` call names and the arguments to call it with; refuses an unknown source, row or argument by name.
 
     ``held`` is the session's registry a row handle is read from; without it, the registry active for this dispatch."""
-    from trid3nt.tools.fetchers._router.registration import get_spec, registered_spec_names
+    from trid3nt.sources._router.registration import get_spec, registered_spec_names
 
     named = str(params.get("source") or "").strip()
     stray = sorted(k for k in params if k not in ("source", "args", "edits")
@@ -106,7 +106,7 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
 
 def _object(value: Any, called: str, name: str) -> dict[str, Any]:
     """``args`` or ``edits`` as an object; text holding one is read."""
-    from trid3nt.tools.fetchers._router.registration import get_spec, registered_spec_names
+    from trid3nt.sources._router.registration import get_spec, registered_spec_names
 
     if isinstance(value, str):
         try:
@@ -125,7 +125,7 @@ def _object(value: Any, called: str, name: str) -> dict[str, Any]:
 def _from_handle(handle: str, edits: dict[str, Any], held: Any) -> tuple[str, dict[str, Any]]:
     """The request a row holds, with ``edits`` merged in: box and window filled again through the
     match's filler, a native name set as given, and the result re-checked for what the source reaches."""
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     row = held_source_request(handle, held)
     if row is None:

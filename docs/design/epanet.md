@@ -1,7 +1,7 @@
 # EPANET - the water distribution engine
 
 An EPANET run is one `.inp` the worker's image solves with EPANET 2.2.0 (`runepanet` and `libepanet2.so`, MIT,
-the USEPA/EPANET2.2 Linux release). The engine package is `workflows/epanet/`; it sits on the runtime's skeleton
+the USEPA/EPANET2.2 Linux release). The engine package is `engines/epanet/`; it sits on the runtime's skeleton
 the MODFLOW package sits on, and the runtime's fill, review, journal and the one stager are shared unchanged. What is
 the engine's own is the network file the authoring reads and overrides, the keyword wrapper, the staged check and
 the worker.

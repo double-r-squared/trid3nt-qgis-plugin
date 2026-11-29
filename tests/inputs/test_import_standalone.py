@@ -22,4 +22,4 @@ def test_inputs_imports_with_nothing_else_imported_first() -> None:
 
 
 def test_runtime_imports_with_nothing_else_imported_first() -> None:
-    _import_first("trid3nt.workflows.runtime")
+    _import_first("trid3nt.runtime")

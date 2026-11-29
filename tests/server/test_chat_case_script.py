@@ -10,9 +10,9 @@ from pathlib import Path
 
 from trid3nt import case
 from trid3nt.store import objects
-from trid3nt.workflows.runtime import script
-from trid3nt.workflows.runtime.fill import Fill, production
-from trid3nt.workflows.runtime.workflow import Deck
+from trid3nt.runtime import script
+from trid3nt.runtime.fill import Fill, production
+from trid3nt.runtime.workflow import Deck
 from trid3nt_server.server.dispatch.case_script import archive
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +80,7 @@ def test_archive_refuses_a_deck_that_has_not_been_prepared(tmp_path):
 
 
 def test_archived_layer_inputs_keep_the_producers_units(tmp_path, monkeypatch):
-    from trid3nt.sdk.lock import Lock
+    from trid3nt.workspace.lock import Lock
     from trid3nt_server.server.dispatch import case_script
 
     c = case(tmp_path / "case")
@@ -105,8 +105,8 @@ def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_pat
 
     from trid3nt.inputs.domain import domain, kind_under, place_kind
     from trid3nt.inputs.point import Point, point
-    from trid3nt.sdk.lock import Lock
-    from trid3nt.workflows.runtime.fill import SourceRequest
+    from trid3nt.workspace.lock import Lock
+    from trid3nt.runtime.fill import SourceRequest
     from trid3nt_server.server.dispatch.case_script import _declarations
 
     store = objects.FileStore(tmp_path / "store")

@@ -63,7 +63,7 @@ def test_subsystems_are_named_and_ordered(listing):
 
 def test_every_row_is_listed_under_its_own_class_and_kind(listing):
     """No row without a class, and the fetcher is named beside it."""
-    from trid3nt.workflows.runtime.match import sources_with_coverage
+    from trid3nt.runtime.match import sources_with_coverage
 
     declared = sorted((name, str(row.data_class), str(row.kind))
                       for name, row in sources_with_coverage())
@@ -142,7 +142,7 @@ def test_a_class_the_ask_never_names_brings_no_rows():
 
 def test_the_class_index_is_built_once_however_many_asks(monkeypatch):
     """The search reads its rows off the cached listing, never a fresh walk."""
-    from trid3nt.workflows.runtime import match
+    from trid3nt.runtime import match
 
     walked = []
     real = match.sources_with_coverage

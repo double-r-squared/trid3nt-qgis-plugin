@@ -22,18 +22,18 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketExce
 from trid3nt.credentials.auth_handshake import configured_access_token
 from trid3nt.credentials.resolver import remote_runner_credential
 from trid3nt.errors import DeclarationError
-from trid3nt.sdk.case import case
-from trid3nt.sdk.deck_state import decode, encode
-from trid3nt.sdk.lock import Lock, canonical, served_digest
-from trid3nt.sdk.run_messages import RunEvent, RunInstruction, StopRun
-from trid3nt.sdk.script_run import ReviewRequest, ReviewResponse, save_deck
+from trid3nt.workspace.case import case
+from trid3nt.workspace.deck_state import decode, encode
+from trid3nt.workspace.lock import Lock, canonical, served_digest
+from trid3nt.workspace.run_messages import RunEvent, RunInstruction, StopRun
+from trid3nt.workspace.script_run import ReviewRequest, ReviewResponse, save_deck
 from trid3nt.settings import setting
 from trid3nt.store import objects
-from trid3nt.workflows.runtime.journal import append_record
-from trid3nt.workflows.runtime.script import Executed
-from trid3nt.workflows.runtime.workflow import RunResult
-from trid3nt.workflows.solver.solver import DOCKER_KILL_TIMEOUT_S
-from trid3nt.workflows.solver.stop import Stopped
+from trid3nt.runtime.journal import append_record
+from trid3nt.runtime.script import Executed
+from trid3nt.runtime.workflow import RunResult
+from trid3nt.solver.solver import DOCKER_KILL_TIMEOUT_S
+from trid3nt.solver.stop import Stopped
 
 from . import script_child
 
@@ -191,7 +191,7 @@ def _serve_study(root: Path, instruction: RunInstruction) -> dict[str, str]:
 
 
 def _keep_study(path: Path, instruction: RunInstruction, files: dict[str, str]) -> None:
-    from trid3nt.sdk.study import pin_archived_base
+    from trid3nt.workspace.study import pin_archived_base
 
     root = path.parent.parents[1]
     name = f"cal-{instruction.run_id}"

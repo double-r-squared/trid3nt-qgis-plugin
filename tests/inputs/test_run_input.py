@@ -17,9 +17,9 @@ from trid3nt.inputs.run import FinishedRun, FinishedRunError
 from trid3nt.inputs.slots import RUN, ingest_slot
 from trid3nt.render import uri_registry
 from trid3nt.store import objects as storage
-from trid3nt.tools.mesh import step
-from trid3nt.tools.mesh.artifact import MeshArtifact
-from trid3nt.workflows.runtime import journal
+from trid3nt.mesh import step
+from trid3nt.mesh.artifact import MeshArtifact
+from trid3nt.runtime import journal
 
 _RUN = "01M76H6GJN2RN18XTTVBSHFBZ1"
 _OTHER = "01M76H6GJN2RN18XTTVBSHFBZ9"
@@ -213,7 +213,7 @@ def test_a_case_holding_no_finished_run_of_the_engines_refuses_naming_them(case,
 
 def test_the_fill_reads_an_unstated_run_from_the_case(case, said, card):
     from trid3nt.inputs.input import Input
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     row = Input(RUN, name="run", coercion={"engines": ("modflow",)})
     env = fill._Env(data={"run": row}, workflow="calibrate")

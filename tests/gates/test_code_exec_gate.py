@@ -106,7 +106,7 @@ async def test_a_cancelled_wait_drops_its_entry() -> None:
 
 
 def test_approval_window_is_bounded(user_settings) -> None:
-    from trid3nt.workflows.runtime.module import SlotRefused
+    from trid3nt.runtime.module import SlotRefused
 
     assert confirm._code_exec_approval_timeout_s() == 180.0
     user_settings(CODE_EXEC_APPROVAL_TIMEOUT_S=42.5)

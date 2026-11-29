@@ -86,7 +86,7 @@ on a card (`cards/key_ask.py`) and the call runs once more.
 
 ## The mesh on the gate
 
-`tools/mesh/gate.py` builds the round's card for a mesh under construction and
+`mesh/gate.py` builds the round's card for a mesh under construction and
 hands it to the same gate: under user-gated the built mesh is presented as an
 editable layer with its numeric probes as the card's lines; its rows are the
 size word, the recipe ops (read-only - `mesh_op` writes one), the revert and a

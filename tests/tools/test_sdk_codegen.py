@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from trid3nt import case
-from trid3nt.sdk.model import Form
-from trid3nt.workflows.runtime.fill import SourceRequest
+from trid3nt.workspace.model import Form
+from trid3nt.runtime.fill import SourceRequest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _HELPER = _ROOT / "tests/sdk/test_fill_deck.py"
@@ -66,7 +66,7 @@ def test_invalid_lines_refuse_without_a_script(tmp_path, values, code):
 
 def test_fetched_input_renders_its_named_request_and_rank(monkeypatch, tmp_path):
     import trid3nt.assist.codegen as codegen
-    from trid3nt.sdk.model import Staged
+    from trid3nt.workspace.model import Staged
 
     monkeypatch.setattr(codegen, "_check", lambda path: ("from-harness", None))
     options = {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]}

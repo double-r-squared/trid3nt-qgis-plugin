@@ -45,7 +45,7 @@ def test_the_domain_is_asked_for_as_the_land_water_edge():
 def test_the_coastline_is_the_only_hydrography_source_this_row_can_take():
     """The feature the row asks for is what selects: a waterbody, a reach and a
     traced basin are the same class and none of them is a land-water edge."""
-    from trid3nt.workflows.runtime.match import (
+    from trid3nt.runtime.match import (
         Need, match, sources_with_coverage)
 
     domain = _rows()["domain"]
@@ -83,7 +83,7 @@ def test_the_mesh_is_cut_from_the_domain_polygon_and_not_from_a_box():
     """The domain polygon's own edge IS the shoreline every sizing function
     measures, so the recipe hands the mesher that polygon; a box is not a domain
     and the mesher refuses one by name."""
-    from trid3nt.workflows.telemac.templates.agitation.agitation import MESH
+    from trid3nt.templates.telemac.agitation.agitation import MESH
 
     assert MESH.extent == "domain"
     set_bed = next(op for op in MESH.ops if op.fn == "set_bed")

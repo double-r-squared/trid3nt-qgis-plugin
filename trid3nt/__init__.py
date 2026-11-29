@@ -7,11 +7,11 @@ __all__ = ["case", "view"]
 def __getattr__(name: str):
     # The front is imported on first use, so importing any one module of the SDK loads no template.
     if name == "case":
-        from trid3nt.sdk import case
+        from trid3nt.workspace import case
 
         return case
     if name == "view":
-        from trid3nt.sdk.view import view
+        from trid3nt.workspace.view import view
 
         return view
     raise AttributeError(f"module 'trid3nt' has no attribute {name!r}")

@@ -11,14 +11,14 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.workflows.solver.cores import docker_cores, local_cores
-from trid3nt.workflows.solver.staging import case_section
-from trid3nt.workflows.telemac.modules import T2D
-from trid3nt.workflows.telemac.modules.artemis import ART
-from trid3nt.workflows.runtime.module import SlotRefused
-from trid3nt.workflows.telemac.modules.module import PROCESSORS
-from trid3nt.workflows.runtime.sheet import fill
-from trid3nt.workflows.telemac.modules.sheet import (
+from trid3nt.solver.cores import docker_cores, local_cores
+from trid3nt.solver.staging import case_section
+from trid3nt.engines.telemac.modules import T2D
+from trid3nt.engines.telemac.modules.artemis import ART
+from trid3nt.runtime.module import SlotRefused
+from trid3nt.engines.telemac.modules.module import PROCESSORS
+from trid3nt.runtime.sheet import fill
+from trid3nt.engines.telemac.modules.sheet import (
     SOLVER,
     solve_cores,
 )
@@ -41,7 +41,7 @@ def test_a_count_past_this_box_refuses_by_name():
     """Refused, never clamped: a partition cut down to fit is one the caller
     was never told about - on the sheet, and on the call before any stage."""
     from trid3nt.tools import TOOL_REGISTRY
-    import trid3nt.workflows.telemac.templates  # noqa: F401
+    import trid3nt.templates.telemac  # noqa: F401
 
     with pytest.raises(SlotRefused) as raised:
         fill(T2D, **{PROCESSORS: docker_cores() + 1})
@@ -55,7 +55,7 @@ def test_a_count_past_this_box_refuses_by_name():
 def test_no_template_takes_a_cores_argument():
     """The count is stated once, under the engine's own name for it."""
     from trid3nt.tools import TOOL_REGISTRY
-    import trid3nt.workflows.telemac.templates  # noqa: F401
+    import trid3nt.templates.telemac  # noqa: F401
 
     templates = [tool.fn.workflow for tool in TOOL_REGISTRY.values()
                  if getattr(getattr(tool.fn, "workflow", None), "engine", "") == "telemac"]
@@ -69,8 +69,8 @@ def test_a_coupled_run_states_the_count_once_and_it_is_the_carriers():
     """The launcher partitions a run once, so the bare keyword on a coupled
     run is the carrier's and asks for no body to be named."""
     from trid3nt.tools import TOOL_REGISTRY
-    import trid3nt.workflows.telemac.templates  # noqa: F401
-    from trid3nt.workflows.telemac.workflow import run_bodies
+    import trid3nt.templates.telemac  # noqa: F401
+    from trid3nt.engines.telemac.workflow import run_bodies
 
     workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
     assert len(run_bodies(workflow.steering)) > 1

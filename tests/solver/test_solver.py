@@ -13,7 +13,7 @@ import pytest
 
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.store import objects as storage
-from trid3nt.workflows.solver.solver import (
+from trid3nt.solver.solver import (
     LOCAL_SOLVER_SPEC_REGISTRY,
     SolverNotRegisteredError,
     run_solver,
@@ -79,7 +79,7 @@ def test_every_engine_solves_under_the_id_its_run_was_staged_with(engine, monkey
     import importlib
     from types import SimpleNamespace
 
-    mod = importlib.import_module(f"trid3nt.workflows.{engine}.engine")
+    mod = importlib.import_module(f"trid3nt.engines.{engine}.engine")
     seen = {}
 
     async def _dispatch(**kwargs):

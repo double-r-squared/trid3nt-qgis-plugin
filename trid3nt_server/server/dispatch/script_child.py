@@ -19,20 +19,20 @@ from trid3nt_contracts.execution import LayerURI
 from trid3nt.errors import DeclarationError
 from trid3nt.render.emission import current_emitter, current_turn_case
 from trid3nt.render.layer_uri_emit import publish_input_layer
-from trid3nt.sdk.lock import Lock
-from trid3nt.sdk.run_messages import RunEvent, RunInstruction
-from trid3nt.sdk.script_run import ReviewRequest, ReviewResponse, save_deck
+from trid3nt.workspace.lock import Lock
+from trid3nt.workspace.run_messages import RunEvent, RunInstruction
+from trid3nt.workspace.script_run import ReviewRequest, ReviewResponse, save_deck
 from trid3nt.settings import bind_run, clear_session_run, reset_run, run_stated, setting
-from trid3nt.tools.mesh.session import _THREAD_VARIABLES
-from trid3nt.workflows.runtime.script import Executed
-from trid3nt.workflows.runtime.workflow import RunResult
-from trid3nt.workflows.solver.solve_progress import mint_dispatch_and_sim_cards, route_sim_terminal
-from trid3nt.workflows.solver.solver import DOCKER_KILL_TIMEOUT_S, _docker_kill
-from trid3nt.workflows.solver.stop import Stopped, finish
+from trid3nt.mesh.session import _THREAD_VARIABLES
+from trid3nt.runtime.script import Executed
+from trid3nt.runtime.workflow import RunResult
+from trid3nt.solver.solve_progress import mint_dispatch_and_sim_cards, route_sim_terminal
+from trid3nt.solver.solver import DOCKER_KILL_TIMEOUT_S, _docker_kill
+from trid3nt.solver.stop import Stopped, finish
 
 logger = logging.getLogger(__name__)
 
-_BOOT = "from trid3nt.sdk.script_run import main; main()"
+_BOOT = "from trid3nt.workspace.script_run import main; main()"
 
 
 def _refusal(code: str, message: str = "The reviewed script could not finish.") -> DeclarationError:

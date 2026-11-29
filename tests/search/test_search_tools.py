@@ -15,7 +15,7 @@ import pytest
 # Force the full tool + workflow surface to register before the index builds.
 from trid3nt.tools import TOOL_REGISTRY  # noqa: F401
 from trid3nt_harness.tools.search.search_tools import search_tools as discover_module
-from trid3nt.workflows.solver import solver  # noqa: F401 — registration side-effect
+from trid3nt.solver import solver  # noqa: F401 — registration side-effect
 
 from trid3nt_harness.tools.search.search_tools.search_tools import (
     _close_vocab_matches,

@@ -15,10 +15,10 @@ import json
 
 import pytest
 
-from trid3nt.tools.fetchers._router.errors import (
+from trid3nt.sources._router.errors import (
     RouterEmptyError, RouterInputError)
-from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
-from trid3nt.tools.fetchers.ocean.fetch_ndbc_buoys import hooks as nb
+from trid3nt.sources._router.spec import compose_specs_from_tree
+from trid3nt.sources.ocean.fetch_ndbc_buoys import hooks as nb
 
 #: Recorded from ``GET https://www.ndbc.noaa.gov/activestations.xml`` (five of
 #: its 1353 stations: three wave buoys, a fixed CO-OPS platform carrying the
@@ -286,7 +286,7 @@ def test_the_rows_floor_is_the_first_measured_wave_and_not_a_files_existence(
 async def test_a_1973_window_at_46001_lists_no_buoy(monkeypatch):
     """Under the floor there is nothing to ask: the match drops the source by
     name rather than selling a window whose files measure no sea state."""
-    from trid3nt.workflows.runtime import match
+    from trid3nt.runtime import match
     from trid3nt_harness.tools.search.find_sources import find_sources
 
     monkeypatch.setattr(nb, "get_client", lambda: object())

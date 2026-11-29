@@ -11,10 +11,10 @@ import pytest
 from trid3nt import case
 from trid3nt.inputs.temporal import Series
 from trid3nt.store import objects
-from trid3nt.workflows.runtime import script
-from trid3nt.workflows.runtime.fill import Fill, production
-from trid3nt.workflows.runtime.workflow import Deck
-from trid3nt.workflows.solver.stop import Stopped
+from trid3nt.runtime import script
+from trid3nt.runtime.fill import Fill, production
+from trid3nt.runtime.workflow import Deck
+from trid3nt.solver.stop import Stopped
 from trid3nt_server.server.dispatch import script_child
 from trid3nt_server.server.dispatch.case_script import archive
 
@@ -34,11 +34,11 @@ from trid3nt.errors import DeclarationError
 from trid3nt.inputs.temporal import Series
 from trid3nt.render.emission import current_emitter
 from trid3nt.render.formats import record_run_outputs
-from trid3nt.sdk.script_run import current, main, study_review
+from trid3nt.workspace.script_run import current, main, study_review
 from trid3nt.store import objects, journal
-from trid3nt.workflows.runtime.workflow import RunResult
-from trid3nt.workflows.solver.stop import Stopped
-from trid3nt.workflows.telemac.workflow import TelemacWorkflow
+from trid3nt.runtime.workflow import RunResult
+from trid3nt.solver.stop import Stopped
+from trid3nt.engines.telemac.workflow import TelemacWorkflow
 from trid3nt_contracts.execution import LayerURI
 
 store = objects.FileStore(os.environ['SCRIPT_TEST_STORE'])
@@ -312,7 +312,7 @@ async def test_remote_rejects_a_tampered_served_copy(prepared, paired, monkeypat
 
 @pytest.mark.asyncio
 async def test_remote_propagates_refused_image_over_websocket(prepared, paired, monkeypatch):
-    from trid3nt.workflows.solver.solver import EngineImageMissing
+    from trid3nt.solver.solver import EngineImageMissing
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
@@ -388,8 +388,8 @@ async def test_runner_review_is_answered_through_the_local_gate(prepared, paired
 
 
 def test_completed_calibration_is_pinned_back_into_the_callers_case(tmp_path, monkeypatch):
-    from trid3nt.sdk.lock import Lock
-    from trid3nt.sdk.run_messages import RunInstruction
+    from trid3nt.workspace.lock import Lock
+    from trid3nt.workspace.run_messages import RunInstruction
     from trid3nt_server.server.dispatch import remote_run
 
     store = objects.FileStore(tmp_path / "store")

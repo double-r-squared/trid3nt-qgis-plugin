@@ -4,9 +4,9 @@ import asyncio
 
 import pytest
 
-from trid3nt.workflows.pestpp.authoring.tradeoff import author_tradeoff
-from trid3nt.workflows.pestpp.errors import PestppError
-from trid3nt.workflows.pestpp.tradeoff import TradeoffResult, _publish_charts, _selected
+from trid3nt.engines.pestpp.authoring.tradeoff import author_tradeoff
+from trid3nt.engines.pestpp.errors import PestppError
+from trid3nt.engines.pestpp.tradeoff import TradeoffResult, _publish_charts, _selected
 
 
 def _deck(root):

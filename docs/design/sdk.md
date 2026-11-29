@@ -1,7 +1,7 @@
 # The SDK front - a case and its models
 
 `trid3nt.case(path)` and a `Model` over one template declaration, used from plain Python with no daemon, no
-harness, no server and no object store. The code is `trid3nt/sdk/`; the fill and the run under it are the template
+harness, no server and no object store. The code is `trid3nt/workspace/`; the fill and the run under it are the template
 runtime's own (`docs/design/workflows.md`).
 
 ## The object
@@ -117,7 +117,7 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
 
 ## The lock
 
-- A fetch is read through the lock (`trid3nt/sdk/lock.py`): the router's pin hook (`router.bind_pin`), bound
+- A fetch is read through the lock (`trid3nt/workspace/lock.py`): the router's pin hook (`router.bind_pin`), bound
   by the case, answers every fetch of the task. A new request (its source and arguments, the router's controls
   left out) is fetched once; every object its value names is copied to `data/<sha256>.<ext>` and the value,
   each such uri written as its `data/` copy, is pinned as `data/<sha256>.json`. The value the fill receives is
@@ -344,7 +344,7 @@ Configure `c.calibrate(...)` with its normal inputs and PEST++ dictionary keywor
 For explicit control from async Python, open the same configured model and call individual stages.
 
 ```python
-from trid3nt.sdk.study import calibrate, open_study, screen
+from trid3nt.workspace.study import calibrate, open_study, screen
 
 async with open_study(m) as study:
     ranking_run = await screen(study)
@@ -385,7 +385,7 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
   model's own over its template's, `()` none at all; the steps are part of the model's version.
 - THE OPERATIONS ARE FUNCTIONS. `merge_surfaces(layers, region=None, name=None)` and
   `interpolate_surface(layer, region=None, algorithm=None, max_distance=None, name=None)` are registered derive
-  tools (`trid3nt/ops/`), callable from a script inside `c.bound()` as from chat: each returns a two-band
+  tools (`trid3nt/routines/`), callable from a script inside `c.bound()` as from chat: each returns a two-band
   raster whose band 2 names each cell's source (`FILLED` for an interpolated cell), with the share each source
   reached and the share nothing reached. The bed slot lays its surfaces through the same code.
 - COVERAGE AS DATA. Each input whose ingestion measures its coverage reports a `Coverage` on the form: the
@@ -416,7 +416,7 @@ inputs. The [PEST++ design page](pestpp.md#optimize) describes the decision and 
 decisions, and signed constraint margins. The reviewed chat run archives `optimize.py` and its lock.
 The script can fill and run from its case directory on a machine with the solver images installed.
 
-Use `from trid3nt.workflows.pestpp.optimization import resolve_optimum` and
+Use `from trid3nt.engines.pestpp.optimization import resolve_optimum` and
 `resolve_optimum(c, result)` to apply a feasible result. This creates a separate native MODFLOW run
 and returns its run ID, objective value, and measured constraint margins.
 
@@ -433,7 +433,7 @@ constraint slack. An empty feasible set is the `empty` outcome. The run paints t
 constraint slack and publishes no raster or mesh, so no candidate becomes the answer by itself. The
 reviewed chat run archives `tradeoff.py` and its lock.
 
-Use `from trid3nt.workflows.pestpp.tradeoff import resolve_candidate` and
+Use `from trid3nt.engines.pestpp.tradeoff import resolve_candidate` and
 `resolve_candidate(c, result, "r7")` to solve the pinned deck with exactly that candidate's decisions.
 The separate native MODFLOW run returns its run ID and the objectives and margins measured again, and
 names the candidate and the trade-off run it came from.

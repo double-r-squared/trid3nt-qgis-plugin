@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.workflows.pestpp.authoring.assimilate import author_assimilate
-from trid3nt.workflows.pestpp.errors import PestppError
-from trid3nt.workflows.runtime.module import SlotRefused
+from trid3nt.engines.pestpp.authoring.assimilate import author_assimilate
+from trid3nt.engines.pestpp.errors import PestppError
+from trid3nt.runtime.module import SlotRefused
 
 
 def _deck(tmp_path: Path) -> Path:

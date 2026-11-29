@@ -85,7 +85,7 @@ function; the module-vocabulary lint holds every tree below the template layer
 to the engine's own words, naming no template and no question; the banner lint
 holds the ruler comments out. A path is read whole:
 one starting at a tree resolves as written, and one written package-relative
-(`workflows/...`, `tools/...`, `net/...`) resolves under the package roots, but
+(`engines/...`, `tools/...`, `net/...`) resolves under the package roots, but
 only when it ends in a file suffix - without that the pattern reads ordinary
 prose as a path, and a guard that fires on English is worse than the class it
 catches. A guard is a grep after a file has been read end to end - it catches a

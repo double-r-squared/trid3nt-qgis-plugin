@@ -13,10 +13,10 @@ import pytest
 
 from trid3nt import case
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.ops import OpsError
-from trid3nt.ops._raster_layers import FILLED, UNMEASURED
-from trid3nt.ops.interpolate_surface import interpolate_surface
-from trid3nt.ops.merge_surfaces import merge_surfaces
+from trid3nt.routines import OpsError
+from trid3nt.routines._raster_layers import FILLED, UNMEASURED
+from trid3nt.routines.interpolate_surface import interpolate_surface
+from trid3nt.routines.merge_surfaces import merge_surfaces
 
 _BOUNDS = (-122.68, 45.514, -122.66, 45.521)
 
@@ -89,7 +89,7 @@ def test_interpolate_refuses_an_algorithm_it_does_not_have(tmp_path):
 @pytest.mark.parametrize("name", ["merge_surfaces", "interpolate_surface"])
 def test_each_is_a_registered_derive_with_its_corpus(name):
     registered = TOOL_REGISTRY[name]
-    assert registered.module == f"trid3nt.ops.{name}"
+    assert registered.module == f"trid3nt.routines.{name}"
     corpus = Path(__file__).resolve().parents[2] / "trid3nt_harness" / "tools" / "tool_query_corpus.yaml"
     import yaml
 

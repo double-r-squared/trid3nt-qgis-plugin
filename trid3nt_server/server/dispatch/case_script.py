@@ -18,12 +18,12 @@ from pydantic import TypeAdapter, ValidationError
 from trid3nt.inputs.point import Point
 from trid3nt.render.emission import current_emitter, current_turn_case
 from trid3nt.render.uri_registry import lookup_layer_for_handle
-from trid3nt.sdk.lock import Lock, served_digest
-from trid3nt.sdk.model import Staged, _form
+from trid3nt.workspace.lock import Lock, served_digest
+from trid3nt.workspace.model import Staged, _form
 from trid3nt.store import objects
 from trid3nt.store.objects import sha256_of
-from trid3nt.workflows.runtime.script import Capture
-from trid3nt.workflows.runtime.workflow import Deck
+from trid3nt.runtime.script import Capture
+from trid3nt.runtime.workflow import Deck
 from trid3nt.assist.codegen import check_lines, check_study_lines
 
 _ID = TypeAdapter(ULIDStr)
@@ -95,7 +95,7 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
 
 def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
     """Archive an independently runnable study over the finished model's pinned declaration."""
-    from trid3nt.sdk.version import hold_finished
+    from trid3nt.workspace.version import hold_finished
 
     study = deck.held["study"]
     finished = study.finished

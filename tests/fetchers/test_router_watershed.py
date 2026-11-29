@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from trid3nt.tools.fetchers._fetch_common import FetchError
-from trid3nt.tools.fetchers._router.errors import RouterInputError, RouterUpstreamError
-from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
-from trid3nt.tools.fetchers.hydrology.fetch_watershed import hooks as ws
+from trid3nt.sources._fetch_common import FetchError
+from trid3nt.sources._router.errors import RouterInputError, RouterUpstreamError
+from trid3nt.sources._router.spec import compose_specs_from_tree
+from trid3nt.sources.hydrology.fetch_watershed import hooks as ws
 
 #: The gauged Coweeta Creek headwater near Otto, NC - the rain-on-grid canary's own
 #: pour point, so the offline shapes here stand where the live proof stands.

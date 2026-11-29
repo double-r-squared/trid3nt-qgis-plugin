@@ -13,14 +13,14 @@ import pytest
 
 from trid3nt.inputs.wave import Wave
 from trid3nt.inputs.slots import BED, DOMAIN, EXTENT, LEVEL, OBSERVE, WAVE
-from trid3nt.workflows.telemac.modules import T2D, WAC, fill
-from trid3nt.workflows.runtime.module import SlotRefused
-from trid3nt.workflows.telemac.authoring.boundaries import (
+from trid3nt.engines.telemac.modules import T2D, WAC, fill
+from trid3nt.runtime.module import SlotRefused
+from trid3nt.engines.telemac.authoring.boundaries import (
     LIQUID_BOUNDARIES_FILENAME)
-from trid3nt.workflows.telemac.modules.tomawac import RESULT_FILENAME
-from trid3nt.workflows.telemac.templates.wave_driven_currents import (
+from trid3nt.engines.telemac.modules.tomawac import RESULT_FILENAME
+from trid3nt.templates.telemac.wave_driven_currents import (
     wave_driven_currents as template)
-from trid3nt.workflows.telemac.workflow import run_bodies
+from trid3nt.engines.telemac.workflow import run_bodies
 from seated import value_inputs, row_inputs
 
 _TOOL = "tomawac_wave_driven_currents"

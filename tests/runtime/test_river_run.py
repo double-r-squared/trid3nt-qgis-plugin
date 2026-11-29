@@ -16,7 +16,7 @@ from trid3nt.inputs.bound_domain import bind_domain, reset_domain
 from trid3nt.inputs.domain import kind_under
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.slots import DOMAIN
-from trid3nt.workflows.runtime import fill
+from trid3nt.runtime import fill
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 _SURFACE = _FIXTURES / "nhd_water_surface"

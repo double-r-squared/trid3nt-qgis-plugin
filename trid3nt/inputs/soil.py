@@ -22,7 +22,7 @@ from typing import Any, Mapping
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.ops import OpsError
+from trid3nt.routines import OpsError
 from trid3nt.tools import register_tool
 
 __all__ = ["BESIDE", "CLASSES", "OM_PER_OC", "PARAMETERS", "SILT_SOURCE", "SOURCE", "Soil", "classes",
@@ -146,7 +146,7 @@ def _read(layer: Any, name: str, scratch: str, units: tuple[str, ...] = ("percen
 
     from trid3nt.inputs.geometry import source_uri
     from trid3nt.render.uri_registry import lookup_layer_for_handle
-    from trid3nt.ops._hydrology_common import _stage_uri_local
+    from trid3nt.routines._hydrology_common import _stage_uri_local
 
     if layer is None:
         raise OpsError(

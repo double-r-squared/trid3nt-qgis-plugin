@@ -12,7 +12,7 @@ from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.model.adapters.adapter import CompactionCompleteEvent, CompactionStartEvent, FunctionCallEvent, TextDeltaEvent, ThinkingDeltaEvent, UpstreamProviderError, UsageMetadataEvent, build_contents_from_history, build_layers_present_note, build_tool_declarations, classify_provider_error_class, classify_result_usable, stream_events_with_contents, summarize_tool_result, system_prompt
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.render.charts import is_chart_emission_result
-from trid3nt.tools.fetchers._router.registration import registered_spec_names
+from trid3nt.sources._router.registration import registered_spec_names
 from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
 from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
 from trid3nt.render.emission import bind_turn_case

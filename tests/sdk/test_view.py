@@ -9,7 +9,7 @@ matplotlib.use("Agg")
 
 from trid3nt import view
 from trid3nt.errors import DeclarationError
-from trid3nt.sdk.model import Result
+from trid3nt.workspace.model import Result
 
 
 def test_views_draw_raster_vector_mesh_and_recorded_chart(tmp_path):

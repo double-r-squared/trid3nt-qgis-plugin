@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.workflows.telemac.modules import telemac2d as T
+from trid3nt.engines.telemac.modules import telemac2d as T
 
 
 def _storm(**over):

@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.workflows.solver.code_provenance import engine_paths, resolve_engine
-from trid3nt.workflows.solver.solver import LOCAL_SOLVER_SPEC_REGISTRY
-from trid3nt.workflows.swmm.engine import (
+from trid3nt.solver.code_provenance import engine_paths, resolve_engine
+from trid3nt.solver.solver import LOCAL_SOLVER_SPEC_REGISTRY
+from trid3nt.engines.swmm.engine import (
     DEFAULT_SWMM_IMAGE,
     SWMM_SOLVER_NAME,
     _build_argv,
@@ -42,7 +42,7 @@ def _entrypoint():
 def test_the_engine_holds_its_registry_rows():
     assert SWMM_SOLVER_NAME in LOCAL_SOLVER_SPEC_REGISTRY
     assert resolve_engine("swmm") == "swmm"
-    assert engine_paths("swmm") == ("workers/swmm/", "trid3nt/workflows/swmm/")
+    assert engine_paths("swmm") == ("workers/swmm/", "trid3nt/engines/swmm/")
 
 
 def test_the_spec_is_local_docker_with_network_none():

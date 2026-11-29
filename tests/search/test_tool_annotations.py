@@ -18,7 +18,7 @@ from trid3nt.tools import get_registered_tools
 # agent service at startup via the server entrypoint but not by the package
 # __init__.py. Import them here so the live registry is fully populated.
 import trid3nt.tools  # noqa: F401 — eager-registers the full tool surface (fetch_dem, fetch_buildings, etc.)
-import trid3nt.workflows.solver.solver  # noqa: F401 — registers run_solver + wait_for_completion
+import trid3nt.solver.solver  # noqa: F401 — registers run_solver + wait_for_completion
 
 
 

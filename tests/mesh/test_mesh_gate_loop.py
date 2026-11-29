@@ -16,11 +16,11 @@ from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload
 from trid3nt.render import emission as pe
 from trid3nt_harness.inputs.gate import pending
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.tools.mesh import gate as mesh_gate
-from trid3nt.tools.mesh.artifact import MeshArtifact
-from trid3nt.tools.mesh.meshers import MeshToolError
-from trid3nt.tools.mesh.session import MeshSession
-from trid3nt.tools.mesh.tool import mesh_op, tool
+from trid3nt.mesh import gate as mesh_gate
+from trid3nt.mesh.artifact import MeshArtifact
+from trid3nt.mesh.meshers import MeshToolError
+from trid3nt.mesh.session import MeshSession
+from trid3nt.mesh.tool import mesh_op, tool
 
 _AOI = (-83.50, 35.00, -83.40, 35.09)
 
@@ -164,7 +164,7 @@ def test_mesh_op_surfaces_in_top8():
     from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
 
     dd._get_index()
-    corpus_path = Path(t.__file__).resolve().parent / "mesh" / "corpus.yaml"
+    corpus_path = Path(t.__file__).resolve().parents[1] / "mesh" / "corpus.yaml"
     queries = (yaml.safe_load(corpus_path.read_text()) or {})["mesh_op"]
     assert queries
     assert any("mesh_op" in retrieve_visible_tools(q, None, 8) for q in queries), (
@@ -195,7 +195,7 @@ async def test_adopting_a_hand_edited_layer_is_a_row_on_the_card(
     import numpy as np
 
     from trid3nt.render.mesh_display import write_2dm
-    from trid3nt.tools.mesh.meshers import Mesh
+    from trid3nt.mesh.meshers import Mesh
 
     monkeypatch.setattr(pe, "current_emitter", lambda: _FakeEmitter())
     edited = tmp_path / "edited.2dm"

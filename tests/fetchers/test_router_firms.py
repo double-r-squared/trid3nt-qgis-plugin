@@ -13,13 +13,13 @@ import tempfile
 import geopandas as gpd
 import pytest
 
-from trid3nt.tools.fetchers._router import field_map
-from trid3nt.tools.fetchers._router.executors import http_json
-from trid3nt.tools.fetchers._router.executors.vector_fgb import (
+from trid3nt.sources._router import field_map
+from trid3nt.sources._router.executors import http_json
+from trid3nt.sources._router.executors.vector_fgb import (
     features_to_fgb_bytes,
 )
-from trid3nt.tools.fetchers.hazard.fetch_firms_active_fire import hooks as fh
-from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
+from trid3nt.sources.hazard.fetch_firms_active_fire import hooks as fh
+from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _HEADER = (
     "latitude,longitude,brightness,scan,track,acq_date,acq_time,"

@@ -12,8 +12,8 @@ import pytest
 
 from trid3nt_harness.model.adapters.adapter import _tool_schema
 
-from trid3nt.workflows.telemac.templates.do_sag import do_sag as do_sag_mod
-from trid3nt.workflows.telemac.templates.dye_release import dye_release as dye_mod
+from trid3nt.templates.telemac.do_sag import do_sag as do_sag_mod
+from trid3nt.templates.telemac.dye_release import dye_release as dye_mod
 from seated import value_inputs
 
 

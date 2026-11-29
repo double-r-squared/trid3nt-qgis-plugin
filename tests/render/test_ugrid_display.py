@@ -15,7 +15,7 @@ from trid3nt.render.mesh_display import (
     MeshDisplayError,
     write_ugrid,
 )
-from trid3nt.tools.mesh.meshers import Mesh
+from trid3nt.mesh.meshers import Mesh
 
 
 def _polygon_mesh() -> Mesh:

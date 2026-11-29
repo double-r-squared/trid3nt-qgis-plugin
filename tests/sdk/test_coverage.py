@@ -103,7 +103,7 @@ def test_the_steps_declared_in_the_script_leave_no_warning_and_state_the_shares(
 
 
 def test_the_operations_called_in_the_script_answer_the_shortfall_themselves(monkeypatch, tmp_path):
-    from trid3nt.ops.interpolate_surface import interpolate_surface
+    from trid3nt.routines.interpolate_surface import interpolate_surface
 
     _stubbed(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)

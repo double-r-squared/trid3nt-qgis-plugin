@@ -13,9 +13,9 @@ import pytest
 from trid3nt import case
 from trid3nt.errors import DeclarativeError
 from trid3nt.store.journal import read_records
-from trid3nt.workflows.runtime import fill as fill_mod
-from trid3nt.workflows.runtime.workflow import RunResult, Workflow
-from trid3nt.workflows.telemac.workflow import TelemacWorkflow
+from trid3nt.runtime import fill as fill_mod
+from trid3nt.runtime.workflow import RunResult, Workflow
+from trid3nt.engines.telemac.workflow import TelemacWorkflow
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -156,8 +156,8 @@ async def _ask(**card):
     raise AssertionError("a gate was asked")
 
 review.register_gate(review=_ask, draw=_ask)
-from trid3nt.workflows.runtime.workflow import RunResult, Workflow
-from trid3nt.workflows.telemac.workflow import TelemacWorkflow
+from trid3nt.runtime.workflow import RunResult, Workflow
+from trid3nt.engines.telemac.workflow import TelemacWorkflow
 
 class Published:
     run_id = "RUNSTANCE"

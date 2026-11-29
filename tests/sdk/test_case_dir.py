@@ -16,8 +16,8 @@ import pytest
 from trid3nt import case
 from trid3nt.store import objects as storage
 from trid3nt.store.objects import DigestMismatchError, FileStore, sha256_of
-from trid3nt.tools.fetchers._router import router
-from trid3nt.workflows.solver import solver as solver_mod
+from trid3nt.sources._router import router
+from trid3nt.solver import solver as solver_mod
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -44,10 +44,10 @@ from pathlib import Path
 from trid3nt.store import objects
 objects._SETTINGS_FILE = Path("/nonexistent/.env.local")
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.tools.fetchers._router import router
-from trid3nt.workflows.telemac import engine
-from trid3nt.workflows.telemac.errors import TelemacError
-from trid3nt.sdk.model import _deck, _manifest_rows
+from trid3nt.sources._router import router
+from trid3nt.engines.telemac import engine
+from trid3nt.engines.telemac.errors import TelemacError
+from trid3nt.workspace.model import _deck, _manifest_rows
 from trid3nt import case
 
 root, values, fetching = Path(sys.argv[1]), json.loads(sys.argv[2]), sys.argv[3] == "fetch"
@@ -160,7 +160,7 @@ def test_a_pinned_file_gone_is_fetched_again_and_refused_where_its_bytes_differ(
         return {"uri": "s3://cache/up/record.json"}
 
     monkeypatch.setattr(router, "_keyed", fetch)
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     spec = get_spec("fetch_etopo")
     with c.bound():
@@ -221,7 +221,7 @@ def test_link_serves_the_tree_at_its_relative_paths_and_pack_brings_every_pin_ba
     monkeypatch.setattr(router, "_keyed", lambda spec, raw: (
         FileStore(c.root).put_object(Bucket="cache", Key="up/a.tif", Body=b"raster"),
         {"uri": "s3://cache/up/a.tif"})[1])
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     with c.bound():
         router.route(get_spec("fetch_etopo"), {"bbox": [0, 0, 1, 1]})

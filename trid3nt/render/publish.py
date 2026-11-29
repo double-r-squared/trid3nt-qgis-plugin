@@ -320,7 +320,7 @@ def _read_raster_bytes(layer_uri: str) -> bytes | None:
     """Fail-open: any read error returns ``None``."""
     try:
         if layer_uri.startswith("s3://"):
-            from trid3nt.tools.cache import read_object_bytes_s3
+            from trid3nt.sources.cache import read_object_bytes_s3
 
             return read_object_bytes_s3(layer_uri)
         # local path (dev/test convenience)

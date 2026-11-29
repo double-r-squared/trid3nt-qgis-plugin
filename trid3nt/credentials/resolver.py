@@ -74,7 +74,7 @@ def credential_value(spec: SourceSpec) -> str:
     value = stored_value(credential.name, credential.env_var)
     if value is None:
         # Function-local: the fetchers package registers every row on import, and a row's hook imports this module.
-        from trid3nt.tools.fetchers._fetch_common import KeyRequiredError
+        from trid3nt.sources._fetch_common import KeyRequiredError
 
         raise KeyRequiredError(spec.name, credential.name, credential.label)
     return value
@@ -82,7 +82,7 @@ def credential_value(spec: SourceSpec) -> str:
 
 def credential_for_tool(tool_name: str) -> CredentialSpec | None:
     """The credential ``tool_name``'s row declares, or ``None`` for a public one."""
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     spec = get_spec(tool_name)
     return spec.auth.credential if spec is not None else None
@@ -92,7 +92,7 @@ def keyed_credentials() -> dict[str, CredentialSpec]:
     """Every declared credential by name, with the label the keys list shows and the env var behind it.
     Two rows served by one upstream account collapse to the single name both
     state, which is why one entered key serves both."""
-    from trid3nt.tools.fetchers._router.registration import (
+    from trid3nt.sources._router.registration import (
         get_spec,
         registered_spec_names,
     )

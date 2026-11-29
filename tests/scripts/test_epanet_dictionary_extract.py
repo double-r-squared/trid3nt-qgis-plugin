@@ -14,7 +14,7 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _EXCERPT = _ROOT / "tests" / "fixtures" / "epanet" / "input_keywords_excerpt.rst"
-_COMMITTED = _ROOT / "trid3nt" / "workflows" / "epanet" / "modules" / "module_input" / "epanet.json"
+_COMMITTED = _ROOT / "trid3nt" / "engines" / "epanet" / "modules" / "module_input" / "epanet.json"
 
 
 def _extractor():

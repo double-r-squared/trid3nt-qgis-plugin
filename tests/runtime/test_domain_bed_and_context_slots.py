@@ -16,8 +16,8 @@ import pytest
 from trid3nt_contracts.coverage import UnitField, Member
 
 from trid3nt.inputs.input import Input, declared
-from trid3nt.workflows.runtime import DeclarationError, tool
-from trid3nt.workflows.runtime.data import refuse_wrong_shape
+from trid3nt.runtime import DeclarationError, tool
+from trid3nt.runtime.data import refuse_wrong_shape
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LINE, OBSERVE
 
 
@@ -95,7 +95,7 @@ class _RIVER:
 
 
 def _env_over(value, monkeypatch, body=_RIVER):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     async def _answered(env, producer, label):
         return value
@@ -140,8 +140,8 @@ def test_a_malformed_ask_on_a_producer_row_refuses_rather_than_reading_absent(
     """A window, a bbox or a unit the caller stated wrong is the ASK being wrong,
     and a run that swallowed it would report "nothing was there" about a question
     nobody managed to put."""
-    from trid3nt.tools.fetchers._router.errors import router_input_error
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.sources._router.errors import router_input_error
+    from trid3nt.runtime import fill
 
     class DATA:
         survey = Input(tool("fetch_ehydro_surveys"))
@@ -161,7 +161,7 @@ def test_a_malformed_ask_on_a_producer_row_refuses_rather_than_reading_absent(
 def test_a_malformed_value_handed_to_a_producer_rows_slot_refuses_too(monkeypatch):
     """A value the slot cannot read as what it is asked for is the same wrong ask."""
     from trid3nt.inputs.user_input import UserInputError
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     class DATA:
         sample = Input(tool("fetch_usgs_water_quality"))
@@ -179,7 +179,7 @@ def test_a_malformed_value_handed_to_a_producer_rows_slot_refuses_too(monkeypatc
 
 
 def test_a_hard_producer_row_still_refuses_when_its_source_is_empty(monkeypatch):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     class DATA:
         sample = tool("fetch_usgs_water_quality")
@@ -196,7 +196,7 @@ def test_a_hard_producer_row_still_refuses_when_its_source_is_empty(monkeypatch)
 def _skeleton(*inputs: Any) -> Any:
     from types import SimpleNamespace
 
-    from trid3nt.workflows.runtime import Workflow
+    from trid3nt.runtime import Workflow
 
     return Workflow(metadata=SimpleNamespace(name="probe", engine=""),
                     inputs=inputs, template=SimpleNamespace())
@@ -243,7 +243,7 @@ class _OBSERVED:
 
 
 def _answered(monkeypatch, value: Any):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     async def _found(env, producer, label):
         return value
@@ -279,7 +279,7 @@ def test_the_coercion_a_row_declares_is_bound_before_the_ingestion_runs():
 
 
 def test_a_supplied_number_supersedes_the_record_through_the_same_slot(monkeypatch):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     env = fill._Env(data={}, run={},
                            slot_units={OBSERVE: "degC"},
@@ -291,7 +291,7 @@ def test_a_supplied_number_supersedes_the_record_through_the_same_slot(monkeypat
 def _no_moment_env(**over):
     """A run standing on a place with NO moment stated - the one fact these two
     rows turn on."""
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     _standing_on()
     return fill._Env(run={"event_time": None}, data={}, **over)
@@ -300,9 +300,9 @@ def _no_moment_env(**over):
 def test_a_required_series_need_with_no_moment_stated_refuses_naming_the_slot():
     """A run that cannot stand without the record refuses instead: the slot by
     name, and that no moment was stated."""
-    from trid3nt.workflows.runtime import fill
-    from trid3nt.workflows.runtime.errors import StepFailedError
-    from trid3nt.workflows.runtime.match import NO_MOMENT
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.errors import StepFailedError
+    from trid3nt.runtime.match import NO_MOMENT
 
     class DATA:
         discharge = Input(DISCHARGE).need("discharge series")
@@ -331,7 +331,7 @@ def _elevation_slot(slot):
 def test_every_elevation_slot_is_read_on_the_runs_own_vertical_frame():
     """One frame per run, stated once as a runtime lever: the bed is read on it
     and the level is read on it, and nothing else a run ingests is an elevation."""
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
     from trid3nt.inputs.slots import BED, DISCHARGE, LEVEL
 
     def _told(env, role, source=None):
@@ -353,7 +353,7 @@ def test_the_runtime_declares_the_offset_row_a_differing_source_owes(monkeypatch
     declares the DATA row, asks it where that source MEASURED - the point of its
     own footprint nearest the question's seed - and the row is journaled like any
     producer, with what the slot is told the value it produced."""
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
     from trid3nt.inputs.input import Input
     from trid3nt.inputs.slots import BED
 
@@ -388,7 +388,7 @@ def test_an_offset_row_is_asked_where_the_source_measured_not_at_the_seed(
         monkeypatch, tmp_path):
     """The seed falls on the half of the DEM that measured nothing, so the ask
     walks to the nearest point the source actually holds."""
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
     from trid3nt.inputs.input import Input
     from trid3nt.inputs.slots import BED
 
@@ -434,7 +434,7 @@ def _half_measured(tmp_path) -> str:
 
 
 def test_a_source_on_the_runs_own_frame_declares_no_offset_row(monkeypatch):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
     from trid3nt.inputs.slots import BED
 
     async def _never(runner, kwargs, label):
@@ -487,7 +487,7 @@ def _level_told(fill, tmp_path, datums, monkeypatch, *, record_datum=None):
 
 def test_a_level_gauge_stating_its_own_datum_is_bridged_though_the_record_states_two(
         monkeypatch, tmp_path):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     told, asked = _level_told(fill, tmp_path, ["NGVD29", "NAVD88"], monkeypatch)
     assert told["offset"]["offset_m"] == 0.1
@@ -497,7 +497,7 @@ def test_a_level_gauge_stating_its_own_datum_is_bridged_though_the_record_states
 
 
 def test_a_level_gauge_stating_no_datum_asks_no_offset(monkeypatch, tmp_path):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     told, asked = _level_told(fill, tmp_path, ["", "NAVD88"], monkeypatch)
     assert told == {"to_datum": "NAVD88"} and not asked
@@ -505,7 +505,7 @@ def test_a_level_gauge_stating_no_datum_asks_no_offset(monkeypatch, tmp_path):
 
 def test_a_level_record_stating_one_datum_on_the_layer_is_still_bridged(
         monkeypatch, tmp_path):
-    from trid3nt.workflows.runtime import fill
+    from trid3nt.runtime import fill
 
     _standing_on()
     told, asked = _level_told(fill, tmp_path, ["", ""], monkeypatch,

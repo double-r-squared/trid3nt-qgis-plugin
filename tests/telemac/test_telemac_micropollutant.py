@@ -12,13 +12,13 @@ import asyncio
 
 import pytest
 
-from trid3nt.workflows.telemac.modules import (
+from trid3nt.engines.telemac.modules import (
     T2D,
     WAQTEL,
     fill,
     waqtel,
 )
-from trid3nt.workflows.runtime.module import SlotRefused
+from trid3nt.runtime.module import SlotRefused
 from seated import value_inputs, row_inputs
 
 #: The process, its rows and its body, read off the wrapper that carries them.
@@ -121,7 +121,7 @@ def test_the_rows_are_declared_data_on_the_wrapper():
 
 
 def _template():
-    from trid3nt.workflows.telemac.templates.micropollutant_release import (
+    from trid3nt.templates.telemac.micropollutant_release import (
         micropollutant_release as template,
     )
 

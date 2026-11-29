@@ -1,7 +1,7 @@
 # `trid3nt/` - the SDK
 
-The domain: fetchers and operations, the mesh front, the engines and their
-templates, the typed inputs, the format set, the store, settings and
+The domain: the sources and routines, the mesh front, the engines, their
+templates and the runtime that fills them, the typed inputs, the format set, the store, settings and
 credentials. It imports neither `trid3nt_harness` nor `trid3nt_server`: a seam
 an upper package fills is a hook defined here and registered from above, and
 with nothing registered nothing is emitted and nothing asks.
@@ -13,6 +13,7 @@ with nothing registered nothing is emitted and nothing asks.
 | `__init__.py` | The package door: `case`, loaded on first use. |
 | `probe.py` | `probe_point` - every raster layer of a case read at one point. |
 | `qgis.py` | `run_pyqgis` and `run_qgis_algorithm` - a snippet and a Processing algorithm run in the user's QGIS session. |
+| `_uri_util.py` | The layer-uri query-strip helper `probe.py` reads a published layer's object through. |
 | `errors.py` | `DeclarativeError` - the base every typed failure carries its `error_code` on, below both the input layer and the template runtime. |
 
 ## Subfolders
@@ -21,12 +22,17 @@ with nothing registered nothing is emitted and nothing asks.
 | --- | --- |
 | `credentials/` | The connect handshake, and the resolver over the credential each row declares. |
 | `inputs/` | Every input into the system as a typed value: a Point, an Extent and a Shape, each with one ingestion from every form a user hands it in, and the user's own file adopted as a layer. |
-| `sdk/` | The SDK's own front: `case(name)` and a Model over a pinned called or copied template, set by attribute, filled and run in-process, unattended. |
+| `workspace/` | The SDK's own front: `case(name)` and a Model over a pinned called or copied template, set by attribute, filled and run in-process, unattended. |
 | `render/` | The format set a product reaches the map in - a COG raster, a GeoJSON vector, an MDAL mesh, a chart payload - and everything it passes through on the way. |
 | `assist/` | What assists a run beyond its tools: the case-script codegen and the fill policy the control plane registers. |
 | `session/` | The requests a live QGIS session answers - a processing run, a provider layer - and the replies they park on; with no session bound each refuses. |
 | `settings/` | The changeable judgments: one keyword dictionary, three levels (default, the user's file, the run), and the one reader every module calls. |
 | `store/` | What the daemon keeps: the object store, the case documents, and the sweep over the cache. |
-| `ops/` | Operations over layers: the coverage merge and interpolation, the flowline edits, and the raster and hydrology helpers they share; `OpsError` is their one refusal. |
-| `tools/` | The registered tool surface: fetchers, the mesh front, with meta beside them. |
-| `workflows/` | The engine layer: the template runtime, the executor, the engine packages. |
+| `routines/` | Operations over layers: the coverage merge and interpolation, the flowline edits, and the raster and hydrology helpers they share; `OpsError` is their one refusal. |
+| `tools/` | The tool registry (`TOOL_REGISTRY`, `register_tool`) and the meta tools. |
+| `sources/` | The registry of sources: one declared row per fetcher, the router that executes it, and the cache shim. |
+| `mesh/` | The one mesh front, which knows no engine: router, meshers, session, gate, artifact. |
+| `engines/` | One package per engine: module wrappers and dictionary, authoring, the engine file the executor is specialized by. |
+| `templates/` | The template library: one package per engine, one package per question over the module wrappers. |
+| `runtime/` | The template runtime: the producer a row names, the fill, the skeleton and the run's records. |
+| `solver/` | The one executor, which knows no engine. |

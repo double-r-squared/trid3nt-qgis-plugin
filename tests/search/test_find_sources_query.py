@@ -36,7 +36,7 @@ def _ranked(text, index):
 
 
 def test_the_source_index_holds_every_spec_served_fetcher_and_nothing_else(registry, source_index):
-    from trid3nt.tools.fetchers._router.registration import registered_spec_names
+    from trid3nt.sources._router.registration import registered_spec_names
 
     assert set(source_index.tool_names) == registered_spec_names()
     assert len(source_index.tool_names) == len(set(source_index.tool_names))
@@ -77,7 +77,7 @@ def test_every_source_with_phrasings_is_in_the_top_three_of_at_least_one_of_them
 
 
 def test_every_source_is_among_the_rows_its_own_name_returns(registry, source_index):
-    from trid3nt.workflows.runtime.match import RANKED_ROWS
+    from trid3nt.runtime.match import RANKED_ROWS
 
     wrong = [name for name in source_index.tool_names
              if name not in _ranked(name, source_index)[:RANKED_ROWS]]
@@ -100,7 +100,7 @@ async def test_neither_or_both_of_need_and_query_refuses_naming_both(args):
 
 
 def test_the_params_line_marks_required_enums_and_types(registry):
-    from trid3nt.tools.fetchers._router.registration import get_spec
+    from trid3nt.sources._router.registration import get_spec
 
     assert params_line(get_spec("fetch_fema_nfhl_zones")).startswith("bbox*, zone")
     lines = [params_line(get_spec(n)) for n in ("fetch_usgs_nwis_gauges", "fetch_nws_event")]

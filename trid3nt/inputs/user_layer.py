@@ -116,7 +116,7 @@ def upload_layer_file(filename: str, data: bytes) -> str:
     if not data:
         raise ImportLayerInputError("upload body is empty")
     from trid3nt.store import objects as storage
-    from trid3nt.tools.cache import CACHE_BUCKET
+    from trid3nt.sources.cache import CACHE_BUCKET
 
     bucket = storage.cache_bucket() or CACHE_BUCKET
     safe_name = _sanitize_filename(filename)
@@ -404,7 +404,7 @@ async def ingest_user_layer(
     await _require_case_exists(case_id.strip())
 
     from trid3nt.store import objects as storage
-    from trid3nt.tools.cache import read_object_bytes_s3
+    from trid3nt.sources.cache import read_object_bytes_s3
 
     try:
         size = await asyncio.to_thread(storage.object_size, s3_uri)

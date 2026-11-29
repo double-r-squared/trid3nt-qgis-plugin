@@ -40,7 +40,7 @@ _BOX = [[[0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01], [0, 0]]]
 
 
 def test_a_drawn_breakline_routes_to_the_mesher_s_line_constraint() -> None:
-    from trid3nt.tools.mesh.op_tool import drawn_ops
+    from trid3nt.mesh.op_tool import drawn_ops
 
     roles = parse_drawn_roles(_fc(_feat("breakline", "LineString", _RIDGE)))
     assert drawn_ops(roles) == [{"fn": "set_obstacle", "kwargs": {
@@ -49,7 +49,7 @@ def test_a_drawn_breakline_routes_to_the_mesher_s_line_constraint() -> None:
 
 
 def test_a_drawn_refine_region_routes_to_a_size_inside_the_polygon() -> None:
-    from trid3nt.tools.mesh.op_tool import drawn_ops
+    from trid3nt.mesh.op_tool import drawn_ops
 
     roles = parse_drawn_roles(_fc(_feat("refine_region", "Polygon", _BOX,
                                         target_size_m=15.0)))
@@ -64,7 +64,7 @@ def test_a_drawn_refine_region_routes_to_a_size_inside_the_polygon() -> None:
 
 def test_a_drawn_boundary_routes_to_a_typed_run_of_the_edge() -> None:
     from trid3nt.inputs.boundary import boundary_runs
-    from trid3nt.tools.mesh.op_tool import drawn_ops
+    from trid3nt.mesh.op_tool import drawn_ops
 
     roles = parse_drawn_roles(_fc(_feat("boundary", "LineString", _RIDGE,
                                         boundary_type="inflow")))

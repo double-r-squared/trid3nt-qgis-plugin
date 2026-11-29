@@ -939,7 +939,7 @@ class PipelineEmitter:
 
     def _classify_exception(self, exc: Exception) -> tuple[str, str]:
         """Deliberately conservative: an ambiguous shape buckets into ``INTERNAL_ERROR`` rather than a fabricated code."""
-        from trid3nt.tools.fetchers._fetch_common import UpstreamAPIError
+        from trid3nt.sources._fetch_common import UpstreamAPIError
 
         message = str(exc) or exc.__class__.__name__
         # An upstream provider's failure keeps the upstream code, the source's code leading the provider's message.
