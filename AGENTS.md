@@ -20,14 +20,16 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   `tools/` (the atomic-tool registry; a tool is one of two kinds -
   `fetch` produces data from outside through a declared row
   the router executes, `derive` ingests data and outputs data - with
-  `search` (`match.py`, `describe_keywords/`), `display` and `meta`
-  beside them as infrastructure, and `mesh` the one mesh front, which
-  knows no engine),
+  `display` and `meta` (`describe_keywords/` among it) beside them as
+  infrastructure, and `mesh` the one mesh front, which knows no
+  engine), `assist/` (`codegen.py` the case-script codegen, `policy.py`
+  the fill policy - the rank pick and strictness - an upper package
+  registers),
   `render/` (the FORMAT SET a product reaches the map in - a COG
   raster, a GeoJSON vector, an MDAL mesh with the dataset files beside
   it, a chart payload - the publish mechanism, the presets and the
   restyle seam), `workflows/` (the template `runtime/` -
-  which holds the fill, `fill.py` - the `solver/` executor, and the engine
+  which holds the fill, `fill.py`, and its ranker, `match.py` - the `solver/` executor, and the engine
   package `telemac/`), `inputs/` (the typed inputs and their ingestions,
   and the slots; it imports nothing from `workflows/`),
   `credentials/` (the connect handshake and the key resolver),
