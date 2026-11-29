@@ -24,7 +24,9 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   infrastructure, and `mesh` the one mesh front, which knows no
   engine), `assist/` (`codegen.py` the case-script codegen, `policy.py`
   the fill policy - the rank pick and strictness - an upper package
-  registers),
+  registers), `ops/` (the derive functions over layers - merge,
+  interpolate, the flowline edits), `probe.py` and `qgis.py` (the
+  point probe and the QGIS session tools, registered as derive tools),
   `render/` (the FORMAT SET a product reaches the map in - a COG
   raster, a GeoJSON vector, an MDAL mesh with the dataset files beside
   it, a chart payload - the publish mechanism, the presets and the
