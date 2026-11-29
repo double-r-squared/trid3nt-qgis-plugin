@@ -16,20 +16,20 @@ already answered by one of those or by the user's QGIS session.
    value and gives one back, useful on its own outside any template. The fetch
    that declares the data runs first; the derive refuses, naming that fetch,
    when the layer was not given. `dev/lint/derive_fetches.py` refuses a
-   registry lookup, a `read_through` or a fetcher import under `tools/derive`.
+   registry lookup, a `read_through` or a fetcher import in the module of an operation (`ops/`, `probe.py`, `qgis.py`).
 
 ## The one real example
 
-Read `trid3nt/tools/derive/probe_point/` whole. It is a directory of
-three files - `probe_point.py`, `corpus.yaml`, `__init__.py` - and shows
-every seam a derive touches:
+Read `trid3nt/probe.py` whole. It is one module, with its phrasings in
+`trid3nt_harness/tools/tool_query_corpus.yaml`, and shows every seam a derive
+touches:
 
 - the function under `@register_tool` with its `AtomicToolMetadata`, its
   LLM-facing docstring front-loaded with routing (the adapter keeps the first
   1000 characters);
-- the eager import in `trid3nt/tools/__init__.py` that makes the
+- the eager import in `trid3nt/tools/__init__.py` (`import trid3nt.probe`) that makes the
   decorator fire at startup;
-- the practitioner phrasings in `corpus.yaml` that retrieval ranks it by;
+- the practitioner phrasings in the residual corpus file that retrieval ranks it by;
 - a refusal that names the missing input instead of guessing it, and a
   result that reads a null with its reason rather than a fabricated number.
 

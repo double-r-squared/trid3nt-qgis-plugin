@@ -18,7 +18,7 @@ from trid3nt.render import publish as publish_module
 from trid3nt.render import restyle as restyle_module
 from trid3nt_server.render.pipeline_emitter import PipelineEmitter
 from trid3nt.render.restyle import RestyleError, apply_style, restyled_row
-from trid3nt.tools.derive.restyle_layer.restyle_layer import restyle_layer
+from trid3nt.render.restyle_layer import restyle_layer
 
 #: A declared row with something to say in every field, so an override that
 #: leaked into a neighbour is visible rather than masked by a default.

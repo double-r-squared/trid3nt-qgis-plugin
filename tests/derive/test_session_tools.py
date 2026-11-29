@@ -19,11 +19,11 @@ from trid3nt_contracts.processing_contracts import ProcessingResponsePayload
 from trid3nt.render import emission as pe
 from trid3nt.session import processing
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.tools.derive.run_pyqgis.run_pyqgis import (
+from trid3nt.qgis import (
     CodeExecConfirmationRequired,
     run_pyqgis,
 )
-from trid3nt.tools.derive.run_qgis_algorithm.run_qgis_algorithm import (
+from trid3nt.qgis import (
     run_qgis_algorithm,
 )
 
@@ -65,7 +65,8 @@ def test_registered_with_no_cache_and_no_world() -> None:
 def test_each_carries_a_corpus_and_no_algorithm_catalog() -> None:
     for name in ("run_qgis_algorithm", "run_pyqgis"):
         folder = Path(TOOL_REGISTRY[name].fn.__code__.co_filename).parent
-        corpus = yaml.safe_load((folder / "corpus.yaml").read_text())
+        corpus = yaml.safe_load((Path(__file__).resolve().parents[2] / "trid3nt_harness" / "tools"
+                                 / "tool_query_corpus.yaml").read_text())
         assert len(corpus[name]) >= 5
         assert not (folder / "algorithms.yaml").exists()
 

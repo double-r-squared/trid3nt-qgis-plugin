@@ -54,7 +54,7 @@ def test_a_stated_depth_is_a_flat_bed_below_the_free_surface():
 
 def _written_under(monkeypatch, tmp_path):
     """Every raster the bed slot writes lands under the test's own directory."""
-    from trid3nt.tools.derive import _hydrology_common as common
+    from trid3nt.ops import _hydrology_common as common
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(

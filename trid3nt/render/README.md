@@ -29,5 +29,7 @@ declared beside them.
 | `mesh_display.py` | The MDAL faces: a built mesh as `.2dm`, and a derived value per node as the ASCII dataset loaded beside a mesh. |
 | `presets.py` | The preset family: four data kinds, one `.qml` writer, and the range a producer measured. |
 | `publish.py` | The raster publish mechanism - write the COG (the one COG writer), register it, notify. |
+| `generate_chart.py` | The `generate_chart` tool body: a Vega-Lite spec the caller states, emitted as a chart payload. |
+| `restyle_layer.py` | The `restyle_layer` tool body over the restyle seam: rescale or recolour a published layer. |
 | `restyle.py` | THE restyle seam, beside the presets: the user's edit of a declared style. |
 | `uri_registry.py` | The session-scoped layer-handle registry - one uri per layer, with the producer and, for a fetched layer, the dataset and cache key its uri addresses. |

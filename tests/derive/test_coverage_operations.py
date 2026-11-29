@@ -13,10 +13,10 @@ import pytest
 
 from trid3nt import case
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.tools.derive import DeriveError
-from trid3nt.tools.derive._raster_layers import FILLED, UNMEASURED
-from trid3nt.tools.derive.interpolate_surface import interpolate_surface
-from trid3nt.tools.derive.merge_surfaces import merge_surfaces
+from trid3nt.ops import OpsError
+from trid3nt.ops._raster_layers import FILLED, UNMEASURED
+from trid3nt.ops.interpolate_surface import interpolate_surface
+from trid3nt.ops.merge_surfaces import merge_surfaces
 
 _BOUNDS = (-122.68, 45.514, -122.66, 45.521)
 
@@ -57,7 +57,7 @@ def test_merge_lays_the_first_where_it_measured_and_states_each_share(tmp_path):
 def test_merge_refuses_two_surfaces_on_different_zeros(tmp_path):
     a = _raster(tmp_path / "a.tif", np.full((20, 40), -4.0))
     b = _raster(tmp_path / "b.tif", np.full((20, 40), -6.0))
-    with case(tmp_path / "ops").bound(), pytest.raises(DeriveError) as refused:
+    with case(tmp_path / "ops").bound(), pytest.raises(OpsError) as refused:
         merge_surfaces([{"uri": a, "name": "a", "vertical_datum": "NAVD88"},
                         {"uri": b, "name": "b", "vertical_datum": "EGM2008"}])
     assert refused.value.error_code == "MERGE_DATUMS_DIFFER"
@@ -81,7 +81,7 @@ def test_interpolate_fills_within_its_reach_and_counts_what_lies_past_it(tmp_pat
 
 def test_interpolate_refuses_an_algorithm_it_does_not_have(tmp_path):
     layer = _raster(tmp_path / "flat.tif", np.full((20, 40), -4.0))
-    with case(tmp_path / "ops").bound(), pytest.raises(DeriveError) as refused:
+    with case(tmp_path / "ops").bound(), pytest.raises(OpsError) as refused:
         interpolate_surface(layer, algorithm="kriging")
     assert refused.value.error_code == "INTERPOLATE_ARGUMENT"
 
@@ -89,8 +89,8 @@ def test_interpolate_refuses_an_algorithm_it_does_not_have(tmp_path):
 @pytest.mark.parametrize("name", ["merge_surfaces", "interpolate_surface"])
 def test_each_is_a_registered_derive_with_its_corpus(name):
     registered = TOOL_REGISTRY[name]
-    assert registered.module == f"trid3nt.tools.derive.{name}.{name}"
-    corpus = Path(__file__).resolve().parents[2] / "trid3nt" / "tools" / "derive" / name / "corpus.yaml"
+    assert registered.module == f"trid3nt.ops.{name}"
+    corpus = Path(__file__).resolve().parents[2] / "trid3nt_harness" / "tools" / "tool_query_corpus.yaml"
     import yaml
 
     assert len(yaml.safe_load(corpus.read_text())[name]) >= 5

@@ -19,8 +19,8 @@ import rasterio
 from rasterio.transform import from_origin
 
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.tools.derive import DeriveError
-from trid3nt.tools.derive.green_ampt_parameters.green_ampt_parameters import (
+from trid3nt.ops import OpsError
+from trid3nt.inputs.soil import (
     CLASSES, NODATA, _NAMES, classes, derived, green_ampt_parameters, saxton_rawls)
 
 _FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "green_ampt"
@@ -91,20 +91,20 @@ def test_the_tool_returns_the_four_layers_and_names_its_source():
 
 
 def test_a_missing_fraction_refuses_naming_it():
-    with pytest.raises(DeriveError) as raised:
+    with pytest.raises(OpsError) as raised:
         derived(_layer("gulf", "sand"), None, _layer("gulf", "clay"))
     assert raised.value.error_code == "GREEN_AMPT_FRACTION_MISSING" and "silt" in str(raised.value)
 
 
 def test_rasters_on_different_grids_refuse():
-    with pytest.raises(DeriveError) as raised:
+    with pytest.raises(OpsError) as raised:
         derived(_layer("gulf", "sand"), _layer("florida", "silt"), _layer("gulf", "clay"))
     assert raised.value.error_code == "GREEN_AMPT_GRID_MISMATCH"
 
 
 def test_a_raster_stating_other_units_refuses():
     fraction = _layer("gulf", "sand").model_copy(update={"units": "g/kg"})
-    with pytest.raises(DeriveError) as raised:
+    with pytest.raises(OpsError) as raised:
         derived(fraction, _layer("gulf", "silt"), _layer("gulf", "clay"))
     assert raised.value.error_code == "GREEN_AMPT_UNITS"
 

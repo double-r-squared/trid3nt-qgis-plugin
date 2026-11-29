@@ -206,7 +206,7 @@ def test_the_soil_ingestion_composes_the_derive_over_recorded_soilgrids(tmp_path
     from trid3nt_contracts.execution import LayerURI
     import importlib
 
-    derive_mod = importlib.import_module("trid3nt.tools.derive.green_ampt_parameters.green_ampt_parameters")
+    derive_mod = importlib.import_module("trid3nt.inputs.soil")
 
     def layer(fraction):
         return LayerURI(layer_id=f"gulf-{fraction}", name=fraction, layer_type="raster", units="percent",

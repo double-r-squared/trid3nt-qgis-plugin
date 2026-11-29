@@ -1,6 +1,6 @@
 # `trid3nt/` - the SDK
 
-The domain: fetchers and derive tools, the mesh front, the engines and their
+The domain: fetchers and operations, the mesh front, the engines and their
 templates, the typed inputs, the format set, the store, settings and
 credentials. It imports neither `trid3nt_harness` nor `trid3nt_server`: a seam
 an upper package fills is a hook defined here and registered from above, and
@@ -11,6 +11,8 @@ with nothing registered nothing is emitted and nothing asks.
 | file | what it is |
 | --- | --- |
 | `__init__.py` | The package door: `case`, loaded on first use. |
+| `probe.py` | `probe_point` - every raster layer of a case read at one point. |
+| `qgis.py` | `run_pyqgis` and `run_qgis_algorithm` - a snippet and a Processing algorithm run in the user's QGIS session. |
 | `errors.py` | `DeclarativeError` - the base every typed failure carries its `error_code` on, below both the input layer and the template runtime. |
 
 ## Subfolders
@@ -25,5 +27,6 @@ with nothing registered nothing is emitted and nothing asks.
 | `session/` | The requests a live QGIS session answers - a processing run, a provider layer - and the replies they park on; with no session bound each refuses. |
 | `settings/` | The changeable judgments: one keyword dictionary, three levels (default, the user's file, the run), and the one reader every module calls. |
 | `store/` | What the daemon keeps: the object store, the case documents, and the sweep over the cache. |
-| `tools/` | The registered tool surface: fetchers and derive tools, the mesh front, with meta beside them. |
+| `ops/` | Operations over layers: the coverage merge and interpolation, the flowline edits, and the raster and hydrology helpers they share; `OpsError` is their one refusal. |
+| `tools/` | The registered tool surface: fetchers, the mesh front, with meta beside them. |
 | `workflows/` | The engine layer: the template runtime, the executor, the engine packages. |

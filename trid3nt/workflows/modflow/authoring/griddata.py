@@ -234,7 +234,7 @@ def sample(artifact: Any, *, label: str, name: str, scratch: str, points: Any,
     none, or a frame lacking what its dimension needs, refuses. A cell the raster measures
     nothing at refuses, or reads NaN where ``unmeasured`` allows it."""
     from trid3nt.inputs.bed import Bed
-    from trid3nt.tools.derive._raster_layers import read, staged
+    from trid3nt.ops._raster_layers import read, staged
 
     if isinstance(artifact, Bed):
         if artifact.is_depth:
@@ -265,7 +265,7 @@ def surface_pixels(artifact: Any, *, label: str, name: str, scratch: str, utm_ep
     from shapely.ops import transform as reproject
 
     from trid3nt.inputs.bed import Bed
-    from trid3nt.tools.derive._raster_layers import read, staged
+    from trid3nt.ops._raster_layers import read, staged
 
     if isinstance(artifact, Bed):
         if artifact.is_depth:
@@ -549,7 +549,7 @@ def _at(values: Any, *, transform: Any, xs: list[float], ys: list[float],
     import numpy as np
     from rasterio.transform import rowcol
 
-    from trid3nt.tools.derive._raster_layers import NODATA
+    from trid3nt.ops._raster_layers import NODATA
 
     rows, cols = rowcol(transform, xs, ys)
     rows = np.asarray(rows, dtype="int64")

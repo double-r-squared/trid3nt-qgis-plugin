@@ -111,7 +111,7 @@ def _node_shares(source: Any, lonlat: Any) -> list[tuple[str, float]] | None:
     from rasterio.warp import transform as warp_transform
 
     from trid3nt.inputs.bed import RASTER, bed as read_bed
-    from trid3nt.tools.derive._raster_layers import FILLED, sources_of
+    from trid3nt.ops._raster_layers import FILLED, sources_of
 
     slot = read_bed(source, label="bed")
     # A surface by bare name or address carries no band its producer named.
@@ -340,7 +340,7 @@ def _conditioned(raster: Path, provenance: str, condition: str) -> tuple[Path, s
         raise MeshToolError(
             "MESH_OP_BAD_VALUE",
             f"set_bed knows one conditioning, {_PIT_FILL!r}, not {condition!r}.")
-    from trid3nt.tools.derive._hydrology_common import (
+    from trid3nt.ops._hydrology_common import (
         write_conditioned_dem,
     )
 

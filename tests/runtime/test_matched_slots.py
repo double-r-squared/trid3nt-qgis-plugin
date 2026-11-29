@@ -347,7 +347,7 @@ def test_an_ordered_list_handed_the_bed_fetches_each_named_source_in_order(
     import numpy as np
     import rasterio
 
-    from trid3nt.tools.derive import _hydrology_common as common
+    from trid3nt.ops import _hydrology_common as common
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(
@@ -661,7 +661,7 @@ def test_each_handed_surface_on_another_frame_is_asked_its_own_offset_off_its_re
     from trid3nt_contracts.execution import LayerURI
     from trid3nt.render.uri_registry import (
         activate_registry, deactivate_registry, get_uri_registry)
-    from trid3nt.tools.derive import _hydrology_common as common
+    from trid3nt.ops import _hydrology_common as common
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(

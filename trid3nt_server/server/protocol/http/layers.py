@@ -40,7 +40,7 @@ def _upload_layer_file_fn():
 def _probe_point_fn():
     """Lazy-import seam for the probe tool (heavy geo deps load on first
     call, not at listener start; monkeypatchable in tests)."""
-    from trid3nt.tools.derive.probe_point.probe_point import probe_point
+    from trid3nt.probe import probe_point
 
     return probe_point
 
@@ -217,7 +217,7 @@ async def _probe_point(request: web.Request) -> web.Response:
     """``POST /api/probe-point``: the deterministic map-click probe, sampling
     every raster layer and any detected frame sequence on the case at one point."""
     from trid3nt.inputs.user_input import UserInputError
-    from trid3nt.tools.derive.probe_point.probe_point import (
+    from trid3nt.probe import (
         ProbePointCaseNotFoundError,
         ProbePointInputError,
     )

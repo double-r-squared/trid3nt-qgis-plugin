@@ -1,17 +1,17 @@
-"""Compute / clip / extract / vector-edit / chart derive tools (flat).
+"""Operations over layers: coverage merge and interpolation, flowline edits, the raster helpers they share.
 
-``DeriveError`` is the one refusal shape they share: the code a caller branches
+``OpsError`` is the one refusal shape they share: the code a caller branches
 on, the sentence a reader acts on, and whether calling again could answer
 differently.
 """
 
 from __future__ import annotations
 
-__all__ = ["DeriveError"]
+__all__ = ["OpsError"]
 
 
-class DeriveError(RuntimeError):
-    """A derive's typed refusal: its error code, its message, its retryability."""
+class OpsError(RuntimeError):
+    """An operation's typed refusal: its error code, its message, its retryability."""
 
     error_code: str = ""
     retryable: bool = False

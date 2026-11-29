@@ -15,8 +15,8 @@ import geopandas as gpd
 import pytest
 
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.tools.derive import DeriveError
-from trid3nt.tools.derive.drop_minor_divergences.drop_minor_divergences import (
+from trid3nt.ops import OpsError
+from trid3nt.ops.drop_minor_divergences import (
     dendritic, drop_minor_divergences)
 
 _FIXTURE = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "nhd_hr" / "des_moines_braid_flowlines.geojson"
@@ -70,7 +70,7 @@ def test_a_kept_line_running_into_a_dropped_one_is_counted(tmp_path, monkeypatch
 
 
 def test_flowlines_without_the_computed_order_refuse_naming_it(tmp_path):
-    with pytest.raises(DeriveError, match="streamcalc") as refused:
+    with pytest.raises(OpsError, match="streamcalc") as refused:
         _kept(tmp_path, lambda frame: frame.drop(columns=["streamcalc"], inplace=True))
     assert refused.value.error_code == "DROP_MINOR_DIVERGENCES_COLUMNS_MISSING"
 
@@ -80,7 +80,7 @@ def test_a_line_stating_no_order_refuses(tmp_path):
         frame["streamcalc"] = frame["streamcalc"].astype("float64")
         frame.loc[frame["nhdplusid"] == 22000900010294, "streamcalc"] = float("nan")
 
-    with pytest.raises(DeriveError, match="22000900010294") as refused:
+    with pytest.raises(OpsError, match="22000900010294") as refused:
         _kept(tmp_path, blank)
     assert refused.value.error_code == "DROP_MINOR_DIVERGENCES_ORDER_UNSTATED"
 
@@ -89,7 +89,7 @@ def test_a_layer_of_minor_paths_only_refuses(tmp_path):
     def all_minor(frame):
         frame.drop(frame.index[~frame["nhdplusid"].isin(list(_MINOR))], inplace=True)
 
-    with pytest.raises(DeriveError) as refused:
+    with pytest.raises(OpsError) as refused:
         _kept(tmp_path, all_minor)
     assert refused.value.error_code == "DROP_MINOR_DIVERGENCES_EMPTY"
 
@@ -97,12 +97,12 @@ def test_a_layer_of_minor_paths_only_refuses(tmp_path):
 def test_an_unknown_layer_id_refuses_by_name(monkeypatch):
     monkeypatch.setattr("trid3nt.render.uri_registry.lookup_layer_for_handle", lambda _h: None)
 
-    with pytest.raises(DeriveError, match="nope") as refused:
+    with pytest.raises(OpsError, match="nope") as refused:
         asyncio.run(drop_minor_divergences(flowlines="nope"))
     assert refused.value.error_code == "DROP_MINOR_DIVERGENCES_LAYER_UNKNOWN"
 
 
 def test_no_flowlines_refuses():
-    with pytest.raises(DeriveError) as refused:
+    with pytest.raises(OpsError) as refused:
         asyncio.run(drop_minor_divergences())
     assert refused.value.error_code == "DROP_MINOR_DIVERGENCES_ARGS_INVALID"

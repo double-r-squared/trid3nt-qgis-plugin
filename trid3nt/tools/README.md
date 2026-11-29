@@ -2,8 +2,9 @@
 
 Every tool the model can call is registered here at import time. A tool is one
 of two kinds: a fetcher produces data from outside - a declared row the
-router executes - and a derive tool ingests data and outputs data - a function.
-Search and the meta tools stand beside them as infrastructure. The registry and
+router executes - and a derive tool ingests data and outputs data - a function;
+the derive tools' bodies live in the SDK (`ops/`, `probe.py`, `qgis.py`,
+`inputs/soil.py`, `render/`) and register from there. Search and the meta tools stand beside them as infrastructure. The registry and
 the cache shim are the two seams they all pass through.
 
 ## Files
@@ -19,7 +20,6 @@ the cache shim are the two seams they all pass through.
 
 | folder | what it is |
 | --- | --- |
-| `derive/` | The simulation-automation tools - domain geometry, observation pairing and skill, the analytic overlays, point reads, restyle - one folder per tool, flat, plus the shared GDAL, geometry, hydrology and chart cores; and the two session tools (`run_qgis_algorithm`, `run_pyqgis`), each a request the plugin runs in the user's QGIS session. A derive tool takes a layer and never fetches. |
 | `fetchers/` | Data fetchers, one folder per phenomenon measured (`climate`, `hazard`, `hydrology`, `imagery`, `ocean`, `socioeconomic`, `soil`, `terrain`, `weather`), plus the shared helpers at its root and `_router/`. See below. |
 | `mesh/` | The one mesh front, which knows no engine: router, meshers, session, gate, artifact. An engine's template calls it; what an engine needs written out of a mesh is that engine's. Has its own map. |
 | `meta/` | Calls about the system itself: `set_config`, which changes a setting after the person approves it on a card, and `describe_keywords`, what a carried module's dictionary says. |

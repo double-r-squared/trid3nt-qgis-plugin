@@ -79,7 +79,7 @@ def _lonlat(uri: str, scratch: str, name: str) -> tuple[Any, Any]:
     import rasterio
     from rasterio.warp import Resampling, calculate_default_transform, reproject
 
-    from trid3nt.tools.derive._hydrology_common import _stage_uri_local
+    from trid3nt.ops._hydrology_common import _stage_uri_local
 
     with rasterio.open(_stage_uri_local(uri, scratch, "topo")) as src:
         data = src.read(1, masked=True).astype("float64").filled(np.nan)

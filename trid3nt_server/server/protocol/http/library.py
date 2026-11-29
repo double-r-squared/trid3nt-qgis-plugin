@@ -20,7 +20,12 @@ from trid3nt_server.server.protocol.http.transport import failure, json_reply
 #: is rather than by where it sits.
 _SUBSYSTEM_BY_MODULE: tuple[tuple[str, str], ...] = (
     ("trid3nt.tools.fetchers", "fetchers"),
-    ("trid3nt.tools.derive", "derives"),
+    ("trid3nt.ops", "derives"),
+    ("trid3nt.inputs.soil", "derives"),
+    ("trid3nt.probe", "derives"),
+    ("trid3nt.qgis", "derives"),
+    ("trid3nt.render.generate_chart", "derives"),
+    ("trid3nt.render.restyle_layer", "derives"),
     ("trid3nt_harness.tools.search", "search"),
     ("trid3nt.render", "render"),
     ("trid3nt.tools.mesh", "mesh"),

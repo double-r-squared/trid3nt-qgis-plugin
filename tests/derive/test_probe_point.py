@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from trid3nt.tools.derive.probe_point.probe_point import (
+from trid3nt.probe import (
     MAX_PROBE_LAYERS,
     ProbePointCaseNotFoundError,
     ProbePointInputError,

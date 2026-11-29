@@ -194,7 +194,7 @@ def _basin(spec: SourceSpec, pour_point: tuple[float, float], dem_uri: str,
     from shapely.geometry import mapping
     from shapely.ops import transform as _transform
 
-    from trid3nt.tools.derive._hydrology_common import (
+    from trid3nt.ops._hydrology_common import (
         HydrologyInputError,
         HydrologyPrimitivesError,
         _ENGINE_NOTE,
@@ -248,7 +248,7 @@ def _basin(spec: SourceSpec, pour_point: tuple[float, float], dem_uri: str,
             f"No cell reaches the {_SNAP_THRESHOLD_CELLS}-cell snap threshold; "
             "using the raw pour point (the window may be too small or too flat).")
 
-    from trid3nt.tools.derive._hydrology_common import (
+    from trid3nt.ops._hydrology_common import (
         snap_and_delineate_index_space)
 
     mask, polygon, (x_snap, y_snap), cells = snap_and_delineate_index_space(

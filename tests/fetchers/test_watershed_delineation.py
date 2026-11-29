@@ -169,7 +169,7 @@ def test_a_dem_past_the_cell_clamp_refuses(spec, tmp_path):
 def test_the_trace_runs_in_index_space_not_coordinate_space(spec, tmp_path):
     """Rounding an outlet coordinate to a neighbour cell collapses a convergent
     basin to a sliver, where the index-space trace captures the whole interior."""
-    from trid3nt.tools.derive._hydrology_common import _condition_dem
+    from trid3nt.ops._hydrology_common import _condition_dem
 
     dem = str(tmp_path / "bowl.tif")
     pour = _bowl_dem(dem, -83.50, 35.10, 0.001, 40)

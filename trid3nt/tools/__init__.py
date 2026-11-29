@@ -160,16 +160,15 @@ from .fetchers._router.registration import register_specs_from_tree as _register
 
 _register_router_specs()
 
-from .derive.charts.generate_chart import generate_chart  # noqa: E402,F401
-from .derive.drop_minor_divergences import drop_minor_divergences  # noqa: E402,F401
-from .derive.green_ampt_parameters import green_ampt_parameters  # noqa: E402,F401
-from .derive.interpolate_surface import interpolate_surface  # noqa: E402,F401
-from .derive.mark_lake_outlets import mark_lake_outlets  # noqa: E402,F401
-from .derive.merge_surfaces import merge_surfaces  # noqa: E402,F401
-from .derive.probe_point import probe_point  # noqa: E402,F401
-from .derive.restyle_layer import restyle_layer  # noqa: E402,F401
-from .derive.run_pyqgis import run_pyqgis  # noqa: E402,F401
-from .derive.run_qgis_algorithm import run_qgis_algorithm  # noqa: E402,F401
+import trid3nt.ops.drop_minor_divergences  # noqa: E402,F401
+import trid3nt.ops.interpolate_surface  # noqa: E402,F401
+import trid3nt.ops.mark_lake_outlets  # noqa: E402,F401
+import trid3nt.ops.merge_surfaces  # noqa: E402,F401
+import trid3nt.inputs.soil  # noqa: E402,F401
+import trid3nt.probe  # noqa: E402,F401
+import trid3nt.qgis  # noqa: E402,F401
+import trid3nt.render.generate_chart  # noqa: E402,F401
+import trid3nt.render.restyle_layer  # noqa: E402,F401
 
 from trid3nt.workflows.solver.diagnostics import read_run_diagnostics  # noqa: E402,F401
 from trid3nt.workflows.solver import solver  # noqa: E402,F401

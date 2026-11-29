@@ -16,8 +16,8 @@ import geopandas as gpd
 import pytest
 
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.tools.derive import DeriveError
-from trid3nt.tools.derive.mark_lake_outlets.mark_lake_outlets import RECEIVES, mark_lake_outlets, marked
+from trid3nt.ops import OpsError
+from trid3nt.ops.mark_lake_outlets import RECEIVES, mark_lake_outlets, marked
 
 _FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "nhd_hr"
 _JOHNS, _COONAMESSETT, _PARKER_ROAD = "136693229", "136693233", "136665259"
@@ -75,7 +75,7 @@ def test_a_line_that_two_lakes_run_into_refuses_naming_both(tmp_path):
         outlet = frame.loc[frame["gnis_name"] == "Childs River", "hydroseq"].iloc[0]
         frame.loc[frame["wbarea_permanent_identifier"] == _COONAMESSETT, "dnhydroseq"] = outlet
 
-    with pytest.raises(DeriveError, match=f"{_JOHNS}|{_COONAMESSETT}") as refused:
+    with pytest.raises(OpsError, match=f"{_JOHNS}|{_COONAMESSETT}") as refused:
         marked(_lines(tmp_path, merge), _lakes(tmp_path), _output_dir=str(tmp_path))
     assert refused.value.error_code == "MARK_LAKE_OUTLETS_AMBIGUOUS"
 
@@ -83,17 +83,17 @@ def test_a_line_that_two_lakes_run_into_refuses_naming_both(tmp_path):
 def test_flowlines_without_topology_refuse_naming_the_columns(tmp_path):
     bare = _lines(tmp_path, lambda frame: frame.drop(columns=["dnhydroseq"], inplace=True))
 
-    with pytest.raises(DeriveError, match="dnhydroseq") as refused:
+    with pytest.raises(OpsError, match="dnhydroseq") as refused:
         marked(bare, _lakes(tmp_path), _output_dir=str(tmp_path))
     assert refused.value.error_code == "MARK_LAKE_OUTLETS_COLUMNS_MISSING"
 
 
 def test_an_unknown_layer_id_refuses(tmp_path):
-    with pytest.raises(DeriveError, match="names no layer") as refused:
+    with pytest.raises(OpsError, match="names no layer") as refused:
         marked("no-such-layer", _lakes(tmp_path), _output_dir=str(tmp_path))
     assert refused.value.error_code == "MARK_LAKE_OUTLETS_LAYER_UNKNOWN"
 
 
 def test_the_tool_needs_both_layers():
-    with pytest.raises(DeriveError, match="needs the flowlines and the waterbodies"):
+    with pytest.raises(OpsError, match="needs the flowlines and the waterbodies"):
         asyncio.run(mark_lake_outlets(flowlines="x"))

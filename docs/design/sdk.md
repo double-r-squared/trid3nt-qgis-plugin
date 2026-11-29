@@ -385,7 +385,7 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
   model's own over its template's, `()` none at all; the steps are part of the model's version.
 - THE OPERATIONS ARE FUNCTIONS. `merge_surfaces(layers, region=None, name=None)` and
   `interpolate_surface(layer, region=None, algorithm=None, max_distance=None, name=None)` are registered derive
-  tools (`trid3nt/tools/derive/`), callable from a script inside `c.bound()` as from chat: each returns a two-band
+  tools (`trid3nt/ops/`), callable from a script inside `c.bound()` as from chat: each returns a two-band
   raster whose band 2 names each cell's source (`FILLED` for an interpolated cell), with the share each source
   reached and the share nothing reached. The bed slot lays its surfaces through the same code.
 - COVERAGE AS DATA. Each input whose ingestion measures its coverage reports a `Coverage` on the form: the
@@ -457,6 +457,6 @@ transfer. The reviewed chat run archives `assimilate.py` and its lock.
 - Consequential session code is user-gated: the tool body refuses an unconfirmed call, the confirmation is the server's to grant, and a model-supplied approval flag is stripped before the gate.
 - A session request resolves as the session's answer, a typed refusal when no session is live (before anything is sent), a typed refusal when the window passes (pending entry dropped), or the session's own error raised as the tool's error. A reply from a session that is not the owner is refused.
 - A borrowed provider layer opened in mode open is map context only: one journal line, no store entry, no packet row. An input row is materialised through the session and lands under its row-shaped cache key.
-- A derive tool never fetches: it refuses naming the fetch tool when the layer was not given, and never reaches the registry, the cache read-through or a fetch module.
+- An operation never fetches: it refuses naming the fetch tool when the layer was not given, and never reaches the registry, the cache read-through or a fetch module.
 - The keyword read answers out of the module's own dictionary (keyword, help, choices, default, level, whether it names a file); the keyword surface is reached, never carried in a docstring.
 - The tool library lists every registered tool once under one subsystem (unknown prefixes list as other) and every row under the class and kind it declares.

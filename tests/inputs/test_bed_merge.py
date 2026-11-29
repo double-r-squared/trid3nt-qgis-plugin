@@ -24,7 +24,7 @@ from trid3nt.inputs.bed import RASTER, bed
 from trid3nt.inputs.run_notes import bind_coverage, drain_coverage
 from trid3nt.inputs.user_input import UserInputError
 from trid3nt.settings import bind_run, reset_run
-from trid3nt.tools.derive._raster_layers import FILLED, UNMEASURED
+from trid3nt.ops._raster_layers import FILLED, UNMEASURED
 
 _NAN = float("nan")
 
@@ -32,7 +32,7 @@ _NAN = float("nan")
 @pytest.fixture(autouse=True)
 def _written_locally(monkeypatch, tmp_path):
     """Every raster the bed writes lands under the test's own directory, never the store."""
-    from trid3nt.tools.derive import _hydrology_common as common
+    from trid3nt.ops import _hydrology_common as common
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(
@@ -336,7 +336,7 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
     from trid3nt.render.uri_registry import (
         activate_registry, deactivate_registry, get_uri_registry, lookup_layer_for_handle)
     from trid3nt.store import objects as storage
-    from trid3nt.tools.derive.run_qgis_algorithm import run_qgis_algorithm as qgis
+    from trid3nt import qgis
     from trid3nt.tools.fetchers._router import router
     from trid3nt.tools.fetchers._router.spec import compose_specs_from_tree
 

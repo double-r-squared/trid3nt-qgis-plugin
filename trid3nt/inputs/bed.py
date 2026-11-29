@@ -175,7 +175,7 @@ def _sounded(layer: Any, *, label: str, code: str, fill: Any) -> Any:
     from pyproj import Transformer
     from scipy.spatial import cKDTree
 
-    from trid3nt.tools.derive._hydrology_common import write_cog
+    from trid3nt.ops._hydrology_common import write_cog
 
     from .geometry import GeometryReadError, flatten_features, read_geometry_doc, utm_epsg_for
     from .run_notes import journal_note
@@ -263,8 +263,8 @@ def _composed(held: list[Any], surfaces: list[Any], *, frame: Any, water: Any,
 
     ``held`` is each surface as handed, which names it and dates it. One surface nothing was painted over
     is handed on as it came; anything else is written as one raster of two bands."""
-    from trid3nt.tools.derive._raster_layers import label_of
-    from trid3nt.tools.derive.merge_surfaces.merge_surfaces import laid, published
+    from trid3nt.ops._raster_layers import label_of
+    from trid3nt.ops.merge_surfaces import laid, published
 
     from .coverage import Coverage, report
     from .vertical_datum import datum_of
@@ -289,7 +289,7 @@ def _covered(grid: Any, water: Any, label: str, *, fill: Any, steps: Any,
     shortfall; REFUSE a WET hole where it refuses or the walk lays the next surface.
 
     Coverage is read on a grid over the whole cut; a dry hole is left to the mesh."""
-    from trid3nt.tools.derive._raster_layers import (
+    from trid3nt.ops._raster_layers import (
         FILLED, coverage, over_the_cut, percent, stated)
     from .run_notes import cut_coverage
 
@@ -340,7 +340,7 @@ def _short(grid: Any, label: str, blank: float, fill: Any, steps: Any) -> Any:
     reaches that far, and the accept line."""
     import numpy as np
 
-    from trid3nt.tools.derive.interpolate_surface.interpolate_surface import farthest
+    from trid3nt.ops.interpolate_surface import farthest
 
     from .coverage import ACCEPT, INTERPOLATE, Shortfall, accepted, step
 
@@ -483,7 +483,7 @@ def _flipped(layer: Any, offset_m: float, frame: str, label: str,
     import numpy as np
     import rasterio
     from trid3nt.inputs.geometry import source_uri
-    from trid3nt.tools.derive._hydrology_common import (
+    from trid3nt.ops._hydrology_common import (
         _stage_uri_local, write_cog)
 
     uri = str(source_uri(layer) or "").strip()
