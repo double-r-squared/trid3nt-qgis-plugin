@@ -16,24 +16,28 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   (`inputs/review.py`), the Persistence handle - and the upper package
   registers at start-up; with nothing registered nothing is emitted and
   nothing asks.
-- `trid3nt/` - the SDK, the domain, by feature:
-  `tools/` (the atomic-tool registry; a tool is one of two kinds -
-  `fetch` produces data from outside through a declared row
-  the router executes, `derive` ingests data and outputs data - with
-  `display` and `meta` (`describe_keywords/` among it) beside them as
-  infrastructure, and `mesh` the one mesh front, which knows no
-  engine), `assist/` (`codegen.py` the case-script codegen, `policy.py`
-  the fill policy - the rank pick and strictness - an upper package
-  registers), `ops/` (the derive functions over layers - merge,
-  interpolate, the flowline edits), `probe.py` and `qgis.py` (the
-  point probe and the QGIS session tools, registered as derive tools),
+- `trid3nt/` - the SDK, the domain, by subsystem:
+  `engines/<engine>/` (each engine's module wrappers and dictionary,
+  authoring, `engine.py`, `workflow.py`, `bare.py`), `templates/<engine>/`
+  (the templates), `runtime/` (the fill, `fill.py`, its ranker,
+  `match.py`, and the template machinery), `solver/` (the one executor,
+  which knows no engine), `sources/` (the fetchers, the router and the
+  cache - the registry of sources), `mesh/` (the one mesh front and its
+  meshers, which knows no engine), `routines/` (the derive functions
+  over layers - merge, interpolate, the flowline edits), `probe.py` and
+  `qgis.py` (the point probe and the QGIS session tools), `tools/` (the
+  tool registry and the meta tools `describe_keywords` and `set_config`;
+  a tool is `fetch` - data from outside through a declared row the
+  router executes - or `derive` - data in, data out), `assist/`
+  (`codegen.py` the case-script codegen, `policy.py` the fill policy -
+  the rank pick and strictness - an upper package registers),
+  `workspace/` (case, model, lock, study: `from trid3nt import case`),
   `render/` (the FORMAT SET a product reaches the map in - a COG
   raster, a GeoJSON vector, an MDAL mesh with the dataset files beside
   it, a chart payload - the publish mechanism, the presets and the
-  restyle seam), `workflows/` (the template `runtime/` -
-  which holds the fill, `fill.py`, and its ranker, `match.py` - the `solver/` executor, and the engine
-  package `telemac/`), `inputs/` (the typed inputs and their ingestions,
-  and the slots; it imports nothing from `workflows/`),
+  restyle seam), `inputs/` (the typed inputs and their ingestions,
+  and the slots; it imports nothing from `engines/`, `templates/` or
+  `solver/`),
   `credentials/` (the connect handshake and the key resolver),
   `settings/`, and
   `store/` (`objects.py` the object store's one client and the bucket
