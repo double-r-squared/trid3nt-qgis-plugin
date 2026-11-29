@@ -53,14 +53,14 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
 - `plugin/` - the QGIS dock (installs as `trid3nt`). `tests/` - the
   offline suite, mirroring the product tree; the six slices are its
   directories, named by the `make test-*` targets law 1 lists.
-  `scripts/` - the entry points you type, plus the model checker and the
-  dictionary extractor.
+  `scripts/` - the entry points you type, plus the dictionary
+  extractors.
   `dev/` - the dev tools, which git does not carry and the remote never
   sees: `lint/` (the prose guards), `instruments/` (measure + render
   the generated pages), `packet/` (the delivery renderers), `drivers/`
   (the live drive lane), `testing/` (the live-run harness and the
   canaries), `staging/` and `local/`. `docs/` - the manual, the directory
-  maps, the model, the design pages and the generated template pages.
+  maps, the design pages and the generated template pages.
   The repo carries the SYSTEM; the reading material - rows, proposals,
   recipes, research and the three ledgers - sits in gitignored
   `docs/local/`, backed up and off the remote, and the rulings record -
@@ -189,10 +189,10 @@ Read it before changing behaviour. A change that contradicts an opinion is NATE'
   non-obvious constraint exists - if one needs a paragraph, it needs a
   better name or a split.
 - Names and structure carry meaning; documents carry knowledge
-  (docs/design per feature, the model for structure and requirements,
+  (docs/design per feature for structure and requirements,
   commit messages for provenance). ASCII hyphens only; no emojis.
 - A decision is NATE's and lands as a dated entry in the rulings
-  record. What the repo carries is the CONSTRAINT - as a requirement
-  in the model, a line here or in docs/CONVENTIONS.md, or a comment at
+  record. What the repo carries is the CONSTRAINT - a line here, in
+  docs/CONVENTIONS.md or its docs/design page, or a comment at
   the line it governs - never the argument for it. If your change
   reshapes a feature, update its docs/design page in the same change.
