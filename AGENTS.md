@@ -21,12 +21,14 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   authoring, `engine.py`, `workflow.py`, `bare.py`), `templates/<engine>/`
   (the templates), `runtime/` (the fill, `fill.py`, its ranker,
   `match.py`, and the template machinery), `solver/` (the one executor,
-  which knows no engine), `sources/` (the fetchers, the router and the
-  cache - the registry of sources), `mesh/` (the one mesh front and its
+  which knows no engine and loads an engine by name; `tool.py` its two
+  tools), `sources/` (the fetchers, the router and the
+  cache - the registry of sources, named from their declarations,
+  `declared.py`, and loaded on first use), `mesh/` (the one mesh front and its
   meshers, which knows no engine), `routines/` (the derive functions
   over layers - merge, interpolate, the flowline edits), `probe.py` and
   `qgis.py` (the point probe and the QGIS session tools), `tools/` (the
-  tool registry and the meta tools `describe_keywords` and `set_config`;
+  one lazy tool registry, named from `rows.py`, and the meta tools `describe_keywords` and `set_config`;
   a tool is `fetch` - data from outside through a declared row the
   router executes - or `derive` - data in, data out), `assist/`
   (`codegen.py` the case-script codegen, `policy.py` the fill policy -
