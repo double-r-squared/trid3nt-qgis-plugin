@@ -35,8 +35,10 @@ a staged run directory in, results out, no network and no opinions of its own.
     docker build -t trid3nt-local/pestpp-telemac:latest -f workers/pestpp/Dockerfile.telemac \
       --build-context engine=trid3nt/engines/telemac/authoring/engine_scripts workers/pestpp/
 
-Each entrypoint handles SIGTERM, the signal `docker stop` sends PID 1: it asks its engine to stop the way that engine
-can be asked (TELEMAC a stop file for the stepped arm and SIGTERM under its launcher, GeoClaw a `STOP` file, PEST++ `pest.stp`, the others SIGTERM to the engine), waits for the
-engine and records `stopped` in its metrics.
+Each entrypoint handles SIGTERM from `docker stop`, asks its engine to stop, waits for it, and records `stopped`
+in its metrics. GeoClaw uses a `STOP` file and PEST++ uses `pest.stp`. TELEMAC's stepped worker uses `trid3nt.stop`.
+The TELEMAC-2D launcher gets SIGUSR1 on its ready solver ranks. The image relinks its SPECIAL library with the
+installed compiler and objects so both 2D loops agree across MPI ranks before writing the final frame and
+leaving the loop. Other TELEMAC launchers and MASCARET receive SIGTERM.
 
 Env gates and measured runtimes: `docs/site/engines.md`.

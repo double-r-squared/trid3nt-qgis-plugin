@@ -35,7 +35,8 @@ USER root
 
 # A trial that lays BOTTOM FRICTION into the geometry, a scatter map or the calibrated friction zones reads and writes
 # SELAFIN; the daemon's own reader/writer (xarray-selafin) is the one it uses, so a geometry reads the same both sides.
-RUN python -m pip install --no-cache-dir "xarray-selafin>=0.2.3,<0.3"
+RUN python -m pip install --no-cache-dir "numpy==1.26.4" "xarray-selafin>=0.2.3,<0.3" \
+    && python -c "import numpy, _hermes; assert numpy.__version__ == '1.26.4'"
 
 # The fetch runs under the activated base env's python: the base image carries
 # no curl, and stdlib urllib and tarfile are enough.

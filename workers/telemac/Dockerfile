@@ -66,6 +66,8 @@ USER root
 # the patched gate both ways before the build goes on.
 COPY --chown=root:root engine_patch.py /opt/trid3nt/engine_patch.py
 RUN python /opt/trid3nt/engine_patch.py
+COPY --chown=root:root gracestop_patch.py /opt/trid3nt/gracestop_patch.py
+RUN python /opt/trid3nt/gracestop_patch.py
 
 # --- the worker package ------------------------------------------------------
 # The entrypoint imports its siblings off the script dir, so they all land in the

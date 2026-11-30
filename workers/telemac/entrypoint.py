@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from threading import Event, Thread
 from typing import Any, Callable, Collection, Sequence
 
 LOG = logging.getLogger("trid3nt.worker.telemac")
@@ -256,6 +257,30 @@ def _engine_pids(root: int, is_engine: bool) -> list[int]:
     return found
 
 
+def _stop_telemac2d(root: int, finished: Event) -> None:
+    # Before TRAPSIG runs, SIGUSR1 would kill a rank. Keep the request pending
+    # while the launcher compiles or partitions, without blocking its listing.
+    signal_mask = 1 << (signal.SIGUSR1 - 1)
+    while not finished.wait(0.1):
+        if not _STOP["wanted"]:
+            continue
+        for pid in _engine_pids(root, False):
+            proc = Path("/proc", str(pid))
+            try:
+                if proc.joinpath("exe").readlink().name not in {"out_telemac2d", "out_user_fortran"}:
+                    continue
+                status = proc.joinpath("status").read_text(encoding="utf-8")
+                caught = next(line.split()[1] for line in status.splitlines() if line.startswith("SigCgt:"))
+                if int(caught, 16) & signal_mask:
+                    os.kill(pid, signal.SIGUSR1)
+                    _STOP["action"] = "SIGUSR1"
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+        # The time-step collective propagates even one rank's stop to all ranks.
+        if _STOP["action"]:
+            return
+
+
 def _run_child(data_dir: Path, argv: list[str]) -> int:
     """Solve in a child process, teeing its listing; return the child's code. The
     solve runs until the child exits or the container is stopped from outside."""
@@ -276,22 +301,33 @@ def _run_child(data_dir: Path, argv: list[str]) -> int:
                 # no step check there.
                 (data_dir / STOP_FILENAME).touch()
                 return "stop file"
-            # Under the module's launcher the compiled engine dies on SIGUSR1 without a checkpoint, so it is asked
-            # to end the way a terminated process does.
             for pid in _engine_pids(child.pid, False):
-                os.kill(pid, signal.SIGTERM)
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    continue
             return "SIGTERM"
 
-        _arm(_ask)
-        for line in child.stdout:
-            listing.write(line)
-            sys.stdout.write(line)
-            sys.stdout.flush()
-        child.stdout.close()
-        code = child.wait()
-        _STOP["ask"] = None
-        (data_dir / STOP_FILENAME).unlink(missing_ok=True)
-        return code
+        finished = Event()
+        stop_thread = None
+        if argv[0] == "telemac2d.py":
+            stop_thread = Thread(target=_stop_telemac2d, args=(child.pid, finished))
+            stop_thread.start()
+        else:
+            _arm(_ask)
+        try:
+            with child.stdout:
+                for line in child.stdout:
+                    listing.write(line)
+                    sys.stdout.write(line)
+                    sys.stdout.flush()
+            return child.wait()
+        finally:
+            finished.set()
+            if stop_thread is not None:
+                stop_thread.join()
+            _STOP["ask"] = None
+            (data_dir / STOP_FILENAME).unlink(missing_ok=True)
 
 
 def _case_basename(name: Any) -> bool:
