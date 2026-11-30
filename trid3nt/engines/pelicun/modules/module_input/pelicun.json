@@ -1,0 +1,2545 @@
+{
+  "module": "pelicun",
+  "engine": {
+    "name": "Pelicun",
+    "version": "3.10.0",
+    "wheel_sha256": "d2e56b845afa6b0a4b14ad7ca6cf686bc151c2a7ac7ed887fd78edaec25f0b8f"
+  },
+  "dlml": {
+    "version": "3.2",
+    "wheel_sha256": "bf145c05a82f3cc81f4ed741160b8bc8907e018b8f42f0efbcac609ac771d8e6",
+    "loss_table": "dlml/data/flood/building/portfolio/Hazus v6.1/loss_repair.csv"
+  },
+  "assessment_configuration": {
+    "defaults": {
+      "Options": {
+        "Verbose": false,
+        "Seed": null,
+        "LogShowMS": false,
+        "LogFile": null,
+        "UnitsFile": null,
+        "PrintLog": false,
+        "ShowWarnings": false,
+        "DemandOffset": {
+          "PFA": -1,
+          "PFV": -1
+        },
+        "CustomDemandTypes": {},
+        "ListAllDamageStates": false,
+        "NonDirectionalMultipliers": {
+          "ALL": 1.2
+        },
+        "EconomiesOfScale": {
+          "AcrossFloors": true,
+          "AcrossDamageStates": false
+        },
+        "Sampling": {
+          "SamplingMethod": "LHS",
+          "SampleSize": 1000,
+          "PreserveRawOrder": false
+        },
+        "RepairCostAndTimeCorrelation": 0.0,
+        "ErrorSetup": {
+          "Loss": {
+            "ReplacementThreshold": {
+              "RaiseOnUnknownKeys": true
+            }
+          }
+        }
+      },
+      "DemandAssessment": {
+        "Calibration": {
+          "Marginals": {
+            "ALL": {
+              "DistributionFamily": "lognormal"
+            }
+          }
+        }
+      }
+    },
+    "schema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "GeneralInformation": {
+          "type": "object",
+          "properties": {
+            "AssetName": {
+              "type": "string"
+            },
+            "AssetType": {
+              "type": "string"
+            },
+            "Location": {
+              "type": "object",
+              "properties": {
+                "Latitude": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "Longitude": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "units": {
+              "type": "object",
+              "properties": {
+                "length": {
+                  "type": "string",
+                  "examples": [
+                    "in",
+                    "m"
+                  ]
+                }
+              },
+              "required": [
+                "length"
+              ]
+            }
+          },
+          "required": [
+            "units"
+          ]
+        },
+        "assetType": {
+          "type": "string",
+          "examples": [
+            "Buildings"
+          ]
+        },
+        "DL": {
+          "type": "object",
+          "properties": {
+            "Demands": {
+              "type": "object",
+              "properties": {
+                "DemandFilePath": {
+                  "type": "string"
+                },
+                "SampleSize": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "CoupledDemands": {
+                  "type": "boolean"
+                },
+                "Calibration": {
+                  "type": "object"
+                },
+                "CollapseLimits": {
+                  "type": "object",
+                  "patternProperties": {
+                    ".*": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "InferResidualDrift": {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string"
+                    },
+                    "x-direction": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "y-direction": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "method"
+                  ]
+                }
+              },
+              "required": [
+                "DemandFilePath"
+              ]
+            },
+            "Asset": {
+              "type": "object",
+              "properties": {
+                "ComponentAssignmentFile": {
+                  "type": "string"
+                },
+                "NumberOfStories": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "examples": [
+                    1,
+                    5,
+                    10
+                  ]
+                },
+                "ComponentSampleFile": {
+                  "type": "string"
+                },
+                "ComponentDatabase": {
+                  "type": "string"
+                },
+                "ComponentDatabasePath": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ComponentAssignmentFile"
+              ]
+            },
+            "Damage": {
+              "type": "object",
+              "properties": {
+                "CollapseFragility": {
+                  "type": "object",
+                  "properties": {
+                    "DemandType": {
+                      "type": "string",
+                      "examples": [
+                        "SA",
+                        "PFA",
+                        "PGA"
+                      ]
+                    },
+                    "CapacityDistribution": {
+                      "type": "string"
+                    },
+                    "CapacityMedian": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "Theta_1": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "DemandType",
+                    "CapacityMedian"
+                  ]
+                },
+                "DamageProcess": {
+                  "type": "string"
+                },
+                "IrreparableDamage": {
+                  "type": "object",
+                  "properties": {
+                    "DriftCapacityMedian": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "DriftCapacityLogStd": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "DriftCapacityMedian",
+                    "DriftCapacityLogStd"
+                  ]
+                }
+              },
+              "required": [
+                "DamageProcess"
+              ]
+            },
+            "Losses": {
+              "type": "object",
+              "properties": {
+                "Repair": {
+                  "type": "object",
+                  "properties": {
+                    "ConsequenceDatabase": {
+                      "type": "string"
+                    },
+                    "MapApproach": {
+                      "type": "string"
+                    },
+                    "MapFilePath": {
+                      "type": "string"
+                    },
+                    "DecisionVariables": {
+                      "type": "object",
+                      "properties": {
+                        "Cost": {
+                          "type": "boolean"
+                        },
+                        "Time": {
+                          "type": "boolean"
+                        },
+                        "Carbon": {
+                          "type": "boolean"
+                        },
+                        "Energy": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "ConsequenceDatabasePath": {
+                      "type": "string"
+                    },
+                    "ReplacementEnergy": {
+                      "type": "object",
+                      "properties": {
+                        "Unit": {
+                          "type": "string"
+                        },
+                        "Median": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "Distribution": {
+                          "type": "string"
+                        },
+                        "Theta_1": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "Unit",
+                        "Median"
+                      ]
+                    },
+                    "ReplacementCarbon": {
+                      "type": "object",
+                      "properties": {
+                        "Unit": {
+                          "type": "string"
+                        },
+                        "Median": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "Distribution": {
+                          "type": "string"
+                        },
+                        "Theta_1": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "Unit",
+                        "Median"
+                      ]
+                    },
+                    "ReplacementTime": {
+                      "type": "object",
+                      "properties": {
+                        "Unit": {
+                          "type": "string"
+                        },
+                        "Median": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "Distribution": {
+                          "type": "string"
+                        },
+                        "Theta_1": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "Unit",
+                        "Median"
+                      ]
+                    },
+                    "ReplacementCost": {
+                      "type": "object",
+                      "properties": {
+                        "Unit": {
+                          "type": "string"
+                        },
+                        "Median": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "Distribution": {
+                          "type": "string"
+                        },
+                        "Theta_1": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "Unit",
+                        "Median"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "Outputs": {
+              "type": "object",
+              "properties": {
+                "Demand": {
+                  "type": "object",
+                  "properties": {
+                    "Sample": {
+                      "type": "boolean"
+                    },
+                    "Statistics": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "Asset": {
+                  "type": "object",
+                  "properties": {
+                    "Sample": {
+                      "type": "boolean"
+                    },
+                    "Statistics": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "Damage": {
+                  "type": "object",
+                  "properties": {
+                    "Sample": {
+                      "type": "boolean"
+                    },
+                    "Statistics": {
+                      "type": "boolean"
+                    },
+                    "GroupedSample": {
+                      "type": "boolean"
+                    },
+                    "GroupedStatistics": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "Loss": {
+                  "type": "object",
+                  "properties": {
+                    "Repair": {
+                      "type": "object",
+                      "properties": {
+                        "Sample": {
+                          "type": "boolean"
+                        },
+                        "Statistics": {
+                          "type": "boolean"
+                        },
+                        "GroupedSample": {
+                          "type": "boolean"
+                        },
+                        "GroupedStatistics": {
+                          "type": "boolean"
+                        },
+                        "AggregateSample": {
+                          "type": "boolean"
+                        },
+                        "AggregateStatistics": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                },
+                "Format": {
+                  "type": "object",
+                  "properties": {
+                    "CSV": {
+                      "type": "boolean"
+                    },
+                    "JSON": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "Settings": {
+                  "type": "object",
+                  "properties": {
+                    "CondenseDS": {
+                      "type": "boolean"
+                    },
+                    "SimpleIndexInJSON": {
+                      "type": "boolean"
+                    },
+                    "AggregateColocatedComponentResults": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            },
+            "Options": {
+              "type": "object",
+              "properties": {
+                "Options": {
+                  "type": "boolean"
+                },
+                "Seed": {
+                  "type": "integer"
+                },
+                "LogShowMS": {
+                  "type": "boolean"
+                },
+                "LogFile": {
+                  "type": "string"
+                },
+                "UnitsFile": {
+                  "type": "string"
+                },
+                "PrintLog": {
+                  "type": "boolean"
+                },
+                "ShowWarnings": {
+                  "type": "boolean"
+                },
+                "DemandOffset": {
+                  "type": "object"
+                },
+                "CustomDemandTypes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "Acronym": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "UnitType": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "Acronym",
+                      "UnitType"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "ListAllDamageStates": {
+                  "type": "boolean"
+                },
+                "NonDirectionalMultipliers": {
+                  "type": "object"
+                },
+                "EconomiesOfScale": {
+                  "type": "object",
+                  "properties": {
+                    "AcrossFlorrs": {
+                      "type": "boolean"
+                    },
+                    "AcrossDamageStates": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "Sampling": {
+                  "type": "object",
+                  "properties": {
+                    "SamplingMethod": {
+                      "type": "string"
+                    },
+                    "SampleSize": {
+                      "type": "integer"
+                    },
+                    "PreserveRawOrder": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "RepairCostAndTimeCorrelation": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "DemandAssessment": {
+              "type": "object",
+              "properties": {
+                "Calibration": {
+                  "type": "object",
+                  "properties": {
+                    "Marginals": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "ApplicationData": {
+              "type": "object",
+              "properties": {
+                "ground_failure": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "Applications": {
+          "type": "object"
+        },
+        "auto_script_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "GeneralInformation"
+      ]
+    }
+  },
+  "flood_loss_functions": [
+    "contents.021.RES1.FIA.one_floor.no_basement.a_zone-Cost",
+    "contents.022.RES1.FIA.one_floor.with_basement.a_zone-Cost",
+    "contents.023.RES1.FIA.two_floors.no_basement.a_zone-Cost",
+    "contents.024.RES1.FIA_Modified.two_floors.with_basement.a_zone-Cost",
+    "contents.025.RES1.FIA_Modified.three_or_more_floors.no_basement.a_zone-Cost",
+    "contents.026.RES1.FIA_Modified.three_or_more_floors.with_basement.a_zone-Cost",
+    "contents.027.RES1.FIA.split_level.no_basement.a_zone-Cost",
+    "contents.028.RES1.FIA_Modified.split_level.with_basement.a_zone-Cost",
+    "contents.029.RES1.FIA.one_floor.no_basement.v_zone-Cost",
+    "contents.030.RES1.FIA.one_floor.with_basement.v_zone-Cost",
+    "contents.031.RES1.FIA.two_floors.no_basement.v_zone-Cost",
+    "contents.032.RES1.FIA_Modified.two_floors.with_basement.v_zone-Cost",
+    "contents.033.RES1.FIA_Modified.three_or_more_floors.no_basement.v_zone-Cost",
+    "contents.034.RES1.FIA_Modified.three_or_more_floors.with_basement.v_zone-Cost",
+    "contents.035.RES1.FIA.split_level.no_basement.v_zone-Cost",
+    "contents.036.RES1.FIA_Modified.split_level.with_basement.v_zone-Cost",
+    "contents.045.RES1.USACE_IWR.one_story.no_basement-Cost",
+    "contents.046.RES1.USACE_IWR.two_or_more_stories.no_basement-Cost",
+    "contents.047.RES1.USACE_IWR.split_level.no_basement-Cost",
+    "contents.048.RES1.USACE_Chicago.one_story.no_basement-Cost",
+    "contents.049.RES1.USACE_Chicago.one_story.with_basement-Cost",
+    "contents.050.RES1.USACE_Chicago.split_level.no_basement-Cost",
+    "contents.051.RES1.USACE_Chicago.split_level.with_basement-Cost",
+    "contents.052.RES1.USACE_Chicago.two_story.no_basement-Cost",
+    "contents.053.RES1.USACE_Chicago.two_story.with_basement-Cost",
+    "contents.054.RES1.USACE_Galveston.one_&_1/2_story.no_basement-Cost",
+    "contents.055.RES1.USACE_Galveston.one_story.no_basement-Cost",
+    "contents.056.RES1.USACE_Galveston.two_story.no_basement-Cost",
+    "contents.057.RES1.USACE_New_Orleans.one_story.fresh_water.short_duration-Cost",
+    "contents.058.RES1.USACE_New_Orleans.one_story.salt_water.long_duration-Cost",
+    "contents.059.RES1.USACE_New_Orleans.two_story.fresh_water.short_duration-Cost",
+    "contents.060.RES1.USACE_New_Orleans.two_story.salt_water.long_duration-Cost",
+    "contents.061.RES1.USACE_St_Paul.one_story-Cost",
+    "contents.062.RES1.USACE_St_Paul.two_story-Cost",
+    "contents.063.RES1.USACE_Wilmington.one_&_1/2_story.pile_foundation-Cost",
+    "contents.064.RES1.USACE_Wilmington.one_&_1/2_story-Cost",
+    "contents.065.RES1.USACE_Wilmington.one_&_1/2_story_with_1/2_living_area_below-Cost",
+    "contents.066.RES1.USACE_Wilmington.one_story.pile_foundation-Cost",
+    "contents.067.RES1.USACE_Wilmington.one_story-Cost",
+    "contents.068.RES1.USACE_Wilmington.one_story_with_1/2_living_area_below-Cost",
+    "contents.069.RES1.USACE_Wilmington.one_story_with_basement-Cost",
+    "contents.070.RES1.USACE_Wilmington.split_level-Cost",
+    "contents.071.RES1.USACE_Wilmington.two_story.pile_foundation-Cost",
+    "contents.072.RES1.USACE_Wilmington.two_story-Cost",
+    "contents.073.RES1.USACE_Wilmington.two_story_with_1/2_living_area_below-Cost",
+    "contents.074.RES2.FIA.mobile_home.a_zone-Cost",
+    "contents.075.RES2.FIA.mobile_home.v_zone-Cost",
+    "contents.076.RES2.USACE_Chicago.mobile_home-Cost",
+    "contents.077.RES2.USACE_Galveston.mobile_home-Cost",
+    "contents.078.RES2.USACE_New_Orleans.mobile_home.fresh_water.short_duration-Cost",
+    "contents.079.RES2.USACE_New_Orleans.mobile_home.salt_water.long_duration-Cost",
+    "contents.080.RES2.USACE_Wilmington.mobile_home-Cost",
+    "contents.081.RES3.USACE_Chicago.apartment_unit_grade-Cost",
+    "contents.082.RES3.USACE_Chicago.apartment_unit_sub_grade-Cost",
+    "contents.083.RES3.USACE_Galveston.apartment.living_area_on_one_floor-Cost",
+    "contents.084.RES3.USACE_Galveston.condominium.living_area_on_multiple_floors-Cost",
+    "contents.085.RES4.USACE_Galveston.average_hotel/motel.equipment/-Cost",
+    "contents.086.RES4.USACE_Galveston.hotel.equipment-Cost",
+    "contents.087.RES4.USACE_Galveston.motel_unit-Cost",
+    "contents.088.RES5.USACE_Galveston.average_institutional_dormitory-Cost",
+    "contents.089.RES6.USACE_Galveston.nursing_home.equipment-Cost",
+    "contents.090.COM1.USACE_Galveston.average_retail_trade_equipment/-Cost",
+    "contents.091.COM1.USACE_Galveston.antique-Cost",
+    "contents.092.COM1.USACE_Galveston.appliance_sales.equipment-Cost",
+    "contents.093.COM1.USACE_Galveston.appliance_sales-Cost",
+    "contents.094.COM1.USACE_Galveston.large_auto_dealer-Cost",
+    "contents.095.COM1.USACE_Galveston.bait_stand-Cost",
+    "contents.096.COM1.USACE_Galveston.bakery.equipment-Cost",
+    "contents.097.COM1.USACE_Galveston.bakery-Cost",
+    "contents.098.COM1.USACE_Galveston.boat_sales/service.equipment-Cost",
+    "contents.099.COM1.USACE_Galveston.boat_sales/service-Cost",
+    "contents.100.COM1.USACE_Galveston.book_store-Cost",
+    "contents.101.COM1.USACE_Galveston.camera_store-Cost",
+    "contents.102.COM1.USACE_Galveston.carpet_and_paint_shop.equipment-Cost",
+    "contents.103.COM1.USACE_Galveston.carpet_and_paint_shop-Cost",
+    "contents.104.COM1.USACE_Galveston.mens_clothing.equipment-Cost",
+    "contents.105.COM1.USACE_Galveston.mens_clothing-Cost",
+    "contents.106.COM1.USACE_Galveston.crafts.equipment-Cost",
+    "contents.107.COM1.USACE_Galveston.crafts-Cost",
+    "contents.108.COM1.USACE_Galveston.chain_drug_store-Cost",
+    "contents.109.COM1.USACE_Galveston.fabric_store.equipment-Cost",
+    "contents.110.COM1.USACE_Galveston.fabric_store-Cost",
+    "contents.111.COM1.USACE_Galveston.feed_store.equipment-Cost",
+    "contents.112.COM1.USACE_Galveston.feed_store-Cost",
+    "contents.113.COM1.USACE_Galveston.florist.equipment-Cost",
+    "contents.114.COM1.USACE_Galveston.florist-Cost",
+    "contents.115.COM1.USACE_Galveston.fruit_stand-Cost",
+    "contents.116.COM1.USACE_Galveston.large_furniture_store-Cost",
+    "contents.117.COM1.USACE_Galveston.gas/butane_supply.equipment-Cost",
+    "contents.118.COM1.USACE_Galveston.gift_shop-Cost",
+    "contents.119.COM1.USACE_Galveston.greenhouse.equipment-Cost",
+    "contents.120.COM1.USACE_Galveston.greenhouse-Cost",
+    "contents.121.COM1.USACE_Galveston.small_grocery.equipment-Cost",
+    "contents.122.COM1.USACE_Galveston.small_grocery-Cost",
+    "contents.123.COM1.USACE_Galveston.medium_grocery.equipment-Cost",
+    "contents.124.COM1.USACE_Galveston.medium_grocery-Cost",
+    "contents.125.COM1.USACE_Galveston.gun_shop.equipment-Cost",
+    "contents.126.COM1.USACE_Galveston.gun_shop-Cost",
+    "contents.127.COM1.USACE_Galveston.hardware.equipment-Cost",
+    "contents.128.COM1.USACE_Galveston.hardware-Cost",
+    "contents.129.COM1.USACE_Galveston.hobby_shop.equipment-Cost",
+    "contents.130.COM1.USACE_Galveston.hobby_shop-Cost",
+    "contents.131.COM1.USACE_Galveston.lawnmower.equipment-Cost",
+    "contents.132.COM1.USACE_Galveston.lawnmower-Cost",
+    "contents.133.COM1.USACE_Galveston.liquor_store.equipment-Cost",
+    "contents.134.COM1.USACE_Galveston.liquor_store-Cost",
+    "contents.135.COM1.USACE_Galveston.meat_market.equipment-Cost",
+    "contents.136.COM1.USACE_Galveston.meat_market-Cost",
+    "contents.137.COM1.USACE_Galveston.motorcycle_dealer.equipment-Cost",
+    "contents.138.COM1.USACE_Galveston.motorcycle_dealer-Cost",
+    "contents.139.COM1.USACE_Galveston.music_center.equipment-Cost",
+    "contents.140.COM1.USACE_Galveston.music_center-Cost",
+    "contents.141.COM1.USACE_Galveston.plant_nursery.equipment-Cost",
+    "contents.142.COM1.USACE_Galveston.plant_nursery-Cost",
+    "contents.143.COM1.USACE_Galveston.paint_store.equipment-Cost",
+    "contents.144.COM1.USACE_Galveston.paint_store-Cost",
+    "contents.145.COM1.USACE_Galveston.pawn_shop.equipment-Cost",
+    "contents.146.COM1.USACE_Galveston.pawn_shop-Cost",
+    "contents.147.COM1.USACE_Galveston.remnant_shop.equipment-Cost",
+    "contents.148.COM1.USACE_Galveston.remnant_shop-Cost",
+    "contents.149.COM1.USACE_Galveston.service_station.equipment-Cost",
+    "contents.150.COM1.USACE_Galveston.service_station-Cost",
+    "contents.151.COM1.USACE_Galveston.shoe_repair.equipment-Cost",
+    "contents.152.COM1.USACE_Galveston.shoe_repair-Cost",
+    "contents.153.COM1.USACE_Galveston.toy_store-Cost",
+    "contents.154.COM1.USACE_Galveston.tractor_sales.equipment-Cost",
+    "contents.155.COM1.USACE_Galveston.tractor_sales-Cost",
+    "contents.156.COM1.USACE_Galveston.trailer_sales-Cost",
+    "contents.157.COM1.USACE_Galveston.trophy_shop.equipment-Cost",
+    "contents.158.COM1.USACE_Galveston.trophy_shop-Cost",
+    "contents.159.COM1.USACE_Galveston.upholstery_shop.equipment-Cost",
+    "contents.160.COM1.USACE_Galveston.upholstery_shop-Cost",
+    "contents.161.COM1.USACE_Galveston.used_appliances/cloth.equipment-Cost",
+    "contents.162.COM1.USACE_Galveston.used_appliances/cloth-Cost",
+    "contents.163.COM1.USACE_Galveston.used_furniture.equipment-Cost",
+    "contents.164.COM1.USACE_Galveston.used_furniture-Cost",
+    "contents.165.COM1.USACE_Galveston.vacuum_cleaner_sales.equipment-Cost",
+    "contents.166.COM1.USACE_Galveston.vacuum_cleaner_sales-Cost",
+    "contents.167.COM1.USACE_Galveston.video_games.equipment-Cost",
+    "contents.168.COM1.USACE_Galveston.video_games-Cost",
+    "contents.169.COM1.USACE_New_Orleans.bakery.salt_water.long_duration-Cost",
+    "contents.170.COM1.USACE_New_Orleans.bakery.fresh_water.short_duration-Cost",
+    "contents.171.COM1.USACE_New_Orleans.candy_store.salt_water.long_duration-Cost",
+    "contents.172.COM1.USACE_New_Orleans.candy_store.fresh_water.short_duration-Cost",
+    "contents.173.COM1.USACE_New_Orleans.clothing_store.salt_water.long_duration-Cost",
+    "contents.174.COM1.USACE_New_Orleans.clothing_store.fresh_water.short_duration-Cost",
+    "contents.175.COM1.USACE_New_Orleans.convenience_store.salt_water.long_duration-Cost",
+    "contents.176.COM1.USACE_New_Orleans.convenience_store.fresh_water.short_duration-Cost",
+    "contents.177.COM1.USACE_New_Orleans.department_store.salt_water.long_duration-Cost",
+    "contents.178.COM1.USACE_New_Orleans.department_store.fresh_water.short_duration-Cost",
+    "contents.179.COM1.USACE_New_Orleans.furniture_store.salt_water.long_duration-Cost",
+    "contents.180.COM1.USACE_New_Orleans.furniture_store.fresh_water.short_duration-Cost",
+    "contents.181.COM1.USACE_New_Orleans.gas_stations.salt_water.long_duration-Cost",
+    "contents.182.COM1.USACE_New_Orleans.gas_stations.fresh_water.short_duration-Cost",
+    "contents.183.COM1.USACE_New_Orleans.large_grocery.salt_water.long_duration-Cost",
+    "contents.184.COM1.USACE_New_Orleans.large_grocery.fresh_water.short_duration-Cost",
+    "contents.185.COM1.USACE_New_Orleans.neighborhood_grocery.salt_water.long_duration-Cost",
+    "contents.186.COM1.USACE_New_Orleans.neighborhood_grocery.fresh_water.short_duration-Cost",
+    "contents.187.COM1.USACE_New_Orleans.home_repair_store.salt_water.long_duration-Cost",
+    "contents.188.COM1.USACE_New_Orleans.home_repair_store.fresh_water.short_duration-Cost",
+    "contents.189.COM1.USACE_New_Orleans.liquor_store.salt_water.long_duration-Cost",
+    "contents.190.COM1.USACE_New_Orleans.liquor_store.fresh_water.short_duration-Cost",
+    "contents.191.COM1.USACE_New_Orleans.shoe_store.salt_water.long_duration-Cost",
+    "contents.192.COM1.USACE_New_Orleans.shoe_store.fresh_water.short_duration-Cost",
+    "contents.193.COM1.USACE_New_Orleans.wine_store.salt_water.long_duration-Cost",
+    "contents.194.COM1.USACE_New_Orleans.wine_store.fresh_water.short_duration-Cost",
+    "contents.195.COM2.USACE_Galveston.average_wholesale_trade-Cost",
+    "contents.196.COM2.USACE_Galveston.auto_parts-Cost",
+    "contents.197.COM2.USACE_Galveston.auto_parts/mufflers-Cost",
+    "contents.198.COM2.USACE_Galveston.heavy_equipment_storage.equipment-Cost",
+    "contents.199.COM2.USACE_Galveston.food_warehouse-Cost",
+    "contents.200.COM2.USACE_Galveston.highway_material_storage.equipment-Cost",
+    "contents.201.COM2.USACE_Galveston.jewelry-Cost",
+    "contents.202.COM2.USACE_Galveston.lumber_yard-Cost",
+    "contents.203.COM2.USACE_Galveston.medical_supplies.equipment-Cost",
+    "contents.204.COM2.USACE_Galveston.medical_supplies-Cost",
+    "contents.205.COM2.USACE_Galveston.municipal_storage_warehouse.equipment-Cost",
+    "contents.206.COM2.USACE_Galveston.municipal_storage_warehouse-Cost",
+    "contents.207.COM2.USACE_Galveston.paper_products_warehouse.equipment-Cost",
+    "contents.208.COM2.USACE_Galveston.paper_products_warehouse-Cost",
+    "contents.209.COM2.USACE_Galveston.safety_equipment.equipment-Cost",
+    "contents.210.COM2.USACE_Galveston.safety_equipment-Cost",
+    "contents.211.COM2.USACE_Galveston.sporting_goods.equipment-Cost",
+    "contents.212.COM2.USACE_Galveston.sporting_goods-Cost",
+    "contents.213.COM2.USACE_Galveston.sporting_goods_warehouse.equipment-Cost",
+    "contents.214.COM2.USACE_Galveston.sporting_goods_warehouse-Cost",
+    "contents.215.COM2.USACE_Galveston.storage_chemicals.equipment-Cost",
+    "contents.216.COM2.USACE_Galveston.storage_chemicals-Cost",
+    "contents.217.COM2.USACE_Galveston.storage_machine_parts-Cost",
+    "contents.218.COM2.USACE_Galveston.t.v._station.equipment-Cost",
+    "contents.219.COM2.USACE_Galveston.t.v._repair.equipment-Cost",
+    "contents.220.COM2.USACE_Galveston.t.v._repair-Cost",
+    "contents.221.COM2.USACE_Galveston.trailer_parts.equipment-Cost",
+    "contents.222.COM2.USACE_Galveston.trailer_parts-Cost",
+    "contents.223.COM2.USACE_Galveston.warehouse-Cost",
+    "contents.224.COM2.USACE_Galveston.beer_warehouse.equipment-Cost",
+    "contents.225.COM2.USACE_Galveston.beer_warehouse-Cost",
+    "contents.226.COM2.USACE_Galveston.bottled_gases_warehouse.equipment-Cost",
+    "contents.227.COM2.USACE_Galveston.bottled_gases_warehouse-Cost",
+    "contents.228.COM2.USACE_Galveston.cement_warehouse-Cost",
+    "contents.229.COM2.USACE_Galveston.detergents_warehouse.equipment-Cost",
+    "contents.230.COM2.USACE_Galveston.detergents_warehouse-Cost",
+    "contents.231.COM2.USACE_Galveston.heavy_machinery_warehouse.equipment-Cost",
+    "contents.232.COM2.USACE_Galveston.heavy_machinery_warehouse-Cost",
+    "contents.233.COM2.USACE_Galveston.petroleum_warehouse.equipment-Cost",
+    "contents.234.COM2.USACE_Galveston.petroleum_warehouse-Cost",
+    "contents.235.COM2.USACE_Galveston.western_auto.equipment-Cost",
+    "contents.236.COM2.USACE_Galveston.western_auto-Cost",
+    "contents.237.COM2.USACE_New_Orleans.warehouse.salt_water.long_duration-Cost",
+    "contents.238.COM2.USACE_New_Orleans.warehouse.fresh_water.short_duration-Cost",
+    "contents.239.COM2.USACE_St_Paul.warehouse.fresh_water-Cost",
+    "contents.240.COM3.USACE_Galveston.average_personal/repair_services-Cost",
+    "contents.241.COM3.USACE_Galveston.auto_repair.equipment-Cost",
+    "contents.242.COM3.USACE_Galveston.auto_repair-Cost",
+    "contents.243.COM3.USACE_Galveston.auto_service-Cost",
+    "contents.244.COM3.USACE_Galveston.barber_shop.equipment-Cost",
+    "contents.245.COM3.USACE_Galveston.barber_shop-Cost",
+    "contents.246.COM3.USACE_Galveston.beauty_shop.equipment-Cost",
+    "contents.247.COM3.USACE_Galveston.beauty_shop-Cost",
+    "contents.248.COM3.USACE_Galveston.boat_service.equipment-Cost",
+    "contents.249.COM3.USACE_Galveston.boat_service-Cost",
+    "contents.250.COM3.USACE_Galveston.car_wash.equipment-Cost",
+    "contents.251.COM3.USACE_Galveston.car_wash-Cost",
+    "contents.252.COM3.USACE_Galveston.cemetery_complex.equipment-Cost",
+    "contents.253.COM3.USACE_Galveston.cemetery_complex-Cost",
+    "contents.254.COM3.USACE_Galveston.cleaners.equipment-Cost",
+    "contents.255.COM3.USACE_Galveston.cleaners_substation.equipment-Cost",
+    "contents.256.COM3.USACE_Galveston.cleaners_substation-Cost",
+    "contents.257.COM3.USACE_Galveston.private_day_care.equipment-Cost",
+    "contents.258.COM3.USACE_Galveston.private_day_care-Cost",
+    "contents.259.COM3.USACE_Galveston.funeral_home-Cost",
+    "contents.260.COM3.USACE_Galveston.laundry.equipment-Cost",
+    "contents.261.COM3.USACE_Galveston.photo_studio.equipment-Cost",
+    "contents.262.COM3.USACE_Galveston.photo_studio-Cost",
+    "contents.263.COM3.USACE_Galveston.truck_mfg_&_sales.equipment-Cost",
+    "contents.264.COM3.USACE_Galveston.truck_mfg_&_sales-Cost",
+    "contents.265.COM3.USACE_Galveston.washateria.equipment-Cost",
+    "contents.266.COM3.USACE_New_Orleans.auto_repair.salt_water.long_duration-Cost",
+    "contents.267.COM3.USACE_New_Orleans.auto_repair.fresh_water.short_duration-Cost",
+    "contents.268.COM3.USACE_New_Orleans.barber_shop.salt_water.long_duration-Cost",
+    "contents.269.COM3.USACE_New_Orleans.barber_shop.fresh_water.short_duration-Cost",
+    "contents.270.COM3.USACE_New_Orleans.beauty_salon.salt_water.long_duration-Cost",
+    "contents.271.COM3.USACE_New_Orleans.beauty_salon.fresh_water.short_duration-Cost",
+    "contents.272.COM3.USACE_New_Orleans.funeral_home.salt_water.long_duration-Cost",
+    "contents.273.COM3.USACE_New_Orleans.funeral_home.fresh_water.short_duration-Cost",
+    "contents.274.COM3.USACE_New_Orleans.laundromat.salt_water.long_duration-Cost",
+    "contents.275.COM3.USACE_New_Orleans.laundromat.fresh_water.short_duration-Cost",
+    "contents.276.COM3.USACE_New_Orleans.reupholstery.salt_water.long_duration-Cost",
+    "contents.277.COM3.USACE_New_Orleans.reupholstery.fresh_water.short_duration-Cost",
+    "contents.278.COM3.USACE_New_Orleans.watch_repair.salt_water.long_duration-Cost",
+    "contents.279.COM3.USACE_New_Orleans.watch_repair.fresh_water.short_duration-Cost",
+    "contents.280.COM4.USACE_Galveston.average_prof/tech_services.equipment/-Cost",
+    "contents.281.COM4.USACE_Galveston.airport.equipment-Cost",
+    "contents.282.COM4.USACE_Galveston.airport-Cost",
+    "contents.283.COM4.USACE_Galveston.boat_stalls.equipment-Cost",
+    "contents.284.COM4.USACE_Galveston.boat_storage-Cost",
+    "contents.285.COM4.USACE_Galveston.business-Cost",
+    "contents.286.COM4.USACE_Galveston.import_sales.equipment-Cost",
+    "contents.287.COM4.USACE_Galveston.import_sales-Cost",
+    "contents.288.COM4.USACE_Galveston.large_commercial_office.equipment-Cost",
+    "contents.289.COM4.USACE_Galveston.real_estate_office.equipment-Cost",
+    "contents.290.COM4.USACE_Galveston.real_estate_office-Cost",
+    "contents.291.COM4.USACE_Galveston.transport_company.equipment-Cost",
+    "contents.292.COM4.USACE_Galveston.utility_company.equipment-Cost",
+    "contents.293.COM4.USACE_Galveston.utility_company-Cost",
+    "contents.294.COM4.USACE_Galveston.water_supply.equipment-Cost",
+    "contents.295.COM4.USACE_New_Orleans.accounting_firm.salt_water.long_duration-Cost",
+    "contents.296.COM4.USACE_New_Orleans.accounting_firm.fresh_water.short_duration-Cost",
+    "contents.297.COM4.USACE_New_Orleans.legal_office.salt_water.long_duration-Cost",
+    "contents.298.COM4.USACE_New_Orleans.legal_office.fresh_water.short_duration-Cost",
+    "contents.299.COM4.USACE_New_Orleans.real_estate_office.salt_water.long_duration-Cost",
+    "contents.300.COM4.USACE_New_Orleans.real_estate_office.fresh_water.short_duration-Cost",
+    "contents.301.COM4.USACE_New_Orleans.utility_company.salt_water.long_duration-Cost",
+    "contents.302.COM4.USACE_New_Orleans.utility_company.fresh_water.short_duration-Cost",
+    "contents.303.COM4.USACE_St_Paul.professional.fresh_water-Cost",
+    "contents.304.COM5.USACE_Galveston.bank-Cost",
+    "contents.305.COM5.USACE_Galveston.bank.equipment-Cost",
+    "contents.306.COM5.USACE_Galveston.bank-Cost",
+    "contents.307.COM5.USACE_New_Orleans.bank.salt_water.long_duration-Cost",
+    "contents.308.COM5.USACE_New_Orleans.bank.fresh_water.short_duration-Cost",
+    "contents.309.COM6.USACE_Galveston.hospital-Cost",
+    "contents.310.COM6.USACE_Galveston.hospital.equipment-Cost",
+    "contents.311.COM6.USACE_Galveston.hospital-Cost",
+    "contents.312.COM7.USACE_Galveston.average_medical_office/clinic.equipment/-Cost",
+    "contents.313.COM7.USACE_Galveston.doctor's_office.equipment-Cost",
+    "contents.314.COM7.USACE_Galveston.dentist's_office.equipment-Cost",
+    "contents.315.COM7.USACE_Galveston.dentist's_office-Cost",
+    "contents.316.COM7.USACE_Galveston.chiropractic_clinic.equipment-Cost",
+    "contents.317.COM7.USACE_Galveston.x_ray_service-Cost",
+    "contents.318.COM7.USACE_New_Orleans.medical_office.salt_water.long_duration-Cost",
+    "contents.319.COM7.USACE_New_Orleans.medical_office.fresh_water.short_duration-Cost",
+    "contents.320.COM7.USACE_New_Orleans.dentist's_office.salt_water.long_duration-Cost",
+    "contents.321.COM7.USACE_New_Orleans.dentist's_office.fresh_water.short_duration-Cost",
+    "contents.322.COM8.USACE_Galveston.average_entertainment/recreation.equipment/-Cost",
+    "contents.323.COM8.USACE_Galveston.fishing_party_boat.equipment-Cost",
+    "contents.324.COM8.USACE_Galveston.fishing_party_boat-Cost",
+    "contents.325.COM8.USACE_Galveston.bowling_alley.equipment-Cost",
+    "contents.326.COM8.USACE_Galveston.country_club.equipment-Cost",
+    "contents.327.COM8.USACE_Galveston.country_club-Cost",
+    "contents.328.COM8.USACE_Galveston.physical_fitness.equipment-Cost",
+    "contents.329.COM8.USACE_Galveston.private_pool.equipment-Cost",
+    "contents.330.COM8.USACE_Galveston.private_club.equipment-Cost",
+    "contents.331.COM8.USACE_Galveston.private_club-Cost",
+    "contents.332.COM8.USACE_Galveston.radio_station.equipment-Cost",
+    "contents.333.COM8.USACE_Galveston.recreation_facilities.equipment-Cost",
+    "contents.334.COM8.USACE_Galveston.recreation_facilities-Cost",
+    "contents.335.COM8.USACE_Galveston.tavern.equipment-Cost",
+    "contents.336.COM8.USACE_Galveston.tavern-Cost",
+    "contents.337.COM8.USACE_Galveston.telephone_exchange.equipment-Cost",
+    "contents.338.COM8.USACE_Galveston.ymca_-Cost",
+    "contents.339.COM8.USACE_Galveston.cafeteria_restaurant.equipment-Cost",
+    "contents.340.COM8.USACE_Galveston.cafeteria_restaurant-Cost",
+    "contents.341.COM8.USACE_Galveston.drive_in_restaurant.equipment-Cost",
+    "contents.342.COM8.USACE_Galveston.drive_in_restaurant-Cost",
+    "contents.343.COM8.USACE_New_Orleans.bowling_alley.salt_water.long_duration-Cost",
+    "contents.344.COM8.USACE_New_Orleans.bowling_alley.fresh_water.short_duration-Cost",
+    "contents.345.COM8.USACE_New_Orleans.fast_food_restaurant.salt_water.long_duration-Cost",
+    "contents.346.COM8.USACE_New_Orleans.fast_food_restaurant.fresh_water.short_duration-Cost",
+    "contents.347.COM8.USACE_New_Orleans.full_service_restaurant.salt_water.long_duration-Cost",
+    "contents.348.COM8.USACE_New_Orleans.full_service_restaurant.fresh_water.short_duration-Cost",
+    "contents.349.COM8.USACE_New_Orleans.lounge.salt_water.long_duration-Cost",
+    "contents.350.COM8.USACE_New_Orleans.lounge.fresh_water.short_duration-Cost",
+    "contents.351.COM8.USACE_St_Paul.recreation.fresh_water-Cost",
+    "contents.352.COM9.USACE_Galveston.theater.equipment-Cost",
+    "contents.353.COM9.USACE_Galveston.private_hall.equipment-Cost",
+    "contents.354.COM9.USACE_Galveston.indoor_theater.equipment-Cost",
+    "contents.355.COM9.USACE_New_Orleans.movie_theater.salt_water.long_duration-Cost",
+    "contents.356.COM9.USACE_New_Orleans.movie_theater.fresh_water.short_duration-Cost",
+    "contents.357.COM10.USACE_Galveston.garage-Cost",
+    "contents.358.IND1.USACE_Galveston.average_heavy_industrial.equipment/-Cost",
+    "contents.359.IND1.USACE_Galveston.boiler_building.equipment-Cost",
+    "contents.360.IND1.USACE_Galveston.cabinet_shop_mfg.equipment-Cost",
+    "contents.361.IND1.USACE_Galveston.cabinet_shop_mfg-Cost",
+    "contents.362.IND1.USACE_Galveston.concrete_mfg.equipment-Cost",
+    "contents.363.IND1.USACE_Galveston.door_mfg.equipment-Cost",
+    "contents.364.IND1.USACE_Galveston.door_mfg-Cost",
+    "contents.365.IND1.USACE_Galveston.engine_room.equipment-Cost",
+    "contents.366.IND1.USACE_Galveston.fabrication_shop-Cost",
+    "contents.367.IND1.USACE_Galveston.heat_exchanger_mfg.equipment-Cost",
+    "contents.368.IND1.USACE_Galveston.heat_exchanger_mfg-Cost",
+    "contents.369.IND1.USACE_Galveston.lock_shop.equipment-Cost",
+    "contents.370.IND1.USACE_Galveston.lock_shop-Cost",
+    "contents.371.IND1.USACE_Galveston.lumber_mill.equipment-Cost",
+    "contents.372.IND1.USACE_Galveston.heavy_machine_shop.equipment-Cost",
+    "contents.373.IND1.USACE_Galveston.heavy_machine_shop-Cost",
+    "contents.374.IND1.USACE_Galveston.light_machine_shop-Cost",
+    "contents.375.IND1.USACE_Galveston.metal_coatings_serv.equipment-Cost",
+    "contents.376.IND1.USACE_Galveston.metal_coatings_serv.-Cost",
+    "contents.377.IND1.USACE_Galveston.pipe_threader_facility.equipment-Cost",
+    "contents.378.IND1.USACE_Galveston.pressure_test_facility.equipment-Cost",
+    "contents.379.IND1.USACE_Galveston.metal_recycling-Cost",
+    "contents.380.IND1.USACE_Galveston.machine_research_lab.equipment-Cost",
+    "contents.381.IND1.USACE_Galveston.machine_research_lab-Cost",
+    "contents.382.IND1.USACE_Galveston.scale_bldg.equipment-Cost",
+    "contents.383.IND1.USACE_Galveston.welding_machine.equipment-Cost",
+    "contents.384.IND2.USACE_Galveston.average_light_industrial.equipment/-Cost",
+    "contents.385.IND2.USACE_Galveston.battery_mfg.equipment-Cost",
+    "contents.386.IND2.USACE_Galveston.battery_mfg-Cost",
+    "contents.387.IND2.USACE_Galveston.control_bldg.equipment-Cost",
+    "contents.388.IND2.USACE_Galveston.electronic_equip_mfg.equipment-Cost",
+    "contents.389.IND2.USACE_Galveston.electronic_equip_mfg-Cost",
+    "contents.390.IND2.USACE_Galveston.frame_shop-Cost",
+    "contents.391.IND2.USACE_Galveston.furniture_mfg.equipment-Cost",
+    "contents.392.IND2.USACE_Galveston.furniture_mfg-Cost",
+    "contents.393.IND2.USACE_Galveston.instrument_mfg.equipment-Cost",
+    "contents.394.IND2.USACE_Galveston.instrument_mfg-Cost",
+    "contents.395.IND2.USACE_Galveston.leather_goods_mfg.equipment-Cost",
+    "contents.396.IND2.USACE_Galveston.leather_goods_mfg-Cost",
+    "contents.397.IND2.USACE_Galveston.industrial_loading_dock.equipment-Cost",
+    "contents.398.IND2.USACE_Galveston.industrial_loading_dock-Cost",
+    "contents.399.IND2.USACE_Galveston.locker_bldg-Cost",
+    "contents.400.IND2.USACE_Galveston.maint_bldg_mfg_facilility.equipment-Cost",
+    "contents.401.IND2.USACE_Galveston.newspaper_print_plant.equipment-Cost",
+    "contents.402.IND2.USACE_Galveston.newspaper_sales_office.equipment-Cost",
+    "contents.403.IND2.USACE_Galveston.newspaper_sales_office-Cost",
+    "contents.404.IND2.USACE_Galveston.manuf_facility_office.equipment-Cost",
+    "contents.405.IND2.USACE_Galveston.manuf_facility_office-Cost",
+    "contents.406.IND2.USACE_Galveston.commercial_printing.equipment-Cost",
+    "contents.407.IND2.USACE_Galveston.commercial_printing-Cost",
+    "contents.408.IND3.USACE_Galveston.average_food/drugs/chemicals.equipment/-Cost",
+    "contents.409.IND3.USACE_Galveston.chemical_plant.equipment-Cost",
+    "contents.410.IND3.USACE_Galveston.chemical_plant-Cost",
+    "contents.411.IND3.USACE_Galveston.chemical_plant_bonding.equipment-Cost",
+    "contents.412.IND3.USACE_Galveston.chemical_plant_bonding-Cost",
+    "contents.413.IND3.USACE_Galveston.chemical_refinery.equipment-Cost",
+    "contents.414.IND3.USACE_Galveston.chemical_refinery-Cost",
+    "contents.415.IND3.USACE_Galveston.deodorizer_bldg_chemical.equipment-Cost",
+    "contents.416.IND3.USACE_Galveston.deodorizer_bldg_chem-Cost",
+    "contents.417.IND3.USACE_Galveston.feed_mill.equipment-Cost",
+    "contents.418.IND3.USACE_Galveston.feed_mill-Cost",
+    "contents.419.IND3.USACE_Galveston.food_processor.equipment-Cost",
+    "contents.420.IND3.USACE_Galveston.food_processor-Cost",
+    "contents.421.IND3.USACE_Galveston.chemical_laboratory.equipment-Cost",
+    "contents.422.IND3.USACE_Galveston.chemical_laboratory-Cost",
+    "contents.423.IND3.USACE_Galveston.detergent_manuf._facility.equipment-Cost",
+    "contents.424.IND3.USACE_Galveston.detergent_manuf._facility-Cost",
+    "contents.425.IND3.USACE_Galveston.meat_packing.equipment-Cost",
+    "contents.426.IND3.USACE_Galveston.meat_packing-Cost",
+    "contents.427.IND3.USACE_Galveston.detergent_mixer_bldg.equipment-Cost",
+    "contents.428.IND3.USACE_Galveston.detergent_mixer_bldg-Cost",
+    "contents.429.IND3.USACE_Galveston.plastic_mfg.equipment-Cost",
+    "contents.430.IND3.USACE_Galveston.plastic_mfg-Cost",
+    "contents.431.IND3.USACE_Galveston.caustic_materials_refinery.equipment-Cost",
+    "contents.432.IND3.USACE_Galveston.caustic_materials_refinery-Cost",
+    "contents.433.IND4.USACE_Galveston.average_metals/minerals_processing.equipment/-Cost",
+    "contents.434.IND4.USACE_Galveston.foundry.equipment-Cost",
+    "contents.435.IND4.USACE_Galveston.foundry-Cost",
+    "contents.436.IND4.USACE_Galveston.lead_refinery.equipment-Cost",
+    "contents.437.IND4.USACE_Galveston.lead_refinery-Cost",
+    "contents.438.IND4.USACE_Galveston.sand_&_gravel.equipment-Cost",
+    "contents.439.IND4.USACE_Galveston.sand_&_gravel-Cost",
+    "contents.440.IND4.USACE_Galveston.sheet_metal.equipment-Cost",
+    "contents.441.IND4.USACE_Galveston.sheet_metal-Cost",
+    "contents.442.IND5.USACE_Galveston.average_high_technology.equipment/-Cost",
+    "contents.443.IND6.USACE_Galveston.average_construction.equipment/-Cost",
+    "contents.444.IND6.USACE_Galveston.carpet_tile_flooring.equipment-Cost",
+    "contents.445.IND6.USACE_Galveston.carpet_tile_flooring-Cost",
+    "contents.446.IND6.USACE_Galveston.contractor_roofing.equipment-Cost",
+    "contents.447.IND6.USACE_Galveston.contractor_roofing-Cost",
+    "contents.448.IND6.USACE_Galveston.contractor_electric.equipment-Cost",
+    "contents.449.IND6.USACE_Galveston.pier_drilling_co.equipment-Cost",
+    "contents.450.IND6.USACE_Galveston.plumbing_co.equipment-Cost",
+    "contents.451.IND6.USACE_Galveston.plumbing_co-Cost",
+    "contents.452.IND6.USACE_Galveston.sandblasting_co.equipment-Cost",
+    "contents.453.IND6.USACE_Galveston.water_well_service.equipment-Cost",
+    "contents.454.IND6.USACE_New_Orleans.carpeting_service.salt_water.long_duration-Cost",
+    "contents.455.IND6.USACE_New_Orleans.carpeting_service.fresh_water.short_duration-Cost",
+    "contents.456.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.salt_water.long_duration-Cost",
+    "contents.457.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.fresh_water.short_duration-Cost",
+    "contents.458.IND6.USACE_New_Orleans.plumbing_services.salt_water.long_duration-Cost",
+    "contents.459.IND6.USACE_New_Orleans.plumbing_services.fresh_water.short_duration-Cost",
+    "contents.460.AGR1.USACE_Galveston.average_agriculture.equipment/-Cost",
+    "contents.461.AGR1.USACE_Galveston.dairy_processing.equipment-Cost",
+    "contents.462.AGR1.USACE_Galveston.dairy_processing-Cost",
+    "contents.463.AGR1.USACE_Galveston.horse_stalls.equipment-Cost",
+    "contents.464.AGR1.USACE_Galveston.veterinary_clinic.equipment-Cost",
+    "contents.465.AGR1.USACE_New_Orleans.veterinary_office.salt_water.long_duration-Cost",
+    "contents.466.AGR1.USACE_New_Orleans.veterinary_office.fresh_water.short_duration-Cost",
+    "contents.467.REL1.USACE_Galveston.church-Cost",
+    "contents.468.REL1.USACE_Galveston.church.equipment-Cost",
+    "contents.469.REL1.USACE_Galveston.church-Cost",
+    "contents.470.REL1.USACE_New_Orleans.civic_association.salt_water.long_duration-Cost",
+    "contents.471.REL1.USACE_New_Orleans.civic_association.fresh_water.short_duration-Cost",
+    "contents.472.GOV1.USACE_Galveston.average_govt_services.equipment-Cost",
+    "contents.473.GOV1.USACE_Galveston.city_hall.equipment-Cost",
+    "contents.474.GOV1.USACE_Galveston.post_office.equipment-Cost",
+    "contents.475.GOV1.USACE_New_Orleans.government_facility.salt_water.long_duration-Cost",
+    "contents.476.GOV1.USACE_New_Orleans.government_facility.fresh_water.short_duration-Cost",
+    "contents.477.GOV2.USACE_Galveston.average_emergency_response.equipment/-Cost",
+    "contents.478.GOV2.USACE_Galveston.fire_station-Cost",
+    "contents.479.GOV2.USACE_Galveston.police_station.equipment-Cost",
+    "contents.480.EDU1.USACE_Galveston.average_school.equipment/-Cost",
+    "contents.481.EDU1.USACE_Galveston.commercial_school.equipment-Cost",
+    "contents.482.EDU1.USACE_Galveston.library-Cost",
+    "contents.483.EDU1.USACE_New_Orleans.elementary_school.salt_water.long_duration-Cost",
+    "contents.484.EDU1.USACE_New_Orleans.elementary_school.fresh_water.short_duration-Cost",
+    "contents.485.EDU2.USACE_Galveston.average_college/university.equipment/-Cost",
+    "contents.486.EDU2.USACE_New_Orleans.college.salt_water.long_duration-Cost",
+    "contents.487.EDU2.USACE_New_Orleans.college.fresh_water.short_duration-Cost",
+    "contents.488.RES1.BCAR_Jan_2011.all_floors.slab_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.489.RES3A.BCAR_Jan_2011.1to2_stories.slab_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.490.RES3B.BCAR_Jan_2011.1to2_stories.slab_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.491.RES1.BCAR_Jan_2011.all_floors.wall_2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.492.RES3A.BCAR_Jan_2011.1to2_stories.wall_2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.493.RES3B.BCAR_Jan_2011.1to2_stories.wall_2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.494.RES1.BCAR_Jan_2011.all_floors.wall_3ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.495.RES3A.BCAR_Jan_2011.1to2_stories.wall_3ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.496.RES3B.BCAR_Jan_2011.1to2_stories.wall_3ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.497.RES2.BCAR_Jan_2011.manufactured_home_mobile.coastal_a_or_v_zone-Cost",
+    "contents.498.RES1.BCAR_Jan_2011.all_floors.elevated_open+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.499.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.500.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.501.RES1.BCAR_Jan_2011.all_floors.elevated_open+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.502.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.503.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.504.RES1.BCAR_Jan_2011.all_floors.elevated_open+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.505.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.506.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.507.RES1.BCAR_Jan_2011.all_floors.elevated_open+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.508.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.509.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.510.RES1.BCAR_Jan_2011.all_floors.elevated_open+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.511.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.512.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.513.RES1.BCAR_Jan_2011.all_floors.elevated_open+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.514.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.515.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.516.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.517.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.518.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.519.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.520.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.521.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.522.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.523.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.524.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.525.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.526.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.527.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.528.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.529.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.530.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.531.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.532.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.533.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "contents.534.RES3.USACE_Chicago.apartment_unit_grade-Cost",
+    "contents.535.RES1.BCAR_Jan_2011.one_story.with_basement.b14-Cost",
+    "contents.536.AGR1.USACE_Sacramento.usace_sacramento_farms.1_story.short_duration-Cost",
+    "contents.537.AGR1.USACE_Sacramento.usace_sacramento_farms.1_story.long_duration-Cost",
+    "contents.538.AGR1.USACE_Sacramento.usace_sacramento_farms.2_story.long_duration-Cost",
+    "contents.539.COM.USACE_NACCS.naccs_2_commercial_engineeered-Cost",
+    "contents.540.COM.USACE_NACCS.naccs_2_commercial_engineeered_waves-Cost",
+    "contents.541.COM.USACE_NACCS.naccs_3_commercial_non/pre_engineered-Cost",
+    "contents.542.COM.USACE_NACCS.naccs_3_commercial_non/pre_engineered_waves-Cost",
+    "contents.543.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_furniture_default_non_generic_engineered_building-Cost",
+    "contents.544.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_electronics_default_non_generic_engineered_building-Cost",
+    "contents.545.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_clothing_default_non_generic_engineered_building-Cost",
+    "contents.546.COM1.FEMA_BCA_Toolkit.bca_toolkit_service_station_default_non_generic_engineered_building-Cost",
+    "contents.547.COM1.FEMA_BCA_Toolkit.bca_toolkit_convenience_store_default_non_generic_engineered_building-Cost",
+    "contents.548.COM1.FEMA_BCA_Toolkit.bca_toolkit_grocery_default_non_generic_engineered_building-Cost",
+    "contents.549.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_furniture_default_generic_engineered_building-Cost",
+    "contents.550.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_electronics_default_generic_engineered_building-Cost",
+    "contents.551.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_clothing_default_generic_engineered_building-Cost",
+    "contents.552.COM1.FEMA_BCA_Toolkit.bca_toolkit_service_station_default_generic_engineered_building-Cost",
+    "contents.553.COM1.FEMA_BCA_Toolkit.bca_toolkit_convenience_store_default_generic_engineered_building-Cost",
+    "contents.554.COM1.FEMA_BCA_Toolkit.bca_toolkit_grocery_default_generic_engineered_building-Cost",
+    "contents.555.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_furniture_default_generic_non_engineered_building-Cost",
+    "contents.556.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_electronics_default_generic_non_engineered_building-Cost",
+    "contents.557.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_clothing_default_generic_non_engineered_building-Cost",
+    "contents.558.COM1.FEMA_BCA_Toolkit.bca_toolkit_service_station_default_generic_non_engineered_building-Cost",
+    "contents.559.COM1.FEMA_BCA_Toolkit.bca_toolkit_convenience_store_default_generic_non_engineered_building-Cost",
+    "contents.560.COM1.FEMA_BCA_Toolkit.bca_toolkit_grocery_default_generic_non_engineered_building-Cost",
+    "contents.561.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_furniture_default_non_generic_non_engineered_building-Cost",
+    "contents.562.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_electronics_default_non_generic_non_engineered_building-Cost",
+    "contents.563.COM1.FEMA_BCA_Toolkit.bca_toolkit_retail_clothing_default_non_generic_non_engineered_building-Cost",
+    "contents.564.COM1.FEMA_BCA_Toolkit.bca_toolkit_service_station_default_non_generic_non_engineered_building-Cost",
+    "contents.565.COM1.FEMA_BCA_Toolkit.bca_toolkit_convenience_store_default_non_generic_non_engineered_building-Cost",
+    "contents.566.COM1.FEMA_BCA_Toolkit.bca_toolkit_grocery_default_non_generic_non_engineered_building-Cost",
+    "contents.567.COM1.FEMA_BCA_Toolkit.convenience_store.engineered-Cost",
+    "contents.568.COM1.FEMA_BCA_Toolkit.convenience_store.non_engineered-Cost",
+    "contents.569.COM1.FEMA_BCA_Toolkit.grocery.engineered-Cost",
+    "contents.570.COM1.FEMA_BCA_Toolkit.grocery.non_engineered-Cost",
+    "contents.571.COM1.FEMA_BCA_Toolkit.retail_clothing.engineered-Cost",
+    "contents.572.COM1.FEMA_BCA_Toolkit.retail_clothing.non_engineered-Cost",
+    "contents.573.COM1.FEMA_BCA_Toolkit.retail_electronics.engineered-Cost",
+    "contents.574.COM1.FEMA_BCA_Toolkit.retail_electronics.non_engineered-Cost",
+    "contents.575.COM1.FEMA_BCA_Toolkit.retail_furniture.engineered-Cost",
+    "contents.576.COM1.FEMA_BCA_Toolkit.retail_furniture.non_engineered-Cost",
+    "contents.577.COM1.FEMA_BCA_Toolkit.service_station.engineered-Cost",
+    "contents.578.COM1.FEMA_BCA_Toolkit.service_station.non_engineered-Cost",
+    "contents.579.COM1.USACE_New_Orleans.usace_new_orleans_department_store.fresh_water.short_duration-Cost",
+    "contents.580.COM1.USACE_New_Orleans.usace_new_orleans_department_store.salt_water.long_duration-Cost",
+    "contents.581.COM1.USACE_New_Orleans.usace_new_orleans_large_grocery.fresh_water.short_duration-Cost",
+    "contents.582.COM1.USACE_New_Orleans.usace_new_orleans_large_grocery.salt_water.long_duration-Cost",
+    "contents.583.COM1.USACE_Sacramento.usace_sacramento_food_stores.1_story.short_duration-Cost",
+    "contents.584.COM1.USACE_Sacramento.usace_sacramento_furniture_retail.1_story.short_duration-Cost",
+    "contents.585.COM1.USACE_Sacramento.usace_sacramento_grocery_store.1_story.short_duration-Cost",
+    "contents.586.COM1.USACE_Sacramento.usace_sacramento_retail.1_story.short_duration-Cost",
+    "contents.587.COM1.USACE_Sacramento.usace_sacramento_shopping_centers.1_story.short_duration-Cost",
+    "contents.588.COM1.USACE_Sacramento.usace_sacramento_food_stores.2_story.short_duration-Cost",
+    "contents.589.COM1.USACE_Sacramento.usace_sacramento_furniture_retail.2_story.short_duration-Cost",
+    "contents.590.COM1.USACE_Sacramento.usace_sacramento_grocery_store.2_story.short_duration-Cost",
+    "contents.591.COM1.USACE_Sacramento.usace_sacramento_retail.2_story.short_duration-Cost",
+    "contents.592.COM1.USACE_Sacramento.usace_sacramento_shopping_centers.2_story.short_duration-Cost",
+    "contents.593.COM1.USACE_Sacramento.usace_sacramento_food_stores.1_story.long_duration-Cost",
+    "contents.594.COM1.USACE_Sacramento.usace_sacramento_furniture_retail.1_story.long_duration-Cost",
+    "contents.595.COM1.USACE_Sacramento.usace_sacramento_grocery_store.1_story.long_duration-Cost",
+    "contents.596.COM1.USACE_Sacramento.usace_sacramento_retail.1_story.long_duration-Cost",
+    "contents.597.COM1.USACE_Sacramento.usace_sacramento_shopping_centers.1_story.long_duration-Cost",
+    "contents.598.COM1.USACE_Sacramento.usace_sacramento_food_stores.2_story.long_duration-Cost",
+    "contents.599.COM1.USACE_Sacramento.usace_sacramento_furniture_retail.2_story.long_duration-Cost",
+    "contents.600.COM1.USACE_Sacramento.usace_sacramento_grocery_store.2_story.long_duration-Cost",
+    "contents.601.COM1.USACE_Sacramento.usace_sacramento_retail.2_story.long_duration-Cost",
+    "contents.602.COM1.USACE_Sacramento.usace_sacramento_shopping_centers.2_story.long_duration-Cost",
+    "contents.603.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.refrig_default_non_generic_engineered_building-Cost",
+    "contents.604.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.non_refrig_default_non_generic_engineered_building-Cost",
+    "contents.605.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.refrig_default_generic_engineered_building-Cost",
+    "contents.606.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.non_refrig_default_generic_engineered_building-Cost",
+    "contents.607.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.refrig_default_generic_non_engineered_building-Cost",
+    "contents.608.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.non_refrig_default_generic_non_engineered_building-Cost",
+    "contents.609.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.refrig_default_non_generic_non_engineered_building-Cost",
+    "contents.610.COM2.FEMA_BCA_Toolkit.bca_toolkit_warehouse.non_refrig_default_non_generic_non_engineered_building-Cost",
+    "contents.611.COM2.USACE_New_Orleans.usace_new_orleans_warehouse.fresh_water.short_duration-Cost",
+    "contents.612.COM2.USACE_New_Orleans.usace_new_orleans_warehouse.salt_water.long_duration-Cost",
+    "contents.613.COM2.FEMA_BCA_Toolkit.warehouse.non_refrig_default.engineered-Cost",
+    "contents.614.COM2.FEMA_BCA_Toolkit.warehouse.non_refrig_default.non_engineered-Cost",
+    "contents.615.COM2.FEMA_BCA_Toolkit.warehouse.refrig_default.engineered-Cost",
+    "contents.616.COM2.FEMA_BCA_Toolkit.warehouse.refrig_default.non_engineered-Cost",
+    "contents.617.COM2.USACE_Sacramento.usace_sacramento_warehouse.1_story.short_duration-Cost",
+    "contents.618.COM2.USACE_Sacramento.usace_sacramento_warehouse.2_story.short_duration-Cost",
+    "contents.619.COM2.USACE_Sacramento.usace_sacramento_warehouse.1_story.long_duration-Cost",
+    "contents.620.COM2.USACE_Sacramento.usace_sacramento_warehouse.2_story.long_duration-Cost",
+    "contents.621.COM3.FEMA_BCA_Toolkit.protective_services.engineered-Cost",
+    "contents.622.COM3.FEMA_BCA_Toolkit.protective_services.non_engineered-Cost",
+    "contents.623.COM3.USACE_Sacramento.usace_sacramento_service_auto.1_story.short_duration-Cost",
+    "contents.624.COM3.USACE_Sacramento.usace_sacramento_service_auto.2_story.short_duration-Cost",
+    "contents.625.COM3.USACE_Sacramento.usace_sacramento_service_auto.1_story.long_duration-Cost",
+    "contents.626.COM3.USACE_Sacramento.usace_sacramento_service_auto.2_story.long_duration-Cost",
+    "contents.627.COM4.FEMA_BCA_Toolkit.bca_toolkit_protective_services_default_non_generic_engineered_building-Cost",
+    "contents.628.COM4.FEMA_BCA_Toolkit.bca_toolkit_office_one_story_default_non_generic_engineered_building-Cost",
+    "contents.629.COM4.FEMA_BCA_Toolkit.bca_toolkit_protective_services_default_generic_engineered_building-Cost",
+    "contents.630.COM4.FEMA_BCA_Toolkit.bca_toolkit_office_one_story_default_generic_engineered_building-Cost",
+    "contents.631.COM4.FEMA_BCA_Toolkit.bca_toolkit_protective_services_default_generic_non_engineered_building-Cost",
+    "contents.632.COM4.FEMA_BCA_Toolkit.bca_toolkit_office_one_story_default_generic_non_engineered_building-Cost",
+    "contents.633.COM4.FEMA_BCA_Toolkit.bca_toolkit_protective_services_default_non_generic_non_engineered_building-Cost",
+    "contents.634.COM4.FEMA_BCA_Toolkit.bca_toolkit_office_one_story_default_non_generic_non_engineered_building-Cost",
+    "contents.635.COM4.FEMA_BCA_Toolkit.office_one_story.engineered-Cost",
+    "contents.636.COM4.FEMA_BCA_Toolkit.office_one_story.non_engineered-Cost",
+    "contents.637.COM4.USACE_New_Orleans.usace_new_orleans_utility_company.fresh_water.short_duration-Cost",
+    "contents.638.COM4.USACE_New_Orleans.usace_new_orleans_utility_company.salt_water.long_duration-Cost",
+    "contents.639.COM4.USACE_Sacramento.usace_sacramento_office.1_story.short_duration-Cost",
+    "contents.640.COM4.USACE_Sacramento.usace_sacramento_office.2_story.short_duration-Cost",
+    "contents.641.COM4.USACE_Sacramento.usace_sacramento_office.1_story.long_duration-Cost",
+    "contents.642.COM4.USACE_Sacramento.usace_sacramento_office.2_story.long_duration-Cost",
+    "contents.643.COM6.FEMA_BCA_Toolkit.bca_toolkit_hospital_default_non_generic_engineered_building-Cost",
+    "contents.644.COM6.FEMA_BCA_Toolkit.bca_toolkit_hospital_default_generic_engineered_building-Cost",
+    "contents.645.COM6.FEMA_BCA_Toolkit.bca_toolkit_hospital_default_generic_non_engineered_building-Cost",
+    "contents.646.COM6.FEMA_BCA_Toolkit.bca_toolkit_hospital_default_non_generic_non_engineered_building-Cost",
+    "contents.647.COM6.FEMA_BCA_Toolkit.hospital.engineered-Cost",
+    "contents.648.COM6.FEMA_BCA_Toolkit.hospital.non_engineered-Cost",
+    "contents.649.COM6.USACE_New_Orleans.usace_new_orleans_medical_office.fresh_water.short_duration-Cost",
+    "contents.650.COM6.USACE_New_Orleans.usace_new_orleans_medical_office.salt_water.long_duration-Cost",
+    "contents.651.COM6.USACE_Sacramento.usace_sacramento_medical.1_story.short_duration-Cost",
+    "contents.652.COM6.USACE_Sacramento.usace_sacramento_medical.2_story.short_duration-Cost",
+    "contents.653.COM6.USACE_Sacramento.usace_sacramento_medical.1_story.long_duration-Cost",
+    "contents.654.COM6.USACE_Sacramento.usace_sacramento_medical.2_story.long_duration-Cost",
+    "contents.655.COM7.FEMA_BCA_Toolkit.bca_toolkit_medical_office_default_non_generic_engineered_building-Cost",
+    "contents.656.COM7.FEMA_BCA_Toolkit.bca_toolkit_medical_office_default_generic_engineered_building-Cost",
+    "contents.657.COM7.FEMA_BCA_Toolkit.bca_toolkit_medical_office_default_generic_non_engineered_building-Cost",
+    "contents.658.COM7.FEMA_BCA_Toolkit.bca_toolkit_medical_office_default_non_generic_non_engineered_building-Cost",
+    "contents.659.COM7.FEMA_BCA_Toolkit.medical_office.engineered-Cost",
+    "contents.660.COM7.FEMA_BCA_Toolkit.medical_office.non_engineered-Cost",
+    "contents.661.COM8.FEMA_BCA_Toolkit.bca_toolkit_fast_food_default_non_generic_engineered_building-Cost",
+    "contents.662.COM8.FEMA_BCA_Toolkit.bca_toolkit_non_fast_food_default_non_generic_engineered_building-Cost",
+    "contents.663.COM8.FEMA_BCA_Toolkit.bca_toolkit_recreation_default_non_generic_engineered_building-Cost",
+    "contents.664.COM8.FEMA_BCA_Toolkit.bca_toolkit_fast_food_default_generic_engineered_building-Cost",
+    "contents.665.COM8.FEMA_BCA_Toolkit.bca_toolkit_non_fast_food_default_generic_engineered_building-Cost",
+    "contents.666.COM8.FEMA_BCA_Toolkit.bca_toolkit_recreation_default_generic_engineered_building-Cost",
+    "contents.667.COM8.FEMA_BCA_Toolkit.bca_toolkit_fast_food_default_generic_non_engineered_building-Cost",
+    "contents.668.COM8.FEMA_BCA_Toolkit.bca_toolkit_non_fast_food_default_generic_non_engineered_building-Cost",
+    "contents.669.COM8.FEMA_BCA_Toolkit.bca_toolkit_recreation_default_generic_non_engineered_building-Cost",
+    "contents.670.COM8.FEMA_BCA_Toolkit.bca_toolkit_fast_food_default_non_generic_non_engineered_building-Cost",
+    "contents.671.COM8.FEMA_BCA_Toolkit.bca_toolkit_non_fast_food_default_non_generic_non_engineered_building-Cost",
+    "contents.672.COM8.FEMA_BCA_Toolkit.bca_toolkit_recreation_default_non_generic_non_engineered_building-Cost",
+    "contents.673.COM8.FEMA_BCA_Toolkit.fast_food.engineered-Cost",
+    "contents.674.COM8.FEMA_BCA_Toolkit.fast_food.non_engineered-Cost",
+    "contents.675.COM8.FEMA_BCA_Toolkit.non_fast_food.engineered-Cost",
+    "contents.676.COM8.FEMA_BCA_Toolkit.non_fast_food.non_engineered-Cost",
+    "contents.677.COM8.FEMA_BCA_Toolkit.recreation.engineered-Cost",
+    "contents.678.COM8.FEMA_BCA_Toolkit.recreation.non_engineered-Cost",
+    "contents.679.COM8.USACE_Sacramento.usace_sacramento_restaurant.1_story.short_duration-Cost",
+    "contents.680.COM8.USACE_Sacramento.usace_sacramento_restaurant_fast_food.1_story.short_duration-Cost",
+    "contents.681.COM8.USACE_Sacramento.usace_sacramento_recreation.1_story.short_duration-Cost",
+    "contents.682.COM8.USACE_Sacramento.usace_sacramento_restaurant.2_story.short_duration-Cost",
+    "contents.683.COM8.USACE_Sacramento.usace_sacramento_restaurant_fast_food.2_story.short_duration-Cost",
+    "contents.684.COM8.USACE_Sacramento.usace_sacramento_recreation.2_story.short_duration-Cost",
+    "contents.685.COM8.USACE_Sacramento.usace_sacramento_restaurant.1_story.long_duration-Cost",
+    "contents.686.COM8.USACE_Sacramento.usace_sacramento_restaurant_fast_food.1_story.long_duration-Cost",
+    "contents.687.COM8.USACE_Sacramento.usace_sacramento_recreation.1_story.long_duration-Cost",
+    "contents.688.COM8.USACE_Sacramento.usace_sacramento_restaurant.2_story.long_duration-Cost",
+    "contents.689.COM8.USACE_Sacramento.usace_sacramento_restaurant_fast_food.2_story.long_duration-Cost",
+    "contents.690.COM8.USACE_Sacramento.usace_sacramento_recreation.2_story.long_duration-Cost",
+    "contents.691.EDU1.FEMA_BCA_Toolkit.bca_toolkit_schools_default_non_generic_engineered_building-Cost",
+    "contents.692.EDU1.FEMA_BCA_Toolkit.bca_toolkit_schools_default_generic_engineered_building-Cost",
+    "contents.693.EDU1.FEMA_BCA_Toolkit.bca_toolkit_schools_default_generic_non_engineered_building-Cost",
+    "contents.694.EDU1.FEMA_BCA_Toolkit.bca_toolkit_schools_default_non_generic_non_engineered_building-Cost",
+    "contents.695.EDU1.FEMA_BCA_Toolkit.schools.engineered-Cost",
+    "contents.696.EDU1.FEMA_BCA_Toolkit.schools.non_engineered-Cost",
+    "contents.697.EDU1.USACE_New_Orleans.usace_new_orleans_elementary_school.fresh_water.short_duration-Cost",
+    "contents.698.EDU1.USACE_New_Orleans.usace_new_orleans_elementary_school.salt_water.long_duration-Cost",
+    "contents.699.EDU1.USACE_Sacramento.usace_sacramento_schools.1_story.short_duration-Cost",
+    "contents.700.EDU1.USACE_Sacramento.usace_sacramento_schools.2_story.short_duration-Cost",
+    "contents.701.EDU1.USACE_Sacramento.usace_sacramento_schools.1_story.long_duration-Cost",
+    "contents.702.EDU1.USACE_Sacramento.usace_sacramento_schools.2_story.long_duration-Cost",
+    "contents.703.EDU2.USACE_New_Orleans.usace_new_orleans_college.fresh_water.short_duration-Cost",
+    "contents.704.EDU2.USACE_New_Orleans.usace_new_orleans_college.salt_water.long_duration-Cost",
+    "contents.705.GOV1.USACE_New_Orleans.usace_new_orleans_government_facility.fresh_water.short_duration-Cost",
+    "contents.706.GOV1.USACE_New_Orleans.usace_new_orleans_government_facility.salt_water.long_duration-Cost",
+    "contents.707.GOV1.USACE_Sacramento.usace_sacramento_government.1_story.short_duration-Cost",
+    "contents.708.GOV1.USACE_Sacramento.usace_sacramento_government.2_story.short_duration-Cost",
+    "contents.709.GOV1.USACE_Sacramento.usace_sacramento_government.1_story.long_duration-Cost",
+    "contents.710.GOV1.USACE_Sacramento.usace_sacramento_government.2_story.long_duration-Cost",
+    "contents.711.IND1.USACE_Sacramento.usace_sacramento_heavy.1_story.short_duration-Cost",
+    "contents.712.IND1.USACE_Sacramento.usace_sacramento_heavy.2_story.short_duration-Cost",
+    "contents.713.IND1.USACE_Sacramento.usace_sacramento_heavy.1_story.long_duration-Cost",
+    "contents.714.IND1.USACE_Sacramento.usace_sacramento_heavy.2_story.long_duration-Cost",
+    "contents.715.IND2.FEMA_BCA_Toolkit.bca_toolkit_industrial_light_default_non_generic_engineered_building-Cost",
+    "contents.716.IND2.FEMA_BCA_Toolkit.bca_toolkit_industrial_light_default_generic_engineered_building-Cost",
+    "contents.717.IND2.FEMA_BCA_Toolkit.bca_toolkit_industrial_light_default_generic_non_engineered_building-Cost",
+    "contents.718.IND2.FEMA_BCA_Toolkit.bca_toolkit_industrial_light_default_non_generic_non_engineered_building-Cost",
+    "contents.719.IND2.FEMA_BCA_Toolkit.industrial_light.engineered-Cost",
+    "contents.720.IND2.FEMA_BCA_Toolkit.industrial_light.non_engineered-Cost",
+    "contents.721.IND2.USACE_Sacramento.usace_sacramento_light.1_story.short_duration-Cost",
+    "contents.722.IND2.USACE_Sacramento.usace_sacramento_light.2_story.short_duration-Cost",
+    "contents.723.IND2.USACE_Sacramento.usace_sacramento_light.1_story.long_duration-Cost",
+    "contents.724.IND2.USACE_Sacramento.usace_sacramento_light.2_story.long_duration-Cost",
+    "contents.725.REL1.FEMA_BCA_Toolkit.bca_toolkit_religious_facilities_default_non_generic_engineered_building-Cost",
+    "contents.726.REL1.FEMA_BCA_Toolkit.bca_toolkit_religious_facilities_default_generic_engineered_building-Cost",
+    "contents.727.REL1.FEMA_BCA_Toolkit.bca_toolkit_religious_facilities_default_generic_non_engineered_building-Cost",
+    "contents.728.REL1.FEMA_BCA_Toolkit.bca_toolkit_religious_facilities_default_non_generic_non_engineered_building-Cost",
+    "contents.729.REL1.FEMA_BCA_Toolkit.religious_facilities.engineered-Cost",
+    "contents.730.REL1.FEMA_BCA_Toolkit.religious_facilities.non_engineered-Cost",
+    "contents.731.REL1.USACE_Sacramento.usace_sacramento_churches.1_story.short_duration-Cost",
+    "contents.732.REL1.USACE_Sacramento.usace_sacramento_churches.2_story.short_duration-Cost",
+    "contents.733.REL1.USACE_Sacramento.usace_sacramento_churches.1_story.long_duration-Cost",
+    "contents.734.REL1.USACE_Sacramento.usace_sacramento_churches.2_story.long_duration-Cost",
+    "contents.735.RES1.USACE_NACCS.naccs_5a_single_story_residence_no_basement-Cost",
+    "contents.736.RES1.USACE_NACCS.naccs_5a_single_story_residence_no_basement_wave_crawlspace-Cost",
+    "contents.737.RES1.USACE_NACCS.naccs_5b_two_story_residence_no_basement-Cost",
+    "contents.738.RES1.USACE_NACCS.naccs_5b_two_story_residence_no_basement_wave_crawlspace-Cost",
+    "contents.739.RES1.USACE_NACCS.naccs_6a_single_story_residence_with_basement-Cost",
+    "contents.740.RES1.USACE_NACCS.naccs_6b_two_story_residence_with_basement-Cost",
+    "contents.741.RES1.USACE_NACCS.naccs_7a_building_on_open_pile_foundation-Cost",
+    "contents.742.RES1.USACE_NACCS.naccs_7a_building_on_open_pile_foundation_waves-Cost",
+    "contents.743.RES1.USACE_NACCS.naccs_7b_building_on_pile_foundation_with_enclosure-Cost",
+    "contents.744.RES1.USACE_NACCS.naccs_7b_building_on_pile_foundation_with_enclosure_waves-Cost",
+    "contents.745.RES1.USACE_Generic.single_family_residential.1_story_with_basements-Cost",
+    "contents.746.RES1.USACE_Generic.single_family_residential.2_or_more_stories_with_basements-Cost",
+    "contents.747.RES1.USACE_Generic.single_family_residential.split_level_with_basements-Cost",
+    "contents.748.RES1.USACE_Generic.single_family_residential.1_story_with_no_basement-Cost",
+    "contents.749.RES1.USACE_Generic.single_family_residential.2_or_more_stories_with_no_basements-Cost",
+    "contents.750.RES1.USACE_Generic.single_family_residential.split_level_with_no_basements-Cost",
+    "contents.751.RES1.FEMA_BCA_Toolkit.bca_toolkit_slab_caz_and_v_zone_expert_panel-Cost",
+    "contents.752.RES1.FEMA_BCA_Toolkit.bca_toolkit_wall_2_feet_caz_and_v_zone_expert_panel-Cost",
+    "contents.753.RES1.FEMA_BCA_Toolkit.bca_toolkit_wall_3_feet_caz_and_v_zone_expert_panel-Cost",
+    "contents.754.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+2_caz_and_v_zone_expert_panel-Cost",
+    "contents.755.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+4_caz_and_v_zone_expert_panel-Cost",
+    "contents.756.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+6_caz_and_v_zone_expert_panel-Cost",
+    "contents.757.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+8_caz_and_v_zone_expert_panel-Cost",
+    "contents.758.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+10_caz_and_v_zone_expert_panel-Cost",
+    "contents.759.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+12_caz_and_v_zone_expert_panel-Cost",
+    "contents.760.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+2_caz_and_v_zone_expert_panel-Cost",
+    "contents.761.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+4_caz_and_v_zone_expert_panel-Cost",
+    "contents.762.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+6_caz_and_v_zone_expert_panel-Cost",
+    "contents.763.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+8_caz_and_v_zone_expert_panel-Cost",
+    "contents.764.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+10_caz_and_v_zone_expert_panel-Cost",
+    "contents.765.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+12_caz_and_v_zone_expert_panel-Cost",
+    "contents.766.RES1.FEMA_BCA_Toolkit.bca_toolkit_1_story_without_basement_outside_caz_usace_generic_riverine-Cost",
+    "contents.767.RES1.FEMA_BCA_Toolkit.bca_toolkit_2_story_without_basement_outside_caz_usace_generic_riverine-Cost",
+    "contents.768.RES1.FEMA_BCA_Toolkit.bca_toolkit_split_level_without_basement_outside_caz_usace_generic_riverine-Cost",
+    "contents.769.RES1.FEMA_BCA_Toolkit.bca_toolkit_1_story_with_basement_outside_caz_usace_generic_riverine-Cost",
+    "contents.770.RES1.FEMA_BCA_Toolkit.bca_toolkit_2_story_with_basement_outside_caz_usace_generic_riverine-Cost",
+    "contents.771.RES1.FEMA_BCA_Toolkit.bca_toolkit_split_level_with_basement_outside_caz_usace_generic_riverine-Cost",
+    "contents.772.RES1.FEMA_FIMA.fema_fia_split_level_zone_a-Cost",
+    "contents.773.RES1.FEMA_FIMA.fema_fia_two_or_more_stories_zone_a-Cost",
+    "contents.774.RES1.FEMA_FIMA.fema_fia_split_level_zone_a-Cost",
+    "contents.775.RES1.FEMA_FIMA.fema_fia_one_story_zone_a-Cost",
+    "contents.776.RES1.FEMA_FIMA.fema_fia_coastal_building_zone_v-Cost",
+    "contents.777.RES1.FEMA_FIMA.fema_fia_two_or_more_stories_zone_a-Cost",
+    "contents.778.RES1.FEMA_FIMA.fema_fia_one_story_zone_a-Cost",
+    "contents.779.RES1.FEMA_FIMA.fema_fia_coastal_building_zone_v-Cost",
+    "contents.780.RES1.FEMA_FIMA.fema_fia.split_level.with_basement_split_level-Cost",
+    "contents.781.RES1.FEMA_FIMA.fema_fia_default_one_story_zone_a-Cost",
+    "contents.782.RES1.FEMA_FIMA.fema_fia.1_story.no_basement_one_story-Cost",
+    "contents.783.RES1.FEMA_FIMA.fema_fia.2_story.no_basement_two_or_more_stories-Cost",
+    "contents.784.RES1.FEMA_FIMA.fema_fia_default_one_story_zone_a-Cost",
+    "contents.785.RES1.FEMA_FIMA.fema_fia_default_coastal_building_zone_v-Cost",
+    "contents.786.RES1.FEMA_FIMA.fema_fia_default_two_or_more_stories_zone_a-Cost",
+    "contents.787.RES1.FEMA_FIMA.fema_fia.1_story.with_basement_one_story-Cost",
+    "contents.788.RES1.FEMA_FIMA.fema_fia_default_split_level_zone_a-Cost",
+    "contents.789.RES1.FEMA_FIMA.fema_fia_default_two_or_more_stories_zone_a-Cost",
+    "contents.790.RES1.FEMA_FIMA.fema_fia_default_coastal_building_zone_v-Cost",
+    "contents.791.RES1.FEMA_BCA_Toolkit.1_story_single_family_home.basement.fema_fia_original_source-Cost",
+    "contents.792.RES1.FEMA_BCA_Toolkit.1_story_single_family_home.no_basement.fema_fia_original_source-Cost",
+    "contents.793.RES1.FEMA_BCA_Toolkit.split_level_single_family_home.basement.fema_fia_original_source-Cost",
+    "contents.794.RES1.FEMA_BCA_Toolkit.split_level_single_family_home.no_basement.fema_fia_original_source-Cost",
+    "contents.795.RES1.FEMA_BCA_Toolkit.2_or_more_story_single_family_home.basement.fema_fia_original_source-Cost",
+    "contents.796.RES1.FEMA_BCA_Toolkit.2_or_more_story_single_family_home.no_basement.fema_fia_original_source-Cost",
+    "contents.797.RES1.FEMA_BCA_Toolkit.single_family_home.basement.fema_fia_original_source-Cost",
+    "contents.798.RES1.FEMA_BCA_Toolkit.single_family_home.no_basement.fema_fia_original_source-Cost",
+    "contents.799.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.pier_foundation.fresh_water.short_duration-Cost",
+    "contents.800.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.pier_foundation.salt_water.long_duration-Cost",
+    "contents.801.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.slab_foundation.fresh_water.short_duration-Cost",
+    "contents.802.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.slab_foundation.salt_water.long_duration-Cost",
+    "contents.803.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.pier_foundation.fresh_water.short_duration-Cost",
+    "contents.804.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.pier_foundation.salt_water.long_duration-Cost",
+    "contents.805.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.slab_foundation.fresh_water.short_duration-Cost",
+    "contents.806.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.slab_foundation.salt_water.long_duration-Cost",
+    "contents.807.RES1.USACE_Generic.one_story.usace_generic.with_basement-Cost",
+    "contents.808.RES1.USACE_Generic.one_story.usace_generic.with_no_basement-Cost",
+    "contents.809.RES1.USACE_Generic.split_level.usace_generic.with_basement-Cost",
+    "contents.810.RES1.USACE_Generic.split_level.usace_generic.with_no_basement-Cost",
+    "contents.811.RES1.USACE_Generic.two_or_more_stories.usace_generic.with_basement-Cost",
+    "contents.812.RES1.USACE_Generic.two_or_more_stories.usace_generic.with_no_basement-Cost",
+    "contents.813.RES2.FEMA_BCA_Toolkit.bca_toolkit_manufactured_home_caz_and_v_zone_expert_panel-Cost",
+    "contents.814.RES2.FEMA_BCA_Toolkit.bca_toolkit_mobile_home_outside_caz_fema_fia_riverine_adjusted-Cost",
+    "contents.815.RES2.FEMA_FIMA.fema_fia_mobile_home_zone_a-Cost",
+    "contents.816.RES2.FEMA_FIMA.fema_fia_mobile_home-Cost",
+    "contents.817.RES2.FEMA_FIMA.fema_fia_default_mobile_home-Cost",
+    "contents.818.RES2.FEMA_FIMA.fema_fia_default_mobile_home_zone_a-Cost",
+    "contents.819.RES2.FEMA_BCA_Toolkit.mobile_home.no_basement.fema_fia_original_source-Cost",
+    "contents.820.RES3.USACE_NACCS.naccs_1a_1_apartments_1_story_no_basement-Cost",
+    "contents.821.RES3.USACE_NACCS.naccs_1a_3_apartments_3_story_no_basement-Cost",
+    "contents.822.RES3.USACE_NACCS.naccs_4a_urban_high_rise-Cost",
+    "contents.823.RES3.USACE_NACCS.naccs_4b_beach_high_rise-Cost",
+    "contents.824.RES3.USACE_NACCS.naccs_4b_beach_high_rise_waves-Cost",
+    "contents.825.RES3.FEMA_BCA_Toolkit.bca_toolkit_apartment_default_non_generic_engineered_building-Cost",
+    "contents.826.RES3.FEMA_BCA_Toolkit.bca_toolkit_apartment_default_generic_engineered_building-Cost",
+    "contents.827.RES3.FEMA_BCA_Toolkit.bca_toolkit_apartment_default_generic_non_engineered_building-Cost",
+    "contents.828.RES3.FEMA_BCA_Toolkit.bca_toolkit_apartment_default_non_generic_non_engineered_building-Cost",
+    "contents.829.RES3.FEMA_BCA_Toolkit.apartment.engineered-Cost",
+    "contents.830.RES3.FEMA_BCA_Toolkit.apartment.non_engineered-Cost",
+    "contents.831.RES4.FEMA_BCA_Toolkit.bca_toolkit_hotel_default_non_generic_engineered_building-Cost",
+    "contents.832.RES4.FEMA_BCA_Toolkit.bca_toolkit_hotel_default_generic_engineered_building-Cost",
+    "contents.833.RES4.FEMA_BCA_Toolkit.bca_toolkit_hotel_default_generic_non_engineered_building-Cost",
+    "contents.834.RES4.FEMA_BCA_Toolkit.bca_toolkit_hotel_default_non_generic_non_engineered_building-Cost",
+    "contents.835.RES4.FEMA_BCA_Toolkit.hotel.engineered-Cost",
+    "contents.836.RES4.FEMA_BCA_Toolkit.hotel.non_engineered-Cost",
+    "contents.837.RES4.USACE_Sacramento.usace_sacramento_hotel_full_service.1_story.short_duration-Cost",
+    "contents.838.RES4.USACE_Sacramento.usace_sacramento_hotel_full_service.2_story.short_duration-Cost",
+    "contents.839.RES4.USACE_Sacramento.usace_sacramento_hotel_full_service.1_story.long_duration-Cost",
+    "contents.840.RES4.USACE_Sacramento.usace_sacramento_hotel_full_service.2_story.long_duration-Cost",
+    "contents.841.RES5.FEMA_BCA_Toolkit.bca_toolkit_correctional_facility_default_non_generic_engineered_building-Cost",
+    "contents.842.RES5.FEMA_BCA_Toolkit.bca_toolkit_correctional_facility_default_generic_engineered_building-Cost",
+    "contents.843.RES5.FEMA_BCA_Toolkit.bca_toolkit_correctional_facility_default_generic_non_engineered_building-Cost",
+    "contents.844.RES5.FEMA_BCA_Toolkit.bca_toolkit_correctional_facility_default_non_generic_non_engineered_building-Cost",
+    "contents.845.RES5.FEMA_BCA_Toolkit.correctional_facility.engineered-Cost",
+    "contents.846.RES5.FEMA_BCA_Toolkit.correctional_facility.non_engineered-Cost",
+    "inventory.001.COM1.USACE_Galveston.average_retail_trade-Cost",
+    "inventory.002.COM1.USACE_Galveston.appliance_sales-Cost",
+    "inventory.003.COM1.USACE_Galveston.bait_stand-Cost",
+    "inventory.004.COM1.USACE_Galveston.book_store-Cost",
+    "inventory.005.COM1.USACE_Galveston.camera_store-Cost",
+    "inventory.006.COM1.USACE_Galveston.carpet_and_paint_shop-Cost",
+    "inventory.007.COM1.USACE_Galveston.crafts_-Cost",
+    "inventory.008.COM1.USACE_Galveston.chain_drug_store-Cost",
+    "inventory.009.COM1.USACE_Galveston.fabric_store-Cost",
+    "inventory.010.COM1.USACE_Galveston.feed_store-Cost",
+    "inventory.011.COM1.USACE_Galveston.florist-Cost",
+    "inventory.012.COM1.USACE_Galveston.fruit_stand-Cost",
+    "inventory.013.COM1.USACE_Galveston.gift_shop-Cost",
+    "inventory.014.COM1.USACE_Galveston.greenhouse-Cost",
+    "inventory.015.COM1.USACE_Galveston.small_grocery-Cost",
+    "inventory.016.COM1.USACE_Galveston.gun_shop-Cost",
+    "inventory.017.COM1.USACE_Galveston.hobby_shop-Cost",
+    "inventory.018.COM1.USACE_Galveston.lawnmower-Cost",
+    "inventory.019.COM1.USACE_Galveston.liquor_store-Cost",
+    "inventory.020.COM1.USACE_Galveston.meat_market-Cost",
+    "inventory.021.COM1.USACE_Galveston.motorcycle_dealer-Cost",
+    "inventory.022.COM1.USACE_Galveston.music_center-Cost",
+    "inventory.023.COM1.USACE_Galveston.plant_nursery-Cost",
+    "inventory.024.COM1.USACE_Galveston.paint_store-Cost",
+    "inventory.025.COM1.USACE_Galveston.pawn_shop-Cost",
+    "inventory.026.COM1.USACE_Galveston.remnant_shop-Cost",
+    "inventory.027.COM1.USACE_Galveston.service_station-Cost",
+    "inventory.028.COM1.USACE_Galveston.shoe_repair-Cost",
+    "inventory.029.COM1.USACE_Galveston.tractor_sales-Cost",
+    "inventory.030.COM1.USACE_Galveston.trailer_sales-Cost",
+    "inventory.031.COM1.USACE_Galveston.trophy_shop-Cost",
+    "inventory.032.COM1.USACE_Galveston.upholstery_shop-Cost",
+    "inventory.033.COM1.USACE_Galveston.used_appliances/cloth-Cost",
+    "inventory.034.COM1.USACE_Galveston.used_furniture-Cost",
+    "inventory.035.COM1.USACE_Galveston.vacuum_cleaner_sales-Cost",
+    "inventory.036.COM1.USACE_Galveston.video_games-Cost",
+    "inventory.037.COM1.USACE_Galveston.medium_grocery-Cost",
+    "inventory.038.COM1.USACE_Galveston.mens_clothing-Cost",
+    "inventory.039.COM1.USACE_Galveston.hardware-Cost",
+    "inventory.040.COM1.USACE_Galveston.toy_store-Cost",
+    "inventory.041.COM1.USACE_Galveston.boat_sales/service-Cost",
+    "inventory.042.COM1.USACE_Galveston.antique-Cost",
+    "inventory.043.COM1.USACE_Galveston.large_auto_dealer-Cost",
+    "inventory.044.COM1.USACE_Galveston.large_furniture-Cost",
+    "inventory.045.COM1.USACE_Galveston.bakery-Cost",
+    "inventory.046.COM2.USACE_Galveston.average_wholesale_trade-Cost",
+    "inventory.047.COM2.USACE_Galveston.auto_parts-Cost",
+    "inventory.048.COM2.USACE_Galveston.auto_parts/mufflers-Cost",
+    "inventory.049.COM2.USACE_Galveston.food_warehouse-Cost",
+    "inventory.050.COM2.USACE_Galveston.jewelry-Cost",
+    "inventory.051.COM2.USACE_Galveston.lumber_yard-Cost",
+    "inventory.052.COM2.USACE_Galveston.medical_supplies-Cost",
+    "inventory.053.COM2.USACE_Galveston.municipal_storage_warehouse-Cost",
+    "inventory.054.COM2.USACE_Galveston.paper_products_warehouse-Cost",
+    "inventory.055.COM2.USACE_Galveston.safety_equipment-Cost",
+    "inventory.056.COM2.USACE_Galveston.sporting_goods-Cost",
+    "inventory.057.COM2.USACE_Galveston.sporting_goods_warehouse-Cost",
+    "inventory.058.COM2.USACE_Galveston.chemical_storage-Cost",
+    "inventory.059.COM2.USACE_Galveston.machine_parts_storage-Cost",
+    "inventory.060.COM2.USACE_Galveston.t.v._repair-Cost",
+    "inventory.061.COM2.USACE_Galveston.trailer_parts-Cost",
+    "inventory.062.COM2.USACE_Galveston.warehouse-Cost",
+    "inventory.063.COM2.USACE_Galveston.beer_warehouse-Cost",
+    "inventory.064.COM2.USACE_Galveston.bottled_glass_warehouse-Cost",
+    "inventory.065.COM2.USACE_Galveston.cement_warehouse-Cost",
+    "inventory.066.COM2.USACE_Galveston.detergents_warehouse-Cost",
+    "inventory.067.COM2.USACE_Galveston.heacvy_machinery_warehouse-Cost",
+    "inventory.068.COM2.USACE_Galveston.petroleum_warehouse-Cost",
+    "inventory.069.COM2.USACE_Galveston.western_auto-Cost",
+    "inventory.070.IND1.USACE_Galveston.average_heavy_industrial-Cost",
+    "inventory.071.IND1.USACE_Galveston.cabinet_shop_mfg-Cost",
+    "inventory.072.IND1.USACE_Galveston.door_mfg-Cost",
+    "inventory.073.IND1.USACE_Galveston.fabrication_shop-Cost",
+    "inventory.074.IND1.USACE_Galveston.heat_exchanger_mfg-Cost",
+    "inventory.075.IND1.USACE_Galveston.lock_shop-Cost",
+    "inventory.076.IND1.USACE_Galveston.heavy_machine_shop-Cost",
+    "inventory.077.IND1.USACE_Galveston.light_machine_shop-Cost",
+    "inventory.078.IND1.USACE_Galveston.metal_coatings_serv.-Cost",
+    "inventory.079.IND1.USACE_Galveston.metal_recycling-Cost",
+    "inventory.080.IND1.USACE_Galveston.machine_research_lab-Cost",
+    "inventory.081.IND2.USACE_Galveston.average_light_industrial-Cost",
+    "inventory.082.IND2.USACE_Galveston.battery_mfg-Cost",
+    "inventory.083.IND2.USACE_Galveston.electronic_equip_mfg-Cost",
+    "inventory.084.IND2.USACE_Galveston.frame_shop-Cost",
+    "inventory.085.IND2.USACE_Galveston.furniture_mfg-Cost",
+    "inventory.086.IND2.USACE_Galveston.instrument_mfg-Cost",
+    "inventory.087.IND2.USACE_Galveston.leather_goods_mfg-Cost",
+    "inventory.088.IND2.USACE_Galveston.industrial_loading_dock-Cost",
+    "inventory.089.IND2.USACE_Galveston.industrial_locker_bldg-Cost",
+    "inventory.090.IND2.USACE_Galveston.newspaper_sales_office-Cost",
+    "inventory.091.IND2.USACE_Galveston.manufacturing_facility_office-Cost",
+    "inventory.092.IND2.USACE_Galveston.commercial_printing-Cost",
+    "inventory.093.IND3.USACE_Galveston.average_food/drugs/chemicals-Cost",
+    "inventory.094.IND3.USACE_Galveston.chemical_plant-Cost",
+    "inventory.095.IND3.USACE_Galveston.chemical_plant_bonding-Cost",
+    "inventory.096.IND3.USACE_Galveston.chemical_refinery-Cost",
+    "inventory.097.IND3.USACE_Galveston.deodorizer_bldg-Cost",
+    "inventory.098.IND3.USACE_Galveston.feed_mill-Cost",
+    "inventory.099.IND3.USACE_Galveston.food_processor-Cost",
+    "inventory.100.IND3.USACE_Galveston.chemical_laboratory-Cost",
+    "inventory.101.IND3.USACE_Galveston.detergent_manuf._facil.-Cost",
+    "inventory.102.IND3.USACE_Galveston.meat_packing-Cost",
+    "inventory.103.IND3.USACE_Galveston.detergent_mixer_bldg-Cost",
+    "inventory.104.IND3.USACE_Galveston.plastic_mfg-Cost",
+    "inventory.105.IND3.USACE_Galveston.caustic_material_refinery-Cost",
+    "inventory.106.IND4.USACE_Galveston.average_metals/minerals_processing-Cost",
+    "inventory.107.IND4.USACE_Galveston.foundry-Cost",
+    "inventory.108.IND4.USACE_Galveston.lead_refinery-Cost",
+    "inventory.109.IND4.USACE_Galveston.sand_&_gravel-Cost",
+    "inventory.110.IND4.USACE_Galveston.sheet_metal-Cost",
+    "inventory.111.IND5.USACE_Galveston.average_high_technology-Cost",
+    "inventory.112.IND6.USACE_Galveston.average_construction-Cost",
+    "inventory.113.IND6.USACE_Galveston.carpet_tile_flooring-Cost",
+    "inventory.114.IND6.USACE_Galveston.roofing_contractor-Cost",
+    "inventory.115.IND6.USACE_Galveston.plumbing_co-Cost",
+    "inventory.116.AGR1.USACE_Galveston.agriculture/dairy_processing-Cost",
+    "structural.105.RES1.FIA.one_floor.no_basement.a_zone-Cost",
+    "structural.106.RES1.FIA_Modified.one_floor.with_basement.a_zone-Cost",
+    "structural.107.RES1.FIA.two_floors.no_basement.a_zone-Cost",
+    "structural.108.RES1.FIA_Modified.two_floors.with_basement.a_zone-Cost",
+    "structural.109.RES1.FIA.three_or_more_floors.no_basement.a_zone-Cost",
+    "structural.110.RES1.FIA_Modified.three_or_more_floors.with_basement.a_zone-Cost",
+    "structural.111.RES1.FIA.split_level.no_basement.a_zone-Cost",
+    "structural.112.RES1.FIA_Modified.split_level.with_basement.a_zone-Cost",
+    "structural.113.RES1.FIA.one_floor.no_basement.v_zone-Cost",
+    "structural.114.RES1.FIA_Modified.one_floor.with_basement.v_zone-Cost",
+    "structural.115.RES1.FIA.two_floors.no_basement.v_zone-Cost",
+    "structural.116.RES1.FIA_Modified.two_floors.with_basement.v_zone-Cost",
+    "structural.117.RES1.FIA.three_or_more_floors.no_basement.v_zone-Cost",
+    "structural.118.RES1.FIA_Modified.three_or_more_floors.with_basement.v_zone-Cost",
+    "structural.119.RES1.FIA.split_level.no_basement.v_zone-Cost",
+    "structural.120.RES1.FIA_Modified.split_level.with_basement.v_zone-Cost",
+    "structural.121.RES1.FIA.one_floor.with_basement.a_zone-Cost",
+    "structural.122.RES1.FIA.two_floors.with_basement.a_zone-Cost",
+    "structural.123.RES1.FIA.three_or_more_floors.with_basement.a_zone-Cost",
+    "structural.124.RES1.FIA.split_level.with_basement.a_zone-Cost",
+    "structural.125.RES1.FIA.one_floor.with_basement.v_zone-Cost",
+    "structural.126.RES1.FIA.two_floors.with_basement.v_zone-Cost",
+    "structural.127.RES1.FIA.three_or_more_floors.with_basement.v_zone-Cost",
+    "structural.128.RES1.FIA.split_level.with_basement.v_zone-Cost",
+    "structural.129.RES1.USACE_IWR.one_story.no_basement-Cost",
+    "structural.130.RES1.USACE_IWR.two_or_more_stories.no_basement-Cost",
+    "structural.131.RES1.USACE_IWR.split_level.no_basement-Cost",
+    "structural.132.RES1.USACE_Chicago.one_story.no_basement-Cost",
+    "structural.133.RES1.USACE_Chicago.one_story.with_basement-Cost",
+    "structural.134.RES1.USACE_Chicago.split_level.no_basement-Cost",
+    "structural.135.RES1.USACE_Chicago.split_level.with_basement-Cost",
+    "structural.136.RES1.USACE_Chicago.two_story.no_basement-Cost",
+    "structural.137.RES1.USACE_Chicago.two_story.with_basement-Cost",
+    "structural.138.RES1.USACE_Galveston.one_&_1/2_story.no_basement-Cost",
+    "structural.139.RES1.USACE_Galveston.one_story.no_basement-Cost",
+    "structural.140.RES1.USACE_Galveston.two_story.no_basement-Cost",
+    "structural.141.RES1.USACE_New_Orleans.one_story.pier_foundation.fresh_water.short_duration-Cost",
+    "structural.142.RES1.USACE_New_Orleans.one_story.pier_foundation.fresh_water.long_duration-Cost",
+    "structural.143.RES1.USACE_New_Orleans.one_story.slab_foundation.fresh_water.short_duration-Cost",
+    "structural.144.RES1.USACE_New_Orleans.one_story.slab_foundation.fresh_water.long_duration-Cost",
+    "structural.145.RES1.USACE_New_Orleans.one_story.pier_foundation.salt_water.short_duration-Cost",
+    "structural.146.RES1.USACE_New_Orleans.one_story.pier_foundation.salt_water.long_duration-Cost",
+    "structural.147.RES1.USACE_New_Orleans.one_story.slab_foundation.salt_water.short_duration-Cost",
+    "structural.148.RES1.USACE_New_Orleans.one_story.slab_foundation.salt_water.long_duration-Cost",
+    "structural.149.RES1.USACE_New_Orleans.one_story.fresh_water.short_duration-Cost",
+    "structural.150.RES1.USACE_New_Orleans.one_story.fresh_water.long_duration-Cost",
+    "structural.151.RES1.USACE_New_Orleans.one_story.salt_water.short_duration-Cost",
+    "structural.152.RES1.USACE_New_Orleans.one_story.salt_water.long_duration-Cost",
+    "structural.153.RES1.USACE_New_Orleans.one_story.pier_foundation.fresh_water.short_duration-Cost",
+    "structural.154.RES1.USACE_New_Orleans.one_story.slab_foundation.fresh_water.short_duration-Cost",
+    "structural.155.RES1.USACE_New_Orleans.one_story.pier_foundation.salt_water.long_duration-Cost",
+    "structural.156.RES1.USACE_New_Orleans.one_story.slab_foundation.salt_water.long_duration-Cost",
+    "structural.157.RES1.USACE_New_Orleans.two_story.pier_foundation.fresh_water.short_duration-Cost",
+    "structural.158.RES1.USACE_New_Orleans.two_story.pier_foundation.fresh_water.long_duration-Cost",
+    "structural.159.RES1.USACE_New_Orleans.two_story.slab_foundation.fresh_water.short_duration-Cost",
+    "structural.160.RES1.USACE_New_Orleans.two_story.slab_foundation.fresh_water.long_duration-Cost",
+    "structural.161.RES1.USACE_New_Orleans.two_story.pier_foundation.salt_water.short_duration-Cost",
+    "structural.162.RES1.USACE_New_Orleans.two_story.pier_foundation.salt_water.long_duration-Cost",
+    "structural.163.RES1.USACE_New_Orleans.two_story.slab_foundation.salt_water.short_duration-Cost",
+    "structural.164.RES1.USACE_New_Orleans.two_story.slab_foundation.salt_water.long_duration-Cost",
+    "structural.165.RES1.USACE_New_Orleans.two_story.fresh_water.short_duration-Cost",
+    "structural.166.RES1.USACE_New_Orleans.two_story.fresh_water.long_duration-Cost",
+    "structural.167.RES1.USACE_New_Orleans.two_story.salt_water.short_duration-Cost",
+    "structural.168.RES1.USACE_New_Orleans.two_story.salt_water.long_duration-Cost",
+    "structural.169.RES1.USACE_New_Orleans.two_story.pier_foundation.fresh_water.short_duration-Cost",
+    "structural.170.RES1.USACE_New_Orleans.two_story.slab_foundation.fresh_water.long_duration-Cost",
+    "structural.171.RES1.USACE_New_Orleans.two_story.pier_foundation.salt_water.short_duration-Cost",
+    "structural.172.RES1.USACE_New_Orleans.two_story.slab_foundation.salt_water.long_duration-Cost",
+    "structural.173.RES1.USACE_St_Paul.one_story-Cost",
+    "structural.174.RES1.USACE_St_Paul.two_story-Cost",
+    "structural.175.RES1.USACE_Wilmington.one_&_1/2_story.pile_foundation-Cost",
+    "structural.176.RES1.USACE_Wilmington.one_&_1/2_story-Cost",
+    "structural.177.RES1.USACE_Wilmington.one_&_1/2_story_with_1/2_living_area_below-Cost",
+    "structural.178.RES1.USACE_Wilmington.one_story.pile_foundation-Cost",
+    "structural.179.RES1.USACE_Wilmington.one_story-Cost",
+    "structural.180.RES1.USACE_Wilmington.one_story_with_1/2_living_area_below-Cost",
+    "structural.181.RES1.USACE_Wilmington.one_story_with_basement-Cost",
+    "structural.182.RES1.USACE_Wilmington.split_level-Cost",
+    "structural.183.RES1.USACE_Wilmington.two_story.pile_foundation-Cost",
+    "structural.184.RES1.USACE_Wilmington.two_story-Cost",
+    "structural.185.RES1.USACE_Wilmington.two_story_with_1/2_living_area_below-Cost",
+    "structural.189.RES2.FIA.mobile_home.a_zone-Cost",
+    "structural.190.RES2.FIA.mobile_home.v_zone-Cost",
+    "structural.191.RES2.USACE_Chicago.mobile_home-Cost",
+    "structural.192.RES2.USACE_Galveston.mobile_home-Cost",
+    "structural.193.RES2.USACE_New_Orleans.mobile_home.fresh_water.short_duration-Cost",
+    "structural.194.RES2.USACE_New_Orleans.mobile_home.fresh_water.long_duration-Cost",
+    "structural.195.RES2.USACE_New_Orleans.mobile_home.salt_water.short_duration-Cost",
+    "structural.196.RES2.USACE_New_Orleans.mobile_home.salt_water.long_duration-Cost",
+    "structural.197.RES2.USACE_New_Orleans.mobile_home.fresh_water.short_duration-Cost",
+    "structural.198.RES2.USACE_New_Orleans.mobile_home.fresh_water.long_duration-Cost",
+    "structural.199.RES2.USACE_New_Orleans.mobile_home.salt_water.short_duration-Cost",
+    "structural.200.RES2.USACE_New_Orleans.mobile_home.salt_water.long_duration-Cost",
+    "structural.201.RES2.USACE_New_Orleans.mobile_home.fresh_water.short_duration-Cost",
+    "structural.202.RES2.USACE_New_Orleans.mobile_home.salt_water.long_duration-Cost",
+    "structural.203.RES2.USACE_Wilmington.mobile_home-Cost",
+    "structural.204.RES3.USACE_Chicago.apartment_unit_grade-Cost",
+    "structural.205.RES3.USACE_Chicago.apartment_unit_sub_grade-Cost",
+    "structural.206.RES3.USACE_Galveston.apartment.living_area_on_one_floor-Cost",
+    "structural.207.RES3.USACE_Galveston.condominium.living_area_on_multiple_floors-Cost",
+    "structural.208.RES3.USACE_Wilmington.apartments-Cost",
+    "structural.209.RES4.USACE_Galveston.average_hotel_&_motel-Cost",
+    "structural.210.RES4.USACE_Galveston.hotel-Cost",
+    "structural.211.RES4.USACE_Galveston.motel_unit-Cost",
+    "structural.212.RES4.USACE_Wilmington.hotel-Cost",
+    "structural.213.RES4.USACE_Wilmington.motel-Cost",
+    "structural.214.RES5.USACE_Galveston.average_institutional_dormitory-Cost",
+    "structural.215.RES6.USACE_Galveston.nursing_home-Cost",
+    "structural.216.RES6.USACE_Wilmington.rest_home-Cost",
+    "structural.217.COM1.USACE_Galveston.average_retail-Cost",
+    "structural.218.COM1.USACE_Galveston.antique-Cost",
+    "structural.219.COM1.USACE_Galveston.auto_dealer_big-Cost",
+    "structural.220.COM1.USACE_Galveston.bait_stand-Cost",
+    "structural.221.COM1.USACE_Galveston.bakery-Cost",
+    "structural.222.COM1.USACE_Galveston.boat_sales/service-Cost",
+    "structural.223.COM1.USACE_Galveston.book_store-Cost",
+    "structural.224.COM1.USACE_Galveston.camera_store-Cost",
+    "structural.225.COM1.USACE_Galveston.carpet_and_paint_shop-Cost",
+    "structural.226.COM1.USACE_Galveston.clothing_mens-Cost",
+    "structural.227.COM1.USACE_Galveston.crafts-Cost",
+    "structural.228.COM1.USACE_Galveston.drug_store-Cost",
+    "structural.229.COM1.USACE_Galveston.fabric_store-Cost",
+    "structural.230.COM1.USACE_Galveston.feed_store-Cost",
+    "structural.231.COM1.USACE_Galveston.flea_market-Cost",
+    "structural.232.COM1.USACE_Galveston.florist-Cost",
+    "structural.233.COM1.USACE_Galveston.fruit_stand-Cost",
+    "structural.234.COM1.USACE_Galveston.large_furniture-Cost",
+    "structural.235.COM1.USACE_Galveston.gas/butane_supply-Cost",
+    "structural.236.COM1.USACE_Galveston.gift_shop-Cost",
+    "structural.237.COM1.USACE_Galveston.greenhouse-Cost",
+    "structural.238.COM1.USACE_Galveston.small_grocery-Cost",
+    "structural.239.COM1.USACE_Galveston.medium_grocery-Cost",
+    "structural.240.COM1.USACE_Galveston.gun_shop-Cost",
+    "structural.241.COM1.USACE_Galveston.hardware-Cost",
+    "structural.242.COM1.USACE_Galveston.hobby_shop-Cost",
+    "structural.243.COM1.USACE_Galveston.lawnmower-Cost",
+    "structural.244.COM1.USACE_Galveston.liquor_store-Cost",
+    "structural.245.COM1.USACE_Galveston.meat_market-Cost",
+    "structural.246.COM1.USACE_Galveston.motorcycle_dealer-Cost",
+    "structural.247.COM1.USACE_Galveston.music_center-Cost",
+    "structural.248.COM1.USACE_Galveston.nursery-Cost",
+    "structural.249.COM1.USACE_Galveston.paint_store-Cost",
+    "structural.250.COM1.USACE_Galveston.pawn_shop-Cost",
+    "structural.251.COM1.USACE_Galveston.remnant_shop-Cost",
+    "structural.252.COM1.USACE_Galveston.service_station-Cost",
+    "structural.253.COM1.USACE_Galveston.shoe_repair-Cost",
+    "structural.254.COM1.USACE_Galveston.toy_store-Cost",
+    "structural.255.COM1.USACE_Galveston.tractor_sales-Cost",
+    "structural.256.COM1.USACE_Galveston.trophy_shop-Cost",
+    "structural.257.COM1.USACE_Galveston.upholstery_shop-Cost",
+    "structural.258.COM1.USACE_Galveston.used_appliances/cloth-Cost",
+    "structural.259.COM1.USACE_Galveston.used_furniture-Cost",
+    "structural.260.COM1.USACE_Galveston.vacuum_cleaner_sales-Cost",
+    "structural.261.COM1.USACE_Galveston.video_games-Cost",
+    "structural.262.COM1.USACE_Wilmington.appliances-Cost",
+    "structural.263.COM1.USACE_Wilmington.auto_dealership-Cost",
+    "structural.264.COM1.USACE_Wilmington.bait_stand-Cost",
+    "structural.265.COM1.USACE_Wilmington.book_store-Cost",
+    "structural.266.COM1.USACE_Wilmington.clothing-Cost",
+    "structural.267.COM1.USACE_Wilmington.department_store-Cost",
+    "structural.268.COM1.USACE_Wilmington.drug.super-Cost",
+    "structural.269.COM1.USACE_Wilmington.furniture-Cost",
+    "structural.270.COM1.USACE_Wilmington.hardware-Cost",
+    "structural.271.COM1.USACE_Wilmington.liquor-Cost",
+    "structural.272.COM1.USACE_Wilmington.drive_thru_market-Cost",
+    "structural.273.COM1.USACE_Wilmington.supermarket-Cost",
+    "structural.274.COM1.USACE_Wilmington.service_station-Cost",
+    "structural.275.COM1.USACE_Wilmington.variety_store-Cost",
+    "structural.276.COM1.USACE_New_Orleans.bakery.salt_water.long_duration-Cost",
+    "structural.277.COM1.USACE_New_Orleans.bakery.salt_water.short_duration-Cost",
+    "structural.278.COM1.USACE_New_Orleans.bakery.fresh_water.long_duration-Cost",
+    "structural.279.COM1.USACE_New_Orleans.bakery.fresh_water.short_duration-Cost",
+    "structural.280.COM1.USACE_New_Orleans.bakery.composite_water_&_duration-Cost",
+    "structural.281.COM1.USACE_New_Orleans.candy_store.salt_water.long_duration-Cost",
+    "structural.282.COM1.USACE_New_Orleans.candy_store.salt_water.short_duration-Cost",
+    "structural.283.COM1.USACE_New_Orleans.candy_store.fresh_water.long_duration-Cost",
+    "structural.284.COM1.USACE_New_Orleans.candy_store.fresh_water.short_duration-Cost",
+    "structural.285.COM1.USACE_New_Orleans.candy_store.composite_water_&_duration-Cost",
+    "structural.286.COM1.USACE_New_Orleans.clothing_store.salt_water.long_duration-Cost",
+    "structural.287.COM1.USACE_New_Orleans.clothing_store.salt_water.short_duration-Cost",
+    "structural.288.COM1.USACE_New_Orleans.clothing_store.fresh_water.long_duration-Cost",
+    "structural.289.COM1.USACE_New_Orleans.clothing_store.fresh_water.short_duration-Cost",
+    "structural.290.COM1.USACE_New_Orleans.clothing_store.composite_water_&_duration-Cost",
+    "structural.291.COM1.USACE_New_Orleans.convenience_store.salt_water.long_duration-Cost",
+    "structural.292.COM1.USACE_New_Orleans.convenience_store.salt_water.short_duration-Cost",
+    "structural.293.COM1.USACE_New_Orleans.convenience_store.fresh_water.long_duration-Cost",
+    "structural.294.COM1.USACE_New_Orleans.convenience_store.fresh_water.short_duration-Cost",
+    "structural.295.COM1.USACE_New_Orleans.convenience_store.composite_water_&_duration-Cost",
+    "structural.296.COM1.USACE_New_Orleans.department_store.salt_water.long_duration-Cost",
+    "structural.297.COM1.USACE_New_Orleans.department_store.salt_water.short_duration-Cost",
+    "structural.298.COM1.USACE_New_Orleans.department_store.fresh_water.long_duration-Cost",
+    "structural.299.COM1.USACE_New_Orleans.department_store.fresh_water.short_duration-Cost",
+    "structural.300.COM1.USACE_New_Orleans.department_store.composite_water_&_duration-Cost",
+    "structural.301.COM1.USACE_New_Orleans.furniture_store.salt_water.long_duration-Cost",
+    "structural.302.COM1.USACE_New_Orleans.furniture_store.salt_water.short_duration-Cost",
+    "structural.303.COM1.USACE_New_Orleans.furniture_store.fresh_water.long_duration-Cost",
+    "structural.304.COM1.USACE_New_Orleans.furniture_store.fresh_water.short_duration-Cost",
+    "structural.305.COM1.USACE_New_Orleans.furniture_store.composite_water_&_duration-Cost",
+    "structural.306.COM1.USACE_New_Orleans.gas_station.salt_water.long_duration-Cost",
+    "structural.307.COM1.USACE_New_Orleans.gas_station.salt_water.short_duration-Cost",
+    "structural.308.COM1.USACE_New_Orleans.gas_station.fresh_water.long_duration-Cost",
+    "structural.309.COM1.USACE_New_Orleans.gas_station.fresh_water.short_duration-Cost",
+    "structural.310.COM1.USACE_New_Orleans.gas_station.composite_water_&_duration-Cost",
+    "structural.311.COM1.USACE_New_Orleans.large_grocery.salt_water.long_duration-Cost",
+    "structural.312.COM1.USACE_New_Orleans.large_grocery.salt_water.short_duration-Cost",
+    "structural.313.COM1.USACE_New_Orleans.large_grocery.fresh_water.long_duration-Cost",
+    "structural.314.COM1.USACE_New_Orleans.large_grocery.fresh_water.short_duration-Cost",
+    "structural.315.COM1.USACE_New_Orleans.large_grocery.composite_water_&_duration-Cost",
+    "structural.316.COM1.USACE_New_Orleans.neighborhood_grocery.salt_water.long_duration-Cost",
+    "structural.317.COM1.USACE_New_Orleans.neighborhood_grocery.salt_water.short_duration-Cost",
+    "structural.318.COM1.USACE_New_Orleans.neighborhood_grocery.fresh_water.long_duration-Cost",
+    "structural.319.COM1.USACE_New_Orleans.neighborhood_grocery.fresh_water.short_duration-Cost",
+    "structural.320.COM1.USACE_New_Orleans.neighborhood_grocery.composite_water_&_duration-Cost",
+    "structural.321.COM1.USACE_New_Orleans.home_repair_store.salt_water.long_duration-Cost",
+    "structural.322.COM1.USACE_New_Orleans.home_repair_store.salt_water.short_duration-Cost",
+    "structural.323.COM1.USACE_New_Orleans.home_repair_store.fresh_water.long_duration-Cost",
+    "structural.324.COM1.USACE_New_Orleans.home_repair_store.fresh_water.short_duration-Cost",
+    "structural.325.COM1.USACE_New_Orleans.home_repair_store.composite_water_&_duration-Cost",
+    "structural.326.COM1.USACE_New_Orleans.liquor_store.salt_water.long_duration-Cost",
+    "structural.327.COM1.USACE_New_Orleans.liquor_store.salt_water.short_duration-Cost",
+    "structural.328.COM1.USACE_New_Orleans.liquor_store.fresh_water.long_duration-Cost",
+    "structural.329.COM1.USACE_New_Orleans.liquor_store.fresh_water.short_duration-Cost",
+    "structural.330.COM1.USACE_New_Orleans.liquor_store.composite_water_&_duration-Cost",
+    "structural.331.COM1.USACE_New_Orleans.shoe_store.salt_water.long_duration-Cost",
+    "structural.332.COM1.USACE_New_Orleans.shoe_store.salt_water.short_duration-Cost",
+    "structural.333.COM1.USACE_New_Orleans.shoe_store.fresh_water.long_duration-Cost",
+    "structural.334.COM1.USACE_New_Orleans.shoe_store.fresh_water.short_duration-Cost",
+    "structural.335.COM1.USACE_New_Orleans.shoe_store.composite_water_&_duration-Cost",
+    "structural.336.COM1.USACE_New_Orleans.wine_store.salt_water.long_duration-Cost",
+    "structural.337.COM1.USACE_New_Orleans.wine_store.salt_water.short_duration-Cost",
+    "structural.338.COM1.USACE_New_Orleans.wine_store.fresh_water.long_duration-Cost",
+    "structural.339.COM1.USACE_New_Orleans.wine_store.fresh_water.short_duration-Cost",
+    "structural.340.COM1.USACE_New_Orleans.wine_store.composite_water_&_duration-Cost",
+    "structural.341.COM2.USACE_Galveston.average_wholesale-Cost",
+    "structural.342.COM2.USACE_Galveston.auto_parts-Cost",
+    "structural.343.COM2.USACE_Galveston.auto_parts/mufflers-Cost",
+    "structural.344.COM2.USACE_Galveston.heavy_equipment_storage-Cost",
+    "structural.345.COM2.USACE_Galveston.food_warehouse-Cost",
+    "structural.346.COM2.USACE_Galveston.jewelry-Cost",
+    "structural.347.COM2.USACE_Galveston.lumber_yard-Cost",
+    "structural.348.COM2.USACE_Galveston.medical_supplies-Cost",
+    "structural.349.COM2.USACE_Galveston.municipal_storage_warehouse-Cost",
+    "structural.350.COM2.USACE_Galveston.paper_products_warehouse-Cost",
+    "structural.351.COM2.USACE_Galveston.private_storage-Cost",
+    "structural.352.COM2.USACE_Galveston.quonset_hut_storage-Cost",
+    "structural.353.COM2.USACE_Galveston.safety_equipment-Cost",
+    "structural.354.COM2.USACE_Galveston.sporting_goods-Cost",
+    "structural.355.COM2.USACE_Galveston.sporting_goods_warehouse-Cost",
+    "structural.356.COM2.USACE_Galveston.machine_parts_storage-Cost",
+    "structural.357.COM2.USACE_Galveston.t.v._station-Cost",
+    "structural.358.COM2.USACE_Galveston.t.v._repair-Cost",
+    "structural.359.COM2.USACE_Galveston.trailer_parts-Cost",
+    "structural.360.COM2.USACE_Galveston.warehouse-Cost",
+    "structural.361.COM2.USACE_Galveston.beer_warehouse-Cost",
+    "structural.362.COM2.USACE_Galveston.bottled_gases_warehouse-Cost",
+    "structural.363.COM2.USACE_Galveston.western_auto-Cost",
+    "structural.364.COM2.USACE_New_Orleans.warehouse.salt_water.long_duration-Cost",
+    "structural.365.COM2.USACE_New_Orleans.warehouse.salt_water.short_duration-Cost",
+    "structural.366.COM2.USACE_New_Orleans.warehouse.fresh_water.long_duration-Cost",
+    "structural.367.COM2.USACE_New_Orleans.warehouse.fresh_water.short_duration-Cost",
+    "structural.368.COM2.USACE_New_Orleans.warehouse.composite_water_&_duration-Cost",
+    "structural.369.COM2.USACE_St_Paul.warehouse.fresh_water-Cost",
+    "structural.370.COM2.USACE_Wilmington.auto_junk_yard-Cost",
+    "structural.371.COM2.USACE_Wilmington.auto_parts-Cost",
+    "structural.372.COM2.USACE_Wilmington.jewelry-Cost",
+    "structural.373.COM2.USACE_Wilmington.lumber-Cost",
+    "structural.374.COM2.USACE_Wilmington.warehouse-Cost",
+    "structural.375.COM3.USACE_Galveston.average_personal_&_repair_services-Cost",
+    "structural.376.COM3.USACE_Galveston.barber_shop-Cost",
+    "structural.377.COM3.USACE_Galveston.beauty_shop-Cost",
+    "structural.378.COM3.USACE_Galveston.boat_service-Cost",
+    "structural.379.COM3.USACE_Galveston.car_wash-Cost",
+    "structural.380.COM3.USACE_Galveston.cemetery-Cost",
+    "structural.381.COM3.USACE_Galveston.cleaners-Cost",
+    "structural.382.COM3.USACE_Galveston.cleaners_substation-Cost",
+    "structural.383.COM3.USACE_Galveston.private_day_care-Cost",
+    "structural.384.COM3.USACE_Galveston.funeral_home-Cost",
+    "structural.385.COM3.USACE_Galveston.laundry-Cost",
+    "structural.386.COM3.USACE_Galveston.photo_studio-Cost",
+    "structural.387.COM3.USACE_Galveston.truck_mfg_&_sales-Cost",
+    "structural.388.COM3.USACE_Galveston.washateria-Cost",
+    "structural.389.COM3.USACE_New_Orleans.auto_repair.salt_water.long_duration-Cost",
+    "structural.390.COM3.USACE_New_Orleans.auto_repair.salt_water.short_duration-Cost",
+    "structural.391.COM3.USACE_New_Orleans.auto_repair.fresh_water.long_duration-Cost",
+    "structural.392.COM3.USACE_New_Orleans.auto_repair.fresh_water.short_duration-Cost",
+    "structural.393.COM3.USACE_New_Orleans.auto_repair.composite_water_&_duration-Cost",
+    "structural.394.COM3.USACE_New_Orleans.barber_shop.salt_water.long_duration-Cost",
+    "structural.395.COM3.USACE_New_Orleans.barber_shop.salt_water.short_duration-Cost",
+    "structural.396.COM3.USACE_New_Orleans.barber_shop.fresh_water.long_duration-Cost",
+    "structural.397.COM3.USACE_New_Orleans.barber_shop.fresh_water.short_duration-Cost",
+    "structural.398.COM3.USACE_New_Orleans.barber_shop.composite_water_&_duration-Cost",
+    "structural.399.COM3.USACE_New_Orleans.beauty_salon.salt_water.long_duration-Cost",
+    "structural.400.COM3.USACE_New_Orleans.beauty_salon.salt_water.short_duration-Cost",
+    "structural.401.COM3.USACE_New_Orleans.beauty_salon.fresh_water.long_duration-Cost",
+    "structural.402.COM3.USACE_New_Orleans.beauty_salon.fresh_water.short_duration-Cost",
+    "structural.403.COM3.USACE_New_Orleans.beauty_salon.composite_water_&_duration-Cost",
+    "structural.404.COM3.USACE_New_Orleans.funeral_home.salt_water.long_duration-Cost",
+    "structural.405.COM3.USACE_New_Orleans.funeral_home.salt_water.short_duration-Cost",
+    "structural.406.COM3.USACE_New_Orleans.funeral_home.fresh_water.long_duration-Cost",
+    "structural.407.COM3.USACE_New_Orleans.funeral_home.fresh_water.short_duration-Cost",
+    "structural.408.COM3.USACE_New_Orleans.funeral_home.composite_water_&_duration-Cost",
+    "structural.409.COM3.USACE_New_Orleans.laundromat.salt_water.long_duration-Cost",
+    "structural.410.COM3.USACE_New_Orleans.laundromat.salt_water.short_duration-Cost",
+    "structural.411.COM3.USACE_New_Orleans.laundromat.fresh_water.long_duration-Cost",
+    "structural.412.COM3.USACE_New_Orleans.laundromat.fresh_water.short_duration-Cost",
+    "structural.413.COM3.USACE_New_Orleans.laundromat.composite_water_&_duration-Cost",
+    "structural.414.COM3.USACE_New_Orleans.reupholstery.salt_water.long_duration-Cost",
+    "structural.415.COM3.USACE_New_Orleans.reupholstery.salt_water.short_duration-Cost",
+    "structural.416.COM3.USACE_New_Orleans.reupholstery.fresh_water.long_duration-Cost",
+    "structural.417.COM3.USACE_New_Orleans.reupholstery.fresh_water.short_duration-Cost",
+    "structural.418.COM3.USACE_New_Orleans.reupholstery.composite_water_&_duration-Cost",
+    "structural.419.COM3.USACE_New_Orleans.watch_repair.salt_water.long_duration-Cost",
+    "structural.420.COM3.USACE_New_Orleans.watch_repair.salt_water.short_duration-Cost",
+    "structural.421.COM3.USACE_New_Orleans.watch_repair.fresh_water.long_duration-Cost",
+    "structural.422.COM3.USACE_New_Orleans.watch_repair.fresh_water.short_duration-Cost",
+    "structural.423.COM3.USACE_New_Orleans.watch_repair.composite_water_&_duration-Cost",
+    "structural.424.COM3.USACE_Wilmington.barber_shop-Cost",
+    "structural.425.COM3.USACE_Wilmington.beauty_shop-Cost",
+    "structural.426.COM3.USACE_Wilmington.cleaners-Cost",
+    "structural.427.COM3.USACE_Wilmington.cleaners_substation-Cost",
+    "structural.428.COM3.USACE_Wilmington.funeral_home-Cost",
+    "structural.429.COM3.USACE_Wilmington.laundry-Cost",
+    "structural.430.COM3.USACE_Wilmington.wash_a_teria-Cost",
+    "structural.431.COM4.USACE_Galveston.average_prof/tech_services-Cost",
+    "structural.432.COM4.USACE_Galveston.airport-Cost",
+    "structural.433.COM4.USACE_Galveston.boat_stalls-Cost",
+    "structural.434.COM4.USACE_Galveston.boat_storage-Cost",
+    "structural.435.COM4.USACE_Galveston.business-Cost",
+    "structural.436.COM4.USACE_Galveston.filtering_plant-Cost",
+    "structural.437.COM4.USACE_Galveston.import_sales-Cost",
+    "structural.438.COM4.USACE_Galveston.big_office_commercial-Cost",
+    "structural.439.COM4.USACE_Galveston.piers-Cost",
+    "structural.440.COM4.USACE_Galveston.sewage_treatment-Cost",
+    "structural.441.COM4.USACE_Galveston.transport_company-Cost",
+    "structural.442.COM4.USACE_Galveston.utility_company-Cost",
+    "structural.443.COM4.USACE_New_Orleans.accounting_firm.salt_water.long_duration-Cost",
+    "structural.444.COM4.USACE_New_Orleans.accounting_firm.salt_water.short_duration-Cost",
+    "structural.445.COM4.USACE_New_Orleans.accounting_firm.fresh_water.long_duration-Cost",
+    "structural.446.COM4.USACE_New_Orleans.accounting_firm.fresh_water.short_duration-Cost",
+    "structural.447.COM4.USACE_New_Orleans.accounting_firm.composite_water_&_duration-Cost",
+    "structural.448.COM4.USACE_New_Orleans.legal_office.salt_water.long_duration-Cost",
+    "structural.449.COM4.USACE_New_Orleans.legal_office.salt_water.short_duration-Cost",
+    "structural.450.COM4.USACE_New_Orleans.legal_office.fresh_water.long_duration-Cost",
+    "structural.451.COM4.USACE_New_Orleans.legal_office.fresh_water.short_duration-Cost",
+    "structural.452.COM4.USACE_New_Orleans.legal_office.composite_water_&_duration-Cost",
+    "structural.453.COM4.USACE_New_Orleans.real_estate_office.salt_water.long_duration-Cost",
+    "structural.454.COM4.USACE_New_Orleans.real_estate_office.salt_water.short_duration-Cost",
+    "structural.455.COM4.USACE_New_Orleans.real_estate_office.fresh_water.long_duration-Cost",
+    "structural.456.COM4.USACE_New_Orleans.real_estate_office.fresh_water.short_duration-Cost",
+    "structural.457.COM4.USACE_New_Orleans.real_estate_office.composite_water_&_duration-Cost",
+    "structural.458.COM4.USACE_New_Orleans.utility_company.salt_water.long_duration-Cost",
+    "structural.459.COM4.USACE_New_Orleans.utility_company.salt_water.short_duration-Cost",
+    "structural.460.COM4.USACE_New_Orleans.utility_company.fresh_water.long_duration-Cost",
+    "structural.461.COM4.USACE_New_Orleans.utility_company.fresh_water.short_duration-Cost",
+    "structural.462.COM4.USACE_New_Orleans.utility_company.composite_water_&_duration-Cost",
+    "structural.463.COM4.USACE_St_Paul.professional.fresh_water-Cost",
+    "structural.464.COM4.USACE_Wilmington.boat_stalls-Cost",
+    "structural.465.COM4.USACE_Wilmington.business-Cost",
+    "structural.466.COM4.USACE_Wilmington.office_building-Cost",
+    "structural.467.COM5.USACE_Galveston.bank-Cost",
+    "structural.468.COM5.USACE_New_Orleans.bank.salt_water.long_duration-Cost",
+    "structural.469.COM5.USACE_New_Orleans.bank.salt_water.short_duration-Cost",
+    "structural.470.COM5.USACE_New_Orleans.bank.fresh_water.long_duration-Cost",
+    "structural.471.COM5.USACE_New_Orleans.bank.fresh_water.short_duration-Cost",
+    "structural.472.COM5.USACE_New_Orleans.bank.composite_water_&_duration-Cost",
+    "structural.473.COM5.USACE_Wilmington.bank-Cost",
+    "structural.474.COM6.USACE_Galveston.hospital-Cost",
+    "structural.475.COM7.USACE_Galveston.average_medical_office-Cost",
+    "structural.476.COM7.USACE_Galveston.doctor's_office-Cost",
+    "structural.477.COM7.USACE_Galveston.dentist's_office-Cost",
+    "structural.478.COM7.USACE_Galveston.chiropractic_clinic-Cost",
+    "structural.479.COM7.USACE_Galveston.x_ray_service-Cost",
+    "structural.480.COM7.USACE_Wilmington.medical_clinic-Cost",
+    "structural.481.COM7.USACE_Wilmington.doctor's_office-Cost",
+    "structural.482.COM7.USACE_Wilmington.dentist's_office-Cost",
+    "structural.483.COM7.USACE_New_Orleans.medical_office.salt_water.long_duration-Cost",
+    "structural.484.COM7.USACE_New_Orleans.medical_office.salt_water.short_duration-Cost",
+    "structural.485.COM7.USACE_New_Orleans.medical_office.fresh_water.long_duration-Cost",
+    "structural.486.COM7.USACE_New_Orleans.medical_office.fresh_water.short_duration-Cost",
+    "structural.487.COM7.USACE_New_Orleans.medical_office.composite_water_&_duration-Cost",
+    "structural.488.COM7.USACE_New_Orleans.dentist's_office.salt_water.long_duration-Cost",
+    "structural.489.COM7.USACE_New_Orleans.dentist's_office.salt_water.short_duration-Cost",
+    "structural.490.COM7.USACE_New_Orleans.dentist's_office.fresh_water.long_duration-Cost",
+    "structural.491.COM7.USACE_New_Orleans.dentist's_office.fresh_water.short_duration-Cost",
+    "structural.492.COM7.USACE_New_Orleans.dentist's_office.composite_water_&_duration-Cost",
+    "structural.493.COM8.USACE_Galveston.average_entertainment/recreation-Cost",
+    "structural.494.COM8.USACE_Galveston.fishing_party_boat-Cost",
+    "structural.495.COM8.USACE_Galveston.bowling_alley-Cost",
+    "structural.496.COM8.USACE_Galveston.country_club-Cost",
+    "structural.497.COM8.USACE_Galveston.private_golf_course-Cost",
+    "structural.498.COM8.USACE_Galveston.physical_fitness-Cost",
+    "structural.499.COM8.USACE_Galveston.private_pool-Cost",
+    "structural.500.COM8.USACE_Galveston.private_club-Cost",
+    "structural.501.COM8.USACE_Galveston.recreation_facilities-Cost",
+    "structural.502.COM8.USACE_Galveston.tavern-Cost",
+    "structural.503.COM8.USACE_Galveston.telephone_exchange-Cost",
+    "structural.504.COM8.USACE_Galveston.cafeteria_restaurant-Cost",
+    "structural.505.COM8.USACE_Galveston.drive_in_restaurant-Cost",
+    "structural.506.COM8.USACE_New_Orleans.bowling_alley.salt_water.long_duration-Cost",
+    "structural.507.COM8.USACE_New_Orleans.bowling_alley.salt_water.short_duration-Cost",
+    "structural.508.COM8.USACE_New_Orleans.bowling_alley.fresh_water.long_duration-Cost",
+    "structural.509.COM8.USACE_New_Orleans.bowling_alley.fresh_water.short_duration-Cost",
+    "structural.510.COM8.USACE_New_Orleans.bowling_alley.composite_water_&_duration-Cost",
+    "structural.511.COM8.USACE_New_Orleans.fast_food_restaurant.salt_water.long_duration-Cost",
+    "structural.512.COM8.USACE_New_Orleans.fast_food_restaurant.salt_water.short_duration-Cost",
+    "structural.513.COM8.USACE_New_Orleans.fast_food_restaurant.fresh_water.long_duration-Cost",
+    "structural.514.COM8.USACE_New_Orleans.fast_food_restaurant.fresh_water.short_duration-Cost",
+    "structural.515.COM8.USACE_New_Orleans.fast_food_restaurant.composite_water_&_duration-Cost",
+    "structural.516.COM8.USACE_New_Orleans.full_service_restaurant.salt_water.long_duration-Cost",
+    "structural.517.COM8.USACE_New_Orleans.full_service_restaurant.salt_water.short_duration-Cost",
+    "structural.518.COM8.USACE_New_Orleans.full_service_restaurant.fresh_water.long_duration-Cost",
+    "structural.519.COM8.USACE_New_Orleans.full_service_restaurant.fresh_water.short_duration-Cost",
+    "structural.520.COM8.USACE_New_Orleans.full_service_restaurant.composite_water_&_duration-Cost",
+    "structural.521.COM8.USACE_New_Orleans.lounge.salt_water.long_duration-Cost",
+    "structural.522.COM8.USACE_New_Orleans.lounge.salt_water.short_duration-Cost",
+    "structural.523.COM8.USACE_New_Orleans.lounge.fresh_water.long_duration-Cost",
+    "structural.524.COM8.USACE_New_Orleans.lounge.fresh_water.short_duration-Cost",
+    "structural.525.COM8.USACE_New_Orleans.lounge.composite_water_&_duration-Cost",
+    "structural.526.COM8.USACE_St_Paul.recreation.fresh_water-Cost",
+    "structural.527.COM8.USACE_Wilmington.bowling_alley-Cost",
+    "structural.528.COM8.USACE_Wilmington.private_club-Cost",
+    "structural.529.COM8.USACE_Wilmington.t.v._station-Cost",
+    "structural.530.COM8.USACE_Wilmington.tavern-Cost",
+    "structural.531.COM8.USACE_Wilmington.restaurant-Cost",
+    "structural.532.COM9.USACE_Galveston.average_theatre-Cost",
+    "structural.533.COM9.USACE_Galveston.private_hall-Cost",
+    "structural.534.COM9.USACE_Galveston.indoor_theater-Cost",
+    "structural.535.COM9.USACE_New_Orleans.movie_theater.salt_water.long_duration-Cost",
+    "structural.536.COM9.USACE_New_Orleans.movie_theater.salt_water.short_duration-Cost",
+    "structural.537.COM9.USACE_New_Orleans.movie_theater.fresh_water.long_duration-Cost",
+    "structural.538.COM9.USACE_New_Orleans.movie_theater.fresh_water.short_duration-Cost",
+    "structural.539.COM9.USACE_New_Orleans.movie_theater.composite_water_&_duration-Cost",
+    "structural.540.COM9.USACE_Wilmington.organization_hall-Cost",
+    "structural.541.COM9.USACE_Wilmington.theater-Cost",
+    "structural.542.COM9.USACE_Wilmington.drive_in_theater-Cost",
+    "structural.543.COM10.USACE_Galveston.garage-Cost",
+    "structural.544.COM10.USACE_Wilmington.garage-Cost",
+    "structural.545.IND1.USACE_Galveston.average_heavy_industrial-Cost",
+    "structural.546.IND1.USACE_Galveston.boiler_building-Cost",
+    "structural.547.IND1.USACE_Galveston.cabinet_shop_mfg-Cost",
+    "structural.548.IND1.USACE_Galveston.concrete_mfg-Cost",
+    "structural.549.IND1.USACE_Galveston.door_mfg-Cost",
+    "structural.550.IND1.USACE_Galveston.fabrication_shop-Cost",
+    "structural.551.IND1.USACE_Galveston.heat_exchanger_mfg-Cost",
+    "structural.552.IND1.USACE_Galveston.lumber_mill-Cost",
+    "structural.553.IND1.USACE_Galveston.heavy_machine_shop-Cost",
+    "structural.554.IND1.USACE_Galveston.metal_coatings_services-Cost",
+    "structural.555.IND1.USACE_Galveston.pipe_threader_facility-Cost",
+    "structural.556.IND1.USACE_Galveston.metal_recycling-Cost",
+    "structural.557.IND1.USACE_Galveston.research_lab_machine-Cost",
+    "structural.558.IND1.USACE_Galveston.welding_machine-Cost",
+    "structural.559.IND2.USACE_Galveston.average_light_industrial-Cost",
+    "structural.560.IND2.USACE_Galveston.battery_mfg-Cost",
+    "structural.561.IND2.USACE_Galveston.cooling_tower-Cost",
+    "structural.562.IND2.USACE_Galveston.electronic_equip_mfg-Cost",
+    "structural.563.IND2.USACE_Galveston.frame_shop-Cost",
+    "structural.564.IND2.USACE_Galveston.furniture_mfg-Cost",
+    "structural.565.IND2.USACE_Galveston.instrument_mfg-Cost",
+    "structural.566.IND2.USACE_Galveston.leather_goods_mfg-Cost",
+    "structural.567.IND2.USACE_Galveston.industrial_loading_dock-Cost",
+    "structural.568.IND2.USACE_Galveston.locker_bldg-Cost",
+    "structural.569.IND2.USACE_Galveston.maint_bldg_mfg_facility-Cost",
+    "structural.570.IND2.USACE_Galveston.newspaper_print_plant-Cost",
+    "structural.571.IND2.USACE_Galveston.newspaper_sales_office-Cost",
+    "structural.572.IND2.USACE_Galveston.office_manuf_facility-Cost",
+    "structural.573.IND2.USACE_Galveston.commercial_printing-Cost",
+    "structural.574.IND2.USACE_Wilmington.newspaper-Cost",
+    "structural.575.IND3.USACE_Galveston.average_food/drug/chem-Cost",
+    "structural.576.IND3.USACE_Galveston.chemical_plant-Cost",
+    "structural.577.IND3.USACE_Galveston.chemical_plant_bonding-Cost",
+    "structural.578.IND3.USACE_Galveston.chemical_refinery-Cost",
+    "structural.579.IND3.USACE_Galveston.feed_mill-Cost",
+    "structural.580.IND3.USACE_Galveston.food_processor-Cost",
+    "structural.581.IND3.USACE_Galveston.chemical_laboratory-Cost",
+    "structural.582.IND3.USACE_Galveston.detergent_manuf._facility-Cost",
+    "structural.583.IND3.USACE_Galveston.meat_packing-Cost",
+    "structural.584.IND3.USACE_Galveston.oil_storage_tanks-Cost",
+    "structural.585.IND3.USACE_Galveston.plastic_mfg-Cost",
+    "structural.586.IND4.USACE_Galveston.average_metals/minerals_processing-Cost",
+    "structural.587.IND4.USACE_Galveston.foundry-Cost",
+    "structural.588.IND4.USACE_Galveston.refinery_lead-Cost",
+    "structural.589.IND4.USACE_Galveston.sand_&_gravel-Cost",
+    "structural.590.IND4.USACE_Galveston.sheet_metal-Cost",
+    "structural.591.IND5.USACE_Galveston.average_high_technology-Cost",
+    "structural.592.IND6.USACE_Galveston.average_construction-Cost",
+    "structural.593.IND6.USACE_Galveston.carpet_tile_flooring-Cost",
+    "structural.594.IND6.USACE_Galveston.construction_co-Cost",
+    "structural.595.IND6.USACE_Galveston.contractor_roofing-Cost",
+    "structural.596.IND6.USACE_Galveston.contractor_electric-Cost",
+    "structural.597.IND6.USACE_Galveston.pier_drilling_co-Cost",
+    "structural.598.IND6.USACE_Galveston.plumbing_co-Cost",
+    "structural.599.IND6.USACE_Galveston.sandblasting_co-Cost",
+    "structural.600.IND6.USACE_Galveston.water_well_service-Cost",
+    "structural.601.IND6.USACE_New_Orleans.carpeting_service.salt_water.long_duration-Cost",
+    "structural.602.IND6.USACE_New_Orleans.carpeting_service.salt_water.short_duration-Cost",
+    "structural.603.IND6.USACE_New_Orleans.carpeting_service.fresh_water.long_duration-Cost",
+    "structural.604.IND6.USACE_New_Orleans.carpeting_service.fresh_water.short_duration-Cost",
+    "structural.605.IND6.USACE_New_Orleans.carpeting_service.composite_water_&_duration-Cost",
+    "structural.606.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.salt_water.long_duration-Cost",
+    "structural.607.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.salt_water.short_duration-Cost",
+    "structural.608.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.fresh_water.long_duration-Cost",
+    "structural.609.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.fresh_water.short_duration-Cost",
+    "structural.610.IND6.USACE_New_Orleans.heating_&_air_conditioning_service.composite_water_&_duration-Cost",
+    "structural.611.IND6.USACE_New_Orleans.plumbing_services.salt_water.long_duration-Cost",
+    "structural.612.IND6.USACE_New_Orleans.plumbing_services.salt_water.short_duration-Cost",
+    "structural.613.IND6.USACE_New_Orleans.plumbing_services.fresh_water.long_duration-Cost",
+    "structural.614.IND6.USACE_New_Orleans.plumbing_services.fresh_water.short_duration-Cost",
+    "structural.615.IND6.USACE_New_Orleans.plumbing_services.composite_water_&_duration-Cost",
+    "structural.616.AGR1.USACE_Galveston.average_agriculture-Cost",
+    "structural.617.AGR1.USACE_Galveston.horse_stalls-Cost",
+    "structural.618.AGR1.USACE_Galveston.veterinary_clinic-Cost",
+    "structural.619.AGR1.USACE_New_Orleans.veterinary_office.salt_water.long_duration-Cost",
+    "structural.620.AGR1.USACE_New_Orleans.veterinary_office.salt_water.short_duration-Cost",
+    "structural.621.AGR1.USACE_New_Orleans.veterinary_office.fresh_water.long_duration-Cost",
+    "structural.622.AGR1.USACE_New_Orleans.veterinary_office.fresh_water.short_duration-Cost",
+    "structural.623.AGR1.USACE_New_Orleans.veterinary_office.composite_water_&_duration-Cost",
+    "structural.624.REL1.USACE_Galveston.church-Cost",
+    "structural.625.REL1.USACE_New_Orleans.civic_association.salt_water.long_duration-Cost",
+    "structural.626.REL1.USACE_New_Orleans.civic_association.salt_water.short_duration-Cost",
+    "structural.627.REL1.USACE_New_Orleans.civic_association.fresh_water.long_duration-Cost",
+    "structural.628.REL1.USACE_New_Orleans.civic_association.fresh_water.short_duration-Cost",
+    "structural.629.REL1.USACE_New_Orleans.civic_association.composite_water_&_duration-Cost",
+    "structural.630.REL1.USACE_Wilmington.church-Cost",
+    "structural.631.GOV1.USACE_Galveston.average_government_services-Cost",
+    "structural.632.GOV1.USACE_Galveston.city_hall-Cost",
+    "structural.633.GOV1.USACE_Galveston.post_office-Cost",
+    "structural.634.GOV1.USACE_New_Orleans.government_facility.salt_water.long_duration-Cost",
+    "structural.635.GOV1.USACE_New_Orleans.government_facility.salt_water.short_duration-Cost",
+    "structural.636.GOV1.USACE_New_Orleans.government_facility.fresh_water.long_duration-Cost",
+    "structural.637.GOV1.USACE_New_Orleans.government_facility.fresh_water.short_duration-Cost",
+    "structural.638.GOV1.USACE_New_Orleans.government_facility.composite_water_&_duration-Cost",
+    "structural.639.GOV1.USACE_Wilmington.post_office-Cost",
+    "structural.640.GOV2.USACE_Galveston.average_emergency_response-Cost",
+    "structural.641.GOV2.USACE_Galveston.fire_station-Cost",
+    "structural.642.GOV2.USACE_Galveston.police_station-Cost",
+    "structural.643.EDU1.USACE_Galveston.average_school-Cost",
+    "structural.644.EDU1.USACE_Galveston.commercial_school-Cost",
+    "structural.645.EDU1.USACE_Galveston.library-Cost",
+    "structural.646.EDU1.USACE_Wilmington.school-Cost",
+    "structural.647.EDU1.USACE_New_Orleans.elementary_school.salt_water.long_duration-Cost",
+    "structural.648.EDU1.USACE_New_Orleans.elementary_school.salt_water.short_duration-Cost",
+    "structural.649.EDU1.USACE_New_Orleans.elementary_school.fresh_water.long_duration-Cost",
+    "structural.650.EDU1.USACE_New_Orleans.elementary_school.fresh_water.short_duration-Cost",
+    "structural.651.EDU1.USACE_New_Orleans.elementary_school.composite_water_&_duration-Cost",
+    "structural.652.EDU2.USACE_Galveston.average_college/university-Cost",
+    "structural.653.EDU2.USACE_New_Orleans.college.salt_water.long_duration-Cost",
+    "structural.654.EDU2.USACE_New_Orleans.college.salt_water.short_duration-Cost",
+    "structural.655.EDU2.USACE_New_Orleans.college.fresh_water.long_duration-Cost",
+    "structural.656.EDU2.USACE_New_Orleans.college.fresh_water.short_duration-Cost",
+    "structural.657.EDU2.USACE_New_Orleans.college.composite_water_&_duration-Cost",
+    "structural.658.RES1.BCAR_Jan_2011.all_floors.slab_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.659.RES3A.BCAR_Jan_2011.1to2_stories.slab_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.660.RES3B.BCAR_Jan_2011.1to2_stories.slab_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.661.RES1.BCAR_Jan_2011.all_floors.wall_2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.662.RES3A.BCAR_Jan_2011.1to2_stories.wall_2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.663.RES3B.BCAR_Jan_2011.1to2_stories.wall_2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.664.RES1.BCAR_Jan_2011.all_floors.wall_3ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.665.RES3A.BCAR_Jan_2011.1to2_stories.wall_3ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.666.RES3B.BCAR_Jan_2011.1to2_stories.wall_3ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.667.RES2.BCAR_Jan_2011.manufactured_home_mobile.coastal_a_or_v_zone-Cost",
+    "structural.668.RES1.BCAR_Jan_2011.all_floors.elevated_open+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.669.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.670.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.671.RES1.BCAR_Jan_2011.all_floors.elevated_open+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.672.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.673.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.674.RES1.BCAR_Jan_2011.all_floors.elevated_open+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.675.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.676.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.677.RES1.BCAR_Jan_2011.all_floors.elevated_open+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.678.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.679.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.680.RES1.BCAR_Jan_2011.all_floors.elevated_open+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.681.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.682.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.683.RES1.BCAR_Jan_2011.all_floors.elevated_open+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.684.RES3A.BCAR_Jan_2011.1to2_stories.elevated_open+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.685.RES3B.BCAR_Jan_2011.1to2_stories.elevated_open+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.686.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.687.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.688.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+2ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.689.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.690.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.691.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+4ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.692.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.693.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.694.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+6ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.695.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.696.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.697.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+8ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.698.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.699.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.700.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+10ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.701.RES1.BCAR_Jan_2011.all_floors.elevated_obstr+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.702.RES3A.BCAR_Jan_2011.1to2_stories.elevated_obstr+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.703.RES3B.BCAR_Jan_2011.1to2_stories.elevated_obstr+12ft_no_basement.coastal_a_or_v_zone-Cost",
+    "structural.704.RES1.BCAR_Jan_2011.one_story.with_basement.b14-Cost",
+    "structural.705.AGR1.USACE_American_River.usace_american_river_curves_farms.short_duration.polluted_freshwater-Cost",
+    "structural.706.AGR1.USACE_American_River.usace_american_river_curves_farms.long_duration.polluted_freshwater-Cost",
+    "structural.707.COM.USACE_NACCS.naccs_2_commercial_engineeered-Cost",
+    "structural.708.COM.USACE_NACCS.naccs_2_commercial_engineeered_waves-Cost",
+    "structural.709.COM.USACE_NACCS.naccs_3_commercial_non/pre_engineered-Cost",
+    "structural.710.COM.USACE_NACCS.naccs_3_commercial_non/pre_engineered_waves-Cost",
+    "structural.711.COM1.Coastal_Resilience_Center.small_grocery_store/gas_station_with_a_convenience_store_small_businesses-Cost",
+    "structural.712.COM1.Coastal_Resilience_Center.super_retail_building_strip_mall-Cost",
+    "structural.713.COM1.Coastal_Resilience_Center.small_multi_business_building-Cost",
+    "structural.714.COM1.Coastal_Resilience_Center.super_shopping_center-Cost",
+    "structural.715.COM1.FEMA_BCA_Toolkit.convenience_store.engineered-Cost",
+    "structural.716.COM1.FEMA_BCA_Toolkit.convenience_store.non_engineered-Cost",
+    "structural.717.COM1.FEMA_BCA_Toolkit.grocery.engineered-Cost",
+    "structural.718.COM1.FEMA_BCA_Toolkit.grocery.non_engineered-Cost",
+    "structural.719.COM1.FEMA_BCA_Toolkit.retail_clothing.engineered-Cost",
+    "structural.720.COM1.FEMA_BCA_Toolkit.retail_clothing.non_engineered-Cost",
+    "structural.721.COM1.FEMA_BCA_Toolkit.retail_electronics.engineered-Cost",
+    "structural.722.COM1.FEMA_BCA_Toolkit.retail_electronics.non_engineered-Cost",
+    "structural.723.COM1.FEMA_BCA_Toolkit.retail_furniture.engineered-Cost",
+    "structural.724.COM1.FEMA_BCA_Toolkit.retail_furniture.non_engineered-Cost",
+    "structural.725.COM1.FEMA_BCA_Toolkit.service_station.engineered-Cost",
+    "structural.726.COM1.FEMA_BCA_Toolkit.service_station.non_engineered-Cost",
+    "structural.727.COM1.USACE_New_Orleans.usace_new_orleans_department_store.fresh_water.short_duration-Cost",
+    "structural.728.COM1.USACE_New_Orleans.usace_new_orleans_department_store.salt_water.long_duration-Cost",
+    "structural.729.COM1.USACE_New_Orleans.usace_new_orleans_large_grocery.fresh_water.short_duration-Cost",
+    "structural.730.COM1.USACE_New_Orleans.usace_new_orleans_large_grocery.salt_water.long_duration-Cost",
+    "structural.731.COM1.USACE_American_River.commercial_retail.1_story.prototype_2a.short_duration.polluted_freshwater-Cost",
+    "structural.732.COM1.USACE_American_River.commercial_retail.1_story.prototype_2a.long_duration.polluted_freshwater-Cost",
+    "structural.733.COM1.USACE_American_River.commercial_retail.1_story.prototype_2b.short_duration.polluted_freshwater-Cost",
+    "structural.734.COM1.USACE_American_River.commercial_retail.1_story.prototype_2b.long_duration.polluted_freshwater-Cost",
+    "structural.735.COM1.USACE_American_River.usace_american_river_curves_food_stores.1_story.short_duration.polluted_freshwater-Cost",
+    "structural.736.COM1.USACE_American_River.usace_american_river_curves_food_stores.1_story.long_duration.polluted_freshwater-Cost",
+    "structural.737.COM2.Coastal_Resilience_Center.warehouse_small/large_box-Cost",
+    "structural.738.COM2.USACE_New_Orleans.usace_new_orleans_warehouse.fresh_water.short_duration-Cost",
+    "structural.739.COM2.USACE_New_Orleans.usace_new_orleans_warehouse.salt_water.long_duration-Cost",
+    "structural.740.COM2.FEMA_BCA_Toolkit.warehouse.non_refrig_default.engineered-Cost",
+    "structural.741.COM2.FEMA_BCA_Toolkit.warehouse.non_refrig_default.non_engineered-Cost",
+    "structural.742.COM2.FEMA_BCA_Toolkit.warehouse.refrig_default.engineered-Cost",
+    "structural.743.COM2.FEMA_BCA_Toolkit.warehouse.refrig_default.non_engineered-Cost",
+    "structural.744.COM2.USACE_American_River.usace_american_river_curves_large_shopping_centers.short_duration.polluted_freshwater-Cost",
+    "structural.745.COM2.USACE_American_River.usace_american_river_curves_large_shopping_centers.long_duration.polluted_freshwater-Cost",
+    "structural.746.COM2.USACE_American_River.usace_american_river_curves_large_shopping_groceries.short_duration.polluted_freshwater-Cost",
+    "structural.747.COM2.USACE_American_River.usace_american_river_curves_large_shopping_groceries.long_duration.polluted_freshwater-Cost",
+    "structural.748.COM3.FEMA_BCA_Toolkit.protective_services.engineered-Cost",
+    "structural.749.COM3.FEMA_BCA_Toolkit.protective_services.non_engineered-Cost",
+    "structural.750.COM3.USACE_American_River.usace_american_river_curves_commercial_service_shop.short_duration.polluted_freshwater-Cost",
+    "structural.751.COM3.USACE_American_River.usace_american_river_curves_commercial_service_shop.long_duration.polluted_freshwater-Cost",
+    "structural.752.COM4.Coastal_Resilience_Center.office_building-Cost",
+    "structural.753.COM4.FEMA_BCA_Toolkit.office_one_story.engineered-Cost",
+    "structural.754.COM4.FEMA_BCA_Toolkit.office_one_story.non_engineered-Cost",
+    "structural.755.COM4.USACE_New_Orleans.usace_new_orleans_utility_company.fresh_water.short_duration-Cost",
+    "structural.756.COM4.USACE_New_Orleans.usace_new_orleans_utility_company.salt_water.long_duration-Cost",
+    "structural.757.COM4.USACE_American_River.usace_american_river_curves_office_buildings.2_story.short_duration.polluted_freshwater-Cost",
+    "structural.758.COM4.USACE_American_River.usace_american_river_curves_office_buildings.2_story.long_duration.polluted_freshwater-Cost",
+    "structural.759.COM4.USACE_American_River.usace_american_river_curves_office_buildings.1_story.short_duration.polluted_freshwater-Cost",
+    "structural.760.COM4.USACE_American_River.usace_american_river_curves_office_buildings.1_story.long_duration.polluted_freshwater-Cost",
+    "structural.761.COM6.Coastal_Resilience_Center.hospital-Cost",
+    "structural.762.COM6.FEMA_BCA_Toolkit.hospital.engineered-Cost",
+    "structural.763.COM6.FEMA_BCA_Toolkit.hospital.non_engineered-Cost",
+    "structural.764.COM6.USACE_New_Orleans.usace_new_orleans_medical_office.fresh_water.short_duration-Cost",
+    "structural.765.COM6.USACE_New_Orleans.usace_new_orleans_medical_office.salt_water.long_duration-Cost",
+    "structural.766.COM6.USACE_American_River.usace_american_river_curves_medical_hospitals.short_duration.polluted_freshwater-Cost",
+    "structural.767.COM6.USACE_American_River.usace_american_river_curves_medical_hospitals.long_duration.polluted_freshwater-Cost",
+    "structural.768.COM7.FEMA_BCA_Toolkit.medical_office.engineered-Cost",
+    "structural.769.COM7.FEMA_BCA_Toolkit.medical_office.non_engineered-Cost",
+    "structural.770.COM7.USACE_American_River.usace_american_river_curves_medical_offices.short_duration.polluted_freshwater-Cost",
+    "structural.771.COM7.USACE_American_River.usace_american_river_curves_medical_offices.long_duration.polluted_freshwater-Cost",
+    "structural.772.COM8.Coastal_Resilience_Center.community_center_theatre-Cost",
+    "structural.773.COM8.FEMA_BCA_Toolkit.fast_food.engineered-Cost",
+    "structural.774.COM8.FEMA_BCA_Toolkit.fast_food.non_engineered-Cost",
+    "structural.775.COM8.FEMA_BCA_Toolkit.non_fast_food.engineered-Cost",
+    "structural.776.COM8.FEMA_BCA_Toolkit.non_fast_food.non_engineered-Cost",
+    "structural.777.COM8.FEMA_BCA_Toolkit.recreation.engineered-Cost",
+    "structural.778.COM8.FEMA_BCA_Toolkit.recreation.non_engineered-Cost",
+    "structural.779.COM8.USACE_American_River.restaurant_non_fast_food.1_story.short_duration.polluted_freshwater-Cost",
+    "structural.780.COM8.USACE_American_River.restaurant_non_fast_food.1_story.long_duration.polluted_freshwater-Cost",
+    "structural.781.COM8.USACE_American_River.usace_american_river_curves_restaurant_fast_food.1_story.short_duration.polluted_freshwater-Cost",
+    "structural.782.COM8.USACE_American_River.usace_american_river_curves_restaurant_fast_food.1_story.long_duration.polluted_freshwater-Cost",
+    "structural.783.COM8.USACE_American_River.usace_american_river_curves_restaurant_fast_food.1_story.short_duration.polluted_freshwater-Cost",
+    "structural.784.COM8.USACE_American_River.usace_american_river_curves_restaurant_fast_food.1_story.long_duration.polluted_freshwater-Cost",
+    "structural.785.COM8.USACE_American_River.usace_american_river_curves_recreation.short_duration.polluted_freshwater-Cost",
+    "structural.786.COM8.USACE_American_River.usace_american_river_curves_recreation.long_duration.polluted_freshwater-Cost",
+    "structural.787.EDU.FEMA_BCA_Toolkit.schools.engineered-Cost",
+    "structural.788.EDU.FEMA_BCA_Toolkit.schools.non_engineered-Cost",
+    "structural.789.EDU1.Coastal_Resilience_Center.one_story_school-Cost",
+    "structural.790.EDU1.Coastal_Resilience_Center.two_story_school-Cost",
+    "structural.791.EDU1.USACE_New_Orleans.usace_new_orleans_elementary_school.fresh_water.short_duration-Cost",
+    "structural.792.EDU1.USACE_New_Orleans.usace_new_orleans_elementary_school.salt_water.long_duration-Cost",
+    "structural.793.EDU1.USACE_American_River.usace_american_river_curves_schools.short_duration.polluted_freshwater-Cost",
+    "structural.794.EDU1.USACE_American_River.usace_american_river_curves_schools.long_duration.polluted_freshwater-Cost",
+    "structural.795.EDU2.USACE_New_Orleans.usace_new_orleans_college.fresh_water.short_duration-Cost",
+    "structural.796.EDU2.USACE_New_Orleans.usace_new_orleans_college.salt_water.long_duration-Cost",
+    "structural.797.GOV1.USACE_New_Orleans.usace_new_orleans_government_facility.fresh_water.short_duration-Cost",
+    "structural.798.GOV1.USACE_New_Orleans.usace_new_orleans_government_facility.salt_water.long_duration-Cost",
+    "structural.799.GOV1.USACE_American_River.usace_american_river_curves_government_buildings.short_duration.polluted_freshwater-Cost",
+    "structural.800.GOV1.USACE_American_River.usace_american_river_curves_government_buildings.long_duration.polluted_freshwater-Cost",
+    "structural.801.IND2.FEMA_BCA_Toolkit.industrial_light.engineered-Cost",
+    "structural.802.IND2.FEMA_BCA_Toolkit.industrial_light.non_engineered-Cost",
+    "structural.803.IND2.USACE_American_River.usace_american_river_curves_industrial_light_manufacturing.short_duration.polluted_freshwater-Cost",
+    "structural.804.IND2.USACE_American_River.usace_american_river_curves_industrial_light_manufacturing.long_duration.polluted_freshwater-Cost",
+    "structural.805.IND3.USACE_American_River.usace_american_river_curves_industrial_warehouse.short_duration.polluted_freshwater-Cost",
+    "structural.806.IND3.USACE_American_River.usace_american_river_curves_industrial_warehouse.long_duration.polluted_freshwater-Cost",
+    "structural.807.IND3.USACE_American_River.usace_american_river_curves_industrial_heavy_manufacturing.short_duration.polluted_freshwater-Cost",
+    "structural.808.IND3.USACE_American_River.usace_american_river_curves_industrial_heavy_manufacturing.long_duration.polluted_freshwater-Cost",
+    "structural.809.INDX.Coastal_Resilience_Center.industrial_building-Cost",
+    "structural.810.REL1.Coastal_Resilience_Center.community_center_church-Cost",
+    "structural.811.REL1.FEMA_BCA_Toolkit.religious_facilities.engineered-Cost",
+    "structural.812.REL1.FEMA_BCA_Toolkit.religious_facilities.non_engineered-Cost",
+    "structural.813.REL1.USACE_American_River.usace_american_river_curves_religious.short_duration.polluted_freshwater-Cost",
+    "structural.814.REL1.USACE_American_River.usace_american_river_curves_religious.long_duration.polluted_freshwater-Cost",
+    "structural.815.RES1.Coastal_Resilience_Center.one_story_residential_building_on_a_crawlspace_foundation-Cost",
+    "structural.816.RES1.Coastal_Resilience_Center.two_story_residential_building_on_a_crawlspace_foundation-Cost",
+    "structural.817.RES1.FEMA_FIMA.fema_fia_split_level_zone_a-Cost",
+    "structural.818.RES1.FEMA_FIMA.fema_fia_two_or_more_stories_zone_a-Cost",
+    "structural.819.RES1.FEMA_FIMA.fema_fia_split_level_zone_a-Cost",
+    "structural.820.RES1.FEMA_FIMA.fema_fia_one_story_zone_a-Cost",
+    "structural.821.RES1.FEMA_FIMA.fema_fia_coastal_building_zone_v-Cost",
+    "structural.822.RES1.FEMA_FIMA.fema_fia_two_or_more_stories_zone_a-Cost",
+    "structural.823.RES1.FEMA_FIMA.fema_fia_one_story_zone_a-Cost",
+    "structural.824.RES1.FEMA_FIMA.fema_fia_coastal_building_zone_v-Cost",
+    "structural.825.RES1.FEMA_FIMA.fema_fia.split_level.with_basement_split_level-Cost",
+    "structural.826.RES1.FEMA_FIMA.fema_fia_default_one_story_zone_a-Cost",
+    "structural.827.RES1.FEMA_FIMA.fema_fia.1_story.no_basement_one_story-Cost",
+    "structural.828.RES1.FEMA_FIMA.fema_fia.2_story.no_basement_two_or_more_stories-Cost",
+    "structural.829.RES1.FEMA_FIMA.fema_fia_default_one_story_zone_a-Cost",
+    "structural.830.RES1.FEMA_FIMA.fema_fia_default_coastal_building_zone_v-Cost",
+    "structural.831.RES1.FEMA_FIMA.fema_fia_default_two_or_more_stories_zone_a-Cost",
+    "structural.832.RES1.FEMA_FIMA.fema_fia.1_story.with_basement_one_story-Cost",
+    "structural.833.RES1.FEMA_FIMA.fema_fia_default_split_level_zone_a-Cost",
+    "structural.834.RES1.FEMA_FIMA.fema_fia_default_two_or_more_stories_zone_a-Cost",
+    "structural.835.RES1.FEMA_FIMA.fema_fia_default_coastal_building_zone_v-Cost",
+    "structural.836.RES1.FEMA_BCA_Toolkit.bca_toolkit_slab_caz_and_v_zone_expert_panel-Cost",
+    "structural.837.RES1.FEMA_BCA_Toolkit.bca_toolkit_wall_2_feet_caz_and_v_zone_expert_panel-Cost",
+    "structural.838.RES1.FEMA_BCA_Toolkit.bca_toolkit_wall_3_feet_caz_and_v_zone_expert_panel-Cost",
+    "structural.839.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+2_caz_and_v_zone_expert_panel-Cost",
+    "structural.840.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+4_caz_and_v_zone_expert_panel-Cost",
+    "structural.841.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+6_caz_and_v_zone_expert_panel-Cost",
+    "structural.842.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+8_caz_and_v_zone_expert_panel-Cost",
+    "structural.843.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+10_caz_and_v_zone_expert_panel-Cost",
+    "structural.844.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_open_+12_caz_and_v_zone_expert_panel-Cost",
+    "structural.845.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+2_caz_and_v_zone_expert_panel-Cost",
+    "structural.846.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+4_caz_and_v_zone_expert_panel-Cost",
+    "structural.847.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+6_caz_and_v_zone_expert_panel-Cost",
+    "structural.848.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+8_caz_and_v_zone_expert_panel-Cost",
+    "structural.849.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+10_caz_and_v_zone_expert_panel-Cost",
+    "structural.850.RES1.FEMA_BCA_Toolkit.bca_toolkit_elevated_obstr_+12_caz_and_v_zone_expert_panel-Cost",
+    "structural.851.RES1.FEMA_BCA_Toolkit.bca_toolkit_1_story_without_basement_outside_caz_usace_generic_riverine-Cost",
+    "structural.852.RES1.FEMA_BCA_Toolkit.bca_toolkit_2_story_without_basement_outside_caz_usace_generic_riverine-Cost",
+    "structural.853.RES1.FEMA_BCA_Toolkit.bca_toolkit_split_level_without_basement_outside_caz_usace_generic_riverine-Cost",
+    "structural.854.RES1.FEMA_BCA_Toolkit.bca_toolkit_1_story_with_basement_outside_caz_usace_generic_riverine-Cost",
+    "structural.855.RES1.FEMA_BCA_Toolkit.bca_toolkit_2_story_with_basement_outside_caz_usace_generic_riverine-Cost",
+    "structural.856.RES1.FEMA_BCA_Toolkit.bca_toolkit_split_level_with_basement_outside_caz_usace_generic_riverine-Cost",
+    "structural.857.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.pier_foundation.fresh_water.short_duration-Cost",
+    "structural.858.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.pier_foundation.salt_water.long_duration-Cost",
+    "structural.859.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.slab_foundation.fresh_water.short_duration-Cost",
+    "structural.860.RES1.USACE_New_Orleans.one_story.usace_new_orleans_one_story.slab_foundation.salt_water.long_duration-Cost",
+    "structural.861.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.pier_foundation.fresh_water.short_duration-Cost",
+    "structural.862.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.pier_foundation.salt_water.long_duration-Cost",
+    "structural.863.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.slab_foundation.fresh_water.short_duration-Cost",
+    "structural.864.RES1.USACE_New_Orleans.two_or_more.usace_new_orleans_two_story.slab_foundation.salt_water.long_duration-Cost",
+    "structural.865.RES1.USACE_St_Paul.one_story.usace_st._paul_one_story-Cost",
+    "structural.866.RES1.USACE_St_Paul.two_or_more.usace_st._paul_two_story-Cost",
+    "structural.867.RES1.USACE_Wilmington.split_level.usace_wilmington_one_&_1/2_story-Cost",
+    "structural.868.RES1.USACE_Wilmington.split_level.usace_wilmington_one_&_1/2_story_with_1/2_living_area_below-Cost",
+    "structural.869.RES1.USACE_Wilmington.split_level.usace_wilmington_one_&_1/2_story.pile_foundation-Cost",
+    "structural.870.RES1.USACE_Wilmington.one_story.usace_wilmington_one_story-Cost",
+    "structural.871.RES1.USACE_Wilmington.split_level.usace_wilmington_one_story_with_1/2_living_area_below-Cost",
+    "structural.872.RES1.USACE_Wilmington.one_story.usace_wilmington_one_story_with_basement-Cost",
+    "structural.873.RES1.USACE_Wilmington.one_story.usace_wilmington_one_story.pile_foundation-Cost",
+    "structural.874.RES1.USACE_Wilmington.split_level.usace_wilmington_split_level-Cost",
+    "structural.875.RES1.USACE_Wilmington.two_or_more.usace_wilmington_two_story-Cost",
+    "structural.876.RES1.USACE_Wilmington.two_or_more.usace_wilmington_two_story_with_1/2_living_area_below-Cost",
+    "structural.877.RES1.USACE_Wilmington.two_or_more.usace_wilmington_two_story.pile_foundation-Cost",
+    "structural.878.RES1.USACE_Generic.one_story.usace_generic.with_basement-Cost",
+    "structural.879.RES1.USACE_Generic.one_story.usace_generic.with_no_basement-Cost",
+    "structural.880.RES1.USACE_Generic.split_level.usace_generic.with_basement-Cost",
+    "structural.881.RES1.USACE_Generic.split_level.usace_generic.with_no_basement-Cost",
+    "structural.882.RES1.USACE_Generic.two_or_more_stories.usace_generic.with_basement-Cost",
+    "structural.883.RES1.USACE_Generic.two_or_more_stories.usace_generic.with_no_basement-Cost",
+    "structural.884.RES1.FEMA_PFRA_2020.sfh_1_story_deep_fnd_saltwater_inundation-Cost",
+    "structural.885.RES1.FEMA_PFRA_2020.sfh_1_story_deep_fnd_1ft_2.9ft_waves-Cost",
+    "structural.886.RES1.FEMA_PFRA_2020.sfh_1_story_deep_fnd_3ft_and_greater_waves-Cost",
+    "structural.887.RES1.FEMA_PFRA_2020.sfh_2_story_deep_fnd_saltwater_inundation-Cost",
+    "structural.888.RES1.FEMA_PFRA_2020.sfh_2_story_deep_fnd_1ft_2.9ft_waves-Cost",
+    "structural.889.RES1.FEMA_PFRA_2020.sfh_2_story_deep_fnd_3ft_and_greater_waves-Cost",
+    "structural.890.RES1.FEMA_PFRA_2020.sfh_1_story_shallow_fnd_saltwater_inundation-Cost",
+    "structural.891.RES1.FEMA_PFRA_2020.sfh_1_story_shallow_fnd_1ft_2.9ft_waves-Cost",
+    "structural.892.RES1.FEMA_PFRA_2020.sfh_1_story_shallow_fnd_3ft_and_greater_waves-Cost",
+    "structural.893.RES1.FEMA_PFRA_2020.sfh_2_story_shallow_fnd_saltwater_inundation-Cost",
+    "structural.894.RES1.FEMA_PFRA_2020.sfh_2_story_shallow_fnd_1ft_2.9ft_waves-Cost",
+    "structural.895.RES1.FEMA_PFRA_2020.sfh_2_story_shallow_fnd_3ft_and_greater_waves-Cost",
+    "structural.896.RES1.FEMA_PFRA_2020.sfh_1_story_basement_saltwater_inundation_unfinished-Cost",
+    "structural.897.RES1.FEMA_PFRA_2020.sfh_1_story_basement_1ft_2.9ft_waves_unfinished-Cost",
+    "structural.898.RES1.FEMA_PFRA_2020.sfh_1_story_basement_3ft_and_greater_waves_unfinished-Cost",
+    "structural.899.RES1.FEMA_PFRA_2020.sfh_1_story_basement_saltwater_inundation_finished-Cost",
+    "structural.900.RES1.FEMA_PFRA_2020.sfh_1_story_basement_1ft_2.9ft_waves_finished-Cost",
+    "structural.901.RES1.FEMA_PFRA_2020.sfh_1_story_basement_3ft_and_greater_waves_finished-Cost",
+    "structural.902.RES1.FEMA_PFRA_2020.sfh_2_story_basement_saltwater_inundation_unfinished-Cost",
+    "structural.903.RES1.FEMA_PFRA_2020.sfh_2_story_basement_1ft_2.9ft_waves_unfinished-Cost",
+    "structural.904.RES1.FEMA_PFRA_2020.sfh_2_story_basement_3ft_and_greater_waves_unfinished-Cost",
+    "structural.905.RES1.FEMA_PFRA_2020.sfh_2_story_basement_saltwater_inundation_finished-Cost",
+    "structural.906.RES1.FEMA_PFRA_2020.sfh_2_story_basement_1ft_2.9ft_waves_finished-Cost",
+    "structural.907.RES1.FEMA_PFRA_2020.sfh_2_story_basement_3ft_and_greater_waves_finished-Cost",
+    "structural.908.RES1.FEMA_PFRA_2021.sfh_1_story_deep_fnd_freshwater_inundation-Cost",
+    "structural.909.RES1.FEMA_PFRA_2021.sfh_2_story_deep_fnd_freshwater_inundation-Cost",
+    "structural.910.RES1.FEMA_PFRA_2021.sfh_1_story_shallow_fnd_freshwater_inundation-Cost",
+    "structural.911.RES1.FEMA_PFRA_2021.sfh_2_story_shallow_fnd_freshwater_inundation-Cost",
+    "structural.912.RES1.FEMA_PFRA_2021.sfh_1_story_basement_freshwater_inundation_unfinished-Cost",
+    "structural.913.RES1.FEMA_PFRA_2021.sfh_1_story_basement_freshwater_inundation_finished-Cost",
+    "structural.914.RES1.FEMA_PFRA_2021.sfh_2_story_basement_freshwater_inundation_unfinished-Cost",
+    "structural.915.RES1.FEMA_PFRA_2021.sfh_2_story_basement_freshwater_inundation_finished-Cost",
+    "structural.916.RES1.FEMA_PFRA_2021.sfh_1_story_pier_/_crawlspace_with_openings_freshwater_inundation_flooding-Cost",
+    "structural.917.RES1.FEMA_PFRA_2021.sfh_1_story_pier_/_crawlspace_with_openings_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.918.RES1.FEMA_PFRA_2021.sfh_1_story_pier_/_crawlspace_with_openings_freshwater_moderate_velocity_flooding-Cost",
+    "structural.919.RES1.FEMA_PFRA_2021.sfh_1_story_pier_/_crawlspace_with_openings_freshwater_high_velocity_flooding-Cost",
+    "structural.920.RES1.FEMA_PFRA_2021.sfh_2_story_pier_/_crawlspace_with_openings_freshwater_inundation_flooding-Cost",
+    "structural.921.RES1.FEMA_PFRA_2021.sfh_2_story_pier_/_crawlspace_with_openings_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.922.RES1.FEMA_PFRA_2021.sfh_2_story_pier_/_crawlspace_with_openings_freshwater_moderate_velocity_flooding-Cost",
+    "structural.923.RES1.FEMA_PFRA_2021.sfh_2_story_pier_/_crawlspace_with_openings_freshwater_high_velocity_flooding-Cost",
+    "structural.924.RES1.FEMA_PFRA_2021.sfh_1_story_crawlspace_without_openings_freshwater_inundation_flooding-Cost",
+    "structural.925.RES1.FEMA_PFRA_2021.sfh_1_story_crawlspace_without_openings_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.926.RES1.FEMA_PFRA_2021.sfh_1_story_crawlspace_without_openings_freshwater_moderate_velocity_flooding-Cost",
+    "structural.927.RES1.FEMA_PFRA_2021.sfh_1_story_crawlspace_without_openings_freshwater_high_velocity_flooding-Cost",
+    "structural.928.RES1.FEMA_PFRA_2021.sfh_2_story_crawlspace_without_openings_freshwater_inundation_flooding-Cost",
+    "structural.929.RES1.FEMA_PFRA_2021.sfh_2_story_crawlspace_without_openings_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.930.RES1.FEMA_PFRA_2021.sfh_2_story_crawlspace_without_openings_freshwater_moderate_velocity_flooding-Cost",
+    "structural.931.RES1.FEMA_PFRA_2021.sfh_2_story_crawlspace_without_openings_freshwater_high_velocity_flooding-Cost",
+    "structural.932.RES1.FEMA_PFRA_2021.sfh_1_story_slab_on_grade_freshwater_inundation_flooding-Cost",
+    "structural.933.RES1.FEMA_PFRA_2021.sfh_1_story_slab_on_grade_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.934.RES1.FEMA_PFRA_2021.sfh_1_story_slab_on_grade_freshwater_moderate_velocity_flooding-Cost",
+    "structural.935.RES1.FEMA_PFRA_2021.sfh_1_story_slab_on_grade_freshwater_high_velocity_flooding-Cost",
+    "structural.936.RES1.FEMA_PFRA_2021.sfh_2_story_slab_on_grade_freshwater_inundation_flooding-Cost",
+    "structural.937.RES1.FEMA_PFRA_2021.sfh_2_story_slab_on_grade_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.938.RES1.FEMA_PFRA_2021.sfh_2_story_slab_on_grade_freshwater_moderate_velocity_flooding-Cost",
+    "structural.939.RES1.FEMA_PFRA_2021.sfh_2_story_slab_on_grade_freshwater_high_velocity_flooding-Cost",
+    "structural.940.RES1.FEMA_PFRA_2021.sfh_1_story_basement_freshwater_inundation_flooding-Cost",
+    "structural.941.RES1.FEMA_PFRA_2021.sfh_1_story_basement_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.942.RES1.FEMA_PFRA_2021.sfh_1_story_basement_freshwater_moderate_velocity_flooding-Cost",
+    "structural.943.RES1.FEMA_PFRA_2021.sfh_1_story_basement_freshwater_high_velocity_flooding-Cost",
+    "structural.944.RES1.FEMA_PFRA_2021.sfh_2_story_basement_freshwater_inundation_flooding-Cost",
+    "structural.945.RES1.FEMA_PFRA_2021.sfh_2_story_basement_freshwater_long_duration_inundation_flooding-Cost",
+    "structural.946.RES1.FEMA_PFRA_2021.sfh_2_story_basement_freshwater_moderate_velocity_flooding-Cost",
+    "structural.947.RES1.FEMA_PFRA_2021.sfh_2_story_basement_freshwater_high_velocity_flooding-Cost",
+    "structural.948.RES1.USACE_NACCS.naccs_5a_single_story_residence_no_basement-Cost",
+    "structural.949.RES1.USACE_NACCS.naccs_5a_single_story_residence_no_basement_wave_crawlspace-Cost",
+    "structural.950.RES1.USACE_NACCS.naccs_5b_two_story_residence_no_basement-Cost",
+    "structural.951.RES1.USACE_NACCS.naccs_5b_two_story_residence_no_basement_wave_crawlspace-Cost",
+    "structural.952.RES1.USACE_NACCS.naccs_6a_single_story_residence_with_basement-Cost",
+    "structural.953.RES1.USACE_NACCS.naccs_6b_two_story_residence_with_basement-Cost",
+    "structural.954.RES1.USACE_NACCS.naccs_7a_building_on_open_pile_foundation-Cost",
+    "structural.955.RES1.USACE_NACCS.naccs_7a_building_on_open_pile_foundation_waves-Cost",
+    "structural.956.RES1.USACE_NACCS.naccs_7b_building_on_pile_foundation_with_enclosure-Cost",
+    "structural.957.RES1.USACE_NACCS.naccs_7b_building_on_pile_foundation_with_enclosure_waves-Cost",
+    "structural.958.RES1.USACE_Generic.single_family_residential_s.1_story_with_basements-Cost",
+    "structural.959.RES1.USACE_Generic.single_family_residential_s.2_or_more_stories_with_basements-Cost",
+    "structural.960.RES1.USACE_Generic.single_family_residential_s.split_level_with_basements-Cost",
+    "structural.961.RES1.USACE_Generic.single_family_residential_s.1_story_with_no_basement-Cost",
+    "structural.962.RES1.USACE_Generic.single_family_residential_s.2_or_more_stories_with_no_basements-Cost",
+    "structural.963.RES1.USACE_Generic.single_family_residential_s.split_level_with_no_basements-Cost",
+    "structural.964.RES2.FEMA_FIMA.fema_fia_mobile_home_zone_a-Cost",
+    "structural.965.RES2.FEMA_FIMA.fema_fia_mobile_home-Cost",
+    "structural.966.RES2.FEMA_FIMA.fema_fia_default_mobile_home-Cost",
+    "structural.967.RES2.FEMA_FIMA.fema_fia_default_mobile_home_zone_a-Cost",
+    "structural.968.RES2.FEMA_BCA_Toolkit.bca_toolkit_manufactured_home_caz_and_v_zone_expert_panel-Cost",
+    "structural.969.RES2.FEMA_BCA_Toolkit.bca_toolkit_mobile_home_outside_caz_fema_fia_riverine_adjusted-Cost",
+    "structural.970.RES2.USACE_Wilmington.mobile_home.usace_wilmington_mobile_home-Cost",
+    "structural.971.RES3.Coastal_Resilience_Center.one_story_residential_building_on_a_slab_on_grade_foundation-Cost",
+    "structural.972.RES3.Coastal_Resilience_Center.two_story_residential_building_on_a_slab_on_grade_foundation-Cost",
+    "structural.973.RES3.FEMA_BCA_Toolkit.apartment.engineered-Cost",
+    "structural.974.RES3.FEMA_BCA_Toolkit.apartment.non_engineered-Cost",
+    "structural.975.RES3.FEMA_CPFRA_2021.low_rise_apartment_shallow_foundation_freshwater_adjusted-Cost",
+    "structural.976.RES3.FEMA_CPFRA_2021.low_rise_apartment_shallow_foundation_saltwater_adjusted-Cost",
+    "structural.977.RES3.FEMA_CPFRA_2021.low_rise_apartment_shallow_foundation_moderate_waves_adjusted-Cost",
+    "structural.978.RES3.FEMA_CPFRA_2021.low_rise_apartment_shallow_foundation_high_waves_adjusted_source_naccs_1a_1-Cost",
+    "structural.979.RES3.FEMA_CPFRA_2021.low_rise_apartment_deep_foundation_freshwater_adjusted-Cost",
+    "structural.980.RES3.FEMA_CPFRA_2021.low_rise_apartment_deep_foundation_saltwater_adjusted-Cost",
+    "structural.981.RES3.FEMA_CPFRA_2021.low_rise_apartment_deep_foundation_moderate_waves_adjusted-Cost",
+    "structural.982.RES3.FEMA_CPFRA_2021.low_rise_apartment_deep_foundation_high_waves_adjusted_source_naccs_1a_1-Cost",
+    "structural.983.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_freshwater_adjusted-Cost",
+    "structural.984.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_saltwater_adjusted-Cost",
+    "structural.985.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_moderate_waves_adjusted-Cost",
+    "structural.986.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_high_waves_adjusted_source_naccs_1a_1-Cost",
+    "structural.987.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_with_elevator_freshwater_adjusted-Cost",
+    "structural.988.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_with_elevator_saltwater_adjusted-Cost",
+    "structural.989.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_with_elevator_moderate_waves_adjusted-Cost",
+    "structural.990.RES3.FEMA_CPFRA_2021.low_rise_apartment_basement_foundation_with_elevator_high_waves_adjusted_source_naccs_1a_1-Cost",
+    "structural.991.RES3.USACE_NACCS.naccs_1a_1_apartments_1_story_no_basement-Cost",
+    "structural.992.RES3.USACE_NACCS.naccs_1a_3_apartments_3_story_no_basement-Cost",
+    "structural.993.RES3.USACE_NACCS.naccs_4a_urban_high_rise-Cost",
+    "structural.994.RES3.USACE_NACCS.naccs_4b_beach_high_rise-Cost",
+    "structural.995.RES3.USACE_NACCS.naccs_4b_beach_high_rise_waves-Cost",
+    "structural.996.RES4.FEMA_BCA_Toolkit.hotel.engineered-Cost",
+    "structural.997.RES4.FEMA_BCA_Toolkit.hotel.non_engineered-Cost",
+    "structural.998.RES5.FEMA_BCA_Toolkit.correctional_facility.engineered-Cost",
+    "structural.999.RES5.FEMA_BCA_Toolkit.correctional_facility.non_engineered-Cost"
+  ]
+}

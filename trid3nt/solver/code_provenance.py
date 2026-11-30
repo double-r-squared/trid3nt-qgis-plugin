@@ -32,6 +32,7 @@ ENGINE_PATHS: dict[str, tuple[str, ...]] = {
     "epanet": ("workers/epanet/", "trid3nt/engines/epanet/",
                 "trid3nt/templates/epanet/"),
     "swmm": ("workers/swmm/", "trid3nt/engines/swmm/"),
+    "pelicun": ("workers/pelicun/", "trid3nt/engines/pelicun/"),
     "mascaret": ("workers/telemac/", "trid3nt/engines/mascaret/"),
 }
 

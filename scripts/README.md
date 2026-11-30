@@ -13,6 +13,7 @@ a dev tool and lives under `dev/`, which git does not carry.
 | `extract_telemac_dictionary.py` | Regenerate the committed TELEMAC and MASCARET keyword dictionaries from the pinned opentelemac tree installed by `scripts/fetch_opentelemac.sh`. |
 | `extract_modflow_dictionary.py` | Regenerate the committed MODFLOW body dictionaries from the mf6 definition files at the release the worker carries. |
 | `extract_epanet_dictionary.py` | Regenerate the committed EPANET keyword dictionary from the EPANET 2.2.0 User Manual's Appendix C.2 at the release the worker carries. |
+| `extract_pelicun_dictionary.py` | Regenerate the Pelicun assessment configuration and Hazus flood loss IDs from the pinned Pelicun and SimCenter DLML wheels. |
 | `extract_swmm_dictionary.py` | Regenerate the committed SWMM option dictionary from the EPA SWMM 5.2.4 solver's own C source (its keyword tables, option reader and defaults) at the release the worker carries. |
 | `extract_geoclaw_dictionary.py` | Regenerate the committed GeoClaw module dictionaries (`geoclaw` and `geoclaw_bouss`) from Clawpack's own Data classes (run with the spike venv interpreter; clawpack never enters `venvs/agent`). |
 | `extract_pestpp_dictionary.py` | Regenerate the committed PEST++ option dictionary from the 5.2.27 users manual at the release tag (`--manual` for a local copy, held to the tag's blob) read against the binary's own parse-only records in `tests/fixtures/pestpp/defaults` and its `da` and `mou` subdirectories (`--tool-names <tool>` prints the names study of one tool). |
