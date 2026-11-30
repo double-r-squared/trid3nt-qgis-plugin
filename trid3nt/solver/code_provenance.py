@@ -32,6 +32,7 @@ ENGINE_PATHS: dict[str, tuple[str, ...]] = {
     "epanet": ("workers/epanet/", "trid3nt/engines/epanet/",
                 "trid3nt/templates/epanet/"),
     "swmm": ("workers/swmm/", "trid3nt/engines/swmm/"),
+    "mascaret": ("workers/telemac/", "trid3nt/engines/mascaret/"),
 }
 
 #: A commit list is a warning, not a changelog: past this many, the warning says how many and shows the newest.

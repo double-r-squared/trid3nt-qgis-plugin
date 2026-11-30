@@ -73,3 +73,15 @@ def test_the_committed_dictionary_is_what_the_image_says_today(tmp_path):
         assert (tmp_path / f"{module}.json").read_text() == committed, (
             f"{module}.json has drifted from the image's dictionary; re-run "
             "scripts/extract_telemac_dictionary.py and read the diff")
+
+
+def test_mascaret_dictionary_regeneration_matches_the_pinned_commit(tmp_path):
+    extractor = _extractor()
+    if not extractor.engine_present():
+        pytest.skip("the pinned opentelemac tree is not installed")
+    assert extractor.extract_dictionaries(tmp_path, ("mascaret",)) == {"mascaret": 365}
+    generated = (tmp_path / "mascaret.json").read_bytes()
+    committed = extractor.module_input_dir("mascaret") / "mascaret.json"
+    assert generated == committed.read_bytes()
+    extractor.extract_dictionaries(tmp_path, ("mascaret",))
+    assert generated == (tmp_path / "mascaret.json").read_bytes()

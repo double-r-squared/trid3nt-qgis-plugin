@@ -1,0 +1,5935 @@
+{
+  "module": "mascaret",
+  "keywords": [
+    {
+      "keyword": "CODE VERSION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Name and number of code version used",
+      "pathnode": "parametresCas/parametresGeneraux/versionCode",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "",
+        "2": "",
+        "3": "MASCARET V8P3"
+      },
+      "mnemo": "VersionCode"
+    },
+    {
+      "keyword": "CALCULATION KERNEL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "choice of the calculation kernel, between : - SARAP : transcritical steady kernel - REZODT : unsteady kernel - MASCARET : transcritical unsteady kernel.",
+      "pathnode": "parametresCas/parametresGeneraux/code",
+      "default": 3,
+      "level": 0,
+      "choices": {
+        "1": "SARAP",
+        "2": "REZODT",
+        "3": "MASCARET"
+      },
+      "mnemo": "Noyau"
+    },
+    {
+      "keyword": "KEYWORDS FILENAME",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Xcas file name",
+      "pathnode": "parametresCas/parametresGeneraux/fichMotsCles",
+      "default": " ",
+      "level": 4,
+      "mnemo": "",
+      "submit": "INUTILE;FACUL;LIT;ASC;XCAS"
+    },
+    {
+      "keyword": "DICTIONARY",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Keywords dictionnary",
+      "pathnode": "parametresCas/parametresGeneraux/dictionaire",
+      "default": "",
+      "level": 4,
+      "mnemo": "",
+      "submit": "INUTILE;FACUL;ASC;DICO"
+    },
+    {
+      "keyword": "PRINCIPAL PROGRAM",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Name of Fortran file (unused in this version).",
+      "pathnode": "parametresCas/parametresGeneraux/progPrincipal",
+      "default": "princi.f",
+      "level": 4,
+      "mnemo": "nom\\_fortran",
+      "submit": "INUTILE;FACUL;ASC;FORTRAN"
+    },
+    {
+      "keyword": "LIBRARIES LIST",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "LIBRARIES",
+        ""
+      ],
+      "help": "Was used by the procedure for launching on workstation",
+      "pathnode": "parametresCas/parametresGeneraux/bibliotheques/bibliotheque",
+      "default": "",
+      "level": 4,
+      "mnemo": "nom\\_bibli",
+      "submit": "LIB;FORTRAN;INUTILE;FACUL"
+    },
+    {
+      "keyword": "MODEL SAVE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Option to save the model in a ascii file (see MODEL SAVE FILE)",
+      "pathnode": "parametresCas/parametresGeneraux/sauveModele",
+      "default": false,
+      "level": 3,
+      "mnemo": "sauvegarde\\_modele"
+    },
+    {
+      "keyword": "MODEL SAVE FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Model save file (general informations)",
+      "pathnode": "parametresCas/parametresGeneraux/fichSauvModele",
+      "default": "temp",
+      "level": 0,
+      "mnemo": "FichierModele\\%Nom",
+      "submit": "ASC;ECR;FACUL"
+    },
+    {
+      "keyword": "CALCULATION FOR VALIDATION OF THE CODE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Option to indicate that the calculation is calculation of validation in the listing",
+      "pathnode": "parametresCas/parametresGeneraux/validationCode",
+      "default": false,
+      "level": 3,
+      "mnemo": "CalculValidation"
+    },
+    {
+      "keyword": "TYPE OF VALIDATION CALCULATION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Integer given in the listing corresponding to the type of validation doing (not used anymore)",
+      "pathnode": "parametresCas/parametresGeneraux/typeValidation",
+      "default": 1,
+      "level": 3,
+      "mnemo": "typeValidation"
+    },
+    {
+      "keyword": "STORAGE AREAS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Option to activate storage areas (REZODT kernel",
+      "pathnode": "parametresCas/parametresGeneraux/presenceCasiers",
+      "default": false,
+      "level": 0,
+      "mnemo": "OptionCasier"
+    },
+    {
+      "keyword": "COURLIS OPTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Option to activate Courlis (sediment transport module)",
+      "pathnode": "parametresCas/parametresGeneraux/optionCourlis",
+      "default": false,
+      "level": 0,
+      "mnemo": "OptionCourlis"
+    },
+    {
+      "keyword": "KEYWORD FILE FOR COURLIS",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeneraux/fichierMotCleCourlis",
+      "default": "",
+      "level": 0,
+      "mnemo": "",
+      "submit": "ASC;LIT;CAS;FACUL"
+    },
+    {
+      "keyword": "COURLIS DICTIONARY",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GENERAL PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeneraux/dictionaireCourlis",
+      "default": "dico\\_Courlis.txt",
+      "level": 0,
+      "mnemo": "",
+      "submit": ""
+    },
+    {
+      "keyword": "AUTOMATIC HEADLOSS AT JUNCTIONS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "Option to apply automatic calculated headloss at junctions",
+      "pathnode": "parametresCas/parametresModelePhysique/perteChargeConf",
+      "default": false,
+      "level": 0,
+      "mnemo": "PerteChargeConfluent"
+    },
+    {
+      "keyword": "CROSS SECTION LAYOUT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "Option to choose the model handling interaction between n channel and floodplain channel",
+      "pathnode": "parametresCas/parametresModelePhysique/compositionLits",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "0": "'NO MODEL",
+        "1": "'DEBORD",
+        "2": "'BOTTOM / BANK"
+      },
+      "mnemo": "ModeleLit"
+    },
+    {
+      "keyword": "FRICTION CONVERSATION ALONG VERTICAL WALLS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "Option to apply an additional friction if there is vertical walls (channel for example)",
+      "pathnode": "parametresCas/parametresModelePhysique/conservFrotVertical",
+      "default": true,
+      "level": 0,
+      "mnemo": "FrottParoiVerticale"
+    },
+    {
+      "keyword": "PROGRESSIVE OVERFLOW IN FLOODPLAIN",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "DEBORDEMENT PROGRESSIF",
+        ""
+      ],
+      "help": "Floodplain channel is taken into account only when water surface elevation reach the bottom elevation at the limit between main and floodplain channel",
+      "pathnode": "parametresCas/parametresModelePhysique/debordement/litMajeur",
+      "default": false,
+      "level": 0,
+      "mnemo": "DebProgressifLM"
+    },
+    {
+      "keyword": "PROGRESSIVE OVERFLOW IN STORAGE AREA",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "DEBORDEMENT PROGRESSIF",
+        ""
+      ],
+      "help": "Storage areas channel are taken into account only when water surface elevation reach the bottom elevation at the limit between main channel and storage area",
+      "pathnode": "parametresCas/parametresModelePhysique/debordement/zoneStock",
+      "default": false,
+      "level": 0,
+      "mnemo": "DebProgressifZS"
+    },
+    {
+      "keyword": "WATER DEPTH THRESHOLD IDENTIFYING THE WAVE",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "Water depth threshold identifying the wave arrival",
+      "pathnode": "parametresCas/parametresModelePhysique/elevCoteArrivFront",
+      "default": 0.01,
+      "level": 0,
+      "mnemo": "DZArriveeFront"
+    },
+    {
+      "keyword": "LINEAR INTERPOLATION OF FRICTION COEFFICIENT",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "Option to choose linear interpolation for friction coefficients",
+      "pathnode": "parametresCas/parametresModelePhysique/interpolLinStrickler",
+      "default": false,
+      "level": 0,
+      "mnemo": "InterpLinCoeffFrott"
+    },
+    {
+      "keyword": "HYDROSTATIC TERMS FOR TRANSCRITICAL KERNEL",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "Additional non-hydrostatics terms in Saint Venant equations",
+      "pathnode": "parametresCas/parametresNumeriques/termesNonHydrostatiques",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "ATTENUATION OF CONVECTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresNumeriques/attenuationConvection",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "LATERAL INFLOW CONTRIBUTION IN MOMENTUM",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "MODELISATION PHYSIQUE",
+        "",
+        ""
+      ],
+      "help": "The inflow modifies the momentum equation (otherwise, the inflow is considered perpendicular to the flow and does not bring any momentum)",
+      "pathnode": "parametresCas/parametresNumeriques/apportDebit",
+      "default": 0,
+      "level": 0,
+      "choices": {
+        "0": "",
+        "1": ""
+      },
+      "mnemo": "cqmv"
+    },
+    {
+      "keyword": "FLOOD WAVE CALCULATION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "Flood waves calculations with dam",
+      "pathnode": "parametresCas/parametresNumeriques/calcOndeSubmersion",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "UNCENTERED SCHEME",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresNumeriques/decentrement",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "FROUDE LIMIT AT BOUNDARIES",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "Froude number at boundaries",
+      "pathnode": "parametresCas/parametresNumeriques/froudeLimCondLim",
+      "default": 1.0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "IMPLICIT TREATMENT OF FRICTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "Implicit treatment of friction term",
+      "pathnode": "parametresCas/parametresNumeriques/traitImplicitFrot",
+      "default": false,
+      "level": 0,
+      "mnemo": "FrottementImplicite"
+    },
+    {
+      "keyword": "MINIMUM WATER DEPTH",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresNumeriques/hauteurEauMini",
+      "default": 0.005,
+      "level": 0,
+      "mnemo": "HEPS"
+    },
+    {
+      "keyword": "IMPLICITATION OF TRANSCRITICAL KERNEL",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "Use of the implicit scheme in the transcrical kernel",
+      "pathnode": "parametresCas/parametresNumeriques/implicitNoyauTrans",
+      "default": false,
+      "level": 0,
+      "mnemo": "Impli\\_Trans"
+    },
+    {
+      "keyword": "OPTIMIZATION OF TRANSCRITICAL KERNEL",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "Option to optimize transcritical kernel",
+      "pathnode": "parametresCas/parametresNumeriques/optimisNoyauTrans",
+      "default": false,
+      "level": 0,
+      "mnemo": "Opt"
+    },
+    {
+      "keyword": "AUTOMATIC HEADLOSSES TRANSCRITICAL KERNEL",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES NUMERIQUES",
+        "",
+        ""
+      ],
+      "help": "Automatic headlosses due to enlargement",
+      "pathnode": "parametresCas/parametresNumeriques/perteChargeAutoElargissement",
+      "default": true,
+      "level": 0,
+      "mnemo": "PerteElargissementTrans"
+    },
+    {
+      "keyword": "TIME STEP",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define time step in seconds",
+      "pathnode": "parametresCas/parametresTemporels/pasTemps",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "DT"
+    },
+    {
+      "keyword": "INTIAL TIME",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define intial calculation time in seconds",
+      "pathnode": "parametresCas/parametresTemporels/tempsInit",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "TempsInitial"
+    },
+    {
+      "keyword": "STOPPING CRITERION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Choice of stopping criterion",
+      "pathnode": "parametresCas/parametresTemporels/critereArret",
+      "default": 1,
+      "level": 0,
+      "mnemo": "CritereArret"
+    },
+    {
+      "keyword": "NUMBER OF TIME STEPS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define the number of time steps to compute",
+      "pathnode": "parametresCas/parametresTemporels/nbPasTemps",
+      "default": 10000000,
+      "level": 0,
+      "mnemo": "NIT"
+    },
+    {
+      "keyword": "MAXIMAL TIME",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define maximal time to reach in simulation in seconds",
+      "pathnode": "parametresCas/parametresTemporels/tempsMax",
+      "default": 10000000.0,
+      "level": 0,
+      "mnemo": "TempsMaximum"
+    },
+    {
+      "keyword": "CHECKPOINT ABSCISSA",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define the abscissa of the checkpoint (stopping criterion)",
+      "pathnode": "parametresCas/parametresTemporels/abscisseControle",
+      "default": -1.0,
+      "level": 0,
+      "mnemo": "Bief\\_controle"
+    },
+    {
+      "keyword": "MAXIMAL ELEVATION AT CHECKPOINT",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define maximal elevation at checkpoint to stop computation",
+      "pathnode": "parametresCas/parametresTemporels/coteMax",
+      "default": -1.0,
+      "level": 0,
+      "mnemo": "Cote\\_max\\_controle"
+    },
+    {
+      "keyword": "CHEKPOINT REACH",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define the reach where the checkpoint is",
+      "pathnode": "parametresCas/parametresTemporels/biefControle",
+      "default": -1,
+      "level": 0,
+      "mnemo": "Bief\\_controle"
+    },
+    {
+      "keyword": "VARIABLE TIME STEP WITH COURANT NUMBER",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Option to use variable time step according to Courant number value",
+      "pathnode": "parametresCas/parametresTemporels/pasTempsVar",
+      "default": false,
+      "level": 0,
+      "mnemo": "PasTempsVariable"
+    },
+    {
+      "keyword": "COURANT NUMBER",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "PARAMETRES TEMPORELS",
+        "",
+        ""
+      ],
+      "help": "Define the Courant number value to maintain during calculation",
+      "pathnode": "parametresCas/parametresTemporels/nbCourant",
+      "default": 1.0,
+      "level": 0,
+      "mnemo": "CourantObj"
+    },
+    {
+      "keyword": "OPTION AUTO CALIBRATION",
+      "type": "LOGICAL",
+      "size": -1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "PARAMETRES",
+        ""
+      ],
+      "help": "Option to activate automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/parametres/modeCalageAuto",
+      "default": true,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "AUTO CALIBRATION MAXIMUM NUMBER OF ITERATIONS ",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "PARAMETRES",
+        ""
+      ],
+      "help": "Define the maximum number of iterations for automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/parametres/nbMaxIterations",
+      "default": 100,
+      "level": 0,
+      "mnemo": "Calage\\_constantes\\%NITER"
+    },
+    {
+      "keyword": "AUTO CALIBRATION RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "PARAMETRES",
+        ""
+      ],
+      "help": "Define the results file for automatic calibration results",
+      "pathnode": "parametresCas/parametresCalageAuto/parametres/nomFichResult",
+      "default": "",
+      "level": 0,
+      "mnemo": "FichierResultatCalage\\%nom",
+      "submit": "ASC;ECR;FACUL;OPT"
+    },
+    {
+      "keyword": "AUTO CALIBRATION LISTING FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "PARAMETRES",
+        ""
+      ],
+      "help": "Define the listing file for automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/parametres/nomFichListing",
+      "default": "",
+      "level": 0,
+      "mnemo": "FichierResultat1Calage\\%nom",
+      "submit": "ASC;ECR;FACUL;LIS"
+    },
+    {
+      "keyword": "AUTO CALIBRATION SELECTED CHANNEL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "PARAMETRES",
+        ""
+      ],
+      "help": "Choice of channel for automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/parametres/typeLit",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'Main channel",
+        "2": "'Floodplain channel",
+        "3": "'Both"
+      },
+      "mnemo": "Calage\\_constantes\\%IESTIM"
+    },
+    {
+      "keyword": "AUTO CALIBRATION CONVERGENCE TOLERANCE",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "PARAMETRES",
+        ""
+      ],
+      "help": "Define maximal error value for automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/parametres/precision",
+      "default": 0.01,
+      "level": 0,
+      "mnemo": "Calage\\_constantes\\%Precis"
+    },
+    {
+      "keyword": "AUTO CALIBRATION NUMBER OF AREAS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the number of areas for the automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/nbZones",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_zone\\_frottement"
+    },
+    {
+      "keyword": "AUTO CALIBRATION ZONES UPSTREAM ABSCISSAE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the upstream abscissae for each zone in the automatic calibration process",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/absDebZone",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Abscdeb\\_zone\\_frott",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION ZONES DOWNSTREAM ABSCISSAE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the last abscissae for each zone in the automatic calibration process",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/absFinZone",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Abscfin\\_zone\\_frott",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION COEFFICIENTS IN MAIN CHANNEL ZONES",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define initial Strickler coefficients in the main channel for each zone before the automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/coefLitMin",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Valeur\\_coeff\\_min",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION LOWER BOUNDS MAIN CHANNEL ZONES COEF",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the lower bounds of coefficient values in the main channel for each zone",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/coefLitMinBinf",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Valeur\\_coeff\\_min\\_binf",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION UPPER BOUNDS MAIN CHANNEL ZONES COEF",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the upper bounds of coefficient values in the main channel for each zone",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/coefLitMinBsup",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Valeur\\_coeff\\_min\\_bsup",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION COEFFICIENTS IN FLOODPLAIN ZONES",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define initial friction coefficients in the floodplain for each zone before the automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/coefLitMaj",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Valeur\\_coeff\\_maj",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION LOWER BOUNDS FLOODPLAIN ZONES COEF",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the lower bounds of coefficient values in the floodplain for each zone",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/coefLitMajBinf",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Valeur\\_coeff\\_maj\\_binf",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION UPPER BOUNDS FLOODPLAIN ZONES COEF",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "ZONES",
+        ""
+      ],
+      "help": "Define the upper bounds of coefficient values in the floodplain for each zone",
+      "pathnode": "parametresCas/parametresCalageAuto/zones/coefLitMajBsup",
+      "level": 0,
+      "mnemo": "Calage\\_frott(i)\\%Valeur\\_coeff\\_maj\\_bsup",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION NUMBER OF FLOODS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUES"
+      ],
+      "help": "Define the number of floods for automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/nbCrues",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%Nb\\_crue",
+      "allocate": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/"
+    },
+    {
+      "keyword": "AUTO CALIBRATION INFLOW FOR x FLOW",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUE x"
+      ],
+      "help": "Define the inflow during the flood for the automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/debitAmont",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%DEBIT(i)"
+    },
+    {
+      "keyword": "AUTO CALIBRATION DOWNSTREAM ELEVATION FOR FLOOD x",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUES"
+      ],
+      "help": "Define the elevation downstream during the flood for the automatic calibration",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/coteAval",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%ZAVAL(i)"
+    },
+    {
+      "keyword": "AUTO CALIBRATION NUMBER OF MEASUREMENTS FOR FLOOD x",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUE x"
+      ],
+      "help": "Define the number of measures to describe the flood",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/nbMesures",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%Nmes(i)"
+    },
+    {
+      "keyword": "AUTO CALIBRATION FLOOD MEASUREMENTS ABSCISSAE FOR FLOOD x",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUE x"
+      ],
+      "help": "Define the abscissae of measurements points during the flood",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/absMesures",
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%Xmesu(i,j)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION MEASUREMENTS WEIGHTING COEFFICIENTS FOR FLOOD x",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUE x"
+      ],
+      "help": "Define the weighting coefficient for each measurement during the flood (to assess its reliability)",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/pondMesures",
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%Pondmesu(i,j)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION NUMBER OF INFLOWS FOR FLOOD x",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUE x"
+      ],
+      "help": "Define the number of inflows for the flood",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/nbApports",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%NbApports(i)"
+    },
+    {
+      "keyword": "AUTO CALIBRATION INFLOWS ABSCISSAE FOR FLOOD x",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUE x"
+      ],
+      "help": "Define the abscissae for inflows during the flood",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/absApports",
+      "level": 0,
+      "mnemo": "Calage\\_Crues\\%abscisse(i,j)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "AUTO CALIBRATION INFLOWS VALUES FOR FLOOD x",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE AUTO",
+        "LISTE CRUES",
+        "CRUES"
+      ],
+      "help": "Define the inflows values during the flood",
+      "pathnode": "parametresCas/parametresCalageAuto/listeCrues/crues /structureParametresCrueCalageAutomatique/debitApports",
+      "level": 0,
+      "mnemo": "Calage\\_crues\\%apport\\_X(i,j)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FRICTION LAW",
+      "type": "INTEGER",
+      "size": -1,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the friction law",
+      "pathnode": "parametresCas/parametresCalage/frottement/loi",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'STRICKLER",
+        "2": "'CHEZY",
+        "3": "'COLEBROOK",
+        "4": "'BAZIN"
+      },
+      "mnemo": "LoiFrottement"
+    },
+    {
+      "keyword": "NUMBER OF FRICTION ZONES",
+      "type": "INTEGER",
+      "size": -1,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the number of friction zones",
+      "pathnode": "parametresCas/parametresCalage/frottement/nbZone",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_zone\\_frottement"
+    },
+    {
+      "keyword": "REACH NUMBER FOR THE FRICTION ZONE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the reach number for the friction zone",
+      "pathnode": "parametresCas/parametresCalage/frottement/numBranche",
+      "level": 0,
+      "mnemo": "branche\\_zone\\_frott",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FRICTION ZONE UPSTREAM ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the upstream abscissa for the friction zone",
+      "pathnode": "parametresCas/parametresCalage/frottement/absDebZone",
+      "level": 0,
+      "mnemo": "abscdeb\\_zone\\_frott",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FRICTION ZONE DOWNSTREAM ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the downstream abscissa for the friction zone",
+      "pathnode": "parametresCas/parametresCalage/frottement/absFinZone",
+      "level": 0,
+      "mnemo": "abscfin\\_zone\\_frott",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "MAIN CHANNEL COEFFICIENT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the value of the friction coefficient in the main channel",
+      "pathnode": "parametresCas/parametresCalage/frottement/coefLitMin",
+      "level": 0,
+      "mnemo": "valeur\\_coeff\\_min",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FLOODPLAIN COEFFICIENT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "FROTTEMENT",
+        ""
+      ],
+      "help": "Define the value of the friction coefficient in the floodplain",
+      "pathnode": "parametresCas/parametresCalage/frottement/coefLitMaj",
+      "level": 0,
+      "mnemo": "valeur\\_coeff\\_maj"
+    },
+    {
+      "keyword": "NUMBER OF SECTIONS WITH STORAGE ZONES",
+      "type": "INTEGER",
+      "size": -1,
+      "rubrique": [
+        "CALAGE",
+        "ZONES DE STOCKAGE",
+        ""
+      ],
+      "help": "Indicate the number of sections with storage zones",
+      "pathnode": "parametresCas/parametresCalage/zoneStockage/nbProfils",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_profil\\_zone\\_sto"
+    },
+    {
+      "keyword": "SECTION NUMBER STORAGE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "ZONES DE STOCKAGE",
+        ""
+      ],
+      "help": "List the numbers of sections with storage zones",
+      "pathnode": "parametresCas/parametresCalage/zoneStockage/numProfil",
+      "level": 0,
+      "mnemo": "num\\_profil\\_sto",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FLOODPLAIN LEFT LIMIT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "ZONES DE STOCKAGE",
+        ""
+      ],
+      "help": "Define the left limit of the floodplain",
+      "pathnode": "parametresCas/parametresCalage/zoneStockage/limGauchLitMaj",
+      "level": 0,
+      "mnemo": "limite\\_maj\\_gauche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FLOODPLAIN RIGHT LIMIT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CALAGE",
+        "ZONES DE STOCKAGE",
+        ""
+      ],
+      "help": "Define the right limit of the floodplain",
+      "pathnode": "parametresCas/parametresCalage/zoneStockage/limDroitLitMaj",
+      "level": 0,
+      "mnemo": "limite\\_maj\\_droite",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COMPUTATION TITLE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "",
+        ""
+      ],
+      "help": "Define the simulation title",
+      "pathnode": "parametresCas/parametresImpressionResultats/titreCalcul",
+      "default": " ",
+      "level": 0,
+      "mnemo": "TitreCas"
+    },
+    {
+      "keyword": "GEOMETRY PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "IMPRESSION",
+        ""
+      ],
+      "help": "Printing of geometry information into listing file",
+      "pathnode": "parametresCas/parametresImpressionResultats/impression /impressionGeometrie",
+      "default": false,
+      "level": 0,
+      "mnemo": "impression\\_geo"
+    },
+    {
+      "keyword": "PLANIMETRAGE PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "IMPRESSION",
+        ""
+      ],
+      "help": "Printing of planimetrage information into listing file",
+      "pathnode": "parametresCas/parametresImpressionResultats/impression /impressionPlanimetrage",
+      "default": false,
+      "level": 0,
+      "mnemo": "ImpressionPlani"
+    },
+    {
+      "keyword": "NETWORK PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "IMPRESSION",
+        ""
+      ],
+      "help": "Printing of network information into listing file",
+      "pathnode": "parametresCas/parametresImpressionResultats/impression/ impressionReseau",
+      "default": false,
+      "level": 0,
+      "mnemo": "impression\\_reseau"
+    },
+    {
+      "keyword": "HYDRAULICS LAWS PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "IMPRESSION",
+        ""
+      ],
+      "help": "Printing of hydraulics laws into listing file",
+      "pathnode": "parametresCas/parametresImpressionResultats/impression /impressionLoiHydraulique",
+      "default": false,
+      "level": 0,
+      "mnemo": "impression\\_hydrau"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "IMPRESSION",
+        ""
+      ],
+      "help": "Printing of initial water elevations into listing file",
+      "pathnode": "parametresCas/parametresImpressionResultats/impression /impressionligneEauInitiale",
+      "default": false,
+      "level": 0,
+      "mnemo": "impression\\_ligne"
+    },
+    {
+      "keyword": "COMPUTATION PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "IMPRESSION",
+        ""
+      ],
+      "help": "The listing file is written during computation",
+      "pathnode": "parametresCas/parametresImpressionResultats/impression/ impressionCalcul",
+      "default": false,
+      "level": 0,
+      "mnemo": "ImpressionCalcul"
+    },
+    {
+      "keyword": "FIRST TIME STEP TO SAVE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "PAS DE STOCKAGE ET D\"IMPRESSION",
+        ""
+      ],
+      "help": "Define the first time step to be saved into results files",
+      "pathnode": "parametresCas/parametresImpressionResultats/pasStockage/ premPasTpsStock",
+      "default": 1,
+      "level": 0,
+      "mnemo": "PremierPasStocke"
+    },
+    {
+      "keyword": "PERIOD FOR STORAGE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "PAS DE STOCKAGE ET D\"IMPRESSION",
+        ""
+      ],
+      "help": "Define the period to save results in number of time steps",
+      "pathnode": "parametresCas/parametresImpressionResultats/pasStockage/pasStock",
+      "default": 1,
+      "level": 0,
+      "mnemo": "PasStockage"
+    },
+    {
+      "keyword": "PERIOD FOR PRINTOUTS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "PAS DE STOCKAGE ET D\"IMPRESSION",
+        ""
+      ],
+      "help": "Define the period to print results in number of time steps",
+      "pathnode": "parametresCas/parametresImpressionResultats/pasStockage/pasImpression",
+      "default": 1,
+      "level": 0,
+      "mnemo": "PasImpression"
+    },
+    {
+      "keyword": "RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "RESULTATS",
+        ""
+      ],
+      "help": "Name of the results file read by RUBENS",
+      "pathnode": "parametresCas/parametresImpressionResultats/resultats/fichResultat",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierResultat\\%Nom",
+      "submit": "ASC;BIN;ECR;OBLIG;OPT;RUB"
+    },
+    {
+      "keyword": "POST-PROCESSOR",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "RESULTATS",
+        ""
+      ],
+      "help": "Results file format. If SARAP kernel is selected and the post processor is RUBENS then the format will be LIDOP (ASCII file) otherwise it will be LIDONP (binary format)",
+      "pathnode": "parametresCas/parametresImpressionResultats/resultats/postProcesseur",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'RUBENS",
+        "2": "'OPTHYCA",
+        "3": "'RUBENS AND OPTHYCA"
+      },
+      "mnemo": "post\\_processeur"
+    },
+    {
+      "keyword": "LISTING FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "LISTING",
+        ""
+      ],
+      "help": "Name of listing file",
+      "pathnode": "parametresCas/parametresImpressionResultats/listing/fichListing",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierListing\\%Nom",
+      "submit": "ASC;OBLIG;ECR;LIS"
+    },
+    {
+      "keyword": "OUTPUT FILE TO CONTINUE COMPUTATION",
+      "type": "STRING",
+      "size": -1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "FICHIER DE REPRISE",
+        ""
+      ],
+      "help": "Name of the file created with permanent boundary limits to continue computation (only with the MASCARET kernel)",
+      "pathnode": "parametresCas/parametresImpressionResultats/fichReprise/fichRepriseEcr",
+      "default": "",
+      "level": 0,
+      "mnemo": "FichierRepriseEcr\\%Nom",
+      "submit": "ASC;ECR;LIG"
+    },
+    {
+      "keyword": "REACHES GAP",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "RUBENS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresImpressionResultats/rubens/ecartInterBranch",
+      "default": 1.0,
+      "level": 0,
+      "mnemo": "ecart"
+    },
+    {
+      "keyword": "STORAGE OPTION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "STOCKAGE",
+        ""
+      ],
+      "help": "Specify if results are saved for all sections or at specific locations",
+      "pathnode": "parametresCas/parametresImpressionResultats/stockage/option",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'All sections",
+        "2": "'Specific locations",
+        "3": "'Geometry profile + Upstream-downstream Singularity"
+      },
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER OF LOCATIONS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "STOCKAGE",
+        ""
+      ],
+      "help": "Number of locations whose results are saved",
+      "pathnode": "parametresCas/parametresImpressionResultats/stockage/nbSite",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_site"
+    },
+    {
+      "keyword": "LOCATION REACH",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "STOCKAGE",
+        ""
+      ],
+      "help": "Reach ID for each location",
+      "pathnode": "parametresCas/parametresImpressionResultats/stockage/branche",
+      "level": 0,
+      "mnemo": "num\\_branche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LOCATION ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "STOCKAGE",
+        ""
+      ],
+      "help": "Location abscissa",
+      "pathnode": "parametresCas/parametresImpressionResultats/stockage/abscisse",
+      "level": 0,
+      "mnemo": "abscisse\\_rel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "STORAGE AREAS RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "CASIER",
+        ""
+      ],
+      "help": "Name of results file read by RUBENS for storage areas (CASIER)",
+      "pathnode": "parametresCas/parametresImpressionResultats/casier/resultatCasier",
+      "default": "",
+      "level": 1,
+      "mnemo": "FichierResultatCasier\\%Nom",
+      "submit": "ASC;FACUL;ECR;CASIER"
+    },
+    {
+      "keyword": "STORAGE AREAS LISTING FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "CASIER",
+        ""
+      ],
+      "help": "Name of listing file for storage areas (CASIER)",
+      "pathnode": "parametresCas/parametresImpressionResultats/casier/listingCasier",
+      "default": " ",
+      "level": 1,
+      "mnemo": "FichierListingCasier\\%Nom",
+      "submit": "ASC;FACUL;ECR;CASIER\\_LIS"
+    },
+    {
+      "keyword": "STORAGE AREAS LINK RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "CASIER",
+        ""
+      ],
+      "help": "Name of results file for storage areas links (CASIER)",
+      "pathnode": "parametresCas/parametresImpressionResultats/casier/resultatLiaison",
+      "default": " ",
+      "level": 1,
+      "mnemo": "FichierResultatLiaison\\%Nom",
+      "submit": "ASC;ECR;FACUL;LIAI"
+    },
+    {
+      "keyword": "STORAGE AREAS LINK LISTING FILE",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "IMPRESSIONS - RESULTATS",
+        "CASIER",
+        ""
+      ],
+      "help": "Name of listing file for storage areas links (CASIER)",
+      "pathnode": "parametresCas/parametresImpressionResultats/casier/listingLiaison",
+      "default": " ",
+      "level": 1,
+      "mnemo": "FichierListingLiaison\\%Nom",
+      "submit": "ASC;ECR;FACUL;LIAI\\_LIS"
+    },
+    {
+      "keyword": "VARIABLES COMPUTED",
+      "type": "LOGICAL",
+      "size": 15,
+      "rubrique": [
+        "VARIABLES CALCULEES ET STOCKEES",
+        "",
+        ""
+      ],
+      "help": "List variables to be computed",
+      "pathnode": "parametresCas/parametresVariablesCalculees/variablesCalculees",
+      "default": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "level": 0,
+      "mnemo": "VarCalc"
+    },
+    {
+      "keyword": "VARIABLES SAVED",
+      "type": "LOGICAL",
+      "size": 42,
+      "rubrique": [
+        "VARIABLES CALCULEES ET STOCKEES",
+        "",
+        ""
+      ],
+      "help": "List of variables to be saved",
+      "pathnode": "parametresCas/parametresVariablesStockees/variablesStockees",
+      "default": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "level": 0,
+      "mnemo": "VarSto"
+    },
+    {
+      "keyword": "COMPUTATION CONTINUED",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "REPRISE ETUDE",
+        ""
+      ],
+      "help": "Continue computation from water elevations",
+      "pathnode": "parametresCas/parametresConditionsInitiales/repriseEtude/repriseCalcul",
+      "default": false,
+      "level": 0,
+      "mnemo": "RepriseCalcul"
+    },
+    {
+      "keyword": "INPUT FILE TO CONTINUE COMPUTATION",
+      "type": "STRING",
+      "size": -1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "REPRISE ETUDE",
+        ""
+      ],
+      "help": "Name of the file from which to continue computation with permanent boundary conditions",
+      "pathnode": "parametresCas/parametresConditionsInitiales/repriseEtude/ fichRepriseLec",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierRepriseLec\\%Nom",
+      "submit": "FACUL;LIT"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS AVAILABLE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Indicate the use of initial water elevations",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/LigEauInit",
+      "default": true,
+      "level": 0,
+      "mnemo": "presence\\_ligne\\_deau"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS INPUT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Specify the kind of input for the initial water elevations",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/modeEntree",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'file input",
+        "2": "'keyboard input"
+      },
+      "mnemo": "type\\_entree\\_ligne"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS FILE",
+      "type": "STRING",
+      "size": -1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Name of the file with initial water elevations, necessary with REZODT and MASCARET",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/fichLigEau",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierLigne\\%Nom",
+      "submit": "ASC;BIN;OBLIG;LIT;OPT;RUB;LIDOP;LIDONP"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS FILE FORMAT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "File format for the initial water elevations",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/formatFichLig",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'OPTHYCA",
+        "2": "'RUBENS LIDOP",
+        "3": "'RUBENS LIDONP"
+      },
+      "mnemo": "format\\_ligne"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS POINTS NUMBER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/nbPts",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS REACH",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/branche",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/abscisse",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/cote",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "INITIAL WATER ELEVATIONS DICHARGES",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "LIGNE D\"EAU",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresConditionsInitiales/ligneEau/debit",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMBER OF DRY ZONES",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "ZONES SECHES",
+        ""
+      ],
+      "help": "Number of dry zones",
+      "pathnode": "parametresCas/parametresConditionsInitiales/zonesSeches/nb",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_zone\\_seche"
+    },
+    {
+      "keyword": "DRY ZONE REACH",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "ZONES SECHES",
+        ""
+      ],
+      "help": "Reach ID for the dry zone",
+      "pathnode": "parametresCas/parametresConditionsInitiales/zonesSeches/branche",
+      "level": 0,
+      "mnemo": "num\\_branche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "DRY ZONE UPSTREAM ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "ZONES SECHES",
+        ""
+      ],
+      "help": "Upstream abscissa of the dry zone",
+      "pathnode": "parametresCas/parametresConditionsInitiales/zonesSeches/absDebut",
+      "level": 0,
+      "mnemo": "abs\\_rel\\_deb",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "DRY ZONE DOWNSTREAM ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "ZONES SECHES",
+        ""
+      ],
+      "help": "Downstream abscissa of the dry zone",
+      "pathnode": "parametresCas/parametresConditionsInitiales/zonesSeches/absFin",
+      "level": 0,
+      "mnemo": "abs\\_rel\\_fin",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE PAS DE PLANIMETRAGE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "PLANIMETRAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/planim/nbPas",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_pas\\_planim"
+    },
+    {
+      "keyword": "NOMBRE DE ZONES DE PLANIMETRAGE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "PLANIMETRAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/planim/nbZones",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_zone\\_planim"
+    },
+    {
+      "keyword": "VALEUR DU PAS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "PLANIMETRAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/planim/valeursPas",
+      "level": 0,
+      "mnemo": "Profil(iprof)\\%Pas",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO DU PREMIER PROFIL",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "PLANIMETRAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/planim/num1erProf",
+      "level": 0,
+      "mnemo": "profdeb\\_zone\\_planim",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO DU DERNIER PROFIL",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "PLANIMETRAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/planim/numDerProf",
+      "level": 0,
+      "mnemo": "proffin\\_zone\\_planim",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "METHODE DE CALCUL DU MAILLAGE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "",
+        ""
+      ],
+      "help": "voir documentation mascaret",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/methodeMaillage",
+      "default": 2,
+      "level": 0,
+      "choices": {
+        "1": "'AUX PROFILS",
+        "2": "'PAR SERIE",
+        "3": "'SECTION PAR SECTION",
+        "4": "'REPRIS DE LA LIGNE D'EAU INITIALE",
+        "5": "'PAR SERIE DONT LES PROFILS"
+      },
+      "mnemo": "TypeMaillage"
+    },
+    {
+      "keyword": "MODE DE SAISIE DU MAILLAGE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage/modeSaisie",
+      "default": 2,
+      "level": 0,
+      "choices": {
+        "1": "'entree par fichier",
+        "2": "'entree par clavier"
+      },
+      "mnemo": "mode\\_saisie\\_maillage"
+    },
+    {
+      "keyword": "SAUVEGARDE MAILLAGE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage/sauvMaillage",
+      "default": false,
+      "level": 0,
+      "mnemo": "sauvegarde\\_maillage"
+    },
+    {
+      "keyword": "NOMBRE DE SECTIONS DE CALCUL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage/ maillageClavier/nbSections",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_section"
+    },
+    {
+      "keyword": "BRANCHES DES SECTIONS DE CALCUL",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/branchesSection",
+      "level": 0,
+      "mnemo": "section\\%Branche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSES DES SECTIONS DE CALCUL",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/absSection",
+      "level": 0,
+      "mnemo": "section\\%AbscisseRel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE PLAGES DE DISCRETISATION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/nbPlages",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_maille"
+    },
+    {
+      "keyword": "NUMERO DU PREMIER PROFIL DE LA SERIE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/num1erProfPlage",
+      "level": 0,
+      "mnemo": "maille\\_e(k)\\%ProfilDeb",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO DU DERNIER PROFIL DE LA SERIE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/numDerProfPlage",
+      "level": 0,
+      "mnemo": "maille\\_e(k)\\%ProfilFin",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "PAS D'ESPACE DE LA SERIE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "valeurs en metres",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/pasEspacePlage",
+      "level": 0,
+      "mnemo": "maille\\_e(k)\\%Pas",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE ZONES DE DISCRETISATION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/nbZones",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_maille"
+    },
+    {
+      "keyword": "NUMERO DE BRANCHE DE ZONE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/numBrancheZone",
+      "level": 0,
+      "mnemo": "maille\\_r\\%Branche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE DE DEBUT DE ZONE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/absDebutZone",
+      "level": 0,
+      "mnemo": "maille\\_r\\%AbscisseDeb",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE DE FIN DE ZONE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/absFinZone",
+      "level": 0,
+      "mnemo": "maille\\_r\\%AbscisseFin",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE SECTIONS DE LA ZONE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "PLANIMETRAGE ET MAILLAGE",
+        "MAILLAGE",
+        "MAILLAGE PAR CLAVIER"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresPlanimetrageMaillage/maillage /maillageClavier/nbSectionZone",
+      "level": 0,
+      "mnemo": "maille\\_r\\%NbSection",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "FICHIER DE GEOMETRIE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "GEOMETRIE",
+        ""
+      ],
+      "help": "Nom du fichier contenant le maillage du calcul a realiser.",
+      "pathnode": "parametresCas/parametresGeometrieReseau/geometrie/fichier",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierGeom\\%Nom",
+      "submit": "ASC;LIT;GEO"
+    },
+    {
+      "keyword": "FORMAT DU FICHIER DE GEOMETRIE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "GEOMETRIE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/geometrie/format",
+      "default": 2,
+      "level": 0,
+      "choices": {
+        "1": "'LIDO V2P2",
+        "2": "'LIDO V3P0"
+      },
+      "mnemo": ""
+    },
+    {
+      "keyword": "PROFILS EN ABSCISSE ABSOLUE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "GEOMETRIE",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/geometrie/profilsAbscAbsolu",
+      "default": false,
+      "level": 0,
+      "mnemo": "Prof\\_Abs"
+    },
+    {
+      "keyword": "NOMBRE DE BRANCHES",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "BRANCHES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeBranches/nb",
+      "default": 1,
+      "level": 0,
+      "mnemo": "NbBief"
+    },
+    {
+      "keyword": "BRANCHE NUMERO",
+      "type": "INTEGER",
+      "size": 15,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "BRANCHES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeBranches/numeros",
+      "default": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "level": -1,
+      "mnemo": ""
+    },
+    {
+      "keyword": "ABSCISSE DEBUT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "BRANCHES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeBranches/abscDebut",
+      "level": 0,
+      "mnemo": "AbscRelExtDebBief(ibief)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE FIN",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "BRANCHES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeBranches/abscFin",
+      "level": 0,
+      "mnemo": "AbscRelExtFinBief(ibief)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUM DE L'EXTREMITE DE DEBUT",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "BRANCHES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeBranches/numExtremDebut",
+      "level": 0,
+      "mnemo": "ExtDebBief(ibief)"
+    },
+    {
+      "keyword": "NUM DE L'EXTREMITE DE FIN",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "BRANCHES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeBranches/numExtremFin",
+      "level": 0,
+      "mnemo": "ExtFinBief(ibief)"
+    },
+    {
+      "keyword": "NODES NUMBER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "NOEUDS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeNoeuds/nb",
+      "default": 0,
+      "level": 0,
+      "mnemo": "NbNoeud",
+      "allocate": "parametresCas/parametresGeometrieReseau/listeNoeuds/noeuds"
+    },
+    {
+      "keyword": "INDEX OF NODES",
+      "type": "STRING",
+      "size": 5,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "NOEUDS",
+        ""
+      ],
+      "help": "max 5 branches",
+      "pathnode": "parametresCas/parametresGeometrieReseau/listeNoeuds/noeuds/noeud/num",
+      "level": 0,
+      "mnemo": "ExtNoeud(i, inoeud)",
+      "apparence": [
+        "LIST",
+        "UNIQUE"
+      ]
+    },
+    {
+      "keyword": "FREE BOUNDARY NUMBER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/extrLibres/nb",
+      "default": 2,
+      "level": 0,
+      "mnemo": "NbExtLibre",
+      "allocate": "parametresCas/parametresGeometrieReseau/extrLibres/noms/string"
+    },
+    {
+      "keyword": "EXTREMITE NUMERO",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/extrLibres/numExtrem",
+      "level": 0,
+      "mnemo": "NumExtLibre",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOM EXTREMITE",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/extrLibres/noms/string",
+      "level": 0,
+      "mnemo": "Extremite(iext)\\%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TYPE DE CONDITION",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/extrLibres/typeCond",
+      "level": 0,
+      "choices": {
+        "1": "'DEBIT IMPOSE",
+        "2": "'COTE IMPOSEE",
+        "3": "'LOI Z(Q)",
+        "4": "'LOI Q(Z)",
+        "5": "'REGULATION : Zav(Qam)",
+        "6": "'SORTIE LIBRE",
+        "7": "'HAUTEUR NORMALE"
+      },
+      "mnemo": "Extremite(i)\\%Type",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO DE LA LOI",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresGeometrieReseau/extrLibres/numLoi",
+      "level": 0,
+      "mnemo": "Extremite(i)\\%NumeroLoi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMBER OF HYDRAULIC LAWS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/nb",
+      "default": 2,
+      "level": 0,
+      "mnemo": "nb\\_loi",
+      "allocate": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi"
+    },
+    {
+      "keyword": "LAW NAME",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi/ nom",
+      "level": 0,
+      "mnemo": "LoiHydrau(iloi)\\%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LOI TYPE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi/ type",
+      "level": 0,
+      "choices": {
+        "1": "'HYDROGRAMME Q(T)",
+        "2": "'LIMNIGRAMME Z(T)",
+        "3": "'LIMNHYDROGRAMME Z,Q(T)",
+        "4": "'COURBE DE TARAGE Z=f(Q)",
+        "5": "'COURBE DE TARAGE Q=f(Z)",
+        "6": "'SEUIL Zam=f(Zav,Q)",
+        "7": "'OUVERTURE VANNE Zinf,Zsup=f(T)"
+      },
+      "mnemo": "LoiHydrau(iloi)\\%Type",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LOIS MODE D'ENTREE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        "DONNEES LOIS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi /donnees/modeEntree",
+      "level": 0,
+      "choices": {
+        "1": "'entree par fichier",
+        "2": "'entree par clavier"
+      },
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LOIS FICHIER",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        "DONNEES LOIS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi /donnees/fichier",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierLoiHydrau\\%Nom",
+      "submit": "LIT;LOI;ASC;FACUL",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TIME UNIT IN LAWS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        "DONNEES LOIS"
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi /donnees/uniteTps",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "0": "'seconde",
+        "1": "'seconde",
+        "2": "'minute",
+        "3": "'heure",
+        "4": "'jour"
+      },
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMBER OF POINTS IN LAWS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        "DONNEES LOIS"
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi /donnees/nbPoints",
+      "default": 2,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMBER OF DIFFERENT DISCHARGES IN LAWS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "LOIS HYDRAULIQUES",
+        "LOIS",
+        "DONNEES LOIS"
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresLoisHydrauliques/lois/structureParametresLoi /donnees/nbDebitsDifferents",
+      "default": 2,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUM BRANCHE DU BARRAGE PRINCIPAL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "BARRAGE PRINCIPAL",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/barragePrincipal/numBranche",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Barrage\\%NumBranche"
+    },
+    {
+      "keyword": "ABSCISSE DU BARRAGE PRINCIPAL",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "BARRAGE PRINCIPAL",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/barragePrincipal/abscisse",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Barrage\\%AbscisseRel"
+    },
+    {
+      "keyword": "TYPE DE RUPTURE DU BARRAGE PRINCIPAL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "BARRAGE PRINCIPAL",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/barragePrincipal/typeRupture",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "2": "'rupture instantanee",
+        "1": "'rupture progressive"
+      },
+      "mnemo": "Barrage\\%TypeRupture"
+    },
+    {
+      "keyword": "COTE DE CRETE DU BARRAGE PRINCIPAL",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "BARRAGE PRINCIPAL",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/barragePrincipal/coteCrete",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Barrage\\%CoteCrete"
+    },
+    {
+      "keyword": "WEIRS NUMBER",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/nbSeuils",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_sing",
+      "allocate": "parametresCas/parametresSingularite/seuils/structureParametresSeuil"
+    },
+    {
+      "keyword": "NOMS SEUILS",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/nom",
+      "default": "weir",
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%Nom",
+      "apparence": [
+        "DYNLIST",
+        "UNIQUE"
+      ]
+    },
+    {
+      "keyword": "TYPE SEUILS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/type",
+      "default": 2,
+      "level": 0,
+      "choices": {
+        "1": "'Zam=f(Zav,Q)",
+        "2": "'Zam=f(Q)",
+        "3": "'Profil de crete",
+        "4": "'Zam=f(Cote Crete , Coeff Debit)",
+        "5": "'Zam=f(t)",
+        "6": "'Q=f(Zam)",
+        "7": "'Q=f(Zav)",
+        "8": "'Vanne"
+      },
+      "mnemo": "Singularite(ising)\\%Type",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUM BRANCHE SEUILS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/numBranche",
+      "default": 1,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%NumBranche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSES SEUILS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/abscisse",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%AbscisseRel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COTES CRETES SEUILS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/coteCrete",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%CoteCrete",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COTES MOYENNES CRETES",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/coteCreteMoy",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%CoteCrete",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COTES RUPTURES SEUILS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/coteRupture",
+      "default": 10000.0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%CoteRupture",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COEFF DEBIT SEUILS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/coeffDebit",
+      "default": 0.38,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%CoeffDebit",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LARGEURS VANNES",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/largVanne",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%LargeurVanne",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMEROS LOIS SEUILS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/numLoi",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%NumeroLoi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "WEIR LAW POINTS NUMBER",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/nbPtLoiSeuil",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_point",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSES EN TRAVERS CRETE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/abscTravCrete",
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%PtX(ipoint)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COTES CRETES",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/cotesCrete",
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%PtY(ipoint)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "EPAISSEURS SEUILS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/epaisseur",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'SEUIL EPAIS",
+        "2": "'SEUIL MINCE"
+      },
+      "mnemo": "Singularite(ising)\\%Epaisseur\\_Seuil",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "GRADIENTS DE DESCENTE SEUILS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "SEUILS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/seuils /structureParametresSeuil/gradient",
+      "default": 5000.0,
+      "level": 0,
+      "mnemo": "Singularite(ising)\\%Pente",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE PERTES DE CHARGE SINGULIERES",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "PERTES DE CHARGES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/pertesCharges/nbPerteCharge",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_pc\\_sing",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUM BRANCHE DE LA PERTE DE CHARGE SINGULIERE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "PERTES DE CHARGES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/pertesCharges/numBranche",
+      "level": 0,
+      "mnemo": "num\\_branche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE DE LA PERTE DE CHARGE SINGULIERE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "PERTES DE CHARGES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/pertesCharges/abscisses",
+      "level": 0,
+      "mnemo": "abscisse\\_rel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COEFFICIENT DE LA PERTE DE CHARGE SINGULIERE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "SINGULARITE (BARRAGE-SEUIL)",
+        "PERTES DE CHARGES",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresSingularite/pertesCharges/coefficients",
+      "level": 0,
+      "mnemo": "coeff",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE CASIERS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/nbCasiers",
+      "default": 0,
+      "level": 1,
+      "mnemo": "nombre\\_casier"
+    },
+    {
+      "keyword": "CASIERS OPTION DE PLANIMETRAGE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/optionPlanimetrage",
+      "default": 1,
+      "level": 1,
+      "choices": {
+        "2": "' 'planimetrage automatique",
+        "1": "' 'planimetrage manuel"
+      },
+      "mnemo": "option\\_planim"
+    },
+    {
+      "keyword": "CASIERS OPTION DE CALCUL",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/optionCalcul",
+      "default": 2,
+      "level": 1,
+      "choices": {
+        "1": "' 'surface constante",
+        "2": "' 'surface dependant de Z"
+      },
+      "mnemo": "option\\_calcul"
+    },
+    {
+      "keyword": "CASIERS FICHIER GEOMETRIE",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/fichierGeomCasiers",
+      "default": " ",
+      "level": 1,
+      "mnemo": "FichierGeomCasier\\%Nom",
+      "submit": "ASC;LIT;FACUL;CASIER"
+    },
+    {
+      "keyword": "CASIERS COTE INITIALE",
+      "type": "REAL",
+      "size": 2,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "Cotes initiales des casiers",
+      "pathnode": "parametresCas/parametresCasier/cotesInitiale",
+      "level": 1,
+      "mnemo": "Casier(icasier)\\%Cote",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CASIERS PAS DE PLANIMETRAGE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "pas de planimetrage du casier pour les lois S(Z) et V(Z)",
+      "pathnode": "parametresCas/parametresCasier/pasPlanimetrage",
+      "level": 1,
+      "mnemo": "Casier(icasier)\\%PasPlanim",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CASIERS NOMBRE DE COTES DE PLANIMETRAGE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "",
+        ""
+      ],
+      "help": "pas de planimetrage du casier pour les lois S(Z) et V(Z)",
+      "pathnode": "parametresCas/parametresCasier/nbCotesPlanimetrage",
+      "level": 1,
+      "mnemo": "Casier(icasier)\\%NbCotePlanim",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE LIAISONS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/nbLiaisons",
+      "default": 0,
+      "level": 1,
+      "mnemo": "nombre\\_liaison"
+    },
+    {
+      "keyword": "LIAISON TYPE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/types",
+      "level": 1,
+      "choices": {
+        "1": "' 'liaison seuil",
+        "2": "' 'liaison chenal",
+        "3": "' 'liaison siphon",
+        "4": "' 'liaison orifice",
+        "5": "' 'liaison canal"
+      },
+      "mnemo": "Liaison(iliaison)\\%TypeLiaison",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON NATURE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/nature",
+      "level": 1,
+      "choices": {
+        "1": "' 'liaison riviere-casier",
+        "2": "' 'liaison casier-casier"
+      },
+      "mnemo": "Liaison(iliaison)\\%NatureLiaison",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON COTE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/cote",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%Cote",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON LARGEUR",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/largeur",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%Largeur",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON LONGUEUR",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/longueur",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%Longueur",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON RUGOSITE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/rugosite",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%Rugosite",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON SECTION",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/section",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%Section",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON COEFFICIENT PERTE DE CHARGE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/coefPerteCharge",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%CoefPerteCharge",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON COEFFICIENT DE DEBIT SEUIL",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/coefDebitSeuil",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%CoefDebitSeuil",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON COEFFICIENT D'ACTIVATION",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/coefActivation",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%CoefNoye",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON NUMERO DU CASIER ORIGINE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/numCasierOrigine",
+      "level": 1,
+      "mnemo": "num\\_casier\\_origine",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON NUMERO DU CASIER FIN",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/numCasierFin",
+      "level": 1,
+      "mnemo": "num\\_casier\\_fin",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON ABSCISSE CORRESPONDANTE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/abscBief",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%CaracRC\\%Abscisse",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON NUMERO DU BIEF ASSOCIE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/numBiefAssocie",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%CaracRC\\%NumBief",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON COEFFICIENT DE DEBIT ORIFICE",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/coefDebitOrifice",
+      "level": 1,
+      "mnemo": "Liaison(iliaison)\\%CoefDebitOrifice",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LIAISON TYPE ORIFICE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CASIERS",
+        "LIAISONS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresCasier/liaisons/typeOrifice",
+      "level": 1,
+      "choices": {
+        "-1": "' 'Choix a faire",
+        "1": "' 'orifice simple",
+        "2": "' 'clapet sens casier origine casier fin",
+        "3": "' 'clapet sens casier fin casier origine"
+      },
+      "mnemo": "Liaison(iliaison)\\%TypeOrifice",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LATERAL INFLOW DISCHARGES NUMBER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEBITS D\"APPORTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/debitsApports/nbQApport",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_apport",
+      "allocate": "parametresCas/parametresApportDeversoirs/debitsApports/noms/string"
+    },
+    {
+      "keyword": "NOMS DES APPORTS",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEBITS D\"APPORTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/debitsApports/noms/string",
+      "level": 0,
+      "mnemo": "Apport(iapp)\\%Nom",
+      "apparence": [
+        "DYNLIST",
+        "UNIQUE"
+      ]
+    },
+    {
+      "keyword": "NUMERO BRANCHE APPORT",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEBITS D\"APPORTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/debitsApports/numBranche",
+      "level": 0,
+      "mnemo": "Apport(iapp)\\%NumBranche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE APPORT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEBITS D\"APPORTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/debitsApports/abscisses",
+      "level": 0,
+      "mnemo": "Apport(iapp)\\%AbscisseRel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LONGUEUR APPORT",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEBITS D\"APPORTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/debitsApports/longueurs",
+      "level": 0,
+      "mnemo": "Apport(iapp)\\%Longueur",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO LOI APPORT",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEBITS D\"APPORTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/debitsApports/numLoi",
+      "level": 0,
+      "mnemo": "Apport(iapp)\\%NumeroLoi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE DEVERSOIRS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/nbDeversoirs",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_deversoir",
+      "allocate": "parametresCas/parametresApportDeversoirs/deversLate/nbDeversoirs/noms"
+    },
+    {
+      "keyword": "NOMS DEVERSOIRS",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/nbDeversoirs /noms/string",
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TYPE DEVERSOIRS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/type",
+      "level": 0,
+      "choices": {
+        "1": "'Cote Crete , Coeff Debit",
+        "2": "'Loi de seuil"
+      },
+      "mnemo": "Deversoir(idev)\\%Type",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUM BRANCHE DEVERSOIRS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/numBranche",
+      "default": 1,
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%NumBranche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE DEVERSOIRS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/abscisse",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%AbscisseRel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LONGUEUR DEVERSOIRS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/longueur",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%Longueur",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COTE CRETE DEVERSOIRS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/coteCrete",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%CoteCrete",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "COEFF DEBIT DEVERSOIRS",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/coeffDebit",
+      "default": 0.38,
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%CoeffDebit",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO LOI DEVERSOIRS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "DEVERSOIRS LATERAUX",
+        "DEVERSOIRS"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/deversLate/numLoi",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Deversoir(idev)\\%NumeroLoi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE D'APPORTS DE PLUIE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "CASIER",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/apportCasier/nbApportPluie",
+      "default": 0,
+      "level": 1,
+      "mnemo": "nombre\\_apport"
+    },
+    {
+      "keyword": "NUMERO DU CASIER ASSOCIE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "CASIER",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/apportCasier/numCasier",
+      "default": 0,
+      "level": 1,
+      "mnemo": "ApportPluie(iapport)\\%Numero",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NUMERO DE LA LOI ASSOCIEE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "APPORTS ET DEVERSOIRS",
+        "CASIER",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresApportDeversoirs/apportCasier/numLoi",
+      "default": 0,
+      "level": 1,
+      "mnemo": "ApportPluie(iapport)\\%NumeroLoi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOMBRE DE CONFLUENTS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONFLUENTS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresConfluents/nbConfluents",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_confluent",
+      "allocate": "parametresCas/parametresConfluents /confluents/structureParametresConfluent"
+    },
+    {
+      "keyword": "NUMBER OF TRIBUTARIES FOR CONFLUENT x",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CONFLUENTS",
+        "CONFLUENT NUMERO x",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresConfluents /confluents/structureParametresConfluent/nbAffluent",
+      "default": 3,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "NOM DU CONFLUENT x",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "CONFLUENTS",
+        "CONFLUENT NUMERO x",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresConfluents /confluents/structureParametresConfluent/nom",
+      "default": " ",
+      "level": 0,
+      "mnemo": "Confluent(iconf)\\%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ABSCISSE DE L'AFFLUENT DU CONFLUENT x",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONFLUENTS",
+        "CONFLUENT NUMERO x",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresConfluents /confluents/structureParametresConfluent/abscisses",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Confluent(iconf)\\%AbscisseAfflu(iafflu)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "ORDONNEE DE L'AFFLUENT DU CONFLUENT x",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONFLUENTS",
+        "CONFLUENT NUMERO x",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresConfluents /confluents/structureParametresConfluent/ordonnees",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Confluent(iconf)\\%OrdonneeAfflu(iafflu)"
+    },
+    {
+      "keyword": "ANGLE DE L'AFFLUENT DU CONFLUENT x",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONFLUENTS",
+        "CONFLUENT NUMERO x",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresConfluents /confluents/structureParametresConfluent/angles",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Confluent(iconf)\\%AngleAfflu(iafflu)"
+    },
+    {
+      "keyword": "TRACERS PRESENCE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/presenceTraceurs",
+      "default": false,
+      "level": 0,
+      "mnemo": "OptionTracer"
+    },
+    {
+      "keyword": "NUMBER OF TRACERS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/nbTraceur",
+      "default": 0,
+      "level": 1,
+      "mnemo": "Nbtrac"
+    },
+    {
+      "keyword": "TRACERS CONVECTION",
+      "type": "LOGICAL",
+      "size": 0,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /convectionTraceurs",
+      "default": true,
+      "level": 1,
+      "mnemo": "Constrac(ib)\\%CONV",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONVECTION OPTION FOR TRACERS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /optionConvection",
+      "default": 2,
+      "level": 1,
+      "choices": {
+        "1": "",
+        "2": "",
+        "3": "",
+        "4": ""
+      },
+      "mnemo": "ConsTrac(ib)\\%Scheconv"
+    },
+    {
+      "keyword": "ORDER FOR THE CONVECTION FINITE VOLUMES SCHEME",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /ordreSchemaConvec",
+      "default": 1,
+      "level": 1,
+      "choices": {
+        "1": "",
+        "2": "",
+        "3": ""
+      },
+      "mnemo": "ConsTrac(ib)\\%OrdreVF"
+    },
+    {
+      "keyword": "CONVECTION FINITE VOLUMES SCHEME PARAMETER W",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion/paramW",
+      "default": 0.0,
+      "level": 1,
+      "mnemo": "ConsTrac(ib)\\%ParamW"
+    },
+    {
+      "keyword": "SLOPE LIMITER OF FINITE VOLUMES SCHEME",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion/ LimitPente",
+      "default": false,
+      "level": 1,
+      "mnemo": "ConsTrac(ib)\\%LimiteurPente"
+    },
+    {
+      "keyword": "TRACERS DIFFUSION",
+      "type": "LOGICAL",
+      "size": 0,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /diffusionTraceurs",
+      "default": true,
+      "level": 1,
+      "mnemo": "ConsTrac(ib)\\%DIFF",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "OPTION FOR DISPERSION CALCULATION FOR TRACERS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /optionCalculDiffusion",
+      "default": 1,
+      "level": 1,
+      "mnemo": "ConsTrac(ib)\\%OptionCalculDisp"
+    },
+    {
+      "keyword": "DIFFUSION COEFFICIENT 1 FOR TRACERS",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /coeffDiffusion1",
+      "default": 0.0,
+      "level": 1,
+      "mnemo": "ConsTrac(ib)\\%CoefDiffu(1)"
+    },
+    {
+      "keyword": "DIFFUSION COEFFICIENT 2 FOR TRACERS",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConvectionDiffusion /coeffDiffusion2",
+      "default": 0.0,
+      "level": 1,
+      "mnemo": "ConsTrac(ib)\\%CoefDiffu(2)"
+    },
+    {
+      "keyword": "WATER QUALITY MODEL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Choice of water quality model",
+      "pathnode": "parametresCas/parametresTraceur/parametresNumeriquesQualiteEau /modeleQualiteEau",
+      "default": 1,
+      "level": 1,
+      "choices": {
+        "1": "'NONE",
+        "2": "'O2",
+        "3": "'BIOMASS",
+        "4": "'EUTRO",
+        "5": "'MICROPOL",
+        "6": "'THERMIC"
+      },
+      "mnemo": "Modele\\_Qual\\_Eau"
+    },
+    {
+      "keyword": "TRACER PHYSICAL PARAMETERS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresNumeriquesQualiteEau /fichParamPhysiqueTracer",
+      "default": " ",
+      "level": 1,
+      "mnemo": "Fichier\\_Parphy\\%nom",
+      "submit": "ASC;LIT;FACUL;PHY"
+    },
+    {
+      "keyword": "TRACER WEATHER DATA FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "TRACERS PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresNumeriquesQualiteEau /fichMeteoTracer",
+      "default": "",
+      "level": 1,
+      "mnemo": "Fichier\\_Meteo\\%nom",
+      "submit": "ASC;LIT;FACUL;MET"
+    },
+    {
+      "keyword": "COUPLING FREQUENCY BETWEEN HYDRAULIC AND TRACER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACERS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresNumeriquesQualiteEau /frequenceCouplHydroTracer",
+      "default": 1,
+      "level": 0,
+      "mnemo": "FreqCouplage"
+    },
+    {
+      "keyword": "TRACER LISTING FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER PRINTOUTS",
+        ""
+      ],
+      "help": "Name of the listing file for tracers",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/ fichListTracer",
+      "default": " ",
+      "level": 1,
+      "mnemo": "FichierListingTracer\\%Nom",
+      "submit": "ASC;ECR;OPT;TRA\\_LIS"
+    },
+    {
+      "keyword": "INITIAL CONCENTRATIONS PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER PRINTOUTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/ concentInit",
+      "default": false,
+      "level": 0,
+      "mnemo": "ImpressionConcIni"
+    },
+    {
+      "keyword": "TRACER LAWS PRINTOUTS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER PRINTOUTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/loiTracer",
+      "default": false,
+      "level": 0,
+      "mnemo": "ImpressionLoiTracer"
+    },
+    {
+      "keyword": "CONCENTRATIONS PRINTOUTS INTO LISTING",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER PRINTOUTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/ concentrations",
+      "default": true,
+      "level": 0,
+      "mnemo": "ImpressionConcListing"
+    },
+    {
+      "keyword": "TRACER BALANCE PRINTOUTS INTO LISTING",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER PRINTOUTS",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/ bilanTracer",
+      "default": true,
+      "level": 0,
+      "mnemo": "ImpressionBilanTracer"
+    },
+    {
+      "keyword": "TRACER RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER RESULTS",
+        ""
+      ],
+      "help": "Name of the results file for tracers",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/ fichResultTracer",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierResuTracer\\%Nom",
+      "submit": "ECR;ASC;BIN;FACUL;RUB;OPT"
+    },
+    {
+      "keyword": "TRACER POST-PROCESSOR",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-TRACER RESULTS",
+        "TRACER RESULTS",
+        ""
+      ],
+      "help": "File format for tracer results",
+      "pathnode": "parametresCas/parametresTraceur/parametresImpressionTraceur/ formatFichResultat",
+      "default": 2,
+      "level": 0,
+      "choices": {
+        "1": "'RUBENS",
+        "2": "'OPTHYCA"
+      },
+      "mnemo": "post\\_processeur\\_tracer"
+    },
+    {
+      "keyword": "TYPE OF BOUNDARY CONDITIONS TRACER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        "TRACEUR"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConditionsLimitesTraceur /typeCondLimTracer",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'Neumann",
+        "2": "'DIRICHLET"
+      },
+      "mnemo": "Cond\\_Lim(i)\\%Type",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TRACER LAWS NUMBER FOR BOUNDARIES",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "GEOMETRIE-RESEAU",
+        "EXTREMITES LIBRES",
+        "TRACEUR"
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresConditionsLimitesTraceur /numLoiCondLimTracer",
+      "default": 0,
+      "level": 0,
+      "mnemo": "Cond\\_Lim(i)\\%NumeroLoi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "INITIAL CONCENTRATIONS PRESENCE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "TRACEUR",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/ parametresConcentrationsInitialesTraceur/presenceConcInit",
+      "default": false,
+      "level": 0,
+      "mnemo": "Presence\\_ConcIni"
+    },
+    {
+      "keyword": "INITIAL CONCENTRATIONS INPUT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "TRACEUR",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/ parametresConcentrationsInitialesTraceur/modeEntree",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'file input",
+        "2": "'keyboard input"
+      },
+      "mnemo": "TypeEntreeConcInit"
+    },
+    {
+      "keyword": "INITIAL CONCENTRATIONS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "TRACEUR",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/ parametresConcentrationsInitialesTraceur/fichConcInit",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierConcIni\\%Nom",
+      "submit": "LIT;ASC;OPT;CONC"
+    },
+    {
+      "keyword": "INITIAL TRACER CONCENTRATION POINTS NUMBER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONDITIONS INITIALES",
+        "TRACEUR",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresTraceur/ parametresConcentrationsInitialesTraceur/nbPts",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER OF TRACER SOURCES",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACER",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/nbSources",
+      "default": 0,
+      "level": 0,
+      "mnemo": "nb\\_Sources",
+      "allocate": "parametresCas/parametresTraceur/parametresSourcesTraceur/nbSources /noms/"
+    },
+    {
+      "keyword": "SOURCES NAME",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "TRACER",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/nbSources /noms/string",
+      "default": " ",
+      "level": 0,
+      "mnemo": "Source\\_tracer(i)\\%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SOURCES TYPE",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "TRACER",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/typeSources",
+      "default": 1,
+      "level": 0,
+      "mnemo": "Source\\_Tracer(i)\\%Type",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SOURCES ABSCISSA",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "TRACER",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/abscisses",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Source\\_Tracer(i)\\%AbscisseRel",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SOURCES BRANCH",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "TRACER",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/numBranche",
+      "default": 1,
+      "level": 0,
+      "mnemo": "Source\\_Tracer(i)\\%NumBranche",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SOURCES LENGTHS",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "TRACER",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/longueurs",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Source\\_Tracer(i)\\%Longueur ",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TRACER NUMBER OF LAWS FOR SOURCES",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "TRACER LAWS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresSourcesTraceur/numLoi",
+      "default": 0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TRACER NUMBER OF LAWS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACER LAWS",
+        "",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresLoisTraceur/nbLoisTracer",
+      "default": 1,
+      "level": 0,
+      "mnemo": "nb\\_loi\\_tracer",
+      "allocate": "parametresCas/parametresTraceur/parametresLoisTraceur /loisTracer/structureSParametresLoiTraceur"
+    },
+    {
+      "keyword": "TRACER LAW NAMES",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "TRACER LAWS",
+        "TRACER LAW",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresLoisTraceur /loisTracer/structureSParametresLoiTraceur/nom",
+      "default": " ",
+      "level": 0,
+      "mnemo": "LoiTracer(iloi)\\%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TRACER LAW INPUT",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "TRACER LAWS",
+        "TRACER LAW",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresLoisTraceur /loisTracer/structureSParametresLoiTraceur/modeEntree",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'file input",
+        "2": "'keyboard input"
+      },
+      "mnemo": "mode\\_entree\\_loi",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TRACER LAW FILE",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "TRACER LAWS",
+        "TRACER LAW",
+        ""
+      ],
+      "help": "",
+      "pathnode": "parametresCas/parametresTraceur/parametresLoisTraceur /loisTracer/structureSParametresLoiTraceur/fichier",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierLoiTracer\\%Nom",
+      "submit": "ASCII;LIT;FACUL;LOI",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TIME UNIT IN TRACER CONC LAW",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "TRACER LAWS",
+        "TRACER LAW",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresTraceur/parametresLoisTraceur /loisTracer/structureSParametresLoiTraceur/uniteTps",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "0": "'seconde",
+        "1": "'seconde",
+        "2": "'minute",
+        "3": "'heure",
+        "4": "'jour"
+      },
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TRACER CONC LAW POINTS NUMBER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "TRACER LAWS",
+        "TRACER LAW",
+        ""
+      ],
+      "help": "Unused in FORTRAN",
+      "pathnode": "parametresCas/parametresTraceur/parametresLoisTraceur /loisTracer/structureSParametresLoiTraceur/nbPoints",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "CALCULATION WITH SAND",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        ""
+      ],
+      "help": "Activating non-cohesive sediments for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/calculSable",
+      "default": true,
+      "level": 0,
+      "mnemo": "CalcSable"
+    },
+    {
+      "keyword": "SEDIMENTS PROPERTIES INPUT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Specify the kind of input for the sediments properties",
+      "pathnode": "parametresCas/parametresSedimentaires/modeEntreeCaracSedi",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'file input",
+        "2": "'keyboard input"
+      },
+      "mnemo": "ModeParamSedim"
+    },
+    {
+      "keyword": "SEDIMENTS PROPERTIES FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Name of the file with the sediments properties (obsolete)",
+      "pathnode": "parametresCas/parametresSedimentaires/fichierCaracSedi",
+      "default": " ",
+      "level": 0,
+      "mnemo": "FichierSedim%Nom",
+      "submit": ""
+    },
+    {
+      "keyword": "NUMBER OF LAYERS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "",
+        ""
+      ],
+      "help": "Define the number of sediment layers",
+      "pathnode": "parametresCas/parametresSedimentaires/nbCouches",
+      "default": 3,
+      "level": 0,
+      "mnemo": "NbCouches"
+    },
+    {
+      "keyword": "LAYERS NAME",
+      "type": "STRING",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        ""
+      ],
+      "help": "Define sediment layers name",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/nomCouches",
+      "default": [
+        " ",
+        " ",
+        " "
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%Nom",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "LAYERS CONCENTRATION",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        ""
+      ],
+      "help": "Define concentration (kg/m3) of sediment layers",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ concentrationCouches",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%Cfond",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SAND PERCENTAGE",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Define non-chesive sediments percentage in the sediment layers for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ pourcentageSable",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%Psable",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SAND D50",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Median diameter non-cohesive sediments (sands) for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/d50Sables",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%D50",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SAND FALL VELOCITY",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Non-cohesive sediment fall velocity for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ vitesseChuteSables",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%Wc",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SILT EROSION CRITICAL SHEAR STRESS",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Bottom shear stress for erosion of cohesive sediments (silt) for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ contrainteCritErosionVases",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%TauCE",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "PARTHENIADES COEFFICIENT",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Define the Partheniades coefficient for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ partheniades",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%MPart",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "MODIFIED FORMULA FOR SHEAR STRESS COMPUTATION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Choice of the formula for shear stress computation",
+      "pathnode": "parametresCas/parametresSedimentaires/shearformula",
+      "default": true,
+      "level": 0,
+      "mnemo": "tau\\_option"
+    },
+    {
+      "keyword": "SKIN FRICTION COEFFICIENT",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        ""
+      ],
+      "help": "Define the skin friction coefficient",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ stricklerPeau",
+      "default": [
+        85.0,
+        85.0,
+        85.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%Kp",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "TOTAL FRICTION COEFFICIENT",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        ""
+      ],
+      "help": "Define the total friction coefficient",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ stricklerTotal",
+      "default": [
+        40.0,
+        40.0,
+        40.0
+      ],
+      "level": 0,
+      "mnemo": "CoucheSed(iCouche)%Kt",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SILT FALL VELOCITY",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Cohesive sediments (silts) fall velocity for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ vitesseChuteVases",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "CoucheSed(1)%Wc"
+    },
+    {
+      "keyword": "SILT DEPOSITION CRITICAL SHEAR STRESS",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Bottom shear stress for deposition of cohesive sediments (silts) for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/couchesSedimentaires/ contrainteCritDepotVases",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "CoucheSed(1)%TauCD"
+    },
+    {
+      "keyword": "SAND LIMIT PERCENTAGE",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SEDIMENT LAYERS",
+        "SUSPENSION"
+      ],
+      "help": "Non-cohesive (sands) percentage limit in the sediment layer to consider erosion and deposition laws for non-cohesive sediments (percentage greater than the limit defined) or for cohesive sediments (percentage lower than the limit defined) for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/traitementCouches/ pourcentageLimSable",
+      "default": 60.0,
+      "level": 0,
+      "mnemo": "LimiteSable"
+    },
+    {
+      "keyword": "SLOPE STABILITY MODEL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Choice of the slope stability model",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/modeleRuptureTalus",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'SIMPLE SLIDING MODEL",
+        "2": "'ADVANCED EMBANKMENT BREAK MODEL"
+      },
+      "mnemo": "Talus%Modele"
+    },
+    {
+      "keyword": "STABILITY SLOPE FOR SUBMERGED EMBANKMENTS",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Define the stability slope for embankments underwater",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/ penteStabiliteTalusImmerges",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Talus%PstabI"
+    },
+    {
+      "keyword": "STABILITY SLOPE FOR EMERGED EMBANKMENTS",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Define the stability slope for emerged embankments",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/penteStabiliteTalusEmerges",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Talus%PstabE"
+    },
+    {
+      "keyword": "HOMOTHETY COEFFICIENT",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Define the homothetie coefficient",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/coeffHomothetie",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Talus%Lambda"
+    },
+    {
+      "keyword": "RESIDUAL ROBUSTNESS COEFFICIENT",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Define the coefficient of residual robustness",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/coeffResistanceResiduelle",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Talus%ResRed"
+    },
+    {
+      "keyword": "WATER WEIGHT BY VOLUME",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Define the weight by volume of water",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/poidsVolumiqueEau",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "Talus%GammaW"
+    },
+    {
+      "keyword": "SEDIMENTS WEIGHT BY VOLUME",
+      "type": "REAL",
+      "size": 3,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SLOPE STABILITY",
+        ""
+      ],
+      "help": "Define the weight by volume of sediments",
+      "pathnode": "parametresCas/parametresSedimentaires/talus/poidsVolumiqueSedi",
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": "Talus%Gamma(iCouche)",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "SILT DIFFUSION COEFFICIENT",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Define the diffusion coefficient for cohesive sediments (silts) for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ coefDiffusionVases",
+      "default": 50.0,
+      "level": 0,
+      "mnemo": "CnuxV"
+    },
+    {
+      "keyword": "SAND DIFFUSION COEFFICIENT",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Define the diffusion coefficient for non-cohesive sediments (sands) for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ coefDiffusionSables",
+      "default": 50.0,
+      "level": 0,
+      "mnemo": "CnuxS"
+    },
+    {
+      "keyword": "COURLIS TRACERS CONVECTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Activate the convection equation for tracers with Courlis",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ convTraceursCourlis",
+      "default": true,
+      "level": 1,
+      "mnemo": "ConsConv%Conv"
+    },
+    {
+      "keyword": "COURLIS CONVECTION OPTION FOR TRACERS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Numerical scheme for convection for suspension",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ optionConvTraceursCourlis",
+      "default": 2,
+      "level": 1,
+      "choices": {
+        "2": "'HYP1FA NCF",
+        "3": "'HYP1DA CF",
+        "4": "'FV CF"
+      },
+      "mnemo": "ConsConv%Scheconv"
+    },
+    {
+      "keyword": "COURLIS CONVECTION FINITE VOLUMES SCHEME ORDER",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Order of the convection schemes (finite volumes) in Courlis",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ ordreConvVolFinisCourlis",
+      "default": 1,
+      "level": 1,
+      "choices": {
+        "1": "'GODUNOV",
+        "2": "'MUSCL HANCOCK THIRD ORDER"
+      },
+      "mnemo": "ConsConv%OrdreVF"
+    },
+    {
+      "keyword": "COURLIS CONVECTION FINITE VOLUMES SCHEME PARAMETER W",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Value of W in the convection scheme (finite volumes) in Courlis",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ parametreWConvVolFinisCourlis",
+      "default": 0.0,
+      "level": 1,
+      "mnemo": ""
+    },
+    {
+      "keyword": "SLOPE LIMITER FOR THE FINITE VOLUMES SCHEME FOR COURLIS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        "TRANSPORT EQUATION"
+      ],
+      "help": "Activation of the slope limiter in the finite volumes scheme for Courlis",
+      "pathnode": "parametresCas/parametresSedimentaires/equationTransport/ limitPenteVolFinisCourlis",
+      "default": false,
+      "level": 1,
+      "mnemo": ""
+    },
+    {
+      "keyword": "COURLIS GEOMETRY FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT GEOMETRY",
+        "",
+        ""
+      ],
+      "help": "Name of the geometry file for Courlis (geoC)",
+      "pathnode": "parametresCas/geometrieSedimentaire/fichierGeometrieCourlis",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "submit": "LIT;ASC;FACUL;GEOC"
+    },
+    {
+      "keyword": "COURLIS INITIAL CONCENTRATIONS INPUT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Specify the kind of input for the initial concentrations in Courlis",
+      "pathnode": "parametresCas/conditionInitialesCourlis/ modeEntreeConcIniCourlis",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'file input",
+        "2": "'keyboard input"
+      },
+      "mnemo": ""
+    },
+    {
+      "keyword": "COURLIS NUMBER OF TRACERS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Specify the number of tracers for Courlis",
+      "pathnode": "parametresCas/conditionInitialesCourlis/nbTraceursCourlis",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "COURLIS INTIAL CONDITIONS NUMBER OF POINTS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Number of points to describe initial concentrations for Courlis",
+      "pathnode": "parametresCas/conditionInitialesCourlis/nbPtsConcIniCourlis",
+      "default": 2,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "COURLIS INITIAL CONDITIONS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Name of the file with initial concentrations for Courlis",
+      "pathnode": "parametresCas/conditionInitialesCourlis/fichierConcIniCourlis",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "submit": "ASC;LIT;FACUL;CONC\\_INI"
+    },
+    {
+      "keyword": "INITIAL CONCENTRATIONS ABSCISSAE",
+      "type": "REAL",
+      "size": 2,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Abscissae for initial concentrations",
+      "pathnode": "parametresCas/conditionInitialesCourlis/abscissesConcIni",
+      "default": [
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "SILT INITIAL CONCENTRATION",
+      "type": "REAL",
+      "size": 2,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Initial concentration for silts",
+      "pathnode": "parametresCas/conditionInitialesCourlis/concentrationVaseIni",
+      "default": [
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "SAND INITIAL CONCENTRATION",
+      "type": "REAL",
+      "size": 2,
+      "rubrique": [
+        "INITIAL CONDITIONS COURLIS",
+        "",
+        ""
+      ],
+      "help": "Initial concentration for sands",
+      "pathnode": "parametresCas/conditionInitialesCourlis/concentrationSableIni",
+      "default": [
+        0.0,
+        0.0
+      ],
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "LISTING COURLIS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS RESULTS",
+        ""
+      ],
+      "help": "Name of listing file",
+      "pathnode": "parametresCas/impressionResCourlis/resultatsCourlis/ fichierListingCourlis",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "submit": "ASC;ECR;LISTINGCOURLIS;FACUL"
+    },
+    {
+      "keyword": "LONGITUDINAL PROFILE RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS RESULTS",
+        ""
+      ],
+      "help": "Name of the results file for the longitudinal profiles",
+      "pathnode": "parametresCas/impressionResCourlis/resultatsCourlis/ fichierResProfilLong",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "submit": "ASC;ECR;FACUL;PLONG"
+    },
+    {
+      "keyword": "CROSS SECTION RESULTS FILE",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS RESULTS",
+        ""
+      ],
+      "help": "Name of the results file for the cross sections",
+      "pathnode": "parametresCas/impressionResCourlis/resultatsCourlis/ fichierResProfilTravers",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "submit": "ASC;ECR;FACUL;PTRAVERS"
+    },
+    {
+      "keyword": "PRINTOUTS SEDIMENT PARAMETERS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS PRINTOUTS",
+        ""
+      ],
+      "help": "Print the sediment parameters",
+      "pathnode": "parametresCas/impressionResCourlis/impressionCourlis/ impressionInterfacesSedi",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PRINTOUTS SEDIMENT INTERFACES",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS PRINTOUTS",
+        ""
+      ],
+      "help": "Print the sediment interfaces (between layers)",
+      "pathnode": "parametresCas/impressionResCourlis/impressionCourlis/ impressionInterfacesSedi",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PRINTOUTS COUPLING PARAMETERS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS PRINTOUTS",
+        ""
+      ],
+      "help": "Print the coupling parameters",
+      "pathnode": "parametresCas/impressionResCourlis/impressionCourlis/ impressionParamCouplage",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PRINTOUTS INITIAL CONC LAWS FOR COURLIS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS PRINTOUTS",
+        ""
+      ],
+      "help": "Print the initial concentrations",
+      "pathnode": "parametresCas/impressionResCourlis/impressionCourlis/ impressionConcInitiales",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PRINTOUTS CONCENTRATION LAWS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS PRINTOUTS",
+        ""
+      ],
+      "help": "Print the concentration laws",
+      "pathnode": "parametresCas/impressionResCourlis/impressionCourlis/ impressionLoisConcentration",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PRINTOUTS SEDIMENT INFLOWS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "COURLIS PRINTOUTS",
+        ""
+      ],
+      "help": "Print the sediment inflows",
+      "pathnode": "parametresCas/impressionResCourlis/impressionCourlis/ impressionApportsSedi",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PERIOD FOR PRINTOUTS COURLIS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "",
+        ""
+      ],
+      "help": "Define the period to print results into the Courlis listing in number of time steps",
+      "pathnode": "parametresCas/impressionResCourlis/pasImpressionCourlis",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "STORAGE PERIOD FOR THE CROSS SECTION PROFILE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "",
+        ""
+      ],
+      "help": "Define the number of time steps between two cross section profiles saved",
+      "pathnode": "parametresCas/impressionResCourlis/pasStockageProfilTravers",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "STORAGE PERIOD FOR THE LONGITUDINAL PROFILE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "PRINTOUTS-COURLIS RESULTS",
+        "",
+        ""
+      ],
+      "help": "Define the number of time steps between two longitudinal profiles saved",
+      "pathnode": "parametresCas/impressionResCourlis/pasStockageProfilLong",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER OF ITERATIONS FOR THE HYDRAULIC MODEL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "COUPLING",
+        "",
+        ""
+      ],
+      "help": "Specify the number of iterations of the hydraulic model (Mascaret)",
+      "pathnode": "parametresCas/couplage/nbIterationsHydraulique",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER OF ITERATIONS FOR THE SEDIMENT MODEL",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "COUPLING",
+        "",
+        ""
+      ],
+      "help": "Specify the number of iterations of the sediment model (Courlis)",
+      "pathnode": "parametresCas/couplage/nbIterationsSedimento",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER CONCENTRATION LAW UPSTREAM SILT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONCENTRATION INFLOW",
+        "UPSTREAM CONDITIONS",
+        ""
+      ],
+      "help": "Number of the concentration law used at upstream boundaries for silts",
+      "pathnode": "parametresCas/apportsConcentration/conditionsAmont/numLoiConcAmontVase",
+      "default": 0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER CONCENTRATION LAW UPSTREAM SAND",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONCENTRATION INFLOW",
+        "UPSTREAM CONDITIONS",
+        ""
+      ],
+      "help": "Number of the concentration law used at upstream boundaries for sands",
+      "pathnode": "parametresCas/apportsConcentration/conditionsAmont/ numLoiConcAmontSable",
+      "default": 0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER CONCENTRATION LAW LATERAL SILT",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONCENTRATION INFLOW",
+        "SEDIMENT INFLOWS",
+        ""
+      ],
+      "help": "Number of the concentration law used at lateral boundaries for silts",
+      "pathnode": "parametresCas/apportsConcentration/apportsSedimentaires/ numLoiConcApportVase",
+      "default": 0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER CONCENTRATION LAW LATERAL SAND",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONCENTRATION INFLOW",
+        "SEDIMENT INFLOWS",
+        ""
+      ],
+      "help": "Number of the concentration law used at lateral boundaries for sands",
+      "pathnode": "parametresCas/apportsConcentration/apportsSedimentaires/ numLoiConcApportSable",
+      "default": 0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMBER OF CONCENTRATION LAWS",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "",
+        ""
+      ],
+      "help": "Number of concentration laws",
+      "pathnode": "parametresCas/loisDeConcentration/nbLois",
+      "default": 1,
+      "level": 0,
+      "mnemo": "",
+      "allocate": "parametresCas/loisDeConcentration/lois"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x NAME",
+      "type": "STRING",
+      "size": 0,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "Concentration law name",
+      "pathnode": "parametresCas/loisDeConcentration/lois/nom",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x INPUT",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "Specify the kind of input for the concentration law",
+      "pathnode": "parametresCas/loisDeConcentration/lois/modeEntree",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "'file input",
+        "2": "'keyboard input"
+      },
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x FILE",
+      "type": "STRING",
+      "size": -1,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "File name for the concentration law",
+      "pathnode": "parametresCas/loisDeConcentration/lois/fichier",
+      "default": " ",
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x NUMBER OF POINTS",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "Specify the number of points for the concentration law",
+      "pathnode": "parametresCas/loisDeConcentration/lois/nbPts",
+      "default": 0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x TIME",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "List the time values for concentration laws",
+      "pathnode": "parametresCas/loisDeConcentration/lois/temps",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x CONCENTRATION",
+      "type": "REAL",
+      "size": 0,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "List the concentrations for concentration laws",
+      "pathnode": "parametresCas/loisDeConcentration/lois/concentration",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CONCENTRATION LAW x TIME UNIT",
+      "type": "INTEGER",
+      "size": 0,
+      "rubrique": [
+        "CONCENTRATION LAWS",
+        "CONCENTRATION LAWS",
+        ""
+      ],
+      "help": "Define the time unit for concentration laws",
+      "pathnode": "parametresCas/loisDeConcentration/lois/uniteDeTemps",
+      "default": 1,
+      "level": 0,
+      "mnemo": "",
+      "apparence": "DYNLIST"
+    },
+    {
+      "keyword": "CLIP EVOLUTION",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "CLIPPING"
+      ],
+      "help": "Specify the clipping threshold in percent of water depth",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/clipping/clipEvolution",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "LOCAL SLOPE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "ENERGY SLOPE"
+      ],
+      "help": "The energy slope is calculated locally from Strickler formula (otherwise it is deduced from head values)",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/penteEnergie/ penteLocale",
+      "default": true,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "D84",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "PHYSICAL PARAMETERS",
+        ""
+      ],
+      "help": "Particle size for which 84 % of the distribution is finer",
+      "pathnode": "parametresCas/parametresSedimentaires/parametresPhysiques/d84",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "MEAN DIAMETER",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "PHYSICAL PARAMETERS",
+        ""
+      ],
+      "help": "Mean diameter",
+      "pathnode": "parametresCas/parametresSedimentaires/parametresPhysiques/dm",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "D16",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "PHYSICAL PARAMETERS",
+        ""
+      ],
+      "help": "Particle size for which 16 % of the distribution is finer",
+      "pathnode": "parametresCas/parametresSedimentaires/parametresPhysiques/d16",
+      "default": 0.0,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "BEDLOAD OPTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Bedload model",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/charriageOpt",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "SUSPENSION OPTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "SUSPENSION",
+        ""
+      ],
+      "help": "Suspension model",
+      "pathnode": "parametresCas/parametresSedimentaires/suspension/suspensionOpt",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "SEDIMENT SLIDE OPTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "SEDIMENT SLIDE"
+      ],
+      "help": "Activate sediment slide model",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/ruptureTalus/ optRuptureTalus",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "CLIPPING OPTION",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "CLIPPING"
+      ],
+      "help": "Activate the clipping option in water depth percentage",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/clipping/optClipping",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "ABSOLUTE CLIP EVOLUTION",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "CLIPPING"
+      ],
+      "help": "Define clipping threshold in bottom evolution (meters)",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/clipping/ clipAbsoluEvol",
+      "default": 1e-05,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "TRANSPORT LAW",
+      "type": "INTEGER",
+      "size": -1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Choice of the bedload law",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/ loiTransport",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "MEYER-PETER-MULLER",
+        "2": "LEFORT",
+        "3": "RECKING 2013",
+        "4": "RECKING 2015"
+      },
+      "mnemo": ""
+    },
+    {
+      "keyword": "NUMERICAL FOR BEDLOAD SCHEME",
+      "type": "INTEGER",
+      "size": -1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Choice of numerical scheme for bedload",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/ schemaNumerique",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "FV ADAPTATIVE SCHEME (UNG, 2017)",
+        "2": "FV UPWIND SCHEME"
+      },
+      "mnemo": "bedload\\_scheme"
+    },
+    {
+      "keyword": "CONTROL CELL DEFINITION FOR BEDLOAD",
+      "type": "INTEGER",
+      "size": -1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Choice of control cell definition for bedload (FV)",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/ volumeControle",
+      "default": 1,
+      "level": 0,
+      "choices": {
+        "1": "COLOCATED CONTROL CELL HYDRAULIC SEDIMENT TRANSPORT",
+        "2": "STAGGERED CONTROL CELL FOR SEDIMENT TRANSPORT"
+      },
+      "mnemo": "fvcell"
+    },
+    {
+      "keyword": "POROSITY",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Define sediment porosity",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/porosite",
+      "default": 0.25,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "UPSTREAM SEDIMENT CONCENTRATION WITHOUT VOIDS",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Option to indicate that the upstream sediment concentration does not take into account voids",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/ concentrationAmontSansVides",
+      "default": true,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "ROUGHNESS RATIO WITH QSTAR FOR LEFORT",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "LEFORT"
+      ],
+      "help": "Option to calculate the ratio between the friction and the skin friction when it is unknown",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/lefort/ rapportRugositeQstarLefort",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "DEBUG BEDLOAD",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        ""
+      ],
+      "help": "Option to print solid transport variables during calculation",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/debugBedload",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "UPSTREAM SEDIMENT CONCENTRATION FROM EQUILIBRIUM SLOPE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "EQUILIBRIUM SLOPE"
+      ],
+      "help": "Option to calculate upstream sediment concentration from an equilibrium slope given by the user",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/penteEquilibre/ optPenteEquilibre",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "UPSTREAM EQUILIBRIUM SLOPE",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "EQUILIBRIUM SLOPE"
+      ],
+      "help": "Equilibrium slope associated to sediment discharge at upstream boundary",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/penteEquilibre/ penteAmont",
+      "default": 0.005,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "OPTION ROUNDED ENERGY SLOPE",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "ENERGY SLOPE"
+      ],
+      "help": "The transport formula uses rounded energy slope",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/penteEnergie/ optArrondi",
+      "default": false,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "PRECISION ROUNDED ENERGY SLOPE",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "ENERGY SLOPE"
+      ],
+      "help": "Number of decimals to keep for the energy slope",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/penteEnergie/precision",
+      "default": 3,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "MORPHOLOGY OPTION RECKING 2015",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "RECKING2015"
+      ],
+      "help": "Mobility shear stress for 1 : riffle-pools or 2 : others morphologies",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/recking2015/ morphoOptRecking2015",
+      "default": 1,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "SHIELDS SHEAR STRESS WITH DISCHARGE FOR RECKING 2015",
+      "type": "LOGICAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "RECKING2015"
+      ],
+      "help": "Use of a discharge formula to obtain the Sheilds number with Recking formula (2015)",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/recking2015 /calculContrainteDebitRecking2015",
+      "default": true,
+      "level": 0,
+      "mnemo": ""
+    },
+    {
+      "keyword": "OPTION FOR PROFILE EVOLUTION",
+      "type": "INTEGER",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "PROFILE"
+      ],
+      "help": "Model for evolution of the tranversal profiles (1: flat deposit et uniform erosion; 2: uniform deposit et uniform erosion)",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/profil/evolOpt",
+      "default": 1,
+      "mnemo": ""
+    },
+    {
+      "keyword": "FILE FOR IMPOSED ELEVATIONS FOR EROSION",
+      "type": "STRING",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "PROFILE"
+      ],
+      "help": "File containing elevations imposed for erosion with option 2 of profile evolution",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/profil/eroLim",
+      "default": " ",
+      "mnemo": ""
+    },
+    {
+      "keyword": "IMPOSED ELEVATION FOR EROSION",
+      "type": "REAL",
+      "size": 1,
+      "rubrique": [
+        "SEDIMENT PARAMETERS",
+        "BEDLOAD",
+        "PROFILE"
+      ],
+      "help": "Elevation imposed for erosion with option 2 of profile evolution",
+      "pathnode": "parametresCas/parametresSedimentaires/charriage/profil/eroLim",
+      "default": 0.0,
+      "mnemo": ""
+    }
+  ]
+}

@@ -10,7 +10,7 @@ a dev tool and lives under `dev/`, which git does not carry.
 | --- | --- |
 | `fetch_proj_grids.sh` | Install the sha256-pinned PROJ vertical grids the offline datum seam reads into `third_party/proj` (`TRID3NT_PROJ_GRIDS`). |
 | `build_telemac_image.sh` | Build the local TELEMAC worker image. |
-| `extract_telemac_dictionary.py` | Regenerate the committed TELEMAC keyword dictionaries from the opentelemac tree (`scripts/fetch_opentelemac.sh`); the drift test imports it. |
+| `extract_telemac_dictionary.py` | Regenerate the committed TELEMAC and MASCARET keyword dictionaries from the pinned opentelemac tree installed by `scripts/fetch_opentelemac.sh`. |
 | `extract_modflow_dictionary.py` | Regenerate the committed MODFLOW body dictionaries from the mf6 definition files at the release the worker carries. |
 | `extract_epanet_dictionary.py` | Regenerate the committed EPANET keyword dictionary from the EPANET 2.2.0 User Manual's Appendix C.2 at the release the worker carries. |
 | `extract_swmm_dictionary.py` | Regenerate the committed SWMM option dictionary from the EPA SWMM 5.2.4 solver's own C source (its keyword tables, option reader and defaults) at the release the worker carries. |

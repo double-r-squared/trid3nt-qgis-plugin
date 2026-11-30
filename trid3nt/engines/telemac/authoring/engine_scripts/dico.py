@@ -6,11 +6,13 @@ is filled and refused by: nothing the eficas GUI needs, every spelling resolved.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import json
-import re
 import os
+import re
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.environ["HOMETEL"] + "/scripts/python3")
 sys.path.insert(0, os.environ["HOMETEL"] + "/scripts/python3/eficas")
@@ -29,6 +31,8 @@ _UNBOUNDED = frozenset(("LIST", "DYNLIST", "DYNLIST2"))
 
 #: The SUBMIT field's read/write segment -> what the file is to the run.
 _ROLES = {"LIT": "input", "ECR": "output", "ECRLIT": "input/output"}
+
+_MASCARET_DICO_SHA256 = "dd4ed1a3b3dc20872378ddc6363e949b05637c63d1ef4be718c9188a6aa96af5"
 
 #: The engine's own name macros, which carry the sentence's subject.
 _NAMES = {"tel": "TELEMAC", "tomawac": "TOMAWAC", "waqtel": "WAQTEL",
@@ -131,9 +135,36 @@ def _slot(keyword: str, identifier: str, info: dict) -> dict:
     return row
 
 
+def _mascaret_slot(keyword: str, info: dict) -> dict:
+    row = {"keyword": keyword,
+           "type": info["TYPE"],
+           "size": info["TAILLE"],
+           "rubrique": info["RUBRIQUE1"],
+           "help": de_latex(info.get("AIDE1") or info.get("AIDE") or ""),
+           "pathnode": info["PATHNODE"]}
+    for key, field in (("DEFAUT1", "default"), ("NIVEAU", "level"),
+                       ("CHOIX1", "choices"), ("MNEMO", "mnemo"),
+                       ("SUBMIT", "submit"), ("APPARENCE", "apparence"),
+                       ("CONTROLE", "control"), ("ALLOCATE", "allocate")):
+        if key in info:
+            row[field] = info[key]
+    if isinstance(row.get("choices"), dict):
+        row["choices"] = {value: de_latex(label)
+                          for value, label in row["choices"].items()}
+    return row
+
+
 def extract(module: str) -> dict:
     """A module's whole keyword surface, in the dictionary's own order."""
-    dico = TelemacDico(get_dico(module))
+    path = get_dico(module)
+    if module == "mascaret":
+        digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        if digest != _MASCARET_DICO_SHA256:
+            raise ValueError("MASCARET_DICTIONARY_PIN_MISMATCH: expected opentelemac v9.0.0")
+        return {"module": module,
+                "keywords": [_mascaret_slot(k, info)
+                             for k, info in TelemacDico(path).data.items()]}
+    dico = TelemacDico(path)
     named = identifiers(module)
     return {"module": module,
             "keywords": [_slot(k, named[" ".join(k.split())], v)

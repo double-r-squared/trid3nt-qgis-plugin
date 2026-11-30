@@ -2,7 +2,7 @@
 
 The launcher bind-mounts the run directory at ``/data`` with ``manifest.json``
 and every input staged beside it; this reads the manifest, runs ONE dispatch and
-writes ``telemac_metrics.json`` back. No network, no object-store I/O, no authoring.
+writes the module's metrics back. No network, no object-store I/O, no authoring.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import importlib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
@@ -29,6 +30,9 @@ DEFAULT_DATA_DIR = "/data"
 
 #: The run summary the server's exit classifier reads out of the run directory.
 METRICS_FILENAME = "telemac_metrics.json"
+_MASCARET_METRICS = "mascaret_metrics.json"
+_MASCARET_COMPLETE = "FIN CORRECTE DU CALCUL"
+_MASCARET_READ_ERROR = re.compile(r"Error opening file\s+([\w.-]+)\s+for reading")
 
 #: The solver listing, teed off the child's stdout. Diagnostics parse it.
 LISTING_FILENAME = "full_listing.log"
@@ -110,8 +114,9 @@ def _strict_section(section: str, body: Any, valid: Collection[str], *,
     return clean
 
 
-def _write_metrics(data_dir: Path, payload: dict[str, Any]) -> Path:
-    path = data_dir / METRICS_FILENAME
+def _write_metrics(data_dir: Path, payload: dict[str, Any],
+                   filename: str = METRICS_FILENAME) -> Path:
+    path = data_dir / filename
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     LOG.info("telemac metrics -> %s", path)
     return path
@@ -241,6 +246,57 @@ def _run_child(data_dir: Path, argv: list[str]) -> int:
         return child.wait()
 
 
+def _case_basename(name: Any) -> bool:
+    return (isinstance(name, str) and bool(name) and Path(name).name == name
+            and name != ".." and not name.startswith("-") and "\x00" not in name)
+
+
+def _solve_mascaret(data_dir: Path, body: dict[str, Any]) -> dict[str, Any]:
+    case = _strict_section("case", body, {"module", "steering", "results", "server_facts"})
+    steering = case.get("steering")
+    if not _case_basename(steering) or not steering.endswith(".xcas"):
+        raise CaseError("MASCARET_STEERING_INVALID", "case.steering must name a staged .xcas file.")
+    if not (data_dir / steering).is_file():
+        raise CaseError("MASCARET_STEERING_MISSING", "The .xcas named in case.steering is missing.")
+    results = case.get("results")
+    if not isinstance(results, list) or not results or not all(map(_case_basename, results)):
+        raise CaseError("MASCARET_RESULTS_INVALID", "case.results must name at least one result file.")
+    occupied = sum((data_dir / name).exists() or name in {LISTING_FILENAME, _MASCARET_METRICS}
+                   for name in results)
+    if occupied:
+        raise CaseError("MASCARET_RESULTS_OCCUPIED", f"{occupied} result paths are already occupied or reserved.")
+
+    launcher = Path(os.environ["HOMETEL"]) / "scripts" / "python3" / "mascaret.py"
+    code = _run_child(data_dir, [sys.executable, str(launcher), steering])
+    verdict = None
+    unreadable_input = None
+    with (data_dir / LISTING_FILENAME).open(encoding="utf-8", errors="replace") as listing:
+        for line in listing:
+            line = line.strip()
+            if line == _MASCARET_COMPLETE:
+                verdict = line
+            elif match := _MASCARET_READ_ERROR.fullmatch(line):
+                unreadable_input = match[1]
+    missing = sum(not (data_dir / name).is_file() or (data_dir / name).stat().st_size == 0
+                  for name in results)
+    metrics = {"module": "mascaret", "verdict": verdict,
+               "correct_end": code == 0 and verdict is not None and not missing and unreadable_input is None}
+    if unreadable_input is not None:
+        metrics.update(error_code="MASCARET_INPUT_UNREADABLE", input_file=unreadable_input,
+                       error=f"MASCARET could not read input {unreadable_input}.")
+    elif code:
+        metrics.update(error_code="MASCARET_SOLVE_FAILED", error=f"MASCARET exited with code {code}.")
+    elif verdict is None:
+        metrics.update(error_code="MASCARET_END_MISSING", error="MASCARET did not report FIN CORRECTE DU CALCUL.")
+    elif missing:
+        metrics.update(error_code="MASCARET_RESULTS_MISSING", error=f"{missing} MASCARET results are missing or empty.")
+    return metrics
+
+
+def _is_mascaret(body: Any) -> bool:
+    return isinstance(body, dict) and body.get("module") == "mascaret"
+
+
 def _solve_case(data_dir: Path, body: Any, run_id: str | None) -> dict[str, Any]:
     """Run what the server authored, and check it produced what it promised:
     success is a clean child exit AND every declared result file on disk."""
@@ -248,6 +304,8 @@ def _solve_case(data_dir: Path, body: Any, run_id: str | None) -> dict[str, Any]
     # the container is a second answer that can disagree with the first. What
     # the container adds is what only it can know: the frame count of the file
     # the solve just wrote.
+    if _is_mascaret(body):
+        return _solve_mascaret(data_dir, body)
     case = _strict_section("case", body, _CASE_FIELDS)
     module = str(case.get("module") or "")
     if module not in _MODULES:
@@ -380,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
 
     run_id = args.run_id or manifest.get("run_id") or None
     started = time.time()
+    filename = _MASCARET_METRICS if _is_mascaret(manifest[section]) else METRICS_FILENAME
     try:
         metrics = _DISPATCH[section](data_dir, manifest[section], run_id)
     except Exception as exc:  # noqa: BLE001 -- any refusal is a typed metrics error
@@ -390,7 +449,7 @@ def main(argv: list[str] | None = None) -> int:
             "wall_s": round(time.time() - started, 2),
             **({"error_code": error_code} if error_code else {}),
             "error": f"{type(exc).__name__}: {exc}",
-            **_listing_tail(data_dir)})
+            **_listing_tail(data_dir)}, filename)
         return 5 if error_code else 1
 
     ok = bool(metrics.get("correct_end"))
@@ -410,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
                "wall_s": round(time.time() - started, 2)}
     if not ok:
         payload.update(_listing_tail(data_dir))
-    _write_metrics(data_dir, payload)
+    _write_metrics(data_dir, payload, filename)
     LOG.info("trid3nt-telemac worker done section=%s status=%s wall_s=%s",
              section, payload["status"], payload["wall_s"])
     return 0 if ok else 1

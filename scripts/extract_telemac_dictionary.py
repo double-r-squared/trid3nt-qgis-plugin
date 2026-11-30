@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract every exposed TELEMAC module's keyword dictionary out of the opentelemac tree.
+"""Extract the TELEMAC and MASCARET keyword dictionaries from the opentelemac tree.
 
 Keyword rows are generated data the engine owns and are never hand-edited; the
 authored ``inputs`` section a template's values read their schema off is written
@@ -26,10 +26,11 @@ _SCRIPT = "dico.py"
 _TIMEOUT_S = 600
 
 
-def module_input_dir() -> Path:
+def module_input_dir(module: str = "telemac") -> Path:
     """Where the committed module inputs live."""
+    engine = "mascaret" if module == "mascaret" else "telemac"
     return (Path(__file__).resolve().parents[1] / "trid3nt" / "engines"
-            / "telemac" / "modules" / "module_input")
+            / engine / "modules" / "module_input")
 
 
 def engine_present() -> bool:
@@ -49,7 +50,7 @@ def extract_dictionaries(dest: Path, modules: tuple[str, ...] = MODULES) -> dict
     in its own order, so an authored section survives regeneration."""
     committed: dict[str, dict] = {}
     for module in modules:
-        path = module_input_dir() / f"{module}.json"
+        path = module_input_dir(module) / f"{module}.json"
         if path.is_file():
             committed[module] = json.loads(path.read_text())
     dest.mkdir(parents=True, exist_ok=True)
@@ -71,6 +72,7 @@ def extract_dictionaries(dest: Path, modules: tuple[str, ...] = MODULES) -> dict
 
 def main() -> int:
     counts = extract_dictionaries(module_input_dir())
+    counts.update(extract_dictionaries(module_input_dir("mascaret"), ("mascaret",)))
     print(json.dumps(counts, indent=2))
     print("total keywords:", sum(counts.values()))
     return 0
