@@ -55,11 +55,11 @@ def _producer_row():
 
 
 def _need_row():
-    return dataclasses.replace(Input(DOMAIN).need("hydrography"), name="domain")
+    return dataclasses.replace(Input(DOMAIN).find("hydrography"), name="domain")
 
 
 def _prompt_row():
-    return dataclasses.replace(Input().need(geometry="polyline"), name="line")
+    return dataclasses.replace(Input().find(geometry="polyline"), name="line")
 
 
 def _env(**supplied):

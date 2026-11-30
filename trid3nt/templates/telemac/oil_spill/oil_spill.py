@@ -61,11 +61,11 @@ class INPUTS:
 
     oil_release_step = Input()
 
-    domain = Input(DOMAIN).need("hydrography", at="release",
+    domain = Input(DOMAIN).find("hydrography", at="release",
                                 span_km=_REACH_LENGTH_KM)
-    bed = Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface")
-    discharge = Input(DISCHARGE).need("discharge series")
-    level = Input(LEVEL).need("water level series")
+    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    discharge = Input(DISCHARGE).find("discharge series")
+    level = Input(LEVEL).find("water level series")
 
 
 class STEERING(T2D):

@@ -302,12 +302,12 @@ class Input:
                 f"{sorted(runs) or 'none'}.")
         return replace(self, coverage_steps=held)
 
-    def optional_need(self, instead_of: str = "") -> "Input":
+    def optional_find(self, instead_of: str = "") -> "Input":
         """The need is asked of the match, and a place no source covers leaves the row unfilled: no verdict against the run, the absence said once in the journal.
         ``instead_of`` names the row this one stands in for: it is read first, and where it fills that row is not asked for."""
         return replace(self, optional=True, instead_of=str(instead_of))
 
-    def need(self, data_class: str = "", *, at: Any = None, of: Any = "",
+    def find(self, data_class: str = "", *, at: Any = None, of: Any = "",
              kind: str = "", span_km: float | None = None,
              geometry: str | None = None, when: str = "",
              every: bool = False, measured: str = "") -> "Input":

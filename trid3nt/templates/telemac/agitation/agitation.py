@@ -45,17 +45,17 @@ class INPUTS:
         "a file, not four numbers): the mapped coastline divides it and the "
         "water it leaves IS the domain. A box a coastline way crosses without "
         "closing divides nothing and refuses by name rather than meshing a "
-        "shape nobody cut.")).need(geometry="rectangle")
+        "shape nobody cut.")).find(geometry="rectangle")
     domain = Input(DOMAIN, desc=(
         "A harbour approach, a marina basin, or any water a structure shelters. "
         "Its own edge is the SHORELINE the mesh is sized against, so a rough "
-        "outline is enough; unfilled, the extent above is cut instead.")).need(
+        "outline is enough; unfilled, the extent above is cut instead.")).find(
         "hydrography", kind="coastline", geometry="polyline")
     bed = Input(BED, desc=(
         "That producer is the measured bathymetry under the domain - the "
         "surveyed sea floor the wave refracts over, matched to this water and "
         "laid rung by rung. Hand it your own survey raster, a layer of "
-        "soundings, or a depth in metres for a basin nobody has sounded.")).need(
+        "soundings, or a depth in metres for a basin nobody has sounded.")).find(
         "bathymetry").steps("merge_surfaces", "interpolate_surface")
     structure = Input(desc=(
         "The barrier the question is about, as a polyline LAYER (the uri or "
@@ -66,7 +66,7 @@ class INPUTS:
         "`barrier_width_m` and its faces reflect `reflection_coef` of the "
         "incident energy, which must be stated with it. Unstated, the basin is "
         "solved free-field: no obstacle, nothing reflects, and no transect is "
-        "charted.")).need(geometry="polyline").stated()
+        "charted.")).find(geometry="polyline").stated()
 
 
 _FOOTPRINT = Measured(

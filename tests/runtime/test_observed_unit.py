@@ -26,7 +26,7 @@ _METADATA = SimpleNamespace(name="t", description="", tags=())
 def _row(name: str, **need):
     import dataclasses
 
-    return dataclasses.replace(Input(OBSERVE).need("water quality sample", **need),
+    return dataclasses.replace(Input(OBSERVE).find("water quality sample", **need),
                                name=name)
 
 
@@ -78,20 +78,20 @@ def test_a_row_that_observes_nothing_published_is_read_by_its_type() -> None:
     env.slot_units = {LEVEL: "m"}
     import dataclasses
 
-    row = dataclasses.replace(Input(LEVEL).need("water level series"), name="level")
+    row = dataclasses.replace(Input(LEVEL).find("water level series"), name="level")
     assert fill._what_the_run_calls_it(
         env, row, "")["to_units"] == "m"
 
 
 def test_the_row_states_no_unit_at_all() -> None:
     with pytest.raises(TypeError):
-        Input().need("water quality sample", units="degC")
-    assert "to_units" not in Input().need("water quality sample", of="T1").coercion
+        Input().find("water quality sample", units="degC")
+    assert "to_units" not in Input().find("water quality sample", of="T1").coercion
 
 
 def test_a_row_observes_only_what_it_went_out_and_measured() -> None:
     with pytest.raises(DeclarationError):
-        Input().need("", of="TEMPERATURE")
+        Input().find("", of="TEMPERATURE")
 
 
 def test_the_published_table_is_the_deck_s_own_text_and_its_coupled_rows() -> None:

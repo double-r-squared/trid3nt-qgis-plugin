@@ -74,12 +74,12 @@ class INPUTS:
     mesh_resolution_m = RESOLUTION
     mesh_max_edge_m = MAX_EDGE
 
-    domain = Input(DOMAIN).need("hydrography", kind="basin", at="pour_point",
+    domain = Input(DOMAIN).find("hydrography", kind="basin", at="pour_point",
                                 span_km=_BASIN_WINDOW_KM)
-    bed = Input(BED).need("terrain").steps("merge_surfaces", "interpolate_surface")
-    rivers = Input().need("hydrography", geometry="polyline")
-    landcover = Input().need("land cover")
-    rain = Input(RAIN).need("precipitation series").optional_need()
+    bed = Input(BED).find("terrain").steps("merge_surfaces", "interpolate_surface")
+    rivers = Input().find("hydrography", geometry="polyline")
+    landcover = Input().find("land cover")
+    rain = Input(RAIN).find("precipitation series").optional_find()
 
 
 MESH = tool.build_mesh(

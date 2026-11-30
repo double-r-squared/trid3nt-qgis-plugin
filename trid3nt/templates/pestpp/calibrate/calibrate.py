@@ -48,13 +48,13 @@ class INPUTS:
     observe = Input(OBSERVE, desc=(
         "The wells the run is held to: a point layer of wells reporting their water level; unfilled, every "
         "measured groundwater level the source reports over the run's ground. A depth below the land surface "
-        "is read as a head at the well's cell, an elevation only on the run's own frame; a MODFLOW run's.")).need(
+        "is read as a head at the well's cell, an elevation only on the run's own frame; a MODFLOW run's.")).find(
         "groundwater level", geometry="point", every=True)
     gauges = Input(LEVEL, desc=(
         "The gauges a TELEMAC run is held to: a point layer of gauges reporting their water level; unfilled, "
         "every gauge the source reports over the run's ground. Each reading is lifted onto the run's own frame "
         "and held against the free surface at the run's end, at the node the run's point read lands the gauge "
-        "on; a gauge the mesh does not hold is left out and said.")).need(
+        "on; a gauge the mesh does not hold is left out and said.")).find(
         "water level series", geometry="point", every=True)
 
 

@@ -78,7 +78,7 @@ def asked(monkeypatch):
 
 def _domain_row(span_km: float) -> Input:
     return dataclasses.replace(
-        Input(DOMAIN).need("hydrography", at="release", span_km=span_km), name="domain")
+        Input(DOMAIN).find("hydrography", at="release", span_km=span_km), name="domain")
 
 
 def test_a_bare_release_in_a_river_meshes_the_reach_walked_downstream(asked):
@@ -134,7 +134,7 @@ def test_a_typed_pick_is_read_and_the_water_under_it_never_asked(asked):
 
 
 def _spanless_row() -> Input:
-    return dataclasses.replace(Input(DOMAIN).need("hydrography", at="release"), name="domain")
+    return dataclasses.replace(Input(DOMAIN).find("hydrography", at="release"), name="domain")
 
 
 @pytest.fixture

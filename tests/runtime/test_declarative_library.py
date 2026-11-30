@@ -335,7 +335,7 @@ def test_one_body_names_values_and_rows_alike_and_keeps_their_order():
         depth_m = Input(default=1.0, bounds=(0.0, 9.0), desc="a depth")
         armed = Input(type=bool, desc="a flag")
         dem = tool("fetch_dem", source="3dep")
-        walls = Input().need(geometry="polyline")
+        walls = Input().find(geometry="polyline")
 
     rows = declared(INPUTS)
     assert all(type(row) is Input for row in rows)
@@ -387,19 +387,19 @@ def test_a_producer_backed_row_may_not_be_stated_only():
 
 def test_a_prompt_fetch_row_declares_the_shape_it_accepts():
     """A slot names no source - the SHAPE is the only thing it can honestly say."""
-    slot = Input(name="structure").need(geometry="polyline")
+    slot = Input(name="structure").find(geometry="polyline")
     assert slot.producer is None
     assert slot.geometry == "polyline" and not slot.data_class
 
 
 def test_a_context_slot_refuses_a_shape_nobody_declares():
     with pytest.raises(DeclarationError, match="not a declared shape"):
-        Input(name="structure").need(geometry="squiggle")
+        Input(name="structure").find(geometry="squiggle")
 
 
 def test_a_produced_row_is_not_also_supplied():
     with pytest.raises(DeclarationError, match="declares a producer AND"):
-        Input(name="walls", producer=tool(f"{_HERE}.stub_producer")).need(geometry="polyline")
+        Input(name="walls", producer=tool(f"{_HERE}.stub_producer")).find(geometry="polyline")
 
 
 async def stub_refine(**kwargs):

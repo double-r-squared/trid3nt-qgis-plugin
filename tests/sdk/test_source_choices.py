@@ -66,7 +66,7 @@ def test_form_keeps_the_whole_ordered_bed_walk(monkeypatch, tmp_path):
     m = case(tmp_path).modflow_water_table()
     state = fill.Fill(m._workflow, model=m._named())
     env = fill.production(state)
-    row = Input(BED).need("terrain").steps("merge_surfaces")
+    row = Input(BED).find("terrain").steps("merge_surfaces")
     row = fill.dataclasses.replace(row, name="bed")
 
     async def ingest(laid, **kwargs):

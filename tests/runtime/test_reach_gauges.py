@@ -80,7 +80,7 @@ def asked(monkeypatch):
 def _env(water, release=_ETOWAH_RELEASE, reach_km=24.0, at="2026-09-21T23:00:00Z"):
     reach = Domain(dict(water), companions={"centerline": {
         "type": "LineString", "coordinates": [release, [release[0] - 0.01, release[1]]]}})
-    row = dataclasses.replace(Input(DOMAIN).need("hydrography", at="release", span_km=6.0), name="domain")
+    row = dataclasses.replace(Input(DOMAIN).find("hydrography", at="release", span_km=6.0), name="domain")
     env = fill._Env(run=dict(release=list(release), domain=reach, reach_length_km=reach_km,
                              event_time=at),
                     data={"domain": row}, moment="event_time",
@@ -90,7 +90,7 @@ def _env(water, release=_ETOWAH_RELEASE, reach_km=24.0, at="2026-09-21T23:00:00Z
 
 def _read(env, slot, need, gauges=_GAUGES):
     row = next(r for r in get_spec("fetch_usgs_nwis_gauges").coverage if r.data_class == need)
-    gauge = dataclasses.replace(Input(slot).need(need), name=slot.name)
+    gauge = dataclasses.replace(Input(slot).find(need), name=slot.name)
     return asyncio.run(fill._ingested(env, gauge, str(gauges), row))
 
 
@@ -301,7 +301,7 @@ def _asked_box(env, slot, need, monkeypatch):
     monkeypatch.setattr(fill, "filled", lambda choice, purpose, bbox, *rest: boxes.append(bbox) or {})
     from types import SimpleNamespace
 
-    asyncio.run(fill._ask_for(env, SimpleNamespace(need=need), dataclasses.replace(Input(slot).need(need),
+    asyncio.run(fill._ask_for(env, SimpleNamespace(need=need), dataclasses.replace(Input(slot).find(need),
                                                                                    name=slot.name)))
     return box(*boxes[0])
 
@@ -335,7 +335,7 @@ def test_a_handed_gauge_layer_is_read_as_its_fetch_row_states_it(monkeypatch):
     monkeypatch.setattr(fill, "_validate_supplied", lambda *_a: None)
     env, token = _env(mapping(box(*_MISSOURI_DOMAIN_BOX)), release=_MISSOURI_RELEASE, reach_km=7.0,
                       at="2026-11-09T00:15:00Z")
-    level = dataclasses.replace(Input(LEVEL).need("water level series"), name="level")
+    level = dataclasses.replace(Input(LEVEL).find("water level series"), name="level")
     env.data["level"] = level
     env.supplied["level"] = str(_HWY_370)
     try:

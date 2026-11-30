@@ -33,14 +33,14 @@ class INPUTS:
 
     open_depth_threshold_m = Input()
 
-    extent = Input(EXTENT).need(geometry="rectangle")
-    domain = Input(DOMAIN).need("hydrography", kind="coastline", geometry="polyline")
-    bed = Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface")
-    wave = Input(WAVE).need("wave series", at="seed")
-    level = Input(LEVEL).need("water level series")
+    extent = Input(EXTENT).find(geometry="rectangle")
+    domain = Input(DOMAIN).find("hydrography", kind="coastline", geometry="polyline")
+    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    wave = Input(WAVE).find("wave series", at="seed")
+    level = Input(LEVEL).find("water level series")
     # The check: a station the run was NOT forced at, so the answers there are
     # read from a record the boundary never saw.
-    observe = Input(OBSERVE).need("wave series", of="WAVE HEIGHT HM0")
+    observe = Input(OBSERVE).find("wave series", of="WAVE HEIGHT HM0")
 
 
 class STEERING(WAC):

@@ -14,7 +14,7 @@ from trid3nt.runtime.errors import StepFailedError
 
 
 def _domain():
-    return dataclasses.replace(Input(DOMAIN).need("hydrography", at="seed"), name="domain")
+    return dataclasses.replace(Input(DOMAIN).find("hydrography", at="seed"), name="domain")
 
 
 def test_a_domain_the_match_must_locate_with_no_seed_refuses_naming_it():

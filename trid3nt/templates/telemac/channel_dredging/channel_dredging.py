@@ -55,14 +55,14 @@ class INPUTS:
     dump_rate_m_per_s = Input()
     min_volume_m3 = Input()
 
-    domain = Input(DOMAIN).need("hydrography", at="seed_point",
+    domain = Input(DOMAIN).find("hydrography", at="seed_point",
                                 span_km=_REACH_LENGTH_KM)
-    line = Input(LINE).need(geometry="polyline")
-    bed = Input(BED).need("channel survey").steps("merge_surfaces", "interpolate_surface")
-    discharge = Input(DISCHARGE).need("discharge series")
-    dredge_area = Input().need(geometry="polygon")
-    dump_area = Input().need(geometry="polygon")
-    level = Input(LEVEL).need("water level series")
+    line = Input(LINE).find(geometry="polyline")
+    bed = Input(BED).find("channel survey").steps("merge_surfaces", "interpolate_surface")
+    discharge = Input(DISCHARGE).find("discharge series")
+    dredge_area = Input().find(geometry="polygon")
+    dump_area = Input().find(geometry="polygon")
+    level = Input(LEVEL).find("water level series")
 
 
 _DREDGE = Measured(

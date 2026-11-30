@@ -144,7 +144,7 @@ def test_the_row_declares_the_slot_and_what_the_model_reads_off_it():
     the template's captions."""
 
     class DATA:
-        observe = Input(OBSERVE).need("water quality sample", at=(-122.65, 45.53))
+        observe = Input(OBSERVE).find("water quality sample", at=(-122.65, 45.53))
 
     (row,) = row_inputs(DATA)
     assert row.slot == OBSERVE

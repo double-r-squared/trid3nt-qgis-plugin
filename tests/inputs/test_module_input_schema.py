@@ -72,7 +72,7 @@ def test_a_rows_name_in_the_section_refuses(tmp_path):
     source, template = _source(tmp_path, inputs={"line": {"desc": "d"}})
 
     class Body:
-        line = Input().need(geometry="polyline")
+        line = Input().find(geometry="polyline")
 
     with pytest.raises(DeclarationError, match="which is a row"):
         hydrate(Body, source, template)

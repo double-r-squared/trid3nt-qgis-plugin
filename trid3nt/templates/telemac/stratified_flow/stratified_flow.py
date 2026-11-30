@@ -42,9 +42,9 @@ class INPUTS:
 
     mesh_resolution_m = RESOLUTION
 
-    domain = Input(DOMAIN).need("hydrography", at="seed")
-    bed = Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface")
-    level = Input(LEVEL).need("water level series")
+    domain = Input(DOMAIN).find("hydrography", at="seed")
+    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    level = Input(LEVEL).find("water level series")
 
 
 class STEERING(T3D):

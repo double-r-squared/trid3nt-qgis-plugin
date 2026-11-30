@@ -38,76 +38,76 @@ class INPUTS:
     time_steps = Input()
     layers = Input().stated()
 
-    domain = Input(DOMAIN).need("hydrography", kind="basin")
+    domain = Input(DOMAIN).find("hydrography", kind="basin")
     source = Input(desc=(
         "The polygon the effluent infiltrates over, as a drawn shape or a "
         "layer: the beds of the release. The run places the source on the "
-        "cells whose centres it holds.")).need(geometry="polygon")
+        "cells whose centres it holds.")).find(geometry="polygon")
     bed = Input(BED, desc=(
         "The land surface: the terrain the mesh paints, which the aquifer's top "
         "is and the streams drain at. A DEM, or a depth in metres below the "
-        "model's zero for a flat surface.")).need("terrain").steps("merge_surfaces", "interpolate_surface")
+        "model's zero for a flat surface.")).find("terrain").steps("merge_surfaces", "interpolate_surface")
     saturated_thickness = Input(desc=(
         "How thick the saturated aquifer is, its base that far below the water "
         "table: a number in metres, or a raster publishing its unit; unfilled, "
-        "the source publishing aquifer_saturated_thickness here.")).need(
+        "the source publishing aquifer_saturated_thickness here.")).find(
         "aquifer property", of="aquifer_saturated_thickness")
     conductivity_layers = Input(desc=(
         "The aquifer's conductivity by depth, one raster of metres per day for each layer of "
         "the published USGS model whose grid holds the domain; unfilled, the source publishing "
         "aquifer_hydraulic_conductivity here, and absent where none does. Where it fills, "
-        "transmissivity is not asked for; a transmissivity you state is used in its place.")).need(
-        "aquifer property", of="aquifer_hydraulic_conductivity").optional_need(instead_of="transmissivity")
+        "transmissivity is not asked for; a transmissivity you state is used in its place.")).find(
+        "aquifer property", of="aquifer_hydraulic_conductivity").optional_find(instead_of="transmissivity")
     layer_surfaces = Input(desc=(
         "The top of the published model's first layer and the bottom of each layer, one raster of "
         "metres each, which place the conductivity by depth; unfilled, the source publishing "
-        "aquifer_layer_elevation here, and absent where none does.")).need(
-        "aquifer property", of="aquifer_layer_elevation").optional_need(instead_of="transmissivity")
+        "aquifer_layer_elevation here, and absent where none does.")).find(
+        "aquifer property", of="aquifer_layer_elevation").optional_find(instead_of="transmissivity")
     transmissivity = Input(desc=(
         "The aquifer's transmissivity: a number in square metres per day, or a "
         "raster publishing its unit; unfilled, the source publishing "
-        "aquifer_transmissivity here. Not asked for where the conductivity by depth fills.")).need(
+        "aquifer_transmissivity here. Not asked for where the conductivity by depth fills.")).find(
         "aquifer property", of="aquifer_transmissivity")
     water_table = Input(desc=(
         "Where the water table stands before the solve, as an elevation on the "
         "run's vertical frame: a number in metres, or a raster publishing its unit "
         "and datum; unfilled, the source publishing water_table_elevation here, "
         "and absent where none measures every cell of the domain. Where it fills, "
-        "the depth is not asked for; a depth you state is used in its place.")).need(
-        "groundwater level", of="water_table_elevation").optional_need(instead_of="water_table_depth")
+        "the depth is not asked for; a depth you state is used in its place.")).find(
+        "groundwater level", of="water_table_elevation").optional_find(instead_of="water_table_depth")
     water_table_depth = Input(desc=(
         "How far below the land surface the water table stands before the "
         "solve: a number in metres, or a raster publishing its unit; unfilled, "
         "the source publishing water_table_depth here. Not asked for where the "
-        "water table elevation fills.")).need(
+        "water table elevation fills.")).find(
         "groundwater level", of="water_table_depth")
     recharge = Input(desc=(
         "What reaches the water table over the domain: a number in metres per "
         "day, or a raster publishing its unit; unfilled, the source publishing "
-        "groundwater_recharge here.")).need(
+        "groundwater_recharge here.")).find(
         "aquifer property", of="groundwater_recharge")
     streams = Input(desc=(
         "The streams that drain the aquifer: the NHDPlus flowline network over the domain, each line a drain "
         "at the land surface, or where stream_width is stated a routed stream whose slope is the flowline's own; "
-        "unfilled, the source publishing the flowline network here.")).need(
+        "unfilled, the source publishing the flowline network here.")).find(
         "hydrography", of="flowline network", geometry="polyline")
     waterbodies = Input(desc=(
         "The lakes, ponds and reservoirs of the domain as polygons; unfilled, the source publishing "
         "waterbodies here, and absent where none does. Each one holding a cell centre of the mesh is a lake "
         "that exchanges water with the aquifer, and where stream_width is stated and streams carries the tags "
         "mark_lake_outlets writes also discharges into the stream line leaving it; one smaller than the mesh is "
-        "skipped and said.")).need(
-        "hydrography", of="waterbodies", geometry="polygon").optional_need()
+        "skipped and said.")).find(
+        "hydrography", of="waterbodies", geometry="polygon").optional_find()
     river_areas = Input(desc=(
         "The rivers wide enough to have two banks, as the polygons NHD maps their water surface in; unfilled, the "
         "source publishing river areas here, and absent where none does. Every solved cell a polygon overlaps is a "
         "river cell, exchanging with the aquifer over the river's measured area in it, in place of the drain of a "
-        "flowline running through it; a cell whose DEM pixels show no flat water level is left out and said.")).need(
-        "hydrography", of="river areas", geometry="polygon").optional_need()
+        "flowline running through it; a cell whose DEM pixels show no flat water level is left out and said.")).find(
+        "hydrography", of="river areas", geometry="polygon").optional_find()
     observe = Input(OBSERVE, desc=(
         "The measured concentrations of the solute at wells, at the snapshot: "
         "every well reporting it, each compared with the model at its own "
-        "cell; unfilled, the measured water quality here.")).need(
+        "cell; unfilled, the measured water quality here.")).find(
         "water quality sample", of="CONCENTRATION", when="snapshot", every=True,
         measured="solute")
 

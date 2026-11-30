@@ -110,7 +110,7 @@ def test_the_bed_row_states_one_class_and_carries_no_surface_under_it():
     from trid3nt.inputs.input import Input
 
     assert "over" not in inspect.signature(bed).parameters
-    assert not Input().need("bathymetry").coercion.get("near")
+    assert not Input().find("bathymetry").coercion.get("near")
 
 
 def test_a_depth_no_water_body_holds_refuses_rather_than_being_meshed():
@@ -175,7 +175,7 @@ def test_a_row_states_its_slot_and_its_name_is_free():
 
     assert Input(name="bed").slot is None
     assert Input(name="surveyed_bed", slot=BED).slot is BED
-    assert Input(LEVEL).need("water level series").slot is LEVEL
+    assert Input(LEVEL).find("water level series").slot is LEVEL
 
 
 def test_a_slot_states_which_classes_it_serves_and_a_row_outside_them_refuses():
@@ -187,7 +187,7 @@ def test_a_slot_states_which_classes_it_serves_and_a_row_outside_them_refuses():
         {"bathymetry", "terrain", "channel survey"})
     assert LEVEL.classes == frozenset({"water level series"})
     with pytest.raises(DeclarationError, match="as a bed"):
-        Input(BED).need("discharge series")
+        Input(BED).find("discharge series")
 
 
 def test_a_domain_producer_hands_over_the_runs_it_cut_the_polygon_between():

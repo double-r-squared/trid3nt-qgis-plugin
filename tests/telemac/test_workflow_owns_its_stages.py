@@ -44,14 +44,14 @@ class STEERING(T2D):
 
 
 class DATA:
-    domain = Input(DOMAIN).need("hydrography", at="seed")
-    bed = Input(BED).need("bathymetry")
+    domain = Input(DOMAIN).find("hydrography", at="seed")
+    bed = Input(BED).find("bathymetry")
 
 
 class INPUTS:
     mesh_resolution_m = replace(RESOLUTION, default=25.0)
-    domain = Input(DOMAIN).need("hydrography", at="seed")
-    bed = Input(BED).need("bathymetry")
+    domain = Input(DOMAIN).find("hydrography", at="seed")
+    bed = Input(BED).find("bathymetry")
 
 
 def _template(inputs: type = INPUTS) -> SimpleNamespace:
@@ -117,8 +117,8 @@ def test_a_sizing_input_is_the_meshers_and_seated_only_where_the_ask_names_it():
 
     class OPINION:
         mesh_grade = replace(GRADE, default=0.2)
-        domain = Input(DOMAIN).need("hydrography", at="seed")
-        bed = Input(BED).need("bathymetry")
+        domain = Input(DOMAIN).find("hydrography", at="seed")
+        bed = Input(BED).find("bathymetry")
 
     stated = asking(OPINION).input("mesh_grade")
     assert (stated.default, stated.bounds, stated.required) == (0.2, GRADE.bounds, False)
@@ -151,7 +151,7 @@ def workflow_wire(workflow: TelemacWorkflow) -> set[str]:
 
 def test_a_template_with_no_domain_refuses_at_import():
     class NO_DOMAIN:
-        bed = Input(BED).need("bathymetry")
+        bed = Input(BED).find("bathymetry")
 
     with pytest.raises(DeclarationError, match="declares 0 domain rows"):
         _workflow(NO_DOMAIN)
@@ -159,7 +159,7 @@ def test_a_template_with_no_domain_refuses_at_import():
 
 def test_a_template_with_no_bed_refuses_at_import():
     class NO_BED:
-        domain = Input(DOMAIN).need("hydrography")
+        domain = Input(DOMAIN).find("hydrography")
 
     with pytest.raises(DeclarationError, match="declares 0 bed rows"):
         _workflow(NO_BED)
@@ -293,17 +293,17 @@ def test_two_level_rows_are_legal_and_two_bed_rows_refuse():
     from trid3nt.inputs.slots import LEVEL
 
     class TWO_LEVELS:
-        domain = Input(DOMAIN).need("hydrography", at="seed")
-        bed = Input(BED).need("bathymetry")
-        upstream = Input(LEVEL).need("water level series")
-        downstream = Input(LEVEL).need("water level series")
+        domain = Input(DOMAIN).find("hydrography", at="seed")
+        bed = Input(BED).find("bathymetry")
+        upstream = Input(LEVEL).find("water level series")
+        downstream = Input(LEVEL).find("water level series")
 
     assert _workflow(TWO_LEVELS)._slots()[LEVEL] == "upstream"
 
     class TWO_BEDS:
-        domain = Input(DOMAIN).need("hydrography", at="seed")
-        bed = Input(BED).need("bathymetry")
-        survey = Input(BED).need("channel survey")
+        domain = Input(DOMAIN).find("hydrography", at="seed")
+        bed = Input(BED).find("bathymetry")
+        survey = Input(BED).find("channel survey")
 
     with pytest.raises(DeclarationError, match="declares 2 bed rows"):
         _workflow(TWO_BEDS)

@@ -25,7 +25,7 @@ def test_a_domain_row_is_one_slot_however_it_is_filled():
     """A drawn polygon, the user's layer and a producer fill ONE row: the slot is
     on the wire AND names its producer, and nothing downstream reads which."""
     class DRAWN:
-        domain = Input(DOMAIN).need(geometry="polygon")
+        domain = Input(DOMAIN).find(geometry="polygon")
 
     class FETCHED:
         domain = Input(DOMAIN, producer=tool("fetch_nhd_waterbody_at_point", seed_point=[1.0, 2.0]))
@@ -39,7 +39,7 @@ def test_a_domain_row_is_one_slot_however_it_is_filled():
 
 def test_a_bed_row_takes_every_source_a_survey_arrives_in_but_a_mesh():
     class DATA:
-        bed = Input(BED).need("bathymetry")
+        bed = Input(BED).find("bathymetry")
 
     row = declared(DATA)[0]
     assert row.slot == BED and row.fills_from_user
@@ -55,7 +55,7 @@ def test_a_terrain_row_refuses_the_shape_no_source_of_terrain_publishes():
     """The supplied twin is the CLASS's: terrain is measured as a surface and
     nothing publishes it as a point layer, so soundings are not a terrain."""
     class DATA:
-        bed = Input(BED).need("terrain")
+        bed = Input(BED).find("terrain")
 
     row = declared(DATA)[0]
     refuse_wrong_shape(row, "s3://b/k/ground.tif")
@@ -91,7 +91,7 @@ class _RIVER:
     the line down the middle of what it cut."""
 
     domain = Input(DOMAIN, producer=tool("fetch_river_reach", seed_point=[0.5, 0.5]))
-    line = Input(LINE).need(geometry="polyline")
+    line = Input(LINE).find(geometry="polyline")
 
 
 def _env_over(value, monkeypatch, body=_RIVER):
@@ -211,7 +211,7 @@ def test_the_runtime_declares_no_input_of_its_own():
 
 def test_a_bed_row_declares_the_frame_and_a_templates_own_row_wins():
     """The frame is a real Input the bed's type states; values lead the body and rows follow."""
-    bed = Input(BED, name="bed").need("bathymetry")
+    bed = Input(BED, name="bed").find("bathymetry")
     seated, row = _skeleton(bed).inputs
     assert (seated.name, seated.default, row) == ("vertical_frame", "NAVD88", bed)
     assert seated is BED.states[0] and isinstance(seated, Input)
@@ -222,7 +222,7 @@ def test_a_bed_row_declares_the_frame_and_a_templates_own_row_wins():
 def test_one_lookup_answers_for_a_value_and_a_row_and_refuses_the_rest():
     from trid3nt.inputs.user_input import WireArgsError
 
-    bed = Input(BED, name="bed").need("bathymetry")
+    bed = Input(BED, name="bed").find("bathymetry")
     wf = _skeleton(bed)
     assert wf.input("bed") is bed and wf.input("vertical_frame") is BED.states[0]
     with pytest.raises(WireArgsError, match="'depth'"):
@@ -272,7 +272,7 @@ def test_the_coercion_a_row_declares_is_bound_before_the_ingestion_runs():
     """``near`` is a late-bound read like any producer kwarg: the point the
     nearest site is ranked against is measured by a step, not written by hand."""
     class RANKED:
-        observe = Input(OBSERVE).need("water quality sample", at="gauge")
+        observe = Input(OBSERVE).find("water quality sample", at="gauge")
 
     row = declared(RANKED)[0]
     assert row.coercion["near"] == "gauge"
@@ -305,7 +305,7 @@ def test_a_required_series_need_with_no_moment_stated_refuses_naming_the_slot():
     from trid3nt.runtime.match import NO_MOMENT
 
     class DATA:
-        discharge = Input(DISCHARGE).need("discharge series")
+        discharge = Input(DISCHARGE).find("discharge series")
 
     env = _no_moment_env()
     with pytest.raises(StepFailedError) as caught:
@@ -368,7 +368,7 @@ def test_the_runtime_declares_the_offset_row_a_differing_source_owes(monkeypatch
     monkeypatch.setattr(fill, "_call_runner", _call)
     _standing_on()
     seeded = dataclasses.replace(
-        Input(DOMAIN).need("hydrography", at=[_MEASURED_EAST_OF + 0.005, 45.49]),
+        Input(DOMAIN).find("hydrography", at=[_MEASURED_EAST_OF + 0.005, 45.49]),
         name="domain")
     env = fill._Env(run={"vertical_frame": "EGM2008"},
                            data={"domain": seeded})
@@ -401,7 +401,7 @@ def test_an_offset_row_is_asked_where_the_source_measured_not_at_the_seed(
     monkeypatch.setattr(fill, "_call_runner", _call)
     _standing_on()
     seeded = dataclasses.replace(
-        Input(DOMAIN).need("hydrography", at=[_MEASURED_EAST_OF - 0.01, 45.49]),
+        Input(DOMAIN).find("hydrography", at=[_MEASURED_EAST_OF - 0.01, 45.49]),
         name="domain")
     env = fill._Env(run={"vertical_frame": "EGM2008"},
                            data={"domain": seeded})

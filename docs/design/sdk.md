@@ -150,8 +150,8 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   model identity, the model's row: `template` (name, the sha256 of its template module), `model` (the version), `inputs`
   (per input read off a pinned object: source, request, uri, sha256), and after a run `mesh` (the content key),
   `deck` (the sha256 of each staged file by its name in the run directory, and one over them all) and `images`
-  (each engine's image and the id docker held it under, off `completion.json`). The fill writes the pins, the row,
-  its mesh and its deck; the run adds the images and keeps the lock under `versions/<version>.lock`. A lock read
+  (each engine's image, the id docker held it under and the digest it launched, off `completion.json`). The fill writes
+  the pins, the row, its mesh and its deck; the run adds the images and keeps the lock under `versions/<version>.lock`. A lock read
   back and written again is the same bytes.
 - A moment stated as `now` is the clock of each fill, so a deck that states it is not the same deck twice. A
   TELEMAC geometry file is titled by its mesh's content key (a supplied mesh, which no recipe keys, by its own
@@ -172,6 +172,10 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
 - `ENGINE_IMAGE_MISSING` - the launch asks docker for the engine's image (`LocalSolverSpec.image`) before it
   starts; an image docker does not hold refuses naming it and the command that builds it today. The id of the
   image that ran is on `completion.json`.
+- The lock's `images` maps each engine image tag to the `repo@sha256:...` docker resolved it to, pinned the first time
+  the staged check or a launch needs it. The staged check and every launch run that digest, never the tag, and a replay
+  of the case launches the pinned one; a digest docker no longer holds refuses `ENGINE_IMAGE_MISSING` naming the pin,
+  with no pull and no fallback to the tag.
 - `RUN_UNSTATED` - unattended, an input that takes a finished run of this case, left unstated where the case
   holds several, refuses with the run ids as its remedies; the review card offers them to a person as before. A
   value the fill derives deterministically and a gate offers is still taken, labeled.
@@ -406,7 +410,7 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
   `interpolate_surface` (the holes inside the cut filled by `algorithm` up to `max_distance` pixels, each unstated
   argument the setting in force, `FILL_ALGORITHM` / `FILL_MAX_DISTANCE`) - or `accept` naming a shortfall's code.
   A slot states the steps it runs (`Slot.steps`; the bed's are those three); any other refuses at the set.
-- THE TEMPLATE STATES ITS DEFAULT STEPS on its row (`Input(BED).need("bathymetry").steps("merge_surfaces",
+- THE TEMPLATE STATES ITS DEFAULT STEPS on its row (`Input(BED).find("bathymetry").steps("merge_surfaces",
   "interpolate_surface")`), so a bare template call and every daemon run lay the bed as before (a TELEMAC deck
   filled from a raster bed is byte-identical to the one before the steps were declared). The engine and the
   framework state none. A GeoClaw bed, an engine laying its own ladder, states `interpolate_surface`, which

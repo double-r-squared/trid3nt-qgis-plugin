@@ -87,11 +87,11 @@ name. An `Input` is a VALUE or a ROW, told apart by what it states:
                                                      module input JSON's row -
                                        {"bounds": [1.0, 86400.0], "default": 300.0,
                                         "units": "s", "desc": "Finite pulse injection window"}
-    bed       = Input(BED).need("bathymetry")              a class the match fills
-    gauge     = Input(LEVEL).need("water level series")    the match fills it, and
+    bed       = Input(BED).find("bathymetry")              a class the match fills
+    gauge     = Input(LEVEL).find("water level series")    the match fills it, and
                                                            nothing measures it it REFUSES
-    rivers    = Input().need("hydrography", geometry="polyline")
-    dredge    = Input().need(geometry="polygon")    the user-prompt fetch: the
+    rivers    = Input().find("hydrography", geometry="polyline")
+    dredge    = Input().find(geometry="polygon")    the user-prompt fetch: the
                                                     person draws it or hands it in
     mesh      = Input(MESH).stated()                the user MAY state one;
                                                     unstated the run's own
@@ -128,11 +128,11 @@ run's own machinery answers" - the supplied mesh the builder replaces, the
 mesher's own edge, the moment a dated source asks for at its own parameter -
 and carries no verdict, no refusal and no sentence.
 
-`optional_need()` (after `need`) is the standing of "fill this where a source covers, else go on without
+`optional_find()` (after `need`) is the standing of "fill this where a source covers, else go on without
 it": a need the match answers with no source leaves the row unfilled (no verdict against the run; the
 probe's own journal line, "nothing measures ... here", says its absence once) instead of rejecting it, and
 the user can still state it. A source that matched and then failed is not an absence and still refuses.
-`optional_need(instead_of="row")` is the either-or: the row stands in for another. It is not read when the
+`optional_find(instead_of="row")` is the either-or: the row stands in for another. It is not read when the
 run states that other row (a supplied value or a picked source), and the other row is not asked for when
 the stand-in fills, each said once in the journal - so the composite that reads both never sees both.
 
@@ -386,7 +386,7 @@ on, and the refusal by name of a column it reads that the station is short of.
 
 `CLOUD` is the same ingestion held to one quantity: the cloud cover over the domain, a series in octas on the
 run's clock, from its own need of the class `cloud cover`. A template whose engine reads cloud (the water
-temperature and ice cover templates) declares `cloud = Input(CLOUD).need("cloud cover")` and hands it to the
+temperature and ice cover templates) declares `cloud = Input(CLOUD).find("cloud cover")` and hands it to the
 atmosphere (`Atmosphere(observed="weather", cloud_octas="cloud")`); the atmosphere reads that series at every
 instant of the station record's clock, and the station's own cloud column stands only where no cloud record is
 handed. The match ranks `fetch_goes_cloud_cover` first (a gridded row inside its sector) and ASOS sky cover next,
@@ -403,7 +403,7 @@ by member under `READINGS_UNTABLED` (the record and its other quantities stand; 
 refuses the cloud need by name), and the run states `CLOUD_COVER_FROM_ASOS` (the swap, and the ceilometer's 12,000 ft limit).
 No GOES and no ASOS refuses `DATA_NEED_UNMATCHED`.
 
-`.need` names a CLASS of the coverage vocabulary, never a fetcher; `geometry=`
+`.find` names a CLASS of the coverage vocabulary, never a fetcher; `geometry=`
 is which SHAPE of that class is asked for, a filter on the match, never a
 conversion. A slot whose ingestion reads one shape states it once (`reads=`):
 the weather reads station points and the rain a record, so a gridded product
@@ -694,8 +694,7 @@ host's cores; the run notes say `CONTAINER_CORES` when the default was taken. On
 
 ## The solve wait - no clock, the engine's own step, a stop keeps what was written
 
-The wait on a solve has no time limit: it ends when the container exits or the user stops it, and the stop
-kills the container. The Sim card shows the engine's own latest step, the wall time on that step and the
+The wait on a solve has no time limit: it ends when the container exits or the user stops it. The Sim card shows the engine's own latest step, the wall time on that step and the
 wall time since dispatch, and estimates nothing - no percent, no remaining time, no threshold.
 
 Each engine DECLARES a pure parser from one stdout line (and the run's staged sheet) to the named parts of
@@ -706,7 +705,16 @@ solve's stdout file, keeps the latest text of each part, and sends `step`, `step
 DURATION; MODFLOW `stress period p of P, step s of S` from TDIS (no S where an ATS file adapts the step);
 GeoClaw `t = x s of T s` and `frame k of K` from CLAW_TFINAL and the fgout grid's frame count.
 
-A stop ends the wait as `SolveStopped` (a cancellation) once the supervisor has uploaded what the run wrote.
+A stop is `solver.cancel(run_id, force=False, reason=...)`, one function in two strengths, and it returns
+`Cancelled(run_id, reason, strength)`. Graceful is `docker stop --time GRACEFUL_STOP_S` (20 s): SIGTERM reaches the worker
+(PID 1), whose handler asks its engine the way that engine can be asked and writes `stopped` into its metrics, then
+waits for the engine to leave. TELEMAC gets SIGUSR1 on the engine process (the telapy arm's own process, or each compiled
+engine process under a launcher, never the launcher script); GeoClaw a `STOP` file in the run directory, removed after the
+child exits; PEST++ a `pest.stp` holding `1` in the manager's directory, removed after, with the agents asked to leave once
+the manager has; MODFLOW, SWMM and EPANET SIGTERM to the engine, which has no stop of its own; Pelicun, which assesses in
+the worker's own process, ends the assessment itself with `PELICUN_STOPPED`. A worker still up at the grace is killed by
+docker, and `force=True` is `docker kill` at once; either reads `forced`, which `completion.json` carries as `cancel_strength`
+beside `cancel_reason`. A stop ends the wait as `SolveStopped` (a cancellation) once the supervisor has uploaded what the run wrote.
 The engine's `solve` hands it to `Workflow.stopped`, which publishes through the same `publish_outputs` with
 `partial=` set, so every layer, chart and the engine's record carry `(partial: stopped by the user at <step>)`
 in their name, and the run's journal record carries `stopped`. A run whose output cannot be read honestly

@@ -22,10 +22,10 @@ _NOTHING = SimpleNamespace(sentence="nothing measures aquifer property here")
 
 
 def _rows():
-    stand = Input().need("aquifer property", of="aquifer_hydraulic_conductivity").optional_need(instead_of="transmissivity")
+    stand = Input().find("aquifer property", of="aquifer_hydraulic_conductivity").optional_find(instead_of="transmissivity")
     return {"conductivity_layers": dataclasses.replace(stand, name="conductivity_layers"),
             "transmissivity": dataclasses.replace(
-                Input().need("aquifer property", of="aquifer_transmissivity"), name="transmissivity")}
+                Input().find("aquifer property", of="aquifer_transmissivity"), name="transmissivity")}
 
 
 @pytest.fixture

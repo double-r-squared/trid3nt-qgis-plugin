@@ -102,7 +102,7 @@ frames are paired by the model layer each frame states (`model_layer` on the lay
 frame, a layer or a surface with no frame is unmeasured and weighs zero. A by-depth statement whose names
 the run holds nothing for is no conductivity, so `transmissivity` states the aquifer; both stated still
 refuses. The two templates declare the K pair optional and standing in for `transmissivity`
-(`Input.optional_need`, workflows.md): inside a published grid the sheet states conductivity by depth and
+(`Input.optional_find`, workflows.md): inside a published grid the sheet states conductivity by depth and
 asks no transmissivity, anywhere else, or when the run states a transmissivity, it states that. Inside a published
 grid the water table and the saturated thickness come from the same model as the K: `fetch_usgs_model_water_table`
 (the head of the cell's topmost active layer, an elevation on NAVD88, Cape Cod put onto it per cell by the local PROJ-grid seam, VERTCON 2) and

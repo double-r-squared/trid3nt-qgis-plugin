@@ -34,7 +34,7 @@ _START = "1936-01-01T00:00:00+00:00"
 
 def _row(**need):
     return dataclasses.replace(
-        Input(OBSERVE).need("water quality sample", **need), name="observe")
+        Input(OBSERVE).find("water quality sample", **need), name="observe")
 
 
 def _env(**run):
@@ -126,11 +126,11 @@ def test_a_measured_word_naming_no_input_refuses():
 
 def test_an_instant_or_a_set_on_a_row_read_off_no_record_refuses():
     with pytest.raises(DeclarationError):
-        Input(DOMAIN).need("hydrography", every=True)
+        Input(DOMAIN).find("hydrography", every=True)
     with pytest.raises(DeclarationError):
-        Input(DOMAIN).need("hydrography", when="snapshot")
+        Input(DOMAIN).find("hydrography", when="snapshot")
     with pytest.raises(DeclarationError):
-        Input(DOMAIN).need("hydrography", measured="solute")
+        Input(DOMAIN).find("hydrography", measured="solute")
 
 
 def _workflow(*extra, transport: bool = False):

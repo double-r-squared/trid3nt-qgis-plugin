@@ -47,12 +47,12 @@ class INPUTS:
 
     do_standard_mgl = Input()
 
-    domain = Input(DOMAIN).need("hydrography", at="outfall_coords",
+    domain = Input(DOMAIN).find("hydrography", at="outfall_coords",
                                 span_km=_REACH_LENGTH_KM)
-    line = Input(LINE).need(geometry="polyline")
-    bed = Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface")
-    discharge = Input(DISCHARGE).need("discharge series")
-    level = Input(LEVEL).need("water level series")
+    line = Input(LINE).find(geometry="polyline")
+    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    discharge = Input(DISCHARGE).find("discharge series")
+    level = Input(LEVEL).find("water level series")
 
 
 class STEERING(T2D):

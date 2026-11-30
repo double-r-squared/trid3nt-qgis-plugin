@@ -43,17 +43,17 @@ class INPUTS:
 
     mesh_resolution_m = RESOLUTION
 
-    domain = Input(DOMAIN).need("hydrography", at="seed",
+    domain = Input(DOMAIN).find("hydrography", at="seed",
                                 span_km=_REACH_LENGTH_KM)
 
-    bed = Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
 
-    discharge = Input(DISCHARGE).need("discharge series")
-    level = Input(LEVEL).need("water level series")
+    discharge = Input(DISCHARGE).find("discharge series")
+    level = Input(LEVEL).find("water level series")
 
-    weather = Input(WEATHER).need("weather forcing")
-    cloud = Input(CLOUD).need("cloud cover")
-    observe = Input(OBSERVE).need("water quality sample", of="TEMPERATURE")
+    weather = Input(WEATHER).find("weather forcing")
+    cloud = Input(CLOUD).find("cloud cover")
+    observe = Input(OBSERVE).find("water quality sample", of="TEMPERATURE")
 
 
 class STEERING(T2D):

@@ -58,7 +58,7 @@ def _walk(world, monkeypatch, holes, *, own_bed=False, steps=("merge_surfaces", 
 
     env = _env()
     env.lays_own_bed = own_bed
-    bed = _row(Input(BED).need("bathymetry").steps(*steps), "bed")
+    bed = _row(Input(BED).find("bathymetry").steps(*steps), "bed")
     return env, bed, ingest, seen
 
 
@@ -144,7 +144,7 @@ def test_two_surfaces_each_measuring_half_the_water_make_a_bed_through_the_slot(
     token = bind_domain(Domain(bbox=WILLAMETTE, geometry=water, label="reach"))
     reach = bind_run({"FILL_MAX_DISTANCE": 3})
     try:
-        asyncio.run(fill._matched(_env(), _row(Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface"), "bed")))
+        asyncio.run(fill._matched(_env(), _row(Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface"), "bed")))
     finally:
         reset_run(reach)
         reset_domain(token)
@@ -272,7 +272,7 @@ def test_the_bed_lays_the_one_row_the_match_ranked_first(world):
     """Nothing paints on the run's behalf and nothing grids: the bed calls the
     top row of its own class and no other, and hands on what it returned."""
     env = _env()
-    bed = _row(Input(BED).need("bathymetry"), "bed")
+    bed = _row(Input(BED).find("bathymetry"), "bed")
     out = asyncio.run(fill._bed_surface(env, bed))
     assert [runner for runner, _kw in world] == ["fetch_soundings"]
     assert out == "s3://b/fetch_soundings.geojson"
@@ -284,7 +284,7 @@ def test_a_raster_measurement_reaches_the_bed_without_being_gridded(world,
                         _Spec(coverage("bathymetry", res=1.0, latest="1990-01-01"),
                               "raster", {"bbox": None}))
     out = asyncio.run(fill._bed_surface(
-        _env(), _row(Input(BED).need("bathymetry"), "bed")))
+        _env(), _row(Input(BED).find("bathymetry"), "bed")))
     assert [runner for runner, _kw in world] == ["fetch_soundings"]
     assert out == "s3://b/fetch_soundings.tif"
 
@@ -315,7 +315,7 @@ def test_a_wet_hole_past_the_fill_s_reach_is_refused_naming_the_setting(world,
     reach = bind_run({"FILL_MAX_DISTANCE": 3})
     try:
         with pytest.raises(UserInputError) as refused:
-            asyncio.run(fill._matched(_env(), _row(Input(BED).need("bathymetry").steps("merge_surfaces", "interpolate_surface"), "bed")))
+            asyncio.run(fill._matched(_env(), _row(Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface"), "bed")))
     finally:
         reset_run(reach)
         reset_domain(token)
@@ -362,7 +362,7 @@ def test_an_ordered_list_handed_the_bed_fetches_each_named_source_in_order(
 
     monkeypatch.setattr(fill, "_call_runner", _runner)
     env = _env()
-    row = _row(Input(BED).need("bathymetry"), "bed")
+    row = _row(Input(BED).find("bathymetry"), "bed")
     fill._stated(env, row, [{"source": "fetch_bed_raster"}, {"source": "fetch_terrain"}])
     laid = asyncio.run(fill._produce(env, row))
     assert [runner for runner, _kw in world] == ["fetch_bed_raster", "fetch_terrain"]
@@ -377,7 +377,7 @@ def test_a_named_source_serving_no_bed_class_refuses_rather_than_another_taking_
     from trid3nt.runtime.errors import StepFailedError
 
     env = _env()
-    row = _row(Input(BED).need("bathymetry"), "bed")
+    row = _row(Input(BED).find("bathymetry"), "bed")
     fill._stated(env, row, [{"source": "fetch_bed_raster"}, {"source": "fetch_gauges"}])
     with pytest.raises(StepFailedError) as refused:
         asyncio.run(fill._produce(env, row))
@@ -400,7 +400,7 @@ def test_no_measurement_over_this_domain_refuses_rather_than_reaching_a_class(
     env = _env()
     with pytest.raises(StepFailedError) as excinfo:
         asyncio.run(fill._bed_surface(
-            env, _row(Input(BED).need("bathymetry"), "bed")))
+            env, _row(Input(BED).find("bathymetry"), "bed")))
     assert excinfo.value.error_code == "DATA_NEED_UNMATCHED"
     assert "fetch_terrain" not in [runner for runner, _kw in world]
     # BOTH measurements were tried, in rank order, and the sheet says so.
@@ -419,7 +419,7 @@ def test_the_next_survivor_takes_its_turn_when_the_top_one_held_nothing(
     monkeypatch.setattr(fill, "_call_runner", _runner)
     env = _env()
     choice, value = asyncio.run(fill._probe(
-        env, _row(Input(BED).need("bathymetry"), "bed"), "bathymetry", "bed"))
+        env, _row(Input(BED).find("bathymetry"), "bed"), "bathymetry", "bed"))
     assert choice.picked == "fetch_bed_raster"
     assert value == "s3://b/fetch_bed_raster.tif"
     assert choice.rows[0].excluded.startswith("held nothing here")
@@ -435,7 +435,7 @@ def test_a_non_retryable_upstream_error_drops_the_rung(world, monkeypatch):
 
     monkeypatch.setattr(fill, "_call_runner", _runner)
     choice, value = asyncio.run(fill._probe(
-        _env(), _row(Input(BED).need("bathymetry"), "bed"), "bathymetry", "bed"))
+        _env(), _row(Input(BED).find("bathymetry"), "bed"), "bathymetry", "bed"))
     assert choice.picked == "fetch_bed_raster"
     assert value == "s3://b/fetch_bed_raster.tif"
 
@@ -444,7 +444,7 @@ def test_a_run_series_is_asked_for_the_window_the_deck_will_solve(world):
     env = fill._Env(
         run=dict(mesh_resolution_m=14.0, event_time="2026-09-13T22:00:00Z"),
         data={}, window_s=172800.0, moment="event_time")
-    discharge = _row(Input(DISCHARGE).need("discharge series"), "discharge")
+    discharge = _row(Input(DISCHARGE).find("discharge series"), "discharge")
     choice, value = asyncio.run(fill._probe(
         env, discharge, "discharge series", "discharge"))
     assert choice.picked == "fetch_gauges"
@@ -463,7 +463,7 @@ def test_the_fill_reads_the_moment_under_the_name_the_workflow_states(world):
     env = fill._Env(run=dict(mesh_resolution_m=14.0, opens="2026-09-13T22:00:00Z",
                              event_time="1999-01-01T00:00:00Z"),
                     data={}, window_s=3600.0, moment="opens")
-    row = _row(Input(DISCHARGE).need("discharge series"), "discharge")
+    row = _row(Input(DISCHARGE).find("discharge series"), "discharge")
     need = asyncio.run(fill._need(env, row, "discharge", "discharge"))
     assert need.opens == "2026-09-13T22:00:00Z"
 
@@ -473,7 +473,7 @@ def test_a_need_and_a_producer_on_one_row_is_refused_at_declaration():
 
     with pytest.raises(DeclarationError, match="a row is satisfied one way"):
         class DATA:
-            bed = Input(BED, producer=tool("fetch_dem")).need("bathymetry")
+            bed = Input(BED, producer=tool("fetch_dem")).find("bathymetry")
 
         declared(DATA)
 
@@ -500,7 +500,7 @@ def test_a_gauge_serving_two_classes_fills_each_slot_from_its_own_row(world,
                   "vector", {"bbox": None, "start_date": None, "end_date": None})
     monkeypatch.setitem(SPECS, "fetch_gauges", gauge)
     env = _env()
-    level = _row(Input(LEVEL).need("water level series"), "level")
+    level = _row(Input(LEVEL).find("water level series"), "level")
     told = fill._what_the_record_reports(
         env, level, fill._fetcher_row("fetch_gauges",
                                               "water level series"))
@@ -509,7 +509,7 @@ def test_a_gauge_serving_two_classes_fills_each_slot_from_its_own_row(world,
         "value": ("gage_height_ft", "ft"), "series": ("stage_series_csv", "ft"),
         "above": ("gauge_datum_ft", "ft")}
     assert told["producer"] == "fetch_gauges"
-    discharge = _row(Input(DISCHARGE).need("discharge series"), "discharge")
+    discharge = _row(Input(DISCHARGE).find("discharge series"), "discharge")
     flow = fill._what_the_record_reports(
         env, discharge, fill._fetcher_row("fetch_gauges",
                                                   "discharge series"))
@@ -549,12 +549,12 @@ def test_one_column_name_in_two_units_is_read_off_the_row_that_was_matched(
         return fill._what_the_record_reports(
             env, row, fill._matched_row(choice, choice.picked))
 
-    level = told(_row(Input(LEVEL).need("water level series"), "level"),
+    level = told(_row(Input(LEVEL).find("water level series"), "level"),
                  "water level series")
     # the MEASURED row, not the first row of the class the row states.
     assert level["fields"]["value"].field == "water_level"
     assert level["fields"]["series"].unit == "m"
-    observed = told(_row(Input(OBSERVE).need("water quality sample", of="TEMPERATURE"), "observe"), "water quality sample")
+    observed = told(_row(Input(OBSERVE).find("water quality sample", of="TEMPERATURE"), "observe"), "water quality sample")
     assert observed["fields"]["value"].field == "water_temperature"
     assert observed["fields"]["series"].unit == "degC"
 
@@ -577,7 +577,7 @@ def test_the_question_s_span_reaches_the_source_in_its_own_word(world,
     maps it onto the param that source states it in."""
     _reach_source(monkeypatch)
     env = _env()
-    row = _row(Input(DOMAIN).need("hydrography", span_km=25.0), "domain")
+    row = _row(Input(DOMAIN).find("hydrography", span_km=25.0), "domain")
     choice, _value = asyncio.run(fill._probe(env, row, "hydrography",
                                                     "domain"))
     assert choice.picked == "fetch_reach"
@@ -591,7 +591,7 @@ def test_a_question_with_no_opinion_about_its_reach_asks_for_none(world,
     own declared default answers rather than a number nobody chose."""
     _reach_source(monkeypatch)
     env = _env()
-    asyncio.run(fill._probe(env, _row(Input(DOMAIN).need("hydrography"), "domain"),
+    asyncio.run(fill._probe(env, _row(Input(DOMAIN).find("hydrography"), "domain"),
                                    "hydrography", "domain"))
     _runner, called = world[-1]
     assert "distance_km" not in called
@@ -624,7 +624,7 @@ def test_the_domain_slot_cuts_the_window_with_the_edge_it_was_matched(coastline)
     is filled with a line, and what the slot yields is the closed polygon the
     equations are solved over."""
     env = _env()
-    row = _row(Input(DOMAIN).need("hydrography", of="coastline", geometry="polyline"), "domain")
+    row = _row(Input(DOMAIN).find("hydrography", of="coastline", geometry="polyline"), "domain")
     out = asyncio.run(fill._matched(env, row))
     assert out.geometry["type"] in ("Polygon", "MultiPolygon")
     # The water is the half the way does not have its land on, cut at the box
@@ -641,7 +641,7 @@ def test_the_cut_domain_is_what_the_rest_of_the_run_is_bound_to(coastline):
     the cut was made in is superseded by the water that left it and every later
     row is asked over the water rather than over the window."""
     env = _env()
-    row = _row(Input(DOMAIN).need("hydrography", of="coastline", geometry="polyline"), "domain")
+    row = _row(Input(DOMAIN).find("hydrography", of="coastline", geometry="polyline"), "domain")
 
     async def _fill_then_read():
         await fill._matched(env, row)
@@ -683,7 +683,7 @@ def test_each_handed_surface_on_another_frame_is_asked_its_own_offset_off_its_re
     token = activate_registry(registry)
     try:
         env = _env()
-        row = _row(Input(BED).need("bathymetry"), "bed")
+        row = _row(Input(BED).find("bathymetry"), "bed")
         fill._stated(env, row, ["chart-1", terrain])
         laid = asyncio.run(fill._produce(env, row))
     finally:
@@ -734,7 +734,7 @@ def hydrography(world, monkeypatch):
 def test_the_row_stating_a_cell_is_asked_before_the_coastline_row_and_fills_the_domain(hydrography):
     called, _answers = hydrography
     out = asyncio.run(fill._matched(
-        _env(), _row(Input(DOMAIN).need("hydrography", at="release"), "domain")))
+        _env(), _row(Input(DOMAIN).find("hydrography", at="release"), "domain")))
     assert out.geometry["type"] == "Polygon"
     assert [runner for runner, _kw in called] == ["fetch_reach"]
 
@@ -742,7 +742,7 @@ def test_the_row_stating_a_cell_is_asked_before_the_coastline_row_and_fills_the_
 def test_a_domain_need_falls_to_the_next_ranked_row_when_the_first_holds_zero_features(hydrography):
     called, answers = hydrography
     answers["fetch_reach"], answers["fetch_coastline"] = _NOTHING, _REACH
-    row = _row(Input(DOMAIN).need("hydrography", at="release"), "domain")
+    row = _row(Input(DOMAIN).find("hydrography", at="release"), "domain")
     out = asyncio.run(fill._matched(_env(), row))
     assert out.geometry["type"] == "Polygon"
     assert [runner for runner, _kw in called] == ["fetch_reach", "fetch_coastline"]
@@ -754,7 +754,7 @@ def test_every_row_empty_is_one_refusal_naming_each_row_tried(hydrography):
 
     _called, answers = hydrography
     answers["fetch_reach"] = _NOTHING
-    row = _row(Input(DOMAIN).need("hydrography", at="release"), "domain")
+    row = _row(Input(DOMAIN).find("hydrography", at="release"), "domain")
     with pytest.raises(StepFailedError) as refused:
         asyncio.run(fill._matched(_env(), row))
     assert refused.value.error_code == "DATA_NEED_UNMATCHED"
@@ -787,10 +787,10 @@ def test_a_gauge_row_naming_no_point_takes_the_site_nearest_the_question_s_seed(
                if r.data_class == need)
     env = fill._Env(run=dict(release=list(_ETOWAH_RELEASE),
                              event_time="2026-09-21T23:00:00Z"),
-                    data={"domain": _row(Input(DOMAIN).need(
+                    data={"domain": _row(Input(DOMAIN).find(
                         "hydrography", at="release"), "domain")},
                     moment="event_time", slot_units={LEVEL: "m", DISCHARGE: "m3/s"})
-    gauge = _row(Input(slot).need(need), slot.name)
+    gauge = _row(Input(slot).find(need), slot.name)
     found = asyncio.run(fill._ingested(env, gauge, str(_ETOWAH_GAUGES), row))
     assert found.site_name == "ETOWAH RIVER NEAR KINGSTON,GA"
     assert found.distance_km == pytest.approx(0.23, abs=0.01)
