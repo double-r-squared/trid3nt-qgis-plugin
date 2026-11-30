@@ -502,12 +502,10 @@ def _route(
     # to success or re-point the layer.
     if spec.hooks is not None and spec.hooks.envelope:
         layer = _apply_envelope(spec, params, layer, result.data, result.provenance)
-    # A fetch nested inside a composer surfaces as a role=context input; best-effort, never fails
-    # the fetch. A direct chat dispatch is skipped (the wrapper emits it).
-    from .emit_on_fetch import maybe_emit_input_on_fetch
-    maybe_emit_input_on_fetch(
-        spec, params, layer, visualize=_visualize, purpose=_purpose
-    )
+    # The door hands the fetched layer to the registered display (DISPLAY_FETCHED); the fetcher itself
+    # shows nothing, and a display never fails the fetch.
+    from trid3nt.render.display import fetched
+    fetched(spec, params, layer, visualize=_visualize, purpose=_purpose)
     return layer
 
 

@@ -104,7 +104,18 @@ Described one by one in `trid3nt/render/README.md`.
 - The SDK emits through its emission hook (`trid3nt/render/emission.py`): the
   daemon's emitter binds it around each call, and with nothing bound a product
   is still written and recorded onto its run and reaches no map.
-- Input layers surface via `purpose=` on router fetches, never hand-emitted.
+- Input layers surface via `purpose=` on router fetches, never hand-emitted: the router is the door, and it hands a
+  fetched layer to the registered display (`trid3nt/render/display.py`) when the `DISPLAY_FETCHED` setting is on
+  (default on; a run states `settings: DISPLAY_FETCHED` to change it). A fetcher returns data and never emits.
+- There is one display interface, `trid3nt/render/display.py`: `show`, `chart`, `fetched` and `register_backend`.
+  The matplotlib backend (`trid3nt/workspace/view.py`) is registered by default, so a script shows inline with
+  nothing else registered; the daemon registers the map backend (`render/map_display.py`) when `trid3nt_server.render`
+  imports. `Result.show` goes through it.
+- Every display a run publishes is also drawn as a PNG into the case, `runs/<run_id>/views/<name>.png` (the layer's
+  id, or the chart's quantity), by the matplotlib backend on Agg at most 800 x 600 pixels: a raster is read at most
+  1024 pixels on its long side, a mesh draws at most 200,000 faces, a vector at most 50,000 features. A name is
+  replaced on a repeat, a restyle of a run's layer redraws its view, and a display with no run writes none. A view
+  that cannot be drawn is logged and never fails the run; nothing pushes a view into the model's context.
 - Publication is automatic: a product is published as it is made, and there is no
   verb for showing one. The un-emit is a visibility flip on a row the canvas
   already holds.

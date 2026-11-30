@@ -20,7 +20,7 @@ from trid3nt.render.charts import (
     build_chart_payload,
     is_chart_emission_result,
 )
-from trid3nt.render.generate_chart import (
+from trid3nt.render.charts import (
     generate_chart,
 )
 from trid3nt_contracts.chart_contracts import (

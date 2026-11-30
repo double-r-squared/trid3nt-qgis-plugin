@@ -8,5 +8,5 @@ it tracks crosses the SDK's emission seam (`trid3nt/render/layer_uri_emit.py`).
 
 | file | what it is |
 | --- | --- |
-| `__init__.py` | The package door. |
+| `__init__.py` | The package door; importing it registers the map as a display backend. |
 | `pipeline_emitter.py` | One session's pipeline snapshot and its accumulating `loaded_layers`. |

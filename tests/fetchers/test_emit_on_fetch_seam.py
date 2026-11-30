@@ -15,7 +15,7 @@ import pytest
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.execution import LayerURI
 
-from trid3nt.sources._router.emit_on_fetch import (
+from trid3nt.render.map_display import (
     input_layer_name,
     maybe_emit_input_on_fetch,
 )

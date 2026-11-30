@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from trid3nt.sources._router.emit_on_fetch import (
+from trid3nt.render.map_display import (
     input_layer_name,
 )
 

@@ -112,9 +112,9 @@ class Result:
 
     def show(self, *, mesh: bool = False, frame: int = -1) -> list[Any]:
         """Draw the recorded outputs and return their matplotlib figures."""
-        from .view import view
+        from trid3nt.render.display import show
 
-        return view(self, mesh=mesh, frame=frame)
+        return show(self, mesh=mesh, frame=frame)
 
     @property
     def outputs(self) -> list[Mapping[str, Any]]:

@@ -1,14 +1,28 @@
-"""Draw the layers and chart payloads a run holds with matplotlib."""
+"""The matplotlib backend of the display interface: it draws the layers and chart payloads a run holds, as figures
+for a notebook and as bounded PNG bytes for the case.
+
+``backend`` is registered by default; a figure is never pyplot-managed when it is drawn for an image."""
 
 from __future__ import annotations
 
 from contextlib import ExitStack
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Mapping
 
 from trid3nt.errors import DeclarationError
 from trid3nt.render.presets import from_row, ramp_stops
+
+__all__ = ["backend", "view"]
+
+#: The bounds on a display drawn for the case: the longest raster side read, the mesh faces drawn, the vector
+#: features drawn, the figure's inches and its dpi (so at most 800 x 600 pixels).
+IMAGE_RASTER_SIDE = 1024
+IMAGE_MESH_FACES = 200_000
+IMAGE_VECTOR_FEATURES = 50_000
+IMAGE_INCHES = (8.0, 6.0)
+IMAGE_DPI = 100
 
 
 def view(source: Any, *, root: str | Path | None = None, mesh: bool = False,
@@ -45,14 +59,22 @@ def _path(uri: str, root: Path, stack: ExitStack) -> Path:
     return target
 
 
-def _figure(row: Mapping[str, Any], root: Path, grid: bool, frame: int):
-    from matplotlib import pyplot as plt
-
+def _figure(row: Mapping[str, Any], root: Path, grid: bool, frame: int, bounded: bool = False):
     kind = row.get("layer_type") or ("chart" if "vega_lite_spec" in row else None)
     if kind not in ("raster", "vector", "mesh", "chart"):
         raise DeclarationError(f"Notebook view cannot draw layer kind {kind!r}.",
                                error_code="VIEW_LAYER_UNSUPPORTED")
-    figure, axes = plt.subplots()
+    if bounded:
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+
+        figure = Figure(figsize=IMAGE_INCHES)
+        FigureCanvasAgg(figure)
+        axes = figure.subplots()
+    else:
+        from matplotlib import pyplot as plt
+
+        figure, axes = plt.subplots()
     try:
         with ExitStack() as files:
             if kind == "chart":
@@ -60,15 +82,16 @@ def _figure(row: Mapping[str, Any], root: Path, grid: bool, frame: int):
             else:
                 path = _path(row["uri"], root, files)
                 if kind == "raster":
-                    _raster(axes, row, path)
+                    _raster(axes, row, path, bounded)
                 elif kind == "vector":
-                    _vector(axes, row, path)
+                    _vector(axes, row, path, bounded)
                 else:
                     datasets = [_path(uri, root, files) for uri in row.get("dataset_uris") or ()]
-                    _mesh(axes, row, path, datasets, grid, frame)
+                    _mesh(axes, row, path, datasets, grid, frame, bounded)
         axes.set_title(row.get("title") or row.get("name") or "")
     except BaseException:
-        plt.close(figure)
+        if not bounded:
+            plt.close(figure)
         raise
     return figure
 
@@ -101,22 +124,28 @@ def _legend(axes, artist, row):
     axes.figure.colorbar(artist, ax=axes, label=key.get("units") or row.get("units") or "")
 
 
-def _raster(axes, row, path):
+def _raster(axes, row, path, bounded):
     import rasterio
     from rasterio.plot import plotting_extent
 
     with rasterio.open(path) as raster:
-        values = raster.read(1, masked=True)
+        shape = None
+        if bounded and max(raster.height, raster.width) > IMAGE_RASTER_SIDE:
+            scale = IMAGE_RASTER_SIDE / max(raster.height, raster.width)
+            shape = (max(1, int(raster.height * scale)), max(1, int(raster.width * scale)))
+        values = raster.read(1, masked=True, out_shape=shape)
         cmap, norm = _colors(row)
         artist = axes.imshow(values, extent=plotting_extent(raster), cmap=cmap, norm=norm)
         _axes(axes, raster.crs)
     _legend(axes, artist, row)
 
 
-def _vector(axes, row, path):
+def _vector(axes, row, path, bounded):
     import geopandas as gpd
 
     data = gpd.read_file(path)
+    if bounded and len(data) > IMAGE_VECTOR_FEATURES:
+        data = data.iloc[::-(-len(data) // IMAGE_VECTOR_FEATURES)]
     style = from_row(row.get("style"))
     if style.classes and style.attribute:
         colors = data[style.attribute].map(lambda value: next(
@@ -129,7 +158,7 @@ def _vector(axes, row, path):
     _axes(axes, data.crs or row.get("crs_authid"))
 
 
-def _mesh(axes, row, path, datasets, grid, frame):
+def _mesh(axes, row, path, datasets, grid, frame, bounded):
     import numpy as np
     from matplotlib.tri import Triangulation
 
@@ -164,6 +193,10 @@ def _mesh(axes, row, path, datasets, grid, frame):
         owners = None
         if values is not None:
             break
+    if bounded and len(faces) > IMAGE_MESH_FACES:
+        step = -(-len(faces) // IMAGE_MESH_FACES)
+        faces = faces[::step]
+        owners = None if owners is None else owners[::step]
     tri = Triangulation(x, y, faces)
     if values is not None:
         data = np.ma.masked_invalid(values[frame])
@@ -244,3 +277,23 @@ def _chart(axes, row):
             if color and any(groups):
                 axes.legend()
             axes.set(xlabel=enc["x"].get("title", x), ylabel=enc["y"].get("title", y))
+
+
+class Matplotlib:
+    """Figures for a notebook, and the case's PNG of one display."""
+
+    def show(self, source: Any, *, root: str | Path | None = None, mesh: bool = False, frame: int = -1) -> list[Any]:
+        return view(source, root=root, mesh=mesh, frame=frame)
+
+    def chart(self, payload: Mapping[str, Any]) -> list[Any]:
+        return [_figure(payload, Path("."), False, -1)]
+
+    def image(self, row: Mapping[str, Any], *, root: str | Path | None = None) -> bytes:
+        """The PNG of one layer row or chart payload, at most IMAGE_INCHES at IMAGE_DPI."""
+        figure = _figure(row, Path(root or "."), False, -1, bounded=True)
+        out = BytesIO()
+        figure.savefig(out, format="png", dpi=IMAGE_DPI)
+        return out.getvalue()
+
+
+backend = Matplotlib()

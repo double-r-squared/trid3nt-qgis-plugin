@@ -21,14 +21,14 @@ declared beside them.
 | file | what it is |
 | --- | --- |
 | `__init__.py` | The format set, stated. |
-| `charts.py` | The one Vega-Lite chart-envelope builder every chart routes through. |
+| `charts.py` | The one Vega-Lite chart-envelope builder every chart routes through, and the `generate_chart` tool over it. |
+| `display.py` | The one display interface - `show`, `chart`, `fetched`, `register_backend` - and the case's view images, `runs/<run_id>/views/<name>.png`. |
 | `emission.py` | The emission hook: the emitter, dispatched tool and turn case a host binds around one call; unbound, every accessor answers `None` and nothing reaches a map. |
 | `formats.py` | The four kinds a product arrives in, and the publish of one outputs list into layers and charts. |
 | `layer_uri_emit.py` | The single seam every client-bound `LayerURI` crosses, the auto-publish of a raster on its way, and `summary_of`, the one row a case and a session both carry. |
 | `mesh_display.py` | The MDAL faces: a built mesh as `.2dm`, and a derived value per node as the ASCII dataset loaded beside a mesh. |
 | `presets.py` | The preset family: four data kinds, one `.qml` writer, and the range a producer measured. |
 | `publish.py` | The raster publish mechanism - write the COG (the one COG writer), register it, notify. |
-| `generate_chart.py` | The `generate_chart` tool body: a Vega-Lite spec the caller states, emitted as a chart payload. |
-| `restyle_layer.py` | The `restyle_layer` tool body over the restyle seam: rescale or recolour a published layer. |
-| `restyle.py` | THE restyle seam, beside the presets: the user's edit of a declared style. |
+| `map_display.py` | The map as a display backend: a fetched input surfaced as a `role=context` layer; a host that owns a map registers it. |
+| `restyle.py` | THE restyle seam, beside the presets: the user's edit of a declared style, and the `restyle_layer` tool over it. |
 | `uri_registry.py` | The session-scoped layer-handle registry - one uri per layer, with the producer and, for a fetched layer, the dataset and cache key its uri addresses. |

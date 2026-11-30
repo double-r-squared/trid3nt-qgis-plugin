@@ -38,13 +38,12 @@ of its own. The cache shim and the router are the two seams every source passes 
 
 | entry | what it is |
 | --- | --- |
-| `_router/router.py` | The router engine: a declared row plus the ask to a request, a response and a typed layer. |
+| `_router/router.py` | The router engine: a declared row plus the ask to a request, a response and a typed layer, handed to the registered display (`render/display.py`) when `DISPLAY_FETCHED` is on. |
 | `_router/spec.py` | The source-spec loader - schema validation, co-located corpus pickup, tree walk. |
 | `_router/registration.py` | Promotion: a row becomes a registered tool with a synthesized signature and schema. |
 | `_router/fetch_resolution.py` | The fetch-resolution gate's providers the router's `GateSpec` names: the card a heavy raster fetch is confirmed on, and the rung a proceed pins. |
 | `_router/key_answer.py` | A provider's 401/403/498/499 answer read in one place and turned into the typed `KEY_REQUIRED` / `KEY_REJECTED` ask. |
 | `_router/key_statement.py` | What a provider states machine-readably about a key: ArcGIS service document, OGC capabilities, OpenAPI security. |
-| `_router/emit_on_fetch.py` | Surfacing a fetched INPUT as a `role=context` layer through the emission seam. |
 | `_router/errors.py` | The router's typed-error hierarchy over the shared fetch bases. |
 | `_router/executors/` | How a request is actually run: HTTP JSON, raster COG, vector FlatGeobuf, zipped vector, station timeseries, library delegates, animation frames. |
 | `_router/hooks/` | The hook contract (`RequestPlan`, `register_hook`, `resolve_hook`) and the modules SEVERAL rows share; the loader walks both this folder and the co-located `hooks.py` files. |

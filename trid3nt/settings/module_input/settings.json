@@ -367,6 +367,22 @@
       "source": "TRID3NT engineering default."
     },
     {
+      "keyword": "DISPLAY_FETCHED",
+      "identifier": "DISPLAY_FETCHED",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "On, data a run fetches is handed to the registered display as it arrives (the map, in the plugin). Off, a fetch shows nothing and only the run's own products are displayed.",
+      "rubrique": [
+        "render"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": true,
+      "source": "TRID3NT engineering default."
+    },
+    {
       "keyword": "PROCESSING_TIMEOUT_S",
       "identifier": "PROCESSING_TIMEOUT_S",
       "type": "REAL",

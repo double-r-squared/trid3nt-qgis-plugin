@@ -1,8 +1,8 @@
-"""Emit-on-fetch: surface a fetched INPUT as a ``role="context"`` layer.
+"""The map backend of the display interface: a fetched INPUT surfaced as a ``role="context"`` layer.
 
-A row's render declaration is the switch -- there is no boolean -- so a source
-returning a renderable LayerURI is published by reference when ``route()`` runs
-inside a composer. Best-effort, and a uri is surfaced once per session."""
+A host that owns a map registers ``backend`` with ``display.register_backend``. A row's render declaration is the
+switch, so a source returning a renderable LayerURI is published by reference when the fetch ran inside a
+composer. Best-effort, and a uri is surfaced once per session."""
 
 from __future__ import annotations
 
@@ -14,11 +14,9 @@ from typing import Any, Callable
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.source_spec import SourceSpec
 
-logger = logging.getLogger(
-    "trid3nt.sources._router.emit_on_fetch"
-)
+logger = logging.getLogger("trid3nt.render.map_display")
 
-__all__ = ["maybe_emit_input_on_fetch", "input_layer_name"]
+__all__ = ["backend", "maybe_emit_input_on_fetch", "input_layer_name"]
 
 
 def _short_hash(text: str) -> str:
@@ -135,8 +133,19 @@ def maybe_emit_input_on_fetch(
         _drive_emit(emitter, _coro)
     except Exception as exc:  # noqa: BLE001 -- input surfacing is NEVER fatal
         logger.warning(
-            "emit_on_fetch: failed to surface fetched input for %s (non-fatal, "
+            "map_display: failed to surface fetched input for %s (non-fatal, "
             "the fetch is unaffected): %s",
             spec.name,
             exc,
         )
+
+
+class MapDisplay:
+    """The map as a display backend: it takes the fetched inputs; layers and charts reach it through publish."""
+
+    def fetched(self, spec: SourceSpec, params: dict[str, Any], layer: LayerURI, *,
+                visualize: Any, purpose: str | None) -> None:
+        maybe_emit_input_on_fetch(spec, params, layer, visualize=visualize, purpose=purpose)
+
+
+backend = MapDisplay()

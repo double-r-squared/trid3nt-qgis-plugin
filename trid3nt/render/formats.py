@@ -151,7 +151,19 @@ async def publish(*, run_id: str, engine: str, name: str,
     if charts:
         await persist_run_products(run_id, charts=charts)
     record_run_outputs(layers)
+    if run_id:
+        await asyncio.to_thread(_record_views, run_id, layers, charts)
     return Published(layers=tuple(layers), charts=charts)
+
+
+def _record_views(run_id: str, layers: Sequence[LayerURI], charts: Mapping[str, Any]) -> None:
+    """Hand every published display to the display interface for its image under the run."""
+    from trid3nt.render import display
+
+    for layer in layers:
+        display.show(layer, run_id=run_id)
+    for quantity, payload in charts.items():
+        display.chart(payload, run_id=run_id, name=quantity)
 
 
 def record_run_outputs(layers: Sequence[LayerURI]) -> None:
