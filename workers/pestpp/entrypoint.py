@@ -15,11 +15,12 @@ import logging
 import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Collection
+from typing import Any, Callable, Collection
 
 LOG = logging.getLogger("trid3nt.worker.pestpp")
 logging.basicConfig(
@@ -223,11 +224,22 @@ def _solve_case(data_dir: Path, work_dir: Path, body: Any) -> dict[str, Any]:
     manager = subprocess.Popen(
         [exe, STEERING_FILENAME, "/h", f":{_PORT}"], cwd=str(data_dir),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    stop_file = data_dir / "pest.stp"
+
+    def _ask() -> str:
+        # Token 1: the manager exits gracefully once the model run it is waiting on returns, recording its results;
+        # the agents are asked to leave after it has.
+        stop_file.write_text("1\n", encoding="utf-8")
+        return "pest.stp"
+
+    _arm(_ask)
     agents = _start_agents(homes, exe)
     marker = f"{exe} {_COMPLETE}" if module == "opt" else ""
     try:
         code, seen = _stream(manager, marker)
     finally:
+        _STOP["ask"] = None
+        stop_file.unlink(missing_ok=True)
         _stop_agents(agents)
     completed = seen if marker else _completed(data_dir)
     outcome = _opt_outcome(data_dir) if marker and code == 0 and completed else None
@@ -261,6 +273,28 @@ def _solve_case(data_dir: Path, work_dir: Path, body: Any) -> dict[str, Any]:
 _DISPATCH = {"case": _solve_case}
 
 
+#: The container's stop. ``docker stop`` signals this PID 1, which is not the engine, so the handler asks the engine
+#: the way it can be asked; ``action`` names what was asked and rides into the metrics.
+_STOP: dict[str, Any] = {"wanted": False, "ask": None, "action": None}
+
+
+def _ask_engine() -> None:
+    if _STOP["ask"] is not None and _STOP["action"] is None:
+        _STOP["action"] = _STOP["ask"]()
+
+
+def _on_stop(_signo: int, _frame: Any) -> None:
+    _STOP["wanted"] = True
+    _ask_engine()
+
+
+def _arm(ask: Callable[[], str]) -> None:
+    """Make ``ask`` what a stop does; a stop that came before the engine started asks it now."""
+    _STOP["ask"] = ask
+    if _STOP["wanted"]:
+        _ask_engine()
+
+
 def _build_argv_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="trid3nt-pestpp-entrypoint",
@@ -284,6 +318,7 @@ def _build_argv_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_argv_parser().parse_args(argv)
+    signal.signal(signal.SIGTERM, _on_stop)
     data_dir = Path(args.data_dir or DEFAULT_DATA_DIR)
     work_dir = Path(args.work_dir or DEFAULT_WORK_DIR)
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -331,6 +366,8 @@ def main(argv: list[str] | None = None) -> int:
                "wall_s": round(time.time() - started, 2)}
     if not ok:
         payload.update(_record_tail(data_dir))
+    if _STOP["action"]:
+        payload["stopped"] = _STOP["action"]
     _write_metrics(data_dir, payload)
     LOG.info("trid3nt-pestpp worker done section=%s status=%s wall_s=%s",
              section, payload["status"], payload["wall_s"])

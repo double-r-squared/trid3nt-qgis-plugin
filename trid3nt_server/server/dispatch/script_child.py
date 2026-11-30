@@ -27,7 +27,7 @@ from trid3nt.mesh.session import _THREAD_VARIABLES
 from trid3nt.runtime.script import Executed
 from trid3nt.runtime.workflow import RunResult
 from trid3nt.solver.solve_progress import mint_dispatch_and_sim_cards, route_sim_terminal
-from trid3nt.solver.solver import DOCKER_KILL_TIMEOUT_S, _docker_kill
+from trid3nt.solver.solver import DOCKER_KILL_TIMEOUT_S, cancel
 from trid3nt.solver.stop import Stopped, finish
 
 logger = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ async def _stop(process: Any, reader: Any, relay: _Relay, run_id: str) -> Stoppe
             await relay.publish(record)
         return Stopped(RunResult(value=value), value, reason, recorded=True)
     if ended is None:
-        await asyncio.to_thread(_docker_kill, relay.run_id or run_id)
+        await asyncio.to_thread(cancel, relay.run_id or run_id, force=True, reason="SCRIPT_CHILD_STOPPED")
     await relay.abort("SCRIPT_CHILD_STOPPED", cancelled=True)
     return None
 
@@ -190,7 +190,7 @@ async def _end(process: Any, reader: Any, run_id: str, *,
     except Exception:  # noqa: BLE001 - broken relay or expired cleanup requires a hard stop
         _signal(process, signal.SIGKILL)
         await process.wait()
-        await asyncio.to_thread(_docker_kill, run_id)
+        await asyncio.to_thread(cancel, run_id, force=True, reason="SCRIPT_CHILD_KILLED")
         try:
             await reader
         except Exception:  # noqa: BLE001 - the owner already handles the failed relay
@@ -264,7 +264,7 @@ async def run_child(path: Path, handoff: dict, relay: _Relay, run_id: str, budge
             await relay.abort("SCRIPT_CHILD_DIED", cancelled=False)
             raise _refusal("SCRIPT_CHILD_DIED") from exc
     if ended is None:
-        await asyncio.to_thread(_docker_kill, relay.run_id or run_id)
+        await asyncio.to_thread(cancel, relay.run_id or run_id, force=True, reason="SCRIPT_CHILD_DIED")
         await relay.abort("SCRIPT_CHILD_DIED", cancelled=False)
         raise _refusal("SCRIPT_CHILD_DIED")
     if ended[0] == "refused":

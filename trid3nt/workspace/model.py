@@ -809,12 +809,13 @@ def _deck(root: Path, rows: Any, *, served: bool = False) -> dict[str, Any] | No
 
 
 def _images(root: Path, engine: str, run_id: str) -> dict[str, Any]:
-    """The image each engine of the run ran in and the id docker held it under, off the run's completion."""
+    """The image each engine of the run ran in, the id docker held it under and the digest it launched, off the run's completion."""
     completion = root / "runs" / run_id / "completion.json"
     if not run_id or not completion.is_file():
         return {}
     done = json.loads(completion.read_text(encoding="utf-8"))
-    return {engine: {"image": done.get("image"), "id": done.get("image_id")}} if done.get("image") else {}
+    return ({engine: {"image": done.get("image"), "id": done.get("image_id"), "digest": done.get("image_digest")}}
+            if done.get("image") else {})
 
 
 def _short(value: Any) -> str:

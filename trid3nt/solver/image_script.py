@@ -25,16 +25,19 @@ def scripts_dir(engine: str) -> Path:
 
 def run_image_script(*, image: str, engine: str, script: str, rundir: Path,
                      argv: Sequence[str], extra_mounts: Sequence[tuple[Path, str]] = (),
-                     timeout_s: float) -> subprocess.CompletedProcess:
+                     timeout_s: float, build: str = "") -> subprocess.CompletedProcess:
     """Run ``script`` inside ``image`` against ``rundir`` -> the finished process.
 
-    ``extra_mounts`` are ``(host, container)`` pairs bound between the scripts and rundir mounts, in order."""
+    ``extra_mounts`` are ``(host, container)`` pairs bound between the scripts and rundir mounts, in order; the container
+    runs the digest the case pins for ``image``, ``build`` being the command a refusal names for a missing one."""
+    from .images import pinned
+
     cmd = ["docker", "run", "--rm", "--network", "none",
           "-v", f"{scripts_dir(engine)}:/drivers:ro"]
     for host, target in extra_mounts:
         cmd += ["-v", f"{host}:{target}"]
     cmd += ["-v", f"{rundir}:/data"]
-    cmd += [image, "python"]
+    cmd += [pinned(image, build), "python"]
     cmd += [f"/drivers/{script}", *argv]
     logger.info("%s: %s", script, " ".join(cmd))
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)

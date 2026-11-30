@@ -13,11 +13,12 @@ import json
 import logging
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Collection, Sequence
+from typing import Any, Callable, Collection, Sequence
 
 LOG = logging.getLogger("trid3nt.worker.telemac")
 logging.basicConfig(
@@ -33,6 +34,9 @@ METRICS_FILENAME = "telemac_metrics.json"
 _MASCARET_METRICS = "mascaret_metrics.json"
 _MASCARET_COMPLETE = "FIN CORRECTE DU CALCUL"
 _MASCARET_READ_ERROR = re.compile(r"Error opening file\s+([\w.-]+)\s+for reading")
+
+#: The file the worker leaves in the run directory to end the stepped solve between two steps.
+STOP_FILENAME = "trid3nt.stop"
 
 #: The solver listing, teed off the child's stdout. Diagnostics parse it.
 LISTING_FILENAME = "full_listing.log"
@@ -197,6 +201,8 @@ def _solve_in_process(module: str, steering: str,
     if hasattr(study, "run_one_time_step"):
         steps = _step_count(study)
         for step in range(1, steps + 1):
+            if Path(STOP_FILENAME).exists():
+                break
             study.run_one_time_step()
             _on_step(study, step, steps)
     else:
@@ -225,6 +231,31 @@ def _solve_argv(module: str, steering: str, user_fortran: Sequence[str],
                    if user_fortran else [])
 
 
+def _engine_pids(root: int, is_engine: bool) -> list[int]:
+    """The processes that run the solve under ``root``: ``root`` itself when it is the engine (the telapy arm), else every
+    descendant that is not an interpreter or a shell - the launcher scripts, which a signal would end."""
+    if is_engine:
+        return [root]
+    parents: dict[int, tuple[int, str]] = {}
+    for entry in os.listdir("/proc"):
+        if entry.isdigit():
+            try:
+                stat = Path("/proc", entry, "stat").read_text(encoding="utf-8")
+            except OSError:
+                continue
+            head, _, tail = stat.rpartition(")")
+            parents[int(entry)] = (int(tail.split()[1]), head.partition("(")[2])
+    found, frontier = [], [root]
+    while frontier:
+        parent = frontier.pop()
+        for pid, (ppid, name) in parents.items():
+            if ppid == parent:
+                frontier.append(pid)
+                if not name.startswith(("python", "sh", "bash", "make")):
+                    found.append(pid)
+    return found
+
+
 def _run_child(data_dir: Path, argv: list[str]) -> int:
     """Solve in a child process, teeing its listing; return the child's code. The
     solve runs until the child exits or the container is stopped from outside."""
@@ -238,12 +269,29 @@ def _run_child(data_dir: Path, argv: list[str]) -> int:
         child = subprocess.Popen(argv, cwd=str(data_dir), text=True, bufsize=1,
                                  stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT)
+
+        def _ask() -> str:
+            if "--solve" in argv:
+                # The stepped telapy arm ends its time loop between two steps and closes its results; a signal reaches
+                # no step check there.
+                (data_dir / STOP_FILENAME).touch()
+                return "stop file"
+            # Under the module's launcher the compiled engine dies on SIGUSR1 without a checkpoint, so it is asked
+            # to end the way a terminated process does.
+            for pid in _engine_pids(child.pid, False):
+                os.kill(pid, signal.SIGTERM)
+            return "SIGTERM"
+
+        _arm(_ask)
         for line in child.stdout:
             listing.write(line)
             sys.stdout.write(line)
             sys.stdout.flush()
         child.stdout.close()
-        return child.wait()
+        code = child.wait()
+        _STOP["ask"] = None
+        (data_dir / STOP_FILENAME).unlink(missing_ok=True)
+        return code
 
 
 def _case_basename(name: Any) -> bool:
@@ -381,6 +429,28 @@ def _solve_case(data_dir: Path, body: Any, run_id: str | None) -> dict[str, Any]
 _DISPATCH = {"case": _solve_case}
 
 
+#: The container's stop. ``docker stop`` signals this PID 1, which is not the engine, so the handler asks the engine
+#: the way it can be asked; ``action`` names what was asked and rides into the metrics.
+_STOP: dict[str, Any] = {"wanted": False, "ask": None, "action": None}
+
+
+def _ask_engine() -> None:
+    if _STOP["ask"] is not None and _STOP["action"] is None:
+        _STOP["action"] = _STOP["ask"]()
+
+
+def _on_stop(_signo: int, _frame: Any) -> None:
+    _STOP["wanted"] = True
+    _ask_engine()
+
+
+def _arm(ask: Callable[[], str]) -> None:
+    """Make ``ask`` what a stop does; a stop that came before the engine started asks it now."""
+    _STOP["ask"] = ask
+    if _STOP["wanted"]:
+        _ask_engine()
+
+
 def _build_argv_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="trid3nt-telemac-entrypoint",
@@ -411,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.solve:
         return _solve_in_process(args.solve, str(args.steering or ""),
                                  args.user_fortran)
+
+    signal.signal(signal.SIGTERM, _on_stop)
 
     data_dir = Path(args.data_dir or DEFAULT_DATA_DIR)
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -469,6 +541,8 @@ def main(argv: list[str] | None = None) -> int:
                "wall_s": round(time.time() - started, 2)}
     if not ok:
         payload.update(_listing_tail(data_dir))
+    if _STOP["action"]:
+        payload["stopped"] = _STOP["action"]
     _write_metrics(data_dir, payload, filename)
     LOG.info("trid3nt-telemac worker done section=%s status=%s wall_s=%s",
              section, payload["status"], payload["wall_s"])

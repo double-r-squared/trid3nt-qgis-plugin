@@ -16,6 +16,7 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +30,7 @@ from trid3nt.errors import DeclarationError, DeclarativeError
 from trid3nt.store import objects as storage
 from trid3nt.store.objects import StorageError
 
-from .stop import SolveStopped, finish
+from .stop import Cancelled, SolveStopped, finish
 
 
 __all__ = [
@@ -41,6 +42,8 @@ __all__ = [
     "SolverDispatchError",
     "RunOutputMissing",
     "EngineImageMissing",
+    "Cancelled",
+    "cancel",
     "LOCAL_DOCKER_WORKFLOW_NAME",
     "LocalSolverSpec",
     "launch_local_solver",
@@ -73,6 +76,13 @@ DEFAULT_LOCAL_RUNS_DIR: str = "/opt/trid3nt/runs"
 #: Budget for the ``docker kill`` subprocess on cancel -- comfortably inside
 #: the 30 s cancellation-budget envelope.
 DOCKER_KILL_TIMEOUT_S: float = 25.0
+
+#: How long a graceful stop waits for the worker to translate the stop into its engine's own and exit before docker
+#: kills the container; the grace plus docker's own reply stays inside the cancellation budget.
+GRACEFUL_STOP_S: int = 20
+
+#: How long ``cancel`` waits for the supervisor to upload what the stopped run wrote and record the outcome.
+_SUPERVISOR_JOIN_S: float = 5.0
 
 
 class SolverNotRegisteredError(ValueError):
@@ -239,6 +249,11 @@ class _LocalRun:
     #: Which code dispatched this run, stamped at launch and carried into completion.json.
     code: dict[str, Any] = field(default_factory=dict)
     cancel_requested: threading.Event = field(default_factory=threading.Event)
+    #: The reason the first cancel gave and whether any cancel was forced; the supervisor sets ``cancel_strength``
+    #: once the container is down.
+    cancel_reason: str = ""
+    cancel_forced: bool = False
+    cancel_strength: str | None = None
     supervisor: threading.Thread | None = None
 
 
@@ -321,7 +336,7 @@ def _supervise_local_run(run: _LocalRun) -> None:
     completion_extra: dict[str, Any] = {}
 
     try:
-        exit_code = run.proc.wait()
+        exit_code = raw_exit = run.proc.wait()
         # The spec's classifier first, the exit-code rule otherwise; a user cancel overrides either.
         if run.spec.classify_exit is not None:
             try:
@@ -342,7 +357,12 @@ def _supervise_local_run(run: _LocalRun) -> None:
             error_msg = f"{run.spec.solver} exited with non-zero code {exit_code}"
         if run.cancel_requested.is_set():
             status = "cancelled"
-            error_msg = "run cancelled (docker kill)"
+            error_msg = "run cancelled"
+            # A container docker killed exits 128 + the signal (a negative code where a signal ended the client itself);
+            # a worker that handled the stop exits by itself.
+            run.cancel_strength = "forced" if run.cancel_forced or raw_exit >= 128 or raw_exit < 0 else "graceful"
+            completion_extra = {**completion_extra, "cancel_reason": run.cancel_reason,
+                                "cancel_strength": run.cancel_strength}
         elif status == "error":
             tail = _log_tail(run)
             if tail:
@@ -494,9 +514,13 @@ def launch_local_solver(
             exc,
         )
 
+    reference = None
     if spec.image is not None:
+        from .images import pinned
+
         image, build = spec.image(rundir)
-        code = {**code, "image": image, "image_id": _image_id(image, build)}
+        reference = pinned(image, build)
+        code = {**code, "image": image, "image_id": _image_id(reference, build), "image_digest": reference}
     rundir_resolved = rundir.resolve()
     for item in inputs:
         try:
@@ -528,6 +552,8 @@ def launch_local_solver(
     cmd = _with_declared_network(spec, cmd)
     # A partition the run states outranks the setting: the container holds the cores the deck declares.
     cmd = _with_cpu_limit(cmd, max(int(setting("CONTAINER_CORES")), int(cores)))
+    if reference is not None and image in cmd:
+        cmd[cmd.index(image)] = reference
     logger.info("local-docker exec: %s", " ".join(cmd))
     try:
         with stdout_path.open("wb") as out, stderr_path.open("wb") as err:
@@ -659,33 +685,45 @@ def register_local_solver_spec(solver: str, factory: Any) -> None:
     LOCAL_SOLVER_SPEC_REGISTRY[solver] = factory
 
 
-def _docker_kill(run_id: str) -> None:
-    """Best-effort ``docker kill <run_id>`` (container name == run_id)."""
+def _docker(argv: list[str], timeout: float) -> None:
     try:
         proc = subprocess.run(  # noqa: S603 -- argv list, no shell
-            ["docker", "kill", run_id],
-            capture_output=True,
-            timeout=DOCKER_KILL_TIMEOUT_S,
-            check=False,
-        )
-        logger.info(
-            "docker kill %s rc=%d stderr=%s",
-            run_id,
-            proc.returncode,
-            proc.stderr.decode(errors="replace").strip()[:200],
-        )
+            argv, capture_output=True, timeout=timeout, check=False)
+        logger.info("%s rc=%d stderr=%s", " ".join(argv), proc.returncode,
+                    proc.stderr.decode(errors="replace").strip()[:200])
     except Exception as exc:  # noqa: BLE001 -- cancel chain still propagates
-        logger.warning("docker kill %s raised %s", run_id, exc)
+        logger.warning("%s raised %s", " ".join(argv), exc)
 
 
-def _request_local_cancel(run_id: str) -> None:
-    """Flag the run cancelled, then kill the container.
-    The supervisor wakes on process exit and writes the ``status="cancelled"``
-    completion.json, so the cancel is terminal within the kill budget."""
+def cancel(run_id: str, *, force: bool = False, reason: str = "USER_STOP",
+           grace_s: int = GRACEFUL_STOP_S) -> Cancelled:
+    """Stop the container named ``run_id`` -> how it ended, with ``reason`` the code that asked.
+
+    Graceful (default) is ``docker stop --time grace_s``: the worker translates the stop into its engine's own and the run
+    keeps what it wrote; a worker still up at ``grace_s`` is killed, and that outcome reads forced. ``force`` is
+    ``docker kill``. The run's ``completion.json`` records both."""
     run = _LOCAL_RUNS.get(run_id)
     if run is not None:
+        if not run.cancel_requested.is_set():
+            run.cancel_reason = reason
+        run.cancel_forced = run.cancel_forced or force
         run.cancel_requested.set()
-    _docker_kill(run_id)
+    started = time.monotonic()
+    if force:
+        _docker(["docker", "kill", run_id], DOCKER_KILL_TIMEOUT_S)
+    else:
+        _docker(["docker", "stop", "--time", str(int(grace_s)), run_id], grace_s + DOCKER_KILL_TIMEOUT_S)
+    if run is not None and run.supervisor is not None:
+        run.supervisor.join(timeout=_SUPERVISOR_JOIN_S)
+    strength = run.cancel_strength if run is not None and run.cancel_strength else (
+        "forced" if force or time.monotonic() - started >= grace_s else "graceful")
+    return Cancelled(run_id, reason, strength)
+
+
+def _request_local_cancel(run_id: str) -> Cancelled:
+    """Stop the container for the user; the supervisor wakes on process exit and writes the ``status="cancelled"``
+    completion.json, so the cancel is terminal within the stop budget."""
+    return cancel(run_id)
 
 
 def _try_get_completion_s3(runs_bucket: str, run_id: str) -> dict[str, Any] | None:
@@ -801,11 +839,11 @@ async def _wait_for_completion_local(
         # caller's cancel branch fires only once the run is actually terminating.
         logger.info(
             "wait_for_completion(local-docker) CANCELLED handle_id=%s; "
-            "issuing docker kill %s",
+            "stopping %s",
             handle.handle_id,
             handle.run_id,
         )
-        _request_local_cancel(handle.run_id)
+        await finish(asyncio.to_thread(_request_local_cancel, handle.run_id))
         raise
 
 

@@ -708,9 +708,11 @@ GeoClaw `t = x s of T s` and `frame k of K` from CLAW_TFINAL and the fgout grid'
 A stop is `solver.cancel(run_id, force=False, reason=...)`, one function in two strengths, and it returns
 `Cancelled(run_id, reason, strength)`. Graceful is `docker stop --time GRACEFUL_STOP_S` (20 s): SIGTERM reaches the worker
 (PID 1), whose handler asks its engine the way that engine can be asked and writes `stopped` into its metrics, then
-waits for the engine to leave. TELEMAC gets SIGUSR1 on the engine process (the telapy arm's own process, or each compiled
-engine process under a launcher, never the launcher script); GeoClaw a `STOP` file in the run directory, removed after the
-child exits; PEST++ a `pest.stp` holding `1` in the manager's directory, removed after, with the agents asked to leave once
+waits for the engine to leave. TELEMAC's compiled engine does not trap SIGUSR1, so its stepped arm (one core, uncoupled)
+ends its time loop between two steps on a `trid3nt.stop` file the worker writes and then closes its results, and a launcher
+arm (partitioned or coupled) gets SIGTERM on each compiled engine process, never the launcher script, with no checkpoint;
+GeoClaw a `STOP` file in the run directory, which it honours at the end of a coarse step by writing a checkpoint (a deck
+whose coarse step outlasts the grace is killed), removed after the child exits; PEST++ a `pest.stp` holding `1` in the manager's directory, removed after, with the agents asked to leave once
 the manager has; MODFLOW, SWMM and EPANET SIGTERM to the engine, which has no stop of its own; Pelicun, which assesses in
 the worker's own process, ends the assessment itself with `PELICUN_STOPPED`. A worker still up at the grace is killed by
 docker, and `force=True` is `docker kill` at once; either reads `forced`, which `completion.json` carries as `cancel_strength`

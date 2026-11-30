@@ -108,10 +108,31 @@ set -u
 state_dir="${TRID3NT_FAKE_DOCKER_STATE:?TRID3NT_FAKE_DOCKER_STATE not set}"
 printf '%s\n' "$*" >> "$state_dir/calls.log"
 mode="$1"; shift
+if [ "$mode" = "image" ]; then
+  case "$*" in
+    *RepoDigests*) echo "fake/telemac@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";;
+    *) echo "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";;
+  esac
+  exit 0
+fi
 if [ "$mode" = "kill" ]; then
   name="$1"
   if [ -f "$state_dir/$name.pid" ]; then
-    kill -9 "$(cat "$state_dir/$name.pid")" 2>/dev/null || true
+    kill -9 -- "-$(cat "$state_dir/$name.pid")" 2>/dev/null || true
+  fi
+  exit 0
+fi
+if [ "$mode" = "stop" ]; then
+  # docker stop --time N <name>: SIGTERM to the container's PID 1, then docker's own SIGKILL after the grace.
+  name="${@: -1}"
+  pid="$(cat "$state_dir/$name.pid" 2>/dev/null || true)"
+  [ -n "$pid" ] || exit 0
+  if [ -f "$state_dir/stubborn" ]; then
+    kill -9 -- "-$pid" 2>/dev/null || true
+  else
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || exit 0; sleep 0.05; done
+    kill -9 -- "-$pid" 2>/dev/null || true
   fi
   exit 0
 fi
@@ -143,12 +164,17 @@ case "$behavior" in
     exit 2
     ;;
   hang)
-    exec sleep 300
+    # The worker's own stop: ask the engine, record the stop in the metrics, exit by itself.
+    trap 'kill "$!" 2>/dev/null; printf "{\"stopped\": \"SIGUSR1\", \"correct_end\": false}" > "$vol/telemac_metrics.json"; exit 0' TERM
+    sleep 300 &
+    wait
     ;;
   steps)
     echo " ITERATION      500    TIME:  6 MN   7.5000 S   (      367.5000 S)"
     printf 'SLF_PARTIAL_BYTES' > "$vol/r2d_river.slf"
-    exec sleep 300
+    trap 'kill "$!" 2>/dev/null; printf "{\"stopped\": \"SIGUSR1\", \"correct_end\": false}" > "$vol/telemac_metrics.json"; exit 0' TERM
+    sleep 300 &
+    wait
     ;;
 esac
 """
@@ -302,7 +328,7 @@ def test_local_run_solver_stages_manifest_and_launches_docker(
     assert len(run_calls) == 1, calls
     assert run_calls[0] == (
         f"run --cpus {max(container_default(), 2)} --network none --rm --name {handle.run_id} -v {rundir}:/data "
-        "-w /data fake/telemac:test"
+        "-w /data fake/telemac@sha256:" + "a" * 64
     ), run_calls[0]
 
 
@@ -384,6 +410,7 @@ _ENTRYPOINT_COMPLETION_KEYS = {
     "code_dirty",
     "image",
     "image_id",
+    "image_digest",
     "telemac_stdout_uri",
     "telemac_stderr_uri",
     "output_uris",
@@ -504,17 +531,19 @@ async def test_local_cancel_chain_docker_kill_plus_cancelled_completion(
     with pytest.raises(asyncio.CancelledError):
         await task
 
-    # docker kill was issued against the container name (== run_id).
+    # docker stop was issued against the container name (== run_id), with the grace.
     calls = (docker_shim / "calls.log").read_text()
-    assert f"kill {handle.run_id}" in calls
+    assert f"stop --time {solver_mod.GRACEFUL_STOP_S} {handle.run_id}" in calls
 
     # The supervisor wakes on the killed process and writes the cancelled
     # completion; total cancel-to-terminal well under the 30 s NFR-R-3 budget.
     completion = _wait_for_completion_object(s3, handle.run_id, timeout_s=15.0)
     elapsed = time.monotonic() - cancel_started
     assert elapsed < 30.0, f"cancel chain took {elapsed:.1f}s (NFR-R-3 budget is 30s)"
-    assert set(completion.keys()) == _ENTRYPOINT_COMPLETION_KEYS
+    assert set(completion.keys()) == (
+        _ENTRYPOINT_COMPLETION_KEYS | _SPEC_COMPLETION_EXTRAS | {"stopped", "cancel_reason", "cancel_strength"})
     assert completion["status"] == "cancelled"
+    assert (completion["cancel_reason"], completion["cancel_strength"]) == ("USER_STOP", "graceful")
     run.supervisor.join(timeout=5.0)
 
     # A fresh wait on the same handle maps the cancelled completion to a
@@ -539,10 +568,94 @@ async def test_local_wait_has_no_time_limit_and_only_a_cancel_ends_it(
     with pytest.raises(asyncio.TimeoutError):
         await asyncio.wait_for(wait_for_completion(handle, poll_interval_s=0), timeout=1.5)
 
-    assert f"kill {handle.run_id}" in (docker_shim / "calls.log").read_text()
+    assert f"stop --time {solver_mod.GRACEFUL_STOP_S} {handle.run_id}" in (docker_shim / "calls.log").read_text()
     completion = _wait_for_completion_object(s3, handle.run_id, timeout_s=15.0)
     assert completion["status"] == "cancelled"
     run.supervisor.join(timeout=5.0)
+
+
+def test_a_graceful_cancel_reads_graceful_and_a_worker_still_up_at_the_grace_reads_forced(
+    reset_seams, local_env: Path, docker_shim: Path
+) -> None:
+    from trid3nt.solver.stop import Cancelled
+
+    (docker_shim / "behavior").write_text("hang")
+    s3 = FakeS3Client()
+    storage.set_client(s3)
+    uri = _seed_manifest(s3)
+
+    handle = run_solver(solver=_SOLVER, model_setup_uri=uri)
+    assert solver_mod.cancel(handle.run_id, reason="TIME_BUDGET") == Cancelled(handle.run_id, "TIME_BUDGET", "graceful")
+    done = _wait_for_completion_object(s3, handle.run_id, timeout_s=15.0)
+    assert (done["status"], done["cancel_reason"], done["cancel_strength"]) == ("cancelled", "TIME_BUDGET", "graceful")
+
+    (docker_shim / "stubborn").write_text("")
+    stubborn = run_solver(solver=_SOLVER, model_setup_uri=uri)
+    assert solver_mod.cancel(stubborn.run_id) == Cancelled(stubborn.run_id, "USER_STOP", "forced")
+    assert _wait_for_completion_object(s3, stubborn.run_id, timeout_s=15.0)["cancel_strength"] == "forced"
+
+
+def test_a_forced_cancel_is_docker_kill_and_reads_forced_whatever_the_worker_did(
+    reset_seams, local_env: Path, docker_shim: Path
+) -> None:
+    (docker_shim / "behavior").write_text("hang")
+    s3 = FakeS3Client()
+    storage.set_client(s3)
+    handle = run_solver(solver=_SOLVER, model_setup_uri=_seed_manifest(s3))
+
+    outcome = solver_mod.cancel(handle.run_id, force=True, reason="SCRIPT_CHILD_KILLED")
+
+    assert (outcome.reason, outcome.strength) == ("SCRIPT_CHILD_KILLED", "forced")
+    assert f"kill {handle.run_id}" in (docker_shim / "calls.log").read_text()
+    assert "stop --time" not in (docker_shim / "calls.log").read_text()
+
+
+def test_the_launch_runs_the_digest_and_the_bound_lock_pins_it_for_the_next_launch(
+    reset_seams, local_env: Path, docker_shim: Path, tmp_path: Path
+) -> None:
+    from trid3nt.solver import images
+    from trid3nt.workspace.lock import Lock
+
+    (tmp_path / "case").mkdir()
+    lock = Lock(tmp_path / "case")
+    token = images.bind_lock(lock)
+    s3 = FakeS3Client()
+    storage.set_client(s3)
+    uri = _seed_manifest(s3)
+    try:
+        ids = [run_solver(solver=_SOLVER, model_setup_uri=uri).run_id for _ in range(2)]
+    finally:
+        images.reset_lock(token)
+    for run_id in ids:
+        _wait_for_completion_object(s3, run_id)
+
+    pin = "fake/telemac@sha256:" + "a" * 64
+    assert lock.data["images"] == {"fake/telemac:test": pin}
+    launches = [line for line in (docker_shim / "calls.log").read_text().splitlines() if line.startswith("run ")]
+    assert len(launches) == 2 and all(f" {pin}" in line and "fake/telemac:test" not in line for line in launches)
+
+
+def test_a_pinned_digest_docker_lacks_refuses_by_name_and_never_falls_back_to_the_tag(
+    reset_seams, local_env: Path, docker_shim: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from trid3nt.solver import images
+    from trid3nt.solver.solver import EngineImageMissing
+    from trid3nt.workspace.lock import Lock
+
+    (tmp_path / "case").mkdir()
+    lock = Lock(tmp_path / "case")
+    lock.data["images"] = {"fake/telemac:test": "fake/telemac@sha256:" + "b" * 64}
+    monkeypatch.setattr(images, "_held", lambda reference: False)
+    token = images.bind_lock(lock)
+    s3 = FakeS3Client()
+    storage.set_client(s3)
+    try:
+        with pytest.raises(EngineImageMissing, match="b" * 64):
+            run_solver(solver=_SOLVER, model_setup_uri=_seed_manifest(s3))
+    finally:
+        images.reset_lock(token)
+    calls = docker_shim / "calls.log"
+    assert not [line for line in (calls.read_text().splitlines() if calls.exists() else []) if line.startswith("run ")]
 
 
 @pytest.mark.asyncio

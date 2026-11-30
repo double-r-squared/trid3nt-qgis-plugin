@@ -1,14 +1,25 @@
 """A stopped solve: the user's stop as it travels up from the wait to the workflow that publishes what the run wrote.
 
-Both exceptions ARE cancellations, so everything that handles a cancel still sees one.
+The two exceptions ARE cancellations, so everything that handles a cancel still sees one.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Awaitable
+from dataclasses import dataclass
+from typing import Any, Awaitable, Literal
 
-__all__ = ["SolveStopped", "Stopped", "finish"]
+__all__ = ["Cancelled", "SolveStopped", "Stopped", "finish"]
+
+
+@dataclass(frozen=True)
+class Cancelled:
+    """How a container's stop ended: ``reason`` is the code that asked, ``strength`` whether the worker stopped its engine
+    itself within the grace (``graceful``, what the run wrote stays) or the container was killed (``forced``)."""
+
+    run_id: str
+    reason: str
+    strength: Literal["graceful", "forced"]
 
 
 class SolveStopped(asyncio.CancelledError):

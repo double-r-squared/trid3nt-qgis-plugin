@@ -125,7 +125,7 @@ def prepared(tmp_path, monkeypatch):
     monkeypatch.setattr(objects, "client", lambda: store)
     monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
     monkeypatch.setattr(script_child, "_BOOT", _BOOT)
-    monkeypatch.setattr(script_child, "_docker_kill", lambda run_id: None)
+    monkeypatch.setattr(script_child, "cancel", lambda run_id, **_: None)
     monkeypatch.setenv("SCRIPT_TEST_STORE", str(store.root))
     monkeypatch.setenv("SCRIPT_TEST_RUN", _RUN)
     monkeypatch.setenv("SCRIPT_TEST_MODE", "normal")

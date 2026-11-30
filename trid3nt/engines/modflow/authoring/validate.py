@@ -14,7 +14,7 @@ from typing import Any
 
 from trid3nt.solver.image_script import run_image_script
 
-from ..engine import _modflow_image
+from ..engine import BUILD_COMMAND, _modflow_image
 from ..errors import ModflowError
 
 logger = logging.getLogger("trid3nt.engines.modflow.authoring.validate")
@@ -34,7 +34,7 @@ def validate_authored_simulation(rundir: Path | str) -> dict[str, Any]:
     """
     cp = run_image_script(
         image=_modflow_image(), engine="modflow", script=_INCONTAINER_SCRIPT,
-        rundir=Path(rundir), argv=[], timeout_s=_TIMEOUT_S)
+        rundir=Path(rundir), argv=[], timeout_s=_TIMEOUT_S, build=BUILD_COMMAND)
     out = f"{cp.stdout}\n{cp.stderr}"
     if cp.returncode != 0 or "Normal termination of simulation." not in out:
         # mf6 prints its banner first and its refusal last; a message cut from the front must still hold the refusal.

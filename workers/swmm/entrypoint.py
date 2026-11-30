@@ -12,11 +12,12 @@ import json
 import logging
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Collection
+from typing import Any, Callable, Collection
 
 LOG = logging.getLogger("trid3nt.worker.swmm")
 logging.basicConfig(
@@ -147,13 +148,20 @@ def _run_swmm(data_dir: Path, steering: str) -> tuple[int, str]:
     child = subprocess.Popen(
         ["runswmm", steering, REPORT_FILENAME, OUTPUT_FILENAME], cwd=str(data_dir), text=True, bufsize=1,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    def _ask() -> str:
+        child.terminate()
+        return "SIGTERM"
+
+    _arm(_ask)
     lines: list[str] = []
     for line in child.stdout:
         lines.append(line)
         sys.stdout.write(line)
         sys.stdout.flush()
     child.stdout.close()
-    return child.wait(), "".join(lines)
+    code = child.wait()
+    _STOP["ask"] = None
+    return code, "".join(lines)
 
 
 def _solve_case(data_dir: Path, body: Any, run_id: str | None) -> dict[str, Any]:
@@ -215,6 +223,28 @@ def _solve_case(data_dir: Path, body: Any, run_id: str | None) -> dict[str, Any]
 _DISPATCH = {"case": _solve_case}
 
 
+#: The container's stop. ``docker stop`` signals this PID 1, which is not the engine, so the handler asks the engine
+#: the way it can be asked; ``action`` names what was asked and rides into the metrics.
+_STOP: dict[str, Any] = {"wanted": False, "ask": None, "action": None}
+
+
+def _ask_engine() -> None:
+    if _STOP["ask"] is not None and _STOP["action"] is None:
+        _STOP["action"] = _STOP["ask"]()
+
+
+def _on_stop(_signo: int, _frame: Any) -> None:
+    _STOP["wanted"] = True
+    _ask_engine()
+
+
+def _arm(ask: Callable[[], str]) -> None:
+    """Make ``ask`` what a stop does; a stop that came before the engine started asks it now."""
+    _STOP["ask"] = ask
+    if _STOP["wanted"]:
+        _ask_engine()
+
+
 def _build_argv_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="trid3nt-swmm-entrypoint",
@@ -235,6 +265,7 @@ def _build_argv_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_argv_parser().parse_args(argv)
+    signal.signal(signal.SIGTERM, _on_stop)
     data_dir = Path(args.data_dir or DEFAULT_DATA_DIR)
     data_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = Path(args.manifest) if args.manifest else data_dir / "manifest.json"
@@ -275,6 +306,8 @@ def main(argv: list[str] | None = None) -> int:
                "run_id": run_id, "wall_s": round(time.time() - started, 2)}
     if not ok:
         payload.update(_report_tail(data_dir))
+    if _STOP["action"]:
+        payload["stopped"] = _STOP["action"]
     _write_metrics(data_dir, payload)
     LOG.info("trid3nt-swmm worker done section=%s status=%s wall_s=%s",
              section, payload["status"], payload["wall_s"])

@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import signal
 import time
 from importlib.metadata import version
 from pathlib import Path
@@ -31,6 +32,14 @@ class CaseError(ValueError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
+
+
+class Stopped(BaseException):
+    """The container's stop arrived. A BaseException, so no ``except Exception`` inside the assessment library absorbs it."""
+
+
+def _on_stop(_signo: int, _frame: object) -> None:
+    raise Stopped
 
 
 def _json_object(path: Path, code: str, message: str) -> dict:
@@ -135,6 +144,8 @@ def main() -> int:
     directory = Path.cwd()
     started = time.monotonic()
     metrics = {"module": "pelicun", "status": "error", "correct_end": False}
+    # The assessment runs in this process, so the stop interrupts it here; there is no engine child to ask.
+    signal.signal(signal.SIGTERM, _on_stop)
     try:
         for output in (_LOSSES, _PENDING_LOSSES, _METRICS, _REPORT, _WARNINGS):
             (directory / output).unlink(missing_ok=True)
@@ -147,6 +158,9 @@ def main() -> int:
         height, curves = _asset(_staged_path(directory, case, "asset", ".json"))
         depths = _relative_depths(_staged_path(directory, case, "demand", ".csv"), height)
         metrics.update(_assess(directory, depths, curves), status="ok", correct_end=True)
+    except Stopped:
+        metrics.update(error_code="PELICUN_STOPPED", error="Pelicun was stopped before the assessment finished.",
+                       stopped="SIGTERM")
     except CaseError as exc:
         metrics.update(error_code=exc.code, error=str(exc))
     except Exception:

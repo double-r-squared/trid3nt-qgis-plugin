@@ -35,4 +35,8 @@ a staged run directory in, results out, no network and no opinions of its own.
     docker build -t trid3nt-local/pestpp-telemac:latest -f workers/pestpp/Dockerfile.telemac \
       --build-context engine=trid3nt/engines/telemac/authoring/engine_scripts workers/pestpp/
 
+Each entrypoint handles SIGTERM, the signal `docker stop` sends PID 1: it asks its engine to stop the way that engine
+can be asked (TELEMAC a stop file for the stepped arm and SIGTERM under its launcher, GeoClaw a `STOP` file, PEST++ `pest.stp`, the others SIGTERM to the engine), waits for the
+engine and records `stopped` in its metrics.
+
 Env gates and measured runtimes: `docs/site/engines.md`.
