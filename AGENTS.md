@@ -78,11 +78,17 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
 
 ## The laws
 
-1. Six-slice suite from repo root with `venvs/agent`, one target per
-   subsystem, each its own foreground invocation:
+1. Gates scale with the change. Every job runs `make test-changed`
+   (the slices the paths changed since the job's starting HEAD reach
+   through the import graph; foundation packages, test infrastructure,
+   deletions and unknown paths select every slice; `test-packages`
+   always runs), then `make lint`, each foreground, plus the canary of
+   the piece that changed. The full suite, `make test` - the six slices
    `make test-fetchers`, `make test-spatial`, `make test-engines`,
-   `make test-server`, `make test-model-surface`, `make test-packages`
-   (`make test` runs all six). Each expands to
+   `make test-server`, `make test-model-surface`, `make test-packages`,
+   one target per subsystem, each its own foreground invocation - runs
+   when the queue is idle and before any showcase; a failure there is
+   traced between the last green full run and now. Each slice expands to
    `env -u TRID3NT_CACHE_BUCKET venvs/agent/bin/python -m pytest <dirs>
    -p no:cacheprovider --timeout=300 -q`, paths unquoted. The six slices
    are six invocations by convention, not by force: the root
