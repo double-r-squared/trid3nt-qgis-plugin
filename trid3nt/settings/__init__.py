@@ -4,13 +4,13 @@
 """
 
 from .reader import (
-    SettingsFileError, bind_run, clear_session_run, dictionary, entry,
-    input_dir, listing, refuse_person_only, reset_run, resolve, run_stated, session_run, setting, split_keywords,
+    SettingsFileError, bind_person, bind_run, clear_session_run, dictionary, entry,
+    input_dir, listing, refuse_person_only, reset_person, reset_run, resolve, run_stated, session_run, setting, split_keywords,
     startup, state_session_run, typed, user_file, user_values, write_user)
 
 __all__ = [
-    "SettingsFileError", "bind_run", "clear_session_run", "dictionary", "entry",
-    "input_dir", "listing", "refuse_person_only", "reset_run", "resolve", "run_stated", "session_run",
+    "SettingsFileError", "bind_person", "bind_run", "clear_session_run", "dictionary", "entry",
+    "input_dir", "listing", "refuse_person_only", "reset_person", "reset_run", "resolve", "run_stated", "session_run",
     "setting", "split_keywords", "startup", "state_session_run", "typed", "user_file", "user_values",
     "write_user",
 ]

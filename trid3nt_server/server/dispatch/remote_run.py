@@ -26,6 +26,7 @@ from trid3nt.workspace.case import case
 from trid3nt.workspace.deck_state import decode, encode
 from trid3nt.workspace.lock import Lock, canonical, served_digest
 from trid3nt.workspace.run_messages import RunEvent, RunInstruction, StopRun
+from trid3nt.workspace.runner import run_child
 from trid3nt.workspace.script_run import ReviewRequest, ReviewResponse, save_deck
 from trid3nt.settings import setting
 from trid3nt.store import objects
@@ -285,7 +286,7 @@ async def serve(websocket) -> None:
 
         async def run():
             path, handoff, budget = await asyncio.to_thread(_prepare, root, instruction)
-            return await script_child.run_child(path, handoff, forward, str(instruction.run_id), budget)
+            return await run_child(path, handoff, forward, str(instruction.run_id), budget)
 
         task = asyncio.create_task(run())
         listener = asyncio.create_task(commands())

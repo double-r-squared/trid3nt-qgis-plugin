@@ -27,7 +27,8 @@ def test_review_request_and_reply_are_structured_transport_values():
 @pytest.mark.asyncio
 async def test_parent_answers_the_existing_study_card(monkeypatch):
     from trid3nt.inputs import review
-    from trid3nt_server.server.dispatch.script_child import _Relay, _messages
+    from trid3nt.workspace.runner import _messages
+    from trid3nt_server.server.dispatch.script_child import _Relay
 
     request = ReviewRequest(id="ranking", tool_name="calibrate", entries=[], params={"tuned": ["npf_k"]})
     messages = iter([RunEvent.event("review", request.model_dump(mode="json")).model_dump(),

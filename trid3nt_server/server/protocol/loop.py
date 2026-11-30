@@ -591,7 +591,7 @@ async def run_server(host: str | None = None, port: int | None = None) -> None:
     if port is None:
         port = int(startup("AGENT_PORT"))
     if host is None:
-        host = str(startup("AGENT_HOST", "TRID3NT_AGENT_HOST"))
+        host = str(startup("AGENT_HOST"))
     from trid3nt_harness.model.adapters.model_selection import model_provider
 
     _active_provider = model_provider()

@@ -43,6 +43,7 @@ __all__ = [
     "RunOutputMissing",
     "EngineImageMissing",
     "Cancelled",
+    "ask_cancel",
     "cancel",
     "LOCAL_DOCKER_WORKFLOW_NAME",
     "LocalSolverSpec",
@@ -720,10 +721,22 @@ def cancel(run_id: str, *, force: bool = False, reason: str = "USER_STOP",
     return Cancelled(run_id, reason, strength)
 
 
+#: The reason and strength a wait in this process stops its container with when it is cancelled: the user's
+#: graceful stop unless the process was asked otherwise.
+_ASKED: tuple[str, bool] = ("USER_STOP", False)
+
+
+def ask_cancel(reason: str, *, force: bool = False) -> None:
+    """Name the reason and strength every later cancelled wait in this process stops its container with."""
+    global _ASKED
+    _ASKED = (reason, force)
+
+
 def _request_local_cancel(run_id: str) -> Cancelled:
     """Stop the container for the user; the supervisor wakes on process exit and writes the ``status="cancelled"``
     completion.json, so the cancel is terminal within the stop budget."""
-    return cancel(run_id)
+    reason, force = _ASKED
+    return cancel(run_id, force=force, reason=reason)
 
 
 def _try_get_completion_s3(runs_bucket: str, run_id: str) -> dict[str, Any] | None:

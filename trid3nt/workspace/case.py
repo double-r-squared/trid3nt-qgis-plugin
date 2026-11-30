@@ -187,6 +187,21 @@ class Case:
         self.lock = lock
         return result
 
+    def _pinned(self, template: Template) -> Any:
+        """The workflow a model over ``template`` was filled from, loaded again from the declaration this case holds."""
+        lock = Lock(self.root)
+        copied = lock.data.get("copied_templates", {}).get(template.key) if template.path == "copied" else None
+        # Initialize the product registry before loading a declaration in isolation.
+        _workflow(copied["name"] if copied is not None else template.upstream)
+        if copied is not None:
+            return load(lock.template_source(template.sha256)[1], self._template_path(template.key))
+        if template.key == template.upstream:
+            return load(*_load_args(lock, template.sha256))
+        base = load(*_load_args(lock, template.upstream_sha256))
+        module = lock.data["called_templates"][template.upstream]["module"]
+        return load(lock.template_source(template.sha256)[1], self._template_path(template.key),
+                    upstream=(module, base.template))
+
     def _template_path(self, path: str | os.PathLike[str]) -> Path:
         target = (self.root / path).resolve()
         if self.root / "templates" not in target.parents or target.suffix != ".py":

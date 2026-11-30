@@ -7,11 +7,16 @@ import hashlib
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from trid3nt import case
 from trid3nt.store import objects
 from trid3nt.mesh import step as mesh_step
 from trid3nt.engines.telemac import workflow as tw
 from trid3nt.engines.telemac.authoring import mesh_files, opening, release_point
+
+#: Each run here stubs its workflow, so its runner solves in this process.
+pytestmark = pytest.mark.usefixtures("inline_runner")
 
 #: The zero-fetch dye release: a drawn ring, a stated depth, a stated flow and outflow level.
 _ZERO_FETCH = dict(
@@ -75,18 +80,22 @@ def test_fill_writes_the_deck_and_solves_nothing_and_the_form_carries_it(monkeyp
     assert row["deck"] == {"sha256": form.deck.sha256, "files": files} and row["mesh"] == "K1"
 
 
-def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monkeypatch, tmp_path):
+def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monkeypatch, tmp_path, capsys):
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
     m = c.telemac_dye_release(**_ZERO_FETCH)
     form = m.fill()
     calls.clear()
-    assert m.run().run_id == "RUNFILLDECK"
+    first = m.run()
+    assert first.run_id == "RUNFILLDECK"
     assert calls.count("solve") == 1 and not {"mesh", "write"} & set(calls)
-    # A deck is solved once: the next run fills again.
+    # A model that changed nothing since its run returns that run, saying so, and neither fills nor solves.
     calls.clear()
-    m.run()
-    assert calls.count("mesh") == calls.count("write") == calls.count("solve") == 1
+    capsys.readouterr()
+    again = m.run()
+    assert again.record == first.record and not calls
+    assert capsys.readouterr().out == (f"[trid3nt] nothing changed since run {form.deck.run_id}; "
+                                       "change an input to re-solve\n")
     superseded = m.fill()
     m.FRICTION_COEFFICIENT = 35
     calls.clear()

@@ -136,13 +136,19 @@ class NamedStudy:
                             self.document["values"], self.document.get("resolved"))
 
     def screen(self) -> str:
-        return asyncio.run(self._stage("screen"))
+        from .runner import blocking
+
+        return blocking(lambda: self._stage("screen"))
 
     def calibrate(self) -> str:
-        return asyncio.run(self._stage("calibrate"))
+        from .runner import blocking
+
+        return blocking(lambda: self._stage("calibrate"))
 
     def resolve(self) -> str:
-        return asyncio.run(self._stage("resolve"))
+        from .runner import blocking
+
+        return blocking(lambda: self._stage("resolve"))
 
     async def _stage(self, name: str) -> str:
         from .script_run import current, interruptible

@@ -14,18 +14,34 @@ import logging
 import re
 import shutil
 import tempfile
+import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterator, Mapping
 
 from trid3nt.errors import DeclarationError
 from trid3nt.store import objects as storage
 from trid3nt.store.objects import CASE_BUCKETS, DigestMismatchError, sha256_of
+
+try:  # POSIX advisory locking; absent on Windows, where the file lock is a no-op.
+    import fcntl
+except ImportError:  # pragma: no cover - this box is Linux
+    fcntl = None  # type: ignore[assignment]
 
 logger = logging.getLogger("trid3nt.workspace.lock")
 
 __all__ = ["LOCK_FILENAME", "Lock", "canonical", "request_key"]
 
 LOCK_FILENAME = "trid3nt.lock"
+
+#: The file the lock's exclusive hold is taken on: a sidecar, because a save replaces the lock file's inode.
+_HOLD_FILENAME = ".trid3nt.lock.hold"
+
+#: One re-entrant guard per case root and how deep this process holds it: the file lock is taken once per process,
+#: as a second flock from the same process on another descriptor would wait on itself.
+_GUARDS: dict[str, threading.RLock] = {}
+_DEPTH: dict[str, int] = {}
+_GUARDING = threading.Lock()
 
 #: A fetched value's own fields that name a case object; any other string is the value as the source said it.
 _CASE_URI = tuple(f"s3://{bucket}/" for bucket in CASE_BUCKETS)
@@ -54,17 +70,27 @@ class Lock:
         #: The keys this task read or pinned, in order: which fetch answered which input.
         self.read: list[str] = []
 
+    @classmethod
+    @contextmanager
+    def edited(cls, root: Path) -> Iterator["Lock"]:
+        """The case's lock read, changed and written whole while no other process reads or writes it through here."""
+        with _held(root):
+            lock = cls(root)
+            yield lock
+            lock.save()
+
     def save(self) -> None:
         """Write the lock where its bytes changed; a lock read back and written again is the same file."""
         text = json.dumps(self.data, sort_keys=True, indent=2) + "\n"
-        if not self.path.is_file() or self.path.read_text(encoding="utf-8") != text:
-            with tempfile.NamedTemporaryFile(dir=self.root, prefix=".trid3nt-lock-", delete=False) as part:
-                path = Path(part.name)
-            try:
-                path.write_text(text, encoding="utf-8")
-                path.replace(self.path)
-            finally:
-                path.unlink(missing_ok=True)
+        with _held(self.root):
+            if not self.path.is_file() or self.path.read_text(encoding="utf-8") != text:
+                with tempfile.NamedTemporaryFile(dir=self.root, prefix=".trid3nt-lock-", delete=False) as part:
+                    path = Path(part.name)
+                try:
+                    path.write_text(text, encoding="utf-8")
+                    path.replace(self.path)
+                finally:
+                    path.unlink(missing_ok=True)
 
     def hold_template(self, source: bytes) -> str:
         """Keep the exact declaration bytes by hash and verify an existing object of that hash."""
@@ -217,6 +243,28 @@ class Lock:
         path = self.local(entry["uri"])
         _check(path, entry["sha256"])
         return _thaw(json.loads(path.read_bytes()))
+
+
+@contextmanager
+def _held(root: Path) -> Iterator[None]:
+    """The case lock's exclusive hold between processes, re-entrant within this one."""
+    key = str(root)
+    with _GUARDING:
+        guard = _GUARDS.setdefault(key, threading.RLock())
+    with guard:
+        depth = _DEPTH.get(key, 0)
+        _DEPTH[key] = depth + 1
+        handle = None
+        try:
+            if depth == 0 and fcntl is not None and root.is_dir():
+                handle = (root / _HOLD_FILENAME).open("a+")
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            _DEPTH[key] = depth
+            if handle is not None:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                handle.close()
 
 
 class _Unpinnable(TypeError):

@@ -252,6 +252,13 @@
         2
       ]
     },
+    "EPHEMERAL_BEATS": {
+      "unit": "beats",
+      "bounds": [
+        1,
+        1000
+      ]
+    },
     "AGENT_PORT": {
       "unit": "",
       "bounds": [

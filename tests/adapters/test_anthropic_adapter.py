@@ -389,10 +389,10 @@ def test_error_class_telemetry():
 
 
 @pytest.mark.asyncio
-async def test_dispatch_routes_to_anthropic(monkeypatch):
+async def test_dispatch_routes_to_anthropic(monkeypatch, user_setting):
     from trid3nt_harness.model.adapters import adapter as ad
 
-    monkeypatch.setenv("MODEL_PROVIDER", "anthropic")
+    user_setting(MODEL_PROVIDER="anthropic")
     _install_client(monkeypatch, lambda _n: _FakeStream([_text_event("routed")], _final_message()))
     events = [
         ev
@@ -403,9 +403,9 @@ async def test_dispatch_routes_to_anthropic(monkeypatch):
     assert any(isinstance(e, TextDeltaEvent) and e.delta == "routed" for e in events)
 
 
-def test_selected_model_passes_through_on_anthropic(monkeypatch):
+def test_selected_model_passes_through_on_anthropic(monkeypatch, user_setting):
     from trid3nt_harness.model.adapters import model_selection as ms
 
-    monkeypatch.setenv("MODEL_PROVIDER", "anthropic")
+    user_setting(MODEL_PROVIDER="anthropic")
     assert ms.resolve_selected_model("claude-opus-5") == ("claude-opus-5", None)
     assert ms.resolve_selected_model("local-default") == (None, None)

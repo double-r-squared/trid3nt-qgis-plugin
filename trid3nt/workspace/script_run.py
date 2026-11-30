@@ -4,11 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import io
-import os
 import pickle
-import runpy
 import signal
-import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
@@ -20,14 +17,13 @@ from uuid import uuid4
 from pydantic import BaseModel
 from trid3nt_contracts.common import SyntheticInput
 
-from trid3nt.errors import DeclarationError, DeclarativeError
+from trid3nt.errors import DeclarationError
 from trid3nt.inputs import slots
 from trid3nt.inputs.review import InputGateMode, ReviewOutcome
 from trid3nt.inputs.temporal import Series
 from trid3nt.workspace import runs
-from trid3nt.workspace.run_messages import RunEvent, RunInstruction
+from trid3nt.workspace.run_messages import RunEvent
 from trid3nt.runtime import module
-from trid3nt.solver.stop import Stopped
 
 _ACTIVE: ContextVar[ReviewedRun | None] = ContextVar("reviewed_script_run", default=None)
 
@@ -194,44 +190,3 @@ def interruptible():
         yield
     finally:
         loop.remove_signal_handler(signal.SIGTERM)
-
-
-def main() -> None:
-    """Bootstrap the private channel before running the same script a person downloads."""
-    descriptor = int(sys.argv[1])
-    os.set_inheritable(descriptor, False)
-    with Connection(descriptor) as channel:
-        handoff = channel.recv()
-        instruction = RunInstruction.model_validate(handoff["instruction"])
-        active = ReviewedRun(channel, handoff)
-        if active.handoff.get("remote_inputs") is not None:
-            from trid3nt.workspace.run_store import bind_verified_store
-
-            bind_verified_store(active.handoff["remote_inputs"])
-        _ACTIVE.set(active)
-        from trid3nt.mesh.session import _limit_to_cores
-
-        _limit_to_cores(active.handoff["cores"])
-        with runs.logging_run(instruction.run_id):
-            _run_script(active, instruction)
-
-
-def _run_script(active: ReviewedRun, instruction: RunInstruction) -> None:
-    try:
-        runpy.run_path(instruction.script, run_name="__main__")
-    except Stopped as stop:
-        active.event("stopped", stop.value, stop.why, active.record)
-    except DeclarativeError as exc:
-        args = (str(exc),) if exc.error_code == "ENGINE_IMAGE_MISSING" else ()
-        active.event("refused", exc.error_code, *args)
-    except Exception as exc:
-        if not getattr(exc, "error_code", None):
-            raise
-        active.event("refused", exc.error_code, str(exc))
-    except SystemExit as exc:
-        if active.failure is not None:
-            active.event("refused", *active.failure)
-        else:
-            active.event("refused", str(exc.code))
-    else:
-        active.event("complete", active.value, active.record)

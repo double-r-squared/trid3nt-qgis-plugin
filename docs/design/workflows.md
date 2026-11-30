@@ -722,6 +722,12 @@ The engine's `solve` hands it to `Workflow.stopped`, which publishes through the
 in their name, and the run's journal record carries `stopped`. A run whose output cannot be read honestly
 publishes nothing and says why on the record; either way the launch ends as the stop.
 
+The wait sits in the process that solves: the chat's script child, or an SDK run's runner child (`trid3nt/workspace/runner.py`).
+A process asked to stop for a reason other than the user's names it first (`solver.ask_cancel(reason, force=)`), so the
+container its cancelled wait stops records that reason and strength: an SDK run's `c.runs.cancel`, its
+`SOLVE_BUDGET_S` (`SCRIPT_TIME_BUDGET`) and a lapsed ephemeral waiter (`ephemeral_lapsed`) all end this way. An
+interrupt of an SDK caller stops its waiting on the runner, never the wait on the container (`docs/design/sdk.md`, The runner).
+
 ## Green-Ampt infiltration - the soil row and the conductivity it hands
 
 `telemac_rain_on_soil` is the rain-on-grid catchment with TELEMAC-2D's RAINFALL-RUNOFF MODEL 3. Its

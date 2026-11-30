@@ -1,7 +1,7 @@
 """The OpenRouter model-extensibility seam: the config route and the model filter.
 
 Offline. The route is ABSENT unless the active provider is openai; a well-formed
-body updates the env the adapter reads at its next call, resets the ``num_ctx``
+body writes the endpoint and model settings (the key and context size into the env) the adapter reads at its next call, resets the ``num_ctx``
 discovery cache and never echoes the key; a malformed body is an honest 400. The
 pure filter keeps free, tool-capable models and skips a malformed row."""
 
@@ -14,14 +14,12 @@ import pytest
 
 from door_client import drive
 
+from trid3nt.settings import user_values, write_user
 from trid3nt_harness.model.adapters import model_discovery
 from trid3nt_harness.model.guards import context_budget
 
 _PROVIDER_ENV = (
-    "MODEL_PROVIDER",
-    "TRID3NT_OPENAI_BASE_URL",
     "TRID3NT_OPENAI_API_KEY",
-    "TRID3NT_OPENAI_MODEL",
     "TRID3NT_OPENAI_NUM_CTX",
 )
 
@@ -56,13 +54,13 @@ def _dispatch(path: str, body: bytes):
 
 
 def test_provider_config_absent_when_provider_is_not_openai(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "anthropic")
+    write_user("MODEL_PROVIDER", "anthropic")
     out = _dispatch("/api/provider-config", b'{"model":"x"}')
     assert _status(out) == 404
 
 
 def test_provider_config_absent_when_provider_is_scripted(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+    write_user("MODEL_PROVIDER", "scripted")
     out = _dispatch("/api/provider-config", b'{"model":"x"}')
     assert _status(out) == 404
 
@@ -70,10 +68,10 @@ def test_provider_config_absent_when_provider_is_scripted(monkeypatch):
 
 
 def test_provider_config_updates_env_and_returns_host(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
-    monkeypatch.delenv("TRID3NT_OPENAI_BASE_URL", raising=False)
+    write_user("MODEL_PROVIDER", "openai")
+    write_user("MODEL_BASE_URL", None)
     monkeypatch.delenv("TRID3NT_OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("TRID3NT_OPENAI_MODEL", raising=False)
+    write_user("MODEL", None)
     monkeypatch.delenv("TRID3NT_OPENAI_NUM_CTX", raising=False)
     # Seed the window-discovery cache; the update must clear it.
     context_budget._WINDOW_CACHE[("openai", "some-model")] = context_budget.ContextWindow(
@@ -102,9 +100,9 @@ def test_provider_config_updates_env_and_returns_host(monkeypatch):
     # Env actually mutated -- the adapter reads these at the next call.
     import os
 
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "https://openrouter.ai/api/v1"
+    assert user_values()["MODEL_BASE_URL"] == "https://openrouter.ai/api/v1"
     assert os.environ["TRID3NT_OPENAI_API_KEY"] == "sk-or-SECRET-do-not-leak"
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == (
+    assert user_values()["MODEL"] == (
         "meta-llama/llama-3.3-70b-instruct:free"
     )
     assert os.environ["TRID3NT_OPENAI_NUM_CTX"] == "32768"
@@ -116,30 +114,30 @@ def test_provider_config_updates_env_and_returns_host(monkeypatch):
 
 
 def test_provider_config_partial_body_only_sets_present(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+    write_user("MODEL_PROVIDER", "openai")
+    write_user("MODEL_BASE_URL", "http://127.0.0.1:11434/v1")
     monkeypatch.setenv("TRID3NT_OPENAI_API_KEY", "keep-me")
-    monkeypatch.delenv("TRID3NT_OPENAI_MODEL", raising=False)
+    write_user("MODEL", None)
 
     # Only model present -> base_url + key untouched.
     out = _dispatch("/api/provider-config", b'{"model":"qwen3:8b-24k"}')
     assert _status(out) == 200
     import os
 
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "http://127.0.0.1:11434/v1"
+    assert user_values()["MODEL_BASE_URL"] == "http://127.0.0.1:11434/v1"
     assert os.environ["TRID3NT_OPENAI_API_KEY"] == "keep-me"
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == "qwen3:8b-24k"
+    assert user_values()["MODEL"] == "qwen3:8b-24k"
     assert _resp_body(out)["base_url_host"] == "127.0.0.1"
 
 
 def test_provider_config_empty_values_do_not_clobber(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    write_user("MODEL_PROVIDER", "openai")
     monkeypatch.setenv("TRID3NT_OPENAI_API_KEY", "existing-key")
     # A non-OpenRouter base URL, set explicitly rather than left ambient: an
     # OpenRouter endpoint demands a namespaced `vendor/model`, so reading
     # whatever this box's .env.local happens to export made this test's
     # result depend on the sourcing box rather than on this test's own setup.
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+    write_user("MODEL_BASE_URL", "http://127.0.0.1:11434/v1")
     # Empty api_key string must NOT overwrite an existing key.
     out = _dispatch("/api/provider-config", b'{"api_key":"","model":"m"}')
     assert _status(out) == 200
@@ -149,7 +147,7 @@ def test_provider_config_empty_values_do_not_clobber(monkeypatch):
 
 
 def test_provider_config_malformed_body_is_honest_400(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    write_user("MODEL_PROVIDER", "openai")
     out = _dispatch("/api/provider-config", b"not json at all")
     assert _status(out) == 400
     # Error is generic and does NOT echo the raw body.
@@ -158,7 +156,7 @@ def test_provider_config_malformed_body_is_honest_400(monkeypatch):
 
 
 def test_provider_config_non_object_body_is_400(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    write_user("MODEL_PROVIDER", "openai")
     out = _dispatch("/api/provider-config", b'["a","list"]')
     assert _status(out) == 400
 
@@ -172,9 +170,9 @@ def test_provider_config_non_object_body_is_400(monkeypatch):
 
 
 def _seed_provider_env(monkeypatch, base_url: str, model: str) -> None:
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", base_url)
-    monkeypatch.setenv("TRID3NT_OPENAI_MODEL", model)
+    write_user("MODEL_PROVIDER", "openai")
+    write_user("MODEL_BASE_URL", base_url)
+    write_user("MODEL", model)
     monkeypatch.setenv("TRID3NT_OPENAI_API_KEY", "seeded-key")
 
 
@@ -193,8 +191,8 @@ def test_coherent_openrouter_pair_is_applied(monkeypatch):
 
     assert _status(out) == 200
     assert _resp_body(out)["base_url_host"] == "openrouter.ai"
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "https://openrouter.ai/api/v1"
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == "deepseek/deepseek-chat"
+    assert user_values()["MODEL_BASE_URL"] == "https://openrouter.ai/api/v1"
+    assert user_values()["MODEL"] == "deepseek/deepseek-chat"
 
 
 def test_coherent_ollama_pair_is_applied(monkeypatch):
@@ -210,8 +208,8 @@ def test_coherent_ollama_pair_is_applied(monkeypatch):
     out = _dispatch("/api/provider-config", body)
 
     assert _status(out) == 200
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "http://127.0.0.1:11434/v1"
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == "llama3.1:8b"
+    assert user_values()["MODEL_BASE_URL"] == "http://127.0.0.1:11434/v1"
+    assert user_values()["MODEL"] == "llama3.1:8b"
 
 
 def test_ollama_base_url_with_openrouter_model_is_rejected(monkeypatch):
@@ -235,8 +233,8 @@ def test_ollama_base_url_with_openrouter_model_is_rejected(monkeypatch):
     assert "meta-llama/llama-3.3-70b-instruct:free" in err
     assert "Ollama" in err
     # No partial mutation: BOTH vars are exactly as seeded.
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "https://openrouter.ai/api/v1"
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == (
+    assert user_values()["MODEL_BASE_URL"] == "https://openrouter.ai/api/v1"
+    assert user_values()["MODEL"] == (
         "meta-llama/llama-3.3-70b-instruct:free"
     )
 
@@ -257,7 +255,7 @@ def test_openrouter_base_url_with_bare_tag_is_rejected(monkeypatch):
     assert "openrouter.ai" in err
     assert "qwen3:8b-24k" in err
     assert "vendor/model" in err
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "http://127.0.0.1:11434/v1"
+    assert user_values()["MODEL_BASE_URL"] == "http://127.0.0.1:11434/v1"
     # The rejected key never landed, and never rode back out in the response.
     assert os.environ["TRID3NT_OPENAI_API_KEY"] == "seeded-key"
     assert b"sk-or-NEW-SECRET" not in out
@@ -278,7 +276,7 @@ def test_unknown_provider_endpoint_is_not_gated(monkeypatch):
     out = _dispatch("/api/provider-config", body)
 
     assert _status(out) == 200
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == "meta-llama/Llama-3.1-8B-Instruct"
+    assert user_values()["MODEL"] == "meta-llama/Llama-3.1-8B-Instruct"
 
 
 # --- the live /api/tags probe (namespaced id vs Ollama only) ----------------
@@ -337,7 +335,7 @@ def test_namespaced_model_absent_from_ollama_is_rejected(monkeypatch):
     err = _resp_body(out)["error"]
     assert "deepseek/deepseek-chat" in err
     assert "127.0.0.1" in err
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "https://openrouter.ai/api/v1"
+    assert user_values()["MODEL_BASE_URL"] == "https://openrouter.ai/api/v1"
 
 
 def test_namespaced_model_installed_in_ollama_is_accepted(monkeypatch):
@@ -357,7 +355,7 @@ def test_namespaced_model_installed_in_ollama_is_accepted(monkeypatch):
     out = _dispatch("/api/provider-config", body)
 
     assert _status(out) == 200
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == "hf.co/user/some-model"
+    assert user_values()["MODEL"] == "hf.co/user/some-model"
 
 
 def test_probe_unreachable_does_not_reject(monkeypatch):
@@ -373,8 +371,8 @@ def test_probe_unreachable_does_not_reject(monkeypatch):
     )
 
     assert _status(out) == 200
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "http://127.0.0.1:11434/v1"
-    assert os.environ["TRID3NT_OPENAI_MODEL"] == "deepseek/deepseek-chat"
+    assert user_values()["MODEL_BASE_URL"] == "http://127.0.0.1:11434/v1"
+    assert user_values()["MODEL"] == "deepseek/deepseek-chat"
 
 
 def test_probe_empty_or_unusable_body_does_not_reject(monkeypatch):
@@ -389,7 +387,7 @@ def test_probe_empty_or_unusable_body_does_not_reject(monkeypatch):
         "/api/provider-config", b'{"base_url":"http://127.0.0.1:11434/v1"}'
     )
     assert _status(out) == 200
-    assert os.environ["TRID3NT_OPENAI_BASE_URL"] == "http://127.0.0.1:11434/v1"
+    assert user_values()["MODEL_BASE_URL"] == "http://127.0.0.1:11434/v1"
 
     _install_tags_probe(monkeypatch, payload="not-a-dict")
     out = _dispatch(
@@ -488,11 +486,9 @@ class _FakeHttpxClient:
 def test_fetch_local_models_routes_to_openrouter(monkeypatch):
     import httpx
 
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    write_user("MODEL_BASE_URL", "https://openrouter.ai/api/v1")
     monkeypatch.setenv("TRID3NT_OPENAI_API_KEY", "sk-or-live-key")
-    monkeypatch.setenv(
-        "TRID3NT_OPENAI_MODEL", "qwen/qwen-2.5-72b-instruct:free"
-    )
+    write_user("MODEL", "qwen/qwen-2.5-72b-instruct:free")
     # Fresh cache so the fetch actually runs.
     model_discovery._OPENROUTER_MODELS_CACHE.clear()
     _FakeHttpxClient.calls = 0
@@ -532,7 +528,7 @@ def test_fetch_local_models_routes_to_openrouter(monkeypatch):
 def test_fetch_openrouter_upstream_error_is_typed(monkeypatch):
     import httpx
 
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    write_user("MODEL_BASE_URL", "https://openrouter.ai/api/v1")
     monkeypatch.delenv("TRID3NT_OPENAI_API_KEY", raising=False)
     model_discovery._OPENROUTER_MODELS_CACHE.clear()
 

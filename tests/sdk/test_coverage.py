@@ -15,6 +15,9 @@ from trid3nt.inputs.coverage import ACCEPT, INTERPOLATE, MERGE, Step
 
 from tests.sdk.test_fill_deck import _stubbed
 
+#: Each run here stubs its workflow, so its runner solves in this process.
+pytestmark = pytest.mark.usefixtures("inline_runner")
+
 #: The zero-fetch dye release with its bed left for each test to hand.
 _DYE = dict(
     release=[-122.669784, 45.518485], spill_duration_s=300.0, event_time="2024-03-01T12:00:00Z",

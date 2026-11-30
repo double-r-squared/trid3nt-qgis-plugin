@@ -157,3 +157,13 @@ def test_a_show_inside_a_case_writes_its_png_to_the_cases_views(tmp_path, backen
     row = _depth_row(tmp_path)
     display.show(row, root=tmp_path)
     assert _png_size((tmp_path / "data" / "views" / "depth.png").read_bytes())[0] <= 800
+
+
+def test_a_fetched_input_with_no_store_bound_writes_into_the_case_its_host_bound(tmp_path, backends):
+    row = _depth_row(tmp_path)
+    token = display.bind_views(tmp_path)
+    try:
+        display.fetched("spec", {}, row, visualize=None, purpose="bed")
+    finally:
+        display.reset_views(token)
+    assert _png_size((tmp_path / "data" / "views" / "depth.png").read_bytes())[0] <= 800

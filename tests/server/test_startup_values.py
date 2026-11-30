@@ -23,3 +23,7 @@ def test_docker_host_is_the_setting_else_the_users_rootless_socket(monkeypatch, 
     user_settings(DOCKER_HOST="tcp://10.0.0.2:2375")
     main._bind_docker_host()
     assert os.environ["DOCKER_HOST"] == "tcp://10.0.0.2:2375"
+    # The environment states nothing: the setting stands over a DOCKER_HOST the shell carries.
+    monkeypatch.setenv("DOCKER_HOST", "tcp://10.9.9.9:2375")
+    main._bind_docker_host()
+    assert os.environ["DOCKER_HOST"] == "tcp://10.0.0.2:2375"

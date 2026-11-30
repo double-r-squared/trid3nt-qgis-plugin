@@ -19,7 +19,7 @@ from .run_messages import LEVELS, RunEvent
 
 logger = logging.getLogger("trid3nt.workspace.runs")
 
-__all__ = ["RunLog", "Runs", "close", "logging_run", "name", "record", "submit"]
+__all__ = ["RunLog", "Runs", "close", "logging_run", "name", "record", "say", "show", "submit"]
 
 #: Seconds the writer waits after a write, so a burst of events lands as one object.
 _COALESCE_S = 0.5
@@ -44,6 +44,8 @@ class RunLog:
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        #: Where every event is also handed as it is added: a runner's child tells its runner over its channel.
+        self.tap: Any = None
 
     def name(self, run_id: str | None) -> None:
         """Give the log its run: from here it is written, after what the run's log already holds."""
@@ -71,6 +73,17 @@ class RunLog:
             self._lines.append(line)
             self._dirty = True
         self._wake.set()
+
+    def held(self) -> list[str]:
+        """The lines a log that has no run yet holds, for the process that takes the run on to continue."""
+        with self._lock:
+            return list(self._lines) if self.run_id is None else []
+
+    def hold(self, lines: list[str]) -> None:
+        """Begin with ``lines`` another process held before it handed the run on."""
+        with self._lock:
+            self._lines[:0] = lines
+            self._dirty = self._dirty or bool(lines)
 
     def close(self) -> None:
         """Write what is held and end the writer; later events are dropped."""
@@ -171,8 +184,21 @@ def submit(event: RunEvent) -> None:
         log._noted.add(event.args[0])
     if log is not None and not log.closed:
         log.add(event.model_dump_json())
-    if _PRINT.get() and LEVELS.get(event.kind, 1) <= _verbose():
-        print(f"[trid3nt] {_said(event)}", flush=True)
+        if log.tap is not None:
+            log.tap(event)
+    if _PRINT.get():
+        show(event)
+
+
+def show(event: RunEvent) -> None:
+    """Print one event where VERBOSE reaches its level."""
+    if LEVELS.get(event.kind, 1) <= _verbose():
+        say(_said(event))
+
+
+def say(text: str) -> None:
+    """Print one line of the run to the person who started or waits on it."""
+    print(f"[trid3nt] {text}", flush=True)
 
 
 def _verbose() -> int:
@@ -208,7 +234,7 @@ def _said(event: RunEvent) -> str:
 
 
 class Runs:
-    """The runs of one case directory, read back from their logs."""
+    """The runs of one case directory: each read back from its log, and stopped from outside its script."""
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
@@ -225,3 +251,11 @@ class Runs:
             raise DeclarationError(f"the case holds no log for run {run_id}.", error_code="RUN_LOG_MISSING")
         events = (RunEvent.model_validate_json(line) for line in path.read_text("utf-8").splitlines() if line)
         return [event for event in events if LEVELS.get(event.kind, 1) <= level]
+
+    def cancel(self, run_id: str, force: bool = False) -> Any:
+        """Stop a run started from plain Python, from outside the script that started it -> how it ended, once it has:
+        graceful lets the engine stop itself and keep what it wrote, ``force`` kills its container. A run whose
+        runner is gone has its container stopped by name; a run the case never started refuses ``RUN_UNKNOWN``."""
+        from .runner import cancel_run
+
+        return cancel_run(self.root, run_id, force=force)

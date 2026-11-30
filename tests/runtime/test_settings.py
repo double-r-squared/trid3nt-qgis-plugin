@@ -63,6 +63,7 @@ def test_a_real_setting_read_is_a_float_and_an_unknown_name_offers_the_nearest()
 
 
 def test_the_user_file_is_written_whole_held_to_its_range_and_reset_by_none(user_settings):
+    user_settings(MODEL_PROVIDER=None)
     path = settings.write_user("FILL_MAX_DISTANCE", 300)
     assert json.loads(path.read_text()) == {"FILL_MAX_DISTANCE": 300}
     with pytest.raises(SlotRefused):

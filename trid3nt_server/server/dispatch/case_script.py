@@ -29,17 +29,31 @@ from trid3nt.assist.codegen import check_lines, check_study_lines
 _ID = TypeAdapter(ULIDStr)
 
 
-def host():
-    """Offer a writer only for a live turn with a validated case id."""
-    case_id = current_turn_case()
-    if case_id is None or current_emitter() is None:
+def case_root(case_id: str | None) -> Path | None:
+    """The directory a chat case keeps its scripts, pins and views in; ``None`` for an id that is no case's."""
+    if case_id is None:
         return None
     try:
         _ID.validate_python(case_id)
     except ValidationError:
         return None
     home = Path(os.environ.get("TRID3NT_HOME") or Path.home() / ".trid3nt").expanduser()
-    return partial(archive, home / "cases" / case_id)
+    return home / "cases" / case_id
+
+
+def bind_case_views(case_id: str | None) -> Any:
+    """Bind the turn's case as where a fetched input's image lands -> the token."""
+    from trid3nt.render.display import bind_views
+
+    return bind_views(case_root(case_id))
+
+
+def host():
+    """Offer a writer only for a live turn with a validated case id."""
+    root = case_root(current_turn_case())
+    if root is None or current_emitter() is None:
+        return None
+    return partial(archive, root)
 
 
 def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:

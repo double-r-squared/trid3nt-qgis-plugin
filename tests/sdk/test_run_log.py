@@ -20,6 +20,9 @@ from .test_model import _ZERO_FETCH, _Published
 
 RUN = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
+#: Each run here stubs its workflow, so its runner solves in this process.
+pytestmark = pytest.mark.usefixtures("inline_runner")
+
 
 def _launch_that_speaks(monkeypatch):
     async def launch(self, state):

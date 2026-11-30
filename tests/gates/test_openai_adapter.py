@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from trid3nt.settings import write_user
 from trid3nt_contracts.message import Message, Part, ToolCall, ToolDeclaration, ToolResponse
 
 from trid3nt_harness.model.guards.context_budget import ContextWindow, WINDOW_SOURCE_ENV
@@ -411,8 +412,8 @@ class TestStreamOpenai:
     async def _collect_events(self, chunks: list) -> list:
         """Run stream_openai with a mocked client, collect all events."""
         import os
-        os.environ["TRID3NT_OPENAI_BASE_URL"] = "http://localhost:11434/v1"
-        os.environ["TRID3NT_OPENAI_MODEL"] = "test-model"
+        write_user("MODEL_BASE_URL", "http://localhost:11434/v1")
+        write_user("MODEL", "test-model")
         os.environ["TRID3NT_OPENAI_API_KEY"] = "not-needed"
 
         # Build an async mock context manager for the stream.
@@ -503,8 +504,8 @@ class TestStreamOpenai:
     async def test_no_tool_declarations_sends_no_tools(self):
         """When tool_declarations is None/empty, no 'tools' key in request."""
         import os
-        os.environ["TRID3NT_OPENAI_BASE_URL"] = "http://localhost:11434/v1"
-        os.environ["TRID3NT_OPENAI_MODEL"] = "test-model"
+        write_user("MODEL_BASE_URL", "http://localhost:11434/v1")
+        write_user("MODEL", "test-model")
         os.environ["TRID3NT_OPENAI_API_KEY"] = "not-needed"
 
         captured_kwargs: dict = {}
@@ -537,35 +538,35 @@ class TestStreamOpenai:
 class TestOpenaiModelPrecedence:
     """Per-turn session model overrides the TRID3NT_OPENAI_MODEL default."""
 
-    def test_session_model_overrides_env_default(self, monkeypatch):
+    def test_session_model_overrides_env_default(self, monkeypatch, user_setting):
         from trid3nt_harness.model.adapters.openai_adapter import openai_model
 
-        monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "qwen3:8b-16k")
+        user_setting(MODEL="qwen3:8b-16k")
         assert openai_model("llama3.2:3b") == "llama3.2:3b"
 
-    def test_env_default_used_when_no_session_model(self, monkeypatch):
+    def test_env_default_used_when_no_session_model(self, monkeypatch, user_setting):
         from trid3nt_harness.model.adapters.openai_adapter import openai_model
 
-        monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "qwen3:8b-16k")
+        user_setting(MODEL="qwen3:8b-16k")
         assert openai_model(None) == "qwen3:8b-16k"
 
-    def test_session_model_passes_through_whatever_its_shape(self, monkeypatch):
+    def test_session_model_passes_through_whatever_its_shape(self, monkeypatch, user_setting):
         from trid3nt_harness.model.adapters.openai_adapter import openai_model
 
-        monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "qwen3:8b-16k")
+        user_setting(MODEL="qwen3:8b-16k")
         for session_model in ("qwen3:0.6b", "us.anthropic.claude-x", "anthropic.y"):
             assert openai_model(session_model) == session_model
 
-    def test_session_model_works_with_no_env_default(self, monkeypatch):
+    def test_session_model_works_with_no_env_default(self, monkeypatch, user_setting):
         from trid3nt_harness.model.adapters.openai_adapter import openai_model
 
-        monkeypatch.delenv("TRID3NT_OPENAI_MODEL", raising=False)
+        user_setting(MODEL=None)
         assert openai_model("llama3.2:3b") == "llama3.2:3b"
 
-    def test_nothing_configured_raises(self, monkeypatch):
+    def test_nothing_configured_raises(self, monkeypatch, user_setting):
         from trid3nt_harness.model.adapters.openai_adapter import openai_model
 
-        monkeypatch.delenv("TRID3NT_OPENAI_MODEL", raising=False)
+        user_setting(MODEL=None)
         with pytest.raises(RuntimeError):
             openai_model(None)
 
@@ -619,8 +620,10 @@ def _make_stream(chunks: list) -> MagicMock:
 
 class TestContextBudgetWiring:
     def _env(self, monkeypatch):
-        monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://localhost:11434/v1")
-        monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "test-model")
+        from trid3nt.settings import write_user
+
+        write_user("MODEL_BASE_URL", "http://localhost:11434/v1")
+        write_user("MODEL", "test-model")
         monkeypatch.setenv("TRID3NT_OPENAI_API_KEY", "not-needed")
 
     def _long_history(self, n: int = 60) -> list[Message]:
@@ -813,8 +816,10 @@ class TestContextBudgetWiring:
 
 class TestMaxTokensCap:
     def _env(self, monkeypatch):
-        monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://localhost:11434/v1")
-        monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "test-model")
+        from trid3nt.settings import write_user
+
+        write_user("MODEL_BASE_URL", "http://localhost:11434/v1")
+        write_user("MODEL", "test-model")
         monkeypatch.setenv("TRID3NT_OPENAI_API_KEY", "not-needed")
 
     @pytest.mark.asyncio

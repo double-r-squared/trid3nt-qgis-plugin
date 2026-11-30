@@ -15,6 +15,7 @@ from trid3nt.runtime import script
 from trid3nt.runtime.fill import Fill, production
 from trid3nt.runtime.workflow import Deck
 from trid3nt.solver.stop import Stopped
+from trid3nt.workspace import runner
 from trid3nt_server.server.dispatch import script_child
 from trid3nt_server.server.dispatch.case_script import archive
 
@@ -34,7 +35,8 @@ from trid3nt.errors import DeclarationError
 from trid3nt.inputs.temporal import Series
 from trid3nt.render.emission import current_emitter
 from trid3nt.render.formats import record_run_outputs
-from trid3nt.workspace.script_run import current, main, study_review
+from trid3nt.workspace.runner import main
+from trid3nt.workspace.script_run import current, study_review
 from trid3nt.store import objects, journal
 from trid3nt.runtime.workflow import RunResult
 from trid3nt.solver.stop import Stopped
@@ -124,8 +126,8 @@ def prepared(tmp_path, monkeypatch):
     store = objects.FileStore(tmp_path / "store")
     monkeypatch.setattr(objects, "client", lambda: store)
     monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
-    monkeypatch.setattr(script_child, "_BOOT", _BOOT)
-    monkeypatch.setattr(script_child, "cancel", lambda run_id, **_: None)
+    monkeypatch.setattr(runner, "_BOOT", _BOOT)
+    monkeypatch.setattr(runner, "cancel", lambda run_id, **_: None)
     monkeypatch.setenv("SCRIPT_TEST_STORE", str(store.root))
     monkeypatch.setenv("SCRIPT_TEST_RUN", _RUN)
     monkeypatch.setenv("SCRIPT_TEST_MODE", "normal")
@@ -179,7 +181,7 @@ async def test_stop_gets_the_childs_stopped_record(prepared, monkeypatch):
     emitter = Emitter()
     monkeypatch.setattr(script_child, "current_emitter", lambda: emitter)
     monkeypatch.setenv("SCRIPT_TEST_MODE", "stopped")
-    monkeypatch.setattr(script_child, "DOCKER_KILL_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(runner, "DOCKER_KILL_TIMEOUT_S", 0.2)
     path, deck, receipt, _ = prepared
     task = asyncio.create_task(script_child.run(path, deck, receipt))
     await asyncio.wait_for(emitter.started.wait(), 10)

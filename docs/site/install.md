@@ -254,8 +254,8 @@ make minio                                   # MinIO + bucket init (if not alrea
 sg docker -c 'bash scripts/start_agent.sh'   # agent (WS :8765, HTTP :8766) -- inside the docker group
 ```
 
-`start_agent.sh` exports `DOCKER_HOST` pointing at the rootless docker socket when you have not
-set it, since that is the engine holding the locally built worker images -- set it yourself
+The daemon points docker at the `DOCKER_HOST` setting, else the rootless docker socket, since that
+is the engine holding the locally built worker images -- state the setting
 (`unix:///var/run/docker.sock`) for a rootful daemon. Each start script is stop-then-start (kills
 a prior instance via its pidfile), writes a PID to `run/*.pid`, and logs to `logs/*.log`. `make
 agent` also works but does not enter the docker group -- use the `sg docker -c` form so the agent

@@ -49,13 +49,13 @@ def _run(coro):
     ("scripted", True), ("replay", True), ("fake", True), ("SCRIPTED", True),
     ("bedrock", False), ("vertex", False), ("", False),
 ])
-def test_model_provider_is_scripted(monkeypatch, val, expected):
-    monkeypatch.setenv("MODEL_PROVIDER", val)
+def test_model_provider_is_scripted(monkeypatch, val, expected, user_setting):
+    user_setting(MODEL_PROVIDER=val)
     assert sa.model_provider_is_scripted() is expected
 
 
-def test_model_provider_unset_is_not_scripted(monkeypatch):
-    monkeypatch.delenv("MODEL_PROVIDER", raising=False)
+def test_model_provider_unset_is_not_scripted(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER=None)
     assert sa.model_provider_is_scripted() is False
 
 
@@ -134,11 +134,11 @@ def test_stream_scripted_exhausted_emits_terminal_text_no_loop():
     assert not any(isinstance(e, FunctionCallEvent) for e in evs)
 
 
-def test_dispatch_routes_to_scripted_with_no_client(monkeypatch):
+def test_dispatch_routes_to_scripted_with_no_client(monkeypatch, user_setting):
     """stream_events_with_contents must yield the scripted
     tool call when MODEL_PROVIDER=scripted -- proving the adapter.py seam routes
     BEFORE any provider client path (zero cost, no key)."""
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+    user_setting(MODEL_PROVIDER="scripted")
     sa.set_script([{"text": "Running SWAN.", "tool_call": {"name": "swan_wave_field",
                                                             "args": {"bbox": [-85.55, 29.85, -85.3, 30.05]}}}])
     evs = _run(_collect(stream_events_with_contents(
@@ -152,20 +152,20 @@ def test_dispatch_routes_to_scripted_with_no_client(monkeypatch):
 # A provider with no adapter -- and any unknown value -- raises the typed
 # error rather than falling through to a client.
 @pytest.mark.parametrize("prov", ["vertex", "gemini", "GEMINI", "googlegenai", "gpt"])
-def test_removed_and_unknown_providers_raise_unsupported(monkeypatch, prov):
+def test_removed_and_unknown_providers_raise_unsupported(monkeypatch, prov, user_setting):
     from trid3nt_harness.model.adapters.adapter import UnsupportedModelProviderError
 
-    monkeypatch.setenv("MODEL_PROVIDER", prov)
+    user_setting(MODEL_PROVIDER=prov)
     with pytest.raises(UnsupportedModelProviderError):
         _run(_collect(stream_events_with_contents(
             contents=[{"role": "user"}],
         )))
 
 
-def test_a_session_that_selects_the_smoke_model_is_answered_from_the_conversation_on_any_provider(monkeypatch):
+def test_a_session_that_selects_the_smoke_model_is_answered_from_the_conversation_on_any_provider(monkeypatch, user_setting):
     from trid3nt_contracts.message import Message
 
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+    user_setting(MODEL_PROVIDER="openai")
 
     def answer(contents):
         return _run(_collect(stream_events_with_contents(contents, model_id=sa.SMOKE_MODEL_ID)))
@@ -179,7 +179,7 @@ def test_a_session_that_selects_the_smoke_model_is_answered_from_the_conversatio
     assert "geocoded" in closing[0].delta
 
 
-def test_another_model_id_does_not_reach_the_scripted_path(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "bedrock")
+def test_another_model_id_does_not_reach_the_scripted_path(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER="bedrock")
     with pytest.raises(Exception):
         _run(_collect(stream_events_with_contents([], model_id="something-else")))

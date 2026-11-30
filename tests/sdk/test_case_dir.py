@@ -45,8 +45,6 @@ from trid3nt.store import objects
 objects._SETTINGS_FILE = Path("/nonexistent/.env.local")
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.sources._router import router
-from trid3nt.engines.telemac import engine
-from trid3nt.engines.telemac.errors import TelemacError
 from trid3nt.workspace.model import _deck, _manifest_rows
 from trid3nt import case
 
@@ -66,11 +64,24 @@ def fetch(spec, raw):
         out.write(np.full((40, 80), -4.0, dtype="float32"), 1)
     return LayerURI(layer_id="etopo-bed", name="bed", layer_type="raster", uri="s3://cache/upstream/bed.tif", units="m")
 
+_SOLVE = '''
+from pathlib import Path
+from trid3nt.store import objects
+objects._SETTINGS_FILE = Path("/nonexistent/.env.local")
+from trid3nt.engines.telemac import engine
+from trid3nt.engines.telemac.errors import TelemacError
+
 async def at_the_deck(**_kwargs):
     raise TelemacError("stopped once the deck is staged", error_code="STOPPED_AT_THE_DECK")
 
-router._keyed = fetch
 engine.solve_case = at_the_deck
+'''
+
+router._keyed = fetch
+from trid3nt.workspace import runner
+# The run solves in its runner's child: that interpreter stops at the staged deck too.
+runner._SERVE = ("from trid3nt.workspace import runner\nrunner._BOOT = " + repr(_SOLVE + runner._BOOT) + "\n"
+                 + runner._SERVE)
 c = case(root)
 m = c.telemac_dye_release(**values)
 form = m.fill()

@@ -1,10 +1,11 @@
-"""A Model: one simulation over one template, edited by attribute, checked on set, filled to its deck and run in-process.
+"""A Model: one simulation over one template, edited by attribute, checked on set, filled to its deck and run.
 
 Every name resolves through the workflow's one lookup, and a value is held as the run states it, so the fill
 takes it as it takes a call's. The model is held unattended: nothing asks a person, the person's AUTO setting
-is never read, and no source is picked for an input the model leaves unstated. It fills and runs in its case
-directory, and what it read, wrote and ran is written to the case's lock. ``strict`` and ``steps`` are the model's
-own: whether an unresolved coverage shortfall refuses, and the coverage steps it states over its template's.
+is never read, and no source is picked for an input the model leaves unstated. It fills in this process and its run
+solves under a runner of its own, both in its case directory, and what it read, wrote and ran is written to the
+case's lock. ``strict`` and ``steps`` are the model's own: whether an unresolved coverage shortfall refuses, and the
+coverage steps it states over its template's.
 """
 
 from __future__ import annotations
@@ -12,10 +13,12 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import pickle
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
 from trid3nt.errors import DeclarationError, DeclarativeError
 from trid3nt.inputs.coverage import Coverage, Shortfall, Step, strictness
@@ -452,7 +455,7 @@ class Model:
             return _form(deck.state, staged, strict=self.strict)
         bind_turn_case(self._case.name)
         warning = self._template_warning()
-        with self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
+        with _person(), self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
             state, staged, refusal = await self._filling(warning)
         from dataclasses import replace
 
@@ -467,23 +470,29 @@ class Model:
     def fill(self) -> Form:
         """Every input answered and, where they all are, the deck written and checked -> the form; nothing is solved.
         Each fetch is read through the case's lock, and what the fill read and wrote is written to it."""
-        return asyncio.run(self._fill())
+        from .runner import blocking
+
+        return blocking(self._fill)
 
     def _locked(self, state: Fill, staged: Staged | None) -> None:
         """The model's row of the case's lock after a fill: its template and version, what each input read, and
         the mesh and deck it wrote."""
-        lock = self._case.lock
-        row = lock.data["models"].get(self._template.key) or {}
-        if row.get("model") != self.version:
-            row = {}
-        row.update(template={"name": self._workflow.name, "version": self._template.sha256,
-                             "path": self._template.path, "upstream": self._template.upstream,
-                             "upstream_version": self._template.upstream_sha256},
-                   model=self.version, configuration=self._configuration(), inputs=_read(lock, state, self._taken),
-                   mesh=None if staged is None else staged.mesh,
-                   deck=None if staged is None else {"sha256": staged.sha256, "files": dict(staged.files)})
-        lock.data["models"][self._template.key] = row
-        lock.save()
+        from .lock import Lock
+
+        bound = self._case.lock
+        inputs = _read(bound, state, self._taken)
+        with Lock.edited(self._case.root) as lock:
+            row = lock.data["models"].get(self._template.key) or {}
+            if row.get("model") != self.version:
+                row = {}
+            row.update(template={"name": self._workflow.name, "version": self._template.sha256,
+                                 "path": self._template.path, "upstream": self._template.upstream,
+                                 "upstream_version": self._template.upstream_sha256},
+                       model=self.version, configuration=self._configuration(), inputs=inputs,
+                       mesh=None if staged is None else staged.mesh,
+                       deck=None if staged is None else {"sha256": staged.sha256, "files": dict(staged.files)})
+            lock.data["models"][self._template.key] = row
+        bound.data = lock.data
 
     def _row(self) -> dict[str, Any]:
         """The model's row of the case's lock as the file holds it, without the images a run adds."""
@@ -536,78 +545,112 @@ class Model:
         bind_turn_case(self._case.name)
         named = self._named()
         warning = self._template_warning()
-        with self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
-            refused = self.strict and (warning is not None or self._study_warnings())
-            if warning is not None:
-                runs.record("warning", warning.code)
-            written = None if refused else self._current()
-            if written is None:
-                state, staged, refusal = await self._filling(warning)
-                if not state.ready or refusal is not None:
-                    code, sentence = refusal or state.refusal()
-                    from dataclasses import replace
+        from . import runner
 
-                    form = _form(state, staged, refusal, strict=self.strict, warning=warning)
-                    runs.record("refused", code, sentence)
-                    return Failure(code, sentence, replace(form, warnings=(*form.warnings, *self._study_warnings())))
-                written = self._written
-            runs.name(written.deck.run_id)
-            # A deck is solved once: the next run fills again, under a new run id.
-            object.__setattr__(self, "_written", None)
-            try:
-                published = await self._workflow.execute(written.state, written.deck)
-            except Exception as failed:  # noqa: BLE001 - a typed failure is returned, anything else is a fault
-                if getattr(failed, "error_code", None) is None:
-                    raise
-                runs.record("refused", str(failed.error_code), said(failed))
-                return Failure(str(failed.error_code), said(failed))
-            if isinstance(published, Mapping) and published.get("status") == "error":
-                runs.record("refused", str(published.get("error_code")), str(published.get("error_message")))
-                return Failure(str(published.get("error_code")), str(published.get("error_message")))
-            record = await asyncio.to_thread(_record, self._case.name, named)
-            await asyncio.to_thread(self._ran, record, written.deck)
-            runs.name(record.get("run_id"))
-            runs.record("complete", None, record)
-        return Result(run_id=record.get("run_id"), value=published, record=record, root=self._case.root)
+        with _person():
+            with self._case.bound(), unattended(), strictness(self.strict), \
+                    runs.logging_run(printer=True) as log:
+                refused = self.strict and (warning is not None or self._study_warnings())
+                if warning is not None:
+                    runs.record("warning", warning.code)
+                written = None if refused else self._current()
+                if written is None and not refused:
+                    row = self._row()
+                    held = runner.ran_before(self._case.root, self.version, (row.get("deck") or {}).get("sha256")
+                                             if row.get("model") == self.version else None)
+                    if held is not None:
+                        runs.close()
+                        return await self._attached(held)
+                if written is None:
+                    state, staged, refusal = await self._filling(warning)
+                    if not state.ready or refusal is not None:
+                        code, sentence = refusal or state.refusal()
+                        from dataclasses import replace
 
-    def _ran(self, record: Mapping[str, Any], deck: Deck) -> None:
-        """What the run ran, onto the model's row of the lock - the images of its engine, and the mesh and deck of a
-        launch that wrote its deck inside its solve - and the lock as it then stands kept under ``versions/`` by the
-        model's version."""
-        lock = self._case.lock
-        row = lock.data["models"][self._template.key]
-        run_id, engine = str(record.get("run_id") or ""), str(record.get("engine") or "")
-        if row.get("deck") is None:
-            row["mesh"] = (record.get("mesh") or {}).get("key")
-            row["deck"] = _deck(self._case.root, _manifest_rows(self._case.root, engine, run_id))
-        row["images"] = _images(self._case.root, engine, run_id)
-        mesh = (deck.state.env.run.get("mesh") or {}) if deck.state.env else {}
-        artifact = mesh.get("artifact") if isinstance(mesh, Mapping) else None
-        if deck.staged.get("inputs") and hasattr(artifact, "to_json") and engine in {"modflow", "telemac"}:
-            from trid3nt.inputs.run import FinishedRun
-            from trid3nt.mesh.step import mesh_record
-            from .version import hold_finished
+                        form = _form(state, staged, refusal, strict=self.strict, warning=warning)
+                        runs.record("refused", code, sentence)
+                        return Failure(code, sentence, replace(form, warnings=(*form.warnings,
+                                                                               *self._study_warnings())))
+                    written = self._written
+                held = runner.ran_before(self._case.root, self.version,
+                                         None if written.staged is None else written.staged.sha256)
+                if held is not None:
+                    self._drop()
+                    runs.close()
+                    return await self._attached(held)
+                runs.name(written.deck.run_id)
+                # A deck is solved once: the next run fills again, under a new run id.
+                object.__setattr__(self, "_written", None)
+                try:
+                    handoff = self._handoff(named, written, log)
+                except (AttributeError, OSError, TypeError, ValueError, pickle.PickleError) as failed:
+                    runs.record("refused", "SCRIPT_HANDOFF_FAILED", type(failed).__name__)
+                    return Failure("SCRIPT_HANDOFF_FAILED", "The filled deck could not be handed to its runner.")
+                runs.close()
+                process = runner.start(handoff)
+            return await self._waited(handoff["run_id"], process)
 
-            held = FinishedRun(run_id, engine, record.get("module"), record, deck.staged.get("case") or {},
-                               tuple(deck.staged["inputs"]), tuple(deck.staged.get("outputs") or ()),
-                               mesh_record(artifact), artifact.bbox, tuple(record.get("outputs") or ()))
-            row["finished"] = hold_finished(lock, held)
+    def _handoff(self, named: Mapping[str, str], written: "_Written", log: Any) -> dict[str, Any]:
+        """What this run's runner is handed: the case, the template, the deck pickled against it, the settings the
+        run states with the person's over them, and the cores, budget and lease the run is held to."""
+        from trid3nt_contracts import new_ulid
+        from trid3nt.settings import bind_run, reset_run, resolve, run_stated
+
+        from .script_run import save_deck
+
+        token = bind_run(written.deck.state.settings)
+        try:
+            settings, cores = run_stated(), int(resolve("LOCAL_CORES")[0])
+            budget = float(resolve("SOLVE_BUDGET_S")[0]) or None
+            ephemeral, beats = bool(resolve("EPHEMERAL")[0]), int(resolve("EPHEMERAL_BEATS")[0])
+        finally:
+            reset_run(token)
+        return {"root": str(self._case.root), "run_id": written.deck.run_id or new_ulid(),
+                "staged": bool(written.deck.run_id), "template": self._template, "named": dict(named),
+                "strict": self.strict, "model": self.version,
+                "deck_sha256": None if written.staged is None else written.staged.sha256,
+                "deck": save_deck(written.deck), "settings": settings, "cores": cores, "budget": budget,
+                "ephemeral": ephemeral, "beats": beats, "log": log.held()}
+
+    async def _attached(self, held: Any) -> Result | Failure:
+        """The run of this model unchanged: returned where it finished, saying so, else waited on."""
+        lease = held.read() or {}
+        if lease.get("status") == "complete":
+            runs.say(f"nothing changed since run {held.run_id}; change an input to re-solve")
+            return self._outcome(held.run_id, lease)
+        runs.say(f"run {held.run_id} is solving this model unchanged; waiting on it")
+        return await self._waited(held.run_id, None)
+
+    async def _waited(self, run_id: str, process: Any) -> Result | Failure:
+        from . import runner
+
+        shown = len(runner._lines(self._case.root / "runs" / run_id / "log.jsonl"))
+        lease = await runner.wait(self._case.root, run_id, process=process, shown=shown)
+        return self._outcome(run_id, lease)
+
+    def _outcome(self, run_id: str, lease: Mapping[str, Any]) -> Result | Failure:
+        """A run's ending as its lease states it -> the result its log ends on, or the failure it ended on."""
+        from . import runner
+
+        if lease.get("status") != "complete":
+            return Failure(str(lease.get("code") or "RUNNER_DIED"), str(lease.get("sentence") or ""))
+        # A run staged under its id logs there; one that named its run only as it solved logs under the record's id.
+        value, record = runner.finished(self._case.root, run_id)
+        if not record and lease.get("run"):
+            value, record = runner.finished(self._case.root, str(lease["run"]))
+        row = self._row()
+        if row.get("model") == self.version and row.get("finished"):
             object.__setattr__(self, "_base_run", row["finished"])
-        relative = f"versions/{self.version}.lock"
-        versions = lock.data.setdefault("versions", {})
-        if relative not in versions:
-            from .lock import canonical
-            from trid3nt.store.objects import sha256_of
-
-            snapshot = self._case.root / relative
-            snapshot.write_bytes(canonical({key: value for key, value in lock.data.items() if key != "versions"}))
-            versions[relative] = sha256_of(snapshot)
-        lock.save()
+        return Result(run_id=record.get("run_id"), value=value, record=record, root=self._case.root)
 
     def run(self) -> Result | Failure:
         """Solve, publish and record the deck the last fill wrote, where it is still this model's; otherwise fill
-        again first -> the result, or the failure it refused or failed on."""
-        return asyncio.run(self._run())
+        again first -> the result, or the failure it refused or failed on. The run is solved by a runner of its own,
+        which outlives this process: an interrupt stops the wait, never the run, and a run of this model unchanged
+        is re-attached to while it solves, or returned once it finished, saying so."""
+        from .runner import blocking
+
+        return blocking(self._run)
 
     def help(self, name: str | None = None) -> str:
         """Every input and stated keyword with its value in force, origin and one-line description; a name returns
@@ -689,6 +732,92 @@ class _Written:
     deck: Deck
     staged: Staged | None
     study: object | None = None
+
+
+@contextmanager
+def _person() -> Iterator[None]:
+    """What the person bound around this call held as theirs, over every run's own statements inside."""
+    from trid3nt.settings import bind_person, reset_person
+
+    token = bind_person()
+    try:
+        yield
+    finally:
+        reset_person(token)
+
+
+async def _executed(case: "Case", key: str, named: Mapping[str, str], deck: Deck) -> None:
+    """Solve, publish and record a deck handed to a runner, inside its case's binding. The run's ending is the last
+    event of its log: ``complete`` with the value and record, ``refused`` with the code and sentence, or ``stopped``."""
+    from trid3nt.solver.stop import Stopped
+
+    runs.name(deck.run_id)
+    try:
+        published = await deck.state.workflow.execute(deck.state, deck)
+    except Stopped as stop:
+        record = await asyncio.to_thread(_record, case.name, named)
+        runs.name(record.get("run_id"))
+        runs.record("stopped", _carried(stop.value), stop.why, record or None)
+        return
+    except Exception as failed:  # noqa: BLE001 - a typed failure is the run's ending, anything else is a fault
+        if getattr(failed, "error_code", None) is None:
+            raise
+        runs.record("refused", str(failed.error_code), said(failed))
+        return
+    if isinstance(published, Mapping) and published.get("status") == "error":
+        runs.record("refused", str(published.get("error_code")), str(published.get("error_message")))
+        return
+    record = await asyncio.to_thread(_record, case.name, named)
+    await asyncio.to_thread(_ran, case, key, named["version"], record, deck)
+    runs.name(record.get("run_id"))
+    runs.record("complete", _carried(published), record)
+
+
+def _carried(value: Any) -> Any:
+    """A run's value as its log can carry it; ``None`` for a kind the log has no form for."""
+    from .run_messages import RunEvent
+
+    try:
+        RunEvent.event("complete", value)
+    except Exception:  # noqa: BLE001 - the record still carries what the run published
+        return None
+    return value
+
+
+def _ran(case: "Case", key: str, version: str, record: Mapping[str, Any], deck: Deck) -> None:
+    """What the run ran, onto the model's row of the lock - the images of its engine, and the mesh and deck of a
+    launch that wrote its deck inside its solve - and the lock as it then stands kept under ``versions/`` by the
+    model's version."""
+    from .lock import Lock
+
+    with Lock.edited(case.root) as lock:
+        row = lock.data["models"][key]
+        run_id, engine = str(record.get("run_id") or ""), str(record.get("engine") or "")
+        if row.get("deck") is None:
+            row["mesh"] = (record.get("mesh") or {}).get("key")
+            row["deck"] = _deck(case.root, _manifest_rows(case.root, engine, run_id))
+        row["images"] = _images(case.root, engine, run_id)
+        mesh = (deck.state.env.run.get("mesh") or {}) if deck.state.env else {}
+        artifact = mesh.get("artifact") if isinstance(mesh, Mapping) else None
+        if deck.staged.get("inputs") and hasattr(artifact, "to_json") and engine in {"modflow", "telemac"}:
+            from trid3nt.inputs.run import FinishedRun
+            from trid3nt.mesh.step import mesh_record
+            from .version import hold_finished
+
+            held = FinishedRun(run_id, engine, record.get("module"), record, deck.staged.get("case") or {},
+                               tuple(deck.staged["inputs"]), tuple(deck.staged.get("outputs") or ()),
+                               mesh_record(artifact), artifact.bbox, tuple(record.get("outputs") or ()))
+            row["finished"] = hold_finished(lock, held)
+        relative = f"versions/{version}.lock"
+        versions = lock.data.setdefault("versions", {})
+        if relative not in versions:
+            from .lock import canonical
+            from trid3nt.store.objects import sha256_of
+
+            snapshot = case.root / relative
+            snapshot.write_bytes(canonical({key: value for key, value in lock.data.items() if key != "versions"}))
+            versions[relative] = sha256_of(snapshot)
+    case.lock.data = lock.data
 
 
 def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | None = None, *,

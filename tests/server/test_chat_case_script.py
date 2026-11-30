@@ -194,3 +194,19 @@ def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_
     assert model["inputs"]["files:mfsim.nam"]["sha256"] == hashlib.sha256(b"native simulation").hexdigest()
     assert model["deck"]["sha256"] == receipt["deck_sha256"]
     assert _handoff(path, deck, receipt, _RUN, 1)["instruction"]["script"] == "tradeoff.py"
+
+
+def test_a_chat_turn_binds_its_case_folder_as_where_fetched_input_images_land():
+    from trid3nt.render import display
+    from trid3nt_server.server.dispatch.case_script import bind_case_views
+
+    token = bind_case_views("01M833H3N0B90A6M7GJ3HND42S")
+    try:
+        assert display._VIEWS.get() == Path(os.environ["TRID3NT_HOME"]) / "cases" / "01M833H3N0B90A6M7GJ3HND42S"
+    finally:
+        display.reset_views(token)
+    token = bind_case_views("not-a-case")
+    try:
+        assert display._VIEWS.get() is None
+    finally:
+        display.reset_views(token)

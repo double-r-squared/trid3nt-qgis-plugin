@@ -61,7 +61,6 @@ _SCRIPT = [
 
 @pytest.mark.asyncio
 async def test_ask_mode_emits_stage_labeled_wave_per_round(monkeypatch, user_settings):
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
     monkeypatch.setenv("TRID3NT_MODE", "ask")
     # Each unanswered wave times out fast and proceeds (never hangs).
     user_settings(TOOL_CHOICE_TIMEOUT_S=0.1)
@@ -98,9 +97,9 @@ async def test_ask_mode_emits_stage_labeled_wave_per_round(monkeypatch, user_set
 
 
 @pytest.mark.asyncio
-async def test_auto_mode_emits_no_per_round_waves(monkeypatch):
+async def test_auto_mode_emits_no_per_round_waves(monkeypatch, user_setting):
     """AUTO mode is unchanged: a CONFIDENT ranking emits zero cards across rounds."""
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+    user_setting(MODEL_PROVIDER="scripted")
     monkeypatch.delenv("TRID3NT_MODE", raising=False)  # auto default
     set_script(_SCRIPT)
     # Confident ranking (relative top-1 vs top-2 margin 20% >> 1% threshold).

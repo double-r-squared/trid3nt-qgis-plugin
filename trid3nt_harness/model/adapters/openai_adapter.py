@@ -63,13 +63,13 @@ _TOOL_DISCIPLINE_SYSTEM = (
 
 
 def openai_base_url() -> str:
-    """Return TRID3NT_OPENAI_BASE_URL; raise clearly if unset."""
+    """Return the MODEL_BASE_URL setting; raise clearly if unset."""
     url = provider_base_url()
     if not url:
         raise RuntimeError(
-            "MODEL_PROVIDER=openai requires TRID3NT_OPENAI_BASE_URL to be set "
+            "MODEL_PROVIDER=openai requires the MODEL_BASE_URL setting "
             "(e.g. http://localhost:11434/v1 for Ollama). "
-            "Set it in the environment and restart the agent."
+            "Set it in Settings and restart the agent."
         )
     return url
 
@@ -99,7 +99,7 @@ def openai_default_headers() -> dict[str, str] | None:
 
 def openai_model(session_model: str | None = None) -> str:
     """Resolve the OpenAI model name to send.
-    A per-turn session selection wins over ``TRID3NT_OPENAI_MODEL``; with
+    A per-turn session selection wins over the MODEL setting; with
     neither configured this raises rather than guessing a model."""
     if session_model:
         return session_model
@@ -107,9 +107,9 @@ def openai_model(session_model: str | None = None) -> str:
     if configured:
         return configured
     raise RuntimeError(
-        "MODEL_PROVIDER=openai requires TRID3NT_OPENAI_MODEL to be set "
+        "MODEL_PROVIDER=openai requires the MODEL setting "
         "(e.g. 'llama3.2:3b' for Ollama or 'gpt-4o' for OpenAI). "
-        "Set it in the environment and restart the agent."
+        "Set it in Settings and restart the agent."
     )
 
 

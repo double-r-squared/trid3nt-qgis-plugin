@@ -88,7 +88,9 @@ def _drive(provider: str, rounds, monkeypatch, dispatch_side_effect=None):
     from trid3nt_server import server as agent_server
     from trid3nt_server.server import SessionState
 
-    monkeypatch.setenv("MODEL_PROVIDER", provider)
+    from trid3nt.settings import write_user
+
+    write_user("MODEL_PROVIDER", provider)
 
     dispatch_log: list[tuple[str, dict]] = []
 

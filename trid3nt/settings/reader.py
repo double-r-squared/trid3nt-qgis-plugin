@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from trid3nt.runtime.module import Slot
 
 __all__ = [
-    "SettingsFileError", "bind_run", "clear_session_run", "dictionary", "entry",
-    "input_dir", "listing", "refuse_person_only", "reset_run", "resolve", "session_run",
+    "SettingsFileError", "bind_person", "bind_run", "clear_session_run", "dictionary", "entry",
+    "input_dir", "listing", "refuse_person_only", "reset_person", "reset_run", "resolve", "session_run",
     "setting", "split_keywords", "startup", "state_session_run", "typed", "user_file", "user_values",
     "write_user",
 ]
@@ -148,6 +148,20 @@ def reset_run(token: contextvars.Token) -> None:
     _RUN.reset(token)
 
 
+#: What the person bound around a run they started from plain Python; it is stated over the run's own statements.
+_PERSON: contextvars.ContextVar[Mapping[str, Any] | None] = contextvars.ContextVar(
+    "trid3nt_person_settings", default=None)
+
+
+def bind_person() -> contextvars.Token:
+    """Hold what is bound now as the person's own: every run started inside states it over its own statements."""
+    return _PERSON.set({**(_PERSON.get() or {}), **(_RUN.get() or {})})
+
+
+def reset_person(token: contextvars.Token) -> None:
+    _PERSON.reset(token)
+
+
 def _session_id() -> str | None:
     from trid3nt.render.emission import current_emitter
 
@@ -189,9 +203,10 @@ def clear_session_run() -> None:
 
 
 def run_stated() -> dict[str, Any]:
-    """What the run in progress states: its session's bound statements, the run's own over them."""
+    """What the run in progress states: its session's bound statements, the run's own over them, and what the person
+    bound around it over both."""
     session = _session_id()
-    return {**(_SESSION.get(session, {}) if session else {}), **(_RUN.get() or {})}
+    return {**(_SESSION.get(session, {}) if session else {}), **(_RUN.get() or {}), **(_PERSON.get() or {})}
 
 
 def resolve(name: str) -> tuple[Any, str]:
@@ -217,16 +232,12 @@ def setting(name: str) -> Any:
     return value
 
 
-def startup(name: str, env: str | None = None) -> Any:
-    """The value of a setting the daemon reads once, at start: the environment variable ``env`` where it states one,
-    else the user's file, else the default. Reads the dictionary's table alone, as the two core rows ask docker."""
+def startup(name: str) -> Any:
+    """The value of a setting the daemon reads once, at start: the user's file, else the default. Reads the
+    dictionary's table alone, as the two core rows ask docker."""
     from trid3nt.runtime.module import load_module_input
 
     slot = load_module_input("settings", directory=input_dir())[name]
-    if env:
-        stated = os.environ.get(env, "").strip()
-        if stated:
-            return stated
     held = user_values()
     return typed(slot, held[name]) if name in held else slot.engine_default
 

@@ -114,7 +114,7 @@ Described one by one in `trid3nt/render/README.md`.
 - Every display a run publishes is also drawn as a PNG into the case, `runs/<run_id>/views/<name>.png` (the layer's
   id, or the chart's quantity), by the matplotlib backend on Agg at most 800 x 600 pixels: a raster is read at most
   1024 pixels on its long side, a mesh draws at most 200,000 faces, a vector at most 50,000 features. A name is
-  replaced on a repeat and a restyle of a run's layer redraws its view. A display with no run (a fetched input at the fill, `Result.show`, a notebook show) writes its PNG, by the same bounds, into the bound case as `data/views/<name>.png`, replaced on a re-fill; with no case bound it writes none. A view
+  replaced on a repeat and a restyle of a run's layer redraws its view. A display with no run (a fetched input at the fill, `Result.show`, a notebook show) writes its PNG, by the same bounds, into the bound case as `data/views/<name>.png`, replaced on a re-fill - the case store a fill binds, else the case a host binds for its views (`bind_views`; a chat turn binds its case folder) - and with neither it writes none. A view
   that cannot be drawn is logged and never fails the run; nothing pushes a view into the model's context.
 - A run's stages, dispatch, progress, notes and warnings are `RunEvent`s that every emission site also writes to the run's
   log (`runs/<run_id>/log.jsonl`) through `trid3nt/workspace/runs.py`: `substep` records each stage, the solver its

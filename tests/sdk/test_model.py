@@ -19,6 +19,9 @@ from trid3nt.engines.telemac.workflow import TelemacWorkflow
 
 REPO = Path(__file__).resolve().parents[2]
 
+#: Each run here stubs its workflow, so its runner solves in this process.
+pytestmark = pytest.mark.usefixtures("inline_runner")
+
 #: The zero-fetch dye release: a drawn ring, a stated depth, a stated flow and outflow level.
 _ZERO_FETCH = dict(
     release=[-122.669784, 45.518485], spill_duration_s=300.0, event_time="now", mesh_resolution_m=40.0,
@@ -142,14 +145,20 @@ def test_the_record_names_the_template_case_model_and_version(monkeypatch, tmp_p
     assert m.version != record["version"]
 
 
-_STANCE = r"""
-import json, sys
-sys.modules["trid3nt_harness"] = None
-sys.modules["trid3nt_server"] = None
+#: What the SDK process and the child that solves its run both hold: a gate that refuses to be asked, a settings
+#: read that refuses AUTO, and a launch that goes through the review without a deck to write.
+_STANCE_PATCHES = r"""
 from trid3nt.inputs import review
 read, asked = [], []
 _setting = review.setting
-review.setting = lambda name, *a, **k: read.append(name) or _setting(name, *a, **k)
+
+def _read(name, *a, **k):
+    if name == "AUTO":
+        raise AssertionError("AUTO was read")
+    read.append(name)
+    return _setting(name, *a, **k)
+
+review.setting = _read
 
 async def _ask(**card):
     asked.append(card.get("tool_name"))
@@ -170,11 +179,23 @@ async def launch(self, state):
     return RunResult(value=Published(), results={})
 
 TelemacWorkflow.prepare, TelemacWorkflow.solve, TelemacWorkflow.launch = Workflow.prepare, Workflow.solve, launch
+"""
+
+_STANCE = r"""
+import json, sys
+sys.modules["trid3nt_harness"] = None
+sys.modules["trid3nt_server"] = None
+patches = sys.argv[3]
+exec(patches)
+from trid3nt.workspace import runner
+runner._SERVE = ("from trid3nt.workspace import runner\nrunner._BOOT = " + repr(patches + "\n" + runner._BOOT)
+                 + "\n" + runner._SERVE)
 from trid3nt import case
 m = case(sys.argv[2]).telemac_dye_release(**json.loads(sys.argv[1]))
 form = m.fill()
 result = m.run()
 print(json.dumps({"ready": form.ready, "ran": type(result).__name__, "read": read, "asked": asked,
+                  "code": getattr(result, "code", None),
                   "loaded": sorted(n for n in sys.modules if n.split(".")[0] in ("trid3nt_harness", "trid3nt_server")
                                    and sys.modules[n] is not None)}))
 """
@@ -182,10 +203,12 @@ print(json.dumps({"ready": form.ready, "ran": type(result).__name__, "read": rea
 
 def test_fill_and_run_with_harness_and_server_blocked_never_ask_and_never_read_auto(tmp_path):
     env = {**os.environ, "TRID3NT_DEV_PERSISTENCE_DIR": str(tmp_path)}
-    done = subprocess.run([sys.executable, "-c", _STANCE, json.dumps(_ZERO_FETCH), str(tmp_path / "sdk-stance")],
+    done = subprocess.run([sys.executable, "-c", _STANCE, json.dumps(_ZERO_FETCH), str(tmp_path / "sdk-stance"),
+                           _STANCE_PATCHES],
                           cwd=REPO, env=env,
                           capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stdout[-4000:] + done.stderr[-4000:]
     seen = json.loads(done.stdout.strip().splitlines()[-1])
-    assert (seen["ready"], seen["ran"], seen["asked"], seen["loaded"]) == (True, "Result", [], [])
+    # The run solves in its runner's child, which holds the same refusing gate and read: a Result is their proof.
+    assert (seen["ready"], seen["ran"], seen["asked"], seen["loaded"]) == (True, "Result", [], []), seen["code"]
     assert "AUTO" not in seen["read"]

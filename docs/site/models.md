@@ -1,7 +1,7 @@
 # TRID3NT Local -- Models
 
-The LLM is pluggable through the OpenAI-compatible seam (`MODEL_PROVIDER=openai` +
-`TRID3NT_OPENAI_BASE_URL`). This page records what has actually been measured locally: which
+The LLM is pluggable through the OpenAI-compatible seam (the `MODEL_PROVIDER` setting `openai` +
+the `MODEL_BASE_URL` setting). This page records what has actually been measured locally: which
 models can drive the 147-tool agent, why the default is what it is, and what the routing
 benchmarks say.
 
@@ -114,7 +114,7 @@ The seam makes experiments cheap:
 
 1. `ollama pull <model>`; if it is tool-capable, create a `num_ctx` variant (16384 minimum
    recommended) exactly as for qwen3.
-2. Set `TRID3NT_OPENAI_MODEL` in `.env.local` and restart the agent.
+2. Set the `MODEL` setting in the plugin's Settings and restart the agent.
 3. Watch VRAM: on an 8 GB card, ~5 GB of Q4 weights + a 16k KV cache is about the ceiling
    (this is precisely why qwen3.5:9b at 6.6 GB failed the "fast" bar). Spill to CPU shows up
    as multi-minute turns, not errors.
@@ -128,5 +128,5 @@ The seam makes experiments cheap:
    `pipeline-state`, payload-warning cards auto-confirmed - and score per prompt, never per
    turn. A bench run is evidence about the day it was taken: take a fresh one rather
    than reading an old record.
-5. Escape hatch: point `TRID3NT_OPENAI_BASE_URL` + `TRID3NT_OPENAI_API_KEY` at any cloud
+5. Escape hatch: point the `MODEL_BASE_URL` setting + `TRID3NT_OPENAI_API_KEY` at any cloud
    OpenAI-compatible API when a local model is not cutting it. Same agent, same tools.

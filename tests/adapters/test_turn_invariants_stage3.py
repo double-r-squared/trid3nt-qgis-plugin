@@ -48,8 +48,8 @@ def _content_texts(contents) -> list[str]:
 
 
 @pytest.fixture()
-def _scripted(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+def _scripted(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER="scripted")
     yield
     set_script(None)
 

@@ -24,7 +24,8 @@ import trid3nt_harness  # noqa: E402,F401
 
 @pytest.fixture(autouse=True)
 def user_settings(monkeypatch, tmp_path_factory):
-    """The user settings file of every test is its own: ``user_settings(NAME=value)`` writes it, so a run on this box never reads the developer's.
+    """The user settings file of every test is its own: ``user_settings(NAME=value)`` writes it whole over the suite's
+    scripted provider (``NAME=None`` leaves a name out), so a run on this box never reads the developer's.
 
     The config home moves by its environment variable, which reaches the mesh child; a patched reader would not cross."""
     import json
@@ -34,8 +35,11 @@ def user_settings(monkeypatch, tmp_path_factory):
     path = home / "settings.json"
 
     def write(**values):
-        path.write_text(json.dumps(values))
+        held = {"MODEL_PROVIDER": "scripted", **values}
+        path.write_text(json.dumps({name: value for name, value in held.items() if value is not None}))
 
+    # The runtime default provider is openai; the suite's is scripted, and a test states another with user_setting.
+    write()
     return write
 
 
@@ -114,13 +118,25 @@ def fake_s3(monkeypatch: pytest.MonkeyPatch) -> InMemoryS3Client:
     return client
 
 
-@pytest.fixture(autouse=True)
-def _default_scripted_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Default the model provider to ``scripted`` for the agent test suite.
+@pytest.fixture()
+def user_setting():
+    """Change this test's settings file in place: ``user_setting(NAME=value)`` states a value, ``NAME=None`` drops it."""
+    import json
 
-    The runtime default is ``openai``. A test that needs a specific provider sets
-    ``MODEL_PROVIDER`` itself and monkeypatch wins inside the test body."""
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+    from trid3nt.settings import user_file
+
+    def write(**values):
+        path = user_file()
+        held = json.loads(path.read_text()) if path.is_file() else {}
+        for name, value in values.items():
+            if value is None:
+                held.pop(name, None)
+            else:
+                held[name] = value
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(held))
+
+    return write
 
 
 @pytest.fixture(autouse=True)
@@ -141,11 +157,17 @@ def _reset_fake_llm_harness():
 def fake_llm(monkeypatch: pytest.MonkeyPatch):
     """Fake model provider for the agent-loop tests.
 
-    Pins ``MODEL_PROVIDER=scripted`` so the REAL server dispatch routes to the
+    Pins the MODEL_PROVIDER setting to scripted so the REAL server dispatch routes to the
     scripted adapter, and returns a handle over the fake turns and recorded calls."""
+    import json
+
+    from trid3nt.settings import user_file
     from trid3nt_harness.model.adapters import scripted_adapter as sa
 
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+    path = user_file()
+    held = json.loads(path.read_text()) if path.is_file() else {}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({**held, "MODEL_PROVIDER": "scripted"}))
     sa.reset_harness()
 
     class _FakeLLM:

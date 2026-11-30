@@ -28,7 +28,7 @@ def _local_models_route_enabled() -> bool:
 
 def _ollama_root(base_url: str | None) -> str:
     """Strip a trailing OpenAI-compat ``/v1`` mount to reach Ollama's native API
-    root (``TRID3NT_OPENAI_BASE_URL`` is typically ``http://host:11434/v1``; the
+    root (the MODEL_BASE_URL setting is typically ``http://host:11434/v1``; the
     native ``/api/*`` endpoints live at the bare root)."""
     root = (base_url or "").rstrip("/")
     if root.lower().endswith("/v1"):
@@ -389,11 +389,11 @@ def _check_provider_coherence(base_url: str, model: str) -> None:
 
 
 def apply_provider_config(raw_body: bytes) -> bytes:
-    """Update the provider env from the POST body and return
-    ``{"ok", "model", "base_url_host"}``; the adapter reads the env per call, so
-    a push takes effect on the NEXT turn with no restart."""
-    # The RESOLVED pair - this body over the live env - must pass the coherence check before
-    # anything is written, so a rejected push leaves the env byte-identical rather than
+    """Write the endpoint and model the POST body names into the person's MODEL_BASE_URL and MODEL settings (the key
+    and context size into the env) and return ``{"ok", "model", "base_url_host"}``; the adapter reads both per call,
+    so a push takes effect on the NEXT turn with no restart."""
+    # The RESOLVED pair - this body over the live settings - must pass the coherence check before
+    # anything is written, so a rejected push leaves both byte-identical rather than
     # half-applied. SECURITY: the api_key is written to the env but NEVER logged, echoed or raised;
     # only the base URL HOST and the effective model name leave this function.
     try:
@@ -406,26 +406,28 @@ def apply_provider_config(raw_body: bytes) -> bytes:
         raise ProviderConfigBadRequest(
             'body must be a JSON object like {"base_url": "...", "model": "..."}'
         )
-    field_env = {
-        "base_url": "TRID3NT_OPENAI_BASE_URL",
-        "api_key": "TRID3NT_OPENAI_API_KEY",
-        "model": "TRID3NT_OPENAI_MODEL",
-        "num_ctx": "TRID3NT_OPENAI_NUM_CTX",
-    }
+    # The endpoint and the model are the person's settings; the key and the context size stay in the environment.
+    field_setting = {"base_url": "MODEL_BASE_URL", "model": "MODEL"}
+    field_env = {"api_key": "TRID3NT_OPENAI_API_KEY", "num_ctx": "TRID3NT_OPENAI_NUM_CTX"}
+    settings: dict[str, str] = {}
     updates: dict[str, str] = {}
-    for field, env_name in field_env.items():
+    for field, name in (*field_setting.items(), *field_env.items()):
         if field in payload and payload[field] is not None:
             value = str(payload[field]).strip()
             if value:
-                updates[env_name] = value
+                (settings if field in field_setting else updates)[name] = value
     # Gate on the pair that would be IN FORCE after this push -- a body carrying
     # only base_url still has to agree with the model already set.
     _check_provider_coherence(
-        updates.get("TRID3NT_OPENAI_BASE_URL")
+        settings.get("MODEL_BASE_URL")
         or provider_base_url(),
-        updates.get("TRID3NT_OPENAI_MODEL")
+        settings.get("MODEL")
         or provider_model(),
     )
+    from trid3nt.settings import write_user
+
+    for name, value in settings.items():
+        write_user(name, value)
     os.environ.update(updates)
     # A same-name model must re-discover its num_ctx (the provider/num_ctx
     # switch invalidates the process-lifetime cache).

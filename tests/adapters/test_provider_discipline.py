@@ -77,7 +77,7 @@ class TestOpenAIProviderDiscipline:
 
     @pytest.mark.asyncio
     async def test_exhaustion_raises_typed_upstream_error_with_verbatim(
-        self, monkeypatch
+        self, monkeypatch, user_setting
     ):
         """Exhaustion -> UpstreamProviderError (typed, provider named,
         VERBATIM provider detail, honest attempt count)."""
@@ -85,7 +85,7 @@ class TestOpenAIProviderDiscipline:
         import trid3nt_harness.model.adapters.openai_adapter as oa
 
         monkeypatch.setattr("trid3nt_harness.model.adapters.adapter.PROVIDER_RETRIES", 1)
-        monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+        user_setting(MODEL_BASE_URL="https://openrouter.ai/api/v1")
         monkeypatch.setattr(oa.asyncio, "sleep", AsyncMock())
         verbatim = (
             "Upstream error from Nvidia: ResourceExhausted: Worker local "

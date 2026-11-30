@@ -1,7 +1,7 @@
 # The SDK front - a case and its models
 
 `trid3nt.case(path)` and a `Model` over one template declaration, used from plain Python with no daemon, no
-harness, no server and no object store. The code is `trid3nt/workspace/`; the fill and the run under it are the template
+harness, no server and no object store; each run starts a small runner of its own. The code is `trid3nt/workspace/`; the fill and the run under it are the template
 runtime's own (`docs/design/workflows.md`).
 
 ## The object
@@ -55,19 +55,61 @@ which is `waqtel.cas` for WAQTEL. The module and any required process come from 
   the refusal's code is `<ENGINE>_STAGED_*`). Nothing is solved. It never raises for an input; a fault in the code
   still raises.
 - `m.run()` solves the deck the last fill wrote (`Workflow.execute(state, deck)`: the engine's `solve`, the
-  publish, the record) in this process with no emitter bound: the products are written to the case directory and
-  recorded as a daemon run's are, and reach no map. It returns a `Result` (run id, the typed result, the run's
-  journal record) or a `Failure` (code, sentence, and the form where the fill refused).
+  publish, the record) under a runner of its own (The runner, below) with no emitter bound: the products are
+  written to the case directory and recorded as a daemon run's are, and reach no map. It blocks and returns a
+  `Result` (run id, the typed result as the run's log carries it, the run's journal record) or a `Failure` (code,
+  sentence, and the form where the fill refused).
 - STALENESS. A written deck is solved only while it is current: the model's `version` is the one the fill was made
   at, the model's row of the case's lock (what each input read, the template's version, the mesh key and the deck
   hash) is the one the fill left, and every staged file still hashes to the deck's sha256. No clock is read. A set
   that changes a value changes the version; another fill of the same template in the case rewrites the row. A deck
   that is not current is dropped, its staged copy removed, and the run fills again - mesh, settle and deck - before
-  it solves. A deck is solved once: the next run fills again under a new run id. PEST++ stages the first selected
-  tool at fill. Later stages write their own decks when their inputs are known.
+  it solves. A deck is solved once. A model run again unchanged - the same version and deck sha256 - re-attaches to
+  its run while that run is under way and returns it once it finished complete, printing `nothing changed since run
+  <id>; change an input to re-solve`; there is no re-solve flag. PEST++ stages the first selected tool at fill. Later
+  stages write their own decks when their inputs are known.
 - The run's record names `template`, `case`, `model` (the template a model was made over) and `version`; a call
   through the daemon records its template and the turn's case, and no model or version. Each recorded output is
   the layer whole as a reader loads it, so a run read back off its record loads as the map would load it.
+
+## The runner
+
+An SDK run is always detached. `m.run()` fills in the caller's process, then hands the deck to a runner it starts in
+a session of its own (`trid3nt/workspace/runner.py`: `start`, `serve`), and waits on the run's lease and log. The
+runner is the chat's supervisor (`run_child`): it starts a child interpreter that solves the handed deck in the case
+(`solve`), relays the child's events, bounds the run by `SOLVE_BUDGET_S` and stops it on a cancel. The handoff -
+the case root, the template the model was made over, the deck pickled against it, the settings the run states with
+the person's binding over them, `LOCAL_CORES`, `SOLVE_BUDGET_S`, `EPHEMERAL` and `EPHEMERAL_BEATS` - is held under
+`cache/runner/<run_id>.handoff` until the runner reads it, and what the runner prints goes to
+`cache/runner/<run_id>.out`. The child loads the template again from the pin the case holds (`Case._pinned`), so a
+deck that does not pickle refuses `SCRIPT_HANDOFF_FAILED` before any runner starts.
+
+- THE LEASE. `runs/<run_id>/runner.json` holds the runner's pid and beat (every two seconds), the model version and
+  deck sha256 it solves, whether it is ephemeral and, once it ends, its status - `complete`, `refused`, `stopped`
+  or `died` - with the code and sentence it ended on. A run is under way while its lease says so and its runner is up
+  and beating. The run's value and record are the last `complete` event of its log; a value of a kind the log has no
+  form for reads `None`, its record intact.
+- WAITING. The waiter prints the log's new events as far as `VERBOSE` says. An interrupt (Ctrl-C, a cancelled
+  notebook cell) stops the waiting, never the run, and says `stopped waiting on run <id>; it goes on: m.run() again
+  re-attaches, and case.runs.cancel('<id>') stops it`; the interrupt is raised again. A runner that ends with no
+  outcome fails the wait `RUNNER_DIED`.
+- CANCEL. `c.runs.cancel(run_id, force=False)` stops a run from outside the script that started it -> the solver's
+  `Cancelled(run_id, reason, strength)` once it has ended: the reason (`USER_STOP`) and strength are written beside
+  the lease (`cancel.json`), the runner is signalled, and its child stops the container with them (graceful lets the
+  engine stop itself and keep what it wrote, `force` kills it); the waiter's `m.run()` returns a `Failure` whose code
+  is the reason. A run whose runner is gone has its container stopped by name - a killed `docker run` client leaves
+  its container running. A run the case never started refuses `RUN_UNKNOWN`.
+- BUDGET AND EPHEMERAL. A positive `SOLVE_BUDGET_S` stops the run gracefully once it passes, its reason
+  `SCRIPT_TIME_BUDGET`. With `EPHEMERAL` on (off by default) the waiter beats the lease (`caller.beat`) and a run whose
+  waiter misses `EPHEMERAL_BEATS` beats stops gracefully, its reason `ephemeral_lapsed`.
+- A RUNNING LOOP. `fill()`, `run()` and a study's stages run their coroutine on a private loop in a worker thread with
+  the caller's context copied when a loop is already running in the calling thread (a notebook cell); an interrupt
+  cancels it there and is raised in the caller once it has ended.
+- THE PERSON'S BINDING. What the person bound around `fill()` or `run()` (`bind_run`, e.g. `VERBOSE` 2) is held as
+  theirs (`bind_person`) and stated over the run's own statements, through the fill and into the runner.
+
+The case lock's read-modify-write (`Lock.edited`, every `save`) holds an exclusive file lock on `.trid3nt.lock.hold`
+in the case, so the runner's child and the caller never lose each other's rows.
 
 ## Notebook view
 
@@ -285,7 +327,9 @@ threads. A positive `SOLVE_BUDGET_S` caps its wall time. The daemon forwards
 the existing substeps and solve-progress messages and publishes the child's
 recorded outputs through the existing layer registry. Stop cancels the
 child's solver wait, which stops the container and records the same partial
-products. With local execution, a generator refusal is recorded and the run solves in-process.
+products. With local execution, a generator refusal is recorded and the run solves in-process. The supervisor is
+the SDK runner's (`run_child`, The runner); the daemon calls it in its own process and relays its events to the
+emitter. A chat turn binds its case folder as where a fetched input's image lands (`data/views/<name>.png`).
 
 The first pair is kept at `$TRID3NT_HOME/cases/<case_id>/case.py` and
 `trid3nt.lock`, with a lock snapshot under `versions/`. Every generated pair
@@ -308,7 +352,7 @@ existing signed object download.
 A daemon with `TRID3NT_REMOTE_RUNNER_URL` submits reviewed chat runs to that
 runner. With the URL unset the daemon uses its local child. An explicit remote
 submission that cannot run returns a typed refusal. Standalone Python
-continues to execute in the caller's process.
+starts its own runner on this machine.
 
 The submitting daemon links a copy of the reviewed case into the shared store
 at relative case paths. The run instruction carries its served URI and

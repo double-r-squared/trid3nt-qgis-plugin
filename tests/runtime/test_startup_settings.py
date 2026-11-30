@@ -1,4 +1,4 @@
-"""The values the daemon reads once at start are settings: env over the user's file over the default."""
+"""The values the daemon reads once at start are settings: the user's file over the default, never the environment."""
 
 from __future__ import annotations
 
@@ -11,19 +11,21 @@ _STARTUP = ("AGENT_HOST", "AGENT_PORT", "AGENT_LOG_FILE", "DOCKER_HOST", "HEADLE
             "MODEL_PROVIDER", "MODEL_BASE_URL", "MODEL")
 
 
-def test_each_startup_value_holds_the_default_the_start_script_gave_it():
+def test_each_startup_value_holds_the_default_the_start_script_gave_it(user_settings):
+    user_settings(MODEL_PROVIDER=None)
     assert [startup(name) for name in _STARTUP] == ["0.0.0.0", 8765, "", "", True, "openai", "", ""]
     assert resolve("VERBOSE") == (1, "default")
 
 
-def test_the_environment_beats_the_users_file_and_the_file_beats_the_default(monkeypatch, user_settings):
-    user_settings(AGENT_HOST="127.0.0.1", MODEL="llama3.2:3b")
-    monkeypatch.delenv("TRID3NT_AGENT_HOST", raising=False)
-    assert startup("AGENT_HOST", "TRID3NT_AGENT_HOST") == "127.0.0.1"
-    monkeypatch.setenv("TRID3NT_AGENT_HOST", "192.168.1.5")
-    assert startup("AGENT_HOST", "TRID3NT_AGENT_HOST") == "192.168.1.5"
-    assert startup("AGENT_HOST") == "127.0.0.1"
-    assert startup("MODEL") == "llama3.2:3b"
+@pytest.mark.parametrize("name, env", [
+    ("AGENT_HOST", "TRID3NT_AGENT_HOST"), ("DOCKER_HOST", "DOCKER_HOST"), ("MODEL_PROVIDER", "MODEL_PROVIDER"),
+    ("MODEL_BASE_URL", "TRID3NT_OPENAI_BASE_URL"), ("MODEL", "TRID3NT_OPENAI_MODEL")])
+def test_the_users_file_beats_the_default_and_the_environment_states_nothing(monkeypatch, user_settings, name, env):
+    user_settings(**{name: "from-the-file"})
+    monkeypatch.setenv(env, "from-the-environment")
+    assert startup(name) == "from-the-file"
+    user_settings(MODEL_PROVIDER=None)
+    assert startup(name) == dict(zip(_STARTUP, ["0.0.0.0", 8765, "", "", True, "openai", "", ""]))[name]
 
 
 @pytest.mark.parametrize("name", _STARTUP)
@@ -44,10 +46,8 @@ def test_verbose_refuses_a_value_outside_zero_to_two(user_settings):
 def test_the_provider_endpoint_and_model_resolve_from_the_settings(monkeypatch, user_settings):
     from trid3nt_harness.model.adapters.model_selection import model_provider, provider_base_url, provider_model
 
-    for name in ("MODEL_PROVIDER", "TRID3NT_OPENAI_BASE_URL", "TRID3NT_OPENAI_MODEL"):
-        monkeypatch.delenv(name, raising=False)
     user_settings(MODEL_PROVIDER="anthropic", MODEL_BASE_URL="http://localhost:11434/v1", MODEL="qwen3")
     assert (model_provider(), provider_base_url(), provider_model()) == (
         "anthropic", "http://localhost:11434/v1", "qwen3")
     monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "llama3.2:3b")
-    assert provider_model() == "llama3.2:3b"
+    assert provider_model() == "qwen3"

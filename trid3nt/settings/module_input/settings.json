@@ -741,6 +741,38 @@
       "source": "TRID3NT engineering default."
     },
     {
+      "keyword": "EPHEMERAL",
+      "identifier": "EPHEMERAL",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Whether a run started from plain Python lives only while the one who started it waits: on, the waiter beats the run's lease and a run whose waiter misses EPHEMERAL_BEATS beats stops gracefully, its reason ephemeral_lapsed; off, the run goes on after its waiter stops waiting or ends, and m.run() again re-attaches to it.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false,
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "EPHEMERAL_BEATS",
+      "identifier": "EPHEMERAL_BEATS",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "How many beats of two seconds an EPHEMERAL run's waiter may miss before the run stops gracefully. Not a physical value.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 5,
+      "source": "TRID3NT engineering default."
+    },
+    {
       "keyword": "AGENT_HOST",
       "identifier": "AGENT_HOST",
       "type": "STRING",

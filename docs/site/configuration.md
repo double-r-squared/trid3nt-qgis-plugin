@@ -11,11 +11,14 @@ The variables below are the complete shipped file, grouped by concern.
 
 ## LLM provider
 
+The provider, the endpoint and the model are settings, not variables: `MODEL_PROVIDER` (`openai` routes turns through
+`openai_adapter.py`, any OpenAI-compatible chat/completions endpoint with streaming tool calls; `anthropic` through the
+first-party Messages API), `MODEL_BASE_URL` (the OpenAI-compatible endpoint: local Ollama, vLLM, llama.cpp server, LM
+Studio, or a cloud API) and `MODEL` (the model name passed to the endpoint - see [Models](models.md)). Set them in the
+plugin's Settings (the user's `~/.trid3nt/settings.json`); no environment variable states them. The key stays here:
+
 | Variable | Shipped value | What it does |
 |----------|---------------|--------------|
-| `MODEL_PROVIDER` | `openai` | Selects the adapter in the provider dispatch seam. `openai` routes turns through `openai_adapter.py` (any OpenAI-compatible chat/completions endpoint with streaming tool calls). `anthropic` routes them through the first-party Messages API. |
-| `TRID3NT_OPENAI_BASE_URL` | `http://127.0.0.1:11434/v1` | The OpenAI-compatible endpoint. Default is local Ollama. Point it at vLLM, llama.cpp server, LM Studio, or a cloud API (OpenAI, Groq, DeepSeek, OpenRouter) to swap the model without touching code. |
-| `TRID3NT_OPENAI_MODEL` | `qwen3:8b-16k` | Model name passed to the endpoint. The default is a locally-created Ollama variant of `qwen3:8b` with `num_ctx 16384` -- see [Models](models.md). |
 | `TRID3NT_OPENAI_API_KEY` | `not-needed` | Bearer token for the endpoint. Ollama ignores it, but the OpenAI client requires a non-empty value; set a real key when pointing at a cloud API. |
 | `TRID3NT_OPENAI_EXTRA_SYSTEM` | `/no_think` | Optional text appended to the system prompt (generic seam, dormant unless set). Primary use: `/no_think` for Qwen3-family models, whose default thinking mode routes all tokens to the reasoning channel so content deltas arrive empty and the turn renders no text. **Required** while running Qwen3. |
 
@@ -53,7 +56,7 @@ The variables below are the complete shipped file, grouped by concern.
 | `TRID3NT_SWAN_IMAGE` | `trid3nt-local/swan:latest` | SWAN container image, built locally from `workers/swan/Dockerfile`. |
 | `TRID3NT_RUNS_DIR` | `<repo>/data/runs` | Host rundir root for local solves; mounted into engine containers at `/data`. The code default `/opt/trid3nt/runs` does not exist on a dev box -- set it. |
 | `TRID3NT_OQ_BIN` | `<repo>/venvs/agent/bin/oq` | Path to the OpenQuake `oq` CLI (installed into the agent venv). First run needs a one-time `oq engine --upgrade-db`. |
-| `DOCKER_HOST` | _(unset)_ | Docker endpoint the agent dispatches containers to. Unset, the daemon states the rootless socket (`unix://$XDG_RUNTIME_DIR/docker.sock`), which is where the locally built worker images live (the `DOCKER_HOST` setting does the same from the user file); set it yourself for a rootful daemon (`unix:///var/run/docker.sock`) or a remote engine. |
+| `DOCKER_HOST` | _(unset)_ | Docker endpoint a plain-Python SDK run dispatches containers to. The daemon does not read it: it takes the `DOCKER_HOST` setting, else the rootless socket (`unix://$XDG_RUNTIME_DIR/docker.sock`), which is where the locally built worker images live; state the setting for a rootful daemon (`unix:///var/run/docker.sock`) or a remote engine. |
 
 ## Meshing
 
@@ -64,7 +67,6 @@ The variables below are the complete shipped file, grouped by concern.
 
 | Variable | Shipped value | What it does |
 |----------|---------------|--------------|
-| `TRID3NT_AGENT_HOST` | `0.0.0.0` | Bind host for the WS (`:8765`) and HTTP (`:8766`) listeners. `0.0.0.0` makes the agent LAN-reachable and is the default of the `AGENT_HOST` setting. The WS port is the `AGENT_PORT` setting (default 8765); the HTTP port is overridable via `TRID3NT_AGENT_HTTP_PORT` (default 8766) -- not set in the shipped file. |
 | `TRID3NT_DEV_PERSISTENCE_DIR` | `<repo>/data/persistence` | Directory for the FilePersistence JSON store (all collections: cases, layers, users...). Keeping it inside the repo keeps state out of `~/.trid3nt`. |
 
 ## Remote daemon access (tailnet)
@@ -94,9 +96,9 @@ value, never a second code path.
 **Binding.** All three listeners must bind `0.0.0.0`, not loopback, to be
 reachable off-box:
 
-- **Agent WS (`:8765`) + HTTP (`:8766`)** -- `start_agent.sh` forces
-  `TRID3NT_AGENT_HOST=0.0.0.0`, and the HTTP catalog listener inherits that
-  host. Already remote-ready.
+- **Agent WS (`:8765`) + HTTP (`:8766`)** -- the `AGENT_HOST` setting defaults to
+  `0.0.0.0` (the WS port is the `AGENT_PORT` setting, the HTTP port `TRID3NT_AGENT_HTTP_PORT`,
+  default 8766), and the HTTP catalog listener inherits that host. Already remote-ready.
 - **MinIO (`:9000`)** -- `scripts/start_minio.sh` starts it with
   `--address :9000` (empty host = all interfaces), so MinIO is already reachable
   off-box. If you ever pin it to `127.0.0.1:9000`, remote layer reads (signed

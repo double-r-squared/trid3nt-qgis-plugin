@@ -46,6 +46,10 @@ async def test_a_value_outside_the_range_refuses_before_any_card_opens(emitter):
     assert emitter.sent == []
 
 
+#: What every test's settings file holds before a test writes it: the suite's provider.
+_SUITE = {"MODEL_PROVIDER": "scripted"}
+
+
 @pytest.mark.asyncio
 async def test_a_proceed_writes_the_user_file_and_the_card_names_what_changes(emitter, user_settings):
     driver = asyncio.create_task(_drive("proceed"))
@@ -56,7 +60,7 @@ async def test_a_proceed_writes_the_user_file_and_the_card_names_what_changes(em
     assert row.bounds == (1.0, 1e12) and "100 (default)" in row.note and "user" in row.note
     assert "fills" in row.desc.lower() or "pixels" in row.desc
     assert out["scope"] == "user" and out["previous"] is None and out["in_force"] == 200
-    assert json.loads(reader.user_file().read_text()) == {"FILL_MAX_DISTANCE": 200}
+    assert json.loads(reader.user_file().read_text()) == {"MODEL_PROVIDER": "scripted", "FILL_MAX_DISTANCE": 200}
 
 
 @pytest.mark.asyncio
@@ -65,7 +69,7 @@ async def test_a_cancel_changes_nothing(emitter):
     with pytest.raises(SettingDeclinedError):
         await set_config("FILL_MAX_DISTANCE", 200)
     await driver
-    assert not reader.user_file().exists()
+    assert json.loads(reader.user_file().read_text()) == _SUITE
 
 
 @pytest.mark.asyncio
@@ -86,7 +90,7 @@ async def test_run_scope_binds_the_sessions_next_run_and_a_reset_unbinds_it(emit
     await driver
     assert settings.session_run("sess-config") == {"FILL_MAX_DISTANCE": 30}
     assert settings.resolve("FILL_MAX_DISTANCE") == (30, "run")
-    assert not reader.user_file().exists()
+    assert json.loads(reader.user_file().read_text()) == _SUITE
     driver = asyncio.create_task(_drive("proceed"))
     await set_config("FILL_MAX_DISTANCE", reset=True, scope="run")
     await driver
@@ -99,4 +103,4 @@ async def test_with_no_session_the_call_refuses_rather_than_writes(monkeypatch):
     monkeypatch.setattr(pe, "current_emitter", lambda: None)
     with pytest.raises(Exception, match="NO_SESSION"):
         await set_config("FILL_MAX_DISTANCE", 200)
-    assert not reader.user_file().exists()
+    assert json.loads(reader.user_file().read_text()) == _SUITE

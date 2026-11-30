@@ -33,14 +33,15 @@ window) is one entry both read.
 
 The daemon reads a few values once, when it starts: `AGENT_HOST`, `AGENT_PORT`, `AGENT_LOG_FILE`, `DOCKER_HOST`,
 `HEADLESS_QGIS`, `MODEL_PROVIDER`, `MODEL_BASE_URL` and `MODEL`. Each is a row of the dictionary whose default is what
-`scripts/start_agent.sh` used to state, read by `settings.startup(name, env)`: the environment variable `env` where one
-is set, else the user's file, else the default. A STRING row only takes an environment variable, and only the ones
-`.env.local` states (`TRID3NT_AGENT_HOST`, `DOCKER_HOST`, `MODEL_PROVIDER`, `TRID3NT_OPENAI_BASE_URL`,
-`TRID3NT_OPENAI_MODEL`); the model picker writes the last two into the environment, so they win. The rows are the
-person's own: no run states them, and the secrets (keys, the store's secret pair) stay in `.env.local`, never a row.
+`scripts/start_agent.sh` used to state, read by `settings.startup(name)`: the user's file, else the default; no
+environment variable states one. The model picker writes `MODEL_BASE_URL` and `MODEL` into the user's file. The rows
+are the person's own: no run states them, and the secrets (keys, the store's secret pair) stay in `.env.local`, never a row.
 `startup` reads the dictionary's table alone, as the two core rows ask docker, which the daemon points at its engine first.
 
 `VERBOSE` (0, 1 or 2) is how much a run in the caller's own process prints; the run's log in its case is never filtered.
+
+`EPHEMERAL` (off by default) ties an SDK run to its waiter's beat; `EPHEMERAL_BEATS` is how many two-second beats the
+waiter may miss before the run stops gracefully (`docs/design/sdk.md`, The runner).
 
 ## Three levels
 

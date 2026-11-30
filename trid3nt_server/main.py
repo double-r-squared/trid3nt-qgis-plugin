@@ -20,7 +20,7 @@ def _bind_docker_host() -> None:
     from trid3nt.settings import startup
 
     runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    os.environ["DOCKER_HOST"] = str(startup("DOCKER_HOST", "DOCKER_HOST")) or f"unix://{runtime}/docker.sock"
+    os.environ["DOCKER_HOST"] = str(startup("DOCKER_HOST")) or f"unix://{runtime}/docker.sock"
 
 
 def _import_tools_registry() -> int:

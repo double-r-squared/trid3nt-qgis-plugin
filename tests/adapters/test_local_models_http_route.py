@@ -26,23 +26,23 @@ def _dispatch():
     return drive("GET", "/api/local-models")
 
 
-def test_route_absent_when_provider_is_not_openai(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "anthropic")
+def test_route_absent_when_provider_is_not_openai(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER="anthropic")
     out = _dispatch()
     assert _status(out) == 404
 
 
-def test_route_absent_when_provider_is_scripted(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "scripted")
+def test_route_absent_when_provider_is_scripted(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER="scripted")
     out = _dispatch()
     assert _status(out) == 404
 
 
 
 
-def test_local_models_listed_with_default_first(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
-    monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "qwen3:8b-16k")
+def test_local_models_listed_with_default_first(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER="openai")
+    user_setting(MODEL="qwen3:8b-16k")
 
     body = json.dumps(
         {
@@ -66,8 +66,8 @@ def test_local_models_listed_with_default_first(monkeypatch):
     ]
 
 
-def test_upstream_unreachable_is_typed_502(monkeypatch):
-    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+def test_upstream_unreachable_is_typed_502(monkeypatch, user_setting):
+    user_setting(MODEL_PROVIDER="openai")
 
     def _boom():
         raise model_discovery._LocalModelsUpstreamError("ollama down")
@@ -107,11 +107,11 @@ class _FakeHttpxClient:
         return _FakeResponse(self.payload)
 
 
-def test_fetch_local_models_maps_ollama_tags(monkeypatch):
+def test_fetch_local_models_maps_ollama_tags(monkeypatch, user_setting):
     import httpx
 
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
-    monkeypatch.setenv("TRID3NT_OPENAI_MODEL", "qwen3:8b-16k")
+    user_setting(MODEL_BASE_URL="http://127.0.0.1:11434/v1")
+    user_setting(MODEL="qwen3:8b-16k")
     _FakeHttpxClient.payload = {
         "models": [
             {"name": "llama3.2:3b", "size": 1},
@@ -132,11 +132,11 @@ def test_fetch_local_models_maps_ollama_tags(monkeypatch):
     }
 
 
-def test_fetch_local_models_null_default_when_env_unset(monkeypatch):
+def test_fetch_local_models_null_default_when_env_unset(monkeypatch, user_setting):
     import httpx
 
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
-    monkeypatch.delenv("TRID3NT_OPENAI_MODEL", raising=False)
+    user_setting(MODEL_BASE_URL="http://127.0.0.1:11434/v1")
+    user_setting(MODEL=None)
     _FakeHttpxClient.payload = {"models": [{"name": "llama3.2:3b"}]}
     monkeypatch.setattr(httpx, "Client", _FakeHttpxClient)
 
@@ -147,18 +147,18 @@ def test_fetch_local_models_null_default_when_env_unset(monkeypatch):
 
 
 
-def test_tags_url_strips_v1_suffix(monkeypatch):
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+def test_tags_url_strips_v1_suffix(monkeypatch, user_setting):
+    user_setting(MODEL_BASE_URL="http://127.0.0.1:11434/v1")
     assert (
         model_discovery._ollama_tags_url()
         == "http://127.0.0.1:11434/api/tags"
     )
 
 
-def test_tags_url_trailing_slash_and_default(monkeypatch):
-    monkeypatch.setenv("TRID3NT_OPENAI_BASE_URL", "http://box:11434/v1/")
+def test_tags_url_trailing_slash_and_default(monkeypatch, user_setting):
+    user_setting(MODEL_BASE_URL="http://box:11434/v1/")
     assert model_discovery._ollama_tags_url() == "http://box:11434/api/tags"
-    monkeypatch.delenv("TRID3NT_OPENAI_BASE_URL", raising=False)
+    user_setting(MODEL_BASE_URL=None)
     assert (
         model_discovery._ollama_tags_url()
         == "http://127.0.0.1:11434/api/tags"
