@@ -37,14 +37,25 @@ __all__ = [
 #: MODEL_PROVIDER values that select this adapter.
 _SCRIPTED_PROVIDERS = frozenset({"scripted", "replay", "fake"})
 
-#: A session that selects this model id is answered by the canned smoke transcript whatever the daemon's provider is: a plain
-#: reply, then a geocode call and its closing line. The turn index counts the session's model turns.
+#: A session that selects this model id is answered by the canned smoke turns whatever the daemon's provider is. The answer is
+#: read off the conversation, never counted: a tool response last is closed with a line, a latest user message that asks to
+#: geocode gets the geocode call, anything else a plain reply.
 SMOKE_MODEL_ID = "scripted-smoke"
-_SMOKE_TRANSCRIPT: list[dict[str, Any]] = [
-    {"text": "Hello from the scripted model today."},
-    {"tool_call": {"name": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}},
-    {"text": "The scripted model geocoded Chattanooga."},
-]
+_SMOKE_PLAIN = {"text": "Hello from the scripted model today."}
+_SMOKE_CALL = {"tool_call": {"name": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}}
+_SMOKE_CLOSING = {"text": "The scripted model geocoded Chattanooga."}
+
+
+def _smoke_turn(contents: Any) -> dict[str, Any]:
+    """The canned turn the conversation's last state asks for."""
+    messages = [m for m in contents if not isinstance(m, dict)] if isinstance(contents, (list, tuple)) else []
+    if messages and any(getattr(p, "response", None) is not None for p in messages[-1].parts):
+        return _SMOKE_CLOSING
+    for message in reversed(messages):
+        texts = [p.text for p in message.parts if getattr(p, "text", None)]
+        if message.role == "user" and texts:
+            return _SMOKE_CALL if "geocode" in " ".join(texts).lower() else _SMOKE_PLAIN
+    return _SMOKE_PLAIN
 
 #: In-process transcript override (tests set this; takes precedence over env).
 _SCRIPT_OVERRIDE: list[dict[str, Any]] | None = None
@@ -280,8 +291,8 @@ async def stream_scripted(
             yield ev
         return
 
-    turns = _SMOKE_TRANSCRIPT if model == SMOKE_MODEL_ID else load_script()
-    idx = _turn_index(contents)
+    turns = [_smoke_turn(contents)] if model == SMOKE_MODEL_ID else load_script()
+    idx = 0 if model == SMOKE_MODEL_ID else _turn_index(contents)
 
     if idx >= len(turns):
         # Past the end of the script (or empty script): emit a terminal line so

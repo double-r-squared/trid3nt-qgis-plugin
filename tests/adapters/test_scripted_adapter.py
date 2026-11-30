@@ -162,16 +162,20 @@ def test_removed_and_unknown_providers_raise_unsupported(monkeypatch, prov):
         )))
 
 
-def test_a_session_that_selects_the_smoke_model_is_answered_by_the_canned_transcript_on_any_provider(monkeypatch):
+def test_a_session_that_selects_the_smoke_model_is_answered_from_the_conversation_on_any_provider(monkeypatch):
+    from trid3nt_contracts.message import Message
+
     monkeypatch.setenv("MODEL_PROVIDER", "openai")
 
-    async def turn(model_turns):
-        contents = [{"role": "model"}] * model_turns
-        return await _collect(stream_events_with_contents(contents, model_id=sa.SMOKE_MODEL_ID))
+    def answer(contents):
+        return _run(_collect(stream_events_with_contents(contents, model_id=sa.SMOKE_MODEL_ID)))
 
-    plain, tool, closing = (_run(turn(n)) for n in range(3))
+    plain = answer([Message.user_text("Say hello in exactly five words.")])
+    history = [Message.user_text("hi"), Message(role="model", parts=[]), Message.user_text("Geocode the city of Chattanooga")]
+    call = answer(history)
+    closing = answer([*history, Message.call("geocode_location", {}, "c1"), Message.response("geocode_location", {}, "c1")])
     assert plain[0].delta.startswith("Hello")
-    assert tool[0].name == "geocode_location" and tool[0].args == {"query": "Chattanooga, Tennessee"}
+    assert call[0].name == "geocode_location" and call[0].args == {"query": "Chattanooga, Tennessee"}
     assert "geocoded" in closing[0].delta
 
 
