@@ -160,3 +160,22 @@ def test_removed_and_unknown_providers_raise_unsupported(monkeypatch, prov):
         _run(_collect(stream_events_with_contents(
             contents=[{"role": "user"}],
         )))
+
+
+def test_a_session_that_selects_the_smoke_model_is_answered_by_the_canned_transcript_on_any_provider(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "openai")
+
+    async def turn(model_turns):
+        contents = [{"role": "model"}] * model_turns
+        return await _collect(stream_events_with_contents(contents, model_id=sa.SMOKE_MODEL_ID))
+
+    plain, tool, closing = (_run(turn(n)) for n in range(3))
+    assert plain[0].delta.startswith("Hello")
+    assert tool[0].name == "geocode_location" and tool[0].args == {"query": "Chattanooga, Tennessee"}
+    assert "geocoded" in closing[0].delta
+
+
+def test_another_model_id_does_not_reach_the_scripted_path(monkeypatch):
+    monkeypatch.setenv("MODEL_PROVIDER", "bedrock")
+    with pytest.raises(Exception):
+        _run(_collect(stream_events_with_contents([], model_id="something-else")))

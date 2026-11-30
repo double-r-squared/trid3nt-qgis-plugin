@@ -18,6 +18,7 @@ logger = logging.getLogger("trid3nt_harness.model.adapters.scripted_adapter")
 
 __all__ = [
     "model_provider_is_scripted",
+    "SMOKE_MODEL_ID",
     "stream_scripted",
     "set_script",
     "clear_script",
@@ -35,6 +36,15 @@ __all__ = [
 
 #: MODEL_PROVIDER values that select this adapter.
 _SCRIPTED_PROVIDERS = frozenset({"scripted", "replay", "fake"})
+
+#: A session that selects this model id is answered by the canned smoke transcript whatever the daemon's provider is: a plain
+#: reply, then a geocode call and its closing line. The turn index counts the session's model turns.
+SMOKE_MODEL_ID = "scripted-smoke"
+_SMOKE_TRANSCRIPT: list[dict[str, Any]] = [
+    {"text": "Hello from the scripted model today."},
+    {"tool_call": {"name": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}},
+    {"text": "The scripted model geocoded Chattanooga."},
+]
 
 #: In-process transcript override (tests set this; takes precedence over env).
 _SCRIPT_OVERRIDE: list[dict[str, Any]] | None = None
@@ -270,7 +280,7 @@ async def stream_scripted(
             yield ev
         return
 
-    turns = load_script()
+    turns = _SMOKE_TRANSCRIPT if model == SMOKE_MODEL_ID else load_script()
     idx = _turn_index(contents)
 
     if idx >= len(turns):

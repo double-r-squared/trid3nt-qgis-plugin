@@ -6,7 +6,7 @@ RUN_DIR   := $(REPO_ROOT)/run
 LOG_DIR   := $(REPO_ROOT)/logs
 
 .PHONY: binaries minio agent venv status stop setup up down plugin env help plugin-zip plugin-repo reap
-.PHONY: test test-fetchers test-spatial test-engines test-server test-model-surface test-packages lint
+.PHONY: test test-fetchers test-spatial test-engines test-server test-model-surface test-packages test-changed lint
 
 # ---- orchestration (the clone -> run flow) ----------------------------------
 help:
@@ -19,6 +19,7 @@ help:
 	@echo "  make status    health-check the running services"
 	@echo "  make down      stop everything"
 	@echo "  make test      the six suite slices, zero failures"
+	@echo "  make test-changed  only the slices the change since SINCE (default HEAD) can reach, plus packages"
 	@echo "  make lint      the prose guards in dev/ (skipped when dev/ is absent)"
 
 # ---- suite -------------------------------------------------------------
@@ -34,6 +35,9 @@ test-engines:       ; $(PYTEST) tests/telemac tests/runtime tests/solver tests/s
 test-server:        ; $(PYTEST) tests/server tests/inputs tests/gates tests/credentials tests/scripts
 test-model-surface: ; $(PYTEST) tests/adapters tests/tools
 test-packages:      ; $(PYTEST) tests/contracts tests/plugin
+
+# The slices a change can reach (since SINCE, default HEAD), plus test-packages; scripts/test_changed.py prints why.
+test-changed:       ; venvs/agent/bin/python scripts/test_changed.py --since $(or $(SINCE),HEAD)
 
 test: test-fetchers test-spatial test-engines test-server test-model-surface test-packages
 

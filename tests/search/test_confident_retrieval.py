@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -39,10 +41,66 @@ MULTI_STEP = [
 ]
 
 
+_EMBEDDING_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "trid3nt-tests"
+
+
+def _embedding_cache(encode, model_id):
+    """``encode`` answered from a disk store keyed by the model id and the text, so a text embeds once and a changed phrasing
+    is the only one that embeds again. Returns ``(cached_encode, save)``; the model loads on the first miss only."""
+    import numpy as np
+
+    path = _EMBEDDING_CACHE / f"embeddings-{hashlib.sha256(model_id.encode()).hexdigest()[:16]}.npz"
+    store: dict[str, np.ndarray] = {}
+    try:
+        with np.load(path) as saved:
+            store = dict(zip(saved["keys"].tolist(), saved["vectors"]))
+    except (OSError, ValueError, KeyError):
+        pass
+    fresh = []
+
+    def cached(texts):
+        keys = [hashlib.sha256(t.encode()).hexdigest() for t in texts]
+        missing = {k: t for k, t in zip(keys, texts) if k not in store}
+        if missing:
+            for k, vec in zip(missing, encode(list(missing.values()))):
+                store[k] = vec
+                fresh.append(k)
+        return np.stack([store[k] for k in keys]) if keys else encode(texts)
+
+    def save():
+        if fresh:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez(path, keys=np.array(list(store)), vectors=np.stack(list(store.values())))
+
+    return cached, save
+
+
 @pytest.fixture(scope="module")
 def warm_index():
-    dd._get_index()
-    yield
+    """The retrieval index, its sentence-transformers encoder answered from the disk store; the embeddings are the model's own."""
+    real = dd._select_dense_backend
+    saves = []
+
+    def select():
+        backend = real()
+        if backend is None or backend[2] != "sentence_transformers":
+            return backend
+        cached, save = _embedding_cache(backend[0], os.environ.get("TRID3NT_EMBEDDING_MODEL", dd._DEFAULT_SENTENCE_TRANSFORMERS_MODEL))
+        saves.append(save)
+        return cached, backend[1], backend[2]
+
+    dd._select_dense_backend = select
+    try:
+        index = dd._get_index()
+        if index.backend_name == "sentence_transformers" and not saves:
+            cached, save = _embedding_cache(index.dense_encode_fn, os.environ.get("TRID3NT_EMBEDDING_MODEL", dd._DEFAULT_SENTENCE_TRANSFORMERS_MODEL))
+            index.dense_encode_fn = cached
+            saves.append(save)
+        yield
+    finally:
+        dd._select_dense_backend = real
+        for save in saves:
+            save()
 
 
 def _index(sims, names=None):

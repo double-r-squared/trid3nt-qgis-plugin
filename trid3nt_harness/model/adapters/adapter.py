@@ -1297,10 +1297,10 @@ async def stream_events_with_contents(
     # Every adapter converts IR contents and tool declarations at its own boundary and yields the
     # SAME StreamEvent union.
     from .model_selection import model_provider
-    from .scripted_adapter import model_provider_is_scripted, stream_scripted
+    from .scripted_adapter import SMOKE_MODEL_ID, model_provider_is_scripted, stream_scripted
 
-    # scripted (aliases replay/fake) is intercepted FIRST so it never reaches a provider client.
-    if model_provider_is_scripted():
+    # scripted (aliases replay/fake), or a session that selected the smoke model, is intercepted FIRST so it never reaches a provider client.
+    if model_provider_is_scripted() or model_id == SMOKE_MODEL_ID:
         async for _ev in stream_scripted(
             contents=contents,
             tool_declarations=tool_declarations,

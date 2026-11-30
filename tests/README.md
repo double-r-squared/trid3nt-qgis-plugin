@@ -67,6 +67,31 @@ with the paths unquoted so the shell expands them, `TRID3NT_CACHE_BUCKET` unset
 so no test can reach a live cache bucket, and the cache provider off so a slice
 leaves nothing behind. The baseline is **all six slices, zero failures**.
 
+## Running only what a change can reach
+
+    make test-changed                # the change since HEAD (uncommitted work and untracked product files)
+    make test-changed SINCE=<ref>    # everything since a ref, committed work included
+
+`scripts/test_changed.py` selects slices, prints which path chose each, and runs them foreground through the six targets
+above, in their order. `test-packages` always runs. The rules:
+
+- a product module selects every slice whose tests reach it through the import graph read from the source: import
+  statements, dotted module strings, and a loader's f-string module prefix (`f"trid3nt.engines.{name}.engine"` reaches every
+  engine). A test's conftests count only for what they import directly. A deleted or renamed module selects the slices that
+  imported its old path; a module no test reaches selects every slice;
+- `trid3nt/runtime`, `trid3nt/inputs`, `trid3nt/store`, `trid3nt/settings` and `contracts/` select every slice, as do any
+  `conftest.py`, `tests/_fakes/`, `tests/fixtures/`, the helper modules at the top of `tests/`, `pyproject.toml`, `Makefile`
+  and pytest config;
+- a data file selects the slices whose tests name it (a corpus file: any test that names a corpus) or import the package
+  beside it; a doc or script selects the slices whose tests name it;
+- worker code selects the tests that name `workers/` and prints that the image must be rebuilt and smoked through the image;
+  `plugin/` selects test-packages and prints the install and QGIS restart;
+- a path no rule classifies selects every slice and is printed as UNCLASSIFIED.
+
+Importing any `trid3nt` module runs the package's own imports, so a module the package reaches eagerly (the runtime and what
+it imports) is reached by every test and selects every slice; a leaf source or tool module selects only the slices that reach it.
+The selector's own tests are `tests/scripts/test_test_changed.py`.
+
 ## Standing exceptions
 
 A test tests a product behavior, never the harness. Ten harness classes in
