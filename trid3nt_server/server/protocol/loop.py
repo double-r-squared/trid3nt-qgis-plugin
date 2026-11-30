@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import logging
 from pydantic import ValidationError
 from trid3nt_contracts.case import CaseCommandEnvelopePayload
@@ -583,15 +582,16 @@ def _make_handler(settings: ModelSettings):
 
     return handler
 
-async def run_server(host: str = "127.0.0.1", port: int | None = None) -> None:
-    """Serve forever; the port comes from ``TRID3NT_AGENT_PORT``. Persistence
+async def run_server(host: str | None = None, port: int | None = None) -> None:
+    """Serve forever on the AGENT_HOST and AGENT_PORT settings unless told otherwise. Persistence
     and the sibling HTTP catalog listener are both best-effort: a failure to
     start either logs and leaves the WebSocket server running."""
+    from trid3nt.settings import startup
+
     if port is None:
-        port = int(os.environ.get("TRID3NT_AGENT_PORT", "8765"))
-    # Bind-host override so the agent is reachable off the loopback interface;
-    # the default stays loopback-only.
-    host = os.environ.get("TRID3NT_AGENT_HOST", host)
+        port = int(startup("AGENT_PORT"))
+    if host is None:
+        host = str(startup("AGENT_HOST", "TRID3NT_AGENT_HOST"))
     from trid3nt_harness.model.adapters.model_selection import model_provider
 
     _active_provider = model_provider()

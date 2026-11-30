@@ -14,7 +14,8 @@ surface the turn engine drives regardless of backend.
   it; a refusal - raised, or returned as `{"status": "error"}` by a template's
   fill - is an error envelope, its text cut only past that same budget.
 - `model_selection.py` -- provider + per-turn model resolution, owned by no
-  one provider: `model_provider()` reads `MODEL_PROVIDER` at call time, and
+  one provider: `model_provider()`, `provider_base_url()` and `provider_model()` read the `MODEL_PROVIDER`, `MODEL_BASE_URL` and `MODEL`
+  settings at call time (settings.md), and
   `resolve_selected_model()` validates a client-supplied model id before it
   can reach a provider API.
 - `anthropic_adapter.py` -- the first-party Anthropic Messages API path
@@ -23,7 +24,8 @@ surface the turn engine drives regardless of backend.
   (`TRID3NT_ANTHROPIC_MODEL`), adaptive thinking, no sampling params, two
   `cache_control` breakpoints on the tool catalog + system block.
 - `openai_adapter.py` -- OpenRouter + local-model (Ollama) path
-  (`stream_openai`, `FunctionCallEvent`, `openai_api_key`).
+  (`stream_openai`, `FunctionCallEvent`, `openai_api_key`). Its system prompt ends with two baked rules, no closing
+  offer of a next step and no invented `publish_layer` handle, after any `TRID3NT_OPENAI_EXTRA_SYSTEM` text.
 - `model_discovery.py` -- the provider model-LIST surface behind
   `/api/local-models`: the installed-Ollama and OpenRouter free/tool-capable
   listings + the Ollama API-root/tags URL derivation (`_fetch_local_models`,

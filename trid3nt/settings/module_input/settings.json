@@ -723,6 +723,150 @@
       "is_file": false,
       "mandatory": false,
       "source": "TRID3NT engineering default. A solve left serial runs about one simulated second per wall second on one core."
+    },
+    {
+      "keyword": "VERBOSE",
+      "identifier": "VERBOSE",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "How much a run in your own process prints as it goes: 0 the result and refusals only, 1 also its stages, dispatch, warnings and notes, 2 also every progress step with the engine's own words. The run's log in the case always holds every event, whatever this says.",
+      "rubrique": [
+        "render"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1,
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "AGENT_HOST",
+      "identifier": "AGENT_HOST",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The interface the daemon listens on; 0.0.0.0 serves the local network, 127.0.0.1 this box only. Read when the daemon starts.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "0.0.0.0",
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "AGENT_PORT",
+      "identifier": "AGENT_PORT",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The port the daemon's WebSocket listens on. Read when the daemon starts.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 8765,
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "AGENT_LOG_FILE",
+      "identifier": "AGENT_LOG_FILE",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The daemon's log file; empty keeps it in the repo's logs folder as agent.log. Read when the daemon starts.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "",
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "DOCKER_HOST",
+      "identifier": "DOCKER_HOST",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The docker engine the solvers run in, as a docker endpoint such as unix:///run/user/1000/docker.sock; empty is this user's own rootless engine. Read when the daemon starts.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "",
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "HEADLESS_QGIS",
+      "identifier": "HEADLESS_QGIS",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Whether starting the daemon also starts a QGIS session with no window, which answers the sources that borrow a QGIS layer when no plugin is connected.",
+      "rubrique": [
+        "server"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": true,
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "MODEL_PROVIDER",
+      "identifier": "MODEL_PROVIDER",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Which provider serves the model: openai for any OpenAI-compatible endpoint (Ollama, OpenRouter, OpenAI), anthropic, or scripted to replay a recorded transcript. Read when the daemon starts.",
+      "rubrique": [
+        "model"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "openai",
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "MODEL_BASE_URL",
+      "identifier": "MODEL_BASE_URL",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The endpoint of an OpenAI-compatible provider, such as http://localhost:11434/v1 for Ollama; the key stays in the environment. Empty leaves the provider without an endpoint.",
+      "rubrique": [
+        "model"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "",
+      "source": "TRID3NT engineering default."
+    },
+    {
+      "keyword": "MODEL",
+      "identifier": "MODEL",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The model the provider is asked for by default; a model picked in a session wins. Empty leaves the provider without a model.",
+      "rubrique": [
+        "model"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "",
+      "source": "TRID3NT engineering default."
     }
   ]
 }

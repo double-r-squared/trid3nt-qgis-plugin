@@ -80,6 +80,23 @@ name for reuse in proof packets or other renderers. Use matplotlib's Agg backend
 `show` goes through the display interface (`trid3nt/render/display.py`), whose default backend is matplotlib; a run's
 displays are also written as PNGs under `runs/<run_id>/views/` in its case (render.md).
 
+## The run log and VERBOSE
+
+Every run writes ONE log into its case, `runs/<run_id>/log.jsonl`, a `RunEvent` per line (`trid3nt/workspace/run_messages.py`:
+`kind`, `args`, `at`), whoever runs it: the plain SDK, the chat child and the daemon's own launch (`trid3nt/workspace/runs.py`).
+The kinds are `checked`, `stage-start`, `stage-end`, `dispatch`, `progress`, `terminal`, `chart`, `review`, `note`,
+`warning`, `complete`, `stopped` and `refused`. The log is always written and never filtered. A log opened before the run
+has an id (the fill) holds its events in memory and is written once the run is named, by its staged deck, its dispatch or
+its record; a process that takes the run on continues the log the object already holds, and a launch that hands the run
+to a child closes its own log first. A note the run says twice is one event.
+
+The chat relay and the printer read the same events. The printer shows a run in the caller's own process as it goes
+(`[trid3nt] <line>` on stdout), as far as the `VERBOSE` setting says: 0 the result and refusals, 1 also stages, dispatch,
+terminal, warnings and notes, 2 also every progress step with the engine's own words. `VERBOSE` is a user-level setting
+a run can override through its settings binding; it filters the printer only. A daemon or a run's child prints nothing.
+`c.runs.log(run_id, level=2)` reads a run's events back at or below a level; a run the case holds no log for refuses
+(`RUN_LOG_MISSING`).
+
 ## Help
 
 `m.help()` lists every input and every keyword the model states, each with its value in force,
@@ -95,7 +112,7 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
       trid3nt.lock          what every run read, pinned; what each model ran
       data/<sha256>.<ext>   fetched objects and values, supplied files, held Python declarations
       templates/<name>.py   case-owned Python template declarations
-      runs/<run_id>/        what a run wrote, in today's formats; runs/run_journal.jsonl the records
+      runs/<run_id>/        what a run wrote, in today's formats; log.jsonl its events; runs/run_journal.jsonl the records
       versions/<v>.lock     the lock as it stood when model version <v> ran
       cache/                the fetch cache, the staged decks (cache/<engine>/<run_id>/) and the meshes
 

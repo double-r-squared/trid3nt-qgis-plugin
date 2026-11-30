@@ -21,12 +21,13 @@ if TYPE_CHECKING:
 __all__ = [
     "SettingsFileError", "bind_run", "clear_session_run", "dictionary", "entry",
     "input_dir", "listing", "refuse_person_only", "reset_run", "resolve", "session_run",
-    "setting", "split_keywords", "state_session_run", "typed", "user_file", "user_values",
+    "setting", "split_keywords", "startup", "state_session_run", "typed", "user_file", "user_values",
     "write_user",
 ]
 
 #: Settings only the person changes: a run, whether stated on a call or bound to a session, is refused them by name.
-_PERSON_ONLY = ("AUTO",)
+_PERSON_ONLY = ("AUTO", "AGENT_HOST", "AGENT_PORT", "AGENT_LOG_FILE", "DOCKER_HOST", "HEADLESS_QGIS",
+                "MODEL_PROVIDER", "MODEL_BASE_URL", "MODEL")
 
 #: The body word a run states a setting under: ``keywords={"settings: FILL_MAX_DISTANCE": 200}``.
 _QUALIFIER = "settings"
@@ -214,6 +215,20 @@ def setting(name: str) -> Any:
     value, level = resolve(slot.identifier)
     journal.setting_read(slot.identifier, value, level)
     return value
+
+
+def startup(name: str, env: str | None = None) -> Any:
+    """The value of a setting the daemon reads once, at start: the environment variable ``env`` where it states one,
+    else the user's file, else the default. Reads the dictionary's table alone, as the two core rows ask docker."""
+    from trid3nt.runtime.module import load_module_input
+
+    slot = load_module_input("settings", directory=input_dir())[name]
+    if env:
+        stated = os.environ.get(env, "").strip()
+        if stated:
+            return stated
+    held = user_values()
+    return typed(slot, held[name]) if name in held else slot.engine_default
 
 
 def split_keywords(keywords: Mapping[str, Any] | None

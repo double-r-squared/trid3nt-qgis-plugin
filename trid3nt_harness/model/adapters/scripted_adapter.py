@@ -12,6 +12,7 @@ import os
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
+from .model_selection import model_provider
 from .adapter import FunctionCallEvent, StreamEvent, TextDeltaEvent, UsageMetadataEvent
 
 logger = logging.getLogger("trid3nt_harness.model.adapters.scripted_adapter")
@@ -63,7 +64,7 @@ _SCRIPT_OVERRIDE: list[dict[str, Any]] | None = None
 
 def model_provider_is_scripted() -> bool:
     """True when ``MODEL_PROVIDER`` selects the scripted/replay adapter."""
-    return (os.environ.get("MODEL_PROVIDER") or "").strip().lower() in _SCRIPTED_PROVIDERS
+    return model_provider() in _SCRIPTED_PROVIDERS
 
 
 def set_script(turns: list[dict[str, Any]] | None) -> None:

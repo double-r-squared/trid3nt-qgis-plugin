@@ -13,6 +13,16 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+def _bind_docker_host() -> None:
+    """Point every docker call of this process at the DOCKER_HOST setting, else this user's rootless engine.
+
+    Runs before anything asks docker: the solver containers' host is read once per process."""
+    from trid3nt.settings import startup
+
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    os.environ["DOCKER_HOST"] = str(startup("DOCKER_HOST", "DOCKER_HOST")) or f"unix://{runtime}/docker.sock"
+
+
 def _import_tools_registry() -> int:
     """Load every tool in ``TOOL_REGISTRY`` and return
     the number of registered tools; an empty registry is a packaging fault.
@@ -64,9 +74,11 @@ _DEFAULT_LOG_BACKUPS = 3
 
 def _resolve_agent_log_file() -> str | None:
     """Resolve the rotating handler's target path, or ``None`` for console-only:
-    ``TRID3NT_AGENT_LOG_FILE`` wins, otherwise ``<repo>/logs/agent.log``.
+    the AGENT_LOG_FILE setting wins, otherwise ``<repo>/logs/agent.log``.
     """
-    raw = os.environ.get("TRID3NT_AGENT_LOG_FILE")
+    from trid3nt.settings import startup
+
+    raw = str(startup("AGENT_LOG_FILE"))
     if raw:
         return raw
     try:
@@ -118,6 +130,7 @@ def run(argv: list[str] | None = None) -> int:
     """Console-script entry point; ``--startup-only`` verifies the tool
     registry and exits 0 without binding the WebSocket port.
     """
+    _bind_docker_host()
     _configure_logging()
     logger = logging.getLogger("trid3nt_server.main")
 

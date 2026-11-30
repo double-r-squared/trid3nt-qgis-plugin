@@ -28,6 +28,7 @@ from trid3nt.runtime.fill import Fill, SourceRequest, Verdict
 from trid3nt.runtime.sheet import Keyword
 from trid3nt.runtime.workflow import Deck
 
+from . import runs
 from .template import Template, TemplateDrift
 
 if TYPE_CHECKING:
@@ -451,7 +452,7 @@ class Model:
             return _form(deck.state, staged, strict=self.strict)
         bind_turn_case(self._case.name)
         warning = self._template_warning()
-        with self._case.bound(), unattended(), strictness(self.strict):
+        with self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
             state, staged, refusal = await self._filling(warning)
         from dataclasses import replace
 
@@ -535,8 +536,10 @@ class Model:
         bind_turn_case(self._case.name)
         named = self._named()
         warning = self._template_warning()
-        with self._case.bound(), unattended(), strictness(self.strict):
+        with self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
             refused = self.strict and (warning is not None or self._study_warnings())
+            if warning is not None:
+                runs.record("warning", warning.code)
             written = None if refused else self._current()
             if written is None:
                 state, staged, refusal = await self._filling(warning)
@@ -545,8 +548,10 @@ class Model:
                     from dataclasses import replace
 
                     form = _form(state, staged, refusal, strict=self.strict, warning=warning)
+                    runs.record("refused", code, sentence)
                     return Failure(code, sentence, replace(form, warnings=(*form.warnings, *self._study_warnings())))
                 written = self._written
+            runs.name(written.deck.run_id)
             # A deck is solved once: the next run fills again, under a new run id.
             object.__setattr__(self, "_written", None)
             try:
@@ -554,11 +559,15 @@ class Model:
             except Exception as failed:  # noqa: BLE001 - a typed failure is returned, anything else is a fault
                 if getattr(failed, "error_code", None) is None:
                     raise
+                runs.record("refused", str(failed.error_code), said(failed))
                 return Failure(str(failed.error_code), said(failed))
             if isinstance(published, Mapping) and published.get("status") == "error":
+                runs.record("refused", str(published.get("error_code")), str(published.get("error_message")))
                 return Failure(str(published.get("error_code")), str(published.get("error_message")))
             record = await asyncio.to_thread(_record, self._case.name, named)
             await asyncio.to_thread(self._ran, record, written.deck)
+            runs.name(record.get("run_id"))
+            runs.record("complete", None, record)
         return Result(run_id=record.get("run_id"), value=published, record=record, root=self._case.root)
 
     def _ran(self, record: Mapping[str, Any], deck: Deck) -> None:

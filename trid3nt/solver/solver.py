@@ -877,6 +877,7 @@ async def dispatch_and_wait(*, solver: str, manifest_uri: str, cores: int,
         route_sim_terminal,
     )
 
+    from trid3nt.workspace import runs
     from trid3nt.workspace.script_run import current
 
     emitter = current_emitter()
@@ -893,17 +894,26 @@ async def dispatch_and_wait(*, solver: str, manifest_uri: str, cores: int,
     logger.info("%s dispatching %s -> %s", solver, label, manifest_uri)
     if child is not None:
         child.event("dispatch", solver, module, handle, cores)
+    else:
+        runs.name(run_id)
+        runs.record("dispatch", solver, module, handle, cores)
     sim_step_id = await mint_dispatch_and_sim_cards(
         emitter=emitter, solver=solver, module=module, handle=handle,
         cores=cores)
 
     async def report(payload: dict[str, Any]) -> None:
-        child.event("progress", payload)
+        if child is not None:
+            child.event("progress", payload)
+            return
+        runs.record("progress", payload)
+        if emitter is not None:
+            await emitter.emit_solve_progress(payload)
 
     async def terminal(result: Any) -> None:
         if child is not None:
             child.event("terminal", result)
         else:
+            runs.record("terminal", result)
             await route_sim_terminal(emitter, sim_step_id, run_result=result)
 
     local = _LOCAL_RUNS.get(run_id)
@@ -912,7 +922,7 @@ async def dispatch_and_wait(*, solver: str, manifest_uri: str, cores: int,
     progress = asyncio.ensure_future(drive_live_solve_progress(
         emitter=emitter, run_id=run_id, solver=solver,
         grid_resolution_m=grid_resolution_m, active_cell_count=active_cell_count,
-        vcpus=None, steps=steps, report=report if child is not None else None))
+        vcpus=None, steps=steps, report=report))
 
     run_result = None
     try:

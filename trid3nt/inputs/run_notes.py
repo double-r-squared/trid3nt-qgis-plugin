@@ -28,7 +28,9 @@ def journal_note(text: str) -> None:
     notes = _NOTES.get()
     if notes is not None:
         notes.append(str(text))
+    from trid3nt.workspace import runs
 
+    runs.record("note", str(text))
 
 
 def bind_notes(held: Sequence[str] = ()) -> contextvars.Token:

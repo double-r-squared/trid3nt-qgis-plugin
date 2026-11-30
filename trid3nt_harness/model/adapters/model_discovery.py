@@ -11,6 +11,8 @@ import logging
 import os
 from typing import Any
 
+from .model_selection import provider_base_url, provider_model
+
 logger = logging.getLogger("trid3nt_harness.model.adapters.model_discovery")
 
 
@@ -37,7 +39,7 @@ def _ollama_root(base_url: str | None) -> str:
 def _ollama_tags_url() -> str:
     """Derive the Ollama ``/api/tags`` URL from the agent's own LLM endpoint: the native API lives
     one level above the OpenAI-compat base; the Ollama default host when the env is unset."""
-    base = _ollama_root(os.environ.get("TRID3NT_OPENAI_BASE_URL", "").strip())
+    base = _ollama_root(provider_base_url())
     if not base:
         base = "http://127.0.0.1:11434"
     return f"{base}/api/tags"
@@ -129,7 +131,7 @@ def _fetch_openrouter_models(base_url: str) -> bytes:
         models = _filter_openrouter_models(payload)
         _OPENROUTER_MODELS_CACHE[base_url] = (now, models)
 
-    default = os.environ.get("TRID3NT_OPENAI_MODEL", "").strip() or None
+    default = provider_model() or None
     # Configured default first, so a client picking entry 0 gets the served
     # model. Build a NEW list -- never mutate the cached list in place.
     ordered = list(models)
@@ -148,7 +150,7 @@ def _fetch_local_models() -> bytes:
     base lists its free tool-capable models, any other the installed Ollama models."""
     import httpx
 
-    base = os.environ.get("TRID3NT_OPENAI_BASE_URL", "").strip()
+    base = provider_base_url()
     if base and _base_url_host(base).endswith("openrouter.ai"):
         return _fetch_openrouter_models(base)
 
@@ -173,7 +175,7 @@ def _fetch_local_models() -> bytes:
             if isinstance(name, str) and name.strip():
                 name = name.strip()
                 models.append({"id": name, "label": name})
-    default = os.environ.get("TRID3NT_OPENAI_MODEL", "").strip() or None
+    default = provider_model() or None
     # Configured default first, so a client that picks entry 0 gets the model
     # the agent would serve anyway.
     if default is not None:
@@ -420,9 +422,9 @@ def apply_provider_config(raw_body: bytes) -> bytes:
     # only base_url still has to agree with the model already set.
     _check_provider_coherence(
         updates.get("TRID3NT_OPENAI_BASE_URL")
-        or os.environ.get("TRID3NT_OPENAI_BASE_URL", "").strip(),
+        or provider_base_url(),
         updates.get("TRID3NT_OPENAI_MODEL")
-        or os.environ.get("TRID3NT_OPENAI_MODEL", "").strip(),
+        or provider_model(),
     )
     os.environ.update(updates)
     # A same-name model must re-discover its num_ctx (the provider/num_ctx
@@ -433,8 +435,8 @@ def apply_provider_config(raw_body: bytes) -> bytes:
         reset_num_ctx_cache()
     except Exception:  # noqa: BLE001 -- cache reset is best-effort, never fatal
         pass
-    effective_model = os.environ.get("TRID3NT_OPENAI_MODEL", "").strip() or None
-    base_url = os.environ.get("TRID3NT_OPENAI_BASE_URL", "").strip()
+    effective_model = provider_model() or None
+    base_url = provider_base_url()
     host = _base_url_host(base_url) if base_url else ""
     return json.dumps(
         {"ok": True, "model": effective_model, "base_url_host": host},

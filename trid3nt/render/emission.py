@@ -7,6 +7,7 @@ still written and recorded exactly as they are with a receiver bound.
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 from contextlib import asynccontextmanager
 from typing import Any
@@ -76,33 +77,30 @@ def dispatched_tool_name() -> str | None:
 
 @asynccontextmanager
 async def substep(emitter: Any, raw_name: str):
-    """No-op-safe wrapper over the emitter's ``substep``.
+    """No-op-safe wrapper over the emitter's ``substep``, and the stage's start and end as events of the run log.
     Yields ``None`` and mints nothing when no emitter is bound, so a body reads
     the same whether or not the timeline is being surfaced.
     """
-    if emitter is not None:
-        async with emitter.substep(raw_name) as child_id:
-            yield child_id
-        return
+    from trid3nt.workspace import runs
     from trid3nt.workspace.script_run import current
 
     child = current()
-    if child is None:
-        yield None
-        return
-    import asyncio
-
-    child.event("stage-start", raw_name)
+    say = child.event if child is not None and emitter is None else runs.record
+    say("stage-start", raw_name)
     try:
-        yield None
+        if emitter is None:
+            yield None
+        else:
+            async with emitter.substep(raw_name) as child_id:
+                yield child_id
     except asyncio.CancelledError:
-        child.event("stage-end", "cancelled")
+        say("stage-end", "cancelled")
         raise
     except Exception as exc:
-        child.event("stage-end", "failed", getattr(exc, "error_code", None), str(exc))
+        say("stage-end", "failed", getattr(exc, "error_code", None), str(exc))
         raise
     else:
-        child.event("stage-end", "complete")
+        say("stage-end", "complete")
 
 
 def begin_substeps(emitter: Any, total: int | None) -> None:

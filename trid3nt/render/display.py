@@ -79,6 +79,7 @@ def fetched(spec: Any, params: dict[str, Any], layer: Any, *, visualize: Any, pu
             backend.fetched(spec, params, layer, visualize=visualize, purpose=purpose)
     except Exception as exc:  # noqa: BLE001 - a display never fails the fetch it shows
         logger.warning("display: fetched data of %s not shown (%s)", getattr(spec, "name", "?"), exc)
+        _warned("DISPLAY_FETCHED_FAILED", getattr(spec, "name", "?"))
 
 
 def write_view(run_id: str, source: Any, *, name: str | None = None, root: str | Path | None = None) -> str | None:
@@ -100,4 +101,11 @@ def write_view(run_id: str, source: Any, *, name: str | None = None, root: str |
         return f"s3://{bucket}/{key}"
     except Exception as exc:  # noqa: BLE001 - a view never fails the run
         logger.warning("run %s: view not written (%s)", run_id, exc)
+        _warned("VIEW_NOT_WRITTEN", str(name or "view"))
         return None
+
+
+def _warned(code: str, subject: str) -> None:
+    from trid3nt.workspace import runs
+
+    runs.record("warning", code, subject)

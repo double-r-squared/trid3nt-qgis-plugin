@@ -53,7 +53,7 @@ The variables below are the complete shipped file, grouped by concern.
 | `TRID3NT_SWAN_IMAGE` | `trid3nt-local/swan:latest` | SWAN container image, built locally from `workers/swan/Dockerfile`. |
 | `TRID3NT_RUNS_DIR` | `<repo>/data/runs` | Host rundir root for local solves; mounted into engine containers at `/data`. The code default `/opt/trid3nt/runs` does not exist on a dev box -- set it. |
 | `TRID3NT_OQ_BIN` | `<repo>/venvs/agent/bin/oq` | Path to the OpenQuake `oq` CLI (installed into the agent venv). First run needs a one-time `oq engine --upgrade-db`. |
-| `DOCKER_HOST` | _(unset)_ | Docker endpoint the agent dispatches containers to. Unset, `scripts/start_agent.sh` states the rootless socket (`unix://$XDG_RUNTIME_DIR/docker.sock`), which is where the locally built worker images live; set it yourself for a rootful daemon (`unix:///var/run/docker.sock`) or a remote engine. |
+| `DOCKER_HOST` | _(unset)_ | Docker endpoint the agent dispatches containers to. Unset, the daemon states the rootless socket (`unix://$XDG_RUNTIME_DIR/docker.sock`), which is where the locally built worker images live (the `DOCKER_HOST` setting does the same from the user file); set it yourself for a rootful daemon (`unix:///var/run/docker.sock`) or a remote engine. |
 
 ## Meshing
 
@@ -64,7 +64,7 @@ The variables below are the complete shipped file, grouped by concern.
 
 | Variable | Shipped value | What it does |
 |----------|---------------|--------------|
-| `TRID3NT_AGENT_HOST` | `0.0.0.0` | Bind host for the WS (`:8765`) and HTTP (`:8766`) listeners. `0.0.0.0` makes the agent LAN-reachable; `start_agent.sh` defaults it if unset. Ports are overridable via `TRID3NT_AGENT_PORT` (default 8765) and `TRID3NT_AGENT_HTTP_PORT` (default 8766) -- not set in the shipped file. |
+| `TRID3NT_AGENT_HOST` | `0.0.0.0` | Bind host for the WS (`:8765`) and HTTP (`:8766`) listeners. `0.0.0.0` makes the agent LAN-reachable and is the default of the `AGENT_HOST` setting. The WS port is the `AGENT_PORT` setting (default 8765); the HTTP port is overridable via `TRID3NT_AGENT_HTTP_PORT` (default 8766) -- not set in the shipped file. |
 | `TRID3NT_DEV_PERSISTENCE_DIR` | `<repo>/data/persistence` | Directory for the FilePersistence JSON store (all collections: cases, layers, users...). Keeping it inside the repo keeps state out of `~/.trid3nt`. |
 
 ## Remote daemon access (tailnet)

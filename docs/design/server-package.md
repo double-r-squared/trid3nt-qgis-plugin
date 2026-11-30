@@ -47,9 +47,11 @@ python dev/instruments/ws_smoke.py   # WS chat smoke against the running daemon
 
 `make agent` runs `scripts/start_agent.sh`, which loads `.env.local`, launches
 `trid3nt_server.main` (the `trid3nt-server` console script) via the venv at
-`venvs/agent/` (built by `make venv` / `make setup`), on WS `:8765` / HTTP
-`:8766` (override with `TRID3NT_AGENT_PORT` / `TRID3NT_AGENT_HTTP_PORT`),
-logs to `logs/agent.log`, and writes a PID to `run/agent.pid`. See
+`venvs/agent/` (built by `make venv` / `make setup`), and writes a PID to `run/agent.pid`.
+The daemon reads the rest as settings (settings.md): WS port `AGENT_PORT` (8765), host `AGENT_HOST`,
+log file `AGENT_LOG_FILE` (default `logs/agent.log`), the docker engine `DOCKER_HOST` (default the user's rootless
+socket) and the model; the HTTP port stays `TRID3NT_AGENT_HTTP_PORT` (8766). `HEADLESS_QGIS` off keeps `make agent` from starting the
+windowless QGIS session. See
 [Install](../site/install.md) for first-time setup and
 [Configuration](../site/configuration.md) for the full `.env.local` reference.
 

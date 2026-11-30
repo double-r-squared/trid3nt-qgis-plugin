@@ -15,6 +15,7 @@ from trid3nt_contracts.message import Message, Part, ToolCall, ToolDeclaration, 
 
 from trid3nt_harness.model.guards.context_budget import ContextWindow, WINDOW_SOURCE_ENV
 from trid3nt_harness.model.adapters.openai_adapter import (
+    _NO_NEXT_STEP_SYSTEM,
     _TOOL_DISCIPLINE_SYSTEM,
     contents_to_openai_messages,
     stream_openai,
@@ -71,7 +72,7 @@ class TestContentsToOpenaiMessages:
         msgs = contents_to_openai_messages(contents)
         assert len(msgs) == 2
         assert msgs[0]["role"] == "system"
-        assert msgs[0]["content"] == _TOOL_DISCIPLINE_SYSTEM
+        assert msgs[0]["content"] == f"{_NO_NEXT_STEP_SYSTEM}\n{_TOOL_DISCIPLINE_SYSTEM}"
         assert msgs[1]["role"] == "user"
         assert msgs[1]["content"] == "Hello"
 
@@ -79,8 +80,8 @@ class TestContentsToOpenaiMessages:
         contents = [user_content("Hi")]
         msgs = contents_to_openai_messages(contents, system_prompt="Be helpful.")
         assert msgs[0]["role"] == "system"
-        # Caller prompt first, baked tool-discipline line appended.
-        assert msgs[0]["content"] == f"Be helpful.\n{_TOOL_DISCIPLINE_SYSTEM}"
+        # Caller prompt first, the baked rules appended.
+        assert msgs[0]["content"] == f"Be helpful.\n{_NO_NEXT_STEP_SYSTEM}\n{_TOOL_DISCIPLINE_SYSTEM}"
         assert msgs[1]["role"] == "user"
 
     def test_model_role_maps_to_assistant(self):

@@ -29,6 +29,7 @@ from trid3nt.store.objects import StorageError, sha256_of
 
 from .lock import Lock, _check
 from .model import Model
+from .runs import Runs
 from .template import Template, digest, load
 
 logger = logging.getLogger("trid3nt.workspace.case")
@@ -102,6 +103,11 @@ class Case:
         if registered is not None:
             model.__doc__ = _registered_fn(template).__doc__
         return model
+
+    @property
+    def runs(self) -> Runs:
+        """This case's runs: ``case.runs.log(run_id, level=)`` reads a run's log back."""
+        return Runs(self.root)
 
     def copy_template(self, name: str, *, overwrite: bool = False) -> Path:
         """Write the registered module's source to the case. An edited destination requires overwrite."""

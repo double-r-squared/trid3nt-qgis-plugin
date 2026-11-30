@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -28,12 +29,14 @@ class StopRun(BaseModel):
 
 class RunEvent(BaseModel):
     kind: Literal["checked", "stage-start", "stage-end", "dispatch", "progress", "terminal",
-                  "chart", "review", "complete", "stopped", "refused"]
+                  "chart", "review", "note", "warning", "complete", "stopped", "refused"]
     args: list[Any] = Field(default_factory=list)
+    at: str | None = None
 
     @classmethod
     def event(cls, kind: str, *args: Any) -> RunEvent:
-        return cls(kind=kind, args=to_jsonable_python(args, fallback=_encode))
+        return cls(kind=kind, args=to_jsonable_python(args, fallback=_encode),
+                   at=datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
 
     def unpack(self) -> tuple:
         args = list(self.args)
@@ -61,6 +64,16 @@ class RunEvent(BaseModel):
             else:
                 args[0] = LayerURI.model_validate(args[0])
         return self.kind, *args
+
+
+#: The least VERBOSE value at which each kind is printed: 0 the result and refusals, 1 the run's stages, dispatch,
+#: warnings and notes, 2 every progress step.
+LEVELS: dict[str, int] = {
+    "complete": 0, "stopped": 0, "refused": 0,
+    "checked": 1, "stage-start": 1, "stage-end": 1, "dispatch": 1, "terminal": 1, "chart": 1, "review": 1,
+    "note": 1, "warning": 1,
+    "progress": 2,
+}
 
 
 def _encode(value: Any) -> Any:

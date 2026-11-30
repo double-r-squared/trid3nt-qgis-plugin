@@ -1,0 +1,227 @@
+"""The run log: one ``runs/<run_id>/log.jsonl`` per run, a ``RunEvent`` per line, written by whatever runs it.
+
+The log is always written and never filtered; the printer reads the same events and shows those at or below the
+VERBOSE setting. A log opened before its run has an id holds its events until ``name`` gives it one.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import logging
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+from trid3nt.errors import DeclarationError
+
+from .run_messages import LEVELS, RunEvent
+
+logger = logging.getLogger("trid3nt.workspace.runs")
+
+__all__ = ["RunLog", "Runs", "close", "logging_run", "name", "record", "submit"]
+
+#: Seconds the writer waits after a write, so a burst of events lands as one object.
+_COALESCE_S = 0.5
+
+_LOG: contextvars.ContextVar["RunLog | None"] = contextvars.ContextVar("trid3nt_run_log", default=None)
+_PRINT: contextvars.ContextVar[bool] = contextvars.ContextVar("trid3nt_run_print", default=False)
+
+
+class RunLog:
+    """The events of one run, written whole to its ``log.jsonl`` by a thread of their own; a run that has no id yet
+    holds them in memory, and one that already has a log continues it."""
+
+    def __init__(self) -> None:
+        self.run_id: str | None = None
+        self.closed = False
+        self._lines: list[str] = []
+        self._noted: set[str] = set()
+        self._dirty = False
+        self._store: Any = None
+        self._bucket = ""
+        self._lock = threading.Lock()
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def name(self, run_id: str | None) -> None:
+        """Give the log its run: from here it is written, after what the run's log already holds."""
+        if not run_id or self.run_id is not None or self.closed:
+            return
+        from trid3nt.store import objects as storage
+
+        try:
+            self._store, self._bucket = storage.client(), storage.runs_bucket()
+            held = _stored(self._store, self._bucket, run_id)
+        except Exception as exc:  # noqa: BLE001 - a log never fails the run it records
+            logger.warning("run %s: log not written (%s)", run_id, exc)
+            held = []
+        with self._lock:
+            self.run_id = run_id
+            self._lines[:0] = held
+            self._dirty = self._store is not None
+        if self._store is not None:
+            self._thread = threading.Thread(target=self._drain, name=f"run-log-{run_id}", daemon=True)
+            self._thread.start()
+            self._wake.set()
+
+    def add(self, line: str) -> None:
+        with self._lock:
+            self._lines.append(line)
+            self._dirty = True
+        self._wake.set()
+
+    def close(self) -> None:
+        """Write what is held and end the writer; later events are dropped."""
+        self.closed = True
+        self._stop.set()
+        self._wake.set()
+        if self._thread is not None:
+            self._thread.join(timeout=30)
+        self._write()
+        if self.run_id is None and self._lines:
+            logger.debug("run log dropped: no run was named (%d events)", len(self._lines))
+
+    def _drain(self) -> None:
+        while not self._stop.is_set():
+            self._wake.wait()
+            self._wake.clear()
+            self._write()
+            self._stop.wait(_COALESCE_S)
+
+    def _write(self) -> None:
+        if self._store is None or self.run_id is None:
+            return
+        with self._lock:
+            if not self._dirty:
+                return
+            body = ("\n".join(self._lines) + "\n").encode("utf-8")
+            self._dirty = False
+        try:
+            self._store.put_object(Bucket=self._bucket, Key=f"{self.run_id}/log.jsonl", Body=body,
+                                   ContentType="application/x-ndjson")
+        except Exception as exc:  # noqa: BLE001 - a log never fails the run it records
+            self._dirty = True
+            logger.warning("run %s: log not written (%s)", self.run_id, exc)
+
+
+def _stored(store: Any, bucket: str, run_id: str) -> list[str]:
+    """The lines a run's log already holds in the store; none where it holds no log."""
+    try:
+        body = store.get_object(Bucket=bucket, Key=f"{run_id}/log.jsonl")["Body"]
+        with body:
+            return body.read().decode("utf-8").splitlines()
+    except Exception:  # noqa: BLE001 - no log yet, or none that can be read
+        return []
+
+
+@contextmanager
+def logging_run(run_id: str | None = None, *, printer: bool = False) -> Iterator[RunLog]:
+    """Open the run log of this task, named by ``run_id`` where it is known; inside an open log it is that log.
+
+    ``printer`` shows the run's events as they happen, as far as VERBOSE says; only a run in the caller's own
+    process asks it, as nothing reads what a daemon or a run's child prints."""
+    held = _LOG.get()
+    log = held if held is not None and not held.closed else RunLog()
+    token = _LOG.set(log) if log is not held else None
+    shown = _PRINT.set(True) if printer else None
+    log.name(run_id)
+    try:
+        yield log
+    finally:
+        if shown is not None:
+            _PRINT.reset(shown)
+        if token is not None:
+            _LOG.reset(token)
+            log.close()
+
+
+def name(run_id: str | None) -> None:
+    """Name the open log of this task, where it has none yet."""
+    log = _LOG.get()
+    if log is not None:
+        log.name(run_id)
+
+
+def close() -> None:
+    """Write and end the open log of this task: another process takes the run on from the object."""
+    log = _LOG.get()
+    if log is not None:
+        log.close()
+
+
+def record(kind: str, *args: Any) -> None:
+    """State one event of the run in progress: into its log, and onto the printer where one is open."""
+    if _LOG.get() is None and not _PRINT.get():
+        return
+    try:
+        submit(RunEvent.event(kind, *args))
+    except Exception as exc:  # noqa: BLE001 - a log never fails the run it records
+        logger.warning("run event %s not recorded (%s)", kind, exc)
+
+
+def submit(event: RunEvent) -> None:
+    """Take an event that is already built into the open log and the printer."""
+    log = _LOG.get()
+    # A fill said again by the launch's restate states each note again; a run says it once.
+    if log is not None and event.kind == "note":
+        if event.args[0] in log._noted:
+            return
+        log._noted.add(event.args[0])
+    if log is not None and not log.closed:
+        log.add(event.model_dump_json())
+    if _PRINT.get() and LEVELS.get(event.kind, 1) <= _verbose():
+        print(f"[trid3nt] {_said(event)}", flush=True)
+
+
+def _verbose() -> int:
+    from trid3nt.settings.reader import resolve
+
+    try:
+        return int(resolve("VERBOSE")[0])
+    except Exception:  # noqa: BLE001 - a printer never fails the run it shows
+        return 1
+
+
+def _said(event: RunEvent) -> str:
+    args = event.args
+    kind = event.kind
+    if kind == "stage-start":
+        return f"{args[0]} ..."
+    if kind == "stage-end":
+        return f"  {args[0]}" + (f" {args[1]}" if len(args) > 1 and args[1] else "")
+    if kind == "dispatch":
+        return f"dispatch {args[0]} run {args[2].get('run_id', '')} on {args[3]} cores"
+    if kind == "terminal":
+        return f"solve {(args[0] or {}).get('status', 'cancelled')}"
+    if kind == "progress":
+        payload = args[0]
+        return f"{payload.get('step') or 'solving'} ({payload.get('elapsed_seconds', 0):.0f} s)"
+    if kind == "note":
+        return str(args[0])
+    if kind == "warning":
+        return f"warning {args[0]}" + (f": {args[1]}" if len(args) > 1 else "")
+    if kind == "refused":
+        return f"refused {args[0]}" + (f": {args[1]}" if len(args) > 1 else "")
+    return kind
+
+
+class Runs:
+    """The runs of one case directory, read back from their logs."""
+
+    def __init__(self, root: str | Path) -> None:
+        self.root = Path(root)
+
+    def log(self, run_id: str, level: int = 2) -> list[RunEvent]:
+        """The events of ``run_id`` at or below VERBOSE ``level``, in the order they happened (0 the result and
+        refusals, 1 with stages, dispatch, warnings and notes, 2 with every progress step); a run with no log refuses."""
+        from trid3nt.store.objects import FileStore
+
+        if level not in (0, 1, 2):
+            raise DeclarationError(f"a log level is 0, 1 or 2, not {level!r}.", error_code="RUN_LOG_LEVEL")
+        path = FileStore(self.root).path("runs", f"{run_id}/log.jsonl")
+        if not path.is_file():
+            raise DeclarationError(f"the case holds no log for run {run_id}.", error_code="RUN_LOG_MISSING")
+        events = (RunEvent.model_validate_json(line) for line in path.read_text("utf-8").splitlines() if line)
+        return [event for event in events if LEVELS.get(event.kind, 1) <= level]

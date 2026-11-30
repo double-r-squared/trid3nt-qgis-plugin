@@ -396,9 +396,11 @@ class Workflow:
 
     async def run(self, wire: Mapping[str, Any]) -> Any:
         """The absorbed tool body: fill every input, then launch when READY."""
+        from trid3nt.workspace.runs import logging_run
+
         from .script import capture
 
-        with capture(wire):
+        with logging_run(), capture(wire):
             return await self._run(wire)
 
     async def _run(self, wire: Mapping[str, Any]) -> Any:
@@ -450,10 +452,13 @@ class Workflow:
 
     async def _launched(self, state: Fill) -> Any:
         """The whole launch: the deck written, then solved."""
+        from trid3nt.workspace import runs
+
         from .script import archive, execute
 
         deck = await self.prepared(state)
         await archive(deck)
+        runs.close()
         solved = await execute(deck)
         # A launch whose script was refused solves its prepared deck here.
         return await self._solved(deck) if solved is None else solved
@@ -472,11 +477,16 @@ class Workflow:
 
         deck, heard = await self._within(state, Said(), step)
         deck.said, deck.seconds = heard, time.monotonic() - started
+        from trid3nt.workspace import runs
+
+        runs.name(deck.run_id)
         return deck
 
     async def _solved(self, deck: Deck) -> RunResult:
         """Solve a written deck under the run's own domain and collectors, opened on what its writing said; notes ride out on the run or on the failure.
         A launch the user stopped is completed the same way and raised again as the stop, carrying the run."""
+        from trid3nt.workspace.runs import logging_run
+
         stopped: Stopped | None = None
 
         async def step() -> RunResult:
@@ -491,7 +501,8 @@ class Workflow:
                 stopped = stop
                 return stop.run
 
-        run, heard = await self._within(deck.state, deck.said, step)
+        with logging_run(deck.run_id):
+            run, heard = await self._within(deck.state, deck.said, step)
         env = deck.state.env
         # Read after the launch: a value a person edited on the review card and a row first read by a stage are stamped by then.
         run.entries = provenance_entries(env.inputs, self.inputs)

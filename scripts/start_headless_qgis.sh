@@ -12,6 +12,12 @@ PID_FILE="$REPO_ROOT/run/headless_qgis.pid"
 
 mkdir -p "$REPO_ROOT/logs" "$REPO_ROOT/run"
 
+# The HEADLESS_QGIS setting turns the sidecar off.
+if [ "$("$REPO_ROOT/venvs/agent/bin/python" -c "from trid3nt.settings import startup; print(startup('HEADLESS_QGIS'))")" != "True" ]; then
+  echo "[headless_qgis] HEADLESS_QGIS is off -- no session sidecar"
+  exit 0
+fi
+
 # PyQGIS lives in the SYSTEM interpreter, never in venvs/agent: the headless
 # session is run by path for the same reason the module docstring gives.
 if ! python3 -c "import qgis.core" >/dev/null 2>&1; then

@@ -24,6 +24,7 @@ from trid3nt.errors import DeclarationError, DeclarativeError
 from trid3nt.inputs import slots
 from trid3nt.inputs.review import InputGateMode, ReviewOutcome
 from trid3nt.inputs.temporal import Series
+from trid3nt.workspace import runs
 from trid3nt.workspace.run_messages import RunEvent, RunInstruction
 from trid3nt.runtime import module
 from trid3nt.solver.stop import Stopped
@@ -167,7 +168,9 @@ class ReviewedRun:
     checked: bool = False
 
     def event(self, kind: str, *values: Any) -> None:
-        self.channel.send(RunEvent.event(kind, *values).model_dump(mode="json"))
+        event = RunEvent.event(kind, *values)
+        runs.submit(event)
+        self.channel.send(event.model_dump(mode="json"))
 
     def verify(self) -> None:
         self.checked = True
@@ -209,21 +212,26 @@ def main() -> None:
         from trid3nt.mesh.session import _limit_to_cores
 
         _limit_to_cores(active.handoff["cores"])
-        try:
-            runpy.run_path(instruction.script, run_name="__main__")
-        except Stopped as stop:
-            active.event("stopped", stop.value, stop.why, active.record)
-        except DeclarativeError as exc:
-            args = (str(exc),) if exc.error_code == "ENGINE_IMAGE_MISSING" else ()
-            active.event("refused", exc.error_code, *args)
-        except Exception as exc:
-            if not getattr(exc, "error_code", None):
-                raise
-            active.event("refused", exc.error_code, str(exc))
-        except SystemExit as exc:
-            if active.failure is not None:
-                active.event("refused", *active.failure)
-            else:
-                active.event("refused", str(exc.code))
+        with runs.logging_run(instruction.run_id):
+            _run_script(active, instruction)
+
+
+def _run_script(active: ReviewedRun, instruction: RunInstruction) -> None:
+    try:
+        runpy.run_path(instruction.script, run_name="__main__")
+    except Stopped as stop:
+        active.event("stopped", stop.value, stop.why, active.record)
+    except DeclarativeError as exc:
+        args = (str(exc),) if exc.error_code == "ENGINE_IMAGE_MISSING" else ()
+        active.event("refused", exc.error_code, *args)
+    except Exception as exc:
+        if not getattr(exc, "error_code", None):
+            raise
+        active.event("refused", exc.error_code, str(exc))
+    except SystemExit as exc:
+        if active.failure is not None:
+            active.event("refused", *active.failure)
         else:
-            active.event("complete", active.value, active.record)
+            active.event("refused", str(exc.code))
+    else:
+        active.event("complete", active.value, active.record)

@@ -16,6 +16,7 @@ from typing import Any
 
 from trid3nt_contracts.message import Message, ToolDeclaration
 
+from .model_selection import provider_base_url, provider_model
 from .adapter import (
     CompactionCompleteEvent,
     CompactionStartEvent,
@@ -43,6 +44,14 @@ from trid3nt_harness.model.guards.context_budget import (
 
 logger = logging.getLogger("trid3nt_harness.model.adapters.openai_adapter")
 
+#: Closing-reply discipline appended to EVERY openai-path system prompt: the person decides what happens next.
+_NO_NEXT_STEP_SYSTEM = (
+    "Never end a reply with an offer, suggestion, or recommendation for a next step "
+    "(no 'Would you like...', no 'I can also...'). State what was done or found, then stop. "
+    "The user decides what happens next. Fetch and composer tools publish their own layers. "
+    "If a fetch returns no data, say so and stop."
+)
+
 #: Tool-discipline line appended to EVERY openai-path system prompt: a small
 #: local model that fetches zero events must not follow up with a publish_layer
 #: call carrying an invented placeholder handle.
@@ -55,7 +64,7 @@ _TOOL_DISCIPLINE_SYSTEM = (
 
 def openai_base_url() -> str:
     """Return TRID3NT_OPENAI_BASE_URL; raise clearly if unset."""
-    url = os.environ.get("TRID3NT_OPENAI_BASE_URL", "").strip()
+    url = provider_base_url()
     if not url:
         raise RuntimeError(
             "MODEL_PROVIDER=openai requires TRID3NT_OPENAI_BASE_URL to be set "
@@ -94,7 +103,7 @@ def openai_model(session_model: str | None = None) -> str:
     neither configured this raises rather than guessing a model."""
     if session_model:
         return session_model
-    configured = os.environ.get("TRID3NT_OPENAI_MODEL", "").strip()
+    configured = provider_model()
     if configured:
         return configured
     raise RuntimeError(
@@ -246,14 +255,10 @@ def contents_to_openai_messages(
         extra_system = extra_system.replace("/no_think", "").strip()
     if extra_system:
         system_prompt = f"{system_prompt}\n{extra_system}" if system_prompt else extra_system
-    # Baked HERE, and not only in the launcher's TRID3NT_OPENAI_EXTRA_SYSTEM default, because a user
-    # .env.local that sets EXTRA_SYSTEM (a bare "/no_think", say) silently SHADOWS that default. The
-    # openai path is the local build's path, so this stays local-only.
-    system_prompt = (
-        f"{system_prompt}\n{_TOOL_DISCIPLINE_SYSTEM}"
-        if system_prompt
-        else _TOOL_DISCIPLINE_SYSTEM
-    )
+    # Baked HERE so no environment variable can shadow them. The openai path is the local build's path,
+    # so this stays local-only.
+    rules = f"{_NO_NEXT_STEP_SYSTEM}\n{_TOOL_DISCIPLINE_SYSTEM}"
+    system_prompt = f"{system_prompt}\n{rules}" if system_prompt else rules
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
 

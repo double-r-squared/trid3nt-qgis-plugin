@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from trid3nt.settings import startup
+
 @dataclass(frozen=True)
 class ModelSettings:
     """Resolved model configuration: the label the turn logs name the
@@ -18,8 +20,18 @@ class ModelSettings:
 
 
 def model_provider() -> str:
-    """Active model provider from ``MODEL_PROVIDER``; ``openai`` by default."""
-    return (os.environ.get("MODEL_PROVIDER") or "openai").strip().lower()
+    """The active model provider: the MODEL_PROVIDER setting, which the ``MODEL_PROVIDER`` environment variable overrides."""
+    return (str(startup("MODEL_PROVIDER", "MODEL_PROVIDER")) or "openai").strip().lower()
+
+
+def provider_base_url() -> str:
+    """The OpenAI-compatible endpoint: the MODEL_BASE_URL setting, which ``TRID3NT_OPENAI_BASE_URL`` overrides."""
+    return str(startup("MODEL_BASE_URL", "TRID3NT_OPENAI_BASE_URL")).strip()
+
+
+def provider_model() -> str:
+    """The default model: the MODEL setting, which ``TRID3NT_OPENAI_MODEL`` overrides."""
+    return str(startup("MODEL", "TRID3NT_OPENAI_MODEL")).strip()
 
 
 def resolve_selected_model(requested: str | None) -> tuple[str | None, str | None]:
