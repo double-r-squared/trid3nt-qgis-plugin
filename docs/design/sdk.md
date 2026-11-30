@@ -78,7 +78,7 @@ style and legend. Pass `mesh=True` for triangle edges or `frame=` to choose a
 mesh dataset frame. `result.charts` reads the run's persisted chart payloads by
 name for reuse in proof packets or other renderers. Use matplotlib's Agg backend to save figures without a display.
 `show` goes through the display interface (`trid3nt/render/display.py`), whose default backend is matplotlib; a run's
-displays are also written as PNGs under `runs/<run_id>/views/` in its case (render.md).
+displays are also written as PNGs under `runs/<run_id>/views/` in its case, and the inputs a fill fetches and a `show` outside a run as `data/views/<name>.png` (render.md).
 
 ## The run log and VERBOSE
 

@@ -118,3 +118,42 @@ def test_a_display_with_no_run_writes_no_image_and_a_bad_one_never_raises(tmp_pa
         assert display.write_view("RUN", {"layer_type": "point-cloud"}) is None
     finally:
         storage.reset_store(token)
+
+
+def _depth_row(tmp_path):
+    _raster(tmp_path / "data" / "depth.tif")
+    return {"layer_type": "raster", "uri": "s3://data/depth.tif", "layer_id": "depth", "name": "Depth"}
+
+
+def test_a_fetched_input_writes_its_png_into_the_bound_case_and_replaces_it(tmp_path, backends):
+    row = _depth_row(tmp_path)
+    token = storage.bind_store(storage.FileStore(tmp_path))
+    try:
+        display.fetched("spec", {}, row, visualize=None, purpose="bed")
+        target = tmp_path / "data" / "views" / "depth.png"
+        first = target.read_bytes()
+        assert _png_size(first)[0] <= 800 and _png_size(first)[1] <= 600
+        target.write_bytes(b"old")
+        display.fetched("spec", {}, row, visualize=None, purpose="bed")
+        assert target.read_bytes() == first
+    finally:
+        storage.reset_store(token)
+
+
+def test_a_fetched_input_with_no_case_bound_or_the_setting_off_writes_no_image(tmp_path, backends, user_settings):
+    row = _depth_row(tmp_path)
+    display.fetched("spec", {}, row, visualize=None, purpose="bed")
+    assert not (tmp_path / "data" / "views").exists()
+    user_settings(DISPLAY_FETCHED=False)
+    token = storage.bind_store(storage.FileStore(tmp_path))
+    try:
+        display.fetched("spec", {}, row, visualize=None, purpose="bed")
+    finally:
+        storage.reset_store(token)
+    assert not (tmp_path / "data" / "views").exists()
+
+
+def test_a_show_inside_a_case_writes_its_png_to_the_cases_views(tmp_path, backends):
+    row = _depth_row(tmp_path)
+    display.show(row, root=tmp_path)
+    assert _png_size((tmp_path / "data" / "views" / "depth.png").read_bytes())[0] <= 800
