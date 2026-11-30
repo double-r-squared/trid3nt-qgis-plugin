@@ -49,6 +49,13 @@ _TURN_SEGMENTS_PERSISTED_BY_TASK: "weakref.WeakKeyDictionary[asyncio.Task, int]"
     weakref.WeakKeyDictionary()
 )
 
+#: Per-task registry of the turn's entry-captured model history list: the agent-row write below is
+#: the one place a turn's reply lands, so it records the reply there too and the live context and the
+#: store cannot drift. A case switch rebinds the session's list, never this one.
+_TURN_HISTORY_BY_TASK: "weakref.WeakKeyDictionary[asyncio.Task, list[dict]]" = (
+    weakref.WeakKeyDictionary()
+)
+
 #: One record per model round of the running turn task - {"prompt", "completion"} token counts as the
 #: provider reported them (None when it reported none) - carried on the turn-complete envelope.
 _TURN_USAGE_BY_TASK: "weakref.WeakKeyDictionary[asyncio.Task, list[dict[str, int | None]]]" = (
@@ -141,6 +148,11 @@ async def _persist_chat_turn(
     # ``case_id`` pins the target Case explicitly - the dispatch wrappers capture it at task entry,
     # so a cancel-and-redispatch race cannot re-aim the write; omitted, it resolves through the
     # turn's Case rather than the raw write-time pointer.
+    if role == "agent" and tool_card is None and content.strip():
+        _task = asyncio.current_task()
+        _live = _TURN_HISTORY_BY_TASK.get(_task) if _task is not None else None
+        if _live is not None:
+            _live.append({"role": "model", "text": content.strip()})
     target_case = case_id if case_id is not None else _turn_case_id(state)
     if not target_case:
         return

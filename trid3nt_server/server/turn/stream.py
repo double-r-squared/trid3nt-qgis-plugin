@@ -27,7 +27,7 @@ from trid3nt.settings import setting
 from trid3nt_server.server.config import _env_flag, _tool_retrieval_k
 from trid3nt_server.server.dispatch.emitter import _invoke_tool_via_emitter
 from trid3nt_server.server.dispatch.helpers import _DELIVERABLE_COMPLETE_DIRECTIVE, _DISCOVERY_EXPAND_CAP, _EMPTY_COMPLETION_NUDGE, _EMPTY_COMPLETION_RETRY_CAP, _POST_DELIVERABLE_WRAPUP_ROUNDS, _default_declarable_registry, _dispatch_made_progress, _gate_expander_tool_names, _is_terminal_composer, _tool_names_from_search_result
-from trid3nt_server.server.dispatch.persist import _TURN_NARRATION_BY_TASK, _TURN_OPEN_SEGMENT_BY_TASK, _TURN_SEGMENTS_PERSISTED_BY_TASK, _TURN_TERMINAL_ACC_PERSISTED_BY_TASK, _TURN_USAGE_BY_TASK, _finalize_segment, _persist_chat_turn, _persist_terminal_failure_card
+from trid3nt_server.server.dispatch.persist import _TURN_HISTORY_BY_TASK, _TURN_NARRATION_BY_TASK, _TURN_OPEN_SEGMENT_BY_TASK, _TURN_SEGMENTS_PERSISTED_BY_TASK, _TURN_TERMINAL_ACC_PERSISTED_BY_TASK, _TURN_USAGE_BY_TASK, _finalize_segment, _persist_chat_turn, _persist_terminal_failure_card
 from trid3nt_server.server.dispatch.results import _maybe_emit_chart
 from trid3nt_server.server.session.case_state import _turn_case_bbox, _turn_case_id
 from trid3nt_server.server.session.state import SessionState
@@ -107,6 +107,7 @@ async def _stream_model_reply(
     state.gate_decisions_this_turn = {}
     turn_narration = state.current_turn_narration
     turn_history = state.chat_history
+    turn_start = len(turn_history)
     # Per-segment buffer for the CURRENTLY OPEN bubble only; reset via .clear() at each boundary
     # (same list object stays registered). Captured + registered in the synchronous prefix so a
     # crash/cancel mid-segment lets the wrapper's finally persist the tail.
@@ -118,6 +119,7 @@ async def _stream_model_reply(
     _reg_task = asyncio.current_task()
     if _reg_task is not None:
         _TURN_NARRATION_BY_TASK[_reg_task] = turn_narration
+        _TURN_HISTORY_BY_TASK[_reg_task] = turn_history
         _TURN_OPEN_SEGMENT_BY_TASK[_reg_task] = _segment_buf
         _TURN_SEGMENTS_PERSISTED_BY_TASK[_reg_task] = 0
         _TURN_TERMINAL_ACC_PERSISTED_BY_TASK[_reg_task] = False
@@ -1048,7 +1050,8 @@ async def _stream_model_reply(
         )
         # Entry-captured list: after a mid-stream case switch this text must not leak into the
         # NEW Case's LLM context.
-        turn_history.append({"role": "user", "text": user_text})
+        # The turn's reply rows were recorded here as they persisted, so the user row goes in front.
+        turn_history.insert(turn_start, {"role": "user", "text": user_text})
         if await _maybe_autoname_case(state, user_text):
             await _emit_case_list(websocket, state, force=True)
 
@@ -1292,6 +1295,7 @@ async def _dispatch_model_turn_and_persist(
                 _own_task, False
             )
             turn_usage = _TURN_USAGE_BY_TASK.pop(_own_task, [])
+            _TURN_HISTORY_BY_TASK.pop(_own_task, None)
         else:
             turn_narration = None
             open_segment = None
