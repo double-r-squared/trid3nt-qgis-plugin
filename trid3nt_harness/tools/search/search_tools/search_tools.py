@@ -239,6 +239,7 @@ def _compose_corpus_from_tree() -> dict[str, list[str]]:
     the tool, source, mesh, solver and template trees - engine templates are ordinary pool members.
     A key is a tool name or a DATA CLASS; the residual file merges on top."""
     harness_dir = Path(__file__).resolve().parents[3]
+    from trid3nt.templates import script_queries
     # The tool tree spans both packages; sorting by the package-relative path keeps one merge order.
     roots = (Path(trid3nt.__file__).resolve().parent, harness_dir)
     composed: dict[str, list[str]] = {}
@@ -247,6 +248,7 @@ def _compose_corpus_from_tree() -> dict[str, list[str]]:
                  for cpath in (root / sub).rglob("corpus.yaml")]
         for _, cpath in sorted(found):
             composed.update(_read_corpus_yaml(cpath))
+    composed.update(script_queries())
     residual = harness_dir / "tools" / "tool_query_corpus.yaml"
     composed.update(_read_corpus_yaml(residual))
     return composed

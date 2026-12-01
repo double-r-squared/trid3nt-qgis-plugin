@@ -444,6 +444,13 @@ and its required keywords refuse at the write (`_unstated`,
 carrier cannot couple (a qualifier for no registered module word) is
 identify_on's to refuse naming the run's bodies.
 
+The GWF SDK entry and the water-table value script attach GWT with `Transport`.
+For example, `m.Transport = {"slots": {}}` attaches the body so `m.gwt.IC_STRT`
+and other qualified assignments fill its package inputs. Clearing `Transport` while
+qualified GWT values remain refuses with their names. The library translates the water-table
+chat call's qualifier-only attachment into this explicit statement, and generated scripts
+write it before the qualified values. Historical Python pins retain their original input reader.
+
 serialize writes the coupled sheet model by model (`authoring/simulation.py`):
 one name file per model over the SAME filename-only DISV, one IMS per model,
 both name files listing `mesh.disv`, the `Periods`/moment filling only the

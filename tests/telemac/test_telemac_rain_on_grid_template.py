@@ -17,16 +17,15 @@ import numpy as np
 import pytest
 from trid3nt.inputs.rain import rain
 from trid3nt.inputs.slots import BED, DOMAIN
-from seated import value_inputs, row_inputs
+from trid3nt.templates import get
+from seated import value_inputs
 
 
 def test_registered_on_the_model_surface():
     """The catchment front is LIVE, and the granularity it declares is the
     runtime's own lever at this question's own default."""
     import trid3nt_server.main as _main
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        telemac_rain_on_grid,
-    )
+    telemac_rain_on_grid = get("telemac_rain_on_grid").fn
 
     _main._import_tools_registry()
     from trid3nt.tools import TOOL_REGISTRY
@@ -42,11 +41,7 @@ def test_registered_on_the_model_surface():
 
 
 def _rows():
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        INPUTS,
-    )
-
-    return {row.name: row for row in row_inputs(INPUTS)}
+    return {row.name: row for row in get("telemac_rain_on_grid").fn.workflow.inputs}
 
 
 def test_the_catchment_is_one_need_row_asked_at_the_pour_point():
@@ -68,9 +63,11 @@ def test_a_pond_beside_the_pour_point_is_not_this_question_s_catchment():
     """Hydrography is one class and many things: a 50 m NHD waterbody within
     the seed's own search distance is mapped water and no catchment, and the
     feature the row asks for is what keeps it off the slot."""
-    from trid3nt.runtime.match import (
-        Need, match, sources_with_coverage)
+    from trid3nt.runtime.match import Need, match, sources_with_coverage
+    from trid3nt.tools import TOOL_REGISTRY
 
+    TOOL_REGISTRY["fetch_watershed"]
+    TOOL_REGISTRY["fetch_nhd_waterbody_at_point"]
     domain = _rows()["domain"]
     choice = match(Need(slot="domain", data_class=domain.data_class,
                         lon=-83.40402, lat=35.05746, of=domain.kind),
@@ -95,9 +92,7 @@ def test_the_outlet_rides_on_the_domain_since_no_runs_row_exists():
     """The catchment's one liquid boundary comes off the domain's own producer -
     the stretch of the divide it measured, typed rating_curve - since there is
     no runs row any more; a drawn basin carries its own runs or none."""
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        MESH,
-    )
+    MESH = get("telemac_rain_on_grid").fn.workflow.template.MESH
 
     op = [o for o in MESH.ops if o.fn == "set_boundary_roles"]
     assert len(op) == 1
@@ -111,9 +106,7 @@ def test_the_mesh_is_a_band_whose_rim_is_locked_at_the_size_word():
     hillslopes, so this question states its own recipe; the rim is locked
     between the sizing and the gradation, because no sizing function the library
     has measures the domain's own outline."""
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        MESH,
-    )
+    MESH = get("telemac_rain_on_grid").fn.workflow.template.MESH
 
     assert [o.fn for o in MESH.ops] == [
         "distance_sizing_from_line_function", "set_rim_size",
@@ -131,17 +124,8 @@ def test_the_mesh_is_a_band_whose_rim_is_locked_at_the_size_word():
     assert bed.kwargs["condition"] == "pit_fill"
 
 
-def test_docstring_carries_the_godara_envelope():
-    import trid3nt.templates.telemac.rain_on_grid.rain_on_grid as rog_module
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        telemac_rain_on_grid,
-    )
-
-    # the applicability envelope's citation lives on the module's own docstring.
-    assert "Godara" in (rog_module.__doc__ or "")
-
-    # and the applicability CLASS (single-storm, small steep catchments) rides the
-    # model-facing rendered docstring, not just an internal comment.
+def test_docstring_carries_the_applicability_envelope():
+    telemac_rain_on_grid = get("telemac_rain_on_grid").fn
     doc = telemac_rain_on_grid.__doc__ or ""
     assert "RAIN" in doc and "catchment" in doc.lower()
     assert "hydrograph" in doc.lower()
@@ -156,11 +140,11 @@ def test_corpus_yaml_present_and_routes():
 
     import trid3nt.templates.telemac.rain_on_grid as pkg
 
-    corpus = Path(pkg.__file__).parent / "corpus.yaml"
+    corpus = Path(pkg.__file__).parent / "rain_on_grid.yaml"
     assert corpus.exists()
     data = yaml.safe_load(corpus.read_text())
-    assert "telemac_rain_on_grid" in data
-    assert any("runoff" in q.lower() for q in data["telemac_rain_on_grid"])
+    assert "summary" in data
+    assert any("runoff" in q.lower() for q in data["queries"])
 
 
 def test_the_outputs_are_the_flux_across_the_outlet_the_user_placed():
@@ -169,9 +153,8 @@ def test_the_outputs_are_the_flux_across_the_outlet_the_user_placed():
     charted and placed as the station that carries it, under the one name the
     calibration seam pairs against a gauge."""
     from trid3nt.render.formats import quantity_of
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        CAPTIONS, OUTPUTS,
-    )
+    template = get("telemac_rain_on_grid").fn.workflow.template
+    CAPTIONS, OUTPUTS = template.CAPTIONS, template.OUTPUTS
 
     assert [(p.kind, p.variable, p.publish) for p in OUTPUTS] == [
         ("series", "FLUX", "chart"), ("series", "FLUX", "station")]
@@ -184,9 +167,7 @@ def test_every_declared_param_and_the_two_slots_are_on_the_wire():
     prefers."""
     import inspect
 
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        telemac_rain_on_grid as fn,
-    )
+    fn = get("telemac_rain_on_grid").fn
 
     wire = set(inspect.signature(fn).parameters)
     assert {p.name for p in value_inputs(fn.workflow)} <= wire
@@ -199,9 +180,7 @@ def test_no_domain_twin_or_keyword_twin_is_declared():
     already describes: the AOI it used to carry is the domain slot, the clock,
     the cadence, the step, the storm's window and the ground's wetness are the
     deck's keywords, the granularity is the runtime's."""
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        telemac_rain_on_grid as fn,
-    )
+    fn = get("telemac_rain_on_grid").fn
 
     declared = {p.name for p in value_inputs(fn.workflow)}
     assert not (declared & {"location", "bbox", "output_interval_min",
@@ -275,9 +254,7 @@ def rog_run(monkeypatch, tmp_path):
 
     async def _fill(rain_record=None, duration_s=None, keywords=None, **params):
         from trid3nt.engines.telemac.modules import fill
-        from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-            STEERING,
-        )
+        STEERING = get("telemac_rain_on_grid").fn.workflow.steering
 
         mesh = _accepted_catchment_mesh()
         asked = {"curve_number": None, "steep_slope_correction": False,

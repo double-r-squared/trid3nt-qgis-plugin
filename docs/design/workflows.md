@@ -1,8 +1,9 @@
 # Workflows - a template over one engine module
 
-A template is VALUES over one engine module: one `INPUTS` body, the
-module's own keywords, the mesh ask, the placed reads, the outputs and their
-captions. Nothing in a template names a function to run. A FILL puts a value
+A template supplies default values for one engine module. The bare interface owns the input types,
+coercions, measurements and presets used by its pieces. A value script assigns searches, coverage
+steps, native keywords and output reads on that interface. The library loads the script as a namespace
+for the engine workflow and reads its routing prose and queries from the adjacent YAML file. A FILL puts a value
 into each input, which ACCEPTS it or REJECTS it naming the remedy; a READY fill
 launches on an explicit act, and the engine's run is straight-line code in one order - full
 fill, mesh, settle, one review, solve. The launch is split at its deck: the engine's `prepare` runs up to and
@@ -19,6 +20,12 @@ Each primary engine module registers a bare workflow alongside its template pref
 uses the module dictionary, checked deck, solve and journal. Its input lookup and the SDK use the same
 keywords. Use `describe_keywords(template="mf6_gwf")` for complete input descriptions, or name the native
 module to read its keyword dictionary.
+
+The TELEMAC-2D and GWF bare entries also accept spatial assembly over explicit `domain` and `bed`
+inputs. A component's reads determine which point inputs are seated. A missing required Point
+uses its name and input description in both Python and the click request. The river search window
+bounds the reach request. NHD waterbody polygons and complete watershed delineations carry their
+own boundary into the run.
 
 ## No declared data operations
 
@@ -76,9 +83,9 @@ Three things are not operations and stay:
   actions, forcing composites and outputs - stated by the person or the model
   on any run, whether or not a template uses it.
 
-## The one body
+## Python declarations
 
-`INPUTS` - one class body of `Input` (`inputs/input.py`), the one declaration a
+Python declaration templates use `INPUTS`, a class body of `Input` (`inputs/input.py`) that a
 run is handed anything through. The attribute a row is written under is its
 name. An `Input` is a VALUE or a ROW, told apart by what it states:
 

@@ -101,6 +101,22 @@ def run_bodies(steering: type, names: Sequence[str] = ()) -> list[type]:
 _COMPOSITE_FOR = {module: name for name, module in COUPLED_BODIES.items()}
 
 
+def replay_keywords(keywords: Mapping[str, Any]) -> dict[str, Any]:
+    """Express a qualifier-only GWT deck with its explicit exchange statement."""
+    held = dict(keywords)
+    if "Transport" not in held and any(name.partition(":")[0].strip().lower() == "gwt"
+                                        for name in held if ":" in name):
+        return {"Transport": {"slots": {}}, **held}
+    return held
+
+
+def transport_refusal(own: Mapping[str, Any], coupled: Mapping[str, Any]) -> str | None:
+    if "gwt" in coupled and own.get("Transport") is None:
+        names = ", ".join(f"gwt: {name}" for name in sorted(coupled["gwt"]))
+        return f"State Transport to attach gwt, or clear {names}."
+    return None
+
+
 def _compose_coupled(sheet: Sheet, stated: Mapping[str, Mapping[str, Any]],
                      held: Mapping[str, Any]) -> Sheet:
     """Run-stated coupled keywords -> the sheet: composed through the carrier's own coupling composite (the slot checks, the stress expansion and the simulation's-own refusals a template statement takes) and merged onto that body's deck - a body this run names and no template stated is created here."""
@@ -344,6 +360,8 @@ class ModflowWorkflow(Workflow):
 
     def input_schema(self) -> tuple[Any, str] | None:
         """The module input dictionary this template's STEERING drives: where its values read their schema off."""
+        if self._states("INTERFACE", None) is not None:
+            return None
         from .modules.module import module_input_dir
 
         return (module_input_dir(), self.template.STEERING.MODULE)
@@ -354,7 +372,8 @@ class ModflowWorkflow(Workflow):
         carries is counted in, then the mesh a caller hands in."""
         from trid3nt.mesh import recipe as asks
 
-        named = set(asks.input_names(self.template.MESH))
+        recipe = self.template.MESH
+        named = set(asks.input_names(recipe)) if recipe is not None else {asks.RESOLUTION.name}
         carries = "Transport" in self.template.STEERING.ASSERTED
         return (tuple(row for row in asks.INPUTS if row.name in named)
                 + (EVENT_TIME,) + super().seated()
@@ -374,11 +393,27 @@ class ModflowWorkflow(Workflow):
         body, identifier = identify_on(run_bodies(self.steering, (name,)), name)
         return Keyword(body, identifier, body is self.steering)
 
+    def bodies(self) -> tuple[str, ...]:
+        if self._states("INTERFACE", None) is not None:
+            return (self.steering.MODULE, *COUPLED_BODIES.values())
+        return super().bodies()
+
+    def judged(self, state: Fill) -> dict[str, Any]:
+        refused = super().judged(state)
+        if self._states("INTERFACE", None) is None:
+            return refused
+        from trid3nt.runtime.fill import REJECTED, Verdict
+
+        own, coupled = _floor(self.steering, state.keywords)
+        if reason := transport_refusal({**self.steering.ASSERTED, **own}, coupled):
+            refused["Transport"] = Verdict(REJECTED, reason=reason, code="MODFLOW_COUPLING_REFUSED")
+        return refused
+
     def check(self) -> None:
         """Refuse at import what this template cannot run on: one domain, one bed,
         a mesh ask and a caption for every output it lists."""
         self._slots()
-        if self._states("MESH", None) is None:
+        if self._states("MESH", None) is None and self._states("INTERFACE", None) is None:
             raise DeclarationError(
                 f"{self.name} declares no MESH: a MODFLOW run solves the mesh its "
                 "template asks for, or one the caller supplies in its place.")
@@ -390,7 +425,8 @@ class ModflowWorkflow(Workflow):
         from trid3nt.mesh.recipe import input_names
 
         known = {row.name for row in self.inputs}
-        named = [*self.steering.named(), *input_names(self.template.MESH),
+        recipe = self.template.MESH
+        named = [*self.steering.named(), *(input_names(recipe) if recipe is not None else ()),
                  *(value for p in self._states("OUTPUTS", ())
                    for value in (p.at, p.along, p.within))]
         return tuple(dict.fromkeys(name for name in named
@@ -422,6 +458,8 @@ class ModflowWorkflow(Workflow):
 
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:
+            if self.template.MESH is None:
+                raise DeclarationError("State mesh_recipe or supply a mesh.", error_code="MODFLOW_GRID_UNSTATED")
             await stage("mesh", build_declared_mesh,
                         mesh=await self._recipe(env, self.template.MESH, set()),
                         name=await read(env, domain),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import tempfile
 from dataclasses import replace
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlsplit
@@ -12,29 +13,96 @@ from urllib.parse import urlsplit
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
-from trid3nt.inputs.input import Input
-from trid3nt.sources.cache import read_object_bytes_s3
+from trid3nt.inputs.input import Input, hydrate
+from trid3nt.inputs.slots import BED, DOMAIN, RAIN
+from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
+from trid3nt.mesh.tool import mesh_op, tool
 
 from ...runtime.bare import BareWorkflow, native_files, native_name
 from ...runtime.fill import MISSING, REJECTED, Fill, Verdict, production
+from ...runtime.interface import Interface
 from ...runtime.module import SlotRefused
 from ...runtime.review import fill_sheet
-from ...runtime.workflow import Deck, RunResult
+from ...runtime.workflow import EVENT_TIME, Deck, RunResult
 from ...solver.staging import discard_run
 from .authoring.cas_validate import CasParseError, import_steering
 from .errors import TelemacError
 from .modules import WRAPPERS
 from .modules.coupling import bare_coupling
 from .modules.sheet import TelemacSheet, stage
-from .workflow import _ALWAYS_READABLE, _DISPATCH as _DISPATCH, publish_outputs, run_sheet
+from .workflow import (
+    _ALWAYS_READABLE, _DISPATCH as _DISPATCH, _SUPPLIED_MESH, Measured, TelemacWorkflow,
+    publish_outputs, run_sheet,
+)
 
 NATIVE_STEERING = Input(type=str, desc="Existing steering file. State its path or staged URI.").stated()
 COUPLING = Input(type=list[dict],
                  desc="Coupled bodies. State module and any required process. The steering filename is optional.").stated()
 
 
+def _channel_mesh(grade: float):
+    return tool.build_mesh(
+        mesher="om2d",
+        kind="unstructured_tri",
+        extent="domain",
+        resolution_m="mesh_resolution_m",
+        ops=[
+            mesh_op("distance_sizing_from_line_function", line_file="rivers",
+                    rate=grade, max_edge_length="mesh_max_edge_m"),
+            mesh_op("set_rim_size"),
+            mesh_op("enforce_mesh_gradation", gradation=grade),
+            mesh_op("delete_boundary_faces"),
+            mesh_op("delete_faces_connected_to_one_face"),
+            mesh_op("make_mesh_boundaries_traversable"),
+            mesh_op("fix_mesh", delete_unused=True),
+            mesh_op("set_bed", source="bed", condition="pit_fill"),
+            mesh_op("set_boundary_roles", runs="domain"),
+        ],
+    )
+
+
+CHANNEL_MESH = _channel_mesh(0.20)
+
+
+def _measurements(values: Mapping[str, Any]) -> dict[str, Measured]:
+    rating = values.get("rating")
+    if not rating or rating.get("measured") != "outlet":
+        return {}
+    storm, infiltration = values.get("storm") or {}, values.get("infiltration") or {}
+    return {"outlet": Measured(
+        "outlet", kind="rating",
+        reads={"landcover": infiltration.get("landcover"),
+               "mm_per_day": storm.get("mm_per_day"), "series": storm.get("series"),
+               "record": storm.get("record")},
+        asked={"roughness": infiltration.get("table"), "unmapped": infiltration.get("unmapped")})}
+
+
 class BareTelemacWorkflow(BareWorkflow):
     engine = "telemac"
+
+    @cached_property
+    def interface(self) -> Interface | None:
+        body = self.steering
+        if body.MODULE != "telemac2d":
+            return None
+        defaults = hydrate((
+            Input(name="pour_point"),
+            Input(name="rain_series_mm").stated(),
+            Input(name="design_storm_mm_per_day").stated(),
+            Input(name="curve_number").stated(),
+            Input(name="steep_slope_correction", type=bool).stated(),
+            RESOLUTION,
+            MAX_EDGE,
+        ), (body.dictionary_dir(), body.MODULE), body.MODULE)
+        values = tuple(replace(row, default=None) for row in defaults)
+        return Interface(TelemacWorkflow, body, (*values,
+            Input(DOMAIN, name="domain"),
+            Input(BED, name="bed"),
+            Input(name="rivers", geometry="polyline"),
+            Input(name="landcover", geometry="raster"),
+            Input(RAIN, name="rain"),
+            EVENT_TIME, _SUPPLIED_MESH,
+        ), _measurements, attachments=frozenset({"coupling", "COUPLING_WITH"}))
 
     def sheet_doc(self) -> str:
         body = self.steering
@@ -85,6 +153,8 @@ class BareTelemacWorkflow(BareWorkflow):
                 reason="Steering must be a case file or a staged object URI.")})
 
         def read() -> dict:
+            from trid3nt.sources.cache import read_object_bytes_s3
+
             from ...solver.staging import new_rundir
 
             work = new_rundir(new_ulid(), stem=self.engine)
@@ -113,12 +183,21 @@ class BareTelemacWorkflow(BareWorkflow):
         own, coupled = self.floor(state.keywords)
         held = state.inputs.get("coupling")
         declarations = bare_coupling(self.steering, held.value) if held and held.value is not None else []
-        missing = set(coupled) - {body["module"] for body in declarations}
+        named = {name.strip().lower() for name in str(own.get("COUPLING_WITH") or "").split(";") if name.strip()}
+        missing = set(coupled) - ({body["module"] for body in declarations} | named)
         if missing:
-            raise SlotRefused(f"Attach {', '.join(sorted(missing))} before stating its keywords.")
+            values = ", ".join(f"{module}: {name}" for module in sorted(missing) for name in sorted(coupled[module]))
+            raise SlotRefused(f"State COUPLING WITH to attach {', '.join(sorted(missing))}, or clear {values}.")
         if declarations:
             if {"coupling", "COUPLING_WITH", *(f"{b['module'].upper()}_STEERING_FILE" for b in declarations)} & own.keys():
                 raise SlotRefused("State each body once using the coupling input.")
+            own["coupling"] = declarations
+        elif coupled:
+            declarations = bare_coupling(self.steering, [
+                {"module": module, "steering": own.pop(f"{module.upper()}_STEERING_FILE", None),
+                 **({"process": own.pop("WATER_QUALITY_PROCESS", None)} if module == "waqtel" else {})}
+                for module in sorted(named)])
+            own.pop("COUPLING_WITH")
             own["coupling"] = declarations
         return own, coupled, declarations
 

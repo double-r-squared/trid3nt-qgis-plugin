@@ -7,8 +7,6 @@ its own name and kwargs, and the ORDER is preserved, duplicates included."""
 
 from __future__ import annotations
 
-import importlib
-
 import pytest
 
 from trid3nt.mesh.tool import (
@@ -16,6 +14,7 @@ from trid3nt.mesh.tool import (
     recipe_from_plan_value,
     recipe_plan_value,
 )
+from trid3nt.templates import get, names
 from seated import value_inputs
 
 
@@ -24,15 +23,15 @@ from seated import value_inputs
 #: question: a catchment triangulated as a BAND, a harbour with a structure
 #: punched out of the water.
 _TEMPLATES = (
-    "trid3nt.templates.telemac.rain_on_grid.rain_on_grid",
-    "trid3nt.templates.telemac.agitation.agitation",
+    "telemac_rain_on_grid",
+    "artemis_harbor_agitation",
 )
 
 
 @pytest.mark.parametrize("dotted", _TEMPLATES)
 def test_the_mesh_step_carries_the_recipe_whole(dotted):
     """The step's ask names the mesher, the three agnostic params and the ops."""
-    module = importlib.import_module(dotted)
+    module = get(dotted).fn.workflow.template
     declared = module.MESH
     ask = recipe_plan_value(declared)
 
@@ -47,7 +46,7 @@ def test_the_mesh_step_carries_the_recipe_whole(dotted):
 @pytest.mark.parametrize("dotted", _TEMPLATES)
 def test_the_recipe_a_step_rebuilds_equals_the_one_it_was_handed(dotted):
     """A round trip through the step's kwargs changes nothing about the ask."""
-    module = importlib.import_module(dotted)
+    module = get(dotted).fn.workflow.template
     declared = module.MESH
     rebuilt = recipe_from_plan_value(recipe_plan_value(declared))
 
@@ -68,7 +67,7 @@ def test_the_recipe_a_step_rebuilds_equals_the_one_it_was_handed(dotted):
 @pytest.mark.parametrize("dotted", _TEMPLATES)
 def test_a_step_override_replaces_a_param_and_leaves_the_program_alone(dotted):
     """Overrides are for the params a STEP resolves; the ops are the template's."""
-    module = importlib.import_module(dotted)
+    module = get(dotted).fn.workflow.template
     declared = module.MESH
     rebuilt = recipe_from_plan_value(recipe_plan_value(declared),
                                      extent=(-1.0, -1.0, 1.0, 1.0))
@@ -79,7 +78,7 @@ def test_a_step_override_replaces_a_param_and_leaves_the_program_alone(dotted):
 
 def test_two_entries_of_one_op_survive_the_trip_in_order():
     """Two distance-sizing lines refine two corridors, so both must arrive."""
-    from trid3nt.templates.telemac.rain_on_grid import rain_on_grid as template
+    template = get("telemac_rain_on_grid").fn.workflow.template
 
     declared = template.MESH.appending(
         mesh_op("distance_sizing_from_line_function", line_file="/tmp/second.geojson",
@@ -95,19 +94,12 @@ def test_two_entries_of_one_op_survive_the_trip_in_order():
 
 
 def _every_template_workflow():
-    import pkgutil
-
-    import trid3nt.templates.telemac as templates
-
-    for found in pkgutil.iter_modules(templates.__path__):
-        if found.ispkg:
-            module = importlib.import_module(
-                f"{templates.__name__}.{found.name}.{found.name}")
-            workflow = next(
-                value.workflow for value in vars(module).values()
-                if hasattr(getattr(value, "workflow", None), "inputs"))
-            if not getattr(workflow, "bare", False):
-                yield found.name, workflow
+    for name in names():
+        if not name.startswith(("telemac", "artemis", "tomawac")):
+            continue
+        workflow = get(name).fn.workflow
+        if not getattr(workflow, "bare", False):
+            yield name, workflow
 
 
 @pytest.mark.parametrize("name,workflow", list(_every_template_workflow()))

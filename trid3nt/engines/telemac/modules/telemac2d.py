@@ -405,6 +405,30 @@ _AMC_CONDITIONS: Mapping[str, int] = MappingProxyType({
 })
 
 
+LANDCOVER_CN_MANNING: dict[int, tuple[float, float, str]] = {
+    11: (100.0, 0.040, "river/open-water"),
+    12: (100.0, 0.040, "river/open-water"),
+    21: (75.0, 0.050, "open-land"),
+    22: (89.0, 0.100, "urban"),
+    23: (89.0, 0.100, "urban"),
+    24: (89.0, 0.100, "urban"),
+    31: (85.0, 0.020, "bare-rock/scarce-veg"),
+    41: (80.0, 0.200, "forest"),
+    42: (80.0, 0.200, "forest"),
+    43: (80.0, 0.200, "forest"),
+    51: (75.0, 0.050, "open-land"),
+    52: (75.0, 0.050, "open-land"),
+    71: (75.0, 0.050, "open-land"),
+    72: (75.0, 0.050, "open-land"),
+    81: (80.0, 0.050, "open-land"),
+    82: (80.0, 0.050, "open-land"),
+    90: (90.0, 0.200, "marsh"),
+    95: (90.0, 0.200, "marsh"),
+}
+
+LANDCOVER_UNMAPPED: tuple[float, float, str] = (75.0, 0.050, "open-land")
+
+
 def Infiltration(*, landcover: Any, table: Any, unmapped: Any,  # noqa: N802
                  uniform_cn: Any, steep_slope_correction: Any,
                  antecedent_moisture: Any, initial_abstraction: Any

@@ -53,8 +53,7 @@ def test_a_composite_expands_from_the_mapping_with_only_a_literal_passed():
 
 def test_a_misspelled_input_in_a_recipe_is_refused_by_name_at_fill(monkeypatch):
     from trid3nt.mesh.tool import mesh_op, tool
-    from trid3nt.templates.telemac.rain_on_grid import (
-        rain_on_grid as template)
+    template = _workflow("telemac_rain_on_grid").template
 
     monkeypatch.setattr(template, "MESH", tool.build_mesh(
         mesher="om2d", kind="unstructured_tri", extent="domain",
@@ -106,8 +105,7 @@ def test_every_template_names_only_what_its_run_is_called():
     """A word an op's own signature takes as a string - set_bed's condition -
     stays a word; every other name a template writes is one of its run's."""
     from trid3nt.mesh.recipe import input_names
-    from trid3nt.templates.telemac.rain_on_grid import (
-        rain_on_grid as template)
+    template = _workflow("telemac_rain_on_grid").template
 
     names = input_names(template.MESH)
     assert "bed" in names and "pit_fill" not in names

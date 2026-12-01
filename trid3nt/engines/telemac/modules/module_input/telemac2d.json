@@ -7323,7 +7323,8 @@
         "type": "int"
       }
     },
-    "telemac_rain_on_grid": {
+    "telemac_rain_on_grid": "telemac2d",
+    "telemac2d": {
       "pour_point": {
         "desc": "The catchment OUTLET, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer (geocode a place name first) - the point the runoff drains to. It decides which basin is modelled at all, so it is asked for (picked on the canvas or passed explicitly) and NEVER invented. It is snapped onto the traced channel, so a click beside the stream still delineates its basin",
         "type": "Point"

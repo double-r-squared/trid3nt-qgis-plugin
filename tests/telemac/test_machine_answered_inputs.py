@@ -7,16 +7,16 @@ import pytest
 
 from trid3nt.engines.telemac.modules.gaia import _bed
 from trid3nt.templates.telemac.bed_scour import bed_scour
-from trid3nt.templates.telemac.rain_on_grid import rain_on_grid
+from trid3nt.templates import get
 
 
-@pytest.mark.parametrize("module, names", [
-    (rain_on_grid, ("curve_number", "rain_series_mm", "design_storm_mm_per_day")),
-    (bed_scour, ("sediment_gradation",)),
+@pytest.mark.parametrize("workflow, names", [
+    (get("telemac_rain_on_grid").fn.workflow, ("curve_number", "rain_series_mm", "design_storm_mm_per_day")),
+    (bed_scour.telemac_bed_scour.workflow, ("sediment_gradation",)),
 ])
-def test_an_input_the_machinery_answers_is_stated_only(module, names):
+def test_an_input_the_machinery_answers_is_stated_only(workflow, names):
     for name in names:
-        row = getattr(module.INPUTS, name)
+        row = workflow.input(name)
         assert row.stated_only and not row.required, name
 
 
@@ -34,4 +34,4 @@ def test_unstated_gradation_leaves_the_decks_single_class_and_stated_wins():
 
 
 def test_the_rain_record_is_asked_without_refusing_where_none_covers():
-    assert rain_on_grid.INPUTS.rain.optional
+    assert get("telemac_rain_on_grid").fn.workflow.input("rain").optional

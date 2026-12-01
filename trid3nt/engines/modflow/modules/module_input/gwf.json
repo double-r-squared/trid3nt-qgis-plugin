@@ -7766,7 +7766,8 @@
     }
   ],
   "inputs": {
-    "modflow_water_table": {
+    "modflow_water_table": "gwf",
+    "gwf": {
       "drain_conductance": {
         "desc": "The conductance of the stream beds the aquifer drains through, per cell a stream crosses: how readily water at a head above the bed leaves the aquifer. No dataset measures it, so it is stated",
         "type": "float",

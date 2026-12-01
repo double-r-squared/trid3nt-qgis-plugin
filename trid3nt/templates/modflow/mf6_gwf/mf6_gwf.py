@@ -13,4 +13,5 @@ class INPUTS:
 
 
 STEERING = GWF
+EXPLICIT_TRANSPORT = True
 mf6_gwf = register_bare(BareModflowWorkflow, "mf6_gwf", sys.modules[__name__])

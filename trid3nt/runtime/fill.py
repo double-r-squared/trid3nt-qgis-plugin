@@ -257,8 +257,16 @@ async def _matched(env: _Env, decl: Input) -> Any:
     await _somewhere_to_ask(env)
     if decl.slot is BED:
         return await _bed_surface(env, decl, lambda laid, **told: _ingested(env, decl, laid, **told))
-    if decl.slot is DOMAIN and not _asked_of(decl, await _seed(env, decl)):
-        decl = await _kind_of_the_water_under(env, decl)
+    if decl.slot is DOMAIN:
+        kind = _asked_of(decl, await _seed(env, decl))
+        if kind in ("", "flowline"):
+            verified = await _kind_of_the_water_under(env, dataclasses.replace(decl, kind=""))
+            if kind == "flowline" and (not verified.kind or decl.kind and verified.kind != "flowline"):
+                raise StepFailedError(
+                    f"{decl.name} needs its stated point inside an NHD StreamRiver area. "
+                    "State a point inside mapped river water or supply the domain itself.",
+                    error_code="DATA_NEED_UNMATCHED", step=_data_step_label(decl.name))
+            decl = verified
     if decl.slot is DOMAIN and _asked_of(decl, await _seed(env, decl)) == "flowline" and _span_km(env, decl) is None:
         await _reach_length_asked(env, decl)
     # The INGESTION rides INSIDE the probe: a source whose rows the slot finds nothing
@@ -874,8 +882,8 @@ async def _ingested(env: _Env, decl: Input, value: Any,
         coercion["merge"] = not env.lays_own_bed
         coercion["steps"] = _steps_of(env, decl)
         coercion["walking"] = walking
-    if decl.slot is DOMAIN and row is not None:
-        # A domain the run's own SEARCH found is cut to the box it was searched in; one handed in is never cut.
+    if decl.slot is DOMAIN and row is not None and _asked_of(decl, coercion.get("near")) == "flowline":
+        # A spatial search window bounds the river request. A closed waterbody or basin keeps its own boundary.
         searched = await _searched_in(env, decl)
         if searched is not None:
             coercion["window"] = searched
@@ -1404,8 +1412,9 @@ async def fill(state: Fill, values: Mapping[str, Any]) -> Fill:
                 "row or output of this run is called that.")
         # What the workflow refuses of the whole run answers before any unstated row is fetched.
         state.inputs.update(wf.judged(state))
-        sourced = {name: values[name] for name, held in found.items()
-                   if getattr(held, "is_row", False)}
+        sourced = {row.name: row.default for row in wf.inputs if row.is_row and row.default is not None}
+        sourced.update({name: values[name] for name, held in found.items()
+                        if getattr(held, "is_row", False)})
         # Every stated row is registered before any is produced: producing one
         # forces the domain, which must already see the caller's own.
         for name, value in sourced.items():
@@ -1576,6 +1585,11 @@ async def _answer(state: Fill, name: str, held: Any, value: Any) -> None:
     if note and note not in state.notes:
         state.notes.append(note)
     if taken is None and held.required:
+        from trid3nt.inputs.point import Point, point_prompt
+
+        if getattr(getattr(state.workflow, "template", None), "INTERFACE", None) is not None and held.type is Point:
+            state.inputs[name] = Verdict(MISSING, reason=point_prompt(held), code="POINT_REQUIRED")
+            return
         state.inputs[name] = Verdict(
             MISSING, reason=f"{name} was not supplied and has no "
             "default: supply it explicitly - it is never invented.",

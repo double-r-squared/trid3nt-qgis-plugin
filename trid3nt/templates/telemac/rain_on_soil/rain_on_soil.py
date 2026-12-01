@@ -18,9 +18,8 @@ from trid3nt.engines.telemac.modules import T2D, series
 from trid3nt.engines.telemac.modules.telemac2d import (
     GreenAmpt, Rating, Storm,
 )
-from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-    LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED, MESH,
-)
+from trid3nt.engines.telemac.bare import CHANNEL_MESH as MESH
+from trid3nt.engines.telemac.modules.telemac2d import (LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED)
 from trid3nt.engines.telemac.workflow import Measured, TelemacWorkflow
 
 __all__ = ["CAPTIONS", "MESH", "OUTPUTS", "INPUTS", "STEERING", "telemac_rain_on_soil"]

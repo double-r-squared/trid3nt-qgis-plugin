@@ -176,6 +176,10 @@ class Model:
                  file_values: Mapping[str, Any] | None = None) -> None:
         object.__setattr__(self, "_case", case)
         object.__setattr__(self, "_workflow", workflow)
+        object.__setattr__(self, "_base_workflow", workflow)
+        object.__setattr__(self, "_interface", getattr(getattr(workflow, "template", None), "INTERFACE", None)
+                         or getattr(workflow, "interface", None))
+        object.__setattr__(self, "_plan", {})
         object.__setattr__(self, "_template", template)
         object.__setattr__(self, "_stated", {})
         object.__setattr__(self, "_keywords", {})
@@ -204,6 +208,8 @@ class Model:
         try:
             held = workflow.input(name)
         except Exception as refused:  # noqa: BLE001 - the lowercase alias, else the lookup's own refusal
+            if self._interface is not None and (row := self._interface.row(name)) is not None:
+                return row.name, row
             if getattr(refused, "retryable", False) or name == name.upper():
                 raise
             try:
@@ -220,7 +226,7 @@ class Model:
         try:
             return self[name]
         except Exception as refused:  # noqa: BLE001 - an attribute nothing names is an AttributeError
-            if name in self._workflow.bodies():
+            if name in self._workflow.bodies() or name in self._base_workflow.bodies():
                 return _Body(self, name)
             raise AttributeError(str(refused)) from refused
 
@@ -255,6 +261,8 @@ class Model:
         held = {}
         for name, declared in value.items():
             row = next((r for r in self._workflow.inputs if r.name == name), None)
+            if row is None and self._interface is not None:
+                row = self._interface.row(name)
             if row is None or not getattr(row.slot, "steps", None):
                 raise DeclarationError(f"{name!r} is no input of {self._workflow.name} that takes steps.")
             held[name] = row.steps(*(declared or ())).coverage_steps
@@ -263,10 +271,29 @@ class Model:
     def __getitem__(self, name: str) -> Any:
         if name.upper() in self._native_study:
             return self._native_study[name.upper()]
+        from trid3nt.runtime.interface import FIELDS
+
+        if self._interface is not None and name in FIELDS:
+            return self._plan.get(name, getattr(self._base_workflow.template, FIELDS[name], None))
         key, held = self._held(name)
         return self._value(key, held)[0]
 
     def __setitem__(self, name: str, value: Any) -> None:
+        from trid3nt.inputs.input import Find
+        from trid3nt.runtime.interface import FIELDS
+
+        if self._interface is not None and name in FIELDS:
+            self._plan[name] = value
+            return
+        if isinstance(value, Find):
+            row = self._interface.row(name) if self._interface is not None else None
+            if row is None:
+                raise DeclarationError(f"{name!r} is not a data input of {self._workflow.name}.")
+            value.bind(row)
+            self._plan[name] = value
+            self._stated.pop(name, None)
+            self._taken.pop(name, None)
+            return
         if name.upper() in self._native_study:
             from math import isfinite
 
@@ -282,6 +309,9 @@ class Model:
         held_in = self._keywords if isinstance(held, Keyword) else self._stated
         if value is None:
             held_in.pop(key, None)
+            if self._interface is not None and key in self._interface.attachments:
+                if key in getattr(self._base_workflow.template, "ASSIGNMENTS", {}):
+                    self._plan[key] = None
             self._taken.pop(key, None)
             self._study_origins.pop(key, None)
             return
@@ -307,6 +337,8 @@ class Model:
                 return self._keywords[key], "study" if key in self._study_origins else "user"
             if key in self._file_values:
                 return self._file_values[key], "file"
+            if key in (coupled := getattr(self._workflow.template, "COUPLED_KEYWORDS", {})):
+                return coupled[key], "template"
             asserted = getattr(held.body, "ASSERTED", {})
             if held.name in asserted:
                 return asserted[held.name], "template"
@@ -314,6 +346,8 @@ class Model:
             return (None, "") if slot is None else (slot.engine_default, _ENGINE)
         if key in self._stated:
             return self._stated[key], "study" if key in self._study_origins else "user"
+        if key in self._plan:
+            return self._plan[key], "user"
         default = getattr(held, "default", None)
         return (default, "template") if default is not None else (None, "")
 
@@ -368,13 +402,64 @@ class Model:
                                             else Origin.USER) for name, value in self._native_study.items()}}
 
     def _configuration(self) -> dict[str, Any]:
-        return json.loads(json.dumps({"inputs": self._stated, "keywords": self._keywords, "strict": self.strict,
+        composites = self._assembly_keywords()
+        keywords = {key: value for key, value in self._keywords.items() if key not in composites}
+        return json.loads(json.dumps({"inputs": self._stated, "keywords": keywords, "strict": self.strict,
                                       "native_study": self._native_study,
+                                      **({"plan": self._plan_state()} if self._plan or composites else {}),
                                       "steps": {name: [(step.name, dict(step.args)) for step in steps]
                                                 for name, steps in self._steps.items()}}, default=str))
 
     def _wire(self) -> dict[str, Any]:
         return {**self._stated, **({"keywords": dict(self._keywords)} if self._keywords else {})}
+
+    def _plan_state(self) -> dict[str, Any]:
+        from .deck_state import encode
+
+        return encode({"assignments": self._plan, "composites": self._assembly_keywords()}, None, str)
+
+    def _restore_plan(self, configuration: Mapping[str, Any]) -> None:
+        from .deck_state import decode
+
+        if configuration.get("plan"):
+            plan = decode(configuration["plan"], None, Path)
+            object.__setattr__(self, "_plan", plan["assignments"])
+            self._keywords.update(plan["composites"])
+        self._refresh_interface()
+
+    def _restore_configuration(self, configuration: Mapping[str, Any]) -> None:
+        for name, value in configuration.get("keywords", {}).items():
+            self[name] = value
+        object.__setattr__(self, "_native_study", configuration.get("native_study") or {})
+        self._restore_plan(configuration)
+        self.steps = configuration.get("steps", {})
+        self.strict = configuration.get("strict", False)
+
+    def _refresh_interface(self) -> None:
+        interface = self._interface
+        if interface is None:
+            return
+        base = self._base_workflow
+        defaults = getattr(base.template, "ASSIGNMENTS", None)
+        active = {row.name for row in interface.rows} & self._stated.keys()
+        if defaults is None and not active and not self._plan:
+            object.__setattr__(self, "_workflow", base)
+            return
+        composites = self._assembly_keywords()
+        if defaults is not None and not self._plan and not composites:
+            object.__setattr__(self, "_workflow", base)
+            return
+        values = defaults if defaults is not None else {
+            name: value for name, value in self._keywords.items() if name in interface.body.MODULE_INPUT}
+        workflow = interface.build(base.metadata, base.template,
+                                   {**values, **self._plan, **composites}, stated=active)
+        object.__setattr__(self, "_workflow", workflow)
+
+    def _assembly_keywords(self) -> dict[str, Any]:
+        if self._interface is None:
+            return {}
+        return {name: value for name, value in self._keywords.items()
+                if name in self._interface.body.COMPOSITES and name not in self._interface.attachments}
 
     @property
     def version(self) -> str:
@@ -383,6 +468,7 @@ class Model:
         stated = {"template": self._template.key, "template_sha256": self._template.sha256,
                   "upstream_sha256": self._template.upstream_sha256, "inputs": self._stated, "keywords": self._keywords,
                   **({"native_study": self._native_study} if self._native_study else {}),
+                  **({"plan": self._plan_state()} if self._plan else {}),
                   **({"steps": {k: [[s.name, list(s.args)] for s in v] for k, v in self._steps.items()}}
                      if self._steps else {}),
                   **({"strict": True} if self.strict else {})}
@@ -401,6 +487,7 @@ class Model:
         and the typed refusal the launch stopped on; the deck is held for the run, and the lock names what was read
         and written. Runs inside the case's binding."""
         self._drop()
+        self._refresh_interface()
         stale = self._study_warnings()
         if self.strict and stale:
             return Fill(self._workflow), None, (stale[-1].code, str(stale[-1]))
@@ -607,6 +694,7 @@ class Model:
             reset_run(token)
         return {"root": str(self._case.root), "run_id": written.deck.run_id or new_ulid(),
                 "staged": bool(written.deck.run_id), "template": self._template, "named": dict(named),
+                **({"configuration": self._configuration()} if self._workflow is not self._base_workflow else {}),
                 "strict": self.strict, "model": self.version,
                 "deck_sha256": None if written.staged is None else written.staged.sha256,
                 "deck": save_deck(written.deck), "settings": settings, "cores": cores, "budget": budget,
@@ -870,6 +958,12 @@ def _checked_row(row: Any, value: Any) -> Any:
         return deepcopy(dict(value))
     if row.slot is BED and isinstance(value, (list, tuple)):
         return [_checked_row(row, item) for item in value]
+    from trid3nt.inputs.slots import DOMAIN
+
+    if row.slot is DOMAIN:
+        from trid3nt.inputs.domain import domain_value
+
+        value = domain_value(value, label=row.name)
     refuse_wrong_shape(row, value)
     return value
 

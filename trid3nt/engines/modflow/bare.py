@@ -6,6 +6,7 @@ import asyncio
 import shlex
 import tempfile
 from dataclasses import replace
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Mapping
@@ -14,19 +15,24 @@ from urllib.parse import urlsplit
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
-from trid3nt.inputs.input import Input
-from trid3nt.sources.cache import read_object_bytes_s3
+from trid3nt.inputs.input import Input, hydrate
+from trid3nt.inputs.slots import BED, DOMAIN, OBSERVE
 
 from ...runtime.bare import BareWorkflow, NativeResult
-from ...runtime.fill import ACCEPTED, MISSING, Fill, Verdict, production
+from ...runtime.fill import ACCEPTED, MISSING, REJECTED, Fill, Verdict, production
 from ...runtime.workflow import Deck, RunResult
+from ...runtime.interface import Interface
+from ...runtime.module import SlotRefused
 from ...runtime.sheet import Filled, Provenance
 from ...solver.staging import discard_run, new_rundir, stage_run
 from .authoring import native
 from .authoring.simulation import _REQUIRED_PACKAGES
 from .errors import ModflowError
-from .modules import GWE, GWT, PRT
-from .workflow import _DISPATCH as _DISPATCH, _validated
+from .modules import COUPLED_BODIES, GWE, GWT, PRT
+from .workflow import (ModflowWorkflow, _DISPATCH as _DISPATCH, _SUPPLIED_MESH,
+                       _validated, replay_keywords, transport_refusal)
+from ...runtime.workflow import EVENT_TIME
+from ...mesh.recipe import RESOLUTION
 
 NATIVE_SIMULATION = Input(type=str, desc=(
     "Existing mfsim.nam on the SDK or the URI of a staged ZIP of the native simulation.")).stated()
@@ -34,6 +40,82 @@ NATIVE_SIMULATION = Input(type=str, desc=(
 
 class BareModflowWorkflow(BareWorkflow):
     engine = "modflow"
+
+    @cached_property
+    def interface(self) -> Interface:
+        body = self.steering
+        values = hydrate((
+            Input(name="drain_conductance"),
+            Input(name="lake_bottom").stated(),
+            Input(name="lake_leakance").stated(),
+            Input(name="river_bottom").stated(),
+            Input(name="river_leakance").stated(),
+            Input(name="stream_width").stated(),
+            Input(name="stream_bed_thickness").stated(),
+            Input(name="stream_bed_k").stated(),
+            Input(name="stream_manning").stated(),
+            Input(name="well").stated(),
+            Input(name="well_rate").stated(),
+        ), (body.dictionary_dir(), body.MODULE), body.MODULE)
+        return Interface(ModflowWorkflow, body, (*values,
+            Input(DOMAIN, name="domain"),
+            Input(BED, name="bed", desc=(
+        "The land surface: the terrain the mesh paints, which the aquifer's top "
+        "is and the streams drain at. A DEM, or a depth in metres below the "
+        "model's zero for a flat surface.")),
+            Input(name="saturated_thickness", geometry="raster", desc=(
+        "How thick the saturated aquifer is, its base that far below the water "
+        "table: a number in metres, or a raster publishing its unit; unfilled, "
+        "the source publishing aquifer_saturated_thickness here.")),
+            Input(name="conductivity_layers", geometry="raster", desc=(
+        "The aquifer's conductivity by depth, one raster of metres per day for each layer of "
+        "the published USGS model whose grid holds the domain; unfilled, the source publishing "
+        "aquifer_hydraulic_conductivity here, and absent where none does. Where it fills, "
+        "transmissivity is not asked for; a transmissivity you state is used in its place.")),
+            Input(name="layer_surfaces", geometry="raster", desc=(
+        "The top of the published model's first layer and the bottom of each layer, one raster of "
+        "metres each, which place the conductivity by depth; unfilled, the source publishing "
+        "aquifer_layer_elevation here, and absent where none does.")),
+            Input(name="transmissivity", geometry="raster", desc=(
+        "The aquifer's transmissivity: a number in square metres per day, or a "
+        "raster publishing its unit; unfilled, the source publishing "
+        "aquifer_transmissivity here. Not asked for where the conductivity by depth fills.")),
+            Input(name="water_table", geometry="raster", desc=(
+        "Where the water table stands before the solve, as an elevation on the "
+        "run's vertical frame: a number in metres, or a raster publishing its unit "
+        "and datum; unfilled, the source publishing water_table_elevation here, "
+        "and absent where none measures every cell of the domain. Where it fills, "
+        "the depth is not asked for; a depth you state is used in its place.")),
+            Input(name="water_table_depth", geometry="raster", desc=(
+        "How far below the land surface the water table stands before the "
+        "solve: a number in metres, or a raster publishing its unit; unfilled, "
+        "the source publishing water_table_depth here. Not asked for where the "
+        "water table elevation fills.")),
+            Input(name="recharge", geometry="raster", desc=(
+        "What reaches the water table over the domain: a number in metres per "
+        "day, or a raster publishing its unit; unfilled, the source publishing "
+        "groundwater_recharge here.")),
+            Input(name="streams", geometry="polyline", desc=(
+        "The streams that drain the aquifer: the NHDPlus flowline network over the domain, each line a drain "
+        "at the land surface, or where stream_width is stated a routed stream whose slope is the flowline's own; "
+        "unfilled, the source publishing the flowline network here.")),
+            Input(name="waterbodies", geometry="polygon", desc=(
+        "The lakes, ponds and reservoirs of the domain as polygons; unfilled, the source publishing "
+        "waterbodies here, and absent where none does. Each one holding a cell centre of the mesh is a lake "
+        "that exchanges water with the aquifer, and where stream_width is stated and streams carries the tags "
+        "mark_lake_outlets writes also discharges into the stream line leaving it; one smaller than the mesh is "
+        "skipped and said.")),
+            Input(name="river_areas", geometry="polygon", desc=(
+        "The rivers wide enough to have two banks, as the polygons NHD maps their water surface in; unfilled, the "
+        "source publishing river areas here, and absent where none does. Every solved cell a polygon overlaps is a "
+        "river cell, exchanging with the aquifer over the river's measured area in it, in place of the drain of a "
+        "flowline running through it; a cell whose DEM pixels show no flat water level is left out and said.")),
+            Input(OBSERVE, name="observe", desc=(
+        "A well's measured water level the solved water table is checked "
+        "against at the well's own cell: a point layer of wells reporting it; "
+        "unfilled, the measured groundwater levels here.")),
+            RESOLUTION, EVENT_TIME, _SUPPLIED_MESH,
+        ), keyword_replay=replay_keywords, attachments=frozenset(COUPLED_BODIES))
 
     def wrappers(self) -> tuple[type, ...]:
         return (self.steering, GWT, GWE, PRT)
@@ -60,9 +142,16 @@ class BareModflowWorkflow(BareWorkflow):
 
     def judged(self, state: Fill) -> dict[str, Verdict]:
         refused = super().judged(state)
+        own, coupled = self.floor(state.keywords)
+        if self._states("EXPLICIT_TRANSPORT", False):
+            if reason := transport_refusal(own, coupled):
+                return {**refused, "Transport": Verdict(REJECTED, reason=reason, code="MODFLOW_COUPLING_REFUSED")}
+        try:
+            own, coupled = self._values(own, coupled)
+        except SlotRefused as error:
+            return {**refused, "Transport": Verdict(REJECTED, reason=str(error), code="MODFLOW_COUPLING_REFUSED")}
         if "simulation" in state.inputs:
             return refused
-        own, coupled = self.floor(state.keywords)
         grids = {name.partition("_")[0] for name in own} & {"DIS", "DISV", "DISU"}
         if len(grids) != 1:
             refused["grid"] = Verdict(MISSING, code="MODFLOW_GRID_UNSTATED",
@@ -88,11 +177,13 @@ class BareModflowWorkflow(BareWorkflow):
         env = production(state)
         run_id = new_ulid()
         work = new_rundir(run_id, stem=self.engine)
-        own, coupled = self.floor(state.keywords)
+        own, coupled = self._values(*self.floor(state.keywords))
         supplied = env.run.get("simulation")
 
         def author() -> tuple[native.NativeSimulation, list[str]]:
             if supplied:
+                from trid3nt.sources.cache import read_object_bytes_s3
+
                 if not isinstance(supplied, str) or not supplied.startswith("s3://"):
                     raise ModflowError("simulation must be an uploaded object or case file.",
                                        error_code="MODFLOW_NATIVE_SIMULATION_UNREAD")
@@ -129,6 +220,14 @@ class BareModflowWorkflow(BareWorkflow):
         except BaseException:
             await asyncio.to_thread(discard_run, run_id, self.engine, stem=self.engine)
             raise
+
+    def _values(self, own: dict, coupled: dict) -> tuple[dict, dict]:
+        transport = own.pop("Transport", None)
+        if transport is not None:
+            _, named = self.steering.COMPOSITES["Transport"].apply(transport, {})
+            if "gwt" in named:
+                coupled["gwt"] = {**named["gwt"]["slots"], **coupled.get("gwt", {})}
+        return own, coupled
 
     async def solve(self, deck: Deck) -> RunResult:
         from .engine import solve_case

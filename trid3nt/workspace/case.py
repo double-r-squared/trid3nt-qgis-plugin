@@ -45,17 +45,15 @@ _UNSERVED = ("cache",)
 
 def _workflow(template: str) -> Any:
     """The declared workflow a registered template runs; ``None`` for a name that is no template."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.templates import get
 
-    registered = TOOL_REGISTRY.get(template)
+    registered = get(template)
     return getattr(getattr(registered, "fn", None), "workflow", None)
 
 
 def _summary(template: str) -> str:
     """The routing summary the tool docstring opens with, as one line."""
-    from trid3nt.tools import TOOL_REGISTRY
-
-    doc = (TOOL_REGISTRY[template].fn.__doc__ or "").strip()
+    doc = (_registered_fn(template).__doc__ or "").strip()
     return doc.splitlines()[0] if doc else ""
 
 
@@ -87,7 +85,7 @@ class Case:
         def model(**values: Any) -> Model:
             lock = Lock(self.root)
             pin = self._called(lock, template)
-            workflow = load(*_load_args(lock, pin["sha256"]))
+            workflow = load(*_load_args(lock, pin["sha256"]), name=template)
             held = Template(template, "called", pin["sha256"], template, pin["sha256"])
             if getattr(workflow, "bare", False):
                 values, taken, file_values = workflow.open_inputs(self, values)
@@ -170,12 +168,12 @@ class Case:
         if source is None:
             raise DeclarationError("The case template source is absent.", error_code="TEMPLATE_SOURCE_MISSING")
         if copied is not None and upstream is None:
-            workflow = load(source, path)
+            workflow = load(source, path, name=copied["name"])
             held = Template(relative, "copied", digest(source), copied["name"], copied["sha256"], relative)
         elif copied is None and upstream is not None:
             pin = self._called(lock, upstream)
-            base = load(*_load_args(lock, pin["sha256"]))
-            workflow = load(source, path, upstream=(pin["module"], base.template))
+            base = load(*_load_args(lock, pin["sha256"]), name=upstream)
+            workflow = load(source, path, name=upstream, upstream=(pin["module"], base.template))
             held = Template(relative, "called", digest(source), upstream, pin["sha256"])
         else:
             raise DeclarationError("Select a copy or name the template extended.", error_code="TEMPLATE_INVALID")
@@ -194,13 +192,14 @@ class Case:
         # Initialize the product registry before loading a declaration in isolation.
         _workflow(copied["name"] if copied is not None else template.upstream)
         if copied is not None:
-            return load(lock.template_source(template.sha256)[1], self._template_path(template.key))
+            return load(lock.template_source(template.sha256)[1], self._template_path(template.key),
+                        name=copied["name"])
         if template.key == template.upstream:
-            return load(*_load_args(lock, template.sha256))
-        base = load(*_load_args(lock, template.upstream_sha256))
+            return load(*_load_args(lock, template.sha256), name=template.upstream)
+        base = load(*_load_args(lock, template.upstream_sha256), name=template.upstream)
         module = lock.data["called_templates"][template.upstream]["module"]
         return load(lock.template_source(template.sha256)[1], self._template_path(template.key),
-                    upstream=(module, base.template))
+                    name=template.upstream, upstream=(module, base.template))
 
     def _template_path(self, path: str | os.PathLike[str]) -> Path:
         target = (self.root / path).resolve()
@@ -231,7 +230,7 @@ class Case:
             sha256 = legacy
         else:
             if take:
-                load(source, Path(registered.template.__file__))
+                load(source, Path(registered.template.__file__), name=name)
             lock.hold_template(source)
         pins[name] = {"sha256": sha256, "module": registered.template.__name__}
         return pins[name]
@@ -239,9 +238,9 @@ class Case:
     @staticmethod
     def templates() -> list[str]:
         """Every registered template a model can be made over, by name."""
-        from trid3nt.tools import TOOL_REGISTRY
+        from trid3nt.templates import names
 
-        return sorted(name for name in TOOL_REGISTRY if _workflow(name) is not None)
+        return list(names())
 
     def help(self, name: str | None = None) -> str:
         """Every template and bare entry this case can open, by name and its routing summary; a name returns that
@@ -256,9 +255,7 @@ class Case:
         if asked not in names:
             raise WireArgsError(
                 f"{self.name} has no template or bare entry {asked!r} ({nearest(asked.lower(), names)}).")
-        from trid3nt.tools import TOOL_REGISTRY
-
-        return TOOL_REGISTRY[asked].fn.routing_doc
+        return _registered_fn(asked).routing_doc
 
     @contextmanager
     def bound(self) -> Iterator["Case"]:
@@ -453,9 +450,9 @@ def _pinned_rows(lock: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _registered_fn(template: str) -> Any:
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.templates import get
 
-    return TOOL_REGISTRY[template].fn
+    return get(template).fn
 
 
 def case(where: str | os.PathLike[str], *, strict: bool = False) -> Case:

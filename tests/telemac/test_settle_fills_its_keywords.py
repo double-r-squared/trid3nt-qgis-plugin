@@ -5,23 +5,26 @@ slot still empty refuses by name before anything is written."""
 from __future__ import annotations
 
 import asyncio
-import importlib
 
 import pytest
 
 from trid3nt.engines.telemac.modules import T2D
 from trid3nt.runtime.sheet import SheetIncomplete, fill
 from trid3nt.engines.telemac.modules.sheet import stage
+from trid3nt.templates import get
 
 _SETTLED = {"TITLE": "reach DOMAIN", "TIME_STEP": 0.7, "DURATION": 3600.0,
             "INITIAL_CONDITIONS": "CONSTANT DEPTH", "INITIAL_DEPTH": 1.2,
             "INITIAL_ELEVATION": 4.5}
 
-_TEMPLATES = ("agitation", "bed_scour", "channel_dredging", "do_sag",
-              "dye_release", "eutrophication", "ice_cover",
-              "micropollutant_release", "nearshore_waves", "oil_spill",
-              "rain_on_grid", "sediment_plume", "stratified_flow",
-              "water_temperature", "wave_driven_currents")
+_TEMPLATES = (
+    "artemis_harbor_agitation", "telemac_bed_scour", "telemac_channel_dredging",
+    "telemac_do_sag", "telemac_dye_release", "telemac_eutrophication",
+    "telemac_ice_cover", "telemac_micropollutant_release", "tomawac_nearshore_waves",
+    "telemac_oil_spill", "telemac_rain_on_grid", "telemac_sediment_plume",
+    "telemac3d_stratified_flow", "telemac_water_temperature",
+    "tomawac_wave_driven_currents",
+)
 
 
 def test_the_settle_s_six_values_reach_the_steering_file_with_no_template_line():
@@ -42,8 +45,7 @@ def test_the_settle_s_six_values_reach_the_steering_file_with_no_template_line()
 
 @pytest.mark.parametrize("name", _TEMPLATES)
 def test_no_template_routes_a_settle_value_by_a_line_of_its_own(name):
-    steering = importlib.import_module(
-        f"trid3nt.templates.telemac.{name}.{name}").STEERING
+    steering = get(name).fn.workflow.steering
     routed = [keyword for keyword in _SETTLED
               if "settled" in repr(steering.ASSERTED.get(keyword))]
     assert routed == []

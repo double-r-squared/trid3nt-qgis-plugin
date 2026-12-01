@@ -58,6 +58,10 @@ def test_a_seed_is_the_kind_of_the_mapped_water_it_stands_in(seed, water, kind):
 @pytest.fixture
 def asked(monkeypatch):
     """The rows the fill called, answered from the recordings."""
+    from trid3nt.tools import TOOL_REGISTRY
+
+    for runner, _ in _ANSWERS:
+        TOOL_REGISTRY[runner]
     calls: list[tuple[str, dict]] = []
 
     async def _runner(runner, kwargs, label):
@@ -108,9 +112,12 @@ def test_a_bare_point_on_a_reservoir_on_a_river_is_a_lake_run(asked):
     assert [runner for runner, _ in asked] == ["fetch_nhd_water_surface", "fetch_nhd_waterbody_at_point"]
 
 
-def test_a_lake_run_s_domain_is_the_waterbody_it_stands_in(asked):
-    env = fill._Env(run={"release": list(_ALLATOONA_LAKE)}, data={})
-    found = asyncio.run(fill._matched(env, _domain_row(30.0)))
+@pytest.mark.parametrize("kind_hint", [None, "river"])
+def test_a_lake_run_s_domain_is_the_waterbody_it_stands_in(asked, kind_hint):
+    seed = list(_ALLATOONA_LAKE) if kind_hint is None else {
+        "lon": _ALLATOONA_LAKE[0], "lat": _ALLATOONA_LAKE[1], "place_type": kind_hint}
+    env = fill._Env(run={"release": seed}, data={})
+    found = asyncio.run(fill._matched(env, _domain_row(3.0)))
     assert [runner for runner, _ in asked] == [
         "fetch_nhd_water_surface", "fetch_nhd_waterbody_at_point", "fetch_nhd_waterbody_at_point"]
     from shapely.geometry import Point, shape
@@ -119,7 +126,7 @@ def test_a_lake_run_s_domain_is_the_waterbody_it_stands_in(asked):
 
     lake = shape(read_geometry_doc(str(_BODIES / "allatoona_lake.fgb"))["features"][0]["geometry"])
     assert shape(found.geometry).covers(Point(*_ALLATOONA_LAKE))
-    # The search box (30 km around the seed) holds the whole reservoir, so nothing of it is cut.
+    # The 3 km search box is smaller than the mapped reservoir.
     assert shape(found.geometry).area == pytest.approx(lake.area, rel=1e-3)
     assert "centerline" not in found.companions
     assert not any(runner == "fetch_nhdplus_nldi_navigate" for runner, _ in asked)

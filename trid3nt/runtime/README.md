@@ -6,12 +6,13 @@ The producer a row names, the fill, the skeleton and the run's records: the mach
 
 | file | what it is |
 | --- | --- |
-| `__init__.py` | The runtime's public surface, and the only import a template needs. |
+| `__init__.py` | The runtime's public surface. |
 | `bare.py` | Shared registration, module lookup and native file handling for bare workflows. |
 | `data.py` | What produces a row: the `Producer` a declaration names, the one word it is written with (`tool`), and the shape check a supplied artifact is held to. The declaration itself is `inputs/input.py`. |
 | `docstring.py` | The registered tool's model-facing docstring, rendered from the declarations in two views (routing, full). |
 | `errors.py` | The runtime's typed errors, each carrying the code the emitter renders. |
 | `fill.py` | The fill: each input accepts, rejects with its remedies, is missing, or takes the module's own default; a sourced input is fetched and ingested before it accepts or rejects, and a name the template writes that nothing of the run is called is refused. Filling never launches. One loop answers every input off the workflow's one lookup and leaves one verdict each, with its origin and source. The run's ONE mapping - stated values, fetched rows, stage products, keywords - and `read`, its one read by plain name. |
+| `interface.py` | Compile values on a bare engine interface into its workflow's typed inputs, module body and reads. |
 | `provenance.py` | The provenance rows a run's layer carries, off the fill's verdicts: one per answered value, and one for an absent optional value stating what the run derives. |
 | `journal.py` | The run journal's write side - one append-only JSONL line per completed run, its inputs in one map by name (value, origin, source), plus the SDK template path and pins, and the outputs and choices channels a run writes into; the note and coverage channels are `inputs/run_notes.py`, and the read side is `store/journal.py`. |
 | `match.py` | The one source ranker: a Need, the rows that survive it and the coverage they hold, returned as data to the fill and to `find_sources`. |

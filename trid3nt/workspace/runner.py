@@ -475,11 +475,17 @@ async def solve(handoff: dict[str, Any], tell: Any) -> None:
     from trid3nt.render.emission import bind_turn_case
 
     from .case import Case
-    from .model import _executed
+    from .model import Model, _executed
     from .script_run import load_deck
 
     case = Case(handoff["root"])
-    deck = load_deck(handoff["deck"], case._pinned(handoff["template"]))
+    template = handoff["template"]
+    workflow = case._pinned(template)
+    if configuration := handoff.get("configuration"):
+        model = Model(case, workflow, configuration["inputs"], template=template)
+        model._restore_configuration(configuration)
+        workflow = model._workflow
+    deck = load_deck(handoff["deck"], workflow)
     deck.state.settings = handoff["settings"]
     bind_turn_case(case.name)
     named = handoff["run_id"] if handoff.get("staged") else None

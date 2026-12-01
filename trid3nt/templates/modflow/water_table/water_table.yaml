@@ -14,3 +14,13 @@ returns: 'On success the run''s record (a `LayerURI`): every output its output c
   one temporal mesh layer per layer, the head among them, plus the water budget charted and the
   solved water table checked against the `observe` well on the run''s record. On failure a dict
   with `status="error"` + `error_code`.'
+queries:
+- run a MODFLOW 6 groundwater flow model of the water table under this catchment
+- where does the water table stand under recharge in this unconfined aquifer
+- steady-state groundwater heads drained by the streams of this basin
+- how deep is the groundwater between these streams
+- what does a pumping well draw the water table down to
+- groundwater head map of an aquifer fed by recharge and drained by rivers
+- simulate the water table and the groundwater budget for this watershed
+- groundwater heads around the lakes and streams of this catchment
+- groundwater heads along the wide rivers and lakes of this catchment

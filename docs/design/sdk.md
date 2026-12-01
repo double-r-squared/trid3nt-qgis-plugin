@@ -234,17 +234,26 @@ interpreter, with a time ceiling on `from trid3nt import case` and on making a m
 
 ## Templates
 
-    c.copy_template("telemac_dye_release")
-    copied = c.model("templates/dye_release.py", **values)
-    called = c.telemac_dye_release(**values)
+    c.copy_template("telemac_rain_on_grid")
+    copied = c.model("templates/rain_on_grid.py", **values)
+    called = c.telemac_rain_on_grid(**values)
 
 Copying writes the registered declaration byte for byte. Edit the copy's
-constants, inputs, coverage steps or engine keywords in Python, then load it
+model assignments in Python, then load it
 with `c.model`. The model holds the source it loaded. A declaration that fails
 to load or build its workflow raises `TEMPLATE_INVALID`. Load Python from cases
 you trust, as you would any Python module.
 
-To extend a registered declaration, write a module under the case's templates
+The rain-on-grid and water-table templates assign values on `c.telemac2d()` and `c.mf6_gwf()`.
+The loader supplies `c` and `find` when it reads these files. In a case script, import `find`
+from `trid3nt` to use the same expression. A `find(data_class=..., at=..., span_km=...)`
+assignment states the input's fallback search. Its `.steps(...)` states the allowed coverage
+steps. A supplied value on the same input takes precedence over the search.
+
+Assign an explicit polygon, layer or four-number box to `m.domain`. Boxes become closed polygons
+in EPSG:4326. A separately consumed point such as `pour_point` still needs coordinates.
+
+To extend a registered Python declaration, write a module under the case's templates
 directory and use `c.model("templates/extension.py", upstream="telemac_dye_release", **values)`.
 A `from` import names the upstream declaration module and takes its members
 from the case's pin. For example, an extension can import `INPUTS`,

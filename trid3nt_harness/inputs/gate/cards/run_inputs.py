@@ -54,7 +54,9 @@ async def review_run_inputs(tool_name: str, fn: Any, args: Mapping[str, Any], *,
 
     A workflow opens none: its fill judges every input inside the run. Any other tool stating every
     input acceptably, or run with AUTO on, opens none; else the card lists what is left out or refused."""
-    if getattr(fn, "workflow", None) is not None:
+    from trid3nt.templates import get
+
+    if get(tool_name) is not None or getattr(fn, "workflow", None) is not None:
         # A workflow's inputs answer in its own fill, once, inside the run.
         return dict(args)
     from trid3nt_harness.inputs.gate.input_review import gate_input_review, resolve_input_gate_mode

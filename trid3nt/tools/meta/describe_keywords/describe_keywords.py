@@ -262,9 +262,9 @@ def _column_row(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _template_inputs(template: str, keyword: str | list[str]) -> dict[str, Any]:
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.templates import get
 
-    entry = TOOL_REGISTRY.get(template.strip().lower())
+    entry = get(template.strip().lower())
     workflow = getattr(getattr(entry, "fn", None), "workflow", None)
     if workflow is None:
         raise DescribeKeywordsError("UNKNOWN_TEMPLATE", "No registered entry has that name.")

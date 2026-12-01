@@ -3,27 +3,7 @@
 Declared here so naming a tool imports nothing; the module loads when the tool is first read. HEAD and TAIL bracket the
 source rows, which the registry reads off the sources tree, so the registry's order is the one order everything lists in."""
 
-HEAD = (
-    ("lookup_precip_return_period", "trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_period"),
-    ("geocode_location", "trid3nt.sources.socioeconomic.geocode_location.geocode_location"),
-)
-
-TAIL = (
-    ("drop_minor_divergences", "trid3nt.routines.drop_minor_divergences"),
-    ("interpolate_surface", "trid3nt.routines.interpolate_surface"),
-    ("mark_lake_outlets", "trid3nt.routines.mark_lake_outlets"),
-    ("merge_surfaces", "trid3nt.routines.merge_surfaces"),
-    ("green_ampt_parameters", "trid3nt.inputs.soil"),
-    ("probe_point", "trid3nt.probe"),
-    ("run_pyqgis", "trid3nt.qgis"),
-    ("run_qgis_algorithm", "trid3nt.qgis"),
-    ("generate_chart", "trid3nt.render.charts"),
-    ("restyle_layer", "trid3nt.render.restyle"),
-    ("read_run_diagnostics", "trid3nt.solver.diagnostics"),
-    ("run_solver", "trid3nt.solver.tool"),
-    ("wait_for_completion", "trid3nt.solver.tool"),
-    ("describe_keywords", "trid3nt.tools.meta.describe_keywords.describe_keywords"),
-    ("set_config", "trid3nt.tools.meta.set_config.set_config"),
+TEMPLATE_HEAD = (
     ("telemac_dye_release", "trid3nt.templates.telemac.dye_release.dye_release"),
     ("telemac_do_sag", "trid3nt.templates.telemac.do_sag.do_sag"),
     ("telemac_oil_spill", "trid3nt.templates.telemac.oil_spill.oil_spill"),
@@ -34,7 +14,9 @@ TAIL = (
     ("telemac_eutrophication", "trid3nt.templates.telemac.eutrophication.eutrophication"),
     ("telemac_ice_cover", "trid3nt.templates.telemac.ice_cover.ice_cover"),
     ("telemac_channel_dredging", "trid3nt.templates.telemac.channel_dredging.channel_dredging"),
-    ("build_mesh", "trid3nt.mesh.tool"),
+)
+
+TEMPLATE_TAIL = (
     ("telemac_rain_on_grid", "trid3nt.templates.telemac.rain_on_grid.rain_on_grid"),
     ("telemac_rain_on_soil", "trid3nt.templates.telemac.rain_on_soil.rain_on_soil"),
     ("artemis_harbor_agitation", "trid3nt.templates.telemac.agitation.agitation"),
@@ -57,5 +39,33 @@ TAIL = (
     ("geoclaw", "trid3nt.templates.geoclaw.geoclaw.geoclaw"),
     ("pestpp", "trid3nt.templates.pestpp.pestpp.pestpp"),
     ("epanet", "trid3nt.templates.epanet.epanet.epanet"),
+)
+
+SCRIPT_TEMPLATES = ("telemac_rain_on_grid", "modflow_water_table")
+
+HEAD = (
+    ("lookup_precip_return_period", "trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_period"),
+    ("geocode_location", "trid3nt.sources.socioeconomic.geocode_location.geocode_location"),
+)
+
+TAIL = (
+    ("drop_minor_divergences", "trid3nt.routines.drop_minor_divergences"),
+    ("interpolate_surface", "trid3nt.routines.interpolate_surface"),
+    ("mark_lake_outlets", "trid3nt.routines.mark_lake_outlets"),
+    ("merge_surfaces", "trid3nt.routines.merge_surfaces"),
+    ("green_ampt_parameters", "trid3nt.inputs.soil"),
+    ("probe_point", "trid3nt.probe"),
+    ("run_pyqgis", "trid3nt.qgis"),
+    ("run_qgis_algorithm", "trid3nt.qgis"),
+    ("generate_chart", "trid3nt.render.charts"),
+    ("restyle_layer", "trid3nt.render.restyle"),
+    ("read_run_diagnostics", "trid3nt.solver.diagnostics"),
+    ("run_solver", "trid3nt.solver.tool"),
+    ("wait_for_completion", "trid3nt.solver.tool"),
+    ("describe_keywords", "trid3nt.tools.meta.describe_keywords.describe_keywords"),
+    ("set_config", "trid3nt.tools.meta.set_config.set_config"),
+    *TEMPLATE_HEAD,
+    ("build_mesh", "trid3nt.mesh.tool"),
+    *TEMPLATE_TAIL,
     ("mesh_op", "trid3nt.mesh.op_tool"),
 )

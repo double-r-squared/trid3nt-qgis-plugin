@@ -170,6 +170,9 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form, 
         raise DeclarationError("The keywords declaration takes a mapping.", error_code="KEYWORD_REFUSED")
     if not isinstance(picks, Mapping):
         raise DeclarationError("The picks declaration takes a mapping.")
+    interface = getattr(model._workflow.template, "INTERFACE", None)
+    if interface is not None:
+        keywords = interface.replay_keywords(keywords)
     inputs.update({name: {"source": source} for name, source in picks.items()})
     inputs.update(keywords)
 
@@ -232,6 +235,12 @@ def _target(name: str) -> str:
 
 def _set(model: Model, name: str, value: Any) -> str:
     model[name] = value
+    if getattr(model._workflow.template, "INTERFACE", None) is not None and ":" in name:
+        module, _, _ = name.partition(":")
+        key, _ = model._held(name)
+        identifier = key.partition(":")[2].strip()
+        if module.strip().lower() in model._workflow.bodies() and identifier.isidentifier():
+            return f"m.{module.strip().lower()}.{identifier} = {_literal(value)}"
     return f"{_target(name)} = {_literal(value)}"
 
 

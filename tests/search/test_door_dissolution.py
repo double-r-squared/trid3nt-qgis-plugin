@@ -110,11 +110,12 @@ def warm_index():
 
 
 def _template_corpus() -> dict[str, list[str]]:
-    """Load each template's co-located templates/**/corpus.yaml queries."""
+    """Load each template's co-located queries."""
     import trid3nt.tools as t
+    from trid3nt.templates import script_queries
 
     workflows = Path(t.__file__).resolve().parents[1] / "templates"
-    out: dict[str, list[str]] = {}
+    out = script_queries()
     for cp in workflows.rglob("corpus.yaml"):
         data = yaml.safe_load(cp.read_text()) or {}
         for k, v in data.items():

@@ -387,6 +387,9 @@ class Workflow:
         and ``steps`` the coverage steps it states for an input over the ones the input's row declares."""
         from .fill import Fill, fill
 
+        coupled = self._states("COUPLED_KEYWORDS", {})
+        if coupled and isinstance(keywords := wire.get("keywords", {}), Mapping):
+            wire = {**wire, "keywords": {**coupled, **keywords}}
         # Each call starts from no domain: a domain bound by an earlier call of the same turn is not this run's place.
         token = bind_domain(None)
         try:
@@ -758,16 +761,15 @@ def _routing_doc(template: Any) -> dict[str, str]:
 
 
 #: Bound while a template module is loaded for a case: each workflow its declaration builds, none registered.
-_UNREGISTERED: contextvars.ContextVar[list[Workflow] | None] = contextvars.ContextVar(
+_UNREGISTERED: contextvars.ContextVar[tuple[Any, list[Workflow]] | None] = contextvars.ContextVar(
     "unregistered", default=None)
 
 
 @contextmanager
-def unregistered() -> Iterator[list[Workflow]]:
-    """Inside, ``register_workflow`` builds each declared workflow and registers no tool, reading no routing prose;
-    the list holds every workflow built, in order."""
+def unregistered(template: Any) -> Iterator[list[Workflow]]:
+    """Collect a case module's workflows without registering them as tools."""
     built: list[Workflow] = []
-    token = _UNREGISTERED.set(built)
+    token = _UNREGISTERED.set((template, built))
     try:
         yield built
     finally:
@@ -790,21 +792,29 @@ def register_workflow(
     and the signature is synthesized from the declared inputs, so the model-facing schema
     comes from the declaration the run resolves."""
     held = _UNREGISTERED.get()
-    doc = _routing_doc(template) if held is None else {}
     workflow = facade(metadata=metadata, inputs=getattr(template, "INPUTS"),
                       template=template, sensitivity=sensitivity, coerce=coerce)
 
+    if held is not None and held[0] is template:
+        async def _run(**wire: Any) -> Any:
+            return await workflow.run(wire)
+
+        _run.workflow = workflow  # type: ignore[attr-defined]
+        held[1].append(workflow)
+        return _run
+    return workflow_tool(workflow, _routing_doc(template), **register_kwargs)
+
+
+def workflow_tool(workflow: Workflow, document: Mapping[str, Any], *,
+                  adapt: Callable[[dict], dict] | None = None, **register_kwargs: Any) -> Callable[..., Any]:
+    """Expose a workflow on the tool wire with its routing prose and input types."""
     async def _run(**wire: Any) -> Any:
-        return await workflow.run(wire)
+        return await workflow.run(wire if adapt is None else adapt(wire))
 
     _run.workflow = workflow  # type: ignore[attr-defined]
-    if held is not None:
-        held.append(workflow)
-        return _run
-
     _run.__name__ = workflow.name
     _run.__qualname__ = workflow.name
-    _run.__module__ = getattr(template, "__name__", __name__)
+    _run.__module__ = getattr(workflow.template, "__name__", __name__)
     sig, annotations = _wire_signature(workflow.inputs)
     _run.__signature__ = sig  # type: ignore[attr-defined]
     _run.__annotations__ = dict(annotations)
@@ -817,7 +827,7 @@ def register_workflow(
     # workflow's own, so a template cannot drift from it. The controls are the framework's,
     # stated once beside the signature they ride on.
     sheet = workflow.sheet_doc()
-    doc = {**doc, "inputs": workflow.inputs, "controls": _CONTROL_DOCS,
+    doc = {**document, "inputs": workflow.inputs, "controls": _CONTROL_DOCS,
            "gathers": not getattr(workflow, "bare", False),
            **({} if sheet is None else {"sheet": sheet})}
     _run.__doc__ = render_docstring(**doc)
@@ -829,7 +839,7 @@ def register_workflow(
     register_kwargs.setdefault("idempotent_hint", False)
     from trid3nt.tools import register_tool
 
-    return register_tool(metadata, **register_kwargs)(_run)
+    return register_tool(workflow.metadata, **register_kwargs)(_run)
 
 
 def _wire_signature(inputs: Sequence[Input]) -> tuple[inspect.Signature, dict]:

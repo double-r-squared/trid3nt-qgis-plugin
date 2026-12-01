@@ -461,7 +461,7 @@ class TelemacWorkflow(Workflow):
         """The module input dictionary this deck's STEERING drives: where this
         template's values read their schema off."""
         module = getattr(getattr(self.template, "STEERING", None), "MODULE", "")
-        if not module:
+        if not module or self._states("INTERFACE", None) is not None:
             return None
         from trid3nt.engines.telemac.modules.module import module_input_dir
 
@@ -507,7 +507,8 @@ class TelemacWorkflow(Workflow):
         the deck's own clock, a function for every measurement it asks for and
         a caption for every output it lists."""
         slots = self._slots()
-        self._clock()
+        if self._states("INTERFACE", None) is None:
+            self._clock()
         if DISCHARGE in slots:
             self._asserted(None, "LAW_OF_BOTTOM_FRICTION")
             self._asserted(None, "FRICTION_COEFFICIENT")
@@ -785,6 +786,12 @@ class TelemacWorkflow(Workflow):
                 reason=f"{self.steering.MODULE} spells its run length in {', '.join(self.steering.CLOCK) or 'no clock'}, "
                 "not a DURATION check_steps can shorten: leave it unset to run the full length."))
         keywords = dict(state.keywords)
+        if self._states("INTERFACE", None) is not None:
+            values = stated(steering=self.steering, keywords=keywords)
+            for keyword in self.steering.CLOCK:
+                if values.get(keyword) is None:
+                    refused[keyword] = Verdict(MISSING, code="TELEMAC_SHEET_INCOMPLETE",
+                                               reason=f"State {self.steering.slot(keyword).keyword}.")
         settles = self._settled_by()
         if settles and _previous(self.steering, keywords):
             refused[CONTINUATION] = Verdict(
@@ -959,7 +966,7 @@ class TelemacWorkflow(Workflow):
     def _asserted(self, run: Mapping[str, Any] | None, keyword: str) -> Any:
         """One value the DECK itself states, read at RUN time off the floor.
         The floor may move the number before the deck writes it, so the stage reads it rather than being built from it; the deck must state it (refused at import)."""
-        if self.steering.ASSERTED.get(keyword) is None:
+        if (run is None or self._states("INTERFACE", None) is None) and self.steering.ASSERTED.get(keyword) is None:
             raise DeclarationError(
                 f"the workflow settles this question's run on the {keyword} its "
                 f"deck states, and this deck states none.")

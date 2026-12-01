@@ -220,14 +220,21 @@ def clear_registry_for_tests() -> None:
 
 def _declare_all() -> None:
     from ..sources.declared import source_rows
-    from .rows import HEAD, TAIL
+    from .rows import HEAD, SCRIPT_TEMPLATES, TAIL
 
     for name, module in HEAD:
         TOOL_REGISTRY.declare(name, partial(importlib.import_module, module))
     for name in source_rows():
         TOOL_REGISTRY.declare(name, partial(_load_source, name))
     for name, module in TAIL:
-        TOOL_REGISTRY.declare(name, partial(importlib.import_module, module))
+        loader = partial(_load_template_script, name) if name in SCRIPT_TEMPLATES else partial(importlib.import_module, module)
+        TOOL_REGISTRY.declare(name, loader)
+
+
+def _load_template_script(name: str) -> None:
+    from ..templates import register_script
+
+    register_script(name)
 
 
 def _load_source(name: str) -> None:

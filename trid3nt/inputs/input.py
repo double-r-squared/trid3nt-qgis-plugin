@@ -21,7 +21,7 @@ from trid3nt.errors import DeclarationError, GateRefusedError
 
 from .validate import scalar
 
-__all__ = ["GEOMETRY_CLASS", "Input", "declared", "hydrate", "take_name"]
+__all__ = ["GEOMETRY_CLASS", "Input", "declared", "find", "hydrate", "take_name"]
 
 # A row states the class it needs, never a fetcher: the match reads cell, coverage, window and datum
 # off every fetcher's own row, which a named fetcher would freeze against one source.
@@ -356,6 +356,38 @@ def _plain(number: float) -> str:
     return str(int(number)) if float(number).is_integer() else f"{number:g}"
 
 
+@dataclass(frozen=True)
+class Find:
+    """A data search assigned to a model input, bound to its type at fill."""
+
+    options: Mapping[str, Any]
+    coverage: tuple[Any, ...] = ()
+    optional: bool = False
+    instead_of: str = ""
+
+    def steps(self, *choices: Any) -> Find:
+        return replace(self, coverage=choices)
+
+    def optional_find(self, instead_of: str = "") -> Find:
+        return replace(self, optional=True, instead_of=instead_of)
+
+    def bind(self, row: Input) -> Input:
+        if not row.is_row:
+            raise DeclarationError(f"{row.name} takes a value. Assign find() to a data input.")
+        bound = replace(row, stated_only=False).find(**self.options)
+        if self.coverage:
+            bound = bound.steps(*self.coverage)
+        return bound.optional_find(self.instead_of) if self.optional else bound
+
+
+def find(data_class: str = "", **options: Any) -> Find:
+    """Search for the data class at the place and time the model states.
+
+    Assign the request to the input it fills. Supply a value on that input to use it directly.
+    """
+    return Find({"data_class": data_class, **options})
+
+
 def _first_sentence(text: str) -> str:
     """The first sentence of ``text`` on one line, without its closing period."""
     flat = " ".join(str(text).split())
@@ -417,7 +449,10 @@ def _schema_fields(directory: Path, module: str, template: str) -> Mapping[str, 
         raise DeclarationError(
             f"module input {path} does not exist: a template's values read "
             "their schema there.")
-    section = (json.loads(path.read_text()).get("inputs") or {}).get(template) or {}
+    sections = json.loads(path.read_text()).get("inputs") or {}
+    section = sections.get(template) or {}
+    if isinstance(section, str):
+        section = sections.get(section)
     if not isinstance(section, Mapping):
         raise DeclarationError(
             f"module input {path} names template {template!r} as something "

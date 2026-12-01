@@ -36,16 +36,13 @@ class Version(dict):
         pending = None
         if declaration["path"] == "called" and source_hash != upstream_hash:
             base_path, base_source = lock.template_source(upstream_hash)
-            base = load(base_source, base_path)
+            base = load(base_source, base_path, name=upstream)
             pending = (self["called_templates"][upstream]["module"], base.template)
         template = Template(key, declaration["path"], source_hash, upstream, upstream_hash,
                             key if declaration["path"] == "copied" else None)
-        model = Model(self.case, load(source, path, upstream=pending), config["inputs"], template=template)
-        for name, value in config.get("keywords", {}).items():
-            model[name] = value
-        object.__setattr__(model, "_native_study", config.get("native_study") or {})
-        model.steps = config.get("steps", {})
-        model.strict = config.get("strict", False)
+        model = Model(self.case, load(source, path, name=upstream, upstream=pending),
+                      config["inputs"], template=template)
+        model._restore_configuration(config)
         object.__setattr__(model, "_base_run", row.get("finished"))
         if model.version != self.version:
             raise DeclarationError("The version declaration did not match its hash.", error_code="VERSION_MODEL_CHANGED")

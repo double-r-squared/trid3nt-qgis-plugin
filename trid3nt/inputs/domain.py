@@ -16,7 +16,7 @@ from typing import Any, Mapping
 
 from .boundary import RUN_TYPES, WALL, BoundaryRun, boundary_runs
 from .geometry import flatten_geometries, read_geometry_doc, source_uri
-from .user_input import EmptyResultError, UserInputError, polygon_ring
+from .user_input import EmptyResultError, UserInputError, lonlat_bbox, polygon_ring
 
 __all__ = ["REACH_FETCH", "Domain", "above_on", "domain", "domain_ring", "flowline_ids", "kind_under",
            "measured_footprint", "needs_beside", "place_kind", "walked_bbox"]
@@ -218,6 +218,17 @@ def needs_beside(kind: str) -> tuple[tuple[str, str, str], ...]:
     return _BESIDE.get(str(kind or "").strip().lower(), ())
 
 
+def domain_value(value: Any, *, label: str = "domain", code: str = _CODE) -> Any:
+    """Normalize an explicitly supplied four-number box to a closed polygon."""
+    if isinstance(value, (list, tuple)) and len(value) == 4 and all(
+            isinstance(part, (int, float)) and not isinstance(part, bool) for part in value):
+        west, south, east, north = lonlat_bbox(value, label=label, code=code)
+        if west == east or south == north:
+            raise UserInputError(f"{label} needs a box with positive area.", code=code)
+        return _closed([[west, south], [east, south], [east, north], [west, north]])
+    return value
+
+
 def domain(value: Any, *, label: str = "domain", code: str = _CODE,
            extent: Any = None, banks: Any = None, span_km: Any = None,
            near: Any = None, window: Any = None, above_m: Any = None) -> Domain | None:
@@ -228,6 +239,7 @@ def domain(value: Any, *, label: str = "domain", code: str = _CODE,
     ``window`` is the box a searched polygon is cut to."""
     if value is None or isinstance(value, Domain):
         return value
+    value = domain_value(value, label=label, code=code)
     if banks is not None:
         return _between_the_ends(value, banks, near, span_km, label, code, above_m)
     uri = getattr(value, "uri", None) or (value if isinstance(value, str) else None)

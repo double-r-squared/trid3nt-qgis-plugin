@@ -13,7 +13,6 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.input import Input
-from trid3nt.sources.cache import read_object_bytes_s3
 
 from .module import identify_on, keyword_floor
 from .review import _entries
@@ -124,6 +123,8 @@ def native_files(files: Any) -> dict[str, str]:
 
 def native_assets(work: Path, files: dict[str, str]) -> None:
     """Copy the caller's staged files into their declared positions."""
+    from trid3nt.sources.cache import read_object_bytes_s3
+
     for name, uri in files.items():
         if not uri.startswith("s3://"):
             raise DeclarationError("The input files must be case files or staged object URIs.",

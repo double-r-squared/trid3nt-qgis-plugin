@@ -11,7 +11,6 @@ concentration requires its unit and publishes under it.
 from __future__ import annotations
 
 import dataclasses
-from types import MappingProxyType, SimpleNamespace
 
 import pytest
 
@@ -22,7 +21,7 @@ _DATED = {"value": Member(field="value", unit=UnitField(field="unit")), "time": 
           "site": Member(field="site_id")}
 
 from trid3nt.errors import DeclarationError
-from trid3nt.inputs.input import Input, declared
+from trid3nt.inputs.input import Input
 from trid3nt.inputs.observation import Observation, observation, sited
 from trid3nt.inputs.slots import DOMAIN, OBSERVE
 from trid3nt.inputs.user_input import WireArgsError
@@ -133,27 +132,16 @@ def test_an_instant_or_a_set_on_a_row_read_off_no_record_refuses():
         Input(DOMAIN).find("hydrography", measured="solute")
 
 
-def _workflow(*extra, transport: bool = False):
-    from trid3nt.templates.modflow.water_table import water_table
-    from trid3nt.engines.modflow.workflow import ModflowWorkflow
+def _workflow(*, transport: bool = False):
+    from trid3nt.templates import get
 
-    template = water_table
-    if transport:
-        steering = water_table.STEERING
+    workflow = get("modflow_water_table").fn.workflow
+    if not transport:
+        return workflow
+    template = workflow.template
+    return template.INTERFACE.build(
+        workflow.metadata, template, {**template.ASSIGNMENTS, "Transport": {"slots": {}}})
 
-        class carrier:
-            """The template's body as one that also states a Transport."""
-            ASSERTED = MappingProxyType({**steering.ASSERTED, "Transport": []})
-
-            def __getattr__(self, name):
-                return getattr(steering, name)
-
-        carrier = carrier()
-        template = SimpleNamespace(**{name: getattr(water_table, name) for name in dir(water_table)
-                                      if not name.startswith("__") and name != "STEERING"}, STEERING=carrier)
-    return ModflowWorkflow(metadata=SimpleNamespace(name="t", engine="modflow"),
-                           inputs=[*declared(water_table.INPUTS), *extra],
-                           template=template)
 
 
 def test_a_run_carrying_a_concentration_requires_the_unit_it_is_counted_in():

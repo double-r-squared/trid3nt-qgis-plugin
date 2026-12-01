@@ -322,3 +322,12 @@ def point_arg(param: str, *, tool: str, prompt: str | None, code: str = _CODE
 
     _coerce.__name__ = f"point:{param}"
     return _coerce
+
+
+def point_input(row: Any, tool: str) -> Callable[[Mapping[str, Any]], Awaitable[dict[str, Any]]]:
+    """Read a Point input using its own name and description for an ask."""
+    return point_arg(row.name, tool=tool, prompt=point_prompt(row) if row.required else None)
+
+
+def point_prompt(row: Any) -> str:
+    return f"State {row.name}. {row.desc}"

@@ -12,10 +12,8 @@ import pytest
 
 from trid3nt.mesh.shared.nodes import reproject_nodes_to_utm
 from trid3nt.engines.telemac.modules import T2D
-from trid3nt.engines.telemac.modules.telemac2d import Infiltration, _huang
-from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-    LANDCOVER_CN_MANNING,
-    LANDCOVER_UNMAPPED,
+from trid3nt.engines.telemac.modules.telemac2d import (
+    Infiltration, LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED, _huang,
 )
 
 
@@ -148,13 +146,13 @@ def test_a_fourth_moisture_word_refuses_rather_than_seating_amc_ii(surface):
 def test_the_surface_names_no_runoff_model_and_the_template_does(surface):
     """Four rainfall-runoff models read the same field: which one runs is the
     template's assertion, not the composite's."""
-    from trid3nt.templates.telemac.rain_on_grid.rain_on_grid import (
-        STEERING,
-    )
+    from trid3nt.templates import get
+
+    steering = get("telemac_rain_on_grid").fn.workflow.steering
 
     slots, _files = surface()
     assert "RAINFALL_RUNOFF_MODEL" not in slots
-    assert STEERING.ASSERTED["RAINFALL_RUNOFF_MODEL"] == 1
+    assert steering.ASSERTED["RAINFALL_RUNOFF_MODEL"] == 1
 
 
 def test_the_land_cover_is_read_as_class_codes_never_blended(surface, monkeypatch):
