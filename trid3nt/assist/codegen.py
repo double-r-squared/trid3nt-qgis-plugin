@@ -10,7 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 from trid3nt import case
@@ -60,6 +60,11 @@ if __name__ == "__main__":
     print(result.run_id)
 """
 
+_CASE_HEADER = (
+    "from pathlib import Path", "import trid3nt", "",
+    "c = trid3nt.case(Path(__file__).resolve().parent, strict=True)",
+)
+
 
 def check_lines(template: str, values: Mapping[str, Any], form: Form, *,
                 case_dir: str | os.PathLike[str], served: bool = False) -> Script:
@@ -96,7 +101,7 @@ def check_study_lines(version: str, name: str, values: Mapping[str, Any], form: 
         values["keywords"] = config["keywords"]
     try:
         text = "\n".join([
-            "# %% Study", "import trid3nt", "", 'c = trid3nt.case(".", strict=True)', "c.pack()",
+            "# %% Study", *_CASE_HEADER, "c.pack()",
             f"base = c.version({version!r}).model",
             f"s = c.study(base, name={name!r},",
             *(f"    {key}={_literal(value)}," for key, value in sorted(values.items())),
@@ -126,8 +131,8 @@ def generate(template: str, values: Mapping[str, Any], form: Form, *, case_dir: 
     text = draft.text
     root = Path(case_dir).expanduser().resolve()
     target = root / _script_name(template)
-    with TemporaryDirectory(dir=root, prefix=".codegen-") as tmp:
-        candidate = Path(tmp) / target.name
+    with NamedTemporaryFile(dir=root, prefix=".codegen-", suffix=".py") as draft_file:
+        candidate = Path(draft_file.name)
         candidate.write_text(text, encoding="utf-8")
         digest, code = _check(candidate)
         if code is not None:
@@ -148,7 +153,7 @@ def _refused(code: str, reason: str) -> Script:
 
 def _check(path: Path) -> tuple[str | None, str | None]:
     done = subprocess.run([sys.executable, "-c", _VERIFY, str(path)],
-                          cwd=path.parent.parent, capture_output=True, text=True, check=False)
+                          cwd=path.parent, capture_output=True, text=True, check=False)
     if done.returncode or not done.stdout.strip():
         return None, "CODEGEN_CHECK_FAILED"
     try:
@@ -159,7 +164,7 @@ def _check(path: Path) -> tuple[str | None, str | None]:
 
 
 def _render(template: str, model: Model, values: Mapping[str, Any], form: Form, *, served: bool = False) -> str:
-    lines = ["# %% Case", "import trid3nt", "", 'c = trid3nt.case(".", strict=True)']
+    lines = ["# %% Case", *_CASE_HEADER]
     if served:
         lines.append("c.pack()")
     lines.append(f"m = c.{template}()")

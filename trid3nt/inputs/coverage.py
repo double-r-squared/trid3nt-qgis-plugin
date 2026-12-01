@@ -155,6 +155,7 @@ class Coverage:
     unmeasured: float = 0.0
     steps: tuple[Step, ...] = ()
     shortfall: Shortfall | None = None
+    applied: tuple[str, ...] = ()
 
 
 #: Whether an unresolved shortfall refuses where nothing binds it: off in the SDK; a host registers its own.

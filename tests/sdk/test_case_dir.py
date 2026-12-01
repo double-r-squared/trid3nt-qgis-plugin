@@ -258,6 +258,39 @@ def test_link_serves_the_tree_at_its_relative_paths_and_pack_brings_every_pin_ba
     assert all(sha256_of(copy / name) == digest for name, digest in pin["files"].items())
 
 
+def _chain_depth(value):
+    return value["depth"]
+
+
+def test_pack_replays_chain_checkpoints_at_their_case_relative_paths(tmp_path, monkeypatch):
+    from trid3nt import find
+    from trid3nt.engines.telemac.workflow import TelemacWorkflow
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.workflow import Workflow
+
+    served = _Served()
+    monkeypatch.setattr(storage, "served_client", lambda: served)
+    monkeypatch.setattr(TelemacWorkflow, "prepare", Workflow.prepare)
+    c = case(tmp_path / "original")
+    surface = find("terrain").fetch("fetch_dem").pipe(_chain_depth, to="inputs/depth")
+    async def fake_source(*_args):
+        return {"depth": 4}
+
+    monkeypatch.setattr(fill, "_chain_fetch", fake_source)
+    assert c.telemac_dye_release(**dict(_DYE, bed=surface)).fill().ready
+    c.link("s3://bucket/chains/original")
+    packed = case(tmp_path / "packed")
+    (packed.root / "trid3nt.lock").write_bytes((c.root / "trid3nt.lock").read_bytes())
+    packed.pack()
+    assert (packed.root / "inputs" / "depth").read_text() == "4"
+
+    async def no_source(*_args):
+        pytest.fail("a kept chain cannot call its source")
+
+    monkeypatch.setattr(fill, "_chain_fetch", no_source)
+    assert packed.telemac_dye_release(**dict(_DYE, bed=surface)).fill().ready
+
+
 def test_a_run_whose_engine_image_is_absent_refuses_naming_the_image_and_its_build(tmp_path, monkeypatch):
     spec = solver_mod.LocalSolverSpec(
         solver="fake", workflow_name=solver_mod.LOCAL_DOCKER_WORKFLOW_NAME, args_key="fake_args",

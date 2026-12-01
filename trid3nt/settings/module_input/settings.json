@@ -2,6 +2,22 @@
   "module": "settings",
   "keywords": [
     {
+      "keyword": "CHAIN_RETENTION",
+      "identifier": "CHAIN_RETENTION",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Files a case keeps from its data chains. 0 keeps hashes and requests, 1 also keeps fetched originals, 2 keeps every link result. An explicit destination always keeps its result.",
+      "rubrique": [
+        "storage"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1,
+      "source": "TRID3NT engineering default."
+    },
+    {
       "keyword": "FILL_MAX_DISTANCE",
       "identifier": "FILL_MAX_DISTANCE",
       "type": "INTEGER",

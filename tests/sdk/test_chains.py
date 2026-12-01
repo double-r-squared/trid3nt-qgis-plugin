@@ -1,0 +1,408 @@
+"""SYNTHETIC OFFLINE VERIFICATION of the SDK chain and its lock."""
+
+import asyncio
+import runpy
+from pathlib import Path
+
+import pytest
+
+from trid3nt import case, find
+from trid3nt.runtime import fill
+from trid3nt.runtime.workflow import Workflow
+from trid3nt.settings import bind_run, reset_run
+from trid3nt.workspace.lock import Lock
+
+_TEMPLATE = "telemac_dye_release"
+_VALUES = dict(
+    release=[-122.669784, 45.518485], spill_duration_s=300, event_time="2025-04-01T00:00:00Z",
+    mesh_resolution_m=40, DURATION=1800, discharge=56.6, level=0,
+    domain=[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198], [-122.6769, 45.5198]],
+)
+
+
+def _depth(value, *, offset=0):
+    return value["depth"] + offset
+
+
+def _replace_depth(value, *, offset=0):
+    value["depth"] += offset
+    return value["depth"]
+
+
+def _linked_offset(value, *, other):
+    return value["depth"] + other
+
+
+def _graph(c):
+    return Lock(c.root).data["chains"]["models"][_TEMPLATE]
+
+
+def _row(c, kind):
+    return next(row for row in _graph(c)["links"].values() if row["kind"] == kind)
+
+
+@pytest.fixture
+def model(monkeypatch, tmp_path):
+    from trid3nt.engines.telemac.workflow import TelemacWorkflow
+
+    monkeypatch.setattr(TelemacWorkflow, "prepare", Workflow.prepare)
+    return case(tmp_path / "chain").telemac_dye_release(**_VALUES)
+
+
+@pytest.fixture
+def fetched(monkeypatch):
+    calls = []
+
+    async def fetch(_env, _decl, source, request):
+        calls.append((source, dict(request)))
+        return {"depth": 4}
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    return calls
+
+
+def _find(source="fetch_dem", **request):
+    return find("terrain").fetch(source, **request)
+
+
+def test_case_fill_records_the_link_and_reuses_its_kept_result(model, fetched):
+    model.bed = find("terrain").fetch("fetch_dem", source="3dep").pipe(_depth, to=Path("bed.json"))
+    assert model.fill().ready
+    assert model.fill().ready
+    assert len(fetched) == 1
+    graph = _graph(model._case)
+    row = graph["links"][graph["slots"]["bed"]]
+    assert row["files"] == {"bed.json": row["output"]}
+    assert graph["stated"]["level"]["file"] == Path(__file__).name
+    assert {"file", "line", "value"} == graph["stated"]["level"].keys()
+    assert all(step["status"] == "skipped" for step in graph["coverage"]["bed"])
+
+
+def test_shared_fetch_is_once_and_edits_only_recompute_descendants(model, fetched, monkeypatch):
+    operations = []
+    call = fill.call
+
+    async def count(fn, kwargs, label):
+        if ".pipe." in label:
+            operations.append(label)
+        return await call(fn, kwargs, label)
+
+    monkeypatch.setattr(fill, "call", count)
+    model.bed = (shared := _find()).pipe(_replace_depth, offset=1)
+    model.level = shared.pipe(_depth)
+    token = bind_run({"CHAIN_RETENTION": 2})
+    try:
+        form = model.fill()
+        assert form.ready, form
+        assert form["bed"].value.depth_m == 5 and form["level"].value.value == 4
+        assert len(fetched) == 1 and len(operations) == 2
+        graph = _graph(model._case)
+        assert graph["links"][graph["slots"]["bed"]]["upstream"] == graph["links"][graph["slots"]["level"]]["upstream"]
+        operations.clear()
+        assert model.fill().ready and not operations
+        model.bed = shared.pipe(_replace_depth, offset=2)
+        assert model.fill().ready and operations == [f"{_TEMPLATE}.bed.pipe.1"]
+        operations.clear()
+        model.bed = shared.pipe(_depth, offset=2)
+        assert model.fill().ready and operations == [f"{_TEMPLATE}.bed.pipe.1"]
+        assert len(fetched) == 1
+    finally:
+        reset_run(token)
+
+
+def test_request_edits_keep_the_pin_until_its_fetch_record_is_cleared(model, fetched, monkeypatch):
+    c = model._case
+    discovery = fill.sources_with_coverage
+    available = discovery()
+    monkeypatch.setattr(fill, "sources_with_coverage", lambda: available)
+    model.bed = _find("").pipe(_depth)
+    assert model.fill().ready
+    first = fetched[-1][0]
+    available = [row for row in available if row[0] == "fetch_copernicus_dem"]
+    model.bed = _find("", bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth)
+    assert model.fill().ready
+    assert len(fetched) == 2 and fetched[-1][0] == first
+    with Lock.edited(c.root) as lock:
+        lock.data["chains"]["models"][_TEMPLATE]["links"].pop("bed.fetch.1")
+    assert model.fill().ready
+    assert len(fetched) == 3 and fetched[-1][0] == "fetch_copernicus_dem" != first
+
+
+def test_linked_keyword_uses_its_output_digest_and_shared_parent(model, fetched):
+    shared = _find()
+    offset = shared.pipe(_depth, offset=1)
+    model.bed = shared.pipe(_linked_offset, other=offset)
+    result = model.fill()
+    assert result.ready and result["bed"].value.depth_m == 9
+    graph = _graph(model._case)
+    terminal = graph["links"][graph["slots"]["bed"]]
+    assert len(fetched) == 1 and len(terminal["upstream"]) == 2
+    assert terminal["args"]["other"]["digest"] == graph["links"][terminal["upstream"][-1]]["output"]
+
+
+def test_pipe_source_and_upstream_request_edits_invalidate_kept_results(model, fetched, monkeypatch, tmp_path):
+    script = tmp_path / "operator.py"
+    script.write_text("def depth(value):\n    return value['depth']\n")
+    depth = runpy.run_path(str(script))["depth"]
+    calls = []
+    call = fill.call
+
+    async def track(fn, kwargs, label):
+        if ".pipe." in label:
+            calls.append(label)
+        return await call(fn, kwargs, label)
+
+    monkeypatch.setattr(fill, "call", track)
+    model.bed = _find().pipe(depth)
+    token = bind_run({"CHAIN_RETENTION": 2})
+    try:
+        assert model.fill()["bed"].value.depth_m == 4
+        assert model.fill().ready and len(calls) == 1
+        original = _row(model._case, "pipe")["call"]
+        script.write_text("def depth(value):\n    return value['depth'] + 1\n")
+        depth = runpy.run_path(str(script))["depth"]
+        model.bed = _find().pipe(depth)
+        assert model.fill()["bed"].value.depth_m == 5 and len(calls) == 2
+        edited = _row(model._case, "pipe")["call"]
+        assert edited["identity"] == original["identity"] and edited["source"] != original["source"]
+        model.bed = _find(bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(depth)
+        assert model.fill()["bed"].value.depth_m == 5 and len(calls) == 3
+        assert len(fetched) == 2
+    finally:
+        reset_run(token)
+
+
+def test_derive_executes_the_registered_tools_routine_body_and_replays_its_raster(model, monkeypatch, tmp_path):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from trid3nt_contracts.execution import LayerURI
+
+    from trid3nt.routines.interpolate_surface import interpolated_layer
+
+    path = tmp_path / "source.tif"
+    measured = np.full((24, 32), -3, dtype="float32")
+    measured[7, 12] = -9999
+    with rasterio.open(path, "w", driver="GTiff", width=32, height=24, count=1, dtype="float32",
+                       crs=4326, transform=from_origin(-122.68, 45.53, 0.001, 0.001), nodata=-9999) as raster:
+        raster.write(measured, 1)
+
+    async def fetch(*_args):
+        return LayerURI(layer_id="source", name="source", uri=str(path), layer_type="raster",
+                        units="m", vertical_datum="NAVD88")
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    model.bed = _find().derive(interpolated_layer, algorithm="inverse_distance", max_distance=2)
+    token = bind_run({"CHAIN_RETENTION": 0})
+    try:
+        first = model.fill()
+        assert first.ready, first
+        row = _row(model._case, "derive")
+        assert row["call"]["identity"].endswith(":interpolated_layer")
+        assert row["format"] == "raster" and row["args"]["max_distance"] == 2 and not row["files"]
+        replay = model.fill()
+        assert replay.ready, replay
+        assert _row(model._case, "derive")["output"] == row["output"]
+    finally:
+        reset_run(token)
+
+
+@pytest.mark.parametrize("mode, kept", [(0, set()), (1, {"fetch"}), (2, {"find", "fetch", "pipe"})])
+def test_retention_modes_and_dropped_link_replay(model, fetched, monkeypatch, mode, kept):
+    calls = []
+    call = fill.call
+
+    async def depth(fn, kwargs, label):
+        if ".pipe." in label:
+            calls.append(label)
+            if len(calls) == 3:
+                return 8
+        return await call(fn, kwargs, label)
+
+    monkeypatch.setattr(fill, "call", depth)
+    model.bed = _find().pipe(_depth)
+    c = model._case
+    token = bind_run({"CHAIN_RETENTION": mode})
+    try:
+        assert model.fill().ready
+        graph = _graph(c)
+        assert {row["kind"] for row in graph["links"].values() if row["files"]} == kept
+        assert model.fill().ready
+        assert len(fetched) == (2 if mode == 0 else 1)
+        assert len(calls) == (1 if mode == 2 else 2)
+        outcome = model.fill()
+        if mode < 2:
+            assert outcome.refusal[0] == "DIGEST_MISMATCH"
+            assert _graph(c) == graph
+        else:
+            assert outcome.ready and len(calls) == 1
+    finally:
+        reset_run(token)
+
+
+def test_explicit_checkpoints_survive_mode_changes_and_managed_files_are_swept(model, fetched):
+    c = model._case
+    model.bed = _find().pipe(_depth, to="outputs/bed.json")
+    token = bind_run({"CHAIN_RETENTION": 2})
+    try:
+        assert model.fill().ready
+        originals = list(_row(c, "fetch")["files"])
+    finally:
+        reset_run(token)
+    token = bind_run({"CHAIN_RETENTION": 0})
+    try:
+        assert model.fill().ready and len(fetched) == 1
+    finally:
+        reset_run(token)
+    assert (c.root / "outputs" / "bed.json").read_text() == "4"
+    assert all(not (c.root / path).exists() for path in originals)
+    assert c.pack() == c.root
+
+
+@pytest.mark.parametrize(("path", "code"), [("../bed.json", "CHAIN_PATH_ESCAPE"),
+                                           ("collision.json", "CHAIN_PATH_COLLISION")])
+def test_invalid_destinations_preserve_the_previous_graph(model, fetched, path, code):
+    c = model._case
+    model.bed = _find().pipe(_depth)
+    assert model.fill().ready
+    graph = _graph(c)
+    (c.root / "collision.json").write_text("protected")
+    model.bed = _find().pipe(_depth, to=path, offset=1)
+    assert model.fill().refusal[0] == code
+    assert (c.root / "collision.json").read_text() == "protected" and _graph(c) == graph
+
+
+def test_kept_file_drift_refuses_even_when_the_source_would_reproduce_it(model, fetched):
+    c = model._case
+    model.bed = _find().pipe(_depth, to="bed.json")
+    assert model.fill().ready
+    graph = _graph(c)
+    (c.root / "bed.json").write_text("9")
+    assert model.fill().refusal[0] == "DIGEST_MISMATCH"
+    assert len(fetched) == 1 and _graph(c) == graph
+
+
+def test_closure_runs_even_when_its_checkpoint_is_kept(model, fetched):
+    observed = []
+
+    def closure(value):
+        observed.append(value)
+        return value["depth"]
+
+    model.bed = _find().pipe(closure, to="bed.json")
+    for _ in range(2):
+        result = model.fill()
+        assert result.ready and any("CHAIN_VOLATILE" in note for note in result.notes)
+    assert len(observed) == 2 and len(fetched) == 1
+
+
+def test_pipe_codec_preserves_crs_raster_and_time_metadata(tmp_path):
+    import geopandas as gpd
+    import numpy as np
+    import pandas as pd
+    import rioxarray
+    import xarray as xr
+    from affine import Affine
+    from shapely.geometry import Point
+
+    from trid3nt.inputs.link_values import pipe_value
+    from trid3nt.workspace.link_lock import Values
+
+    c = case(tmp_path / "formats")
+    store = Values(c.lock, tmp_path)
+    vector = gpd.GeoDataFrame({"role": ["outlet"]}, geometry=[Point(200, 300)], crs=32610)
+    vector.attrs["vertical_datum"] = "NAVD88"
+    row = store.encode(vector)
+    restored = store.decode(row)
+    assert restored.crs == vector.crs and restored.geometry[0] == vector.geometry[0]
+    assert restored.role[0] == "outlet" and restored.attrs == vector.attrs
+
+    raster = xr.DataArray(np.array([[1, -9999], [3, 4]], dtype="int16"),
+                          dims=("y", "x"), name="elevation", attrs={"units": "m"})
+    raster = (raster.rio.write_crs(32610).rio.write_transform(Affine(3, 0, 200, 0, -3, 300))
+              .rio.write_nodata(-9999))
+    row = store.encode(raster)
+    restored = store.decode(row)
+    assert restored.rio.crs == raster.rio.crs and restored.rio.transform() == raster.rio.transform()
+    assert restored.rio.nodata == -9999 and restored.name == "elevation" and restored.attrs["units"] == "m"
+    np.testing.assert_array_equal(restored, raster)
+
+    bands = raster.expand_dims(layer=["terrain", "probability"]).rename({"y": "northing", "x": "easting"})
+    bands.rio.set_spatial_dims(x_dim="easting", y_dim="northing", inplace=True)
+    restored = store.decode(store.encode(bands))
+    assert restored.dims == bands.dims and restored.rio.x_dim == "easting"
+    assert list(restored.layer.values) == ["terrain", "probability"]
+    np.testing.assert_array_equal(restored, bands)
+
+    times = pd.date_range("2025-01-01", periods=2, tz="UTC", freq="h")
+    series = pd.Series([1.2, 2.3], index=times, name="level")
+    series.attrs["vertical_datum"] = "NAVD88"
+    series.attrs["units"] = "m"
+    restored = store.decode(store.encode(series))
+    pd.testing.assert_series_equal(series, restored, check_freq=False)
+    assert restored.attrs == series.attrs
+    frame = pd.DataFrame({"rain": [1.2, 2.3], "temperature": [4, 5]}, index=times)
+    frame.attrs["units"] = {"rain": "mm", "temperature": "degC"}
+    decoded = store.decode(store.encode(frame))
+    pd.testing.assert_frame_equal(frame, decoded, check_freq=False)
+    assert decoded.attrs == frame.attrs
+
+    source = {"stamps": ["2025-01-01T00:00Z", "2025-01-01T01:00Z"], "amounts": [1.2, 2.3]}
+    mapped = pipe_value(source, "series", tmp_path,
+                        {"time": {"field": "stamps"}, "series": {"field": "amounts", "unit": "mm"}})
+    assert list(mapped.index) == list(times) and mapped.attrs == {"units": "mm"}
+
+
+def test_partial_commit_rolls_back_the_explicit_file_and_graph(model, fetched, monkeypatch):
+    c = model._case
+    model.bed = _find().pipe(_depth)
+    assert model.fill().ready
+    graph = _graph(c)
+    model.bed = _find().pipe(_depth, offset=1, to="new.json")
+
+    def interrupted(*_args):
+        raise OSError("isolated lock write failure")
+
+    with monkeypatch.context() as context:
+        context.setattr(Lock, "save", interrupted)
+        with pytest.raises(OSError, match="isolated lock write"):
+            model.fill()
+    assert _graph(c) == graph and not (c.root / "new.json").exists()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_fills_conflict_and_cancelled_fill_leaves_the_committed_graph(model, fetched, monkeypatch):
+    c = model._case
+    model.bed = _find().pipe(_depth)
+    assert (await model._fill()).ready
+    other = c.telemac_dye_release(**_VALUES)
+    arrived, go = asyncio.Event(), asyncio.Event()
+    count = 0
+
+    async def fetch(*_args):
+        nonlocal count
+        count += 1
+        if count == 2:
+            arrived.set()
+        await go.wait()
+        return {"depth": 4}
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    model.bed = _find(bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth, to="one.json")
+    other.bed = _find(bbox=[-122.8, 45.5, -122.6, 45.6]).pipe(_depth, to="two.json")
+    tasks = [asyncio.create_task(item._fill()) for item in (model, other)]
+    await asyncio.wait_for(arrived.wait(), 5)
+    go.set()
+    forms = await asyncio.gather(*tasks)
+    assert sum(form.ready for form in forms) == 1
+    assert next(form.refusal[0] for form in forms if not form.ready) == "CHAIN_FILL_CONFLICT"
+    assert sum((c.root / file).is_file() for file in ("one.json", "two.json")) == 1
+    graph = _graph(c)
+    go.clear()
+    model.bed = _find(bbox=[-122.9, 45.5, -122.6, 45.6]).pipe(_depth)
+    task = asyncio.create_task(model._fill())
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert _graph(c) == graph

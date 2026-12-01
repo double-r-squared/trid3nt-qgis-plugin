@@ -16,6 +16,7 @@ import shutil
 import tempfile
 import threading
 from contextlib import contextmanager
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
 
@@ -45,6 +46,14 @@ _GUARDING = threading.Lock()
 
 #: A fetched value's own fields that name a case object; any other string is the value as the source said it.
 _CASE_URI = tuple(f"s3://{bucket}/" for bucket in CASE_BUCKETS)
+_CHECKOUT = Path(__file__).resolve().parents[2]
+
+
+def case_root(root: Path) -> None:
+    """Refuse placing a case lock at the TRID3NT source checkout."""
+    if root.resolve() == _CHECKOUT and (_CHECKOUT / "pyproject.toml").is_file():
+        raise DeclarationError("Choose a case directory outside the source checkout root.",
+                               error_code="CASE_ROOT_IS_CHECKOUT")
 
 
 def canonical(value: Any) -> bytes:
@@ -62,11 +71,13 @@ class Lock:
     (each template's last fill and run) and ``served`` (the store the case is linked to, where it is)."""
 
     def __init__(self, root: Path) -> None:
+        case_root(root)
         self.root = root
         self.path = root / LOCK_FILENAME
         self.data: dict[str, Any] = json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {}
         self.data.setdefault("fetched", {})
         self.data.setdefault("models", {})
+        self._before = deepcopy(self.data)
         #: The keys this task read or pinned, in order: which fetch answered which input.
         self.read: list[str] = []
 
@@ -81,9 +92,12 @@ class Lock:
 
     def save(self) -> None:
         """Write the lock where its bytes changed; a lock read back and written again is the same file."""
-        text = json.dumps(self.data, sort_keys=True, indent=2) + "\n"
         with _held(self.root):
-            if not self.path.is_file() or self.path.read_text(encoding="utf-8") != text:
+            current = self.path.read_text(encoding="utf-8") if self.path.is_file() else ""
+            if current:
+                self.data = _merge_edits(json.loads(current), self._before, self.data)
+            text = json.dumps(self.data, sort_keys=True, indent=2) + "\n"
+            if current != text:
                 with tempfile.NamedTemporaryFile(dir=self.root, prefix=".trid3nt-lock-", delete=False) as part:
                     path = Path(part.name)
                 try:
@@ -91,6 +105,7 @@ class Lock:
                     path.replace(self.path)
                 finally:
                     path.unlink(missing_ok=True)
+            self._before = deepcopy(self.data)
 
     def hold_template(self, source: bytes) -> str:
         """Keep the exact declaration bytes by hash and verify an existing object of that hash."""
@@ -216,7 +231,7 @@ class Lock:
             _check(self.root / path, digest)
         return self._thawed(entry)
 
-    def _served(self, path: str, digest: str) -> None:
+    def _served(self, path: str, digest: str, *, checkpoint: bool = False) -> None:
         """Bring one pinned file from the served store into this directory, checked against its sha256."""
         uri = self.data.get("remote_files", {}).get(path)
         if uri is None:
@@ -224,9 +239,10 @@ class Lock:
             uri = f"{prefix}/{path}"
         _, bucket, key = storage.split_object_uri(uri)
         section, _, name = path.partition("/")
-        if section in {"versions", "studies"}:
-            target = (self.root / section / name).resolve()
-            if not target.is_relative_to(self.root / section):
+        if checkpoint or section in {"versions", "studies"}:
+            target = (self.root / path).resolve()
+            allowed = self.root if checkpoint else self.root / section
+            if target == allowed or not target.is_relative_to(allowed):
                 raise DeclarationError("The object pin names an invalid path.", error_code="DIGEST_MISMATCH")
         else:
             target = storage.FileStore(self.root).path(section, name)
@@ -248,7 +264,8 @@ class Lock:
 @contextmanager
 def _held(root: Path) -> Iterator[None]:
     """The case lock's exclusive hold between processes, re-entrant within this one."""
-    key = str(root)
+    case_root(root)
+    key = str(root.resolve())
     with _GUARDING:
         guard = _GUARDS.setdefault(key, threading.RLock())
     with guard:
@@ -265,6 +282,20 @@ def _held(root: Path) -> Iterator[None]:
             if handle is not None:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
                 handle.close()
+
+
+def _merge_edits(current: dict, before: dict, edits: dict) -> dict:
+    for key in before.keys() - edits.keys():
+        current.pop(key, None)
+    for key, value in edits.items():
+        prior = before.get(key)
+        if key in before and value == prior:
+            continue
+        if isinstance(value, dict) and isinstance(current.get(key), dict):
+            current[key] = _merge_edits(current[key], prior if isinstance(prior, dict) else {}, value)
+        else:
+            current[key] = value
+    return current
 
 
 class _Unpinnable(TypeError):

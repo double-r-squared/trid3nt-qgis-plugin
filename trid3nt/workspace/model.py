@@ -14,6 +14,8 @@ import asyncio
 import hashlib
 import json
 import pickle
+import sys
+import tempfile
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -197,6 +199,8 @@ class Model:
         #: steps the model states by input over the ones its template's rows declare.
         object.__setattr__(self, "_strict", None)
         object.__setattr__(self, "_steps", {})
+        object.__setattr__(self, "_chains", {})
+        object.__setattr__(self, "_statements", {})
         for name, value in values.items():
             setattr(self, name, value)
         self._taken.update(taken or {})
@@ -279,11 +283,31 @@ class Model:
         return self._value(key, held)[0]
 
     def __setitem__(self, name: str, value: Any) -> None:
+        from trid3nt.inputs.chain import Link
         from trid3nt.inputs.input import Find
         from trid3nt.runtime.interface import FIELDS
 
+        frame = sys._getframe(1)
+        while frame.f_globals.get("__name__") in {__name__, "trid3nt.workspace.case"} and frame.f_back is not None:
+            frame = frame.f_back
+        site = Path(frame.f_code.co_filename)
+        if site.is_absolute() and site.is_relative_to(self._case.root):
+            site = site.relative_to(self._case.root)
+        else:
+            site = Path(site.name)
         if self._interface is not None and name in FIELDS:
             self._plan[name] = value
+            return
+        if isinstance(value, Link):
+            row = self._interface.row(name) if self._interface is not None else None
+            if row is None:
+                name, row = self._held(name)
+            value.terminal(row).bind(row)
+            self._chains[name] = value.fetch() if value.kind == "find" else value
+            self._plan.pop(name, None)
+            self._stated.pop(name, None)
+            self._taken.pop(name, None)
+            self._statements.pop(name, None)
             return
         if isinstance(value, Find):
             row = self._interface.row(name) if self._interface is not None else None
@@ -291,8 +315,10 @@ class Model:
                 raise DeclarationError(f"{name!r} is not a data input of {self._workflow.name}.")
             value.bind(row)
             self._plan[name] = value
+            self._chains.pop(name, None)
             self._stated.pop(name, None)
             self._taken.pop(name, None)
+            self._statements.pop(name, None)
             return
         if name.upper() in self._native_study:
             from math import isfinite
@@ -309,6 +335,8 @@ class Model:
         held_in = self._keywords if isinstance(held, Keyword) else self._stated
         if value is None:
             held_in.pop(key, None)
+            self._chains.pop(key, None)
+            self._statements.pop(key, None)
             if self._interface is not None and key in self._interface.attachments:
                 if key in getattr(self._base_workflow.template, "ASSIGNMENTS", {}):
                     self._plan[key] = None
@@ -324,6 +352,8 @@ class Model:
         else:
             value = _checked_row(held, value)
         held_in[key] = value
+        self._chains.pop(key, None)
+        self._statements[key] = {"file": site.as_posix(), "line": frame.f_lineno}
         self._study_origins.pop(key, None)
         if taken is not None:
             self._taken[key] = taken
@@ -346,6 +376,8 @@ class Model:
             return (None, "") if slot is None else (slot.engine_default, _ENGINE)
         if key in self._stated:
             return self._stated[key], "study" if key in self._study_origins else "user"
+        if key in self._chains:
+            return self._chains[key], "user"
         if key in self._plan:
             return self._plan[key], "user"
         default = getattr(held, "default", None)
@@ -402,21 +434,30 @@ class Model:
                                             else Origin.USER) for name, value in self._native_study.items()}}
 
     def _configuration(self) -> dict[str, Any]:
+        from trid3nt.runtime.chains import declaration
+
         composites = self._assembly_keywords()
         keywords = {key: value for key, value in self._keywords.items() if key not in composites}
         return json.loads(json.dumps({"inputs": self._stated, "keywords": keywords, "strict": self.strict,
                                       "native_study": self._native_study,
                                       **({"plan": self._plan_state()} if self._plan or composites else {}),
+                                      **({"chains": declaration(self._chains)} if self._chains else {}),
                                       "steps": {name: [(step.name, dict(step.args)) for step in steps]
                                                 for name, steps in self._steps.items()}}, default=str))
 
     def _wire(self) -> dict[str, Any]:
-        return {**self._stated, **({"keywords": dict(self._keywords)} if self._keywords else {})}
+        return {**self._stated, **self._chains, **({"keywords": dict(self._keywords)} if self._keywords else {})}
 
-    def _plan_state(self) -> dict[str, Any]:
+    def _plan_state(self, *, for_handoff: bool = False) -> dict[str, Any]:
         from .deck_state import encode
 
-        return encode({"assignments": self._plan, "composites": self._assembly_keywords()}, None, str)
+        heads = self._chain_heads() if for_handoff else {}
+        return encode({"assignments": {**self._plan, **heads}, "composites": self._assembly_keywords()}, None, str)
+
+    def _chain_heads(self) -> dict[str, Any]:
+        if self._interface is None:
+            return {}
+        return {name: link.terminal(self._interface.row(name)) for name, link in self._chains.items()}
 
     def _restore_plan(self, configuration: Mapping[str, Any]) -> None:
         from .deck_state import decode
@@ -428,6 +469,8 @@ class Model:
         self._refresh_interface()
 
     def _restore_configuration(self, configuration: Mapping[str, Any]) -> None:
+        if configuration.get("chains"):
+            raise DeclarationError("Open case.py to replay the model's data links.", error_code="CHAIN_SCRIPT_REQUIRED")
         for name, value in configuration.get("keywords", {}).items():
             self[name] = value
         object.__setattr__(self, "_native_study", configuration.get("native_study") or {})
@@ -442,17 +485,18 @@ class Model:
         base = self._base_workflow
         defaults = getattr(base.template, "ASSIGNMENTS", None)
         active = {row.name for row in interface.rows} & self._stated.keys()
-        if defaults is None and not active and not self._plan:
+        if defaults is None and not active and not self._plan and not self._chains:
             object.__setattr__(self, "_workflow", base)
             return
         composites = self._assembly_keywords()
-        if defaults is not None and not self._plan and not composites:
+        if defaults is not None and not self._plan and not composites and not self._chains:
             object.__setattr__(self, "_workflow", base)
             return
         values = defaults if defaults is not None else {
             name: value for name, value in self._keywords.items() if name in interface.body.MODULE_INPUT}
+        heads = self._chain_heads()
         workflow = interface.build(base.metadata, base.template,
-                                   {**values, **self._plan, **composites}, stated=active)
+                                   {**values, **self._plan, **heads, **composites}, stated=active)
         object.__setattr__(self, "_workflow", workflow)
 
     def _assembly_keywords(self) -> dict[str, Any]:
@@ -465,10 +509,13 @@ class Model:
     def version(self) -> str:
         """The content hash of what this model states: its template, its inputs, its keywords, and its steps and
         strictness where it states them."""
+        from trid3nt.runtime.chains import declaration
+
         stated = {"template": self._template.key, "template_sha256": self._template.sha256,
                   "upstream_sha256": self._template.upstream_sha256, "inputs": self._stated, "keywords": self._keywords,
                   **({"native_study": self._native_study} if self._native_study else {}),
                   **({"plan": self._plan_state()} if self._plan else {}),
+                  **({"chains": declaration(self._chains)} if self._chains else {}),
                   **({"steps": {k: [[s.name, list(s.args)] for s in v] for k, v in self._steps.items()}}
                      if self._steps else {}),
                   **({"strict": True} if self.strict else {})}
@@ -486,6 +533,25 @@ class Model:
         """The fill, then the launch up to its written, checked deck where the fill is ready -> the fill, the deck,
         and the typed refusal the launch stopped on; the deck is held for the run, and the lock names what was read
         and written. Runs inside the case's binding."""
+        from trid3nt.runtime.chains import Chains, bound
+        from .link_lock import digest, graphs
+
+        lock = self._case.lock
+        evidence = {name: {**site, "value": (self._taken.get(name) or {}).get("sha256")
+                                            or digest(self._stated.get(name, self._keywords.get(name)))}
+                    for name, site in self._statements.items()
+                    if name in self._stated or name in self._keywords}
+        if not (self._chains or evidence or self._template.key in graphs(lock.data)):
+            return await self._prepare_fill(warning)
+        scratch = self._case.root / "cache" / "chain-values"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as pending:
+            chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending))
+            with bound(chains):
+                return await self._prepare_fill(warning, chains=chains)
+
+    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None
+                            ) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
         self._drop()
         self._refresh_interface()
         stale = self._study_warnings()
@@ -519,7 +585,12 @@ class Model:
                     raise
                 refusal = (str(failed.error_code), said(failed))
         staged = _staged(self._case.root, deck)
-        self._locked(state, staged)
+        if chains is not None and self._chains and (not state.ready or refusal is not None):
+            return state, None, refusal
+        try:
+            self._locked(state, staged, chains=chains)
+        except DeclarativeError as failed:
+            return state, None, (failed.error_code, said(failed))
         if deck is not None:
             object.__setattr__(self, "_written", _Written(self.version, self._row(), state, deck, staged,
                                                          self._study_deck))
@@ -561,24 +632,46 @@ class Model:
 
         return blocking(self._fill)
 
-    def _locked(self, state: Fill, staged: Staged | None) -> None:
+    def _locked(self, state: Fill, staged: Staged | None, *, chains: Any = None) -> None:
         """The model's row of the case's lock after a fill: its template and version, what each input read, and
         the mesh and deck it wrote."""
-        from .lock import Lock
+        from contextlib import nullcontext
+        from .lock import Lock, _held
+        from .link_lock import SCHEMA_VERSION, digest, graphs, sweep
 
         bound = self._case.lock
         inputs = _read(bound, state, self._taken)
-        with Lock.edited(self._case.root) as lock:
-            row = lock.data["models"].get(self._template.key) or {}
-            if row.get("model") != self.version:
-                row = {}
-            row.update(template={"name": self._workflow.name, "version": self._template.sha256,
-                                 "path": self._template.path, "upstream": self._template.upstream,
-                                 "upstream_version": self._template.upstream_sha256},
-                       model=self.version, configuration=self._configuration(), inputs=inputs,
-                       mesh=None if staged is None else staged.mesh,
-                       deck=None if staged is None else {"sha256": staged.sha256, "files": dict(staged.files)})
-            lock.data["models"][self._template.key] = row
+        with _held(self._case.root):
+            lock = Lock(self._case.root)
+            graph = chains.record() if chains is not None else None
+            if graph is not None:
+                if graphs(lock.data).get(self._template.key, {}) != chains.old:
+                    bound.data = lock.data
+                    raise DeclarationError("This case's data links changed during the fill.",
+                                           error_code="CHAIN_FILL_CONFLICT")
+                table = lock.data.setdefault("chains", {"version": SCHEMA_VERSION, "models": {}})
+                table["models"][self._template.key] = graph
+                for name, address in graph["slots"].items():
+                    inputs[name] = {"link": address}
+            publish = chains.values.publish(graph["links"], chains.old) if graph is not None else nullcontext()
+            with publish:
+                row = lock.data["models"].get(self._template.key) or {}
+                if row.get("model") != self.version:
+                    row = {}
+                row.update(template={"name": self._workflow.name, "version": self._template.sha256,
+                                     "path": self._template.path, "upstream": self._template.upstream,
+                                     "upstream_version": self._template.upstream_sha256},
+                           model=self.version, configuration=self._configuration(), inputs=inputs,
+                           mesh=None if staged is None else staged.mesh,
+                           deck=None if staged is None else {"sha256": staged.sha256, "files": dict(staged.files)})
+                if graph is not None and graph["links"]:
+                    row["chain_digest"] = digest(graph["links"])
+                else:
+                    row.pop("chain_digest", None)
+                lock.data["models"][self._template.key] = row
+                lock.save()
+            if graph is not None:
+                sweep(lock, chains.old)
         bound.data = lock.data
 
     def _row(self) -> dict[str, Any]:
@@ -641,7 +734,7 @@ class Model:
                 if warning is not None:
                     runs.record("warning", warning.code)
                 written = None if refused else self._current()
-                if written is None and not refused:
+                if written is None and not refused and not self._chains:
                     row = self._row()
                     held = runner.ran_before(self._case.root, self.version, (row.get("deck") or {}).get("sha256")
                                              if row.get("model") == self.version else None)
@@ -692,9 +785,15 @@ class Model:
             ephemeral, beats = bool(resolve("EPHEMERAL")[0]), int(resolve("EPHEMERAL_BEATS")[0])
         finally:
             reset_run(token)
+        configuration = {}
+        if self._workflow is not self._base_workflow:
+            configuration = self._configuration()
+            if self._chains:
+                configuration.pop("chains")
+                configuration["plan"] = self._plan_state(for_handoff=True)
         return {"root": str(self._case.root), "run_id": written.deck.run_id or new_ulid(),
                 "staged": bool(written.deck.run_id), "template": self._template, "named": dict(named),
-                **({"configuration": self._configuration()} if self._workflow is not self._base_workflow else {}),
+                **({"configuration": configuration} if configuration else {}),
                 "strict": self.strict, "model": self.version,
                 "deck_sha256": None if written.staged is None else written.staged.sha256,
                 "deck": save_deck(written.deck), "settings": settings, "cores": cores, "budget": budget,

@@ -23,7 +23,8 @@ from trid3nt.runtime.workflow import RunResult, Workflow
 def test_every_entry_carries_its_family_default_and_where_the_default_comes_from():
     table = settings.dictionary()
     assert {"FILL_MAX_DISTANCE", "FILL_ALGORITHM", "MERGE_BUFFER_CELLS"} <= set(table)
-    assert {slot.rubrique[0] for slot in table.values()} == {"bed", "notes", "gate", "render", "mesh", "server", "model", "search", "transport"}
+    assert {slot.rubrique[0] for slot in table.values()} == {
+        "bed", "notes", "gate", "render", "mesh", "server", "model", "search", "storage", "transport"}
     for name, slot in table.items():
         assert slot.source, name
         assert slot.desc, name
@@ -33,6 +34,12 @@ def test_every_entry_carries_its_family_default_and_where_the_default_comes_from
     assert "The default is 100 pixels" in table["FILL_MAX_DISTANCE"].source
     assert table["MERGE_BUFFER_CELLS"].engine_default == 0
     assert "by default 0" in table["MERGE_BUFFER_CELLS"].source
+    retention = table["CHAIN_RETENTION"]
+    assert retention.engine_default == 1
+    assert [retention.check(mode) for mode in (0, 1, 2)] == [0, 1, 2]
+    for mode in (-1, 3):
+        with pytest.raises(SlotRefused):
+            retention.check(mode)
 
 
 def test_describe_keywords_serves_the_dictionary_with_its_source():

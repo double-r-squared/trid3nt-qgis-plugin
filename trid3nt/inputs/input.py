@@ -8,6 +8,8 @@ schema and prose: ``hydrate`` takes it onto the body before the body is declared
 
 from __future__ import annotations
 
+from .chain import Link
+
 import json
 import re
 from dataclasses import dataclass, field, replace
@@ -371,6 +373,10 @@ class Find:
     def optional_find(self, instead_of: str = "") -> Find:
         return replace(self, optional=True, instead_of=instead_of)
 
+    def fetch(self, source: str = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
+        """Defer one source fetch for the data this search describes."""
+        return Link("find", self).fetch(source, to=to, **request)
+
     def bind(self, row: Input) -> Input:
         if not row.is_row:
             raise DeclarationError(f"{row.name} takes a value. Assign find() to a data input.")
@@ -380,12 +386,13 @@ class Find:
         return bound.optional_find(self.instead_of) if self.optional else bound
 
 
-def find(data_class: str = "", **options: Any) -> Find:
+def find(data_class: str = "", *, to: str | Path | None = None, **options: Any) -> Find | Link:
     """Search for the data class at the place and time the model states.
 
     Assign the request to the input it fills. Supply a value on that input to use it directly.
     """
-    return Find({"data_class": data_class, **options})
+    head = Find({"data_class": data_class, **options})
+    return Link("find", head, to=to) if to is not None else head
 
 
 def _first_sentence(text: str) -> str:

@@ -27,16 +27,51 @@ uses its name and input description in both Python and the click request. The ri
 bounds the reach request. NHD waterbody polygons and complete watershed delineations carry their
 own boundary into the run.
 
-## No declared data operations
+## Data chains in the SDK
 
-The system performs no resample, reproject, clip, aggregate or unit conversion
-because an input or a row DECLARED it. QGIS, GRASS and Python are in the
-person's hands, so data that does not fit a slot is REFUSED by name with the
-step that makes it fit named as the remedy, and the person or the model runs
-that step first and hands the slot the layer it produced. A place name handed
+A case script can assign a deferred data chain to an input. The template supplies
+the recipe, the case script holds the editable declarations, and the lock records
+the fill. A Python variable holding a link can feed multiple inputs. Each shared
+link is evaluated once within the fill.
+
+```python
+terrain = find("terrain").fetch("fetch_dem", source="3dep")
+m.bed = terrain.pipe(prepare_bed, libraries=("numpy",), to="inputs/bed.tif")
+```
+
+`find` states the data class and its search context. `fetch` names a registered source
+and takes its request overrides. An empty source reuses the fetch pin when one
+exists and ranks available sources when the fetch record is cleared. A request
+edit uses the pinned source. `derive(fn, **kwargs)` calls a TRID3NT routine with
+its native inputs. `pipe(fn, **kwargs)` passes the whole result to a Python callable.
+Linked keyword values carry the digests of their results.
+
+The pipe reads a vector as a GeoDataFrame with its CRS, a raster as a rioxarray
+DataArray, and a temporal record as a pandas Series or a DataFrame with a
+DatetimeIndex. Scientific metadata is retained with the result. Each branch
+decodes a fresh value. The cache key includes callable identity and source,
+effective arguments, upstream digests and library versions. Closures, functions
+that read implicit globals and callables without stable source run each fill
+and issue a note. Eager Python runs as the script executes. The lock records the
+file, line and digest of each value stated on the model.
+
+The lock's versioned `chains` table records each model's links by scoped address,
+its slot bindings and coverage evidence. Links record exact calls, dependencies,
+versions, digests, status, format and kept files. Fetch records include their
+source, request, rank and candidate count. An unchanged link with kept bytes
+checks them against its pin. An unchanged link whose bytes were dropped
+recomputes and refuses if its new result differs. Editing a link invalidates
+links that read it. Link records are committed as a graph after the fill
+succeeds, using the case hold and atomic lock replacement.
+
+`to=` keeps the link result at a named path under the case directory. An
+existing path must belong to this link and match the result's digest. Automatic
+checkpoints use `data/<hash>.<ext>` and follow `CHAIN_RETENTION`. Link and pack
+carry the graph's retained files. Existing fetched and model rows remain
+readable. Run the case script to replay its data declarations.
+
+Inputs still validate and coerce the values handed to them. A place name handed
 to a Point or an Extent refuses naming `geocode_location`.
-
-Three things are not operations and stay:
 
 - READING ONTO THE RUN'S OWN FRAME at ingestion - a record onto the engine's
   time step and the unit its slot reads, a surface onto the run's vertical

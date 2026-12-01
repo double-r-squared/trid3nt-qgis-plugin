@@ -8,6 +8,7 @@ The producer a row names, the fill, the skeleton and the run's records: the mach
 | --- | --- |
 | `__init__.py` | The runtime's public surface. |
 | `bare.py` | Shared registration, module lookup and native file handling for bare workflows. |
+| `chains.py` | Evaluate declared SDK data links by dependency, verify replay and record scoped evidence. |
 | `data.py` | What produces a row: the `Producer` a declaration names, the one word it is written with (`tool`), and the shape check a supplied artifact is held to. The declaration itself is `inputs/input.py`. |
 | `docstring.py` | The registered tool's model-facing docstring, rendered from the declarations in two views (routing, full). |
 | `errors.py` | The runtime's typed errors, each carrying the code the emitter renders. |

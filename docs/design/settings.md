@@ -10,7 +10,7 @@ module that uses it; it is an entry in one dictionary, and the module calls
 
 `settings/module_input/settings.json` is a keyword dictionary in the engines' own
 format, read by `load_module_input`. A row's rubrique is its family (`bed`,
-`notes`, `gate`, `render`, `server`, `model`, `search`, `transport`), its help says what it decides, its default is the cited
+`notes`, `gate`, `render`, `mesh`, `server`, `model`, `search`, `storage`, `transport`), its help says what it decides, its default is the cited
 default, and its `source` quotes where the default comes from; a default with no
 published source says so (`TRID3NT engineering default.`). The range a value is
 refused outside, and its unit, sit in `settings/module_bounds.json`, the same
@@ -24,6 +24,12 @@ percentile); its range holds every item, and the dock takes it comma-separated.
 dictionary file carries no number for them.
 
 `MESH_MAX_NODES` and `SOLVE_BUDGET_S` are the mesh's two size limits: the nodes a build may hold and the wall seconds an engine's solve may take. The seconds setting is off by default (0) and meant for quick test runs; set, it is judged against the engine's own estimate.
+
+`CHAIN_RETENTION` controls which data-chain artifacts the next successful SDK
+fill retains. At 0 the lock keeps hashes and requests. At 1, the default, it
+also keeps fetched originals. At 2 it keeps all link results. An explicit
+`to=` always keeps the result. A fill may sweep a formerly retained managed file
+when no current or archived pin references it.
 
 A name is spelled once. A judgment two modules used to hold separately (the
 gate card's time-to-live and rounds, the bed interpolation, the observation

@@ -26,7 +26,7 @@ from trid3nt.inputs.instant import NO_MOMENT_WORD, instant_or_none
 from trid3nt.render.emission import current_emitter, substep
 from trid3nt.render.uri_registry import lookup_uri_for_handle
 from trid3nt.runtime.match import (
-    AROUND_PLACE_DEG, HELD_NOTHING, Need, dropped_from, filled, match, sources_with_coverage)
+    AROUND_PLACE_DEG, HELD_NOTHING, Need, dropped_from, filled, match, ranked_choice, sources_with_coverage)
 
 from .data import Producer, refuse_wrong_shape
 from .sheet import Keyword
@@ -34,6 +34,7 @@ from .sheet import Keyword
 from trid3nt.inputs.slots import (
     BED, DISCHARGE, DOMAIN, EXTENT, LEVEL, LINE, MESH, RUN, Slot)
 from trid3nt.inputs.input import Input
+from trid3nt.inputs.chain import Link
 from trid3nt.inputs.bound_domain import Domain, bind_domain, current_domain
 from trid3nt.inputs.coverage import bind_reports, drain_reports
 from .errors import (DeclarativeError, StepFailedError,
@@ -173,6 +174,19 @@ async def _produce(env: _Env, decl: Input) -> Any:
 
     An artifact nothing reads costs no fetch; a stated-only row nothing hands in is
     the run's own machinery's answer, and carries no verdict here."""
+    from .chains import current
+
+    if (chains := current()) is not None and decl.name in chains.slots:
+        from trid3nt.inputs.coverage import reported
+
+        link = chains.slots[decl.name]
+        bound = link.terminal(decl).bind(decl)
+        value = await chains.resolve(env, bound, link)
+        ingested = await _ingested(env, bound, value,
+                                   row=_fetcher_row(env.sources.get(decl.name, ""), bound.data_class)
+                                   if link.kind == "fetch" else None)
+        chains.covered(decl.name, _chain_steps(env, bound), reported(decl.name))
+        return ingested
     handed_in = env.supplied.get(decl.name)
     if handed_in is not None and decl.slot is BED and isinstance(handed_in, list):
         return await _ingested(env, decl, await _bed_list(env, decl, handed_in))
@@ -516,6 +530,107 @@ async def _ranked(env: _Env, decl: Input, data_class: str,
                  sources_with_coverage())
 
 
+async def _chain_context(env: _Env, decl: Input) -> dict[str, Any]:
+    dom = current_domain()
+    need = await _need(env, decl, decl.data_class, decl.name, explicit_point=True)
+    context = dataclasses.asdict(need)
+    context.pop("slot")
+    if need.water is not None:
+        context["water"] = need.water.model_dump(mode="json")
+    return {**context, "bbox": list(dom.bbox) if dom and dom.bbox else None,
+            "span_km": _span_km(env, decl)}
+
+
+def _chain_steps(env: _Env, decl: Input) -> list[dict[str, Any]]:
+    from trid3nt.inputs.coverage import INTERPOLATE
+    from trid3nt.settings.reader import resolve
+
+    plan = []
+    for step in _steps_of(env, decl):
+        args, settings = dict(step.args), {}
+        if step.name == INTERPOLATE:
+            for arg, name in (("algorithm", "FILL_ALGORITHM"), ("max_distance", "FILL_MAX_DISTANCE")):
+                if arg not in args:
+                    args[arg], level = resolve(name)
+                    settings[arg] = {"name": name, "level": level}
+        plan.append({"name": step.name, "args": args, "settings": settings})
+    return plan
+
+
+def _chain_source_version(spec: Any) -> str:
+    from trid3nt.sources._router.hooks import resolve_hook
+    from trid3nt.sources._router.router import select_executor
+    from trid3nt.workspace.link_lock import digest
+
+    hooks = [resolve_hook(name) for name in spec.hooks.model_dump().values()
+             if isinstance(name, str) and name] if spec.hooks is not None else []
+    sources = [inspect.getsource(fn) for fn in [select_executor(spec), *hooks]]
+    return digest({"row": spec.model_dump(mode="json"), "sources": sources})
+
+
+async def _chain_request(env: _Env, decl: Input, source: str,
+                         options: dict[str, Any], old: Mapping[str, Any], *,
+                         unchanged: bool) -> dict[str, Any]:
+    same_source = bool(old and old["source"] == source)
+    spec = _spec_of(source) if source else None
+    keys = ("source", "request", "rank", "count", "choice", "source_version", "members")
+    if same_source and spec is None:
+        if unchanged:
+            return {key: old[key] for key in keys}
+        raise StepFailedError("The pinned source is unavailable.", error_code="CHAIN_SOURCE_UNAVAILABLE")
+    if same_source and unchanged:
+        source_version = _chain_source_version(spec)
+        if old["source_version"] == source_version:
+            return {key: old[key] for key in keys}
+    need = await _need(env, decl, decl.data_class, decl.name, explicit_point=True)
+    if same_source:
+        candidates = [(source, row) for row in spec.coverage]
+    else:
+        candidates = sources_with_coverage()
+    choice, survivors = ranked_choice(dataclasses.replace(need, pick=source), candidates, supplied=options)
+    if not choice.picked:
+        raise StepFailedError(choice.sentence, error_code="DATA_NEED_UNMATCHED")
+    spec = spec or _spec_of(choice.picked)
+    from trid3nt.sources._router.router import validate_options
+
+    overrides = {key: value for key, value in options.items() if key not in {"purpose", "visualize"}}
+    validate_options(spec, overrides)
+    ask = await _ask_for(env, choice, decl, explicit_point=True)
+    ask.update(overrides)
+    ask.pop("purpose", None)
+    ask.pop("visualize", None)
+    return {"source": choice.picked, "request": ask,
+            "rank": old["rank"] if same_source else survivors.index(choice.picked) + 1,
+            "count": old["count"] if same_source else len(survivors),
+            "choice": old["choice"] if same_source else choice.model_dump(mode="json"),
+            "source_version": _chain_source_version(spec),
+            "members": {name: spec.fields[name].model_dump(mode="json") for name in ("time", "series")}
+            if {"time", "series"} <= set(spec.fields) else {}}
+
+
+async def _chain_fetch(env: _Env, decl: Input, source: str, request: Mapping[str, Any]) -> Any:
+    from trid3nt.sources._router.router import bind_pin, reset_pin
+
+    if _spec_of(source) is None:
+        raise StepFailedError("The pinned source cannot reproduce the dropped bytes.",
+                              error_code="CHAIN_SOURCE_UNAVAILABLE")
+    token = bind_pin(None)
+    try:
+        return await _call_runner(source, dict(request, purpose=decl.name), _data_step_label(decl.name))
+    finally:
+        reset_pin(token)
+
+
+def _chain_feedback(env: _Env, decl: Input, stored: Mapping[str, Any]) -> None:
+    choice = SourceChoice.model_validate({**stored["choice"], "slot": decl.name})
+    slot_choice(choice)
+    journal_note(choice.sentence)
+    env.sources[decl.name] = stored["source"]
+    if env.choices is not None:
+        env.choices.setdefault(decl.name, []).append(
+            SourceRequest(stored["source"], stored["rank"], stored["count"], stored["request"]))
+
+
 async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
                  read: Any = None, skip: Sequence[str] = (),
                  input_name: str | None = None) -> tuple[SourceChoice, Any]:
@@ -651,13 +766,13 @@ def _frame(env: _Env) -> str:
 
 
 async def _need(env: _Env, decl: Input, data_class: str,
-                label: str) -> Need:
+                label: str, *, explicit_point: bool = False) -> Need:
     """What this slot asks the world for, assembled off the RUN.
 
     The class is the slot's; the place is the domain's or the row's own point; the
     window is the run's and the frame is the bed's."""
     seed = await _seed(env, decl)
-    lon, lat = _place(seed)
+    lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
     return Need(slot=label, data_class=data_class, lon=lon, lat=lat,
                 geometry=decl.geometry or getattr(decl.slot, "reads", ""),
@@ -747,7 +862,7 @@ def _closes(opens: Any, window_s: float | None) -> str | None:
     return (started + timedelta(seconds=float(window_s))).isoformat()
 
 
-def _place(seed: Any) -> tuple[float | None, float | None]:
+def _place(seed: Any, *, explicit_point: bool = False) -> tuple[float | None, float | None]:
     """The point a slot's coverage is tested at: what the row ranks against, else the domain's centre."""
     from trid3nt.inputs.point import lonlat_of
 
@@ -757,21 +872,21 @@ def _place(seed: Any) -> tuple[float | None, float | None]:
     if near is not None:
         return near
     dom = current_domain()
-    if dom is None or not dom.bbox:
+    if explicit_point or dom is None or not dom.bbox:
         return (None, None)
     west, south, east, north = dom.bbox
     return ((west + east) / 2.0, (south + north) / 2.0)
 
 
 async def _ask_for(env: _Env, choice: SourceChoice,
-                   decl: Input) -> dict[str, Any]:
+                   decl: Input, *, explicit_point: bool = False) -> dict[str, Any]:
     """What a matched source is CALLED with, read off its own declared params.
 
     A box or a seed for the place, two dates for a window; the matched ROW closes the
     ask and maps its generic attributes onto the params this source states them in."""
     dom = current_domain()
     seed = await _seed(env, decl)
-    lon, lat = _place(seed)
+    lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
     return filled(
         choice, decl.name.replace("_", " "),
@@ -1625,6 +1740,8 @@ def production(state: Fill) -> _Env:
 
 
 def _stated(env: _Env, decl: Input, value: Any) -> None:
+    if isinstance(value, Link):
+        return
     if decl.slot is BED and isinstance(value, (list, tuple)):
         # AN ORDERED LIST OF SURFACES: each read as it would be alone, a source kept to be fetched.
         env.supplied[decl.name] = [item if isinstance(item, Mapping) and "source" in item

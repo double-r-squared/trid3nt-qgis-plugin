@@ -1,0 +1,258 @@
+"""Evaluate the declared data links once per fill and verify their replay."""
+
+from __future__ import annotations
+
+import inspect
+import json
+import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Any, Iterator, Mapping
+
+from trid3nt.errors import DeclarationError
+from trid3nt.inputs.chain import Link
+from trid3nt.inputs.link_values import pipe_value
+from trid3nt.settings import setting
+from trid3nt.workspace.link_lock import Values, digest, graphs
+from trid3nt.workspace.lock import canonical, request_key
+
+_ACTIVE: ContextVar[Chains | None] = ContextVar("trid3nt_data_chains", default=None)
+
+
+def current() -> Chains | None:
+    return _ACTIVE.get()
+
+
+@contextmanager
+def bound(chains: Chains) -> Iterator[None]:
+    token = _ACTIVE.set(chains)
+    try:
+        yield
+    finally:
+        _ACTIVE.reset(token)
+
+
+def _function(fn: Any, *, pipe: bool) -> tuple[dict[str, Any], bool]:
+    identity = f"{getattr(fn, '__module__', type(fn).__module__)}:{getattr(fn, '__qualname__', type(fn).__qualname__)}"
+    try:
+        source = inspect.getsource(fn)
+        variables = inspect.getclosurevars(fn)
+    except (OSError, TypeError):
+        return {"identity": identity}, False
+    code = {"identity": identity, "source": digest(source)}
+    if not pipe:
+        code["module"] = digest(Path(inspect.getsourcefile(fn)).read_text(encoding="utf-8"))
+    return code, not pipe or not (variables.nonlocals or variables.globals)
+
+
+def _versions(libraries: tuple[str, ...]) -> dict[str, str]:
+    held = {"python": sys.version.split()[0]}
+    for library in sorted(set(libraries)):
+        try:
+            held[library] = version(library)
+        except PackageNotFoundError as exc:
+            raise DeclarationError("A declared pipe library is unavailable.", error_code="CHAIN_LIBRARY_MISSING") from exc
+    return held
+
+
+def _map_arguments(value: Any, map_link: Any) -> Any:
+    if isinstance(value, Link):
+        return map_link(value)
+    if isinstance(value, Mapping):
+        return {key: _map_arguments(item, map_link) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return tuple(_map_arguments(item, map_link) for item in value)
+    if isinstance(value, list):
+        return [_map_arguments(item, map_link) for item in value]
+    return value
+
+
+def _dependencies(value: Any) -> list[Link]:
+    nodes: list[Link] = []
+    _map_arguments(value, nodes.append)
+    return nodes
+
+
+def _canonical_args(value: Any) -> Any:
+    if isinstance(value, tuple):
+        return {"$tuple": [_canonical_args(item) for item in value]}
+    if isinstance(value, list):
+        return [_canonical_args(item) for item in value]
+    if isinstance(value, Mapping):
+        return {key: _canonical_args(item) for key, item in value.items()}
+    return value
+
+
+def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
+    addresses, aliases = _addresses(slots)
+    return {address: {"kind": link.kind,
+                      "parent": addresses[link.parent] if isinstance(link.parent, Link) else dict(link.head.options),
+                      "call": _function(link.action, pipe=link.kind == "pipe")[0] if callable(link.action) else link.action,
+                      "args": _canonical_args(_map_arguments(link.args, lambda node: {"link": addresses[node]})),
+                      "steps": link.head.coverage, "optional": link.head.optional, "instead_of": link.head.instead_of,
+                      "to": str(link.to) if link.to is not None else None, "libraries": link.libraries,
+                      "addresses": aliases[link]}
+            for link, address in addresses.items()}
+
+
+def _addresses(slots: Mapping[str, Link]) -> tuple[dict[Link, str], dict[Link, list[str]]]:
+    addresses: dict[Link, str] = {}
+    aliases: dict[Link, list[str]] = {}
+    local: dict[Link, str] = {}
+    visiting: set[Link] = set()
+
+    def visit(node: Link, address: str) -> None:
+        if node in visiting:
+            raise DeclarationError(f"{address}: CHAIN_CYCLE.", error_code="CHAIN_CYCLE")
+        if node in local:
+            return
+        visiting.add(node)
+        if isinstance(node.parent, Link):
+            visit(node.parent, address)
+        for name, value in sorted(node.args.items()):
+            for index, link in enumerate(_dependencies(value)):
+                visit(link, f"{address}.{node.kind}.args.{name}[{index}]")
+        depth = 1 + sum(key.startswith(f"{address}.{node.kind}.") for key in local.values())
+        local[node] = scoped = f"{address}.{node.kind}.{depth}"
+        addresses.setdefault(node, scoped)
+        aliases.setdefault(node, []).append(scoped)
+        visiting.remove(node)
+
+    for name, link in sorted(slots.items()):
+        local.clear()
+        visit(link, name)
+    return addresses, aliases
+
+
+class Chains:
+    """A fill's pending graph, addressed by input and keyed by semantic digest."""
+
+    def __init__(self, lock: Any, model: str, slots: Mapping[str, Link],
+                 evidence: Mapping[str, Any], scratch: Path) -> None:
+        self.model = model
+        self.slots = dict(slots)
+        self.addresses, self.aliases = _addresses(slots)
+        self.old = graphs(lock.data).get(model, {})
+        self.rows: dict[str, Any] = {}
+        self.values = Values(lock, scratch)
+        self.evidence = evidence
+        self.coverage: dict[str, Any] = {}
+        self._retention: int | None = None
+        self.prior = {row["semantic"]: row for row in self.old.get("links", {}).values() if row["cacheable"]}
+        self.previous = {alias: row for address, row in self.old.get("links", {}).items()
+                         for alias in row.get("addresses", [address])}
+
+    def record(self) -> dict[str, Any]:
+        return json.loads(canonical({"slots": {name: self.addresses[node] for name, node in self.slots.items()},
+                                     "links": self.rows, "stated": self.evidence, "coverage": self.coverage}))
+
+    def covered(self, name: str, plan: list[dict[str, Any]], coverage: Any) -> None:
+        applied = coverage.applied if coverage is not None else ()
+        if plan:
+            self.coverage[name] = [{**step, "status": "applied" if step["name"] in applied else "skipped"}
+                                   for step in plan]
+
+    async def resolve(self, env: Any, row: Any, node: Link) -> Any:
+        from . import fill
+
+        stored = await self._evaluate(env, row, node)
+        link = node
+        while link.kind != "fetch" and isinstance(link.parent, Link):
+            link = link.parent
+        if link.kind == "fetch":
+            fill._chain_feedback(env, row, self.rows[self.addresses[link]])
+        return self.values.decode(stored, slot=True)
+
+    async def _evaluate(self, env: Any, decl: Any, node: Link) -> dict[str, Any]:
+        from . import fill
+        from trid3nt.inputs.run_notes import journal_note
+
+        address = self.addresses[node]
+        if address in self.rows:
+            return self.rows[address]
+        if self._retention is None:
+            self._retention = int(setting("CHAIN_RETENTION"))
+        parents = ([node.parent] if isinstance(node.parent, Link) else []) + _dependencies(node.args)
+        upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
+        args = _map_arguments(node.args, lambda link: {"digest": upstream[link]["output"]})
+        options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link]))
+        old = next((self.previous[key] for key in self.aliases[node] if key in self.previous), {})
+        external: dict[str, Any] = {}
+        cacheable = True
+        call: Any = node.kind
+        libraries = node.libraries
+        if node.kind == "find":
+            head = node.search(decl)
+            args = {"question": dict(node.head.options), "context": await fill._chain_context(env, head),
+                    "steps": fill._chain_steps(env, node.terminal(decl).bind(decl))}
+        elif node.kind == "fetch":
+            head = node.search(decl)
+            pinned = str(node.action or old.get("source") or "")
+            question = upstream[node.parent]["semantic"]
+            unchanged = old.get("question") == question and old.get("args") == json.loads(canonical(args))
+            external = await fill._chain_request(env, head, pinned, options, old, unchanged=unchanged)
+            external["question"] = question
+            call = external["source"]
+        else:
+            call, cacheable = _function(node.action, pipe=node.kind == "pipe")
+            libraries += ("geopandas", "pandas", "pyarrow", "rioxarray", "rasterio", "xarray")
+            try:
+                signature = inspect.signature(node.action)
+                effective = signature.bind(object(), **args)
+                effective.apply_defaults()
+                args = dict(list(effective.arguments.items())[1:])
+            except ValueError:
+                pass
+            except TypeError as exc:
+                raise DeclarationError(f"{address}: CHAIN_ARGUMENTS.", error_code="CHAIN_ARGUMENTS") from exc
+        versions = _versions(libraries)
+        if node.kind in {"derive", "pipe"}:
+            args = _canonical_args(args)
+        semantic = digest({"kind": node.kind, "call": call, "args": args, "versions": versions,
+                           "upstream": [[row["semantic"], row["output"]] for row in upstream.values()],
+                           **{key: external[key] for key in ("request", "source_version") if key in external}})
+        prior = self.prior.get(semantic) if cacheable else None
+        if node.kind == "fetch" and not old:
+            prior = None
+        if not cacheable:
+            journal_note(f"CHAIN_VOLATILE: {self.model}.{address} runs on every fill.")
+        if prior is not None and self.values.restored(prior, f"{self.model}.{address}"):
+            stored = {key: prior[key] for key in ("format", "envelope", "objects", "primary", "output")}
+        else:
+            if node.kind == "find":
+                value = args
+            elif node.kind == "fetch":
+                source, request = external["source"], external["request"]
+                legacy = self.values.lock.data["fetched"].get(request_key(source, request)) if not old else None
+                if legacy is not None and not any(not self.values.lock.local(path).is_file()
+                                                  for path in self._legacy_paths(legacy)):
+                    value = self.values.lock._replayed(legacy, lambda: None)
+                else:
+                    value = await fill._chain_fetch(env, head, source, request)
+                    if legacy is not None:
+                        value = self.values.lock._replayed(legacy, lambda: value)
+            else:
+                parent = upstream[node.parent]
+                value = self.values.decode(parent)
+                if node.kind == "pipe":
+                    kind = parent["format"]
+                    value = pipe_value(value, kind, self.values.scratch, parent.get("members"))
+                fn = node.action
+                value = await fill.call(lambda **kw: fn(value, **kw), options, f"{self.model}.{address}")
+            stored = self.values.encode(value, derived=node.kind in {"pipe", "derive"})
+            if external.get("members") and isinstance(value, Mapping):
+                stored["format"] = "series"
+            if prior is not None and stored["output"] != prior["output"]:
+                raise DeclarationError(f"{self.model}.{address}: DIGEST_MISMATCH.", error_code="DIGEST_MISMATCH")
+        self.values.materialize(stored, keep=self._retention == 2 or node.kind == "fetch" and self._retention == 1,
+                                to=node.to, address=address)
+        stored.update(kind=node.kind, call=call, args=args, semantic=semantic, versions=versions,
+                      upstream=[self.addresses[link] for link in upstream], cacheable=cacheable,
+                      addresses=self.aliases[node], status="applied", **external)
+        self.rows[address] = stored
+        return stored
+
+    def _legacy_paths(self, row: Mapping[str, Any]) -> list[str]:
+        return [self.values.lock.relative(row["uri"]), *row.get("files", {})]

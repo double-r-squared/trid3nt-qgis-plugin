@@ -43,11 +43,15 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     assert script.checked and script.refusal is None
     assert script.path == root / "case.py" and script.path.read_text() == script.text
     tree = ast.parse(script.text)
-    assert [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))] == ["import trid3nt"]
     assert "# %%" in script.text and "strict=True" in script.text and 'if __name__ == "__main__":' in script.text
     assert "accept" in script.text and "merge_surfaces" not in script.text
-    ran = subprocess.run([sys.executable, script.path.name], cwd=root, capture_output=True, text=True, check=False)
+    ran = subprocess.run([sys.executable, str(script.path)], cwd=tmp_path,
+                         capture_output=True, text=True, check=False)
     assert ran.returncode == 0, ran.stderr
+    assert not (tmp_path / "trid3nt.lock").exists()
+    assert not (tmp_path / ".trid3nt.lock.hold").exists()
+    assert [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))] == [
+        "from pathlib import Path", "import trid3nt"]
     assert case(root).lock.data["models"][_DYE]["deck"]["sha256"] == form.deck.sha256
 
 

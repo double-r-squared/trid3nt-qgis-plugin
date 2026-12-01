@@ -1,5 +1,12 @@
 {
   "settings": {
+    "CHAIN_RETENTION": {
+      "unit": "",
+      "bounds": [
+        0,
+        2
+      ]
+    },
     "FILL_MAX_DISTANCE": {
       "unit": "px",
       "bounds": [

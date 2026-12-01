@@ -12,9 +12,7 @@ import datetime as dt
 import logging
 import re
 from dataclasses import dataclass
-from typing import Sequence
-
-from typing import Any, Mapping
+from typing import Any, Collection, Mapping, Sequence
 
 from trid3nt_contracts.coverage import (
     PROVENANCE_KINDS, Coverage, CoverageExtent, CoveragePoint, SourceChoice,
@@ -116,6 +114,12 @@ def match(need: Need,
 
     Survivors first in rank order, then what each filter excluded and why. The
     caller probes the top survivor and drops it on empty."""
+    return ranked_choice(need, candidates)[0]
+
+
+def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]], *,
+                  supplied: Collection[str] = ()) -> tuple[SourceChoice, tuple[str, ...]]:
+    """Return the card and the complete ordered list of eligible source names."""
     kept: list[tuple[tuple[float, ...], str, Coverage]] = []
     dropped: list[SourceOption] = []
     rows = [(name, coverage) for name, coverage in candidates
@@ -124,7 +128,7 @@ def match(need: Need,
     by_quantity = bool(need.of) and need.of in {
         _quantity(name) for name, _coverage in rows}
     for name, coverage in rows:
-        reason = (_no_moment(need, coverage) or _unaskable(name, coverage, need)
+        reason = (_no_moment(need, coverage) or _unaskable(name, coverage, need, supplied=supplied)
                   or _wrong_shape(name, need)
                   or _excluded(need, coverage, name, by_quantity))
         if reason:
@@ -142,7 +146,7 @@ def match(need: Need,
     return SourceChoice(
         slot=need.slot, data_class=need.data_class, rows=ranked, picked=picked,
         sentence=_sentence(need, survivors, dropped), tie=tie,
-        loosened=need.loosen, picked_by_user=bool(need.pick))
+        loosened=need.loosen, picked_by_user=bool(need.pick)), tuple(dict.fromkeys(name for _, name, _ in kept))
 
 
 def _named_first(need: Need, survivors: Sequence[SourceOption],
@@ -234,9 +238,9 @@ def needed(name: str, coverage: Coverage, need: Need) -> list[str]:
     return [param for param in _required(name) if param not in asked]
 
 
-def _unaskable(name: str, coverage: Coverage, need: Need) -> str:
+def _unaskable(name: str, coverage: Coverage, need: Need, *, supplied: Collection[str] = ()) -> str:
     """Why the probe could not call this source at all, or "" where it can; a param is askable only where the NEED holds its value."""
-    needs = needed(name, coverage, need)
+    needs = [param for param in needed(name, coverage, need) if param not in supplied]
     if not needs:
         return ""
     return (f"asks to be called by {', '.join(needs)} and its row "

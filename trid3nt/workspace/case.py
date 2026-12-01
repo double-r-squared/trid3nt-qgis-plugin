@@ -19,6 +19,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -27,7 +28,8 @@ from trid3nt.inputs.user_input import WireArgsError
 from trid3nt.store import objects as storage
 from trid3nt.store.objects import StorageError, sha256_of
 
-from .lock import Lock, _check
+from .lock import Lock, _check, case_root
+from .link_lock import checkpoint_path, kept_files
 from .model import Model
 from .runs import Runs
 from .template import Template, digest, load
@@ -41,6 +43,7 @@ _LAYOUT = ("data", "runs", "versions")
 
 #: What a case links to a store: every file it holds but its cache, which any run rebuilds.
 _UNSERVED = ("cache",)
+_BOUND: ContextVar[tuple[Case, Lock] | None] = ContextVar("trid3nt_bound_case", default=None)
 
 
 def _workflow(template: str) -> Any:
@@ -69,10 +72,20 @@ class Case:
         #: Whether an unresolved coverage shortfall refuses in this case's models, where a model states none.
         self.strict = strict
         self.root = Path(where).expanduser().resolve()
+        case_root(self.root)
         for name in _LAYOUT:
             (self.root / name).mkdir(parents=True, exist_ok=True)
         self.name = self.root.name
         self.lock = Lock(self.root)
+
+    @property
+    def lock(self) -> Lock:
+        held = _BOUND.get()
+        return held[1] if held is not None and held[0] is self else self._lock
+
+    @lock.setter
+    def lock(self, value: Lock) -> None:
+        self._lock = value
 
     def __getattr__(self, template: str) -> Callable[..., Model]:
         if template.startswith("_"):
@@ -264,15 +277,18 @@ class Case:
         from trid3nt.solver.images import bind_lock, reset_lock
         from trid3nt.sources._router.router import bind_pin, reset_pin
 
-        self.lock = Lock(self.root)
-        store, pin = storage.bind_store(storage.FileStore(self.root)), bind_pin(self.lock.pin)
-        images = bind_lock(self.lock)
+        lock = Lock(self.root)
+        bound = _BOUND.set((self, lock))
+        store, pin = storage.bind_store(storage.FileStore(self.root)), bind_pin(lock.pin)
+        images = bind_lock(lock)
         try:
             yield self
         finally:
             reset_lock(images)
             reset_pin(pin)
             storage.reset_store(store)
+            _BOUND.reset(bound)
+            self.lock = lock
 
     def path(self, uri: str) -> Path:
         """Where a case uri or a case-relative path stands in this directory."""
@@ -398,6 +414,13 @@ class Case:
                         f"{path} in this case is not the file pinned there: its sha256 differs from {digest}.")
             entry["uri"] = relative
         for snapshot in snapshots:
+            for path, digest in kept_files(snapshot).items():
+                target = checkpoint_path(self.root, path)
+                if not target.is_file() and lock.data.get("served"):
+                    lock._served(path, digest, checkpoint=True)
+                if not target.is_file():
+                    raise storage.ObjectMissingError("A kept chain checkpoint is absent.")
+                _check(target, digest)
             for row in snapshot["models"].values():
                 pinned.update((row.get("finished") or {}).get("files", {}))
         for files in lock.data.get("studies", {}).values():

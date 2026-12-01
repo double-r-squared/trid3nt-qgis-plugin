@@ -266,7 +266,7 @@ def _composed(held: list[Any], surfaces: list[Any], *, frame: Any, water: Any,
     from trid3nt.routines._raster_layers import label_of
     from trid3nt.routines.merge_surfaces import laid, published
 
-    from .coverage import Coverage, report
+    from .coverage import ACCEPT, INTERPOLATE, MERGE, Coverage, report
     from .vertical_datum import datum_of
 
     grid = laid(surfaces, [label_of(surface, rank) for rank, surface in enumerate(held)],
@@ -274,8 +274,11 @@ def _composed(held: list[Any], surfaces: list[Any], *, frame: Any, water: Any,
     said, reached, blank, shortfall = _covered(grid, water, label, fill=fill, steps=steps, walking=walking)
     if len(surfaces) > 1:
         said.append(_aged(held, grid.labels))
+    applied = ([MERGE] if len(surfaces) > 1 else []) + ([INTERPOLATE] if grid.filled.any() else [])
+    if shortfall is not None and shortfall.accepted:
+        applied.append(ACCEPT)
     report(Coverage(input=label, text=tuple(said), shares=tuple(reached), unmeasured=blank,
-                    steps=tuple(steps or ()), shortfall=shortfall))
+                    steps=tuple(steps or ()), shortfall=shortfall, applied=tuple(applied)))
     if not grid.changed:
         return surfaces[0]
     return published(grid, frame=str(frame or "").strip() or datum_of(surfaces[0]) or None,
