@@ -15,6 +15,8 @@ from typing import Any, Mapping
 
 from trid3nt import case
 from trid3nt.errors import DeclarationError
+from trid3nt.inputs.coverage import INTERPOLATE
+from trid3nt.inputs.slots import DOMAIN
 from trid3nt.workspace import Form, Model
 from trid3nt.runtime.fill import SourceRequest
 
@@ -186,6 +188,9 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form, 
     strict = inputs.pop("strict", None)
     if strict is not None and strict is not True:
         raise DeclarationError("Generation requires a strict fill.", error_code="CODEGEN_STRICT_REQUIRED")
+    if form.steps:
+        model.steps = {name: [(spec.name, dict(spec.args)) for spec in declared]
+                       for name, declared in form.steps.items()}
     time = form.verdicts.get("event_time")
     if time is not None and isinstance(inputs.get("event_time"), str) and inputs["event_time"].lower() == "now":
         inputs["event_time"] = time.value
@@ -194,17 +199,71 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form, 
             inputs.setdefault(name, verdict.value)
 
     lines.extend(("", "# %% Inputs"))
-    for name in dict.fromkeys((*inputs, *form.choices)):
+    order = list(dict.fromkeys((*inputs, *form.choices)))
+    domain = _domain_name(model)
+    if domain is not None and domain in order:
+        order.remove(domain)
+        order.insert(0, domain)
+    for name in order:
         choices = form.choices.get(name, ())
         if not choices:
             lines.append(_set(model, name, inputs[name]))
             continue
         lines.extend(_source_lines(model, name, inputs.get(name), choices))
-    if form.steps:
-        steps = {name: [(step.name, dict(step.args)) for step in declared] for name, declared in form.steps.items()}
-        model.steps = steps
-        lines.extend(("", "# %% Coverage", f"m.steps = {_literal(steps)}"))
+    coverage = _coverage_lines(model, form)
+    if coverage:
+        lines.extend(coverage)
     return "\n".join([*lines, _RUN])
+
+
+#: The setting each interpolation argument comes from, named in the generated script beside it.
+_INTERPOLATION_SETTING = {"algorithm": "FILL_ALGORITHM", "max_distance": "FILL_MAX_DISTANCE"}
+
+
+def _domain_name(model: Model) -> str | None:
+    """The model's domain input name, or ``None`` where the template declares none."""
+    return next((row.name for row in model._workflow.inputs if row.slot is DOMAIN), None)
+
+
+def _coverage_lines(model: Model, form: Form) -> list[str]:
+    """The coverage section: an input whose effective steps interpolate is stated with both its arguments, each
+    untaken one the value the fill resolved and a comment naming its setting; other steps stay as written."""
+    resolved = getattr(form, "interpolation", {}) or {}
+    stated = {}
+    for name, declared in model.steps.items():
+        if name in resolved and any(spec.name == INTERPOLATE for spec in declared):
+            stated[name] = declared
+        elif name in form.steps:
+            stated[name] = declared
+    if not stated:
+        return []
+    lines = ["", "# %% Coverage", "m.steps = {"]
+    for name, declared in stated.items():
+        lines.append(f"    {name!r}: [")
+        for spec in declared:
+            lines.extend(_step_lines(spec, resolved.get(name, {})))
+        lines.append("    ],")
+    lines.append("}")
+    model.steps = {name: [(spec.name, dict(spec.args)) for spec in declared] for name, declared in stated.items()}
+    return lines
+
+
+def _step_lines(spec: Any, resolved: Mapping[str, Any]) -> list[str]:
+    """One step of the coverage mapping, its interpolation both arguments expanded."""
+    if spec.name != INTERPOLATE:
+        return [f"        ({spec.name!r}, {_literal(dict(spec.args))}),"]
+    lines = [f"        ({INTERPOLATE!r}, {{"]
+    for arg, setting in _INTERPOLATION_SETTING.items():
+        if arg in dict(spec.args):
+            value, comment = dict(spec.args)[arg], ""
+        else:
+            if arg not in resolved:
+                raise DeclarationError("A generated script needs the interpolation the fill resolved.",
+                                       error_code="CODEGEN_STEP_VALUES_MISSING")
+            value, comment = resolved[arg], f"  # setting {setting}"
+        lines.append(f"            {arg!r}: {_literal(value)},{comment}")
+    lines.append("        }),")
+    return lines
 
 
 def _source_lines(model: Model, name: str, value: Any, choices: tuple[SourceRequest, ...]) -> list[str]:

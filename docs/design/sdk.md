@@ -305,9 +305,17 @@ request arguments. A bare `{"source": name}` still uses the slot's full request.
 `Form.choices` records the successful requests per input in order, including the
 source, its rank among the eligible rows the matcher exposed, candidate count,
 and the request options. An ordered bed walk becomes a list of source
-declarations. `Form.steps` carries the coverage overrides the run stated.
-The generator renders those overrides, including accepts, and uses the template's
-declared defaults for the remaining steps.
+declarations. The domain, where the template declares one, is written as the
+first input whenever the run states it, chose its source or reviewed a polygon
+or layer; a point-seeded domain is left to its template find line, and a
+domainless native entry gets no domain. `Form.steps` carries the coverage
+overrides the run stated and `Form.interpolation` the interpolation each input's
+effective steps resolved to at the fill. The generator renders the effective
+steps - the run's overrides, else the template's defaults - expanding
+`interpolate_surface` with both its arguments: an explicit caller value as
+written, an untaken one the value the fill resolved, commented with the setting
+it came from. A later setting change therefore cannot alter the replayed deck.
+Other steps are written bare.
 
 The generator checks assignments through a fresh Model. It then runs the
 candidate file's fill in a fresh interpreter with the harness and server
