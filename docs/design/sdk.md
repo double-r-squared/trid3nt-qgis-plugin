@@ -474,6 +474,10 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
   tools (`trid3nt/routines/`), callable from a script inside `c.bound()` as from chat: each returns a two-band
   raster whose band 2 names each cell's source (`FILLED` for an interpolated cell), with the share each source
   reached and the share nothing reached. The bed slot lays its surfaces through the same code.
+- `condition_dem(dem)` fills pits, depressions and flats on the input raster's grid. `delineate_watershed(dem, at=...)`
+  traces from the DEM cell containing the EPSG:4326 point; that point is never moved. A cell is viable when D8
+  accumulation reaches 100 cells, matching `fetch_watershed`'s stream criterion. A miss refuses with the nearest
+  viable cell's coordinates and distance, and a basin touching the DEM edge refuses as truncated.
 - COVERAGE AS DATA. Each input whose ingestion measures its coverage reports a `Coverage` on the form: the
   coverage lines the ingestion already says (on the card and the journal), the share each source valued over the
   water (the grid where the domain was cut with no polygon), the share nothing valued, the steps in force, and the

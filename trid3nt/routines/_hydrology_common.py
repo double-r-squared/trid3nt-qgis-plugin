@@ -214,15 +214,21 @@ def _conditioned(grid: Any, dem: Any) -> Any:
     return grid.resolve_flats(grid.fill_depressions(grid.fill_pits(dem)))
 
 
+def _flow_analysis(grid: Any, dem: Any) -> tuple[Any, Any]:
+    """Flow direction and accumulation over a DEM already on its final surface."""
+    # nodata_out MUST be numpy-typed scalars: pysheds 0.4 hands them to
+    # np.can_cast, which rejects Python ints/floats under NEP-50 numpy.
+    fdir = grid.flowdir(dem, nodata_out=np.int64(0))
+    acc = grid.accumulation(fdir, nodata_out=np.float64(0))
+    return fdir, acc
+
+
 def _condition_dem(dem_path: str) -> tuple[Any, Any, Any]:
-    """pysheds conditioning chain -> ``(grid, fdir, acc)``."""
+    """pysheds conditioning chain and flow analysis -> ``(grid, fdir, acc)``."""
     grid, dem = _open_dem(dem_path)
     try:
         inflated = _conditioned(grid, dem)
-        # nodata_out MUST be numpy-typed scalars: pysheds 0.4 hands them to
-        # np.can_cast, which rejects Python ints/floats under NEP-50 numpy.
-        fdir = grid.flowdir(inflated, nodata_out=np.int64(0))
-        acc = grid.accumulation(fdir, nodata_out=np.float64(0))
+        fdir, acc = _flow_analysis(grid, inflated)
     except Exception as exc:  # noqa: BLE001
         raise HydrologyUpstreamError(
             f"pysheds DEM conditioning / flow analysis failed: {exc}"
@@ -230,7 +236,7 @@ def _condition_dem(dem_path: str) -> tuple[Any, Any, Any]:
     return grid, fdir, acc
 
 
-def write_conditioned_dem(dem_path: str, out_path: str) -> str:
+def write_conditioned_dem(dem_path: str, out_path: str, *, dtype: str | None = "float32") -> str:
     """The delineator's own conditioning chain, written back out as a raster.
     The profile is the source raster's, so nothing but the elevations moves.
     """
@@ -239,14 +245,16 @@ def write_conditioned_dem(dem_path: str, out_path: str) -> str:
     grid, dem = _open_dem(dem_path)
     # A bed painted from the RAW DEM ponds in the pits the delineation fills, so published depth would scale with a terrain artifact.
     try:
-        inflated = np.asarray(_conditioned(grid, dem), dtype="float32")
+        conditioned = _conditioned(grid, dem)
+        inflated = (np.asarray(conditioned) if dtype is None
+                    else np.asarray(conditioned, dtype=dtype))
     except Exception as exc:  # noqa: BLE001
         raise HydrologyUpstreamError(
             f"pysheds DEM conditioning failed for {dem_path!r}: {exc}"
         ) from exc
     with rasterio.open(dem_path) as src:
         profile = src.profile
-    profile.update(dtype="float32", count=1)
+    profile.update(dtype=str(inflated.dtype), count=1)
     with rasterio.open(out_path, "w", **profile) as dst:
         dst.write(inflated, 1)
     return out_path

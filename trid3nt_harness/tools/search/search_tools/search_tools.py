@@ -243,7 +243,7 @@ def _compose_corpus_from_tree() -> dict[str, list[str]]:
     # The tool tree spans both packages; sorting by the package-relative path keeps one merge order.
     roots = (Path(trid3nt.__file__).resolve().parent, harness_dir)
     composed: dict[str, list[str]] = {}
-    for sub in ("tools", "sources", "mesh", "solver", "templates"):
+    for sub in ("tools", "sources", "mesh", "solver", "templates", "routines"):
         found = [(cpath.relative_to(root), cpath) for root in roots if (root / sub).is_dir()
                  for cpath in (root / sub).rglob("corpus.yaml")]
         for _, cpath in sorted(found):

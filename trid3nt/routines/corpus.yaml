@@ -1,0 +1,12 @@
+condition_dem:
+  - condition a DEM by filling pits and depressions
+  - prepare terrain elevations before computing flow direction
+  - condition this elevation raster before delineating a basin
+  - remove sinks and flats from a digital elevation model
+  - fill terrain depressions in the DEM without changing its grid
+delineate_watershed:
+  - delineate the watershed upstream of this outlet point
+  - trace a D8 catchment from the cell containing this point
+  - find the drainage basin at this stream location
+  - create the basin polygon and outlet run for this point
+  - delineate a watershed from a conditioned elevation raster

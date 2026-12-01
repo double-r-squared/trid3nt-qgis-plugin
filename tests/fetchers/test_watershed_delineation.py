@@ -210,3 +210,89 @@ def test_a_pour_point_off_the_grid_refuses(spec, valley_dem, tmp_path):
 def test_a_missing_dem_refuses_rather_than_fetching_one(spec, tmp_path):
     with pytest.raises(RouterInputError):
         _basin(spec, _lonlat(CENTER_COL, 50), "", str(tmp_path))
+
+
+def test_condition_then_exact_cell_delineation_records_legacy_snap_difference(spec, tmp_path):
+    import json
+
+    from shapely.geometry import shape
+    from pyproj import Transformer
+    from rasterio.transform import from_origin
+
+    from trid3nt.routines.condition_dem import conditioned_dem
+    from trid3nt.routines.delineate_watershed import delineated_watershed
+    from trid3nt.sources.hydrology.fetch_watershed.hooks import _outlet_run
+
+    at = (-83.40402, 35.05746)
+    to_grid = Transformer.from_crs(4326, 5070, always_xy=True)
+    center_x, center_y = to_grid.transform(*at)
+    n, center = 100, 50
+    rows, cols = np.mgrid[0:n, 0:n]
+    radius = np.hypot(rows - center, cols - center)
+    elevations = 500.0 + (center - rows) * 0.5 + np.abs(cols - center) * 2.0
+    elevations[(radius >= 18) & (radius <= 21)] = 700.0
+    corridor = (np.abs(cols - center) <= 2) & (rows >= center)
+    elevations[corridor] = 480.0 - (rows[corridor] - center) * 0.5
+    elevations[radius > 21] = 450.0 - (radius[radius > 21] - 21) * 0.5
+    raw_dem = _write(
+        str(tmp_path / "coweeta_dem.tif"), elevations,
+        from_origin(center_x - (center + 0.5) * 30,
+                    center_y + (center + 0.5) * 30, 30, 30), "EPSG:5070")
+    conditioned = conditioned_dem(raw_dem, output_dir=str(tmp_path))
+    result = delineated_watershed(conditioned, at, output_dir=str(tmp_path))
+    with open(result.uri, encoding="utf-8") as handle:
+        features = json.load(handle)["features"]
+    derived = {feature["properties"]["part"]: feature for feature in features}
+
+    legacy_geometry, legacy_metadata, _notes = _basin(spec, at, raw_dem, str(tmp_path))
+    legacy_outlet = _outlet_run(
+        legacy_geometry,
+        (legacy_metadata["snapped_lon"], legacy_metadata["snapped_lat"]), 30)
+    from pyproj import Geod
+    from trid3nt.inputs.boundary import RATING
+
+    new_point = (derived["basin"]["properties"]["snapped_lon"],
+                 derived["basin"]["properties"]["snapped_lat"])
+    old_point = (legacy_metadata["snapped_lon"], legacy_metadata["snapped_lat"])
+    moved_m = Geod(ellps="WGS84").inv(*at, *old_point)[2]
+    assert Geod(ellps="WGS84").inv(*at, *new_point)[2] < 1.0
+    assert derived["outlet"]["properties"]["type"] == RATING
+    if moved_m < 1.0:
+        assert shape(derived["basin"]["geometry"]).equals(shape(legacy_geometry))
+        assert shape(derived["outlet"]["geometry"]).equals(shape(legacy_outlet))
+    else:
+        assert moved_m > 100.0
+        assert not shape(derived["basin"]["geometry"]).equals(shape(legacy_geometry))
+
+
+def test_nonviable_cell_refuses_with_nearest_viable_fixit(valley_dem, tmp_path):
+    from trid3nt.routines import OpsError
+    from trid3nt.routines.condition_dem import conditioned_dem
+    from trid3nt.routines.delineate_watershed import (
+        WatershedPointNotViableError,
+        delineated_watershed,
+    )
+
+    conditioned = conditioned_dem(valley_dem, output_dir=str(tmp_path))
+    at = _lonlat(CENTER_COL + 15, 30)
+    with pytest.raises(WatershedPointNotViableError) as error:
+        delineated_watershed(conditioned, at, output_dir=str(tmp_path))
+    assert isinstance(error.value, OpsError)
+    assert error.value.error_code == "DELINEATE_WATERSHED_POINT_NOT_VIABLE"
+    assert error.value.retryable is True
+    assert error.value.hint["distance_m"] > 0
+    assert "nearest viable cell" in str(error.value).lower()
+    assert "no point was moved" in str(error.value).lower()
+
+
+def test_delineation_refuses_a_basin_cut_by_the_dem_edge(valley_dem, tmp_path):
+    from trid3nt.routines import OpsError
+    from trid3nt.routines.condition_dem import conditioned_dem
+    from trid3nt.routines.delineate_watershed import delineated_watershed
+
+    conditioned = conditioned_dem(valley_dem, output_dir=str(tmp_path))
+    at = _lonlat(CENTER_COL, 59)
+    with pytest.raises(OpsError) as error:
+        delineated_watershed(conditioned, at, output_dir=str(tmp_path))
+    assert error.value.error_code == "DELINEATE_WATERSHED_TRUNCATED"
+    assert "DEM edge" in str(error.value)

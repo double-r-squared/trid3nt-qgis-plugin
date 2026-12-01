@@ -49,6 +49,8 @@ HEAD = (
 )
 
 TAIL = (
+    ("condition_dem", "trid3nt.routines.condition_dem"),
+    ("delineate_watershed", "trid3nt.routines.delineate_watershed"),
     ("drop_minor_divergences", "trid3nt.routines.drop_minor_divergences"),
     ("interpolate_surface", "trid3nt.routines.interpolate_surface"),
     ("mark_lake_outlets", "trid3nt.routines.mark_lake_outlets"),
