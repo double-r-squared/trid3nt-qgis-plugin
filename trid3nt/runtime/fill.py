@@ -485,27 +485,6 @@ def _steps_of(env: _Env, decl: Input) -> tuple[Any, ...]:
     return tuple(env.steps.get(decl.name, decl.coverage_steps))
 
 
-def _resolved_interpolations(state: Fill, declared: Mapping[str, Input]) -> dict[str, dict[str, Any]]:
-    """Each input's effective interpolation resolved under this fill's bindings, by input: a replay states these
-    values, so changing a setting after codegen cannot change the deck it re-stages."""
-    from trid3nt.inputs.coverage import INTERPOLATE, named
-    from trid3nt.settings import setting
-
-    held = {}
-    for row in declared.values():
-        if not getattr(row.slot, "steps", None):
-            continue
-        found = named(state.steps.get(row.name, row.coverage_steps), INTERPOLATE)
-        if found is None:
-            continue
-        held[row.name] = {
-            "algorithm": found.arg("algorithm") if found.arg("algorithm") is not None else setting("FILL_ALGORITHM"),
-            "max_distance": (found.arg("max_distance") if found.arg("max_distance") is not None
-                             else setting("FILL_MAX_DISTANCE")),
-        }
-    return held
-
-
 async def _remedied(env: _Env, decl: Input, laid: Sequence[str] = ()) -> None:
     """The input's reported shortfall with the merges that could answer it put first: each source the match ranks
     for it that the bed has not laid, by name."""
@@ -1344,9 +1323,6 @@ class Fill:
     model: Mapping[str, str] | None = None
     #: The coverage steps the run states for an input, by name, over the ones its row declares; none on a call.
     steps: Mapping[str, tuple[Any, ...]] = field(default_factory=dict)
-    #: Each input's effective interpolation resolved under this fill's bindings, by input: the algorithm and the
-    #: reach a replay states, so a later setting change cannot alter what this fill ran.
-    interpolations: dict[str, dict[str, Any]] = field(default_factory=dict)
     #: What each input's data covers, by name, as its ingestion reported it.
     coverage: dict[str, Any] = field(default_factory=dict)
 
@@ -1455,7 +1431,6 @@ async def fill(state: Fill, values: Mapping[str, Any]) -> Fill:
         for name, note in moves.items():
             if name in state.inputs:
                 state.inputs[name] = dataclasses.replace(state.inputs[name], note=note)
-        state.interpolations = _resolved_interpolations(state, declared)
     finally:
         for held, drain, token in zip(state.said, (
                 drain_notes, journal.drain_choices,

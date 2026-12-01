@@ -72,9 +72,6 @@ class Form:
     warnings: tuple[Shortfall | TemplateDrift | StudyStale, ...] = ()
     choices: Mapping[str, tuple[SourceRequest, ...]] = field(default_factory=dict)
     steps: Mapping[str, tuple[Step, ...]] = field(default_factory=dict)
-    #: Each input's effective interpolation as the fill resolved it, by input: the ``algorithm`` and
-    #: ``max_distance`` a generated script states so a later setting change cannot move the deck.
-    interpolation: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     review_choices: tuple[Any, ...] = ()
     review_coverage: tuple[str, ...] = ()
 
@@ -924,7 +921,7 @@ def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | 
                 warnings=warnings + ((warning,) if warning is not None else ()),
                 choices={name: tuple(choices) for name, choices in
                          (state.env.choices or {}).items()} if state.env is not None else {},
-                steps=dict(state.steps), interpolation=dict(state.interpolations))
+                steps=dict(state.steps))
 
 
 def _staged(root: Path, deck: Deck | None) -> Staged | None:
