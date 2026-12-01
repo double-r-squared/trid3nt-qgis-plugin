@@ -93,13 +93,14 @@ LOOSEN_DATUM = "datum"
 
 
 def sources_with_coverage() -> list[tuple[str, Coverage]]:
-    """Every row every registered fetcher states, by source name.
+    """Every row every declared fetcher states, by source name.
 
     ONE PAIR PER ROW: a source serving two classes is two candidates, filtered on the class each serves.
-    A source with no row is never matched."""
-    from trid3nt.sources._router.registration import _SPEC_REGISTRY
+    A source with no row is never matched. The rows are read off the tree on first call, so a caller
+    that imported no fetcher still sees them."""
+    from trid3nt.sources._router.registration import declared_specs
 
-    return sorted(((name, row) for name, spec in _SPEC_REGISTRY.items()
+    return sorted(((name, row) for name, spec in declared_specs().items()
                    for row in spec.coverage),
                   key=lambda pair: (pair[0], pair[1].data_class))
 

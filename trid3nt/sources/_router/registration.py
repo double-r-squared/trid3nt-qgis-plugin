@@ -29,6 +29,7 @@ __all__ = [
     "register_spec",
     "register_specs_from_tree",
     "registered_spec_names",
+    "declared_specs",
     "clear_specs_for_tests",
 ]
 
@@ -250,6 +251,16 @@ def get_spec(name: str) -> SourceSpec | None:
         raise SpecLoadError(f"{path}: the row is named {spec.name!r} but its directory is {name!r}")
     _SPEC_REGISTRY[name] = spec
     return spec
+
+
+def declared_specs() -> dict[str, SourceSpec]:
+    """Every declared row's spec, read from the tree on first call; a failing row is logged and skipped."""
+    for name in tuple(_rows()):
+        try:
+            get_spec(name)
+        except Exception:  # noqa: BLE001 -- one bad row must not brick the match
+            logger.error("router.registration: failed to read row %r", name, exc_info=True)
+    return dict(_SPEC_REGISTRY)
 
 
 def register_source(name: str) -> str:

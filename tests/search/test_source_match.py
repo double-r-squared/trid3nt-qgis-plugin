@@ -8,6 +8,11 @@ run states."""
 from __future__ import annotations
 
 import dataclasses
+import json
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -26,6 +31,7 @@ CONUS = [[(-125.0, 24.0), (-66.0, 24.0), (-66.0, 50.0), (-125.0, 50.0)]]
 EUROPE = [[(-10.0, 36.0), (30.0, 36.0), (30.0, 60.0), (-10.0, 60.0)]]
 
 WILLAMETTE = (-122.67, 45.52)
+REPO = Path(__file__).resolve().parents[2]
 
 #: THE MOMENT a record is read at. A series source is not asked over a window
 #: nobody stated, so every need for one here states its own.
@@ -546,6 +552,26 @@ def test_every_series_row_of_the_registry_is_unasked_without_a_moment():
                             opens=DURING, until=UNTIL), [(name, row)])
         assert NO_MOMENT not in " ".join(r.excluded or "" for r in stated.rows), \
             (name, row.data_class)
+
+
+def test_a_template_read_through_the_library_reaches_the_declared_rows():
+    """A template resolved in a fresh process imports no fetcher, yet the match
+    must still find every declared row: a script template is read, never imported."""
+    code = textwrap.dedent("""
+        import json
+
+        from trid3nt import templates
+        from trid3nt.runtime.match import sources_with_coverage
+
+        templates.get("modflow_water_table")
+        rows = sources_with_coverage()
+        print(json.dumps(sorted({row.data_class for _name, row in rows})))
+        """)
+    done = subprocess.run([sys.executable, "-c", code], cwd=REPO,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-3000:]
+    classes = set(json.loads(done.stdout.strip().splitlines()[-1]))
+    assert {"terrain", "hydrography"} <= classes
 
 
 def _asked_over(monkeypatch, cadence, params, name):
