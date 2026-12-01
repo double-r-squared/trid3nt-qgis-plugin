@@ -164,7 +164,7 @@ def test_the_source_a_slot_was_filled_from_is_on_the_card():
 
     token = bind_choices()
     try:
-        slot_choice(SourceChoice(slot="bed", need="elevation", picked="fetch_gebco",
+        slot_choice(SourceChoice(slot="bed", data_class="elevation", picked="fetch_gebco",
                                  sentence="fetch_gebco covers the whole extent."))
         rows = _source_rows()
     finally:
@@ -182,8 +182,8 @@ def test_a_composed_bed_names_each_surface_so_the_sheet_rows_stay_unique():
     token = bind_choices()
     try:
         for picked in ("fetch_a", "fetch_b", "fetch_c"):
-            slot_choice(SourceChoice(slot="bed", need="elevation", picked=picked, sentence="x"))
-        slot_choice(SourceChoice(slot="wind", need="wind", picked="fetch_w", sentence="x"))
+            slot_choice(SourceChoice(slot="bed", data_class="elevation", picked=picked, sentence="x"))
+        slot_choice(SourceChoice(slot="wind", data_class="wind", picked="fetch_w", sentence="x"))
         rows = _source_rows()
     finally:
         drain_choices(token)

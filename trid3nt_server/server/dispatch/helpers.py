@@ -99,7 +99,7 @@ def _default_declarable_registry() -> dict[str, Any]:
     """The DEFAULT per-turn declarable tool set, resolved by registry lookup:
     every tool except the ``catalog`` and ``internal`` tiers, which are
     registry-resolvable but never declared to the model, and every data source,
-    which the model reaches through ``find_sources`` and ``fetch``."""
+    which the model reaches through ``find`` and ``fetch``."""
     from trid3nt.sources._router.registration import registered_spec_names
 
     sources = registered_spec_names()

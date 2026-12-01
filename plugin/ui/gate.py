@@ -141,7 +141,7 @@ class SourceChoiceRow:
     """The ranked list a matched DATA slot was filled from."""
 
     slot: str
-    need: str = ""
+    data_class: str = ""
     rows: list = field(default_factory=list)
     picked: str = ""
     sentence: str = ""
@@ -290,7 +290,7 @@ def _parse_source_choice(raw: object) -> Optional[SourceChoiceRow]:
             excluded=str(row.get("excluded") or ""))
         for row in (raw.get("rows") or []) if isinstance(row, dict)]
     return SourceChoiceRow(
-        slot=str(raw.get("slot")), need=str(raw.get("need") or ""),
+        slot=str(raw.get("slot")), data_class=str(raw.get("data_class") or ""),
         rows=options, picked=str(raw.get("picked") or ""),
         sentence=str(raw.get("sentence") or ""), tie=bool(raw.get("tie")),
         loosened=str(raw.get("loosened") or ""),

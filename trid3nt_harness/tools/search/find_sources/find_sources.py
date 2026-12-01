@@ -33,12 +33,12 @@ logger = logging.getLogger("trid3nt_harness.tools.search.find_sources")
 class FindSourcesError(RuntimeError):
     """The class asked about is not one a source can be filtered on."""
 
-    error_code = "FIND_SOURCES_NEED_UNKNOWN"
+    error_code = "FIND_SOURCES_DATA_CLASS_UNKNOWN"
     retryable = False
 
 
 class FindSourcesAskError(FindSourcesError):
-    """Neither or both of ``need`` and ``query`` came."""
+    """Neither or both of ``data_class`` and ``query`` came."""
 
     error_code = "FIND_SOURCES_ASK_UNCLEAR"
 
@@ -65,7 +65,7 @@ _METADATA = AtomicToolMetadata(
     idempotent_hint=True,
 )
 async def find_sources(
-    need: DataClass | None = None,
+    data_class: DataClass | None = None,
     place: list[float] | None = None,
     window: list[str] | None = None,
     frame: str = "",
@@ -79,7 +79,7 @@ async def find_sources(
     FIRST, then `fetch("S1")` with a row's handle; change a row with
     `fetch("S1", edits={"box": [...], "window": [...]})`. Never copy a row into args.
 
-    Pass `need` ONE class of the coverage vocabulary for a ranked list at a place, or
+    Pass `data_class` ONE class of the coverage vocabulary for a ranked list at a place, or
     `query` free text for the sources whose words match best, unranked. `place` is a
     point, a [west, south, east, north] box or a drawn area. `window` is one moment or
     [opens, closes]; unstated, it is the moment now. `frame` is the run's datum.
@@ -88,15 +88,15 @@ async def find_sources(
     or "needs: X" - pass X in edits), `box`, `window`, `also accepts`. `not reaching`
     lists rows that do not reach, each with the edit that would.
     """
-    if bool(need) == bool(query and str(query).strip()):
+    if bool(data_class) == bool(query and str(query).strip()):
         raise FindSourcesAskError(
-            "pass exactly one of need (a data class: " + ", ".join(DATA_CLASSES)
+            "pass exactly one of data_class (a data class: " + ", ".join(DATA_CLASSES)
             + ") or query (free text naming what you want).")
     bbox, lon, lat = await _place(place)
     opens, until = window_of(window)
-    if not need:
+    if not data_class:
         return {"results": await _query(str(query).strip(), bbox, lon, lat, opens, until)}
-    data_class = str(need or "").strip()
+    data_class = str(data_class or "").strip()
     if data_class not in DATA_CLASSES:
         raise FindSourcesError(
             f"{data_class!r} is not a class a source states coverage in. The "
@@ -157,9 +157,9 @@ def _source_row(name: str, about: str, bbox: Sequence[float] | None,
     from trid3nt.sources._router.registration import get_spec
 
     classes = sorted({row.data_class for row in getattr(get_spec(name), "coverage", ())})
-    picked = SourceChoice(slot="query", need=classes[0] if classes else "query",
+    picked = SourceChoice(slot="query", data_class=classes[0] if classes else "query",
                           picked=name)
-    need = Need(slot="query", data_class=picked.need, lon=lon, lat=lat,
+    need = Need(slot="query", data_class=picked.data_class, lon=lon, lat=lat,
                 opens=opens, until=until)
     return _shown(name, about.split("\n", 1)[0].strip(), picked, bbox, need, purpose="")
 
@@ -182,7 +182,7 @@ def _shown(name: str, what: str, picked: SourceChoice, bbox: Sequence[float] | N
     """A filled row as the model reads it, its request held under a fresh handle."""
     request = filled(picked, purpose, bbox, need)
     status, box, accepts = shown_params(name, picked, request)
-    held = {"source": name, "args": request, "class": picked.need,
+    held = {"source": name, "args": request, "class": picked.data_class,
             "kind": getattr(picked_row(picked), "kind", ""),
             "box": list(bbox) if bbox is not None else None,
             "opens": need.opens, "until": need.until, "frame": need.frame}

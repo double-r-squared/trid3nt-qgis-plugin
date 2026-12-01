@@ -120,15 +120,15 @@ asking. A row STATES its slot as its type - `Input(BED)`, one of the types in
 (`Input(tool(...))`; the producer is the runtime's, `runtime/data.py`)
 and is named freely; a row that states neither is a plain one, read by whatever
 declared it. A class the stated slot does not read refuses where it is written.
-`need(geometry=...)` with no class is the USER-PROMPT FETCH - the shape the
-person draws or hands in, absorbing what they supply (`need` with a class is the
+`find(geometry=...)` with no class is the USER-PROMPT FETCH - the shape the
+person draws or hands in, absorbing what they supply (`find(data_class=...)` with a class is the
 catalog match, and a geometry with it is the shape the matched source is read
 as). `stated()` is the ONE standing of "the user may state one; unstated the
 run's own machinery answers" - the supplied mesh the builder replaces, the
 mesher's own edge, the moment a dated source asks for at its own parameter -
 and carries no verdict, no refusal and no sentence.
 
-`optional_find()` (after `need`) is the standing of "fill this where a source covers, else go on without
+`optional_find()` (after `find`) is the standing of "fill this where a source covers, else go on without
 it": a need the match answers with no source leaves the row unfilled (no verdict against the run; the
 probe's own journal line, "nothing measures ... here", says its absence once) instead of rejecting it, and
 the user can still state it. A source that matched and then failed is not an absence and still refuses.
@@ -208,7 +208,7 @@ journaled as placed by the domain alone; outside it it is off, never the inflow.
 handed in, and a run whose domain is no river reach, rank as before. The gauge's
 published drainage area is not checked against the reach's.
 
-AN OBSERVE ROW IS READ AT AN INSTANT AND MAY TAKE A SET. `need(..., when="snapshot")`
+AN OBSERVE ROW IS READ AT AN INSTANT AND MAY TAKE A SET. `find(data_class=..., when="snapshot")`
 names the run input holding the instant the record is asked and read at, apart from the
 moment the run opens at; unstated, the row reads at the run's moment as before, and a
 stated instant spans no forcing window. An unparseable instant refuses by its input's
@@ -216,12 +216,12 @@ name. The reading keeps the instant it was asked at, and a check reads the saved
 the reading's own window holds (thirty days back, a day ahead), nearest its sample; with
 no saved time in that window it reads the nearest saved time and the journal names it
 and how many days away it is - never the nearest silently.
-`need(..., every=True)` takes every site the window holds rather than the nearest, and
+`find(data_class=..., every=True)` takes every site the window holds rather than the nearest, and
 a read placed at the set is each site through the engine's own one-site read: a site
 the mesh does not hold is left out and journalled, never moved, and the checks publish
 as ONE comparison chart (measured across, modelled up, the line of agreement) through
 the chart format. A read that checks nothing at a site has no comparison and refuses.
-`need(..., measured="solute")` names the run input stating WHAT is measured in the
+`find(data_class=..., measured="solute")` names the run input stating WHAT is measured in the
 source's own word ("Boron"): the source is asked for that word in place of its
 vocabulary's word for `of`, and a row that cannot be told it (no `need:of` ask) leaves
 the match. `of` still names the published variable and its unit.
@@ -429,7 +429,7 @@ neither.
 some row of the class states that word as the quantity its source publishes
 (`normalize.quantity` in the fetcher's `source.yaml`, read where the row is
 loaded), the match keeps only the rows publishing it: the three CONUS aquifer
-rasters share "aquifer property", so `need("aquifer property",
+rasters share "aquifer property", so `find(data_class="aquifer property",
 of="aquifer_transmissivity")` takes the transmissivity grid and drops the
 thickness and the recharge by name. Anywhere else `of` is a COLUMN word - the
 published variable a record carries (`of="TEMPERATURE"` on a water quality
@@ -733,7 +733,7 @@ interrupt of an SDK caller stops its waiting on the runner, never the wait on th
 ## Green-Ampt infiltration - the soil row and the conductivity it hands
 
 `telemac_rain_on_soil` is the rain-on-grid catchment with TELEMAC-2D's RAINFALL-RUNOFF MODEL 3. Its
-SOIL row (`inputs/slots.py`, `inputs/soil.py`) matches the sand fraction (`need("soil", of="sand")`;
+SOIL row (`inputs/slots.py`, `inputs/soil.py`) matches the sand fraction (`find(data_class="soil", of="sand")`;
 SoilGrids is the soil row that asks by the property's own word) and produces the silt, clay and
 organic carbon beside it on the same grid; its ingestion composes the `green_ampt_parameters` derive,
 which classes each cell on its three fractions as given (USDA Soil Survey Manual ch. 3; a cell in no

@@ -70,7 +70,7 @@ def _domain_unmeasured(message: str) -> Exception:
 def _refuse_dry(where: str) -> None:
     """A closed body that opened at nothing (no edge, datum bed, empty level slot) would solve a dry basin and publish it; refuses naming the slot."""
     asked = [choice for choice in run_choices()
-             if choice.need == _LEVEL_CLASS and not choice.picked]
+             if choice.data_class == _LEVEL_CLASS and not choice.picked]
     if not asked:
         return
     slot, rows = asked[0].slot, asked[0].rows

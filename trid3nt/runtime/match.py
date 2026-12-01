@@ -139,7 +139,7 @@ def match(need: Need,
     ranked = (survivors + dropped)[:RANKED_ROWS]
     picked = survivors[0].fetcher if survivors else ""
     return SourceChoice(
-        slot=need.slot, need=need.data_class, rows=ranked, picked=picked,
+        slot=need.slot, data_class=need.data_class, rows=ranked, picked=picked,
         sentence=_sentence(need, survivors, dropped), tie=tie,
         loosened=need.loosen, picked_by_user=bool(need.pick))
 
@@ -477,7 +477,7 @@ def picked_row(choice: SourceChoice) -> Coverage | None:
     kind = next((row.kind for row in choice.rows
                  if row.fetcher == choice.picked and not row.excluded), "")
     return next((row for row in spec.coverage
-                 if row.data_class == choice.need
+                 if row.data_class == choice.data_class
                  and (not kind or row.kind == kind)), None)
 
 
@@ -719,7 +719,7 @@ def _probe_sentence(choice: SourceChoice, rows: Sequence[SourceOption],
     each = "; ".join(f"{row.fetcher} {row.excluded}" for row in tried)
     named = _named_exclusions([row for row in rows if row.excluded
                                and not row.excluded.startswith(HELD_NOTHING)])
-    return (f"{choice.slot}: nothing measures {choice.need} here - every source "
+    return (f"{choice.slot}: nothing measures {choice.data_class} here - every source "
             f"asked held nothing: {each}"
             + (f"; not asked: {named}" if named else "")
             + ". State the value on the call, or ask about a place or a "

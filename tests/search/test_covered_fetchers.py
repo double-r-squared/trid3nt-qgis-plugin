@@ -129,7 +129,7 @@ def test_the_model_is_given_the_door_with_the_vocabulary_on_it_and_no_source(reg
 
     decls = {d.name: d for d in build_tool_declarations(_default_declarable_registry())}
     assert {FIND_SOURCES, "fetch"} <= set(decls)
-    assert decls[FIND_SOURCES].schema["properties"]["need"]["enum"] == list(DATA_CLASSES)
+    assert decls[FIND_SOURCES].schema["properties"]["data_class"]["enum"] == list(DATA_CLASSES)
     assert not [name for name in decls if name.startswith("fetch_")]
 
 

@@ -610,7 +610,7 @@ def _matched_row(choice: SourceChoice, fetcher: str) -> Any:
     Named by the class asked for and the kind ranked, so a slot is told the statement of the row that answered."""
     kind = next((row.kind for row in choice.rows
                  if row.fetcher == fetcher and not row.excluded), "")
-    return _fetcher_row(fetcher, choice.need, kind) if fetcher else None
+    return _fetcher_row(fetcher, choice.data_class, kind) if fetcher else None
 
 
 def _mesh_m(env: _Env) -> float | None:
@@ -769,7 +769,7 @@ async def _ask_for(env: _Env, choice: SourceChoice,
         choice, decl.name.replace("_", " "),
         _around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env)) if dom is not None and dom.bbox
         else None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)),
-        Need(slot=decl.name, data_class=choice.need, lon=lon, lat=lat,
+        Need(slot=decl.name, data_class=choice.data_class, lon=lon, lat=lat,
              opens=str(opens) if opens else None,
              until=_closes(opens, _window(env, decl))),
         {"span_km": _span_km(env, decl), "of": _asked_of(decl, seed) or None,

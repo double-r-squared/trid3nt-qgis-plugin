@@ -42,7 +42,7 @@ MAX_K = 200
 # A browse TREE is refused: it multiplies wrong turns, each a full round trip, and grows dead ends faster than the corpus.
 
 #: The always-visible floor: tools that must NEVER be retrieved out - the prerequisite primitives, the discovery escape hatch, cross-cutting actions.
-#: No engine template (flooring one biases every turn), no publish tool (emission is automatic), no data source (found through find_sources, called through fetch).
+#: No engine template (flooring one biases every turn), no publish tool (emission is automatic), no data source (found through find, called through fetch).
 CORE_FLOOR: frozenset[str] = frozenset(
     {
         "geocode_location",
@@ -188,7 +188,7 @@ def split_steps(text: str) -> list[str]:
 def _step_matches(step: str, index: Any, margin: float, minimum: float) -> list[tuple[str, float]]:
     """One step's tools: the best by similarity and every tool within ``margin`` of it, best RRF order first; none below ``minimum``.
 
-    A tool with several documents (find_sources has one per data class and source) counts at its best one."""
+    A tool with several documents (find has one per data class and source) counts at its best one."""
     sims = doc_similarities(step, index)
     if sims is None:
         return []

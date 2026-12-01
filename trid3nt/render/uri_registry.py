@@ -46,7 +46,7 @@ RESOLVABLE_URI_PARAMS: frozenset[str] = frozenset({"layer_uri", "model_setup_uri
 #: The short per-case layer-handle shape minted at the emit seam; case-insensitive on resolve, leading zeros normalize (``L07`` == ``L7``).
 SHORT_HANDLE_RE = re.compile(r"^[Ll](\d+)$")
 
-#: The per-case source-row handle shape find_sources mints; case-insensitive on resolve, leading zeros normalize.
+#: The per-case source-row handle shape find mints; case-insensitive on resolve, leading zeros normalize.
 SOURCE_HANDLE_RE = re.compile(r"^[Ss](\d+)$")
 
 #: Guard against pathological mint growth; records themselves cap at 1024.
@@ -167,7 +167,7 @@ class SessionUriRegistry:
     _uri_to_short: dict[str, str] = field(default_factory=dict)
     _short_seq: int = 0
     _shorts_dirty: bool = False
-    # Source-row handles (``S<n>``), each holding the request find_sources filled and showed. Minted and persisted
+    # Source-row handles (``S<n>``), each holding the request find filled and showed. Minted and persisted
     # beside the layer shorts, in the same map, so a number the model has seen is never reused within the Case.
     _requests: OrderedDict[str, dict] = field(default_factory=OrderedDict)
     _request_seq: int = 0

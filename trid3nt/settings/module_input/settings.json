@@ -653,7 +653,7 @@
       "shape": "",
       "size": 1,
       "unbounded": false,
-      "help": "How close to the top row of a find_sources query, as a share of its embedding similarity, another source has to match to be returned beside it; 0 returns the top row alone.",
+      "help": "How close to the top row of a find query, as a share of its embedding similarity, another source has to match to be returned beside it; 0 returns the top row alone.",
       "rubrique": [
         "search"
       ],

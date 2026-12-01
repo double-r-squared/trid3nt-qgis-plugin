@@ -301,7 +301,7 @@ def _asked_box(env, slot, need, monkeypatch):
     monkeypatch.setattr(fill, "filled", lambda choice, purpose, bbox, *rest: boxes.append(bbox) or {})
     from types import SimpleNamespace
 
-    asyncio.run(fill._ask_for(env, SimpleNamespace(need=need), dataclasses.replace(Input(slot).find(need),
+    asyncio.run(fill._ask_for(env, SimpleNamespace(data_class=need), dataclasses.replace(Input(slot).find(need),
                                                                                    name=slot.name)))
     return box(*boxes[0])
 

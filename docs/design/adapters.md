@@ -88,7 +88,7 @@ within `SOURCE_MARGIN` of its top row on the same similarity. A cold index or a 
 No data source is a tool the model is told of or ranks. The declarable registry, the fail-open dump and the
 retrieval index all skip every spec-served fetcher (`registered_spec_names()`);
 what the model sees is two tools on the always-visible floor: `find_sources`
-(`need` a class, or `query` free text, at a `place` and `window`) and `fetch`.
+(`data_class` a class, or `query` free text, at a `place` and `window`) and `fetch`.
 Every source's phrasings index as documents named `find_sources`, so a message
 about its data ranks the door and spends one slot.
 

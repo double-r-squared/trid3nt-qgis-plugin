@@ -446,8 +446,8 @@ def _build_index(
 
     snapshot = registry_snapshot if registry_snapshot is not None else dict(TOOL_REGISTRY)
     corpus = _load_corpus(corpus_path)
-    # A data source is reached through find_sources then fetch, never ranked as a tool: each source leaves the index as itself and
-    # comes back as a document named find_sources, so a message about its data ranks the door and spends one slot.
+    # A data source is reached through find then fetch, never ranked as a tool: each source leaves the index as itself and
+    # comes back as a document named find, so a message about its data ranks the door and spends one slot.
     sources = registered_spec_names()
 
     tool_names: list[str] = []

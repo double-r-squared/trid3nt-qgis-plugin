@@ -865,6 +865,6 @@ def _ranked_rows(choice: Any) -> str:
         f"{index + 1}) {row.fetcher} - {row.resolution}, {row.recency}, "
         f"{row.datum}, {row.extent}"
         for index, row in enumerate(choice.rows))
-    return (f"{choice.slot}: several sources rank equal for {choice.need}, and "
+    return (f"{choice.slot}: several sources rank equal for {choice.data_class}, and "
             f"{choice.picked} was taken. {rows}. Name another by its row to "
             "re-run on it.")

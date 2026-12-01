@@ -101,32 +101,32 @@ class Input:
         if self.data_class and self.producer is not None:
             raise DeclarationError(
                 f"Input {self.name!r} names a producer AND states "
-                f"need={self.data_class!r}: a row is satisfied one way. Drop the "
-                "producer to state a need.")
+                f"data_class={self.data_class!r}: a row is satisfied one way. Drop the "
+                "producer to state a data class.")
         if self.data_class and self.data_class not in DATA_CLASSES:
             raise DeclarationError(
-                f"Input {self.name!r} states need={self.data_class!r}, which is "
+                f"Input {self.name!r} states data_class={self.data_class!r}, which is "
                 f"not one of the classes a row is written in "
                 f"({', '.join(DATA_CLASSES)}).")
         if self.observes and not self.data_class:
             raise DeclarationError(
-                f"Input {self.name!r} states of={self.observes!r} and needs no "
+                f"Input {self.name!r} states of={self.observes!r} and has no "
                 "class: of= names what OF a class this row asks the world for, "
                 "so a row that goes out for nothing asks for nothing.")
         if self.span_km is not None and not self.data_class:
             raise DeclarationError(
-                f"Input {self.name!r} states span_km and needs no class: how far "
+                f"Input {self.name!r} states span_km and has no data class: how far "
                 "a question reaches is what the match asks a source for, and a "
                 "row that names its own producer states the reach on the call.")
         if self.data_class and self.slot is not None \
                 and self.data_class not in self.slot.classes:
             raise DeclarationError(
-                f"Input states need={self.data_class!r} as a {self.slot.name}, "
+                f"Input states data_class={self.data_class!r} as a {self.slot.name}, "
                 f"which reads {sorted(self.slot.classes)}.")
         if self.optional and not self.data_class:
             raise DeclarationError(
-                f"Input {self.name!r} is optional and states no need: an optional "
-                "row is one whose need no source covers, and a row with no need "
+                f"Input {self.name!r} is optional and states no data class: an optional "
+                "row is one whose data class no source covers, and a row with no data class "
                 "has nothing to cover.")
         if self.stated_only and (self.producer is not None or self.data_class):
             raise DeclarationError(

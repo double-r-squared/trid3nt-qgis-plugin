@@ -183,7 +183,7 @@ async def test_a_handle_find_sources_held_is_sent_as_the_row_showed(world, monke
                         "sources_with_coverage", lambda: [(name, row) for row in get_spec(name).coverage])
     session = new_ulid()
     found, _steps, _layers = await _dispatch(
-        "find_sources", {"need": "water level series", "place": [-122.80, 45.45, -122.60, 45.65],
+        "find_sources", {"data_class": "water level series", "place": [-122.80, 45.45, -122.60, 45.65],
                          "window": ["2026-11-09T19:00:00Z", "2026-11-10T01:00:00Z"]}, session)
     row = next(r for r in found["results"] if r["source"] == name)
     await _dispatch("fetch", {"source": row["handle"]}, session)

@@ -63,7 +63,7 @@ def _source_rows(choices: Sequence[Any] | None = None) -> list[ParamSheetRow]:
         composed = walked[choice.slot] > 1
         name = (f"{choice.slot} source {seen[choice.slot]}" if composed
                 else f"{choice.slot} source")
-        desc = (f"Which source filled the {choice.slot} slot, matched on {choice.need}.")
+        desc = (f"Which source filled the {choice.slot} slot, matched on {choice.data_class}.")
         if composed:
             desc += (f" Surface {seen[choice.slot]} of {walked[choice.slot]}: the {choice.slot} "
                      "was composed down its ranked rows, in the order they won.")

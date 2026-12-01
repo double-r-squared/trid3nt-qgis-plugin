@@ -93,9 +93,9 @@ def test_a_source_left_out_of_the_index_is_no_longer_found_by_its_phrasings(regi
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("args", [{}, {"need": "bathymetry", "query": "depth"}, {"query": "  "}])
+@pytest.mark.parametrize("args", [{}, {"data_class": "bathymetry", "query": "depth"}, {"query": "  "}])
 async def test_neither_or_both_of_need_and_query_refuses_naming_both(args):
-    with pytest.raises(FindSourcesAskError, match="exactly one of need"):
+    with pytest.raises(FindSourcesAskError, match="exactly one of data_class"):
         await find_sources(**args)
 
 

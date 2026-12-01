@@ -149,7 +149,7 @@ def _from_handle(handle: str, edits: dict[str, Any], held: Any) -> tuple[str, di
     opens = next((str(edits[p]) for p in starts if p in edits), opens)
     until = next((str(edits[p]) for p in ends if p in edits), until)
     lon, lat = ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0) if box else (None, None)
-    picked = SourceChoice(slot=row["class"], need=row["class"], picked=name,
+    picked = SourceChoice(slot=row["class"], data_class=row["class"], picked=name,
                           rows=[SourceOption(fetcher=name, kind=row.get("kind") or "")])
     need = Need(slot=row["class"], data_class=row["class"], lon=lon, lat=lat,
                 opens=opens, until=until, frame=row.get("frame") or "")

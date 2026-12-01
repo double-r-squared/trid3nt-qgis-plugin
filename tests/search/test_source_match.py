@@ -777,7 +777,7 @@ def test_a_span_asks_a_series_for_its_record_and_a_moment_does_not(monkeypatch):
     row.window.series_param = "include_series"
     monkeypatch.setitem(registration._SPEC_REGISTRY, "fetch_forecast", SimpleNamespace(
         params={"bbox": {}, "include_series": {}}, coverage=[row]))
-    choice = SourceChoice(slot="level", need="water level series", picked="fetch_forecast",
+    choice = SourceChoice(slot="level", data_class="water level series", picked="fetch_forecast",
                           rows=[SourceOption(fetcher="fetch_forecast", kind="predicted")])
     span = base_ask(choice, "level", None, None, None, DURING, UNTIL)
     moment = base_ask(choice, "level", None, None, None, DURING, None)

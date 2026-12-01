@@ -345,15 +345,15 @@
       "additionalProperties": false,
       "description": "THE RANKED LIST, one object in three views.\n\nThe card renders it with the pick highlighted, the tool result carries it\nonly on a tie, and the sheet stores the pick and its reason. ``sentence`` is\nauthored once: the sentence the model is given IS the sentence the card\nshows.",
       "properties": {
+        "data_class": {
+          "minLength": 1,
+          "title": "Data Class",
+          "type": "string"
+        },
         "loosened": {
           "default": "",
           "maxLength": 300,
           "title": "Loosened",
-          "type": "string"
-        },
-        "need": {
-          "minLength": 1,
-          "title": "Need",
           "type": "string"
         },
         "picked": {
@@ -394,7 +394,7 @@
       },
       "required": [
         "slot",
-        "need"
+        "data_class"
       ],
       "title": "SourceChoice",
       "type": "object"

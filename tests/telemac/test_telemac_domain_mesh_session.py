@@ -202,7 +202,7 @@ async def test_a_closed_body_whose_level_slot_came_back_empty_refuses_by_name(
     token = journal.bind_choices()
     try:
         journal.slot_choice(SourceChoice(
-            slot="level", need="water level series", picked="",
+            slot="level", data_class="water level series", picked="",
             rows=[SourceOption(fetcher="fetch_usbr_hydromet", kind="measured",
                                excluded="no station within reach")],
             sentence="nothing measured this water's level here."))

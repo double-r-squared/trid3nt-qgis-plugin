@@ -160,7 +160,7 @@ async def test_the_registered_template_deck_state_survives_the_reviewed_handoff(
     if original.engine == "geoclaw":
         held["previous"] = Previous("s3://runs/earlier/fort.chk00001", "fort.chk00001", 60.0, (),
                                     MappingProxyType({"claw.data": "recorded data"}))
-    choice = SourceChoice(slot="bed", need="terrain", rows=[SourceOption(fetcher="fixture")])
+    choice = SourceChoice(slot="bed", data_class="terrain", rows=[SourceOption(fetcher="fixture")])
     deck = Deck(state, run_id="FIXTURE", staged={"case": {"module": original.engine}}, held=held,
                 said=Said(choices=[choice]))
     if portable:

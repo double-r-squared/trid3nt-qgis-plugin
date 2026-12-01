@@ -59,7 +59,7 @@ def test_the_prompt_is_a_small_static_core() -> None:
 
 def test_the_prompt_sends_the_model_to_search_tools() -> None:
     assert "search_tools" in SYSTEM_PROMPT
-    assert "find_sources, then fetch" in SYSTEM_PROMPT
+    assert "find_sources(data_class=" in SYSTEM_PROMPT
 
 
 def test_the_prompt_carries_no_history_or_labels() -> None:

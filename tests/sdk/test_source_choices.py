@@ -36,7 +36,7 @@ def _selection(monkeypatch):
         return runner
 
     def match(need, candidates):
-        return SourceChoice(slot="bed terrain", need="terrain", picked="fetch_dem",
+        return SourceChoice(slot="bed terrain", data_class="terrain", picked="fetch_dem",
                             rows=[SourceOption(fetcher="fetch_dem"), SourceOption(fetcher="fetch_etopo")])
 
     monkeypatch.setattr(fill, "_need", need)

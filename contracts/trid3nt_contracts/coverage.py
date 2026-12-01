@@ -439,7 +439,7 @@ class SourceChoice(ContractModel):
     shows."""
 
     slot: str = Field(min_length=1)
-    need: str = Field(min_length=1)
+    data_class: str = Field(min_length=1)
     #: Survivors in rank order first, then the excluded, at most five rows.
     rows: list[SourceOption] = Field(default_factory=list, max_length=5)
     #: The fetcher that filled the slot; "" on a refusal.

@@ -11,7 +11,7 @@ from trid3nt_contracts.coverage import SourceChoice, SourceOption
 
 
 def test_form_review_choices_keep_the_wire_rows_and_order():
-    source = SourceChoice(slot="bed", need="terrain", picked="fetch_dem", sentence="bed: measured",
+    source = SourceChoice(slot="bed", data_class="terrain", picked="fetch_dem", sentence="bed: measured",
                           rows=[SourceOption(fetcher="fetch_dem")])
     slot = SimpleNamespace(desc="Depth", unit="m", whole_bounds=None, rubrique=("Depth",))
     row = SimpleNamespace(value=4, slot=slot, provenance=SimpleNamespace(origin=Origin.USER))
