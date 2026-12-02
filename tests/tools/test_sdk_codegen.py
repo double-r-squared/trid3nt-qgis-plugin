@@ -81,6 +81,43 @@ def test_fetched_input_renders_its_named_request_and_rank(monkeypatch, tmp_path)
     assert f"m.bed = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
 
 
+def test_generate_checks_the_same_assignment_recipe_as_fill(monkeypatch, tmp_path):
+    from trid3nt.assist import codegen
+    from trid3nt.runtime.fill import Fill, production
+    from trid3nt.workspace.model import Model, Staged
+
+    template = "modflow_water_table"
+    values = {"mesh_resolution_m": 100.0}
+    model = case(tmp_path, strict=True).modflow_water_table(**values)
+
+    async def filled(self, warning):
+        state = Fill(self._workflow, model=self._named())
+        production(state).choices["bed"] = [SourceRequest(
+            "fetch_dem", 2, 3, {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]})]
+        return state, Staged("RUN", {}, "from-harness"), None
+
+    monkeypatch.setattr(Model, "_filling", filled)
+    monkeypatch.setattr(codegen, "_check", lambda path: ("from-harness", None))
+    form = model.fill()
+    target = tmp_path / "case.py"
+    body = target.read_bytes()
+    saved = runpy.run_path(str(target))["m"]
+    assert saved.NAM_NEWTONOPTIONS == "NEWTON"
+
+    draft = codegen.check_lines(template, values, form, case_dir=tmp_path)
+    assert draft.model_version == saved.version
+    script = codegen.generate(template, values, form, case_dir=tmp_path)
+    assert script.checked and target.read_bytes() == body
+    assert b"# ranked 2 of 3" in body
+
+    changed = body.replace(b"m.mesh_resolution_m = 100.0", b"m.mesh_resolution_m = 200.0")
+    assert changed != body
+    target.write_bytes(changed)
+    refused = codegen.generate(template, values, form, case_dir=tmp_path)
+    assert refused.refusal[0] == "CODEGEN_SCRIPT_EXISTS"
+    assert target.read_bytes() == changed
+
+
 def test_ellipsis_refuses_with_its_exact_span_and_preserves_opaque_values(tmp_path, monkeypatch):
 
     monkeypatch.setattr("trid3nt.inputs.review._ASK", {})

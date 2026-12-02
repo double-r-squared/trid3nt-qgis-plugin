@@ -88,16 +88,19 @@ class Source:
     def overlay(self, generated: Source) -> None:
         assigned = self.assignments()
         text = generated.body.decode()
+        lines = generated.body.splitlines()
         edits, new = [], []
         for stmt in generated.statements():
             declaration = _assignment(stmt)
             if declaration is None:
                 continue
             name, value = declaration
+            suffix = lines[stmt.end_lineno - 1][stmt.end_col_offset:].decode()
+            comment = suffix if suffix.lstrip().startswith("#") else ""
             if name in assigned:
-                edits.append((assigned[name], ast.get_source_segment(text, value)))
+                edits.append((assigned[name], ast.get_source_segment(text, value) + comment))
             else:
-                new.append(ast.get_source_segment(text, stmt))
+                new.append(ast.get_source_segment(text, stmt) + comment)
         self.replace(edits)
         self.insert(new)
 

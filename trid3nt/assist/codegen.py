@@ -49,13 +49,22 @@ def draft(model: Model, values: Mapping[str, Any], form: Form, *, served: bool =
         if (owner := source.owner()) is not None and owner != model._template.upstream:
             _model_conflict()
         return source
-    recipe = "\n".join(["# %% Case", *_CASE_HEADER, *(("c.pack()",) if served else ()),
+    source = _render_source(model, values, form)
+    if served:
+        source.recipe = _with_pack(source.recipe)
+        source.body = _with_pack(source.body)
+    return source
+
+
+def _render_source(model: Model, values: Mapping[str, Any], form: Form) -> Source:
+    path = model._case.root / _script_name(model._template.upstream)
+    recipe = "\n".join(["# %% Case", *_CASE_HEADER,
                          f"m = c.{model._template.upstream}()", _RUN]).encode()
-    rendered = _render(model._template.upstream, model, values, form, served=served).encode()
+    rendered = _render(model._template.upstream, model, values, form).encode()
     _, template_source = model._case.lock.template_source(model._template.sha256)
     template_script = Source(path, None, template_source)
     if template_script.owner() is not None:
-        header = "\n".join([*_CASE_HEADER, "from trid3nt import find", *(("c.pack()",) if served else ()), ""])
+        header = "\n".join([*_CASE_HEADER, "from trid3nt import find", ""])
         recipe = header.encode() + template_source + _RUN.encode()
         source = Source(path, None, recipe)
         constructor, = source.constructors()
@@ -514,6 +523,11 @@ _CASE_HEADER = (
 )
 
 
+def _with_pack(body: bytes) -> bytes:
+    header = "\n".join(_CASE_HEADER).encode() + b"\n"
+    return body.replace(header, header + b"c.pack()\n", 1)
+
+
 def check_lines(template: str, values: Mapping[str, Any], form: Form, *,
                 case_dir: str | os.PathLike[str], served: bool = False) -> Script:
     """Check the generated statements through a fresh SDK Model and return an unpublished draft."""
@@ -522,15 +536,17 @@ def check_lines(template: str, values: Mapping[str, Any], form: Form, *,
         return _refused("CODEGEN_TEMPLATE_UNREGISTERED", "Select a registered template.")
     try:
         model = getattr(c, template)()
-        text = _render(template, model, values, form, served=served)
+        source = _render_source(model, values, form)
+        if not form.ready or not form.checked or form.deck is None:
+            code = form.refusal[0] if form.refusal else "CODEGEN_DECK_MISSING"
+            return _refused(code, "Generation requires a ready, checked deck.")
+        model = source.model(template)
     except Exception as error:
         if getattr(error, "error_code", None) is None:
             raise
         return _refused(error.error_code, "The SDK refused a script declaration.")
-    if not form.ready or not form.checked or form.deck is None:
-        code = form.refusal[0] if form.refusal else "CODEGEN_DECK_MISSING"
-        return _refused(code, "Generation requires a ready, checked deck.")
-    return Script(text=text, check_code="CODEGEN_LINE_CHECKED", model_version=model.version,
+    body = _with_pack(source.body) if served else source.body
+    return Script(text=body.decode(), check_code="CODEGEN_LINE_CHECKED", model_version=model.version,
                   configuration=model._configuration())
 
 
@@ -619,10 +635,8 @@ def _check(path: Path) -> tuple[str | None, str | None]:
     return digest, refusal[0] if refusal else None
 
 
-def _render(template: str, model: Model, values: Mapping[str, Any], form: Form, *, served: bool = False) -> str:
+def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) -> str:
     lines = ["# %% Case", *_CASE_HEADER]
-    if served:
-        lines.append("c.pack()")
     lines.append(f"m = c.{template}()")
     inputs = dict(values)
     keywords = inputs.pop("keywords", {}) or {}
