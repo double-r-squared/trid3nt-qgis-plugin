@@ -302,7 +302,8 @@ class Keyword:
     def accept(self, value: Any) -> Any:
         """``value`` as the module takes it; a file keyword stated as a layer takes it
         as the file, and the processor count is held to this box."""
-        if isinstance(value, Mapping) and "layer" in value:
+        slot = self.body.MODULE_INPUT.get(self.name)
+        if slot is not None and slot.is_file and isinstance(value, Mapping) and "layer" in value:
             value = value["layer"]
         try:
             _identifier, taken, self.note = accept(self.body, self.name, value)

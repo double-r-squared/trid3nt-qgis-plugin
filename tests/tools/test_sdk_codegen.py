@@ -118,6 +118,87 @@ def test_generate_checks_the_same_assignment_recipe_as_fill(monkeypatch, tmp_pat
     assert target.read_bytes() == changed
 
 
+def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path):
+    """Synthetic offline sources exercise the Des Moines recipe's real sheet."""
+    import json
+
+    from trid3nt.assist import codegen
+    from trid3nt.engines.modflow.workflow import ModflowWorkflow
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.sheet import fill as fill_sheet
+    from trid3nt.runtime.workflow import Deck
+    from trid3nt.store import objects
+    from trid3nt_contracts import new_ulid
+
+    values = {
+        "domain": [[-93.6729, 41.6625], [-93.6369, 41.6625],
+                   [-93.6369, 41.6895], [-93.6729, 41.6895]],
+        "drain_conductance": 100.0, "lake_bottom": 30.48, "lake_leakance": 0.1,
+        "river_bottom": {"depth": 1.0}, "river_leakance": 0.1,
+        "event_time": "2022-05-02T19:00:00Z", "mesh_resolution_m": 100.0,
+    }
+    sources = {
+        "bed": ("fetch_dem", {"uri": "synthetic/bed.tif", "units": "m"}),
+        "saturated_thickness": ("fetch_usgs_model_thickness", 10.0),
+        "conductivity_layers": ("fetch_usgs_model_k", [{"model_layer": 1}]),
+        "layer_surfaces": ("fetch_usgs_model_layers", [{"model_layer": 0}, {"model_layer": 1}]),
+        "water_table": ("fetch_usgs_model_water_table", 10.0),
+        "recharge": ("fetch_groundwater_recharge", 0.1),
+        "streams": ("fetch_nhdplus_hr_flowline_network", {"uri": "synthetic/streams.fgb"}),
+        "waterbodies": ("fetch_nhd_hr_waterbodies", {"uri": "synthetic/lakes.fgb"}),
+        "river_areas": ("fetch_nhd_hr_river_areas", {"uri": "synthetic/rivers.fgb"}),
+        "observe": ("fetch_usgs_groundwater_levels", {"at": [-93.65, 41.67]}),
+    }
+    produce = fill._produce
+
+    async def produced(env, decl):
+        if decl.name not in sources:
+            return await produce(env, decl)
+        source, value = sources[decl.name]
+        env.choices[decl.name] = [SourceRequest(source, 1, 1, {})]
+        return value
+
+    async def prepare(self, state):
+        sheet = fill_sheet(self.steering, produced=state.env.run, **state.keywords)
+        layered = {name: sheet.filled[name].value["layer"]
+                   for name in ("RCH_STRESS_PERIOD_DATA", "DRN_STRESS_PERIOD_DATA", "RIV_STRESS_PERIOD_DATA")}
+        run_id = new_ulid()
+        key = f"modflow/{run_id}/stress.json"
+        objects.client().put_object(Bucket="cache", Key=key, Body=json.dumps(layered).encode())
+        return Deck(state, run_id=run_id, prefix="modflow",
+                    staged={"inputs": [{"dest": "stress.json", "gs_uri": f"s3://cache/{key}"}]})
+
+    def standalone(path):
+        form = runpy.run_path(str(path))["fill_case"]()
+        assert form.ready, form.refusal
+        return form.deck.sha256, None
+
+    monkeypatch.setattr(fill, "_produce", produced)
+    monkeypatch.setattr(ModflowWorkflow, "prepare", prepare)
+    monkeypatch.setattr(codegen, "_check", standalone)
+    model = case(tmp_path, strict=True).modflow_water_table(**values)
+    form = model.fill()
+    assert form.ready, form.refusal
+    assert codegen.generate("modflow_water_table", values, form, case_dir=tmp_path).checked
+
+
+def test_modflow_observations_keep_the_layer_in_a_keyword_statement():
+    from trid3nt.engines.modflow.modules import GWF
+    from trid3nt.runtime.sheet import Keyword, fill
+
+    statement = {"type": "head", "name": "well", "at": [-93.65, 41.67], "layer": 1}
+    accepted = Keyword(GWF, "Observations").accept(statement)
+    observations = fill(GWF, Observations=accepted).filled["OBS_CONTINUOUS"].value["observations"]
+    assert observations == [{**statement, "package": None}]
+
+
+def test_file_keyword_accepts_a_layer_reference():
+    from trid3nt.engines.telemac.modules import T2D
+    from trid3nt.runtime.sheet import Keyword
+
+    assert Keyword(T2D, "GEOMETRY_FILE").accept({"layer": "mesh.slf"}) == "mesh.slf"
+
+
 def test_ellipsis_refuses_with_its_exact_span_and_preserves_opaque_values(tmp_path, monkeypatch):
 
     monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
