@@ -299,6 +299,7 @@ class PayloadWarningEnvelopePayload(ContractModel):
     synthetic_inputs: list[SyntheticInput] | None = None
     #: Present, renders an editable grid instead of the provenance table; a submit-with-edits is the approval.
     param_sheet: ParamSheet | None = None
+    script_diff: str | None = None
 
     @model_validator(mode="after")
     def _validate_options_unique(self) -> "PayloadWarningEnvelopePayload":

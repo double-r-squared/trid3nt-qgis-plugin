@@ -89,6 +89,22 @@ def steps(declared: Sequence[Any]) -> tuple[Step, ...]:
     return tuple(out)
 
 
+def resolved_steps(declared: Sequence[Step]) -> list[dict[str, Any]]:
+    """Resolve the parameters omitted by the declared coverage steps."""
+    from trid3nt.settings.reader import resolve
+
+    plan = []
+    for step in declared:
+        args, settings = dict(step.args), {}
+        if step.name == INTERPOLATE:
+            for arg, name in (("algorithm", "FILL_ALGORITHM"), ("max_distance", "FILL_MAX_DISTANCE")):
+                if arg not in args:
+                    args[arg], level = resolve(name)
+                    settings[arg] = {"name": name, "level": level}
+        plan.append({"name": step.name, "args": args, "settings": settings})
+    return plan
+
+
 def named(declared: Sequence[Step], name: str) -> Step | None:
     """The first step of ``declared`` called ``name``, or ``None``."""
     return next((s for s in declared if s.name == name), None)

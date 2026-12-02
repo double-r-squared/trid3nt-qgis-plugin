@@ -97,6 +97,7 @@ class GateCard:
     lines: list[str]
     param_sheet: "ParamSheet | None" = None
     tool_args: dict[str, Any] = field(default_factory=dict)
+    script_diff: str | None = None
 
 
 @dataclass
@@ -164,6 +165,11 @@ def register_gate(*, review: Callable[..., Awaitable[ReviewOutcome]],
                   draw: Callable[..., Awaitable[DrawOutcome]]) -> None:
     """Install the gate every review and draw asks; a later registration replaces the earlier one."""
     _ASK.update(review=review, draw=draw)
+
+
+def has_asker() -> bool:
+    """Whether a host can answer an explicit missing value in this task."""
+    return not _UNATTENDED.get() and "review" in _ASK
 
 
 async def gate_input_review(*, tool_name: str, entries: list[SyntheticInput],

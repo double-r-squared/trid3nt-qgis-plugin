@@ -34,17 +34,23 @@ def bound(chains: Chains) -> Iterator[None]:
         _ACTIVE.reset(token)
 
 
-def _function(fn: Any, *, pipe: bool) -> tuple[dict[str, Any], bool]:
-    identity = f"{getattr(fn, '__module__', type(fn).__module__)}:{getattr(fn, '__qualname__', type(fn).__qualname__)}"
+def _function(fn: Any) -> tuple[dict[str, Any], bool]:
+    module = getattr(fn, "__module__", type(fn).__module__)
+    if module in {"__main__", "<run_path>"} and Path(getattr(getattr(fn, "__code__", None),
+                                                          "co_filename", "")).name == "case.py":
+        module = "case.py"
+    identity = f"{module}:{getattr(fn, '__qualname__', type(fn).__qualname__)}"
+    if module.startswith("trid3nt.routines."):
+        path = inspect.getsourcefile(fn)
+        if path is not None:
+            return {"identity": identity, "name": module.rsplit(".", 1)[-1],
+                    "version": digest(Path(path).read_bytes())}, True
     try:
         source = inspect.getsource(fn)
         variables = inspect.getclosurevars(fn)
     except (OSError, TypeError):
         return {"identity": identity}, False
-    code = {"identity": identity, "source": digest(source)}
-    if not pipe:
-        code["module"] = digest(Path(inspect.getsourcefile(fn)).read_text(encoding="utf-8"))
-    return code, not pipe or not (variables.nonlocals or variables.globals)
+    return {"identity": identity, "source": digest(source)}, not (variables.nonlocals or variables.globals)
 
 
 def _versions(libraries: tuple[str, ...]) -> dict[str, str]:
@@ -89,7 +95,7 @@ def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
     addresses, aliases = _addresses(slots)
     return {address: {"kind": link.kind,
                       "parent": addresses[link.parent] if isinstance(link.parent, Link) else dict(link.head.options),
-                      "call": _function(link.action, pipe=link.kind == "pipe")[0] if callable(link.action) else link.action,
+                      "call": _function(link.action)[0] if callable(link.action) else link.action,
                       "args": _canonical_args(_map_arguments(link.args, lambda node: {"link": addresses[node]})),
                       "steps": link.head.coverage, "optional": link.head.optional, "instead_of": link.head.instead_of,
                       "to": str(link.to) if link.to is not None else None, "libraries": link.libraries,
@@ -130,13 +136,13 @@ class Chains:
     """A fill's pending graph, addressed by input and keyed by semantic digest."""
 
     def __init__(self, lock: Any, model: str, slots: Mapping[str, Link],
-                 evidence: Mapping[str, Any], scratch: Path) -> None:
+                 evidence: Mapping[str, Any], scratch: Path, *, served: bool = False) -> None:
         self.model = model
         self.slots = dict(slots)
         self.addresses, self.aliases = _addresses(slots)
         self.old = graphs(lock.data).get(model, {})
         self.rows: dict[str, Any] = {}
-        self.values = Values(lock, scratch)
+        self.values = Values(lock, scratch, served=served)
         self.evidence = evidence
         self.coverage: dict[str, Any] = {}
         self._retention: int | None = None
@@ -196,7 +202,7 @@ class Chains:
             external["question"] = question
             call = external["source"]
         else:
-            call, cacheable = _function(node.action, pipe=node.kind == "pipe")
+            call, cacheable = _function(node.action)
             libraries += ("geopandas", "pandas", "pyarrow", "rioxarray", "rasterio", "xarray")
             try:
                 signature = inspect.signature(node.action)
@@ -208,7 +214,7 @@ class Chains:
             except TypeError as exc:
                 raise DeclarationError(f"{address}: CHAIN_ARGUMENTS.", error_code="CHAIN_ARGUMENTS") from exc
         versions = _versions(libraries)
-        if node.kind in {"derive", "pipe"}:
+        if node.kind == "pipe":
             args = _canonical_args(args)
         semantic = digest({"kind": node.kind, "call": call, "args": args, "versions": versions,
                            "upstream": [[row["semantic"], row["output"]] for row in upstream.values()],
@@ -236,12 +242,21 @@ class Chains:
             else:
                 parent = upstream[node.parent]
                 value = self.values.decode(parent)
-                if node.kind == "pipe":
+                if "name" not in call:
                     kind = parent["format"]
                     value = pipe_value(value, kind, self.values.scratch, parent.get("members"))
                 fn = node.action
-                value = await fill.call(lambda **kw: fn(value, **kw), options, f"{self.model}.{address}")
-            stored = self.values.encode(value, derived=node.kind in {"pipe", "derive"})
+                try:
+                    value = await fill.call(lambda **kw: fn(value, **kw), options, f"{self.model}.{address}")
+                except Exception as refused:
+                    if getattr(refused, "retryable", False):
+                        from trid3nt.assist.codegen import fix_link
+
+                        fixed = fix_link(self.values.lock.root, node, refused)
+                        if fixed is not None:
+                            raise fixed from refused
+                    raise
+            stored = self.values.encode(value, derived=node.kind == "pipe")
             if external.get("members") and isinstance(value, Mapping):
                 stored["format"] = "series"
             if prior is not None and stored["output"] != prior["output"]:

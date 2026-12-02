@@ -21,17 +21,18 @@ registers (`register_wire`); the harness imports nothing of the daemon.
 user-gated thing. A caller with a thing of its own under review hands it three
 callbacks and nothing else:
 
-- `present` - the round's card: its lines and its sheet of rows.
+- `present` - the round's card with its lines, sheet of rows and optional case script diff.
 - `apply_revision` - a reply's edits taken as a change to that thing, after
   which the card is drawn again.
 - `blocked` - what keeps a proceed from launching, in words; a proceed while it
   answers anything launches nothing and the card is drawn again.
 
 The workflow projects its current verdicts, source choices, and coverage into
-the SDK Form for the card render. The existing renderer orders and labels
-those rows. Accepted card edits also feed the run's script declarations.
-The daemon stages the accepted deck before starting the saved script. The
-script verifies the reviewed deck before the solve starts.
+the SDK Form for the card. A case script revision goes through SDK assignment
+and fill to stage a fresh deck and update the diff. The proceed check verifies
+the script, lock and staged bytes. A change blocks that proceed and opens
+another round over the rebuilt case. The runner executes the approved
+snapshot and verifies its handoff before solving.
 
 The mode is the person's alone: the boolean `AUTO` setting (off by default: the run pauses for a person; on: the system proceeds without one),
 changed at user level in Settings. No call carries it and no run states it: a call naming
@@ -44,7 +45,9 @@ the inputs card) forces `user_gated` over the setting. A workflow says that refu
 gate's own is what a tool with no workflow gets. A caller with no person to ask - the
 SDK's model - holds its run `unattended` (`review.py`): every gate proceeds with its
 inputs labeled, nothing is drawn, nothing refuses `NO_SESSION`, and the AUTO setting is
-never read.
+never read. An explicit `...` on a case declaration uses the registered
+input asker when one exists. A missing value without an answer produces a
+typed refusal naming its source location.
 
 ## The inputs card
 

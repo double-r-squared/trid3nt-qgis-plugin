@@ -366,6 +366,7 @@ class Find:
     coverage: tuple[Any, ...] = ()
     optional: bool = False
     instead_of: str = ""
+    site: tuple[str, int] | None = field(default=None, repr=False, compare=False, metadata={"source_span": True})
 
     def steps(self, *choices: Any) -> Find:
         return replace(self, coverage=choices)
@@ -391,7 +392,10 @@ def find(data_class: str = "", *, to: str | Path | None = None, **options: Any) 
 
     Assign the request to the input it fills. Supply a value on that input to use it directly.
     """
-    head = Find({"data_class": data_class, **options})
+    from sys import _getframe
+
+    frame = _getframe(1)
+    head = Find({"data_class": data_class, **options}, site=(frame.f_code.co_filename, frame.f_lineno))
     return Link("find", head, to=to) if to is not None else head
 
 

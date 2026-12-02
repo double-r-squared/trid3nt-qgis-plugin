@@ -172,7 +172,7 @@ def test_pipe_source_and_upstream_request_edits_invalidate_kept_results(model, f
         reset_run(token)
 
 
-def test_derive_executes_the_registered_tools_routine_body_and_replays_its_raster(model, monkeypatch, tmp_path):
+def test_pipe_executes_the_registered_tools_routine_body_and_replays_its_raster(model, monkeypatch, tmp_path):
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
@@ -192,17 +192,19 @@ def test_derive_executes_the_registered_tools_routine_body_and_replays_its_raste
                         units="m", vertical_datum="NAVD88")
 
     monkeypatch.setattr(fill, "_chain_fetch", fetch)
-    model.bed = _find().derive(interpolated_layer, algorithm="inverse_distance", max_distance=2)
+    model.bed = _find().pipe(interpolated_layer, algorithm="inverse_distance", max_distance=2)
     token = bind_run({"CHAIN_RETENTION": 0})
     try:
         first = model.fill()
         assert first.ready, first
-        row = _row(model._case, "derive")
+        row = _row(model._case, "pipe")
         assert row["call"]["identity"].endswith(":interpolated_layer")
+        assert row["call"]["name"] == "interpolate_surface"
+        assert len(row["call"]["version"]) == 64 and row["cacheable"]
         assert row["format"] == "raster" and row["args"]["max_distance"] == 2 and not row["files"]
         replay = model.fill()
         assert replay.ready, replay
-        assert _row(model._case, "derive")["output"] == row["output"]
+        assert _row(model._case, "pipe")["output"] == row["output"]
     finally:
         reset_run(token)
 
@@ -406,3 +408,52 @@ async def test_concurrent_fills_conflict_and_cancelled_fill_leaves_the_committed
     with pytest.raises(asyncio.CancelledError):
         await task
     assert _graph(c) == graph
+
+
+def test_missing_link_argument_names_the_shared_branch_consumers(model, fetched, monkeypatch):
+    monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
+    path = model._case.root / "case.py"
+    text = (
+        "from pathlib import Path\n"
+        "from trid3nt import case, find\n"
+        "c = case(Path(__file__).parent)\n"
+        f"m = c.telemac_dye_release(**{_VALUES!r})\n"
+        "def depth(record, *, offset):\n"
+        "    unused = {'payload': ...}\n"
+        "    return record['depth'] + offset\n"
+        "original = find('terrain').fetch('fetch_dem')\n"
+        "branch = original.pipe(depth, offset=...)\n"
+        "m.bed = branch\n"
+        "m.level = branch\n"
+    )
+    path.write_text(text)
+    script_model = runpy.run_path(str(path))["m"]
+    form = script_model.fill()
+    assert form.refusal == ("CASE_VALUE_REQUIRED", "case.py:9:38: state pipe.offset. Blocks bed, level.")
+    assert path.read_text() == text
+    assert not fetched
+
+
+def test_auto_writes_the_watershed_fixit_and_retries_the_link(model, fetched):
+    path = model._case.root / "case.py"
+    text = (
+        "from pathlib import Path\n"
+        "from trid3nt import case, find\n"
+        "from trid3nt.routines.delineate_watershed import WatershedPointNotViableError\n"
+        "c = case(Path(__file__).parent)\n"
+        f"m = c.telemac_dye_release(**{_VALUES!r})\n"
+        "def delineate(record, *, at):\n"
+        "    if at == [0, 0]:\n"
+        "        raise WatershedPointNotViableError((-122.6, 45.5, 10))\n"
+        "    return record['depth']\n"
+        "branch = find('terrain').fetch('fetch_dem')\n"
+        "m.bed = branch.pipe(delineate, at=[0, 0])\n"
+    )
+    path.write_text(text)
+    script_model = runpy.run_path(str(path))["m"]
+    form = script_model.fill()
+    assert form.ready, form
+    assert "CASE_FIXIT_APPLIED: AUTO applied the watershed fix-it to at." in form.notes
+    assert path.read_text() == text.replace("at=[0, 0]", "at=[-122.6, 45.5]")
+    lock = _graph(script_model._case)
+    assert lock["links"][lock["slots"]["bed"]]["args"]["at"] == [-122.6, 45.5]

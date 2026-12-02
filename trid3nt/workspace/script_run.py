@@ -172,6 +172,18 @@ class ReviewedRun:
         self.checked = True
         self.event("checked")
 
+    def verify_inputs(self, root: Any) -> None:
+        """Verify the approved input graph before running the script and before using its deck."""
+        from .lock import Lock
+
+        digest = self.handoff["receipt"].get("inputs_sha256")
+        if digest is None:
+            return
+        lock = Lock(root)
+        name = self.handoff.get("model_name")
+        if name not in lock.data["models"] or input_identity(lock, name) != digest:
+            raise DeclarationError("The reviewed input graph changed before launch.", error_code="SCRIPT_DECK_STALE")
+
     def receipt(self) -> dict[str, Any]:
         return {**self.handoff["receipt"], "code": "CODEGEN_CHECKED", "checked": self.checked}
 
@@ -190,3 +202,16 @@ def interruptible():
         yield
     finally:
         loop.remove_signal_handler(signal.SIGTERM)
+
+
+def input_identity(lock: Any, template: str) -> str:
+    """Hash the model row and its link graph across packing and serving."""
+    from trid3nt.workspace.link_lock import digest, graphs
+
+    def relative(entry: Mapping[str, Any]) -> dict[str, Any]:
+        return {**entry, "uri": lock.relative(entry["uri"])} if "uri" in entry else dict(entry)
+
+    row = dict(lock.data["models"][template])
+    row["inputs"] = {name: relative(entry) for name, entry in row.get("inputs", {}).items()}
+    return digest({"row": row, "graph": graphs(lock.data).get(template),
+                   "fetched": {name: relative(entry) for name, entry in lock.data["fetched"].items()}})

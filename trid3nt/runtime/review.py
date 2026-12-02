@@ -141,6 +141,14 @@ async def _review(fill: Callable[[Mapping[str, Any], Mapping[str, Any]], Any],
                             workflow=workflow, rows=drawn,
                             title=title or f"Review the {workflow} sheet"))
 
+    from .script import current
+
+    if (capture := current()) is not None and capture.managed:
+        capture.card = await card()
+        if seat is not None:
+            seat(values)
+        return sheet
+
     async def revise(revised: Mapping[str, Any]) -> None:
         nonlocal sheet
         for name in revised:
@@ -174,8 +182,6 @@ async def _review(fill: Callable[[Mapping[str, Any], Mapping[str, Any]], Any],
             else "USER_INPUT_CANCELLED")
     if seat is not None:
         seat(values)
-    from .script import current
-
     if (capture := current()) is not None:
         capture.params.update({name: values[name] for name in revised_params})
         capture.keywords.update(edits)

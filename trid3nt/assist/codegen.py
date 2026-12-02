@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import inspect
 import json
 import keyword
 import math
@@ -14,9 +16,13 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 from trid3nt import case
-from trid3nt.errors import DeclarationError
+from trid3nt.errors import DeclarationError, DeclarativeError
+from trid3nt.inputs.coverage import resolved_steps
+from trid3nt.inputs.chain import Link
+from trid3nt.inputs.input import Find
 from trid3nt.workspace import Form, Model
 from trid3nt.runtime.fill import SourceRequest
+from .source import Source, _bytes, _call_on, _insertion, _model_conflict
 
 __all__ = ["Script", "check_lines", "generate"]
 
@@ -32,6 +38,448 @@ class Script:
     check_code: str | None = None
     model_version: str | None = None
     configuration: dict[str, Any] | None = None
+
+
+def draft(model: Model, values: Mapping[str, Any], form: Form, *, served: bool = False) -> Source:
+    """Render the first case script or keep the exact existing source as the edit base."""
+    path = model._case.root / _script_name(model._template.upstream)
+    original = _bytes(path)
+    if original is not None:
+        source = Source(path, original, original)
+        if (owner := source.owner()) is not None and owner != model._template.upstream:
+            _model_conflict()
+        return source
+    recipe = "\n".join(["# %% Case", *_CASE_HEADER, *(("c.pack()",) if served else ()),
+                         f"m = c.{model._template.upstream}()", _RUN]).encode()
+    rendered = _render(model._template.upstream, model, values, form, served=served).encode()
+    _, template_source = model._case.lock.template_source(model._template.sha256)
+    template_script = Source(path, None, template_source)
+    if template_script.owner() is not None:
+        header = "\n".join([*_CASE_HEADER, "from trid3nt import find", *(("c.pack()",) if served else ()), ""])
+        recipe = header.encode() + template_source + _RUN.encode()
+        source = Source(path, None, recipe)
+        constructor, = source.constructors()
+        source.replace([(constructor, f"c.{model._template.upstream}()")])
+        source.overlay(Source(path, None, rendered))
+    else:
+        source = Source(path, None, recipe)
+        source.body = rendered
+    return source
+
+
+def served_wire(lock: Any, value: Any) -> Any:
+    """Resolve local data references against the deployment's pinned object map."""
+    from pydantic import BaseModel
+
+    if isinstance(value, str) and value.startswith("s3://data/"):
+        return lock.data.get("remote_files", {}).get(value[len("s3://"):], value)
+    if isinstance(value, BaseModel):
+        return value.model_copy(update=served_wire(lock, value.__dict__))
+    if isinstance(value, dict):
+        return {key: served_wire(lock, item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(served_wire(lock, item) for item in value)
+    return value
+
+
+def _assign_values(model: Model, values: Mapping[str, Any]) -> dict[str, Any]:
+    inputs = dict(values)
+    keywords = inputs.pop("keywords", {}) or {}
+    interface = getattr(model._workflow.template, "INTERFACE", None)
+    if interface is not None:
+        keywords = interface.replay_keywords(keywords)
+    picks = inputs.pop("picks", {}) or {}
+    for name in ("strict", "steps"):
+        inputs.pop(name, None)
+    return {**inputs, **{name: {"source": value} for name, value in picks.items()}, **keywords}
+
+
+def _statements(model: Model) -> dict[str, Any]:
+    from trid3nt.inputs.point import Point
+
+    stated = {name: [value.lon, value.lat] if isinstance(value, Point) else value
+              for name, value in model._stated.items()}
+    return {**stated, "keywords": dict(model._keywords)}
+
+
+def materialize(model: Model, form: Form) -> None:
+    """Write a checked SDK fill into the case script where its source is available."""
+    from trid3nt.workspace.lock import Lock
+
+    if not form.ready or not form.checked or model._template.path != "called":
+        return
+    path = model._case.root / _script_name(model._template.upstream)
+    original = _bytes(path)
+    if original is None:
+        try:
+            seed = getattr(model._case, model._template.upstream)()
+            statements = _statements(model)
+            choices = {name: requests for name, requests in form.choices.items()
+                       if name not in model._chains and name not in model._plan}
+            source = draft(seed, statements, replace(form, choices=choices))
+            source.insert(_link_lines(model, Lock(model._case.root)))
+        except DeclarationError as refused:
+            if refused.error_code not in {"CODEGEN_LITERAL_UNSUPPORTED", "CODEGEN_STEP_TRACE_MISMATCH"}:
+                raise
+            return
+        source.write()
+        return
+    if not (model._chains or any(site["file"] == path.name for site in model._statements.values())):
+        return
+    source = Source(path, original, original)
+    if (owner := source.owner()) is not None and owner != model._template.upstream:
+        _model_conflict()
+    _pin_links(source, model, Lock(model._case.root))
+    source.write()
+
+
+def _link_lines(model: Model, lock: Any) -> list[str]:
+    from trid3nt.inputs.coverage import steps
+    from trid3nt.runtime.chains import _addresses
+    from trid3nt.workspace.link_lock import graphs
+
+    addresses, _ = _addresses(model._chains)
+    variables = {node: "link_" + "".join(c if c.isalnum() else "_" for c in address)
+                 for node, address in addresses.items()}
+    graph = graphs(lock.data).get(model._template.key, {}).get("links", {})
+    lines = []
+
+    def argument(value: Any) -> str:
+        return variables[value] if isinstance(value, Link) else _literal(value)
+
+    def find_call(head: Find) -> str:
+        args = ", ".join(f"{name}={argument(value)}" for name, value in head.options.items())
+        expr = f"find({args})"
+        if head.coverage:
+            plan = resolved_steps(steps(head.coverage))
+            args = ", ".join(_literal((step["name"], step["args"])) for step in plan)
+            expr += f".steps({args})"
+        if head.optional:
+            expr += f".optional_find({_literal(head.instead_of)})"
+        return expr
+
+    for name, head in model._plan.items():
+        lines.append(f"{_target(name)} = {find_call(head) if isinstance(head, Find) else _literal(head)}")
+    for node, address in addresses.items():
+        comment = ""
+        if node.kind == "find":
+            expr = find_call(node.head)
+            if node.to is not None:
+                expr = expr.replace("find(", f"find(to={_literal(str(node.to))}, ", 1)
+        else:
+            kwargs = dict(node.args)
+            if node.kind == "fetch":
+                row = graph.get(address, {})
+                action = argument(row.get("source", node.action))
+                if row:
+                    kwargs = {**row["request"], **kwargs}
+                    comment = f"  # ranked {row['rank']} of {row['count']}"
+            else:
+                fn = node.action
+                module, name = getattr(fn, "__module__", ""), getattr(fn, "__qualname__", "")
+                if module == "__main__" or not name.isidentifier() or not all(part.isidentifier() for part in module.split(".")):
+                    raise DeclarationError("Declare the callable in case.py.", error_code="CODEGEN_LITERAL_UNSUPPORTED")
+                lines.append(f"from {module} import {name}")
+                action = name
+                if node.libraries:
+                    kwargs["libraries"] = node.libraries
+            if node.to is not None:
+                kwargs["to"] = str(node.to)
+            args = ", ".join([action, *(f"{name}={argument(value)}" for name, value in kwargs.items())])
+            expr = f"{variables[node.parent]}.{node.kind}({args})"
+        lines.append(f"{variables[node]} = {expr}{comment}")
+    lines.extend(f"{_target(name)} = {variables[node]}" for name, node in model._chains.items())
+    return (["from trid3nt import find", *lines]
+            if model._chains or any(isinstance(value, Find) for value in model._plan.values()) else lines)
+
+
+def _pin_links(source: Source, model: Model, lock: Any) -> None:
+    from trid3nt.runtime.chains import _addresses
+    from trid3nt.workspace.link_lock import graphs
+
+    graph = graphs(lock.data).get(model._template.key, {})
+    rows = graph.get("links", {})
+    edits = []
+    comments = {}
+    for node, address in _addresses(model._chains)[0].items():
+        row = rows.get(address)
+        if node.kind != "fetch" or not row or node.action:
+            continue
+        call = _call_on(source, node.site, "fetch")
+        if call is None:
+            continue
+        if call.args:
+            argument = call.args[0]
+            if not isinstance(argument, ast.Constant) or argument.value != "":
+                continue
+            edits.append((argument, repr(row["source"])))
+        else:
+            boundary = call.keywords[0] if call.keywords else call
+            line = boundary.lineno if call.keywords else call.end_lineno
+            offset = boundary.col_offset if call.keywords else call.end_col_offset - 1
+            edits.append((_insertion(line, offset), repr(row["source"]) + (", " if call.keywords else "")))
+        comments.setdefault(call.end_lineno, []).append(f"ranked {row['rank']} of {row['count']}")
+    for line, reasons in comments.items():
+        offset = len(source.body.splitlines()[line - 1])
+        edits.append((_insertion(line, offset), "  # " + ", ".join(reasons)))
+    source.replace(edits)
+
+
+@dataclass(frozen=True)
+class Gap:
+    owner: Link | Find
+    argument: str
+
+    @property
+    def site(self) -> tuple[str, int] | None:
+        return self.owner.site
+
+    @property
+    def verb(self) -> str:
+        return self.owner.kind if isinstance(self.owner, Link) else "find"
+
+
+class LinkFix(Exception):
+    retryable = True
+
+    def __init__(self, node: Link, value: Any) -> None:
+        self.node = node
+        self.value = value
+
+
+def fix_link(root: Path, node: Link, refusal: Exception) -> LinkFix | None:
+    """Write the suggested point to the link's direct at argument."""
+    from trid3nt.inputs.review import resolve_input_gate_mode
+
+    hint = getattr(refusal, "hint", None)
+    if (getattr(refusal, "error_code", None) != "DELINEATE_WATERSHED_POINT_NOT_VIABLE"
+            or not getattr(refusal, "suggestions", None) or not hint or "at" not in node.args
+            or resolve_input_gate_mode() != "auto"):
+        return None
+    path = root / "case.py"
+    original = _bytes(path)
+    if original is None:
+        return None
+    source = Source(path, original, original)
+    argument = _argument(source, Gap(node, "at"), literal=False)
+    if argument is None:
+        return None
+    value = [hint["lon"], hint["lat"]]
+    source.replace([(argument, _literal(value))])
+    source.write()
+    return LinkFix(node, value)
+
+
+def chain_gaps(node: Link | Find) -> list[Gap]:
+    seen: set[int] = set()
+    found = []
+
+    def visit(value: Any) -> None:
+        if not isinstance(value, (Link, Find)) or id(value) in seen:
+            return
+        seen.add(id(value))
+        if isinstance(value, Link):
+            visit(value.parent)
+            args = dict(value.args)
+            if value.action is Ellipsis:
+                args["source" if value.kind == "fetch" else "fn"] = Ellipsis
+            if value.to is Ellipsis:
+                args["to"] = Ellipsis
+        else:
+            args = value.options
+        for name, arg in args.items():
+            if arg is Ellipsis:
+                found.append(Gap(value, name))
+            else:
+                visit(arg)
+
+    visit(node)
+    return found
+
+
+def _argument(source: Source, gap: Gap, *, literal: bool = True) -> ast.expr | None:
+    call = _call_on(source, gap.site, gap.verb)
+    if call is None:
+        return None
+    arg = next((kw.value for kw in call.keywords if kw.arg == gap.argument), None)
+    if arg is None and call.args and gap.argument in {"fn", "source", "data_class"}:
+        arg = call.args[0]
+    if literal and (not isinstance(arg, ast.Constant) or arg.value is not Ellipsis):
+        return None
+    return arg
+
+
+def _missing_error(path: Path, node: ast.expr | None, expected: str, blocked: list[str],
+                   site: tuple[str, int] | None) -> DeclarationError:
+    line = node.lineno if node is not None else site[1] if site else 1
+    column = 1 if node is None else node.col_offset + 1
+    return DeclarationError(f"{path.name}:{line}:{column}: state {expected}. Blocks {', '.join(blocked)}.",
+                            error_code="CASE_VALUE_REQUIRED")
+
+
+async def _ask(model: Model, name: str, expected: str, check: Any, *, point: bool = False) -> Any:
+    from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
+    from trid3nt.inputs.review import gate_draw_input, gate_input_review, has_asker
+
+    if not has_asker():
+        return Ellipsis
+    tool = model._template.upstream
+    if point:
+        result = await gate_draw_input(tool_name=tool, param=name, geometry="point",
+                                       prompt=f"State {expected}.")
+        if result.drawn:
+            return await check(result.value)
+
+    taken = Ellipsis
+
+    async def revise(values: Mapping[str, Any]) -> None:
+        nonlocal taken
+        if name in values and values[name] is not None:
+            taken = await check(values[name])
+
+    result = await gate_input_review(
+        tool_name=tool, entries=[], params={}, mode="user_gated",
+        param_sheet=ParamSheet(workflow=tool, rows=[ParamSheetRow(name=name, desc=expected[:512])]),
+        apply_revision=revise, blocked=lambda: name if taken is Ellipsis else None)
+    if result.proceed and name in result.params and taken is Ellipsis:
+        return await check(result.params[name])
+    return taken if result.proceed else Ellipsis
+
+
+async def resolve_gaps(model: Model) -> None:
+    """Fill exact declaration spans where a model or its links read Ellipsis."""
+    from trid3nt.inputs.point import Point, point as as_point
+    from trid3nt.workspace.model import _checked_row
+
+    links = [*model._chains.items(), *((name, value) for name, value in model._plan.items()
+                                    if isinstance(value, Find))]
+    gaps: dict[tuple[int, str], tuple[Gap, list[str]]] = {}
+    for name, link in links:
+        for gap in chain_gaps(link):
+            gaps.setdefault((id(gap.owner), gap.argument), (gap, []))[1].append(name)
+    if not model._missing and not gaps:
+        return
+
+    path = model._case.root / "case.py"
+    original = _bytes(path)
+    if original is None:
+        sites = [details[2] for details in model._missing.values()]
+        sites.extend(gap.site for gap, _ in gaps.values() if gap.site is not None)
+        local = {Path(file).resolve() for file, _ in sites}
+        recipe_path = next(iter(local)) if len(local) == 1 else None
+        if recipe_path is not None and recipe_path.is_relative_to(path.parent) and recipe_path.is_file():
+            recipe = recipe_path.read_bytes()
+        else:
+            missing = {name: Ellipsis for name, _, _ in model._missing.values()}
+            source = draft(model, {**_statements(model), **missing}, Form({}))
+            recipe = source.body
+        source = Source(path, None, recipe)
+        source.write()
+        source.original = source.body
+    else:
+        source = Source(path, original, original)
+
+    edits, stated, refused = [], {}, []
+    for name, row, site in tuple(model._missing.values()):
+        expr = source.assignments().get(name)
+        if not isinstance(expr, ast.Constant) or expr.value is not Ellipsis:
+            expr = None
+        shape = getattr(row, "type", None)
+        expected = f"{name} ({getattr(row, 'desc', '') or getattr(shape, '__name__', None) or 'declared value'})"
+
+        async def take(value: Any) -> Any:
+            if shape is Point:
+                value = await as_point(value, label=name)
+                value = [value.lon, value.lat]
+            if row.is_row:
+                _checked_row(row, value)
+            else:
+                row.accept(value)
+            _literal(value)
+            return value
+
+        value = await _ask(model, name, expected, take, point=shape is Point) if expr is not None else Ellipsis
+        if value is Ellipsis:
+            refused.append(_missing_error(path, expr, expected, [name], site))
+            continue
+        edits.append((expr, _literal(value)))
+        stated[name] = value
+
+    answers = {}
+    for key, (gap, blocked) in gaps.items():
+        expr = _argument(source, gap)
+        at = gap.argument == "at"
+        expected = f"{gap.verb}.{gap.argument}" + (" (longitude, latitude)" if at else "")
+        annotation = _annotation(gap)
+        if annotation is not inspect.Parameter.empty and not at:
+            expected += f" ({getattr(annotation, '__name__', annotation)})"
+
+        async def take_arg(raw: Any) -> Any:
+            if at:
+                value = await as_point(raw, label="at")
+                return [value.lon, value.lat]
+            if isinstance(annotation, type) and not isinstance(raw, annotation):
+                raise DeclarationError(f"State {expected}.", error_code="CASE_VALUE_REFUSED")
+            if isinstance(gap.owner, Link) and gap.verb == "fetch" and gap.argument in gap.owner.args:
+                from trid3nt.sources._router.registration import get_spec
+                from trid3nt.sources._router.router import validate_options
+
+                if spec := get_spec(gap.owner.action):
+                    validate_options(spec, {gap.argument: raw})
+            _literal(raw)
+            return raw
+
+        value = await _ask(model, gap.argument, expected, take_arg, point=at) if expr is not None else Ellipsis
+        if value is Ellipsis:
+            refused.append(_missing_error(path, expr, expected, blocked, gap.site))
+            continue
+        edits.append((expr, _literal(value)))
+        answers[key] = value
+
+    if edits:
+        source.replace(edits)
+        source.write()
+        for name, value in stated.items():
+            model[name] = value
+        replace_links(model, answers)
+    if refused:
+        raise DeclarationError("\n".join(map(str, refused)), error_code="CASE_VALUE_REQUIRED")
+
+
+def _annotation(gap: Gap) -> Any:
+    if isinstance(gap.owner, Link) and callable(gap.owner.action):
+        try:
+            parameter = inspect.signature(gap.owner.action).parameters.get(gap.argument)
+        except (TypeError, ValueError):
+            return inspect.Parameter.empty
+        if parameter is not None:
+            return parameter.annotation
+    return inspect.Parameter.empty
+
+
+def replace_links(model: Model, answers: Mapping[tuple[int, str], Any]) -> None:
+    rebuilt: dict[int, Link | Find] = {}
+
+    def rebuild(node: Link | Find) -> Link | Find:
+        if id(node) in rebuilt:
+            return rebuilt[id(node)]
+        args = node.args if isinstance(node, Link) else node.options
+        values = {name: answers.get((id(node), name), rebuild(value) if isinstance(value, (Link, Find)) else value)
+                  for name, value in args.items()}
+        if isinstance(node, Link):
+            value = replace(node, parent=rebuild(node.parent), args=values,
+                            action=answers.get((id(node), "source" if node.kind == "fetch" else "fn"), node.action),
+                            to=answers.get((id(node), "to"), node.to))
+        else:
+            value = replace(node, options=values)
+        rebuilt[id(node)] = value
+        return value
+
+    for name, node in model._chains.items():
+        model._chains[name] = rebuild(node)
+    for name, head in model._plan.items():
+        if isinstance(head, Find):
+            model._plan[name] = rebuild(head)
 
 
 _VERIFY = """\
@@ -131,6 +579,14 @@ def generate(template: str, values: Mapping[str, Any], form: Form, *, case_dir: 
     text = draft.text
     root = Path(case_dir).expanduser().resolve()
     target = root / _script_name(template)
+    existing = _bytes(target)
+    if existing is not None and existing != text.encode():
+        try:
+            if Source(target, existing, existing).model(template).version != draft.model_version:
+                return _refused("CODEGEN_SCRIPT_EXISTS", "The case already holds a different script.")
+        except (SyntaxError, DeclarativeError):
+            return _refused("CODEGEN_SCRIPT_EXISTS", "The case already holds a different script.")
+        text = existing.decode()
     with NamedTemporaryFile(dir=root, prefix=".codegen-", suffix=".py") as draft_file:
         candidate = Path(draft_file.name)
         candidate.write_text(text, encoding="utf-8")
@@ -199,17 +655,36 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form, 
             inputs.setdefault(name, verdict.value)
 
     lines.extend(("", "# %% Inputs"))
-    for name in dict.fromkeys((*inputs, *form.choices)):
-        choices = form.choices.get(name, ())
-        if not choices:
-            lines.append(_set(model, name, inputs[name]))
-            continue
-        lines.extend(_source_lines(model, name, inputs.get(name), choices))
-    if form.steps:
-        steps = {name: [(step.name, dict(step.args)) for step in declared] for name, declared in form.steps.items()}
+    names = dict.fromkeys((*inputs, *form.choices))
+    if "domain" in names:
+        lines.extend(_input_lines(model, "domain", inputs, form))
+        del names["domain"]
+    for name in names:
+        lines.extend(_input_lines(model, name, inputs, form))
+    declared = form.steps or model.steps
+    plans = {name: resolved_steps(steps) for name, steps in declared.items()}
+    if any(plans.values()):
+        steps = {name: [(step["name"], step["args"]) for step in plan]
+                 for name, plan in plans.items()}
         model.steps = steps
-        lines.extend(("", "# %% Coverage", f"m.steps = {_literal(steps)}"))
+        lines.extend(("", "# %% Coverage", "m.steps = {"))
+        for name, plan in plans.items():
+            lines.append(f"    {name!r}: [")
+            for step in plan:
+                provenance = ", ".join(f"{arg} from {setting['name']} ({setting['level']})"
+                                       for arg, setting in step["settings"].items())
+                comment = f"  # {provenance}" if provenance else ""
+                lines.append(f"        {_literal((step['name'], step['args']))},{comment}")
+            lines.append("    ],")
+        lines.append("}")
     return "\n".join([*lines, _RUN])
+
+
+def _input_lines(model: Model, name: str, inputs: Mapping[str, Any], form: Form) -> list[str]:
+    choices = form.choices.get(name, ())
+    if not choices:
+        return [_set(model, name, inputs[name])]
+    return _source_lines(model, name, inputs.get(name), choices)
 
 
 def _source_lines(model: Model, name: str, value: Any, choices: tuple[SourceRequest, ...]) -> list[str]:
@@ -250,6 +725,8 @@ def _set(model: Model, name: str, value: Any) -> str:
 
 
 def _literal(value: Any) -> str:
+    if value is Ellipsis:
+        return "..."
     if value is None or type(value) in (bool, int, str) or (type(value) is float and math.isfinite(value)):
         return repr(value)
     if isinstance(value, Mapping):

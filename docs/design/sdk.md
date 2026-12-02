@@ -291,70 +291,60 @@ next where that held nothing - so a chat run picks as it always has.
 
 ## Generating a case script
 
-The entry point is `trid3nt.assist.codegen.generate(template, values, form, case_dir=...)`,
-where `form` comes from a strict SDK fill with the harness loaded.
-`Script` carries `text`, `path`, `checked`, and a typed `refusal`.
-The generator supports called templates with a checked staged deck. Each
-recorded input needs an SDK declaration. A runtime companion that has no
-Model input returns the SDK's refusal before a script is published.
+A fill resolves the recipe's data declarations, states the settings used by its
+fallback steps, and writes the editable `case.py`. The recipe supplies its model
+constructor, initial assignments and declared source searches. A called
+declaration that precedes assignment-style recipes supplies its defaults through
+the constructor. Only direct assignments and link arguments are editable by the
+fill. A named branch and ordinary Python statements keep their source spans.
 
-A matched source is written as `m.<input> = {"source": name, **options}`.
-The SDK checks explicit options with the registered row's validator at
-assignment and applies them to the issued request. The slot supplies omitted
-request arguments. A bare `{"source": name}` still uses the slot's full request.
-`Form.choices` records the successful requests per input in order, including the
-source, its rank among the eligible rows the matcher exposed, candidate count,
-and the request options. An ordered bed walk becomes a list of source
-declarations. `Form.steps` carries the coverage overrides the run stated.
-The generator renders those overrides, including accepts, and uses the template's
-declared defaults for the remaining steps.
+A direct `...` asks for the named input or link argument. The registered review
+or drawing host supplies a value through the input's validation. When the fill
+cannot obtain one, it leaves the partial file and refuses with the location in
+`case.py`, the expected value and the blocked inputs. An ellipsis inside a
+payload or computed expression is outside the editable spans.
 
-The generator checks assignments through a fresh Model. It then runs the
-candidate file's fill in a fresh interpreter with the harness and server
-unavailable and compares its staged deck hash to the reviewed deck. A typed
-refusal or deck mismatch leaves no new script. An existing different script
-is preserved.
-
-The generated `case.py` uses jupytext percent cells, imports `trid3nt`, and
-runs with `python case.py` from its case directory. The main guard keeps
-the fill and solve out of the forkserver child. Each run reads the case's
-pinned data.
+The generated `case.py` uses jupytext percent cells and runs as
+`python case.py`. Its paths are anchored at the script and its main guard keeps
+fill and solve out of the forkserver child. The lock pins the input bytes.
+`trid3nt.assist.codegen.generate(template, values, form, case_dir=...)` verifies
+the script's standalone deck against a checked SDK form. Its `Script` gives
+the text, path, check result and any typed refusal.
 
 ## Scripts from chat
 
-When the final review proceeds, the daemon captures its accepted edits and
-source requests. Once the workflow stages its deck, and before it solves, the
-daemon checks the generated declarations through the SDK, then starts the saved
-script in a fresh interpreter and process group. The child loads the pinned
-template and receives the reviewed launch state over a private inherited
-channel. Its fill checks the model version, lock row, and staged file hashes
-against the reviewed deck. The child solves that deck and records
-`CODEGEN_CHECKED` with `checked=True`. A changed handoff refuses by name.
+A chat case has one ordinary editable model. A different model returns a typed
+conflict directing the caller to a new case. Native studies keep their own
+study scripts and the finished model they read.
 
-`LOCAL_CORES` bounds the script process's affinity and numeric library
-threads. A positive `SOLVE_BUDGET_S` caps its wall time. The daemon forwards
-the existing substeps and solve-progress messages and publishes the child's
-recorded outputs through the existing layer registry. Stop cancels the
-child's solver wait, which stops the container and records the same partial
-products. With local execution, a generator refusal is recorded and the run solves in-process. The supervisor is
-the SDK runner's (`run_child`, The runner); the daemon calls it in its own process and relays its events to the
-emitter. A chat turn binds its case folder as where a fetched input's image lands (`data/views/<name>.png`).
+The SDK fills the case script to a checked deck. The review card shows the
+unified diff against the recipe for the first fill and against the preceding
+case script for later edits. Card revisions use the SDK assignment and fill
+again. At approval the script bytes, lock, input graph and staged deck must
+still agree with the latest review. A change triggers a new fill and review.
 
-The first pair is kept at `$TRID3NT_HOME/cases/<case_id>/case.py` and
-`trid3nt.lock`, with a lock snapshot under `versions/`. Every generated pair
-is also kept under `runs/<run_id>/` in the case and at the same run prefix in
-the runs bucket. Later runs preserve the case's editable pair. The lock pins
-the bytes served to the original run. Running the script calls `c.pack()` to
-download and verify those pins before filling and solving locally. The
-daemon's child uses its verified, staged handoff and the deployment store.
+The runner executes a snapshot of the approved script bytes in a fresh
+interpreter and process group. The handoff binds the script digest, the model
+version of those declarations, the lock and input graph identity, and the
+staged deck digest. A script publication or execution refusal reaches the
+chat turn. The child's checked run records `CODEGEN_CHECKED`.
 
-For a point-seeded domain the script keeps the original point and declares the
-resolved river or waterbody type with its existing `place_type` field. Handed
-banks are pinned through the existing `banks` input.
+`LOCAL_CORES` bounds affinity and numeric library threads. A positive
+`SOLVE_BUDGET_S` caps wall time. The daemon relays substeps, solve progress and
+recorded outputs. Stop cancels the child's solver wait and records the
+available partial products. Chat also binds its case folder as the destination
+for fetched input views under `data/views/`.
+
+The editable pair lives at `$TRID3NT_HOME/cases/<case_id>/`. Each approved run
+keeps its own pair under `runs/<run_id>/` in the case and at the same run prefix
+in the runs bucket. Running the downloaded script packs the verified pins
+before a local fill. The deployment runner uses the validated staged handoff.
+
+For a point-seeded domain the script keeps the point and records the resolved
+river or waterbody type as `place_type`. Handed banks use the `banks` input.
 
 In QGIS, right-click an output layer and choose **Download run script** to
-copy the pair into a new directory named for the run. The action uses the
-existing signed object download.
+copy the pair into a new directory named for the run.
 
 ## Remote execution
 

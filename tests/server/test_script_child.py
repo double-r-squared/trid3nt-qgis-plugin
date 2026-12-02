@@ -4,6 +4,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
+import hashlib
 import runpy
 
 import pytest
@@ -138,6 +139,13 @@ def prepared(tmp_path, monkeypatch):
     deck = Deck(state, run_id=_RUN, staged={"inputs": [{"dest": "deck.cas", "gs_uri": "s3://cache/deck.cas"}]})
     capture = script.Capture(dict(runpy.run_path(str(_INPUTS))["_ZERO_FETCH"]), lambda *args: {})
     receipt = archive(tmp_path / "chat", capture, deck)
+    from trid3nt.workspace.lock import Lock
+    from trid3nt.workspace.script_run import input_identity
+
+    lock = Lock(capture.path.parent)
+    receipt.update(script_sha256=hashlib.sha256(capture.path.read_bytes()).hexdigest(),
+                   inputs_sha256=input_identity(lock, state.workflow.name),
+                   model_version=lock.data["models"][state.workflow.name]["model"])
     return capture.path, deck, receipt, store
 
 

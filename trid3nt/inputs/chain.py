@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING, Any, Callable, Mapping
 
 from trid3nt.errors import DeclarationError
@@ -22,6 +23,7 @@ class Link:
     args: Mapping[str, Any] = field(default_factory=dict)
     to: str | Path | None = None
     libraries: tuple[str, ...] = ()
+    site: tuple[str, int] | None = field(default=None, repr=False, metadata={"source_span": True})
 
     @property
     def head(self) -> Find:
@@ -57,18 +59,15 @@ class Link:
         """Choose a source for this search. An empty source reuses the pin or ranks a new choice."""
         if self.kind != "find":
             raise DeclarationError("Attach a fetch to its find.", error_code="CHAIN_FETCH_POSITION")
-        return Link("fetch", self, source, request, to)
-
-    def derive(self, fn: Callable[..., Any], *, to: str | Path | None = None,
-               libraries: tuple[str, ...] = (), **kwargs: Any) -> Link:
-        """Run a routine with its native inputs and explicit keyword dependencies."""
-        if not getattr(fn, "__module__", "").startswith("trid3nt.routines."):
-            raise DeclarationError("A derive link takes a TRID3NT routine.", error_code="CHAIN_DERIVE_REQUIRED")
-        return Link("derive", self, fn, kwargs, to, tuple(libraries))
+        frame = sys._getframe(1)
+        if frame.f_globals.get("__name__") == "trid3nt.inputs.input":
+            frame = frame.f_back
+        return Link("fetch", self, source, request, to, site=(frame.f_code.co_filename, frame.f_lineno))
 
     def pipe(self, fn: Callable[..., Any], *, to: str | Path | None = None,
              libraries: tuple[str, ...] = (), **kwargs: Any) -> Link:
         """Pass an isolated value to a callable. Declare any library versions it depends on."""
         if not callable(fn):
             raise DeclarationError("A pipe link takes a callable.", error_code="CHAIN_CALLABLE_REQUIRED")
-        return Link("pipe", self, fn, kwargs, to, tuple(libraries))
+        frame = sys._getframe(1)
+        return Link("pipe", self, fn, kwargs, to, tuple(libraries), (frame.f_code.co_filename, frame.f_lineno))

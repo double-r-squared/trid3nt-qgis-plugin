@@ -7,6 +7,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+import pytest
 
 from trid3nt import case
 from trid3nt.store import objects
@@ -210,3 +211,73 @@ def test_a_chat_turn_binds_its_case_folder_as_where_fetched_input_images_land():
         assert display._VIEWS.get() is None
     finally:
         display.reset_views(token)
+
+
+@pytest.mark.parametrize("changed", [None, "script", "lock", "deck"])
+def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch, changed):
+    import asyncio
+
+    from trid3nt.inputs import review
+    from trid3nt_server.server.dispatch import case_script
+
+    support = runpy.run_path(str(_SUPPORT))
+    support["_stubbed"](monkeypatch)
+    values = dict(support["_ZERO_FETCH"])
+    store = objects.FileStore(tmp_path / "store")
+    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "cache")
+    monkeypatch.setattr(objects, "client", lambda: store)
+    monkeypatch.setattr(objects, "served_client", lambda: store)
+    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
+    root = tmp_path / "chat"
+    host = script.Host(root, case_script._declarations, lambda capture, deck: archive(root, capture, deck))
+    monkeypatch.setattr(script, "_HOST", lambda: host)
+    diffs = []
+
+    async def answer(**request):
+        for _round in range(3):
+            card = await request["present"]()
+            diffs.append(card.script_diff)
+            assert not [item for item in store.list_objects_v2(Bucket="runs").get("Contents", ())
+                        if item["Key"].endswith(("/case.py", "/trid3nt.lock"))]
+            if len(diffs) == 1:
+                await request["apply_revision"]({"FRICTION_COEFFICIENT": 35})
+                continue
+            if len(diffs) == 2 and changed == "script":
+                with (root / "case.py").open("a") as source:
+                    source.write("# external edit\n")
+            if len(diffs) == 2 and changed == "lock":
+                with (root / "trid3nt.lock").open("a") as lock:
+                    lock.write("\n")
+            if len(diffs) == 2 and changed == "deck":
+                keys = store.list_objects_v2(Bucket="cache", Prefix="telemac/")["Contents"]
+                key = max(item["Key"] for item in keys if item["Key"].endswith("/deck.cas"))
+                store.put_object(Bucket="cache", Key=key, Body=b"changed after review")
+            if not await request["blocked"]():
+                return review.ReviewOutcome(proceed=True, entries=[], params={})
+        pytest.fail("The revised or rebuilt case was never ready.")
+
+    async def run(path, deck, receipt):
+        source = path.read_bytes()
+        assert source == (root / "case.py").read_bytes()
+        assert hashlib.sha256(source).hexdigest() == receipt["script_sha256"]
+        assert b"m.FRICTION_COEFFICIENT = 35" in source
+        assert receipt["deck_sha256"] == json.loads((root / "trid3nt.lock").read_bytes())["models"][
+            "telemac_dye_release"]["deck"]["sha256"]
+        model_source = runpy.run_path(str(path))["m"]
+        assert model_source.version == receipt["model_version"]
+        return script.Executed("solved")
+
+    monkeypatch.setattr(review, "gate_input_review", answer)
+    monkeypatch.setattr(review, "no_session", lambda *_: None)
+    monkeypatch.setattr(script, "_RUN", run)
+    workflow = case(tmp_path / "recipe").telemac_dye_release()._workflow
+    assert asyncio.run(workflow.run(values)) == "solved"
+    assert diffs[0].startswith("--- recipe\n+++ case.py\n")
+    assert diffs[1].startswith("--- case.py\n+++ case.py\n")
+    assert "+m.FRICTION_COEFFICIENT = 35" in diffs[1]
+    assert "FILL_ALGORITHM" in diffs[0]
+    assert len(diffs) == (2 if changed is None else 3)
+    other = case(tmp_path / "other").modflow_water_table()._workflow
+    result = asyncio.run(other.run({}))
+    assert result["error_code"] == "CASE_MODEL_CONFLICT"
+    assert "new case" in result["error_message"]

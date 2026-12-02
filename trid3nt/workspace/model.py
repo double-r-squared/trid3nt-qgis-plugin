@@ -201,6 +201,11 @@ class Model:
         object.__setattr__(self, "_steps", {})
         object.__setattr__(self, "_chains", {})
         object.__setattr__(self, "_statements", {})
+        object.__setattr__(self, "_missing", {})
+        for name, value in getattr(workflow.template, "ASSIGNMENTS", {}).items():
+            if value is Ellipsis:
+                key, row = self._held(name)
+                self._missing[key] = (name, row, (workflow.template.__file__, 1))
         for name, value in values.items():
             setattr(self, name, value)
         self._taken.update(taken or {})
@@ -290,6 +295,12 @@ class Model:
         frame = sys._getframe(1)
         while frame.f_globals.get("__name__") in {__name__, "trid3nt.workspace.case"} and frame.f_back is not None:
             frame = frame.f_back
+        location = (frame.f_code.co_filename, frame.f_lineno)
+        if value is Ellipsis:
+            key, held = self._held(name)
+            self._missing[key] = (name, held, location)
+            return
+        self._missing.pop(name, None)
         site = Path(frame.f_code.co_filename)
         if site.is_absolute() and site.is_relative_to(self._case.root):
             site = site.relative_to(self._case.root)
@@ -299,10 +310,13 @@ class Model:
             self._plan[name] = value
             return
         if isinstance(value, Link):
+            from trid3nt.assist.codegen import chain_gaps
+
             row = self._interface.row(name) if self._interface is not None else None
             if row is None:
                 name, row = self._held(name)
-            value.terminal(row).bind(row)
+            if not chain_gaps(value):
+                value.terminal(row).bind(row)
             self._chains[name] = value.fetch() if value.kind == "find" else value
             self._plan.pop(name, None)
             self._stated.pop(name, None)
@@ -310,10 +324,13 @@ class Model:
             self._statements.pop(name, None)
             return
         if isinstance(value, Find):
+            from trid3nt.assist.codegen import chain_gaps
+
             row = self._interface.row(name) if self._interface is not None else None
             if row is None:
                 raise DeclarationError(f"{name!r} is not a data input of {self._workflow.name}.")
-            value.bind(row)
+            if not chain_gaps(value):
+                value.bind(row)
             self._plan[name] = value
             self._chains.pop(name, None)
             self._stated.pop(name, None)
@@ -332,6 +349,7 @@ class Model:
             self._study_origins.pop(name.upper(), None)
             return
         key, held = self._held(name)
+        self._missing.pop(key, None)
         held_in = self._keywords if isinstance(held, Keyword) else self._stated
         if value is None:
             held_in.pop(key, None)
@@ -535,22 +553,44 @@ class Model:
         and written. Runs inside the case's binding."""
         from trid3nt.runtime.chains import Chains, bound
         from .link_lock import digest, graphs
+        from trid3nt.assist.codegen import LinkFix, replace_links, resolve_gaps
+
+        try:
+            await resolve_gaps(self)
+        except DeclarativeError as refused:
+            return Fill(self._workflow), None, (refused.error_code, said(refused))
 
         lock = self._case.lock
         evidence = {name: {**site, "value": (self._taken.get(name) or {}).get("sha256")
                                             or digest(self._stated.get(name, self._keywords.get(name)))}
                     for name, site in self._statements.items()
                     if name in self._stated or name in self._keywords}
+        from trid3nt.runtime.script import current
+
+        active = current()
+        served = active is not None and active.managed
         if not (self._chains or evidence or self._template.key in graphs(lock.data)):
-            return await self._prepare_fill(warning)
+            return await self._prepare_fill(warning, served=served)
         scratch = self._case.root / "cache" / "chain-values"
         scratch.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=scratch) as pending:
-            chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending))
-            with bound(chains):
-                return await self._prepare_fill(warning, chains=chains)
+        fixed = False
+        while True:
+            with tempfile.TemporaryDirectory(dir=scratch) as pending:
+                chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending), served=served)
+                with bound(chains):
+                    try:
+                        state, staged, refusal = await self._prepare_fill(warning, chains=chains, served=served)
+                    except LinkFix as edit:
+                        if fixed:
+                            return Fill(self._workflow), None, ("CASE_FIXIT_RETRY", "The corrected point still refuses.")
+                        replace_links(self, {(id(edit.node), "at"): edit.value})
+                        fixed = True
+                        continue
+            if fixed:
+                state.notes.append("CASE_FIXIT_APPLIED: AUTO applied the watershed fix-it to at.")
+            return state, staged, refusal
 
-    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None
+    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None, served: bool = False
                             ) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
         self._drop()
         self._refresh_interface()
@@ -559,7 +599,11 @@ class Model:
             return Fill(self._workflow), None, (stale[-1].code, str(stale[-1]))
         if warning is not None and self.strict:
             return Fill(self._workflow), None, (warning.code, "The upstream template differs from its pin.")
-        state = await self._workflow.filled(self._wire(), model=self._named(), steps=self._steps)
+        wire = self._wire()
+        if served:
+            from trid3nt.assist.codegen import served_wire
+            wire = served_wire(self._case.lock, wire)
+        state = await self._workflow.filled(wire, model=self._named(), steps=self._steps)
         from dataclasses import replace
         from trid3nt_contracts.common import Origin
 
@@ -584,7 +628,7 @@ class Model:
                 if getattr(failed, "error_code", None) is None:
                     raise
                 refusal = (str(failed.error_code), said(failed))
-        staged = _staged(self._case.root, deck)
+        staged = _staged(self._case.root, deck, served=served)
         if chains is not None and self._chains and (not state.ready or refusal is not None):
             return state, None, refusal
         try:
@@ -602,9 +646,13 @@ class Model:
         child = current()
         if child is not None:
             handoff = child.handoff
+            child.verify_inputs(self._case.root)
+            self._refresh_interface()
             deck = load_deck(handoff["deck"], self._workflow)
             deck.state.settings = handoff.get("settings", deck.state.settings)
             row = handoff["row"]
+            if handoff["receipt"].get("model_version", row["model"]) != row["model"]:
+                self._refuse_reviewed()
             staged = Staged(deck.run_id, row["deck"]["files"], row["deck"]["sha256"], row.get("mesh"))
             object.__setattr__(self, "_written", _Written(row["model"], row, deck.state, deck, staged))
             if await asyncio.to_thread(self._current) is None:
@@ -613,11 +661,21 @@ class Model:
             return _form(deck.state, staged, strict=self.strict)
         bind_turn_case(self._case.name)
         warning = self._template_warning()
+        from trid3nt.assist.codegen import materialize, resolve_gaps
+
+        try:
+            await resolve_gaps(self)
+        except DeclarativeError as refused:
+            return _form(Fill(self._workflow), refusal=(refused.error_code, said(refused)))
         with _person(), self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
             state, staged, refusal = await self._filling(warning)
         from dataclasses import replace
 
         form = _form(state, staged, refusal, strict=self.strict, warning=warning)
+        try:
+            materialize(self, form)
+        except DeclarativeError as refused:
+            form = replace(form, ready=False, checked=False, refusal=(refused.error_code, said(refused)))
         return replace(form, warnings=(*form.warnings, *self._study_warnings()),
                        verdicts=self._study_verdicts(form.verdicts))
 
@@ -1023,11 +1081,11 @@ def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | 
                 steps=dict(state.steps))
 
 
-def _staged(root: Path, deck: Deck | None) -> Staged | None:
+def _staged(root: Path, deck: Deck | None, *, served: bool = False) -> Staged | None:
     """The deck a launch wrote, by what the engine receives; ``None`` where it staged none."""
     if deck is None or not deck.run_id or not deck.staged:
         return None
-    hashed = _deck(root, deck.staged.get("inputs") or ())
+    hashed = _deck(root, deck.staged.get("inputs") or (), served=served)
     mesh = (deck.state.env.run.get("mesh") or {}) if deck.state.env is not None else {}
     return Staged(run_id=deck.run_id, files=hashed["files"], sha256=hashed["sha256"],
                   mesh=mesh.get("key") if isinstance(mesh, Mapping) else None)

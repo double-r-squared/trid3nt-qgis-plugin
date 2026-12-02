@@ -27,7 +27,8 @@ def test_snapshot_rebinds_the_pinned_workflow_and_slot_identities(tmp_path):
 
 @pytest.mark.parametrize("code", ["CODEGEN_DECK_MISSING", "CODEGEN_LITERAL_UNSUPPORTED"])
 @pytest.mark.asyncio
-async def test_launch_with_no_script_uses_the_prepared_in_process_solve(tmp_path, monkeypatch, code):
+async def test_launch_with_no_script_surfaces_the_refusal(tmp_path, monkeypatch, code):
+    from trid3nt.errors import DeclarationError
     from trid3nt.runtime import script
 
     c = case(tmp_path / "case")
@@ -35,15 +36,12 @@ async def test_launch_with_no_script_uses_the_prepared_in_process_solve(tmp_path
     workflow = model._workflow
     state = Fill(workflow)
     deck = Deck(state)
-    result = object()
-
     async def prepared(fill):
         assert fill is state
         return deck
 
     async def solved(staged):
-        assert staged is deck
-        return result
+        pytest.fail("a refused script must not solve the staged deck")
 
     async def child(*args):
         pytest.fail("a refused script must not start a child")
@@ -53,5 +51,7 @@ async def test_launch_with_no_script_uses_the_prepared_in_process_solve(tmp_path
     monkeypatch.setattr(script, "_HOST", lambda: lambda capture, deck: {"code": code})
     monkeypatch.setattr(script, "_RUN", child)
     with script.capture({}) as reviewed:
-        assert await workflow._launched(state) is result
+        with pytest.raises(DeclarationError) as refused:
+            await workflow._launched(state)
+        assert refused.value.error_code == code
         assert reviewed.receipt == {"code": code}

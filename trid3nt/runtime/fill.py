@@ -542,19 +542,9 @@ async def _chain_context(env: _Env, decl: Input) -> dict[str, Any]:
 
 
 def _chain_steps(env: _Env, decl: Input) -> list[dict[str, Any]]:
-    from trid3nt.inputs.coverage import INTERPOLATE
-    from trid3nt.settings.reader import resolve
+    from trid3nt.inputs.coverage import resolved_steps
 
-    plan = []
-    for step in _steps_of(env, decl):
-        args, settings = dict(step.args), {}
-        if step.name == INTERPOLATE:
-            for arg, name in (("algorithm", "FILL_ALGORITHM"), ("max_distance", "FILL_MAX_DISTANCE")):
-                if arg not in args:
-                    args[arg], level = resolve(name)
-                    settings[arg] = {"name": name, "level": level}
-        plan.append({"name": step.name, "args": args, "settings": settings})
-    return plan
+    return resolved_steps(_steps_of(env, decl))
 
 
 def _chain_source_version(spec: Any) -> str:

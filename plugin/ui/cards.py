@@ -913,6 +913,7 @@ class GateCard(QFrame):
         title = "Confirm run settings" if warning.granularity else "Large response expected"
         title_lbl = _label(title, _GATE_TITLE_STYLE)
         lay.addWidget(title_lbl)
+        _case_diff(lay, warning)
 
         for line in gate.summary_lines(warning):
             lbl = _label(line, _GATE_BODY_STYLE, wrap=True)
@@ -1910,6 +1911,19 @@ class SpatialInputCard(QFrame):
         self.details_toggle.setText("show details")
 
 
+def _case_diff(layout: QVBoxLayout, warning: gate.PayloadWarning) -> None:
+    diff = warning.raw.get("script_diff")
+    if not isinstance(diff, str) or not diff:
+        return
+    view = QPlainTextEdit()
+    view.setReadOnly(True)
+    view.setAccessibleName("case.py changes")
+    view.setPlainText(diff)
+    view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+    view.setMaximumHeight(180)
+    layout.addWidget(view)
+
+
 class FormCard(QFrame):
     """The declarative FORM gate: the resolved param sheet, editable in place,
     each row badged with where its value came from. SUBMIT IS THE APPROVAL, so
@@ -1958,6 +1972,7 @@ class FormCard(QFrame):
                            _FORM_TITLE_STYLE, wrap=True)
         lay.addWidget(title_lbl)
 
+        _case_diff(lay, warning)
         lay.addWidget(self._grid(sheet.basic))
 
         self._advanced = None

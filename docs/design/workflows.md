@@ -42,9 +42,10 @@ m.bed = terrain.pipe(prepare_bed, libraries=("numpy",), to="inputs/bed.tif")
 `find` states the data class and its search context. `fetch` names a registered source
 and takes its request overrides. An empty source reuses the fetch pin when one
 exists and ranks available sources when the fetch record is cleared. A request
-edit uses the pinned source. `derive(fn, **kwargs)` calls a TRID3NT routine with
-its native inputs. `pipe(fn, **kwargs)` passes the whole result to a Python callable.
-Linked keyword values carry the digests of their results.
+edit uses the pinned source. `pipe(fn, **kwargs)` passes the whole result to a
+Python callable. A TRID3NT routine uses its native inputs and the lock records
+its registered name and code version. Linked keyword values carry the digests
+of their results.
 
 The pipe reads a vector as a GeoDataFrame with its CRS, a raster as a rioxarray
 DataArray, and a temporal record as a pandas Series or a DataFrame with a

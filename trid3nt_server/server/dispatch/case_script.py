@@ -22,7 +22,7 @@ from trid3nt.workspace.lock import Lock, served_digest
 from trid3nt.workspace.model import Staged, _form
 from trid3nt.store import objects
 from trid3nt.store.objects import sha256_of
-from trid3nt.runtime.script import Capture
+from trid3nt.runtime.script import Capture, Host
 from trid3nt.runtime.workflow import Deck
 from trid3nt.assist.codegen import check_lines, check_study_lines
 
@@ -53,11 +53,13 @@ def host():
     root = case_root(current_turn_case())
     if root is None or current_emitter() is None:
         return None
-    return partial(archive, root)
+    return Host(root, _declarations, partial(archive, root))
 
 
 def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
     """Publish the run's own script and lock. The editable case script is retained."""
+    if capture.reviewed is not None:
+        return _publish_reviewed(root, capture, deck)
     if deck.state.workflow.engine == "pestpp" and "study" in deck.held:
         return _archive_study(root, capture, deck)
     filename = {"optimize": "optimize.py", "tradeoff": "tradeoff.py", "assimilate": "assimilate.py"}.get(
@@ -105,6 +107,34 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         capture.path = destination / filename
     return {"code": script.check_code, "checked": script.checked, "deck_sha256": digest,
             "uri": f"s3://{bucket}/{run_id}/{filename}", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
+
+
+def _publish_reviewed(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
+    from trid3nt.errors import DeclarationError
+
+    reviewed = capture.reviewed
+    run_id = _ID.validate_python(deck.run_id)
+    bucket = objects.runs_bucket()
+    with tempfile.TemporaryDirectory(dir=root, prefix=".script-") as temp:
+        snapshot = Path(temp)
+        (snapshot / "trid3nt.lock").write_bytes(reviewed.lock)
+        (snapshot / "case.py").write_bytes(reviewed.source)
+        (snapshot / "data").mkdir()
+        for path, checksum in reviewed.files.items():
+            source = root / path
+            target = snapshot / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            if sha256_of(target) != checksum:
+                raise DeclarationError("A reviewed input changed.", error_code="SCRIPT_DECK_STALE")
+        destination = root / "runs" / run_id
+        _publish(snapshot, destination, bucket, run_id)
+        (root / "versions" / f"{reviewed.model}.lock").write_bytes(reviewed.lock)
+        capture.path = destination / "case.py"
+    return {"code": "CODEGEN_LINE_CHECKED", "checked": False,
+            "script_sha256": reviewed.script_sha256, "inputs_sha256": reviewed.inputs_sha256,
+            "deck_sha256": reviewed.deck_sha256, "model_version": reviewed.model,
+            "uri": f"s3://{bucket}/{run_id}/case.py", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
 
 
 def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
@@ -239,9 +269,7 @@ def _point(value: Point, kind: str | None = None) -> dict[str, Any]:
 
 def _publish(draft: Path, destination: Path, bucket: str, run_id: str, *, script_name: str = "case.py") -> None:
     client = objects.client()
-    paths = sorted((draft / "data").iterdir()) + [draft / "trid3nt.lock", draft / script_name]
-    if script_name == "calibrate.py":
-        paths.extend(sorted((draft / "versions").iterdir()))
+    paths = sorted(path for path in draft.rglob("*") if path.is_file() and path.name != ".trid3nt.lock.hold")
     destination.parent.mkdir(parents=True, exist_ok=True)
     local = draft / "run"
     local.mkdir()

@@ -407,6 +407,15 @@ class Workflow:
             return await self._run(wire)
 
     async def _run(self, wire: Mapping[str, Any]) -> Any:
+        from .script import current
+
+        if (capture := current()) is not None and capture.host is not None and self.engine != "pestpp":
+            from .script import run_reviewed
+
+            try:
+                return await run_reviewed(self, capture)
+            except DeclarativeError as exc:
+                return self._error(exc.error_code, exc)
         try:
             state = await self.filled(wire)
         except asyncio.CancelledError:
@@ -463,7 +472,6 @@ class Workflow:
         await archive(deck)
         runs.close()
         solved = await execute(deck)
-        # A launch whose script was refused solves its prepared deck here.
         return await self._solved(deck) if solved is None else solved
 
     async def prepared(self, state: Fill) -> Deck:

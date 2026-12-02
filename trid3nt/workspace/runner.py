@@ -9,6 +9,7 @@ the caller, who waits on the run's lease and log and may re-attach.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import runpy
 import signal
@@ -61,7 +62,16 @@ def main() -> None:
 
 def _run_script(active: ReviewedRun, instruction: RunInstruction) -> None:
     try:
-        runpy.run_path(instruction.script, run_name="__main__")
+        receipt = active.handoff["receipt"]
+        if expected := receipt.get("script_sha256"):
+            path = Path(instruction.script).resolve()
+            body = path.read_bytes()
+            if hashlib.sha256(body).hexdigest() != expected:
+                raise _refusal("SCRIPT_DECK_STALE")
+            active.verify_inputs(path.parent)
+            exec(compile(body, str(path), "exec"), {"__name__": "__main__", "__file__": str(path)})  # noqa: S102
+        else:
+            runpy.run_path(instruction.script, run_name="__main__")
     except Stopped as stop:
         active.event("stopped", stop.value, stop.why, active.record)
     except DeclarativeError as exc:

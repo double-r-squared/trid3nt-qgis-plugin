@@ -271,7 +271,7 @@ class Case:
         return _registered_fn(asked).routing_doc
 
     @contextmanager
-    def bound(self) -> Iterator["Case"]:
+    def bound(self, *, served: bool = False) -> Iterator["Case"]:
         """Inside, the case directory is the object store, the journal and the work directory, and every fetch
         and every engine image is read through the lock; outside, the deployment's own."""
         from trid3nt.solver.images import bind_lock, reset_lock
@@ -279,13 +279,15 @@ class Case:
 
         lock = Lock(self.root)
         bound = _BOUND.set((self, lock))
-        store, pin = storage.bind_store(storage.FileStore(self.root)), bind_pin(lock.pin)
+        store = storage.bind_store(None if served else storage.FileStore(self.root))
+        pin = None if served else bind_pin(lock.pin)
         images = bind_lock(lock)
         try:
             yield self
         finally:
             reset_lock(images)
-            reset_pin(pin)
+            if pin is not None:
+                reset_pin(pin)
             storage.reset_store(store)
             _BOUND.reset(bound)
             self.lock = lock
@@ -387,8 +389,9 @@ class Case:
         """Every pinned object local under ``data/``, each read from the served store where it is not, checked
         against its sha256, and every uri the path relative to the case -> the case directory."""
         from .script_run import current
+        from trid3nt.runtime.script import current as capture
 
-        if current() is not None:
+        if current() is not None or ((active := capture()) is not None and active.managed):
             return self.root
         lock = Lock(self.root)
         pinned = dict(lock.data.get("versions", {}))

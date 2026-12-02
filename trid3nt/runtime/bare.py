@@ -80,7 +80,8 @@ class BareWorkflow(Workflow):
         return RunResult(await products(handle), {"solve": handle})
 
     async def review_native(self, deck: Deck) -> Deck:
-        from trid3nt.inputs.review import gate_input_review
+        from trid3nt.inputs.review import GateCard, gate_input_review, render_input_review_lines
+        from .script import current
 
         def shown(value: Any) -> Any:
             if isinstance(value, (list, tuple)):
@@ -92,6 +93,9 @@ class BareWorkflow(Workflow):
         rows = [ParamSheetRow(name=name, value=shown(verdict.value), origin=verdict.origin, editable=False)
                 for name, verdict in deck.state.inputs.items() if verdict.value is not None]
         sheet = ParamSheet(workflow=self.name, title=f"Review the {self.name} deck", rows=rows)
+        if (capture := current()) is not None and capture.managed:
+            capture.card = GateCard(lines=render_input_review_lines(_entries(rows)), param_sheet=sheet)
+            return deck
         answer = await gate_input_review(tool_name=self.name, entries=_entries(rows), params={}, param_sheet=sheet)
         if not answer.proceed:
             raise DeclarationError(answer.cancel_reason or "The native deck was declined.",

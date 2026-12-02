@@ -103,7 +103,8 @@ def encode(value: Any, workflow: Any, path, *, uri=lambda value: value) -> Any:
             row = [type(value).__name__, [visit(item) for item in value]]
         elif dataclasses.is_dataclass(value):
             row = ["data", _type_name(type(value)), {f.name: visit(getattr(value, f.name))
-                                                    for f in dataclasses.fields(value)}]
+                                                    for f in dataclasses.fields(value)
+                                                    if not f.metadata.get("source_span")}]
         elif isinstance(value, BaseModel):
             row = ["model", _type_name(type(value)), {key: visit(item) for key, item in value.__dict__.items()}]
         else:
@@ -181,7 +182,8 @@ def decode(document: dict, workflow: Any, path, *, uri=lambda value: value) -> A
             name, fields = parts
             cls = _type(name)
             if tag == "data" and dataclasses.is_dataclass(cls):
-                expected = {field.name for field in dataclasses.fields(cls)}
+                expected = {field.name for field in dataclasses.fields(cls)
+                            if not field.metadata.get("source_span")}
                 if set(fields) != expected:
                     raise ValueError("Invalid reviewed state fields.")
                 result = object.__new__(cls)

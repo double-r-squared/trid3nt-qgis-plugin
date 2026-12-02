@@ -107,9 +107,10 @@ def sweep(lock: Lock, previous: Mapping[str, Any]) -> None:
 class Values:
     """Materialize content-addressed bundles and hold explicit outputs until commit."""
 
-    def __init__(self, lock: Lock, scratch: Path) -> None:
+    def __init__(self, lock: Lock, scratch: Path, *, served: bool = False) -> None:
         self.lock = lock
         self.scratch = scratch
+        self.served = served
         self.root = lock.root
         self.paths: dict[str, Path] = {}
         self.explicit: dict[str, tuple[str, str]] = {}
@@ -238,6 +239,13 @@ class Values:
         def replace_refs(value: Any) -> Any:
             if isinstance(value, str) and value.startswith("s3://") and value[5:] in row["objects"]:
                 pinned = path(value[5:])
+                if slot and self.served:
+                    bucket = objects.cache_bucket()
+                    if not bucket:
+                        raise _refusal("CHAIN_CACHE_BUCKET_REQUIRED", "chain")
+                    key = f"chain-inputs/{pinned.name}"
+                    objects.client().upload_file(str(pinned), bucket, key)
+                    return f"s3://{bucket}/{key}"
                 if pinned.is_relative_to(self.root):
                     relative = pinned.relative_to(self.root)
                     if relative.parts[0] in objects.CASE_BUCKETS:

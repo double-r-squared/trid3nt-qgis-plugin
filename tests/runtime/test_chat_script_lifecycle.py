@@ -7,8 +7,9 @@ from trid3nt.runtime.workflow import Deck, RunResult, Workflow
 
 
 @pytest.mark.asyncio
-async def test_lifecycle_drafts_from_the_prepared_deck_and_keeps_the_solve(monkeypatch):
+async def test_lifecycle_surfaces_the_script_refusal_without_solving(monkeypatch):
     from trid3nt.runtime import script
+    from trid3nt.errors import DeclarationError
 
     events = []
     flow = object.__new__(Workflow)
@@ -35,6 +36,8 @@ async def test_lifecycle_drafts_from_the_prepared_deck_and_keeps_the_solve(monke
 
     monkeypatch.setattr(script, "_HOST", lambda: collect)
     with script.capture({"spill_duration_s": 300}) as record:
-        result = await flow._launched(state)
+        with pytest.raises(DeclarationError) as refused:
+            await flow._launched(state)
+        assert refused.value.error_code == "GATE_INPUT_REQUIRED"
         assert record.receipt == {"code": "GATE_INPUT_REQUIRED"}
-    assert result.value == "value" and events == ["prepare", "script", "solve"]
+    assert events == ["prepare", "script"]

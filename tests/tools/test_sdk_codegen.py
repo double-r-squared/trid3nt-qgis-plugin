@@ -79,3 +79,57 @@ def test_fetched_input_renders_its_named_request_and_rank(monkeypatch, tmp_path)
     script = codegen.generate("modflow_water_table", {}, form, case_dir=tmp_path)
     assert script.checked
     assert f"m.bed = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
+
+
+def test_ellipsis_refuses_with_its_exact_span_and_preserves_opaque_values(tmp_path, monkeypatch):
+
+    monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
+    path = tmp_path / "case.py"
+    text = (
+        "from pathlib import Path\n"
+        "from trid3nt import case\n"
+        "c = case(Path(__file__).parent)\n"
+        "m = c.telemac_dye_release()\n"
+        "opaque = {'value': ...}\n"
+        "m.spill_duration_s = ...  # required\n"
+    )
+    path.write_text(text)
+    model = runpy.run_path(str(path))["m"]
+    form = model.fill()
+    assert not form.ready and form.refusal[0] == "CASE_VALUE_REQUIRED"
+    assert "case.py:6:22: state spill_duration_s" in form.refusal[1]
+    assert "Blocks spill_duration_s" in form.refusal[1]
+    assert path.read_text() == text
+
+
+def test_asker_seats_a_required_value_in_place(tmp_path, monkeypatch):
+    from trid3nt.inputs.review import ReviewOutcome, register_gate
+
+    _SUPPORT["_stubbed"](monkeypatch)
+    path = tmp_path / "case.py"
+    values = {**_SUPPORT["_ZERO_FETCH"]}
+    del values["spill_duration_s"]
+    text = (
+        "from pathlib import Path\n"
+        "from trid3nt import case\n"
+        "c = case(Path(__file__).parent)\n"
+        f"m = c.telemac_dye_release(**{values!r})\n"
+        "opaque = [Ellipsis, ...]\n"
+        "m.spill_duration_s = ...  # required\n"
+    )
+    path.write_text(text)
+
+    async def answer(**gate):
+        assert gate["param_sheet"].rows[0].name == "spill_duration_s"
+        await gate["apply_revision"]({"spill_duration_s": 300})
+        assert gate["blocked"]() is None
+        return ReviewOutcome(proceed=True, entries=[], params={})
+
+    async def draw(**gate):
+        pytest.fail("A scalar does not ask the map.")
+
+    monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
+    register_gate(review=answer, draw=draw)
+    model = runpy.run_path(str(path))["m"]
+    assert model.fill().ready
+    assert path.read_text() == text.replace("= ...  #", "= 300  #")

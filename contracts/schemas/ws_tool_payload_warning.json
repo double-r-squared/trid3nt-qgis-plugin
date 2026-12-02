@@ -663,6 +663,18 @@
       "title": "Recommendation",
       "type": "string"
     },
+    "script_diff": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Script Diff"
+    },
     "synthetic_inputs": {
       "anyOf": [
         {

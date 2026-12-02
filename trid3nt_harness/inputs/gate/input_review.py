@@ -6,6 +6,7 @@ approval, bounded to ``max_rounds`` rounds then an honest cancel.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 from typing import Any, Awaitable, Callable
 
@@ -38,6 +39,7 @@ def _build_review_envelope(
     ttl_seconds: int,
     param_sheet: "ParamSheet | None" = None,
     tool_args: dict[str, Any] | None = None,
+    script_diff: str | None = None,
 ) -> PayloadWarningEnvelopePayload:
     """Build the gate's ``tool-payload-warning`` round card.
 
@@ -67,6 +69,7 @@ def _build_review_envelope(
         ttl_seconds=int(ttl_seconds),
         synthetic_inputs=list(entries),
         param_sheet=param_sheet,
+        script_diff=script_diff,
     )
 
 
@@ -116,7 +119,7 @@ async def gate_input_review(
     param_sheet: "ParamSheet | None" = None,
     present: Callable[[], Awaitable[GateCard]] | None = None,
     apply_revision: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
-    blocked: Callable[[], str | None] | None = None,
+    blocked: Callable[[], str | None | Awaitable[str | None]] | None = None,
     emitter: Any = None,
 ) -> ReviewOutcome:
     """Present what is under review before it runs, and ask.
@@ -155,6 +158,7 @@ async def gate_input_review(
             tool_name=tool_name, lines=card.lines, entries=cur_entries,
             round_idx=round_idx, max_rounds=max_rounds, ttl_seconds=ttl_seconds,
             param_sheet=card.param_sheet, tool_args=card.tool_args,
+            script_diff=card.script_diff,
         )
         warning_id = envelope.warning_id
         logger.info(
@@ -182,6 +186,8 @@ async def gate_input_review(
 
         waits_on = (blocked() if blocked is not None
                     and decision.decision == "proceed" else None)
+        if inspect.isawaitable(waits_on):
+            waits_on = await waits_on
         if waits_on:
             # Ready is nothing refused and nothing required missing: a proceed
             # short of it launches nothing and the card is drawn again.
