@@ -186,9 +186,10 @@ def test_an_unstated_noptmax_refuses_the_study():
     import trid3nt_server.main as main
 
     main._import_tools_registry()
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["calibrate"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["calibrate"].fn.workflow
     refused = workflow.judged(SimpleNamespace(keywords={}, carried={}))
     assert refused["noptmax"].code == "PESTPP_ITERATIONS_UNSTATED"
     assert "noptmax" not in workflow.judged(SimpleNamespace(keywords={"noptmax": 3}, carried={}))

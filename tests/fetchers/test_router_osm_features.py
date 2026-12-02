@@ -73,9 +73,10 @@ def _serve(monkeypatch, frame):
 
 
 def test_promoted_as_router_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_osm_features"]
+    entry = SOURCE_ENTRIES["fetch_osm_features"]
     assert entry.metadata.source_class == "osm_features"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True

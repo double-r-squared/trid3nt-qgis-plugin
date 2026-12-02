@@ -46,7 +46,8 @@ def world(monkeypatch):
     """Register a set of (source, row) pairs as the whole world, with the params
     each source states, so the ask is built off declarations alone."""
     from trid3nt_contracts.tool_registry import AtomicToolMetadata
-    from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
+    from trid3nt.entries import CATALOGS
+    from trid3nt.tools import RegisteredTool
     from trid3nt.sources._router import registration
 
     def _register(pairs, params=None):
@@ -58,7 +59,7 @@ def world(monkeypatch):
                 registration._SPEC_REGISTRY, name,
                 SimpleNamespace(params=dict(params or {"bbox": {}}),
                                 coverage=coverage))
-            monkeypatch.setitem(TOOL_REGISTRY, name, RegisteredTool(
+            monkeypatch.setitem(CATALOGS["source"], name, RegisteredTool(
                 metadata=AtomicToolMetadata(name=name, ttl_class="live-no-cache", source_class=None),
                 fn=lambda **kw: kw, module=__name__))
         monkeypatch.setattr(fs, "sources_with_coverage", lambda: list(pairs))

@@ -14,11 +14,10 @@ import pytest
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
-from trid3nt.tools import (
-    RegisteredTool,
-    TOOL_REGISTRY,
-    clear_registry_for_tests,
-)
+from trid3nt.entries import CATALOGS
+from trid3nt.tools import RegisteredTool
+
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration, router
 from trid3nt.sources._router.errors import RouterInputError
 from trid3nt.sources._router.executors import raster_cog
@@ -229,21 +228,21 @@ def registered_spec():
     Post-fold: registration promotes the row to a tier="general" tool UNDER the
     twin name (no env toggle, no ``__spec`` alias). Yields ``(spec, name)``.
     """
-    saved = dict(TOOL_REGISTRY)
+    saved = dict(SOURCE_ENTRIES)
     saved_specs = dict(registration._SPEC_REGISTRY)
     # fetch_demo_raster is a test-only name absent from the live registry; drop it
     # from the snapshot first so register_spec actually registers (idempotent skip).
     saved.pop("fetch_demo_raster", None)
-    clear_registry_for_tests()
-    TOOL_REGISTRY.update(saved)
+    SOURCE_ENTRIES.clear()
+    SOURCE_ENTRIES.update(saved)
     registration.clear_specs_for_tests()
     spec = _raster_spec()
     name = registration.register_spec(spec)
     try:
         yield spec, name
     finally:
-        clear_registry_for_tests()
-        TOOL_REGISTRY.update(saved)
+        SOURCE_ENTRIES.clear()
+        SOURCE_ENTRIES.update(saved)
         registration.clear_specs_for_tests()
         registration._SPEC_REGISTRY.update(saved_specs)
 
@@ -252,8 +251,8 @@ def test_promoted_tool_registered_under_twin_name_general(registered_spec):
     """The row is registered UNDER its real name at tier=general (default pool)."""
     spec, name = registered_spec
     assert name == "fetch_demo_raster"
-    assert name in TOOL_REGISTRY
-    entry = TOOL_REGISTRY[name]
+    assert name in SOURCE_ENTRIES
+    entry = SOURCE_ENTRIES[name]
     assert entry.metadata.tier == "general"          # NOT a template/alias
     assert entry.metadata.source_class == "demo_raster"
     assert entry.module.endswith("_router._promoted.fetch_demo_raster")
@@ -265,7 +264,7 @@ def test_promoted_signature_synthesized_from_spec(registered_spec):
     import inspect
 
     spec, name = registered_spec
-    sig = inspect.signature(TOOL_REGISTRY[name].fn)
+    sig = inspect.signature(SOURCE_ENTRIES[name].fn)
     kinds = {p.name: p for p in sig.parameters.values()}
     # every declared param is present; the twin's **_extra_ignored absorber too.
     assert {"bbox", "variable", "start_date", "end_date"} <= set(kinds)
@@ -280,7 +279,7 @@ def test_promoted_tool_is_a_document_of_the_source_index_and_no_tool_of_the_tool
     from trid3nt_harness.tools.search.search_tools import search_tools as st
 
     spec, name = registered_spec
-    snapshot = {name: TOOL_REGISTRY[name]}
+    snapshot = {name: SOURCE_ENTRIES[name]}
     assert name in st._build_source_index(registry_snapshot=snapshot).tool_names
     assert name not in st._build_index(registry_snapshot=snapshot).tool_names
 
@@ -288,7 +287,7 @@ def test_promoted_tool_is_a_document_of_the_source_index_and_no_tool_of_the_tool
 def test_promoted_tool_carries_a_docstring(registered_spec):
     """A docstring is always present (row.docstring when set, else synthesized)."""
     spec, name = registered_spec
-    doc = TOOL_REGISTRY[name].fn.__doc__
+    doc = SOURCE_ENTRIES[name].fn.__doc__
     assert doc and "fetch_demo_raster" in doc
 
 

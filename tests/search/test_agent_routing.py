@@ -1,9 +1,4 @@
-"""Agent routing: the model tool-dispatch wiring.
-
-An engine TEMPLATE is in ``TOOL_REGISTRY`` with no dissolved door name beside it,
-``build_tool_declarations`` includes it, the ``stream_events`` adapter yields a
-``FunctionCallEvent`` for a function_call part, and ``_stream_model_reply``
-dispatches that call through ``_invoke_tool_via_emitter``."""
+"""The template catalog and tool-call adapter have distinct readers."""
 
 from __future__ import annotations
 
@@ -14,6 +9,7 @@ from typing import Any
 import pytest
 
 from trid3nt import tools as agent_tools
+from trid3nt.entries import CATALOGS
 from trid3nt_harness.model.adapters.adapter import (
     FunctionCallEvent,
     TextDeltaEvent,
@@ -34,7 +30,7 @@ def test_engine_template_in_registry():
     """The template must be registered and every dissolved DOOR name gone."""
     import trid3nt.tools  # noqa: F401 -- template registration side-effect
 
-    assert _TEMPLATE in agent_tools.TOOL_REGISTRY, f"{_TEMPLATE} must be registered"
+    assert _TEMPLATE in CATALOGS["template"]
     for door in ("run_sfincs", "run_model_flood_scenario", "run_telemac"):
         assert door not in agent_tools.TOOL_REGISTRY, (
             f"{door} was dissolved; the template stands alone"
@@ -43,15 +39,13 @@ def test_engine_template_in_registry():
 
 
 
-def test_build_tool_declarations_includes_the_template():
-    """The declaration list must carry the template (no concierge in front)."""
+def test_build_tool_declarations_excludes_the_template():
+    """A template entry cannot enter the tool schema."""
     import trid3nt.tools  # noqa: F401 -- template registration side-effect
 
     decls = build_tool_declarations(agent_tools.TOOL_REGISTRY)
     names = [d.name for d in decls]
-    assert _TEMPLATE in names, (
-        f"{_TEMPLATE} missing from declarations; got: {sorted(names)}"
-    )
+    assert _TEMPLATE not in names
 
 
 
@@ -115,9 +109,7 @@ async def test_stream_events_yields_text_delta_event(fake_llm):
 
 def test_template_docstring_covers_user_intent():
     """The docstring must carry the question's own words - it is the routing signal."""
-    from trid3nt.tools import TOOL_REGISTRY
-
-    entry = TOOL_REGISTRY.get(_TEMPLATE)
+    entry = CATALOGS["template"].get(_TEMPLATE)
     assert entry is not None
     doc = entry.fn.__doc__ or ""
     assert "downstream" in doc, (

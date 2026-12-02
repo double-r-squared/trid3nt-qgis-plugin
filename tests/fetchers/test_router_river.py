@@ -78,9 +78,10 @@ def _validated(**raw: Any) -> dict[str, Any]:
 
 
 def test_river_promoted_as_router_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_river_geometry"]
+    entry = SOURCE_ENTRIES["fetch_river_geometry"]
     assert entry.metadata.source_class == "river_geometry"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -88,9 +89,10 @@ def test_river_promoted_as_router_spec():
 
 
 def test_river_docstring_describes_osm_primary_and_dropped_leg():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = TOOL_REGISTRY["fetch_river_geometry"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["fetch_river_geometry"].fn.__doc__ or ""
     assert "Overpass" in doc
     assert "NHDPlus HR HUC4 region-download fallback leg was removed" in doc
 

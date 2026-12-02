@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router.errors import (
     RouterEmptyError,
@@ -137,12 +138,12 @@ def stub(monkeypatch):
 def _run(stamps=None, **kw):
     if stamps is not None:
         stamps()
-    return TOOL_REGISTRY["fetch_satellite_imagery"].fn(bbox=_BBOX, **kw)
+    return SOURCE_ENTRIES["fetch_satellite_imagery"].fn(bbox=_BBOX, **kw)
 
 
 def test_registered_and_spec_served():
-    assert "fetch_satellite_imagery" in TOOL_REGISTRY
-    entry = TOOL_REGISTRY["fetch_satellite_imagery"]
+    assert "fetch_satellite_imagery" in SOURCE_ENTRIES
+    entry = SOURCE_ENTRIES["fetch_satellite_imagery"]
     assert entry.metadata.source_class == "satellite_imagery"
     assert entry.metadata.ttl_class == "dynamic-1h"
     assert entry.metadata.cacheable is True
@@ -310,7 +311,7 @@ def test_honesty_floor_every_frame_degraded(stub, monkeypatch):
 
     monkeypatch.setattr(EX, "read_through", _rt)
     with pytest.raises(RouterEmptyError) as ei:
-        TOOL_REGISTRY["fetch_satellite_imagery"].fn(
+        SOURCE_ENTRIES["fetch_satellite_imagery"].fn(
             bbox=_BBOX, satellite="goes-18", sector="conus", **_WINDOW
         )
     assert ei.value.error_code == "SATELLITE_IMAGERY_EMPTY"
@@ -318,7 +319,7 @@ def test_honesty_floor_every_frame_degraded(stub, monkeypatch):
 
 def test_bbox_none_raises_input_error(stub):
     with pytest.raises(RouterInputError):
-        TOOL_REGISTRY["fetch_satellite_imagery"].fn(bbox=None)
+        SOURCE_ENTRIES["fetch_satellite_imagery"].fn(bbox=None)
 
 
 def test_is_daytime_pass_by_local_solar_hour():

@@ -87,10 +87,11 @@ def _write_synthetic_gtsm_netcdf(out_path, station_lons, station_lats, n=24):
 
 
 def test_both_cds_specs_load_and_register():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     for name in ("fetch_era5_reanalysis", "fetch_gtsm_tide_surge"):
-        assert name in TOOL_REGISTRY, f"{name} not registered (row fold)"
+        assert name in SOURCE_ENTRIES, f"{name} not registered (row fold)"
 
 
 def test_hooks_registered():

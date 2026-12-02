@@ -224,12 +224,13 @@ def test_the_run_s_own_line_carries_every_input_and_the_correct_end_its_solve_st
     the fill answered into the one map: a keyword the caller stated under its
     spaced spelling is the deck's own row, a supplied row records what was handed
     in and a matched one names its source."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
     from trid3nt.runtime.workflow import RunResult
 
     written: list[dict] = []
     monkeypatch.setattr(journal, "append_record", written.append)
-    wf = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    wf = TEMPLATES["telemac_dye_release"].fn.workflow
     run = RunResult(value=None, results={"solve": {
         "module": "telemac2d", "metrics": {"correct_end": False},
         "sheet": {"filled": {
@@ -258,11 +259,12 @@ def test_the_run_s_own_line_carries_every_input_and_the_correct_end_its_solve_st
 def test_a_keyword_stated_on_a_coupled_body_keeps_its_own_entry():
     """Two bodies may spell one identifier: the carrier's is the deck's row, and
     the one a caller stated on a coupled body stays under the name it was stated."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
     from trid3nt.runtime.workflow import RunResult
     from trid3nt.engines.telemac.workflow import run_bodies
 
-    wf = TOOL_REGISTRY["telemac_do_sag"].fn.workflow
+    wf = TEMPLATES["telemac_do_sag"].fn.workflow
     carrier, coupled = run_bodies(wf.steering)[:2]
     shared = next(name for name in coupled.MODULE_INPUT
                   if name in carrier.MODULE_INPUT)

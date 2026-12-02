@@ -10,7 +10,7 @@ import pytest
 
 import trid3nt_server  # noqa: F401 -- triggers tool registration
 from trid3nt.inputs.card_estimate import resolve_provider
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
 from trid3nt_harness.inputs.gate import confirm as _core
 
 
@@ -26,16 +26,14 @@ _EXPECTED_FETCH = {"fetch_dem", "fetch_cudem", "fetch_regional_coastal_dem",
 
 def test_every_fetch_tool_declares_a_fetch_gate_spec() -> None:
     for name in _EXPECTED_FETCH:
-        gs = TOOL_REGISTRY[name].metadata.gate_spec
+        gs = CATALOGS["source"][name].metadata.gate_spec
         assert gs is not None, f"{name} lost its gate_spec"
         assert gs.kind == "fetch", name
 
 
 def test_every_engine_template_is_mesh_gated() -> None:
     """An engine template declares NO solver gate spec - it stops at the mesh gate."""
-    for name, tool in TOOL_REGISTRY.items():
-        if getattr(tool.metadata, "tier", None) != "template":
-            continue
+    for name, tool in CATALOGS["template"].items():
         assert tool.metadata.gate_spec is None, name
         assert name not in _core.SOLVER_CONFIRM_TOOLS, name
 
@@ -54,7 +52,7 @@ def test_derived_views_match_historical_sets() -> None:
 
 @pytest.mark.parametrize("name", sorted(_EXPECTED_SOLVER | _EXPECTED_FETCH))
 def test_declared_providers_import(name: str) -> None:
-    gs = TOOL_REGISTRY[name].metadata.gate_spec
+    gs = CATALOGS["source"][name].metadata.gate_spec
     est = resolve_provider(gs.estimate_provider)
     assert callable(est)
     if gs.pin_provider is not None:

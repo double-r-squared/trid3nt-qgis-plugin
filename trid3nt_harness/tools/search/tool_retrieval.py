@@ -45,12 +45,9 @@ MAX_K = 200
 #: No engine template (flooring one biases every turn), no publish tool (emission is automatic), no data source (found through find, called through fetch).
 CORE_FLOOR: frozenset[str] = frozenset(
     {
-        "geocode_location",
         "find_sources",
         "fetch",
         "search_tools",
-        "run_qgis_algorithm",
-        "run_pyqgis",
         "request_spatial_input",
         "generate_chart",
     }
@@ -247,17 +244,10 @@ def _full_registry_floor(floor: set[str]) -> set[str]:
         logger.warning(
             "tool_retrieval: full-registry import failed on fail-open", exc_info=True
         )
-    # Engine templates (tier=template) are ordinary retrieval-pool members, so the
-    # FAIL-OPEN dump INCLUDES them. Only tier="internal" (an absorbed in-process
-    # seam: registry-resolvable, never model-facing) stays out of the visible set, and so does a data source.
-    from trid3nt.sources._router.registration import registered_spec_names
-
-    sources = registered_spec_names()
     visible = {
         name
         for name, entry in TOOL_REGISTRY.items()
         if getattr(entry.metadata, "tier", "general") != "internal"
-        and name not in sources
     }
     return visible | floor
 
@@ -272,12 +262,9 @@ def retrieve_visible_tools(
     ``k`` is the ceiling on the matches, clamped to ``[1, MAX_K]``, never a fill. A message that matches nothing gets the floor
     and the called tools, with ``search_tools`` to reach the rest; a cold index or a fault gets the full registry."""
     # A MOUNTED tool joins the floor while its session is open: no ranking channel can surface it.
-    floor: set[str] = set(CORE_FLOOR) | set(mounted_tool_names())
+    floor = set(CORE_FLOOR) | (set(mounted_tool_names()) & set(TOOL_REGISTRY))
     if called:
-        # A data source a Case called before sources left the declared sets is not declared again.
-        from trid3nt.sources._router.registration import registered_spec_names
-
-        floor |= set(called) - registered_spec_names()
+        floor |= set(called) & set(TOOL_REGISTRY)
 
     if not isinstance(user_text, str) or not user_text.strip():
         return floor
@@ -291,4 +278,4 @@ def retrieve_visible_tools(
     except Exception:  # noqa: BLE001 -- fail open, never break dispatch
         logger.warning("tool_retrieval: matching failed; FAIL-OPEN to full registry", exc_info=True)
         return _full_registry_floor(floor)
-    return floor | {name for name, _sim in matched}
+    return floor | {name for name, _sim in matched if name in TOOL_REGISTRY}

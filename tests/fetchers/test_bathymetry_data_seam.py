@@ -462,9 +462,10 @@ def test_every_bed_row_states_a_cell_and_a_frame_the_offset_service_names() -> N
 
 
 def test_the_composite_row_is_gone_from_the_registry() -> None:
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    assert "fetch_topobathy" not in TOOL_REGISTRY
+    assert "fetch_topobathy" not in SOURCE_ENTRIES
 
 
 def _bed_rank(lon: float, lat: float) -> list[str]:

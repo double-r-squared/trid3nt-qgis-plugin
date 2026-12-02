@@ -140,3 +140,7 @@ and AUTO refuses `SOLVE_OVER_BUDGET` naming the estimate, the budget, `mesh_reso
 - A borrowed provider row names the credential it needs; the session resolves it in its own credential store and attaches it as the uri's `authcfg=` token, so a key never reaches the wire, a log or the daemon. A row whose credential nothing stored refuses by name toward the keys form.
 - A key a source needs is stated once, on the source's own row (name, label, env var); the resolver takes the session's pushed key first, then the row's env var.
 - The mesh recipe is the one mesh-defining object: no record, no edit chain. A change swaps the recipe and rebuilds the whole mesh; a hand edit is adopted and flagged, and a later recipe edit refuses rather than discard it.
+
+Source confirmation and payload metadata use the resolved source entry after
+`fetch` resolves a named source or request handle. A tool-choice pin can widen
+declarations only within the callable tool registry.

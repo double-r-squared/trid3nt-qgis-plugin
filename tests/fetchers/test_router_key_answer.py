@@ -8,7 +8,8 @@ import httpx
 import pytest
 
 from trid3nt.credentials import resolver
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._fetch_common import KeyRejectedError, KeyRequiredError
 from trid3nt.sources._router import router
 from trid3nt.sources._router.key_answer import key_error_from
@@ -114,6 +115,6 @@ def test_route_leaves_every_other_failure_as_it_was(monkeypatch):
 def test_no_tool_schema_carries_a_key_shaped_argument():
     shaped = {"api_key", "apikey", "map_key", "secret_ref", "token", "password", "secret"}
     carrying = {name: sorted(shaped & set(inspect.signature(entry.fn).parameters))
-                for name, entry in TOOL_REGISTRY.items()
+                for name, entry in SOURCE_ENTRIES.items()
                 if shaped & set(inspect.signature(entry.fn).parameters)}
     assert carrying == {}

@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.engines.modflow.modules import GWF, GWT
 from trid3nt.engines.modflow.workflow import _floor
 from trid3nt.runtime.module import SlotRefused
@@ -15,7 +16,7 @@ from trid3nt.runtime.sheet import fill
 
 def _steering():
     """The plume's steering: a carrier that couples one transport body."""
-    return TOOL_REGISTRY["modflow_plume"].fn.workflow.steering
+    return TEMPLATE_ENTRIES["modflow_plume"].fn.workflow.steering
 
 
 class Paired(GWF):
@@ -85,7 +86,7 @@ def test_an_unknown_body_word_names_the_bodies_this_run_runs():
 def test_the_lookup_reads_whichever_body_carries_the_name():
     """The plan-time contract answers a keyword the same way the floor routes it:
     a qualifier names its body, the carrier family stays carried, a bare shared name refuses."""
-    workflow = TOOL_REGISTRY["modflow_plume"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["modflow_plume"].fn.workflow
     qualified = workflow.input("gwt: IMS_PRINT_OPTION")
     assert qualified.body is GWT and qualified.name == "IMS_PRINT_OPTION"
     assert qualified.carried is False
@@ -174,7 +175,7 @@ def test_a_run_qualified_body_couples_where_the_template_stated_none():
 def test_the_lookup_accepts_a_body_the_run_adds():
     """Plan-time reads a qualifier's body into the run too, so the answer a lookup
     gives matches what the fill will couple."""
-    workflow = TOOL_REGISTRY["modflow_water_table"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["modflow_water_table"].fn.workflow
     keyword = workflow.input("gwt: MST_POROSITY")
     assert keyword.body is GWT and keyword.name == "MST_POROSITY"
     assert keyword.carried is False

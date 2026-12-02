@@ -650,7 +650,8 @@ def parse_library(payload) -> Library:
             continue
         items = [
             item for item in (
-                _library_item(t, name, "tool") for t in sub.get("tools") or []
+                _library_item(t, name, str(t.get("kind") or "tool"))
+                for t in sub.get("tools") or [] if isinstance(t, dict)
             ) if item is not None
         ]
         library.subsystems.append((name, items))

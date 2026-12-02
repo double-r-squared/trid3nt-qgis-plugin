@@ -6,14 +6,15 @@ import asyncio
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.runtime.module import SlotRefused
 from trid3nt.engines.telemac.modules import wrapper_for
 from trid3nt.engines.telemac.modules.telemac2d import _sources
 
 
 def test_until_refuses_naming_the_keyword_the_template_states_the_run_length_in():
-    out = asyncio.run(TOOL_REGISTRY["telemac_dye_release"].fn(until=7200))
+    out = asyncio.run(TEMPLATES["telemac_dye_release"].fn(until=7200))
     said = out["error_message"]
     assert out["error_code"] == "INPUT_UNNAMED"
     assert "'until' is not an input of telemac_dye_release (none is close)." in said
@@ -31,7 +32,7 @@ def test_a_module_with_no_run_length_keyword_is_refused_as_before():
 
 
 def test_the_template_description_names_the_run_length_keyword():
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATES["telemac_dye_release"].fn.workflow
     assert "The run length is DURATION (s), 3600 here" in workflow.sheet_doc()
 
 

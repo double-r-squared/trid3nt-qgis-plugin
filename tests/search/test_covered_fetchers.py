@@ -36,7 +36,10 @@ def test_only_the_tool_search_is_a_gate_expander(registry):
 def test_every_covered_source_is_a_registered_fetcher(registry):
     covered = covered_sources()
     assert covered, "no source states a row"
-    assert not sorted(covered - set(registry))
+    from trid3nt.entries import CATALOGS
+
+    assert covered <= CATALOGS["source"].keys()
+    assert covered.isdisjoint(registry)
 
 
 @pytest.fixture(scope="module")
@@ -73,18 +76,21 @@ def test_no_source_is_a_tool_of_the_index_and_each_has_documents_under_the_door(
 
     assert not set(index.tool_names) & registered_spec_names()
     assert FIND_SOURCES in index.tool_names
-    expected = len(_class_corpus()) + 1 + len(registered_spec_names())
+    from trid3nt.entries import CATALOGS
+
+    expected = len(_class_corpus()) + 1 + len(CATALOGS["source"])
     assert index.tool_names.count(FIND_SOURCES) == expected
 
 
-def test_a_source_dropped_from_the_registry_takes_its_document_with_it(registry):
+def test_a_source_dropped_from_the_catalog_takes_its_document_with_it(monkeypatch):
+    from trid3nt.entries import CATALOGS
     import trid3nt_harness.tools.search.search_tools.search_tools as dd
-    from trid3nt.sources._router.registration import registered_spec_names
 
-    snapshot = {n: e for n, e in registry.items() if n != "fetch_fema_nfhl_zones"}
-    smaller = dd._build_index(registry_snapshot=snapshot)
-    assert smaller.tool_names.count(FIND_SOURCES) == (
-        len(_class_corpus()) + 1 + len(registered_spec_names()) - 1)
+    sources = CATALOGS["source"]
+    count = len(sources)
+    monkeypatch.delitem(sources, "fetch_fema_nfhl_zones")
+    smaller = dd._build_index()
+    assert smaller.tool_names.count(FIND_SOURCES) == len(_class_corpus()) + count
 
 
 def test_nothing_of_ours_grids_soundings(registry, index):

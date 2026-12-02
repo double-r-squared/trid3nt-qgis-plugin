@@ -52,7 +52,7 @@ reads and ignores (its forgiving parse warns `unused`), is no row (eight are not
 `opt_external_dec_var_groups`, `opt_iter_toll`; the `pestpp-mou` record warns the same for `mou_crossover_prob` and
 `mou_mutation_prob`), and a row's default is the
 value the binary takes unstated, the manual's beside it where the two differ (ten do, `ies_subset_size` -10
-against 4 among them). `describe_keywords(module="pestpp")` reads it; a run states any option by name,
+against 4 among them). `help("module:pestpp")` reads it; a run states any option by name,
 `keywords={"ies_num_reals": 20}`, held to its row's type and choices at fill. Five options are LOCKED, each
 refusing naming why (`modules/module.py`): `save_binary` and its other name `ies_save_binary`, and
 `ies_csv_by_reals` (the outputs are read from the CSVs PEST++ writes under their defaults), and

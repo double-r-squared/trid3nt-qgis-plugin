@@ -23,7 +23,7 @@ from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.routines import OpsError
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 
 __all__ = ["BESIDE", "CLASSES", "OM_PER_OC", "PARAMETERS", "SILT_SOURCE", "SOURCE", "Soil", "classes",
            "green_ampt_parameters", "parameters", "saxton_rawls", "silt_parameters", "soil"]
@@ -282,7 +282,7 @@ def _silt(cells: Any, fractions: dict[str, Any], carbon: Any, values: dict[str, 
 _METADATA = AtomicToolMetadata(name="green_ampt_parameters", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
 async def green_ampt_parameters(sand: Any = None, silt: Any = None, clay: Any = None, organic_carbon: Any = None,
                                 **_extra_ignored: Any) -> list[LayerURI]:
     """DERIVE Green-Ampt infiltration parameters from soil texture: sand, silt and clay percent in, one raster per parameter out.

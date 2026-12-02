@@ -173,9 +173,10 @@ def test_a_session_that_selects_the_smoke_model_is_answered_from_the_conversatio
     plain = answer([Message.user_text("Say hello in exactly five words.")])
     history = [Message.user_text("hi"), Message(role="model", parts=[]), Message.user_text("Geocode the city of Chattanooga")]
     call = answer(history)
-    closing = answer([*history, Message.call("geocode_location", {}, "c1"), Message.response("geocode_location", {}, "c1")])
+    closing = answer([*history, Message.call("fetch", {}, "c1"), Message.response("fetch", {}, "c1")])
     assert plain[0].delta.startswith("Hello")
-    assert call[0].name == "geocode_location" and call[0].args == {"query": "Chattanooga, Tennessee"}
+    assert call[0].name == "fetch"
+    assert call[0].args == {"source": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}
     assert "geocoded" in closing[0].delta
 
 

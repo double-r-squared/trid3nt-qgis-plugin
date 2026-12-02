@@ -17,7 +17,8 @@ import numpy as np
 import pytest
 
 import trid3nt.sources.cache as cache_mod
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import (
@@ -104,7 +105,7 @@ def _band_stats(cog: bytes, probe: tuple[float, float] | None = None):
 
 
 def test_usgs_model_k_registered_and_served():
-    entry = TOOL_REGISTRY["fetch_usgs_model_k"]
+    entry = SOURCE_ENTRIES["fetch_usgs_model_k"]
     assert entry.metadata.source_class == "usgs_model_k"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.supports_global_query is False
@@ -116,7 +117,7 @@ def test_usgs_model_k_registered_and_served():
 def test_usgs_model_k_signature_is_bbox_only():
     import inspect
 
-    p = inspect.signature(TOOL_REGISTRY["fetch_usgs_model_k"].fn).parameters
+    p = inspect.signature(SOURCE_ENTRIES["fetch_usgs_model_k"].fn).parameters
     assert list(p) == ["bbox", "_extra_ignored"]
 
 
@@ -185,7 +186,7 @@ def test_an_aoi_outside_both_grids_refuses_naming_them():
 
 def test_the_refusal_reaches_the_model_through_the_registry():
     with pytest.raises(RouterInputError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_OCEAN_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_OCEAN_BBOX)
     assert ei.value.error_code == "USGS_MODEL_K_INPUT_INVALID"
 
 
@@ -199,7 +200,7 @@ def test_a_partial_overlap_is_empty_naming_its_share():
 
 def test_cape_cod_call_returns_the_canary_median_and_downloads_once(monkeypatch):
     seen = _wire_fixtures(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
     # The REAL archive's ib32 has no active cell over the canary ring (331
     # active cells grid-wide, none here), so its frame degrades honestly.
     assert {_layer_no(l) for l in layers} == set(range(1, 32))
@@ -215,7 +216,7 @@ def test_cape_cod_call_returns_the_canary_median_and_downloads_once(monkeypatch)
 
 def test_des_moines_call_returns_layer_medians_with_layer3_degraded(monkeypatch):
     seen = _wire_fixtures(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
     # idomain has no active cell over the ring in layer 3; the rest emit.
     assert {_layer_no(l) for l in layers} == {1, 2, 4, 5, 6}
     assert seen["gets"] == 1
@@ -234,8 +235,8 @@ def test_des_moines_call_returns_layer_medians_with_layer3_degraded(monkeypatch)
 
 def test_two_archives_two_calls_share_exactly_two_downloads(monkeypatch):
     seen = _wire_fixtures(monkeypatch)
-    cc = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
-    dm = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
+    cc = SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
+    dm = SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
     assert len(cc) + len(dm) == 36  # 31 + 5 emitted, 37 frames planned, 2 degraded
     assert seen["gets"] == 2, "36 frames across two archives are two live GETs"
     assert len(seen["inner"]) == 2, "one inner cache key per archive"
@@ -244,7 +245,7 @@ def test_two_archives_two_calls_share_exactly_two_downloads(monkeypatch):
 def test_an_aoi_with_no_active_cell_raises_the_typed_empty(monkeypatch):
     _wire_fixtures(monkeypatch)
     with pytest.raises(RouterEmptyError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_EMPTY_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_EMPTY_BBOX)
     assert ei.value.error_code == "USGS_MODEL_K_EMPTY"
     assert "every one of 6 frames" in str(ei.value)
 
@@ -257,7 +258,7 @@ def test_a_failed_archive_download_is_a_typed_upstream_error(monkeypatch):
 
     monkeypatch.setattr(MK, "get_bytes", _down)
     with pytest.raises(RouterUpstreamError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
     assert ei.value.error_code == "USGS_MODEL_K_UPSTREAM_ERROR"
     assert ei.value.retryable is False
     assert "simulated outage" in str(ei.value)

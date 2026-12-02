@@ -996,7 +996,7 @@ class TelemacWorkflow(Workflow):
             f"{', '.join(open_required) if open_required else 'none'}. Every "
             f"other keyword is the engine's own default and is set on the call - "
             f"keywords={{\"LAW OF BOTTOM FRICTION\": 4}} - after "
-            f"describe_keywords(module=\"{body.MODULE}\", query=...) names it "
+            f"help(\"module:{body.MODULE}\", query=...) names it "
             f"with its help, its choices, its unit, its range and that default. The solve is "
             f"partitioned across PARALLEL PROCESSORS, stated the same way (unstated, "
             f"the CONTAINER_CORES setting); a count past the docker host's cores is refused."

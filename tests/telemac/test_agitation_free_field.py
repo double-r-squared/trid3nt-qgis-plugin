@@ -16,9 +16,10 @@ from trid3nt.engines.telemac.errors import TelemacError
 
 
 def _workflow():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY["artemis_harbor_agitation"].fn.workflow
+    return TEMPLATE_ENTRIES["artemis_harbor_agitation"].fn.workflow
 
 
 _CLI = ("2 2 2 0.0 0.0 0.0 0.0 2 0.0 0.0 0.0 1 1\n"

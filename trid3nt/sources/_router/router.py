@@ -368,7 +368,7 @@ def try_dispatch(spec: SourceSpec, raw_params: dict[str, Any]) -> Any:
     # only ``pass_args``-mapped params are forwarded and nothing is re-cached under this row.
     if not spec.dispatch:
         return _NO_DISPATCH
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
     from .registration import get_spec
 
@@ -387,7 +387,7 @@ def try_dispatch(spec: SourceSpec, raw_params: dict[str, Any]) -> Any:
                 f"dispatch target {d.to!r} itself declares a dispatch block; "
                 "cross-sibling dispatch chains are forbidden",
             )
-        entry = TOOL_REGISTRY.get(d.to)
+        entry = CATALOGS["source"].get(d.to)
         if entry is None:
             raise router_upstream_error(
                 spec.error_code_prefix,

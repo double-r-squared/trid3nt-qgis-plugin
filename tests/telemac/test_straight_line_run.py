@@ -7,7 +7,8 @@ import asyncio
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.runtime import fill as fill_mod
 from trid3nt.runtime.fill import Fill
 from seated import resolve_params
@@ -46,7 +47,7 @@ def _faked(monkeypatch, calls: list) -> None:
 
 
 def _launched(monkeypatch, *, keywords=None, restart_clean=False):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
     from trid3nt_contracts.common import Origin
@@ -74,7 +75,7 @@ def test_the_run_takes_its_stages_in_their_one_order(monkeypatch):
 
 
 def test_the_solve_is_handed_the_run_the_sheet_stage_staged(monkeypatch):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
 
@@ -127,7 +128,7 @@ def test_the_settle_s_keywords_go_straight_to_the_sheet(monkeypatch):
             return {"name": "settled", "keywords": {"TIME_STEP": 0.7}}
         return run
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
     monkeypatch.setattr(opening, "open_water", settled())
@@ -148,7 +149,7 @@ def test_a_launch_that_raises_carries_its_own_error_and_its_notes(monkeypatch):
         journal_note("the weather row had no source")
         raise Refused("the sheet refused")
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     _faked(monkeypatch, [])
     monkeypatch.setattr(tw, "fill_sheet", refuse)
     state = Fill(workflow=workflow, carried={"restart_clean": False},
@@ -161,7 +162,7 @@ def test_a_launch_that_raises_carries_its_own_error_and_its_notes(monkeypatch):
 
 
 def test_what_the_card_seats_is_the_value_the_outputs_stage_binds(monkeypatch):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
     name = next(iter(value_inputs(workflow))).name
@@ -183,7 +184,7 @@ def test_a_stated_moment_reaches_the_sheet_with_the_domains_own_point(monkeypatc
     from datetime import datetime, timezone
     from types import SimpleNamespace
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
 
@@ -214,7 +215,7 @@ def test_the_published_clock_counts_from_the_moment_the_run_stated(monkeypatch):
         return _Row(f"row:{decl.name}")
 
     moment = "2019-07-04T12:00:00+00:00"
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
     monkeypatch.setattr(fill_mod, "_produce", _row)
@@ -300,7 +301,7 @@ def _card_edited(monkeypatch, tmp_path, *, cancel):
     monkeypatch.setattr(tw, "stage_sheet", staged)
     monkeypatch.setattr(tw, "fill_sheet", sheet)
     monkeypatch.setattr(tw, "run_sheet", solve)
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     state = Fill(workflow=workflow, carried={"restart_clean": False},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
     try:

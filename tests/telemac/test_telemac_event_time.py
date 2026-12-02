@@ -45,9 +45,10 @@ async def test_malformed_event_time_refuses_it_never_falls_back_to_latest(
 
 
 def test_event_time_is_required_exactly_where_a_record_is_read():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    for name, entry in TOOL_REGISTRY.items():
+    for name, entry in TEMPLATE_ENTRIES.items():
         workflow = getattr(entry.fn, "workflow", None)
         if workflow is None or not workflow.moment:
             continue
@@ -57,6 +58,7 @@ def test_event_time_is_required_exactly_where_a_record_is_read():
 
 
 def test_a_template_reading_no_record_keeps_event_time_stated_only():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    assert not TOOL_REGISTRY["artemis_harbor_agitation"].fn.workflow.input("event_time").required
+    assert not TEMPLATE_ENTRIES["artemis_harbor_agitation"].fn.workflow.input("event_time").required

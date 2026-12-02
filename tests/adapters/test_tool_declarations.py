@@ -84,7 +84,7 @@ def test_description_is_the_whole_docstring(all_declarations) -> None:
     """The docstring is the sole tool-selection signal and crosses uncapped."""
     import inspect
 
-    name = "geocode_location"
+    name = "fetch"
     assert all_declarations[name].description == inspect.getdoc(TOOL_REGISTRY[name].fn)
 
 

@@ -96,11 +96,14 @@ def _discoverable_names(n: int) -> list[str]:
 
 
 @pytest.fixture()
-def _stub_search():
+def _stub_search(monkeypatch):
     """Shadow ``search_tools`` with a stub returning a fixed candidate list."""
     name = "search_tools"
     original = agent_tools.TOOL_REGISTRY.get(name)
     reset_uri_registries_for_tests()
+    extra = "test_search_expansion"
+    monkeypatch.setitem(agent_tools.TOOL_REGISTRY, extra, RegisteredTool(
+        metadata=AtomicToolMetadata(name=extra, ttl_class="live-no-cache"), fn=lambda: None, module=__name__))
     hits = _discoverable_names(10)  # more than the +8 cap
     assert len(hits) == 10, "need >=10 non-hot-set tools for the cap test"
 

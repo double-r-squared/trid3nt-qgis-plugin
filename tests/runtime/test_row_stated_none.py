@@ -8,7 +8,8 @@ import asyncio
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.runtime import fill as fill_module
 from trid3nt.runtime.fill import Fill, fill
 
@@ -37,7 +38,7 @@ def fetched(monkeypatch):
 
 
 def _dye(values):
-    return asyncio.run(fill(Fill(workflow=TOOL_REGISTRY["telemac_dye_release"].fn.workflow), values))
+    return asyncio.run(fill(Fill(workflow=TEMPLATES["telemac_dye_release"].fn.workflow), values))
 
 
 @pytest.mark.parametrize("word", ["none", " None "])

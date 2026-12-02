@@ -14,7 +14,7 @@ format, read by `load_module_input`. A row's rubrique is its family (`bed`,
 default, and its `source` quotes where the default comes from; a default with no
 published source says so (`TRID3NT engineering default.`). The range a value is
 refused outside, and its unit, sit in `settings/module_bounds.json`, the same
-sidecar the engines use. `describe_keywords(module="settings", query=...)`
+sidecar the engines use. `help("settings", query=...)`
 discovers entries; nothing else reads the dictionary for discovery.
 
 A value may be a list of fixed length (`CLIP_PERCENTILES` is a low and a high

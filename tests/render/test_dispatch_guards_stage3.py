@@ -151,16 +151,16 @@ async def _drive_geocode_then_fetch(fake_llm, fetch_bbox: list) -> list:
     """
     fake_llm.script([
         _make_fake_chunk_with_function_call(
-            "geocode_location", {"query": "Tampa"}, "c1"
+            "fetch", {"source": "geocode_location", "args": {"query": "Tampa"}}, "c1"
         ),
         _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": fetch_bbox}, "c2"
+            "fetch", {"source": "fetch_dem", "args": {"bbox": fetch_bbox}}, "c2"
         ),
         _make_fake_chunk_with_text("Done."),
     ])
 
-    async def _dispatch(_ws, _state, name, _args):
-        if name == "geocode_location":
+    async def _dispatch(_ws, _state, name, args):
+        if args.get("source") == "geocode_location":
             return {"bbox": list(_GEOCODED), "name": "Tampa"}
         return {"status": "ok"}
 
@@ -182,7 +182,7 @@ def _fetch_response_payload(captured_contents) -> dict:
     for content in final:
         for part in content.parts:
             fr = part.response
-            if fr is not None and fr.name == "fetch_dem":
+            if fr is not None and fr.id == "c2":
                 return dict(fr.result)
     raise AssertionError("fetch_dem function_response not found in contents")
 

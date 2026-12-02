@@ -85,7 +85,10 @@ def _run_top_k(query: str, k: int = 5) -> list[str]:
 )
 def test_search_tools_routes_canonical_queries(query: str, expected_tool: str):
     """Each kickoff-canonical query surfaces its target tool in the top 3."""
-    top = _run_top_k(query, k=5)
+    if expected_tool == "telemac_dye_release":
+        top = [row["entry"] for row in asyncio.run(search_tools(query, top_k=5, kind="template"))["results"]]
+    else:
+        top = _run_top_k(query, k=5)
     assert expected_tool in top[:3], (
         f"expected {expected_tool!r} in top-3 for query={query!r}; got top={top}"
     )

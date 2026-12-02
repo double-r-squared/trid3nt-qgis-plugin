@@ -55,9 +55,10 @@ def _resolve_payload_estimator(tool_name: str, estimator_name: str) -> Any | Non
     try:
         from importlib import import_module
 
+        from trid3nt.entries import entry_named
         from trid3nt.tools import TOOL_REGISTRY
 
-        entry = TOOL_REGISTRY.get(tool_name)
+        entry = TOOL_REGISTRY.get(tool_name) or entry_named(tool_name)
         if entry is None:
             return None
         mod = import_module(entry.module)

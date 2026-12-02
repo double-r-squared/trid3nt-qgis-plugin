@@ -58,10 +58,10 @@ def test_a_seed_is_the_kind_of_the_mapped_water_it_stands_in(seed, water, kind):
 @pytest.fixture
 def asked(monkeypatch):
     """The rows the fill called, answered from the recordings."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.runtime.fill import _load
 
     for runner, _ in _ANSWERS:
-        TOOL_REGISTRY[runner]
+        _load(runner)
     calls: list[tuple[str, dict]] = []
 
     async def _runner(runner, kwargs, label):

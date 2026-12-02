@@ -1,6 +1,6 @@
 """The atomic-tool registry: ``@register_tool`` collects decorated functions into ``TOOL_REGISTRY``, keyed by
-``metadata.name``. Every tool is declared by name when this package loads - the rows in ``.rows`` and the source
-rows on the sources tree - and its implementation imports when the tool is first read, so a registration-time
+``metadata.name``. Every tool is declared by name when this package loads - the rows in ``.rows`` - and its implementation
+imports when the tool is first read, so a registration-time
 ``ValidationError`` or ``ToolRegistrationError`` surfaces there; ``load_all`` reads every one at once."""
 
 from __future__ import annotations
@@ -115,9 +115,6 @@ class ToolRegistry(MutableMapping[str, RegisteredTool]):
 TOOL_REGISTRY = ToolRegistry()
 
 
-# An atomic tool is a fetcher or an irreducible primitive. An ANALYSIS (tools composed, a threshold applied)
-# is code run in the box, not a registration: it freezes one question's answer into the surface and
-# every extra tool is a name retrieval must rank.
 def register_tool(
     metadata: AtomicToolMetadata,
     *,
@@ -127,6 +124,7 @@ def register_tool(
     open_world_hint: bool | None = None,
     destructive_hint: bool | None = None,
     idempotent_hint: bool | None = None,
+    _registry: ToolRegistry | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """A decorator recording ``fn`` + ``metadata`` in ``TOOL_REGISTRY`` and giving
     back ``fn`` UNCHANGED. A kwarg left ``None`` keeps what the metadata declares;
@@ -154,8 +152,9 @@ def register_tool(
         metadata = metadata.model_copy(update=overrides)
 
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        registry = TOOL_REGISTRY if _registry is None else _registry
         name = metadata.name
-        existing = TOOL_REGISTRY.peek(name)
+        existing = registry.peek(name)
         if existing is not None:
             raise ToolRegistrationError(
                 f"tool {name!r} is already registered "
@@ -163,7 +162,7 @@ def register_tool(
                 f"new from module {fn.__module__!r}); duplicate registrations "
                 f"are rejected at import time per FR-CE-8."
             )
-        TOOL_REGISTRY[name] = RegisteredTool(
+        registry[name] = RegisteredTool(
             metadata=metadata, fn=fn, module=fn.__module__
         )
         return fn
@@ -181,7 +180,11 @@ def mount_tool(metadata: AtomicToolMetadata,
     """Add one session-scoped tool to the registry -> its name. A name already
     registered, mounted or imported, is REFUSED rather than replaced: the caller
     would be shadowing a tool it does not own."""
+    from trid3nt.entries import CATALOGS
+
     name = metadata.name
+    if any(name in catalog for catalog in CATALOGS.values()):
+        raise ToolRegistrationError(f"entry {name!r} cannot be mounted as a tool.")
     existing = TOOL_REGISTRY.get(name)
     if existing is not None:
         raise ToolRegistrationError(
@@ -218,29 +221,7 @@ def clear_registry_for_tests() -> None:
     MOUNTED_TOOLS.clear()
 
 
-def _declare_all() -> None:
-    from ..sources.declared import source_rows
-    from .rows import HEAD, SCRIPT_TEMPLATES, TAIL
+from .rows import TOOL_ROWS
 
-    for name, module in HEAD:
-        TOOL_REGISTRY.declare(name, partial(importlib.import_module, module))
-    for name in source_rows():
-        TOOL_REGISTRY.declare(name, partial(_load_source, name))
-    for name, module in TAIL:
-        loader = partial(_load_template_script, name) if name in SCRIPT_TEMPLATES else partial(importlib.import_module, module)
-        TOOL_REGISTRY.declare(name, loader)
-
-
-def _load_template_script(name: str) -> None:
-    from ..templates import register_script
-
-    register_script(name)
-
-
-def _load_source(name: str) -> None:
-    from ..sources._router.registration import register_source
-
-    register_source(name)
-
-
-_declare_all()
+for _name, _module in TOOL_ROWS:
+    TOOL_REGISTRY.declare(_name, partial(importlib.import_module, _module))

@@ -6,7 +6,8 @@ import types
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.runtime import fill as fill_mod
 from trid3nt.runtime.workflow import Workflow
 from trid3nt.runtime.fill import (
@@ -29,7 +30,7 @@ from trid3nt.engines.telemac.modules import wrapper_for
 
 
 def _wf():
-    return TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    return TEMPLATES["telemac_dye_release"].fn.workflow
 
 
 #: What a dye run states: the moment it opens at, and the one value its template
@@ -228,7 +229,7 @@ def test_a_stated_row_the_template_names_is_produced_once_and_a_refused_one_stop
         return "held"
 
     monkeypatch.setattr(fill_mod, "_produce", _produce)
-    wf = TOOL_REGISTRY["telemac_channel_dredging"].fn.workflow
+    wf = TEMPLATES["telemac_channel_dredging"].fn.workflow
     assert wf.named_rows() == ("domain", "dredge_area", "dump_area", "bed", "level",
                                "discharge", "line")
     refused = None
@@ -458,7 +459,7 @@ def test_what_producing_said_at_the_fill_is_restated_on_the_run(monkeypatch, use
 
     covered = []
     monkeypatch.setattr(fill_mod, "_produce", _produce)
-    wf = TOOL_REGISTRY["telemac_ice_cover"].fn.workflow
+    wf = TEMPLATES["telemac_ice_cover"].fn.workflow
     monkeypatch.setattr(type(wf), "prepare", Workflow.prepare)
     monkeypatch.setattr(type(wf), "solve", Workflow.solve)
     monkeypatch.setattr(type(wf), "launch", _launch)
@@ -484,7 +485,7 @@ _STATED = {"structure": [[-122.6700, 45.5160], [-122.6700, 45.5190]],
 @pytest.mark.parametrize("order", [("structure", "domain"), ("domain", "structure")])
 def test_the_order_inputs_are_stated_in_does_not_decide_the_fill(order, user_settings):
     user_settings(AUTO=True)
-    wf = TOOL_REGISTRY["artemis_harbor_agitation"].fn.workflow
+    wf = TEMPLATES["artemis_harbor_agitation"].fn.workflow
     values = {name: _STATED[name] for name in order}
     values.update(_STATED)
     state = asyncio.run(fill(Fill(workflow=wf), values))

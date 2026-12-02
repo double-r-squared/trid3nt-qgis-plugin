@@ -1,4 +1,4 @@
-describe_keywords:
+help:
 - what telemac keyword controls the bottom friction law
 - which steering keyword sets the turbulence model for this run
 - look up the telemac2d dictionary entry for the graphic printout period

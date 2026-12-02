@@ -11,6 +11,7 @@ import pytest
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt import tools as agent_tools
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import get_registered_tools
 
 # Force-import modules that are NOT in the __init__.py eager-import list but
@@ -33,8 +34,8 @@ def _registry_snapshot() -> dict[str, AtomicToolMetadata]:
 def test_all_tools_have_four_annotation_fields():
     """Every tool in the live registry has all four MCP annotation fields."""
     snapshot = _registry_snapshot()
-    assert len(snapshot) >= 55, (
-        f"Expected at least 55 registered tools; got {len(snapshot)}. "
+    assert len(snapshot) == 14, (
+        f"Expected 14 registered tools; got {len(snapshot)}. "
         "Did an import fail silently?"
     )
     missing: list[str] = []
@@ -147,8 +148,8 @@ def test_wait_for_completion_annotations():
 def test_fetch_dem_annotations():
     """fetch_dem: read-only + external API + idempotent."""
     snapshot = _registry_snapshot()
-    assert "fetch_dem" in snapshot, "fetch_dem not registered"
-    meta = snapshot["fetch_dem"]
+    assert "fetch_dem" not in snapshot
+    meta = CATALOGS["source"]["fetch_dem"].metadata
     assert meta.read_only_hint is True, "fetch_dem is read-only"
     assert meta.open_world_hint is True, "fetch_dem hits USGS 3DEP (external)"
     assert meta.destructive_hint is False
@@ -160,8 +161,8 @@ def test_session_tool_annotations():
     each call: not read-only, not open-world, not idempotent."""
     snapshot = _registry_snapshot()
     for name in ("run_qgis_algorithm", "run_pyqgis"):
-        assert name in snapshot, f"{name} not registered"
-        meta = snapshot[name]
+        assert name not in snapshot
+        meta = CATALOGS["qgis"][name].metadata
         assert meta.read_only_hint is False
         assert meta.open_world_hint is False, f"{name} runs in the session, not the world"
         assert meta.destructive_hint is False
@@ -171,8 +172,8 @@ def test_session_tool_annotations():
 def test_fetch_tool_annotations():
     """A row-driven fetch tool: read-only + open-world + idempotent (cached)."""
     snapshot = _registry_snapshot()
-    assert "fetch_buildings" in snapshot, "fetch_buildings not registered"
-    meta = snapshot["fetch_buildings"]
+    assert "fetch_buildings" not in snapshot
+    meta = CATALOGS["source"]["fetch_buildings"].metadata
     assert meta.read_only_hint is True
     assert meta.open_world_hint is True, "fetch_buildings hits an external endpoint"
     assert meta.destructive_hint is False

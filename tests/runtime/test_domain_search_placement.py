@@ -10,7 +10,8 @@ import asyncio
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.runtime import fill
 from trid3nt.runtime.errors import StepFailedError
 
@@ -36,7 +37,7 @@ def asked(monkeypatch):
 
 
 def _domain_search(release):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATES["telemac_dye_release"].fn.workflow
     env = fill._Env(data={row.name: row for row in workflow.inputs}, run={"release": release})
     with pytest.raises(StepFailedError) as caught:
         asyncio.run(fill.read(env, "domain"))

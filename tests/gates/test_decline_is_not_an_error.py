@@ -107,13 +107,20 @@ async def _cancel_the_card() -> None:
     )
 
 
+async def _dispatch_gate(ws, state, name):
+    params = dict(PARAMS[name])
+    if name == "fetch_dem":
+        return await _invoke_tool_via_emitter(ws, state, "fetch", {"source": name, "args": params})
+    return await _invoke_tool_via_emitter(ws, state, name, params, named_run=name == "run_pyqgis")
+
+
 async def _decline(tool_name: str) -> tuple[_FakeWS, BaseException]:
     """Dispatch ``tool_name`` and cancel its gate card; return the wire + error."""
     ws, state = _FakeWS(), SessionState(session_id=new_ulid())
     canceller = asyncio.create_task(_cancel_the_card())
     try:
         with pytest.raises(UserDeclinedError) as excinfo:
-            await _invoke_tool_via_emitter(ws, state, tool_name, dict(PARAMS[tool_name]))
+            await _dispatch_gate(ws, state, tool_name)
     finally:
         await canceller
     return ws, excinfo.value
@@ -123,7 +130,7 @@ async def _expire(tool_name: str) -> tuple[_FakeWS, BaseException]:
     """Dispatch ``tool_name`` and answer NOTHING; return the wire + error."""
     ws, state = _FakeWS(), SessionState(session_id=new_ulid())
     with pytest.raises(GateConfirmationTimeoutError) as excinfo:
-        await _invoke_tool_via_emitter(ws, state, tool_name, dict(PARAMS[tool_name]))
+        await _dispatch_gate(ws, state, tool_name)
     assert not _PENDING_CONFIRMATIONS, "an expired card left its future registered"
     return ws, excinfo.value
 

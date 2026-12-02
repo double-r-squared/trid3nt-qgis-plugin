@@ -15,7 +15,7 @@ import os
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -23,6 +23,7 @@ import trid3nt
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 
 from trid3nt.tools import register_tool
@@ -74,6 +75,7 @@ class CorpusFormatError(SearchToolsError):
 _INDEX_LOCK = threading.Lock()
 _INDEX: "_DiscoverIndex | None" = None
 _SOURCE_INDEX: "_DiscoverIndex | None" = None
+_ENTRY_INDEXES: dict[str, "_DiscoverIndex"] = {}
 
 
 class _DiscoverIndex:
@@ -235,15 +237,13 @@ def _read_corpus_yaml(p: Path) -> dict[str, list[str]]:
 
 
 def _compose_corpus_from_tree() -> dict[str, list[str]]:
-    """The flat ``{key: [queries]}`` corpus: every co-located ``corpus.yaml`` under
-    the tool, source, mesh, solver and template trees - engine templates are ordinary pool members.
-    A key is a tool name or a DATA CLASS; the residual file merges on top."""
+    """Load queries by tool, entry or data class from the adjacent corpus files."""
     harness_dir = Path(__file__).resolve().parents[3]
     from trid3nt.templates import script_queries
     # The tool tree spans both packages; sorting by the package-relative path keeps one merge order.
     roots = (Path(trid3nt.__file__).resolve().parent, harness_dir)
     composed: dict[str, list[str]] = {}
-    for sub in ("tools", "sources", "mesh", "solver", "templates", "routines"):
+    for sub in ("assist", "tools", "sources", "mesh", "solver", "templates", "routines"):
         found = [(cpath.relative_to(root), cpath) for root in roots if (root / sub).is_dir()
                  for cpath in (root / sub).rglob("corpus.yaml")]
         for _, cpath in sorted(found):
@@ -270,31 +270,32 @@ def _load_corpus(path: Path | None = None) -> dict[str, list[str]]:
 _DEFAULT_SENTENCE_TRANSFORMERS_MODEL = "all-MiniLM-L6-v2"
 
 
+@functools.lru_cache(maxsize=1)
+def _sentence_transformer(model_id: str):
+    from sentence_transformers import SentenceTransformer
+
+    logger.info("loading sentence-transformers model %r", model_id)
+    return SentenceTransformer(model_id, device="cpu")
+
+
 def _try_sentence_transformers_backend() -> tuple[Any, Any, str] | None:
     """``(encode_fn, np_module, backend_name)``, or ``None`` when the library is absent; the model LOAD is deferred to the first encode.
 
     The model loads on the CPU: the GPU belongs to the local LLM, and a retrieval encode that finds it full would disable the dense channel."""
     try:
-        from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
-        import numpy as np  # noqa: F401
+        import sentence_transformers  # noqa: F401
+        import numpy as np
     except Exception:
         return None
 
     model_id = os.environ.get("TRID3NT_EMBEDDING_MODEL", _DEFAULT_SENTENCE_TRANSFORMERS_MODEL)
-    model_holder: dict[str, Any] = {}
 
     def _encode(texts: list[str]) -> Any:
-        import numpy as _np
+        model = _sentence_transformer(model_id)
+        emb = model.encode(texts, convert_to_numpy=True, normalize_embeddings=True)
+        return np.asarray(emb, dtype="float32")
 
-        if "model" not in model_holder:
-            logger.info("loading sentence-transformers model %r (first call)", model_id)
-            model_holder["model"] = SentenceTransformer(model_id, device="cpu")
-        emb = model_holder["model"].encode(texts, convert_to_numpy=True, normalize_embeddings=True)
-        return _np.asarray(emb, dtype="float32")
-
-    import numpy as _np
-
-    return _encode, _np, "sentence_transformers"
+    return _encode, np, "sentence_transformers"
 
 
 def _try_hashed_backend() -> tuple[Any, Any, str] | None:
@@ -443,14 +444,13 @@ def _build_index(
 ) -> _DiscoverIndex:
     """The BM25 + dense index over the registry and the composed corpus."""
     from trid3nt_contracts.coverage import DATA_CLASSES
-    from trid3nt.sources._router.registration import registered_spec_names
     from trid3nt_harness.tools.search.find_sources.find_sources import FIND_SOURCES
 
     snapshot = registry_snapshot if registry_snapshot is not None else dict(TOOL_REGISTRY)
     corpus = _load_corpus(corpus_path)
     # A data source is reached through find then fetch, never ranked as a tool: each source leaves the index as itself and
     # comes back as a document named find, so a message about its data ranks the door and spends one slot.
-    sources = registered_spec_names()
+    sources = CATALOGS["source"]
 
     tool_names: list[str] = []
     descriptions: list[str] = []
@@ -459,10 +459,9 @@ def _build_index(
 
     for name in sorted(snapshot.keys()):
         entry = snapshot[name]
-        # Templates (tier=template) index here; only tier=internal is withheld (registry-resolvable, not searchable).
         if getattr(entry.metadata, "tier", "general") in ("internal",):
             continue
-        if name in sources:
+        if name in sources or any(name in CATALOGS[kind] for kind in ("template", "routine", "qgis")):
             continue
         snippet, qs, body = _document(name, entry, corpus)
         tool_names.append(name)
@@ -480,8 +479,8 @@ def _build_index(
             descriptions.append(descriptions[at])
             synthetic_queries.append(queries)
             documents.append("\n".join([cls.replace("_", " "), *queries]))
-        for name in sorted(sources & set(snapshot)):
-            _snippet, qs, body = _document(name, snapshot[name], corpus)
+        for name in sorted(sources):
+            _snippet, qs, body = _document(name, sources[name], corpus)
             tool_names.append(FIND_SOURCES)
             descriptions.append(descriptions[at])
             synthetic_queries.append(qs)
@@ -490,26 +489,34 @@ def _build_index(
     return _assemble(tool_names, descriptions, synthetic_queries, documents)
 
 
-def _build_source_index(
-    corpus_path: Path | None = None,
-    registry_snapshot: dict[str, Any] | None = None,
+def _build_entry_index(
+    kind: str, corpus_path: Path | None = None, registry_snapshot: dict[str, Any] | None = None,
 ) -> _DiscoverIndex:
-    """The BM25 + dense index over the data sources alone: one document per spec-served fetcher."""
-    from trid3nt.sources._router.registration import registered_spec_names
-
-    snapshot = registry_snapshot if registry_snapshot is not None else dict(TOOL_REGISTRY)
+    catalog = CATALOGS[kind]
+    snapshot = catalog if registry_snapshot is None else registry_snapshot
     corpus = _load_corpus(corpus_path)
-    names: list[str] = []
-    descriptions: list[str] = []
-    synthetic_queries: list[list[str]] = []
-    documents: list[str] = []
-    for name in sorted(registered_spec_names() & set(snapshot)):
-        snippet, qs, body = _document(name, snapshot[name], corpus)
+    names, descriptions, queries, documents = [], [], [], []
+    for name in sorted(set(catalog) & set(snapshot)):
+        snippet, examples, body = _document(name, snapshot[name], corpus)
         names.append(name)
         descriptions.append(snippet)
-        synthetic_queries.append(qs)
+        queries.append(examples)
         documents.append(body)
-    return _assemble(names, descriptions, synthetic_queries, documents)
+    return _assemble(names, descriptions, queries, documents)
+
+
+def _build_source_index(corpus_path=None, registry_snapshot=None) -> _DiscoverIndex:
+    return _build_entry_index("source", corpus_path, registry_snapshot)
+
+
+def _get_entry_index(kind: str) -> _DiscoverIndex:
+    if kind == "source":
+        return _get_source_index()
+    with _INDEX_LOCK:
+        if kind not in _ENTRY_INDEXES:
+            _ENTRY_INDEXES[kind] = _build_entry_index(kind)
+        return _ENTRY_INDEXES[kind]
+
 
 
 def _get_index() -> _DiscoverIndex:
@@ -540,6 +547,7 @@ def _reset_index_for_tests() -> None:
     with _INDEX_LOCK:
         _INDEX = None
         _SOURCE_INDEX = None
+        _ENTRY_INDEXES.clear()
     # Content-keyed, so a stale entry can never be WRONG after a rebuild; clearing
     # only keeps memory and isolation tidy.
     _close_vocab_matches.cache_clear()
@@ -682,6 +690,9 @@ _SEARCH_TOOLS_METADATA = AtomicToolMetadata(
 async def search_tools(
     query: str,
     top_k: int = 5,
+    kind: Literal["tool", "source", "template", "routine", "qgis"] = "tool",
+    upstream: dict | None = None,
+    destination: dict | None = None,
     **_extra_ignored: Any,
 ) -> dict[str, Any]:
     """When your next step needs a tool you do not have, search for that step in a few words.
@@ -694,7 +705,11 @@ async def search_tools(
     `query` is required and non-empty; `top_k` is clamped to [1, 25]. A degenerate
     empty query returns an empty result rather than raising.
 
-    Returns {"results": [{tool_name, score, description_snippet, matched_queries}]}.
+    Set kind to template, routine, qgis or source to search that entry catalog.
+    For place and coverage aware source choices, use find_sources.
+    Filter routines by upstream and destination kinds with form, classes and geometry.
+
+    Returns results with tool_name for tools or entry and kind for catalog entries.
     `score` is rank-derived, so only its ORDERING is meaningful - higher is more
     relevant, but the number is not a probability. `matched_queries` are the corpus
     phrasings that overlapped the ask, there to confirm the routing made sense.
@@ -713,27 +728,41 @@ async def search_tools(
 
     from trid3nt_harness.tools.search.tool_retrieval import ranked_docs
 
-    index = _get_index()
+    if kind not in ("tool", *CATALOGS):
+        raise SearchToolsError("Choose tool, source, template, routine or qgis.")
+    index = _get_index() if kind == "tool" else _get_entry_index(kind)
     if not index.tool_names:
         return {"results": []}
     fused = ranked_docs(query_clean, index)
     if not fused:
         return {"results": []}
 
+    allowed = None
+    if upstream is not None or destination is not None:
+        from trid3nt.assist.compatibility import compatible_operations, declared_kind
+
+        if kind not in {"routine", "qgis"}:
+            raise SearchToolsError("Kind constraints apply to operation catalogs.")
+        try:
+            inputs = declared_kind(upstream or {})
+            output = declared_kind(destination) if destination is not None else None
+        except (TypeError, ValueError) as error:
+            raise SearchToolsError(str(error)) from error
+        allowed = set(compatible_operations(inputs, output)) if kind == "routine" else set()
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
     for idx, score in fused:
         if len(results) >= k:
             break
         tool_name = index.tool_names[idx]
-        if tool_name in seen:
+        if tool_name in seen or (allowed is not None and tool_name not in allowed):
             continue
         seen.add(tool_name)
         snippet = index.descriptions[idx]
         matched = _match_synthetic_queries(query_clean, index.synthetic_queries[idx])
         results.append(
             {
-                "tool_name": tool_name,
+                **({"tool_name": tool_name} if kind == "tool" else {"entry": tool_name, "kind": kind}),
                 "score": round(float(score), 6),
                 "description_snippet": snippet,
                 "matched_queries": matched,
@@ -745,6 +774,6 @@ async def search_tools(
         query_clean[:80],
         k,
         index.backend_name,
-        [r["tool_name"] for r in results],
+        [r.get("tool_name") or r["entry"] for r in results],
     )
     return {"results": results}

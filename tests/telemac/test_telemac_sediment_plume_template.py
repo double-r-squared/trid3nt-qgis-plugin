@@ -32,9 +32,10 @@ def test_registered_on_the_model_surface():
     import trid3nt_server.main as _main
 
     _main._import_tools_registry()
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    assert _TOOL in TOOL_REGISTRY
+    assert _TOOL in TEMPLATE_ENTRIES
 
     md = _workflow().metadata
     assert md.engine == "telemac"

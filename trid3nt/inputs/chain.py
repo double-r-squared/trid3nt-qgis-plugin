@@ -71,3 +71,9 @@ class Link:
             raise DeclarationError("A pipe link takes a callable.", error_code="CHAIN_CALLABLE_REQUIRED")
         frame = sys._getframe(1)
         return Link("pipe", self, fn, kwargs, to, tuple(libraries), (frame.f_code.co_filename, frame.f_lineno))
+
+    def help(self, destination=None):
+        """Describe the declared result and operations compatible with it."""
+        from trid3nt.assist.entry_help import link_help
+
+        return link_help(self, destination)

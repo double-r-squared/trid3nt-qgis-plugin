@@ -1,8 +1,7 @@
 # `trid3nt_server` -- the agent service (WebSocket + tool dispatch)
 
 The Python application that serves the plugin's WebSocket protocol, hosts the
-tool registry (fetchers, search, derive, display, meta, and the engine
-workflows - all of them the SDK's, `trid3nt/`) and the control plane
+SDK's session tool registry and per-kind entry catalogs, and hosts the control plane
 (`trid3nt_harness/`: the provider adapters, the turn guards, retrieval and the
 gates), runs the multi-turn generation loop against a **pluggable LLM
 provider**, streams replies, propagates cancellation, and enforces the
@@ -80,3 +79,17 @@ restart the agent (`make agent` from the repo root; the venv installs the
 package editable, so a restart picks the change up). See the root
 [README's deploy seams](../../README.md#deploy-seams) for the other two seams
 (the QGIS plugin, the worker images).
+
+## Tool and entry boundaries
+
+Turn declarations, the tool floor, pins, and discovery expansion draw from the
+session tool registry. The source, template, routine and QGIS catalogs each
+supply their own search pool. `search_tools(kind=...)` returns entry references
+when searching a catalog. Source matching still has its class and place
+filters through `find_sources`. `help` reads the same catalog records.
+The library endpoint includes catalog groups alongside its subsystem view.
+
+`fetch` resolves a source before dispatch so emission, confirmation and payload
+checks keep the source's identity. An explicit `!run` name can resolve an entry
+through the compatibility ingress while entry selection moves to reviewed
+scripts. This ingress supplies no model declarations.

@@ -34,9 +34,10 @@ window = LibraryWindow()
 window.set_library(parse_library(LIBRARY_BODY))
 
 tree = window.group_tree
-assert tree.topLevelItemCount() == 2, "Tools and Data are the two roots"
-assert tree.topLevelItem(0).text(0) == "Tools"
+assert tree.topLevelItemCount() == 2
+assert tree.topLevelItem(0).text(0) == "Tools and entries"
 assert tree.topLevelItem(1).text(0) == "Data"
+assert window.status_label.text() == "1 tools, 2 entries, 1 data classes"
 assert [tree.topLevelItem(0).child(i).text(0) for i in range(2)] == [
     "fetchers (2)", "derives (1)"
 ], "subsystems keep the daemon's order and carry their counts"

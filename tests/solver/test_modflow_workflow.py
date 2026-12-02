@@ -141,9 +141,10 @@ def test_the_template_s_well_check_is_said_on_the_run_s_record(publish):
     from pyproj import Transformer
 
     from trid3nt.inputs.observation import Observation
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    template = TOOL_REGISTRY["modflow_water_table"].fn.workflow.template
+    template = TEMPLATE_ENTRIES["modflow_water_table"].fn.workflow.template
     lon, lat = Transformer.from_crs(32617, 4326, always_xy=True).transform(18.0, 12.0)
     well = Observation(value=10.0, units="ft", site_id="USGS-1", lon=lon, lat=lat,
                        quantity="water_table_depth", sampled="2024-06-11T00:00:00Z")
@@ -159,9 +160,10 @@ def test_the_template_s_well_check_is_said_on_the_run_s_record(publish):
 
 
 def test_the_template_registers_over_the_modflow_workflow():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    entry = TOOL_REGISTRY["modflow_water_table"]
+    entry = TEMPLATE_ENTRIES["modflow_water_table"]
     workflow = entry.fn.workflow
     assert isinstance(workflow, door.ModflowWorkflow)
     assert entry.metadata.engine == "modflow" and workflow.moment == "event_time"
@@ -185,7 +187,8 @@ def test_the_template_registers_over_the_modflow_workflow():
 
 
 def test_every_row_the_sheet_reads_is_in_the_mapping_after_the_fill(monkeypatch):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.mesh.recipe import input_names
     from trid3nt.runtime import fill as fill_mod
     from trid3nt.runtime.fill import Fill, fill as resolve_inputs
@@ -194,7 +197,7 @@ def test_every_row_the_sheet_reads_is_in_the_mapping_after_the_fill(monkeypatch)
         return decl.name
 
     monkeypatch.setattr(fill_mod, "_produce", _produce)
-    workflow = TOOL_REGISTRY["modflow_water_table"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["modflow_water_table"].fn.workflow
     state = asyncio.run(resolve_inputs(Fill(workflow=workflow), {
         "drain_conductance": 100.0, "event_time": "now"}))
     assert state.ready, state.refusal()

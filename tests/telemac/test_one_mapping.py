@@ -10,7 +10,8 @@ import asyncio
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from seated import resolve_params
 from trid3nt.runtime.fill import (REJECTED, Fill, fill,
                                                    production)
@@ -28,7 +29,7 @@ def _auto_input_mode(user_settings):
 
 
 def _workflow(name: str):
-    return TOOL_REGISTRY[name].fn.workflow
+    return TEMPLATE_ENTRIES[name].fn.workflow
 
 
 def _refused_at_fill(workflow, name: str) -> None:
@@ -109,7 +110,7 @@ def test_every_template_names_only_what_its_run_is_called():
 
     names = input_names(template.MESH)
     assert "bed" in names and "pit_fill" not in names
-    workflows = [tool.fn.workflow for tool in TOOL_REGISTRY.values()
+    workflows = [tool.fn.workflow for tool in TEMPLATE_ENTRIES.values()
                  if hasattr(getattr(tool.fn, "workflow", None), "unnamed")]
     assert workflows
     assert {wf.name: wf.unnamed() for wf in workflows
@@ -194,7 +195,7 @@ def test_every_row_a_template_reads_is_in_the_mapping_after_the_fill(
     async def _produce(env, decl):
         return decl.name
 
-    workflows = [tool.fn.workflow for tool in TOOL_REGISTRY.values()
+    workflows = [tool.fn.workflow for tool in TEMPLATE_ENTRIES.values()
                  if getattr(getattr(tool.fn, "workflow", None), "engine", "") == "telemac"
                  and not getattr(tool.fn.workflow, "bare", False)]
     missed = {}

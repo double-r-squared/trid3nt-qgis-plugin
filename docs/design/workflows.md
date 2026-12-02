@@ -19,7 +19,7 @@ how a solved module is opened, its module table of what the run wrote, and the r
 
 Each primary engine module registers a bare workflow alongside its template prefills. The bare callable
 uses the module dictionary, checked deck, solve and journal. Its input lookup and the SDK use the same
-keywords. Use `describe_keywords(template="mf6_gwf")` for complete input descriptions, or name the native
+keywords. Use `help("template:mf6_gwf")` for complete input descriptions, or name the native
 module to read its keyword dictionary.
 
 The TELEMAC-2D and GWF bare entries also accept spatial assembly over explicit `domain` and `bed`

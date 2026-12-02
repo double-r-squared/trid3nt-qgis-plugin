@@ -11,7 +11,8 @@ import pytest
 
 from trid3nt.session.processing import SessionUnavailableError
 from trid3nt import sources as fetchers
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router.executors import qgis_provider
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
@@ -30,7 +31,7 @@ def _assert_open_row(name: str) -> None:
     assert spec.ingest["qgis_provider"]["mode"] == "open"
     assert spec.hooks is None or not spec.hooks.model_dump(exclude_none=True)
     assert spec.output.layer_type == "record"
-    assert TOOL_REGISTRY[name].metadata.cacheable is False
+    assert SOURCE_ENTRIES[name].metadata.cacheable is False
 
 
 def _assert_refuses_with_no_session(name: str, **params) -> None:
@@ -40,7 +41,7 @@ def _assert_refuses_with_no_session(name: str, **params) -> None:
     pe_mod.current_emitter = lambda: None
     try:
         with pytest.raises(SessionUnavailableError):
-            TOOL_REGISTRY[name].fn(bbox=_BBOX, **params)
+            SOURCE_ENTRIES[name].fn(bbox=_BBOX, **params)
     finally:
         pe_mod.current_emitter = orig
 

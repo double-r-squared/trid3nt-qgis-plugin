@@ -12,7 +12,6 @@ from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.model.adapters.adapter import CompactionCompleteEvent, CompactionStartEvent, FunctionCallEvent, TextDeltaEvent, ThinkingDeltaEvent, UpstreamProviderError, UsageMetadataEvent, build_contents_from_history, build_layers_present_note, build_tool_declarations, classify_provider_error_class, classify_result_usable, stream_events_with_contents, summarize_tool_result, system_prompt
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.render.charts import is_chart_emission_result
-from trid3nt.sources._router.registration import registered_spec_names
 from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
 from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
 from trid3nt.render.emission import bind_turn_case
@@ -165,7 +164,7 @@ async def _stream_model_reply(
             raise ValueError("retrieve_visible_tools returned empty")
         _allowed_snapshot = set(CORE_FLOOR) | set(_visible)
         # A data source is called through fetch and never declared, whatever the Case accrued.
-        _subset = _allowed_snapshot & set(TOOL_REGISTRY) - registered_spec_names()
+        _subset = _allowed_snapshot & set(TOOL_REGISTRY)
         if _subset:
             _retrieval_registry = {
                 name: entry
@@ -190,9 +189,7 @@ async def _stream_model_reply(
             "tool-retrieval: selection failed; FAIL-OPEN to full registry",
             exc_info=True,
         )
-        # FAIL-OPEN to the tier-filtered default (NOT raw TOOL_REGISTRY):
-        # drops only tier=catalog/internal. Engine templates are ordinary
-        # members here. See _default_declarable_registry.
+        # Fail open to the default set of model-facing tools.
         _retrieval_registry = _default_declarable_registry()
 
     # Auto/ask tool-candidates gate. May PAUSE here (bounded -- see _tool_choice_timeout_s) awaiting
@@ -280,6 +277,7 @@ async def _stream_model_reply(
 
     # _continuation_nudged is the one-per-turn nudge budget shared by both turn-loop invariants.
     _turn_tools_dispatched: set[str] = set()
+    _turn_dispatch_targets: set[str] = set()
     _continuation_nudged = False
     _turn_geocode_bbox: list[float] | None = None
 
@@ -493,7 +491,7 @@ async def _stream_model_reply(
                         and not "".join(turn_text_parts).strip()
                     ):
                         _nudge_reason = "no-silent-end"
-                    elif _turn_tools_dispatched == {
+                    elif _turn_dispatch_targets - {"find_sources"} == {
                         "geocode_location"
                     } and _asks_for_data_or_analysis(user_text):
                         _nudge_reason = "bare-geocode"
@@ -528,10 +526,10 @@ async def _stream_model_reply(
                         iterations,
                         (
                             "tools-not-geocode-only"
-                            if _turn_tools_dispatched != {"geocode_location"}
+                            if _turn_dispatch_targets - {"find_sources"} != {"geocode_location"}
                             else "not-a-data-or-analysis-ask"
                         ),
-                        sorted(_turn_tools_dispatched),
+                        sorted(_turn_dispatch_targets),
                     )
                 elif _env_flag("TRID3NT_TURN_INVARIANTS", True):
                     logger.info(
@@ -627,7 +625,8 @@ async def _stream_model_reply(
                     # A hallucinated name raises ToolNotFoundError here, surfaced to the model
                     # through summarize_tool_result(error=...).
                     result = await _invoke_tool_via_emitter(
-                        websocket, state, _name, _args
+                        websocket, state, call.name if call.name == FETCH else _name,
+                        call.args if call.name == FETCH else _args,
                     )
                     # The tool has no websocket access; here the live socket is reachable, so the
                     # turn PAUSES for the drawn reply. Timeout/cancel/malformed draw all become a
@@ -710,7 +709,6 @@ async def _stream_model_reply(
                                 break
                             if (
                                 _cand in TOOL_REGISTRY
-                                and _cand not in registered_spec_names()
                                 and _cand not in _retrieval_registry
                                 and _cand not in _discovery_expanded
                             ):
@@ -758,6 +756,7 @@ async def _stream_model_reply(
                     dispatch_error = exc
                     # A failed call is the breaker's territory, not the watchdog's.
                     _round_had_failure = True
+                _turn_dispatch_targets.add(_name)
                 _tool_latency_ms = (asyncio.get_running_loop().time() - _tool_start) * 1000.0
 
                 summary = summarize_tool_result(

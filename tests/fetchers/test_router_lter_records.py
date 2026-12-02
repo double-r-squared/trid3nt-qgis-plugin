@@ -119,9 +119,10 @@ def _inject_transport(monkeypatch):
 
 
 def test_lter_promoted_as_record_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_lter_records"]
+    entry = SOURCE_ENTRIES["fetch_lter_records"]
     assert entry.metadata.source_class == "lter_records"
     assert entry.fn.__module__.endswith("_promoted.fetch_lter_records")
 

@@ -100,6 +100,8 @@ import importlib, pkgutil, sys, traceback
 sys.modules["trid3nt_harness"] = None
 sys.modules["trid3nt_server"] = None
 import trid3nt
+from trid3nt.entries import CATALOGS
+from trid3nt.tools import TOOL_REGISTRY
 failed = []
 def _seen(name):
     failed.append((name, traceback.format_exc().strip().splitlines()[-1]))
@@ -110,6 +112,9 @@ for info in pkgutil.walk_packages(trid3nt.__path__, "trid3nt.", onerror=_seen):
         importlib.import_module(info.name)
     except BaseException:
         _seen(info.name)
+for catalog in CATALOGS.values():
+    catalog.load_all()
+    assert set(TOOL_REGISTRY).isdisjoint(catalog)
 for name, why in failed:
     print(name, "|", why)
 print("imported", len(sys.modules), "failed", len(failed))

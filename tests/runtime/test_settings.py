@@ -12,12 +12,15 @@ import pytest
 
 from trid3nt import settings
 from trid3nt.settings import reader
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.runtime import fill as fill_mod
 from trid3nt.runtime import journal
 from trid3nt.runtime.fill import Fill, fill
 from trid3nt.runtime.module import SlotRefused
 from trid3nt.runtime.workflow import RunResult, Workflow
+
+TEMPLATES = CATALOGS["template"]
 
 
 def test_every_entry_carries_its_family_default_and_where_the_default_comes_from():
@@ -138,7 +141,7 @@ def test_a_keyword_run_states_a_setting_and_the_run_journals_it_read(monkeypatch
         return RunResult(value=None)
 
     monkeypatch.setattr(fill_mod, "_produce", _produce)
-    wf = TOOL_REGISTRY["telemac_ice_cover"].fn.workflow
+    wf = TEMPLATES["telemac_ice_cover"].fn.workflow
     monkeypatch.setattr(type(wf), "prepare", Workflow.prepare)
     monkeypatch.setattr(type(wf), "solve", Workflow.solve)
     monkeypatch.setattr(type(wf), "launch", _launch)
@@ -154,7 +157,7 @@ def test_a_keyword_run_states_a_setting_and_the_run_journals_it_read(monkeypatch
 
 def test_a_setting_stated_out_of_range_is_a_refused_keyword_not_a_run(user_settings):
     user_settings(AUTO=True)
-    wf = TOOL_REGISTRY["telemac_ice_cover"].fn.workflow
+    wf = TEMPLATES["telemac_ice_cover"].fn.workflow
     state = asyncio.run(fill(Fill(workflow=wf), {
         "seed": [0.5, 0.5], "event_time": "2024-06-01T00:00:00Z",
         "keywords": {"settings: FILL_MAX_DISTANCE": 0}}))

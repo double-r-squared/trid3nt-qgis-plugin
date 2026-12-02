@@ -15,7 +15,8 @@ from shapely.geometry import shape
 
 from trid3nt.inputs.domain import domain
 from trid3nt.inputs.slots import DOMAIN
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.runtime import fill
 from trid3nt.runtime.workflow import BANKS
 
@@ -51,13 +52,13 @@ def test_the_cut_over_handed_banks_drops_the_clipped_water_and_keeps_the_reach(c
 
 
 def test_a_river_template_lists_the_banks_and_a_domain_of_its_own_kind_lists_none() -> None:
-    rows = {r.name: r for r in TOOL_REGISTRY["telemac_dye_release"].fn.workflow.inputs}
+    rows = {r.name: r for r in TEMPLATES["telemac_dye_release"].fn.workflow.inputs}
     assert rows["banks"].stated_only and rows["banks"].geometry == "polygon" and rows["banks"].desc == BANKS.desc
-    assert all(r.name != "banks" for r in TOOL_REGISTRY["modflow_water_table"].fn.workflow.inputs)
+    assert all(r.name != "banks" for r in TEMPLATES["modflow_water_table"].fn.workflow.inputs)
 
 
 def test_handed_banks_are_the_ones_the_domain_is_cut_from_and_the_fetch_is_not_made(clipped, monkeypatch) -> None:
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATES["telemac_dye_release"].fn.workflow
     env = fill._Env(data={r.name: r for r in workflow.inputs if r.is_row}, run={"release": _RELEASE},
                     supplied={"banks": str(clipped)})
     row = next(r for r in workflow.inputs if r.slot is DOMAIN)

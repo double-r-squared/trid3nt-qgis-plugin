@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt_harness.model.adapters.adapter import build_tool_declarations
 from trid3nt.sources._router.errors import (
     RouterInputError,
@@ -112,7 +113,7 @@ _SPECS = compose_specs_from_tree()
 @pytest.mark.parametrize("name", sorted(PROMOTED))
 def test_pilot_registered_as_general_tool(name: str) -> None:
     """The twin name resolves to a promoted row-driven tool in the default pool."""
-    entry = TOOL_REGISTRY.get(name)
+    entry = SOURCE_ENTRIES.get(name)
     assert entry is not None, f"{name} not registered (promotion did not fire)"
     # tier=general -> in every default-pool producer (none filter it out).
     assert getattr(entry.metadata, "tier", "general") == "general"
@@ -130,7 +131,7 @@ def test_pilot_registered_as_general_tool(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(PROMOTED))
 def test_pilot_declaration_schema_matches_twin(name: str) -> None:
     """The declaration's schema (properties + required) == the twin's."""
-    entry = TOOL_REGISTRY[name]
+    entry = SOURCE_ENTRIES[name]
     decls = build_tool_declarations({name: entry})
     assert len(decls) == 1
     d = decls[0]
@@ -146,7 +147,7 @@ def test_pilot_declaration_schema_matches_twin(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(PROMOTED))
 def test_pilot_docstring_is_twin_verbatim(name: str) -> None:
     """The promoted tool carries the row docstring (== twin, drives the index)."""
-    entry = TOOL_REGISTRY[name]
+    entry = SOURCE_ENTRIES[name]
     spec = _SPECS[name]
     assert spec.docstring, f"{name} source.yaml lost its docstring"
     # The promoted callable's __doc__ IS the row docstring verbatim (the sole
@@ -160,7 +161,7 @@ def test_pilot_degenerate_bbox_raises_twin_typed_error(name: str) -> None:
 
     Validation runs before any endpoint call, and the router stamps the exact code -
     its prefix from the row, its suffix from the bbox param."""
-    entry = TOOL_REGISTRY[name]
+    entry = SOURCE_ENTRIES[name]
     spec = _SPECS[name]
     # NLDI has no bbox param (seed_point/comid selector); its degenerate-bbox case
     # is meaningless -- its selector edges are covered by the dedicated tests below.

@@ -49,10 +49,10 @@ def test_spec_is_grib_object_with_resolve_hooks(spec):
 
 
 def test_promoted_tool_registered_under_twin_name():
-    from trid3nt import tools as _tools
+    from trid3nt.entries import CATALOGS
 
-    assert "fetch_mrms_qpe" in _tools.TOOL_REGISTRY
-    meta = _tools.TOOL_REGISTRY["fetch_mrms_qpe"].metadata
+    assert "fetch_mrms_qpe" in CATALOGS["source"]
+    meta = CATALOGS["source"]["fetch_mrms_qpe"].metadata
     assert meta.ttl_class == "dynamic-1h"
     assert meta.source_class == "mrms_qpe"
     assert meta.cacheable is True

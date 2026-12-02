@@ -21,9 +21,10 @@ def _keywords(answer) -> dict:
 
 
 def test_template_input_lookup_returns_the_full_description():
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
 
-    row = TOOL_REGISTRY["calibrate"].fn.workflow.input("parameters")
+    row = CATALOGS["template"]["calibrate"].fn.workflow.input("parameters")
     answer = describe_keywords(template="calibrate", keyword="parameters")
     assert answer["entry"]["help"] == row.doc_line
     assert "variogram" in answer["entry"]["help"]
@@ -198,9 +199,10 @@ def test_the_tool_is_registered_read_only_and_reaches_the_retrieval_pool():
     import trid3nt_server.main as main
 
     main._import_tools_registry()
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
 
-    entry = TOOL_REGISTRY["describe_keywords"]
+    entry = TOOL_REGISTRY["help"]
     assert entry.metadata.read_only_hint is True
     assert entry.metadata.destructive_hint is False
     assert getattr(entry.metadata, "tier", "general") != "internal"
@@ -212,17 +214,16 @@ def test_every_corpus_phrasing_surfaces_the_tool_model_free():
     import yaml
 
     import trid3nt_server.main as main
-    from trid3nt.tools.meta.describe_keywords.describe_keywords import (
-        __file__ as here)
+    from trid3nt.assist.entry_help import __file__ as here
     from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
 
     main._import_tools_registry()
     from pathlib import Path
 
     corpus = yaml.safe_load(
-        (Path(here).parent / "corpus.yaml").read_text())["describe_keywords"]
+        (Path(here).parent / "corpus.yaml").read_text())["help"]
     missed = [q for q in corpus
-              if "describe_keywords" not in retrieve_visible_tools(q, None, 8)]
+              if "help" not in retrieve_visible_tools(q, None, 8)]
     assert not missed, f"corpus phrasings that do not surface the tool: {missed}"
 
 

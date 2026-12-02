@@ -39,10 +39,17 @@ def test_every_registered_tool_is_listed_once(listing):
     """The listing is the registry: no tool missing, none listed twice."""
     from trid3nt.tools import TOOL_REGISTRY
 
-    listed = [t["name"] for sub in listing["subsystems"] for t in sub["tools"]]
+    from trid3nt.entries import CATALOGS
+
+    items = [t for sub in listing["subsystems"] for t in sub["tools"]]
+    listed = [t["name"] for t in items if "kind" not in t]
     assert sorted(listed) == sorted(TOOL_REGISTRY)
     assert len(listed) == len(set(listed))
     assert listing["tool_count"] == len(TOOL_REGISTRY)
+    assert {kind: {item["name"] for item in rows} for kind, rows in listing["catalogs"].items()} == {
+        kind: set(catalog) for kind, catalog in CATALOGS.items()
+    }
+    assert listing["entry_count"] == sum(map(len, CATALOGS.values()))
 
 
 def test_a_tool_carries_the_name_a_run_takes_and_its_docstring(listing):
@@ -112,7 +119,7 @@ def test_search_route_answers_both_facets_from_one_ask():
     payload = _body_json(out)
     assert payload["query"] == "tide gauge water level"
     kinds = {hit["kind"] for hit in payload["hits"]}
-    assert kinds == {"tool", "row"}
+    assert {"tool", "row", "source"} <= kinds
     rows = [h for h in payload["hits"] if h["kind"] == "row"]
     assert {h["group"] for h in rows} >= {"water level series / measured"}
     assert "fetch_noaa_coops_tides" in {h["fetcher"] for h in rows}
@@ -138,6 +145,14 @@ def test_a_class_the_ask_never_names_brings_no_rows():
              if h["kind"] == "row"}
     assert "fuels" not in named
     assert "water level series" in named
+
+
+def test_search_can_be_scoped_to_one_entry_kind():
+    response = _drive(_get("/api/library/search?q=artemis_harbor_agitation&kind=template"))
+    hits = _body_json(response)["hits"]
+    assert hits[0]["name"] == "artemis_harbor_agitation"
+    assert {hit["kind"] for hit in hits} == {"template"}
+    assert _status(_drive(_get("/api/library/search?q=elevation&kind=unknown"))) == 400
 
 
 def test_the_class_index_is_built_once_however_many_asks(monkeypatch):

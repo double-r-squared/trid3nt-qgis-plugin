@@ -14,6 +14,7 @@ from trid3nt_contracts.common import new_ulid
 from trid3nt_contracts.execution import LayerURI
 
 from trid3nt_server import server
+from trid3nt.entries import CATALOGS
 from trid3nt.render.uri_registry import reset_uri_registries_for_tests
 from trid3nt.sources._router.registration import get_spec, registered_spec_names
 from trid3nt.render.map_display import maybe_emit_input_on_fetch
@@ -72,7 +73,7 @@ def world(monkeypatch):
 
     def stub(name):
         spec = get_spec(name)
-        saved[name] = agent_tools.TOOL_REGISTRY[name]
+        saved[name] = CATALOGS["source"][name]
 
         def _fn(**kwargs):
             asked["fn"].append((name, dict(kwargs)))
@@ -81,12 +82,12 @@ def world(monkeypatch):
             maybe_emit_input_on_fetch(spec, kwargs, layer, visualize=None, purpose="p")
             return layer
 
-        agent_tools.TOOL_REGISTRY[name] = agent_tools.RegisteredTool(
+        CATALOGS["source"][name] = agent_tools.RegisteredTool(
             metadata=saved[name].metadata, fn=_fn, module=saved[name].module)
 
     yield asked, stub
     for name, entry in saved.items():
-        agent_tools.TOOL_REGISTRY[name] = entry
+        CATALOGS["source"][name] = entry
     reset_uri_registries_for_tests()
 
 
@@ -94,10 +95,10 @@ def _first_param(name: str) -> dict:
     return {next(iter(get_spec(name).params)): "x"}
 
 
-async def _dispatch(call_name, params, session_id=None):
+async def _dispatch(call_name, params, session_id=None, *, named_run=False):
     ws = FakeWS()
     state = server.SessionState(session_id=session_id or new_ulid())
-    result = await server._invoke_tool_via_emitter(ws, state, call_name, params)
+    result = await server._invoke_tool_via_emitter(ws, state, call_name, params, named_run=named_run)
     steps = sorted({step.get("tool_name") for frame in map(json.loads, ws.sent)
                     for step in (frame.get("payload", {}).get("steps") or [])})
     return result, steps, [row.layer_id for row in state.emitter.loaded_layers]
@@ -110,7 +111,7 @@ async def test_a_fetch_is_the_direct_call(world, name):
     stub(name)
     args = _first_param(name)
 
-    direct, direct_steps, direct_layers = await _dispatch(name, dict(args))
+    direct, direct_steps, direct_layers = await _dispatch(name, dict(args), named_run=True)
     direct_asked = {k: list(v) for k, v in asked.items()}
     for v in asked.values():
         v.clear()
@@ -128,18 +129,17 @@ async def test_a_fetch_is_the_direct_call(world, name):
 async def test_a_wrapper_that_does_not_translate_emits_the_layer_twice(world, monkeypatch):
     """Fail proof: the call dispatched under the name fetch, the source called from inside it, puts the layer on the map beside its own copy."""
     from trid3nt import tools as agent_tools
-    from trid3nt_server.server.dispatch import emitter
 
     asked, stub = world
     name = "fetch_nhd_hr_waterbodies"
     stub(name)
-    source_fn = agent_tools.TOOL_REGISTRY[name].fn
-    monkeypatch.setattr(emitter, "resolve_fetch", lambda params, held=None: ("fetch", dict(params)))
+    source_fn = CATALOGS["source"][name].fn
+    wrapper = "fetch_wrapper_test"
     monkeypatch.setitem(
-        agent_tools.TOOL_REGISTRY, "fetch",
+        agent_tools.TOOL_REGISTRY, wrapper,
         agent_tools.RegisteredTool(metadata=agent_tools.TOOL_REGISTRY["fetch"].metadata,
                                    fn=lambda **kw: source_fn(**kw["args"]), module=__name__))
-    await _dispatch("fetch", {"source": name, "args": _first_param(name)})
+    await _dispatch(wrapper, {"source": name, "args": _first_param(name)})
     assert len(asked["seam"]) == 1
 
 

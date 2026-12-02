@@ -24,9 +24,10 @@ def _auto_input_mode(user_settings):
 
 
 def _workflow():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    return TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
 
 
 def _norm(**kw):
@@ -51,16 +52,17 @@ def _template():
 
 
 def test_registered_as_an_engine_template():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    entry = TOOL_REGISTRY.get("telemac_dye_release")
+    entry = TEMPLATE_ENTRIES.get("telemac_dye_release")
     assert entry is not None
     assert entry.metadata.source_class == "workflow_dispatch"
     assert entry.metadata.engine == "telemac"
     assert entry.metadata.tier == "template"
     assert entry.metadata.cacheable is False
     assert entry.metadata.ttl_class == "live-no-cache"
-    assert TOOL_REGISTRY.get("run_telemac") is None
+    assert TEMPLATE_ENTRIES.get("run_telemac") is None
 
 
 def test_the_routing_view_says_the_question_class_not_one_body():
@@ -209,7 +211,8 @@ def test_the_release_point_seeds_the_domain_producer():
     carries no second spelling of the same point."""
     import inspect
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.inputs.input import declared
     from trid3nt.templates.telemac.dye_release.dye_release import INPUTS
 
@@ -217,7 +220,7 @@ def test_the_release_point_seeds_the_domain_producer():
     # THE POINT the reach is cut from is the one fact about the world the row
     # states; which source cuts it is the match's.
     assert domain.coercion["near"] == "release"
-    wire = set(inspect.signature(TOOL_REGISTRY["telemac_dye_release"].fn).parameters)
+    wire = set(inspect.signature(TEMPLATE_ENTRIES["telemac_dye_release"].fn).parameters)
     assert "release" in wire
     assert not {"release_coords", "release_lat", "release_lon", "location",
                 "bbox", "river_geometry_uri"} & wire
@@ -230,9 +233,10 @@ def test_the_domain_and_the_bed_reach_the_wire_as_the_slots_they_are():
     from - are the template's own working and stay off the wire."""
     import inspect
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    wire = set(inspect.signature(TOOL_REGISTRY["telemac_dye_release"].fn).parameters)
+    wire = set(inspect.signature(TEMPLATE_ENTRIES["telemac_dye_release"].fn).parameters)
     assert {"domain", "bed", "discharge"} <= wire
     assert {"survey", "terrain"}.isdisjoint(wire)
 

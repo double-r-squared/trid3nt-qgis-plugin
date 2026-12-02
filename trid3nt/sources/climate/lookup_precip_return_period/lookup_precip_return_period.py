@@ -19,7 +19,7 @@ import requests
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 from trid3nt.sources.cache import read_through
 from trid3nt.sources._fetch_common import (
     FetchError,
@@ -373,7 +373,7 @@ def _pick_duration_label(duration_hours: float) -> str:
         f"(available hours: {available_hr})."
     )
 
-@register_tool(
+@register_entry("source",
     _LOOKUP_PRECIP_RETURN_PERIOD_METADATA,
     # Annotations: readOnlyHint=True, openWorldHint=True (NOAA PFDS API),
     # destructiveHint=False, idempotentHint=True (cache shim deduplicates).

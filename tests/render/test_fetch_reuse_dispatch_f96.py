@@ -15,6 +15,7 @@ import pytest_asyncio
 
 from trid3nt_server import server
 from trid3nt import tools as agent_tools
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import RegisteredTool
 from trid3nt.render.uri_registry import reset_uri_registries_for_tests
 from trid3nt_contracts.common import new_ulid
@@ -89,7 +90,7 @@ def _cache_uri(tool_name: str, params: dict) -> str:
 @pytest.fixture(autouse=True)
 def _stub_fetch_dem(monkeypatch):
     name = "fetch_dem"
-    original = agent_tools.TOOL_REGISTRY.get(name)
+    original = CATALOGS["source"].get(name)
     _FETCHES.clear()
     reset_uri_registries_for_tests()
     # Supply a Case AOI hermetically (avoids persistence/active_case plumbing).
@@ -106,16 +107,16 @@ def _stub_fetch_dem(monkeypatch):
         )
 
     meta = AtomicToolMetadata(name=name, ttl_class="live-no-cache", cacheable=False)
-    agent_tools.TOOL_REGISTRY[name] = RegisteredTool(
+    CATALOGS["source"][name] = RegisteredTool(
         metadata=meta, fn=_fn, module=__name__
     )
     try:
         yield
     finally:
         if original is not None:
-            agent_tools.TOOL_REGISTRY[name] = original
+            CATALOGS["source"][name] = original
         else:
-            agent_tools.TOOL_REGISTRY.pop(name, None)
+            CATALOGS["source"].pop(name, None)
         reset_uri_registries_for_tests()
 
 
@@ -132,14 +133,14 @@ async def test_bare_followup_reuses_loaded_layer() -> None:
     state = server.SessionState(session_id=new_ulid())
 
     first = await server._invoke_tool_via_emitter(
-        ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)}
+        ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}}
     )
     assert isinstance(first, LayerURI)
     assert len(_FETCHES) == 1
 
     # Bare follow-up: no bbox -> fills from the Case AOI -> the same cache key
     # the loaded layer carries -> short-circuit, no re-fetch.
-    second = await server._invoke_tool_via_emitter(ws, state, "fetch_dem", {})
+    second = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {}})
     assert len(_FETCHES) == 1, "bare follow-up wrongly re-fetched"
     _assert_reused(second)
 
@@ -148,11 +149,11 @@ async def test_bare_followup_reuses_loaded_layer() -> None:
 async def test_explicit_case_aoi_refetch_reuses() -> None:
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    await server._invoke_tool_via_emitter(ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)})
+    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
     assert len(_FETCHES) == 1
 
     again = await server._invoke_tool_via_emitter(
-        ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)}
+        ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}}
     )
     assert len(_FETCHES) == 1, "explicit same-AOI re-fetch wrongly ran"
     _assert_reused(again)
@@ -162,11 +163,11 @@ async def test_explicit_case_aoi_refetch_reuses() -> None:
 async def test_different_aoi_refetches() -> None:
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    await server._invoke_tool_via_emitter(ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)})
+    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
     assert len(_FETCHES) == 1
 
     larger = {"bbox": [-97.5, 40.0, -96.0, 41.5]}
-    res = await server._invoke_tool_via_emitter(ws, state, "fetch_dem", larger)
+    res = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": larger})
     assert len(_FETCHES) == 2, "different AOI was wrongly short-circuited"
     assert isinstance(res, LayerURI)
 
@@ -175,10 +176,10 @@ async def test_different_aoi_refetches() -> None:
 async def test_force_refetch_bypasses_guard() -> None:
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    await server._invoke_tool_via_emitter(ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)})
+    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
     assert len(_FETCHES) == 1
 
     forced = {"bbox": list(_CASE_AOI), "force_refetch": True}
-    res = await server._invoke_tool_via_emitter(ws, state, "fetch_dem", forced)
+    res = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": forced})
     assert len(_FETCHES) == 2, "force_refetch did not bypass the reuse guard"
     assert isinstance(res, LayerURI)

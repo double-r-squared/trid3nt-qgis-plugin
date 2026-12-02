@@ -85,9 +85,11 @@ def test_a_model_loads_its_own_engine_and_no_fetcher() -> None:
 def test_the_registry_names_every_tool_and_imports_no_fetcher() -> None:
     modules, out = _loaded("""
         import trid3nt.tools as tools
-        OUT = {"names": len(tools.TOOL_REGISTRY), "fetch_dem": "fetch_dem" in tools.TOOL_REGISTRY}
+        from trid3nt.entries import CATALOGS
+        OUT = {"names": len(tools.TOOL_REGISTRY), "source": "fetch_dem" in CATALOGS["source"],
+               "tool": "fetch_dem" in tools.TOOL_REGISTRY}
         """)
-    assert out["fetch_dem"] and out["names"] >= 170
+    assert out == {"names": 10, "source": True, "tool": False}
     assert _fetcher_modules(modules) == []
     assert _engines(modules) == set()
     assert _under(modules, "trid3nt.templates") == []
@@ -95,8 +97,8 @@ def test_the_registry_names_every_tool_and_imports_no_fetcher() -> None:
 
 def test_reading_a_source_imports_only_that_source() -> None:
     modules, _ = _loaded("""
-        import trid3nt.tools as tools
-        tools.TOOL_REGISTRY["fetch_dem"]
+        from trid3nt.entries import CATALOGS
+        CATALOGS["source"]["fetch_dem"]
         """)
     hooks = {name for name in modules if name.endswith(".hooks") and name.startswith("trid3nt.sources.")
              and not name.startswith("trid3nt.sources._router.")}
@@ -129,16 +131,20 @@ def test_the_inputs_wall_holds() -> None:
 
 
 def test_reading_every_declared_tool_registers_exactly_the_declared_names() -> None:
-    from trid3nt.sources.declared import source_rows
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt.tools.rows import HEAD, TAIL
+    from trid3nt.tools.rows import TOOL_ROWS
 
-    declared = [name for name, _module in HEAD] + list(source_rows()) + [name for name, _module in TAIL]
-    assert len(declared) == len(set(declared)), "a tool is declared twice"
+    declared = dict(TOOL_ROWS)
+    assert len(declared) == len(TOOL_ROWS)
     TOOL_REGISTRY.load_all()
-    assert [name for name in TOOL_REGISTRY if name in set(declared)] == declared
-    for name, module in (*HEAD, *TAIL):
-        assert TOOL_REGISTRY[name].module == module, name
+    assert [name for name in TOOL_REGISTRY if name in declared] == list(declared)
+    for name, module in TOOL_ROWS:
+        assert TOOL_REGISTRY[name].module == module
+    for catalog in CATALOGS.values():
+        names = set(catalog)
+        catalog.load_all()
+        assert set(catalog) == names and names.isdisjoint(TOOL_REGISTRY)
 
 
 def test_a_source_row_is_named_by_its_directory() -> None:

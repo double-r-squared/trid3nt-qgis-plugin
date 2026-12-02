@@ -1,6 +1,6 @@
 """Cross-cutting fuzz: an invented kwarg must never raise TypeError.
 
-Every tool in ``TOOL_REGISTRY`` is probed with realistic minimal params plus the
+Every tool and entry executor is probed with realistic minimal params plus the
 invented kwargs a model routinely supplies, through the normalizer path. Only a
 TypeError signals a broken signature contract; any other exception is allowed,
 because no network, store or worker path is reachable here."""
@@ -13,11 +13,10 @@ from typing import Any
 
 import pytest
 
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 
-# Eager-import all workflow modules that add to TOOL_REGISTRY at import time.
-# Mirrors the startup-time import order; any module that calls @register_tool
-# at module level must appear here so the registry is fully populated.
+REGISTRIES = (TOOL_REGISTRY, *CATALOGS.values())
 
 logger = logging.getLogger(__name__)
 
@@ -225,8 +224,7 @@ def test_tool_survives_invented_kwargs(pattern_idx: int) -> None:
     invented = _INVENTED_KWARG_PATTERNS[pattern_idx]
     failed: list[str] = []
 
-    for tool_name in sorted(TOOL_REGISTRY):
-        entry = TOOL_REGISTRY[tool_name]
+    for tool_name, entry in sorted(item for registry in REGISTRIES for item in registry.items()):
         raw = _build_fuzz_kwargs(tool_name, invented)
         cleaned = normalize_fn(tool_name, raw, entry.fn)
         try:
@@ -258,8 +256,7 @@ def test_all_tools_have_native_extra_ignored() -> None:
     The target state absorbs an invented kwarg in the signature itself and leaves the
     normalizer a safety net; until every tool does, this is xfail."""
     missing: list[str] = []
-    for name in sorted(TOOL_REGISTRY.keys()):
-        entry = TOOL_REGISTRY[name]
+    for name, entry in sorted(item for registry in REGISTRIES for item in registry.items()):
         sig = inspect.signature(entry.fn)
         has_var_kw = any(
             p.kind == inspect.Parameter.VAR_KEYWORD
@@ -276,17 +273,9 @@ def test_all_tools_have_native_extra_ignored() -> None:
 
 
 
-def test_tool_registry_count_ge_50() -> None:
-    """The registry must hold at least 50 tools for the fuzz to be meaningful.
-
-    A shrunken registry - an import error silently dropping a submodule - would leave
-    the fuzz testing a subset of the real surface."""
-    count = len(TOOL_REGISTRY)
-    assert count >= 50, (
-        f"[AGENT layer] Expected ≥50 tools in TOOL_REGISTRY, got {count}. "
-        "A submodule import likely failed silently — check for ImportError at "
-        "the eager-import block in trid3nt/tools/__init__.py."
-    )
+def test_dispatch_surface_has_its_declared_tools_and_entries() -> None:
+    assert len(TOOL_REGISTRY) == 14
+    assert sum(map(len, CATALOGS.values())) == 162
 
 
 

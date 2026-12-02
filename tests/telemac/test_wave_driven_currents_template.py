@@ -28,9 +28,10 @@ _HOUR_S = 3600.0
 
 
 def _workflow():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY[_TOOL].fn.workflow
+    return TEMPLATE_ENTRIES[_TOOL].fn.workflow
 
 
 def _rows():

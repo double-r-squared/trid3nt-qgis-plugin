@@ -197,6 +197,7 @@ def _bang_run(monkeypatch, layers, *answers) -> tuple[list, list]:
     from trid3nt_contracts.tool_registry import AtomicToolMetadata
     from trid3nt_server.server import SessionState, _dispatch_tool_and_persist
     from trid3nt_server.server.dispatch.emitter import _ensure_emitter
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
 
     calls: list = []
@@ -248,7 +249,7 @@ def test_a_bang_run_launches_only_through_the_card(monkeypatch, layers) -> None:
 
 def test_a_workflow_is_judged_by_its_fill_and_opens_no_card(monkeypatch, layers) -> None:
     from trid3nt_harness.inputs.gate.cards import run_inputs
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
     def judged(*_a, **_k):
         raise AssertionError("the card judged a workflow's input")
@@ -257,7 +258,7 @@ def test_a_workflow_is_judged_by_its_fill_and_opens_no_card(monkeypatch, layers)
     args = {"domain": "L-junk", "bed": {"layer": "L-poly"}}
     emitter = _Emitter()
     launched = asyncio.run(asyncio.wait_for(run_inputs.review_run_inputs(
-        "telemac_dye_release", TOOL_REGISTRY["telemac_dye_release"].fn, args,
+        "telemac_dye_release", CATALOGS["template"]["telemac_dye_release"].fn, args,
         layers=layers, emitter=emitter), 10))
     assert launched == args and emitter.sent == []
 

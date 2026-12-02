@@ -63,10 +63,11 @@ def test_every_slot_this_run_stands_on_reaches_the_wire_as_the_slot_it_is():
     """What the user hands in supersedes the match the template needs, so a pond
     outline, a stated depth, a stated opening temperature and a weather record
     the user already holds run this question with no fetch at all."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     wire = set(inspect.signature(
-        TOOL_REGISTRY["telemac_water_temperature"].fn).parameters)
+        TEMPLATE_ENTRIES["telemac_water_temperature"].fn).parameters)
     assert {"domain", "bed", "discharge", "observe", "weather"} <= wire
     assert {"survey", "terrain", "surveyed_bed", "carrier",
             "water_temperature"}.isdisjoint(wire)

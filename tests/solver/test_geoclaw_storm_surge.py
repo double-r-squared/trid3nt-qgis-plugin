@@ -162,10 +162,11 @@ def test_a_run_naming_no_storm_refuses_before_any_fetch(monkeypatch, tmp_path):
 
 
 def test_the_workflow_answers_for_the_storm_row_and_names_its_product():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.engines.geoclaw import workflow as gw
 
-    workflow = TOOL_REGISTRY["geoclaw_storm_surge"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["geoclaw_storm_surge"].fn.workflow
 
     assert workflow.input("storm_tracks_fetch").producer.runner == "fetch_storm_tracks"
     assert "storm_tracks" in gw._PRODUCED and workflow.unnamed() == ()

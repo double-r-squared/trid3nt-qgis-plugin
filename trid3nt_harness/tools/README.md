@@ -16,4 +16,4 @@ registry itself is the SDK's (`trid3nt/tools/`).
 
 | folder | what it is |
 | --- | --- |
-| `search/` | The library's asks: `search_tools` (which tool), `find_sources` (which source here), `fetch`, and the `tool_retrieval` ranking the gate reads. |
+| `search/` | `search_tools` ranks session tools or one entry kind. `find_sources` ranks data by class and coverage, `fetch` executes a source, and `tool_retrieval` ranks the session tools the gate reads. |

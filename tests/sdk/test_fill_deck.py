@@ -162,23 +162,23 @@ def _friction(c, form):
 
 
 def test_template_copy_preserves_source_deck_and_catalog(monkeypatch, tmp_path):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
     from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
 
     query = "a dye plume carried away from where it was released and diluting, animated"
     hits = tuple(retrieve_visible_tools(query, None, 8))
-    assert _TEMPLATE in hits
+    assert _TEMPLATE not in hits
     _stubbed(monkeypatch)
     _, original = _template_source(monkeypatch, tmp_path)
-    registered = dict(TOOL_REGISTRY)
-    assert len(registered) == 176
+    registered = dict(CATALOGS["template"])
+    assert len(registered) == 32
     c = case(tmp_path / "copy")
     path = c.copy_template(_TEMPLATE)
     assert path.read_bytes() == original
     called = c.telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
     copied = c.model(path, **_ZERO_FETCH).run(plan=True).form
     assert called.checked and copied.checked and copied.deck.files == called.deck.files
-    assert TOOL_REGISTRY == registered
+    assert dict(CATALOGS["template"]) == registered
     assert tuple(retrieve_visible_tools(query, None, 8)) == hits
 
 

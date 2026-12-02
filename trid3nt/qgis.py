@@ -16,7 +16,7 @@ from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.session.processing import SessionProcessingFailedError, run_in_session
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 
 __all__ = ["CodeExecConfirmationRequired", "QgisLayerURI", "run_pyqgis", "run_qgis_algorithm"]
 
@@ -52,7 +52,7 @@ class CodeExecConfirmationRequired(RuntimeError):
         self.code_exec_id = code_exec_id
 
 
-@register_tool(
+@register_entry("qgis",
     _PYQGIS_METADATA,
     read_only_hint=False,
     open_world_hint=False,
@@ -169,7 +169,7 @@ def _case_layer(algorithm: str, output: dict[str, Any], **fields: Any) -> QgisLa
         extent=output.get("extent") or [], **fields)
 
 
-@register_tool(
+@register_entry("qgis",
     _ALGORITHM_METADATA,
     read_only_hint=False,
     open_world_hint=False,

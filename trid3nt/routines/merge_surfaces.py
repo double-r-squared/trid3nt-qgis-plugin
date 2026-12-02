@@ -16,7 +16,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.inputs.user_input import UserInputError
 from trid3nt.settings import setting
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 from trid3nt.routines._raster_layers import (
     FILLED, NODATA, UNMEASURED, polygons, staged)
@@ -257,7 +257,7 @@ def _region(region: Any) -> Any:
 _METADATA = AtomicToolMetadata(name="merge_surfaces", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
 def merge_surfaces(layers: list[Any] | None = None, region: Any = None, name: str | None = None,
                    **_extra_ignored: Any) -> Any:
     """DERIVE: lay an ordered list of raster surfaces (beds, DEMs, bathymetry) into one, the first winning where it measured.

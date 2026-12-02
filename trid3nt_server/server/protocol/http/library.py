@@ -12,7 +12,7 @@ from typing import Any
 
 from aiohttp import web
 
-from trid3nt_server.server.protocol.http.transport import failure, json_reply
+from trid3nt_server.server.protocol.http.transport import HttpError, failure, json_reply
 
 #: module prefix -> the subsystem a tool listed under it belongs to. First match
 #: wins, so the order is the specificity order; ``tier="template"`` is read off
@@ -34,6 +34,7 @@ _SUBSYSTEM_BY_MODULE: tuple[tuple[str, str], ...] = (
     ("trid3nt.engines.telemac", "engine"),
     ("trid3nt_harness.inputs.gate", "gates"),
     ("trid3nt.tools.meta", "meta"),
+    ("trid3nt.assist.entry_help", "meta"),
 )
 
 #: The order the subsystems are listed in: what a run is made of, then what it
@@ -153,6 +154,7 @@ def build_library_payload(*, use_cache: bool = True) -> dict[str, Any]:
     every row under its class and kind, every credential a row declares.
     Read-only, and cached for the life of the process because the registries
     are filled at import."""
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
 
     global _LIBRARY_CACHE
@@ -164,6 +166,15 @@ def build_library_payload(*, use_cache: bool = True) -> dict[str, Any]:
         entry = TOOL_REGISTRY[name]
         by_subsystem.setdefault(_subsystem_of(entry), []).append(
             _tool_entry(name, entry))
+    catalogs = {}
+    for kind, rows in CATALOGS.items():
+        catalog = []
+        for name in sorted(rows):
+            entry = rows[name]
+            item = dict(_tool_entry(name, entry), kind=kind)
+            by_subsystem.setdefault(_subsystem_of(entry), []).append(item)
+            catalog.append(item)
+        catalogs[kind] = catalog
     ordered = [s for s in _SUBSYSTEM_ORDER if s in by_subsystem]
     ordered += sorted(s for s in by_subsystem if s not in _SUBSYSTEM_ORDER)
 
@@ -172,6 +183,8 @@ def build_library_payload(*, use_cache: bool = True) -> dict[str, Any]:
         .isoformat()
         .replace("+00:00", "Z"),
         "tool_count": len(TOOL_REGISTRY),
+        "entry_count": sum(map(len, CATALOGS.values())),
+        "catalogs": catalogs,
         "subsystems": [{"name": s, "tools": by_subsystem[s]} for s in ordered],
         "classes": _classes(),
         "credentials": _credentials(),
@@ -197,7 +210,7 @@ def _classes_named_by(query: str) -> list[str]:
             sorted((s for s in scored if s[0]), key=lambda s: (-s[0], s[1]))]
 
 
-async def build_library_search(query: str, top_k: int = 10) -> dict[str, Any]:
+async def build_library_search(query: str, top_k: int = 10, kind: str = "") -> dict[str, Any]:
     """The ``/api/library/search`` hits: one ask over both facets. The rows of the
     classes the ask names come first, which is how a covered source is reached at
     all; the tools follow, ranked by the BM25 corpus the model routes on."""
@@ -208,35 +221,26 @@ async def build_library_search(query: str, top_k: int = 10) -> dict[str, Any]:
         k = max(1, min(_SEARCH_TOP_K, int(top_k)))
     except (TypeError, ValueError):
         k = 10
-    found = await search_tools(query=query, top_k=k)
+    from trid3nt.entries import CATALOGS
 
-    # The rows of a class the ask names lead: the ask named their class outright.
-    # They carry no score: rank here is the class overlap, and a number beside a
-    # row would read as a measurement of the row.
+    kinds = (kind,) if kind else ("tool", *CATALOGS)
+    if any(scope != "tool" and scope not in CATALOGS for scope in kinds):
+        raise HttpError(400, f"Unknown library search kind {kind!r}.")
     hits: list[dict[str, Any]] = []
-    named = _classes_named_by(query)
     by_class = {cls["name"]: cls for cls in build_library_payload()["classes"]}
-    for class_name in named:
-        listed = by_class.get(class_name)
-        if listed is None:
-            continue
-        for kind in listed["kinds"]:
-            for row in kind["rows"]:
-                hits.append(dict(row, kind="row",
-                                 group=f"{class_name} / {kind['name']}"))
-
-    for ranked in found.get("results", []):
-        name = str(ranked.get("tool_name") or "")
-        entry = TOOL_REGISTRY.get(name)
-        if entry is None:
-            continue
-        hit = _tool_entry(name, entry)
-        hit["kind"] = "tool"
-        hit["group"] = _subsystem_of(entry)
-        score = ranked.get("score")
-        if isinstance(score, (int, float)):
-            hit["score"] = score
-        hits.append(hit)
+    if "source" in kinds:
+        for class_name in _classes_named_by(query):
+            for group in by_class.get(class_name, {}).get("kinds", ()):
+                hits.extend(dict(row, kind="row", group=f"{class_name} / {group['name']}")
+                            for row in group["rows"])
+    for scope in kinds:
+        found = await search_tools(query=query, top_k=k, kind=scope)
+        records = TOOL_REGISTRY if scope == "tool" else CATALOGS[scope]
+        for ranked in found["results"]:
+            name = ranked.get("tool_name") or ranked["entry"]
+            entry = records[name]
+            hits.append(dict(_tool_entry(name, entry), kind=scope, group=_subsystem_of(entry),
+                             score=ranked["score"]))
 
     return {"query": query, "hits": hits}
 
@@ -252,7 +256,7 @@ async def _listing(_request: web.Request) -> web.Response:
 async def _search(request: web.Request) -> web.Response:
     """``GET /api/library/search?q=``: the ranked hits over the BM25 corpus the model routes on. An empty query answers with no hits, not the whole library."""
     return json_reply(
-        await build_library_search(request.query.get("q", "").strip()))
+        await build_library_search(request.query.get("q", "").strip(), kind=request.query.get("kind", "")))
 
 
 def add_routes(app: web.Application) -> None:

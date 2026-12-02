@@ -442,11 +442,11 @@ def test_every_registered_template_fits_the_truncation_budget():
     """The budget is the routing view's own: a tool whose front block outgrows
     it is a tool the model never routes on, so every registered template is
     measured, not one chosen in advance."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
     from trid3nt.runtime.docstring import GATHERS_OWN
 
     over = {}
-    for name, entry in TOOL_REGISTRY.items():
+    for name, entry in CATALOGS["template"].items():
         routing = getattr(entry.fn, "routing_doc", None)
         if routing is None:
             continue

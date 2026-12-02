@@ -845,9 +845,9 @@ def workflow_tool(workflow: Workflow, document: Mapping[str, Any], *,
     register_kwargs.setdefault("open_world_hint", False)
     register_kwargs.setdefault("destructive_hint", False)
     register_kwargs.setdefault("idempotent_hint", False)
-    from trid3nt.tools import register_tool
+    from trid3nt.entries import register_entry
 
-    return register_tool(workflow.metadata, **register_kwargs)(_run)
+    return register_entry("template", workflow.metadata, **register_kwargs)(_run)
 
 
 def _wire_signature(inputs: Sequence[Input]) -> tuple[inspect.Signature, dict]:

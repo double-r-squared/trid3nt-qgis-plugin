@@ -81,8 +81,8 @@ async def _drive(script, dispatch_results, user_text):
         captured["contents"] = contents
         return real_stream(contents, **kw)
 
-    async def _dispatch(_ws, _state, name, _args):
-        return dispatch_results[name]
+    async def _dispatch(_ws, _state, name, args):
+        return dispatch_results[args["source"] if name == "fetch" else name]
 
     sock = _FakeSocket()
     state = agent_server.SessionState(session_id=new_ulid())
@@ -113,8 +113,8 @@ async def test_p10_shape_geocode_only_sim_ask_nudge_fires(
         {
             "text": "Locating Peoria.",
             "tool_call": {
-                "name": "geocode_location",
-                "args": {"query": "Peoria, Illinois"},
+                "name": "fetch",
+                "args": {"source": "geocode_location", "args": {"query": "Peoria, Illinois"}},
             },
         },
         {"text": "Peoria is on the Illinois River."},

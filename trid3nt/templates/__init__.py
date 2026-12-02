@@ -5,25 +5,25 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from trid3nt.tools.rows import SCRIPT_TEMPLATES, TEMPLATE_HEAD, TEMPLATE_TAIL
+from trid3nt.entry_rows import SCRIPT_TEMPLATES, TEMPLATES
 
 
-_MODULES = dict((*TEMPLATE_HEAD, *TEMPLATE_TAIL))
+_MODULES = dict(TEMPLATES)
 
 
 def get(name: str) -> Any:
     """Resolve one workflow tool in the library, or return None."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
-    entry = TOOL_REGISTRY.get(name) if name in _MODULES else TOOL_REGISTRY.peek(name)
+    entry = CATALOGS["template"].get(name)
     return entry if getattr(getattr(entry, "fn", None), "workflow", None) is not None else None
 
 
 def names() -> tuple[str, ...]:
     """List the templates and bare entries without loading their engines."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
-    return tuple(sorted(name for name in TOOL_REGISTRY if name in _MODULES or get(name) is not None))
+    return tuple(sorted(CATALOGS["template"]))
 
 
 def _script_path(name: str) -> Path:

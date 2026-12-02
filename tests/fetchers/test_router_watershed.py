@@ -104,10 +104,11 @@ def test_the_outlet_run_is_two_points_a_few_cells_apart():
 
 def test_a_basin_that_ran_off_the_window_refuses_rather_than_returning_a_cut(
         spec, monkeypatch):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     monkeypatch.setattr(ws, "_basin", _stub_basin(["traced it"], truncated=True))
-    monkeypatch.setitem(TOOL_REGISTRY, "fetch_dem", SimpleNamespace(
+    monkeypatch.setitem(SOURCE_ENTRIES, "fetch_dem", SimpleNamespace(
         fn=lambda **kw: SimpleNamespace(uri="s3://bucket/dem.tif")))
     with pytest.raises(RouterInputError) as excinfo:
         ws.read(spec, _params(), timeout_s=300.0)
@@ -116,7 +117,8 @@ def test_a_basin_that_ran_off_the_window_refuses_rather_than_returning_a_cut(
 
 
 def test_a_dem_the_sibling_could_not_serve_is_quoted_verbatim(spec, monkeypatch):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     class _Outage(FetchError):
         error_code = "DEM_FALLBACK_GATE"
@@ -125,7 +127,7 @@ def test_a_dem_the_sibling_could_not_serve_is_quoted_verbatim(spec, monkeypatch)
     def _raise(**kw):
         raise _Outage("3DEP is down; retry with source=copernicus")
 
-    monkeypatch.setitem(TOOL_REGISTRY, "fetch_dem", SimpleNamespace(fn=_raise))
+    monkeypatch.setitem(SOURCE_ENTRIES, "fetch_dem", SimpleNamespace(fn=_raise))
     with pytest.raises(RouterUpstreamError) as excinfo:
         ws._dem(spec, (-83.5, 35.0, -83.3, 35.1), 30, "auto")
     message = str(excinfo.value)
@@ -135,7 +137,8 @@ def test_a_dem_the_sibling_could_not_serve_is_quoted_verbatim(spec, monkeypatch)
 
 
 def test_a_dem_refusal_that_is_not_retryable_stays_an_input_refusal(spec, monkeypatch):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     class _Bad(FetchError):
         error_code = "DEM_OUT_OF_COVERAGE"
@@ -144,17 +147,18 @@ def test_a_dem_refusal_that_is_not_retryable_stays_an_input_refusal(spec, monkey
     def _raise(**kw):
         raise _Bad("3DEP is US-only")
 
-    monkeypatch.setitem(TOOL_REGISTRY, "fetch_dem", SimpleNamespace(fn=_raise))
+    monkeypatch.setitem(SOURCE_ENTRIES, "fetch_dem", SimpleNamespace(fn=_raise))
     with pytest.raises(RouterInputError):
         ws._dem(spec, (2.3, 48.8, 2.4, 48.9), 30, "auto")
 
 
 def test_the_two_rows_are_the_basin_and_the_outlet_it_drains_through(
         spec, monkeypatch):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     monkeypatch.setattr(ws, "_basin", _stub_basin(["traced it"]))
-    monkeypatch.setitem(TOOL_REGISTRY, "fetch_dem", SimpleNamespace(
+    monkeypatch.setitem(SOURCE_ENTRIES, "fetch_dem", SimpleNamespace(
         fn=lambda **kw: SimpleNamespace(uri="s3://bucket/dem.tif")))
 
     rows = ws.read(spec, _params(), timeout_s=300.0)

@@ -110,11 +110,11 @@ def test_the_second_run_reuses_the_kept_mesh_and_says_which(built, tmp_path):
 
 def _run_recipe(monkeypatch, bed: str, friction: float) -> dict:
     """The recipe the run hands its mesh stage, off a fill stating ``friction``."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
     from seated import resolve_params
     from trid3nt.runtime.fill import Fill, production
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = CATALOGS["template"]["telemac_dye_release"].fn.workflow
     seen: list = []
 
     async def _stop(*, mesh, **_kw):

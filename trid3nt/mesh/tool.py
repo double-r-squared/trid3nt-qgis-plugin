@@ -121,7 +121,7 @@ async def build_mesh(
     import asyncio
 
     from trid3nt.render.emission import current_turn_case
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
     from trid3nt.mesh.gate import gate_mesh_build
     from trid3nt.mesh.session import MeshSession
 
@@ -136,7 +136,7 @@ async def build_mesh(
         extent = as_bbox(bbox) if bbox is not None else None
         if extent is None and location:
             geo = await asyncio.to_thread(
-                TOOL_REGISTRY["geocode_location"].fn, query=location)
+                CATALOGS["source"]["geocode_location"].fn, query=location)
             extent = as_bbox(getattr(geo, "bbox", None) or geo["bbox"])
         if isinstance(extent, (tuple, list)):
             extent = tuple(float(v) for v in extent)

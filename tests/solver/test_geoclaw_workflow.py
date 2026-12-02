@@ -200,9 +200,10 @@ def test_a_flagregion_label_is_a_word_and_an_extent_word_names_an_input():
 
 
 def test_the_template_declares_every_input_its_statements_read():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    assert "geoclaw_tsunami_inundation" in TOOL_REGISTRY
+    assert "geoclaw_tsunami_inundation" in TEMPLATE_ENTRIES
     steering = template.STEERING
     declared = {name for name in vars(template.INPUTS) if not name.startswith("_")}
     read = set(steering.named()) - {"deep_bed_offset", "sift_unit_sources"}
@@ -248,9 +249,10 @@ def test_the_staged_case_is_the_one_section_the_worker_reads(tmp_path):
 
 
 def test_the_workflow_answers_for_its_own_fetch_rows_and_the_modules_keywords():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["geoclaw_tsunami_inundation"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["geoclaw_tsunami_inundation"].fn.workflow
 
     assert workflow.input("sea_level_offset").is_row and workflow.input("sea_level_offset").producer.runner == "fetch_vertical_datum_offset"
     assert workflow.input("sift_unit_sources_fetch").producer.runner == "fetch_sift_unit_sources"
@@ -294,10 +296,11 @@ def test_a_stated_event_id_is_fetched_by_the_run_and_a_supplied_record_wins(monk
 
 
 def test_the_workflow_answers_for_the_finite_fault_row_and_names_its_product():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.engines.geoclaw import workflow as gw
 
-    workflow = TOOL_REGISTRY["geoclaw_tsunami_inundation"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["geoclaw_tsunami_inundation"].fn.workflow
 
     assert workflow.input("finite_fault_fetch").producer.runner == "fetch_finite_fault"
     assert "finite_fault" in gw._PRODUCED

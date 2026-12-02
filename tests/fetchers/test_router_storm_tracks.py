@@ -14,7 +14,8 @@ from typing import Any
 import pytest
 
 from trid3nt_contracts.execution import StormTracksLayerURI
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._fetch_common import FetchError
 from trid3nt.sources.weather.fetch_storm_tracks import hooks as st
 from trid3nt.sources.weather.fetch_storm_tracks.hooks import (
@@ -35,7 +36,7 @@ _FL_BBOX = (-83.5, 25.5, -81.0, 27.5)
 
 
 def _fetch_storm_tracks(**kw: Any) -> Any:
-    return TOOL_REGISTRY["fetch_storm_tracks"].fn(**kw)
+    return SOURCE_ENTRIES["fetch_storm_tracks"].fn(**kw)
 
 
 
@@ -169,8 +170,8 @@ def _historical_selection() -> dict[str, list[dict[str, Any]]]:
 
 
 def test_storm_tracks_registered_with_expected_metadata() -> None:
-    assert "fetch_storm_tracks" in TOOL_REGISTRY
-    md = TOOL_REGISTRY["fetch_storm_tracks"].metadata
+    assert "fetch_storm_tracks" in SOURCE_ENTRIES
+    md = SOURCE_ENTRIES["fetch_storm_tracks"].metadata
     assert md.ttl_class == "dynamic-1h"
     assert md.source_class == "storm_tracks"
     assert md.cacheable is True

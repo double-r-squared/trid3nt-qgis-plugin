@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 
 import trid3nt.sources.cache as cache_mod
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
@@ -78,7 +79,7 @@ def _read(cog: bytes):
 
 def _call(monkeypatch, name, bbox):
     seen = _wire(monkeypatch)
-    layer = TOOL_REGISTRY[name].fn(bbox=bbox)
+    layer = SOURCE_ENTRIES[name].fn(bbox=bbox)
     return layer, _read(seen["uris"][layer.uri]), seen
 
 
@@ -146,7 +147,7 @@ def test_the_rows_are_registered_and_state_their_quantity(name):
     assert spec.shape == "raster-cog" and spec.normalize.units == "m"
     assert spec.normalize.quantity == _ROWS[name]
     assert spec.coverage[0].kind == "modelled"
-    assert TOOL_REGISTRY[name].metadata.ttl_class == "static-30d"
+    assert SOURCE_ENTRIES[name].metadata.ttl_class == "static-30d"
 
 
 def test_the_water_table_states_its_datum_and_the_thickness_a_difference():
@@ -263,7 +264,7 @@ def test_a_head_at_or_below_the_deepest_bottom_leaves_both_rows_empty(monkeypatc
     monkeypatch.setattr(grid, "read_head", lowered)
     for name in _ROWS:
         with pytest.raises(RouterEmptyError):
-            TOOL_REGISTRY[name].fn(bbox=_DM_BBOX)
+            SOURCE_ENTRIES[name].fn(bbox=_DM_BBOX)
 
 
 @pytest.mark.parametrize("name", list(_ROWS))
@@ -271,10 +272,10 @@ def test_a_box_with_a_cell_the_model_leaves_unmeasured_is_empty_not_partial(monk
     """The row answers only where it measures every cell of the box: a box that runs past the excerpt's measured window
     inside the grid is the row's EMPTY, naming the count, so the next source answers the whole run."""
     seen = _wire(monkeypatch)
-    TOOL_REGISTRY[name].fn(bbox=_DM_BBOX)
+    SOURCE_ENTRIES[name].fn(bbox=_DM_BBOX)
     wider = [_DM_BBOX[0], _DM_BBOX[1], _DM_BBOX[2] + 0.04, _DM_BBOX[3]]
     with pytest.raises(RouterEmptyError) as ei:
-        TOOL_REGISTRY[name].fn(bbox=wider)
+        SOURCE_ENTRIES[name].fn(bbox=wider)
     assert ei.value.error_code.endswith("_EMPTY")
     assert "measures" in str(ei.value) and "every cell" in str(ei.value)
     assert seen["gets"] == 1
@@ -284,7 +285,7 @@ def test_a_box_with_a_cell_the_model_leaves_unmeasured_is_empty_not_partial(monk
 def test_an_aoi_outside_both_grids_refuses_naming_them(monkeypatch, name):
     _wire(monkeypatch)
     with pytest.raises(RouterInputError) as ei:
-        TOOL_REGISTRY[name].fn(bbox=_OCEAN_BBOX)
+        SOURCE_ENTRIES[name].fn(bbox=_OCEAN_BBOX)
     assert ei.value.error_code.endswith("_INPUT_INVALID")
     assert "Cape Cod JBCC MODFLOW covers 0% of the AOI" in str(ei.value)
 
@@ -294,7 +295,7 @@ def test_an_aoi_a_grid_holds_only_in_part_is_the_rows_empty(monkeypatch, name):
     """A box that straddles the grid's edge is no wrong ask: the row is empty and the next source takes the run."""
     _wire(monkeypatch)
     with pytest.raises(RouterEmptyError) as ei:
-        TOOL_REGISTRY[name].fn(bbox=[-70.62, 41.59, -70.0, 41.68])
+        SOURCE_ENTRIES[name].fn(bbox=[-70.62, 41.59, -70.0, 41.68])
     assert ei.value.error_code.endswith("_EMPTY")
     assert "Cape Cod JBCC MODFLOW covers" in str(ei.value)
 
@@ -303,14 +304,14 @@ def test_an_aoi_a_grid_holds_only_in_part_is_the_rows_empty(monkeypatch, name):
 def test_a_window_with_no_active_cell_is_the_rows_empty(monkeypatch, name):
     _wire(monkeypatch)
     with pytest.raises(RouterEmptyError) as ei:
-        TOOL_REGISTRY[name].fn(bbox=_EMPTY_BBOX)
+        SOURCE_ENTRIES[name].fn(bbox=_EMPTY_BBOX)
     assert ei.value.error_code.endswith("_EMPTY")
 
 
 def test_one_archive_download_serves_both_rows(monkeypatch):
     seen = _wire(monkeypatch)
-    TOOL_REGISTRY["fetch_usgs_model_water_table"].fn(bbox=_DM_BBOX)
-    TOOL_REGISTRY["fetch_usgs_model_thickness"].fn(bbox=_DM_BBOX)
+    SOURCE_ENTRIES["fetch_usgs_model_water_table"].fn(bbox=_DM_BBOX)
+    SOURCE_ENTRIES["fetch_usgs_model_thickness"].fn(bbox=_DM_BBOX)
     assert seen["gets"] == 1
 
 

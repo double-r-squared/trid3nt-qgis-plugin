@@ -57,9 +57,10 @@ def _patch_statsgo_read(monkeypatch, values: Any, nodata: Any = None):
 
 
 def test_statsgo_promoted_as_library_delegate_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_statsgo_soils"]
+    entry = SOURCE_ENTRIES["fetch_statsgo_soils"]
     assert entry.metadata.source_class == "statsgo_soils"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -70,9 +71,10 @@ def test_statsgo_promoted_as_library_delegate_spec():
 
 
 def test_statsgo_docstring_carried_verbatim():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = TOOL_REGISTRY["fetch_statsgo_soils"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["fetch_statsgo_soils"].fn.__doc__ or ""
     assert "STATSGO" in doc and "K-factor" in doc
 
 

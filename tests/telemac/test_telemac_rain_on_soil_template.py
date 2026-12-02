@@ -95,10 +95,11 @@ def ros_run(monkeypatch, tmp_path):
 
 
 def test_registered_with_the_soil_row_and_green_ampt_on_the_deck():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING, telemac_rain_on_soil
 
-    assert TOOL_REGISTRY["telemac_rain_on_soil"].metadata.tier == "template"
+    assert TEMPLATE_ENTRIES["telemac_rain_on_soil"].metadata.tier == "template"
     rows = {row.name: row for row in row_inputs(telemac_rain_on_soil.workflow)}
     assert rows["soil"].slot is SOIL and rows["soil"].data_class == "soil" and rows["soil"].observes == "sand"
     assert STEERING.ASSERTED["RAINFALL_RUNOFF_MODEL"] == 3

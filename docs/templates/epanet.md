@@ -8,7 +8,7 @@ Solve an EPANET 2.2 water distribution network from its .inp file.
 |---|---|
 | module | `epanet` - 42 keywords in its dictionary, of which this template states 0 |
 | solves | `trid3nt.engines.epanet.engine.solve_case` |
-| engine defaults | every keyword this template does not state keeps the engine's own default; `describe_keywords` names it with that default, and `keywords={...}` sets it |
+| engine defaults | every keyword this template does not state keeps the engine's own default; `help` names it with that default, and `keywords={...}` sets it |
 
 ## The data it consumes
 

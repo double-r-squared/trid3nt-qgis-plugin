@@ -140,7 +140,7 @@ a run can override through its settings binding; it filters the printer only. A 
 `m.help()` lists every input and every keyword the model states, each with its value in force,
 its origin and a one-line description. `m.help(name)` returns the full description from the
 source the model itself reads: an input's own text, or the engine dictionary's entry for a
-keyword, through `describe_keywords`. `c.help()` lists the registered templates and bare
+keyword. `c.help()` lists the registered templates and bare
 entries the case can open, each with its routing summary; `c.help(name)` returns that entry's
 routing prose. An unknown name refuses by name with the nearest names as hints.
 
@@ -535,3 +535,18 @@ transfer. The reviewed chat run archives `assimilate.py` and its lock.
 - An operation never fetches: it refuses naming the fetch tool when the layer was not given, and never reaches the registry, the cache read-through or a fetch module.
 - The keyword read answers out of the module's own dictionary (keyword, help, choices, default, level, whether it names a file); the keyword surface is reached, never carried in a docstring.
 - The tool library lists every registered tool once under one subsystem (unknown prefixes list as other) and every row under the class and kind it declares.
+
+## Entry help and discovery
+
+The SDK exposes `trid3nt.help(entry)`. Qualify a name with `template:`,
+`source:`, `routine:` or `qgis:` where catalogs overlap. Template help reads
+declared inputs. Source help reads parameters, output and coverage. Routine help
+reads declared input and output kinds. QGIS session entries expose their
+declared availability and leave unresolved output kinds unknown. Use
+`help("module:telemac2d", keyword="FRICTION COEFFICIENT")` for a module or
+`help("settings")` for run settings. `m.help()` reads values and origins on a
+particular model.
+
+`link.help()` lists operations compatible with the output declared for the link.
+Pass a destination kind to narrow that list further. Help reads declarations
+without running links.

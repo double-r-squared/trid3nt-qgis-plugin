@@ -16,7 +16,7 @@ from typing import Any
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 
 __all__ = ["dendritic", "drop_minor_divergences"]
@@ -114,7 +114,7 @@ def dendritic(flowlines: Any, *, _output_dir: str | None = None) -> LayerURI:
 _METADATA = AtomicToolMetadata(name="drop_minor_divergences", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
 async def drop_minor_divergences(flowlines: Any = None, **_extra_ignored: Any) -> LayerURI:
     """DROP the side channels of a braided or split river: keep only the main path where a stream divides.
 

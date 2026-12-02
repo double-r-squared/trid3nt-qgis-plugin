@@ -28,9 +28,11 @@ def test_registered_on_the_model_surface():
     telemac_rain_on_grid = get("telemac_rain_on_grid").fn
 
     _main._import_tools_registry()
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
 
-    assert "telemac_rain_on_grid" in TOOL_REGISTRY
+    assert "telemac_rain_on_grid" not in TOOL_REGISTRY
+    assert "telemac_rain_on_grid" in CATALOGS["template"]
 
     md = telemac_rain_on_grid.workflow.metadata
     assert md.engine == "telemac"
@@ -64,10 +66,11 @@ def test_a_pond_beside_the_pour_point_is_not_this_question_s_catchment():
     the seed's own search distance is mapped water and no catchment, and the
     feature the row asks for is what keeps it off the slot."""
     from trid3nt.runtime.match import Need, match, sources_with_coverage
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
 
-    TOOL_REGISTRY["fetch_watershed"]
-    TOOL_REGISTRY["fetch_nhd_waterbody_at_point"]
+    CATALOGS["source"]["fetch_watershed"]
+    CATALOGS["source"]["fetch_nhd_waterbody_at_point"]
     domain = _rows()["domain"]
     choice = match(Need(slot="domain", data_class=domain.data_class,
                         lon=-83.40402, lat=35.05746, of=domain.kind),

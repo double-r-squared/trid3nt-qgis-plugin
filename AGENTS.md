@@ -27,10 +27,14 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   `declared.py`, and loaded on first use), `mesh/` (the one mesh front and its
   meshers, which knows no engine), `routines/` (the derive functions
   over layers - merge, interpolate, the flowline edits), `probe.py` and
-  `qgis.py` (the point probe and the QGIS session tools), `tools/` (the
-  one lazy tool registry, named from `rows.py`, and the meta tools `describe_keywords` and `set_config`;
-  a tool is `fetch` - data from outside through a declared row the
-  router executes - or `derive` - data in, data out), `assist/`
+  `qgis.py` (the point probe and QGIS session operations), `tools/` (the
+  lazy session tool registry and its declared readers).
+  A tool is a declarative session action the model can invoke. A template,
+  data source, routine or QGIS operation is an entry. Entries are searched
+  in their own catalog, ranked and pruned against the choice point, then
+  selected and expanded into case.py. Sources execute through their declared
+  router rows. Routines take inputs and yield outputs. Tool registration
+  and entry discovery have separate readers. `assist/`
   (`codegen.py` the case-script codegen, `policy.py` the fill policy -
   the rank pick and strictness - an upper package registers),
   `workspace/` (case, model, lock, study: `from trid3nt import case`),
@@ -126,10 +130,17 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
    options and a recommendation; do not pick silently. If blocked or
    out of budget, stop CLEAN - tree revertible, report exact state -
    never half-wired.
-7. New tools/templates complete the registry checklist: registration
-   import, catalog-surfacing pins, `EXPECTED_TEMPLATES` (the pinned set
-   lives in `tests/search/test_door_dissolution.py`), co-located
-   corpus.yaml, retrieval top-8 check.
+7. Every new tool has one declaration and loader, a co-located intent
+   corpus where it is searchable, a declaration and dispatch test, and a
+   retrieval top-8 check in its tool surface. Every new entry has one
+   owning declaration and loader, co-located discovery text, and a
+   catalog-surfacing pin. A template pins the template set and proves
+   expansion. A data source declares its request and actual output and
+   coverage. A routine or QGIS algorithm declares required input and
+   output kinds and proves compatibility, exclusion, expansion and
+   replay through the run path. Search tests assert rank within the
+   declared choice scope. Entries never leak into tool schemas on a cold
+   index, a pin, a prior call or a later search turn.
 8. Emission belongs to the framework, not the workflow. Workflows hold
    orchestration and judgment; plumbing belongs to the framework.
    Inputs surface via the emit-on-fetch seam (`purpose=` on router

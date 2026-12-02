@@ -156,7 +156,18 @@ def _source_row(name: str, about: str, bbox: Sequence[float] | None,
     """One source a query reached: what it is, and the request it is filled with."""
     from trid3nt.sources._router.registration import get_spec
 
-    classes = sorted({row.data_class for row in getattr(get_spec(name), "coverage", ())})
+    spec = get_spec(name)
+    if spec is None:
+        import inspect
+        from trid3nt.entries import CATALOGS
+
+        params = inspect.signature(CATALOGS["source"][name].fn).parameters
+        required = [key for key, item in params.items()
+                    if item.kind != inspect.Parameter.VAR_KEYWORD and item.default is inspect.Parameter.empty]
+        held = {"source": name, "args": {}, "class": "query", "kind": ""}
+        return {"handle": mint_source_handle(held), "source": name, "what": about.splitlines()[0],
+                "status": f"needs: {', '.join(required)}" if required else "READY"}
+    classes = sorted({row.data_class for row in spec.coverage})
     picked = SourceChoice(slot="query", data_class=classes[0] if classes else "query",
                           picked=name)
     need = Need(slot="query", data_class=picked.data_class, lon=lon, lat=lat,

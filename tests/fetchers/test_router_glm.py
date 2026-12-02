@@ -14,7 +14,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterInputError
@@ -93,8 +94,8 @@ def _assert_valid_rgba_cog(data: bytes):
 
 
 def test_glm_registered_and_served():
-    assert "fetch_glm_lightning" in TOOL_REGISTRY
-    entry = TOOL_REGISTRY["fetch_glm_lightning"]
+    assert "fetch_glm_lightning" in SOURCE_ENTRIES
+    entry = SOURCE_ENTRIES["fetch_glm_lightning"]
     assert entry.metadata.source_class == "goes_glm"
     assert entry.metadata.ttl_class == "dynamic-1h"
     assert entry.metadata.supports_global_query is False
@@ -107,7 +108,7 @@ def test_glm_registered_and_served():
 def test_glm_signature_matches_twin():
     import inspect
 
-    p = inspect.signature(TOOL_REGISTRY["fetch_glm_lightning"].fn).parameters
+    p = inspect.signature(SOURCE_ENTRIES["fetch_glm_lightning"].fn).parameters
     assert list(p) == ["bbox", "satellite", "start_utc", "end_utc", "accumulation_window_s", "_extra_ignored"]
     assert p["satellite"].default == "goes-19"
 
@@ -164,7 +165,7 @@ def test_satellite_spelling_normalized_in_plan():
 
 def test_route_single_returns_one_frame_list_and_one_group(monkeypatch):
     captured = _wire_synthetic_glm(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_glm_lightning"].fn(
+    layers = SOURCE_ENTRIES["fetch_glm_lightning"].fn(
         bbox=_UT_BBOX, satellite="goes-19",
         start_utc="2025-09-07T18:00:00Z", end_utc="2025-09-07T18:03:00Z",
     )
@@ -179,7 +180,7 @@ def test_route_single_returns_one_frame_list_and_one_group(monkeypatch):
 
 def test_route_accumulation_returns_ordered_scrubber_group(monkeypatch):
     _wire_synthetic_glm(monkeypatch, n_keys=9)
-    layers = TOOL_REGISTRY["fetch_glm_lightning"].fn(
+    layers = SOURCE_ENTRIES["fetch_glm_lightning"].fn(
         bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z",
         end_utc="2025-09-07T18:03:00Z", accumulation_window_s=60,
     )
@@ -204,7 +205,7 @@ def test_empty_bucket_skipped_not_emitted_blank(monkeypatch):
         return real(satellite, bbox, start_dt, end_dt)
 
     monkeypatch.setattr(GLM, "_fetch_glm_ged_cog_bytes", _maybe_empty)
-    layers = TOOL_REGISTRY["fetch_glm_lightning"].fn(
+    layers = SOURCE_ENTRIES["fetch_glm_lightning"].fn(
         bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z",
         end_utc="2025-09-07T18:03:00Z", accumulation_window_s=60,
     )
@@ -222,7 +223,7 @@ def test_frame_bytes_maps_empty_to_frame_degraded(monkeypatch):
 def test_single_empty_window_surfaces_typed_empty(monkeypatch):
     monkeypatch.setattr(GLM, "_list_glm_keys_in_window", lambda *a, **k: [])
     with pytest.raises(Exception) as ei:
-        TOOL_REGISTRY["fetch_glm_lightning"].fn(
+        SOURCE_ENTRIES["fetch_glm_lightning"].fn(
             bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z", end_utc="2025-09-07T18:03:00Z"
         )
     assert getattr(ei.value, "error_code", None) == "GLM_EMPTY"
@@ -233,7 +234,7 @@ def test_no_in_aoi_groups_surfaces_typed_empty(monkeypatch):
     monkeypatch.setattr(GLM, "_list_glm_keys_in_window", lambda *a, **k: [(t, "GLM-L2-LCFA/k.nc")])
     monkeypatch.setattr(GLM, "_fetch_glm_groups", lambda *a, **k: _synthetic_groups([(50.0, 50.0, 1e-13)]))
     with pytest.raises(Exception) as ei:
-        TOOL_REGISTRY["fetch_glm_lightning"].fn(
+        SOURCE_ENTRIES["fetch_glm_lightning"].fn(
             bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z", end_utc="2025-09-07T18:03:00Z"
         )
     assert getattr(ei.value, "error_code", None) == "GLM_EMPTY"
@@ -243,7 +244,7 @@ def test_no_in_aoi_groups_surfaces_typed_empty(monkeypatch):
 
 def test_unknown_satellite_raises_glm_input_invalid():
     with pytest.raises(RouterInputError) as ei:
-        TOOL_REGISTRY["fetch_glm_lightning"].fn(bbox=_UT_BBOX, satellite="goes-99")
+        SOURCE_ENTRIES["fetch_glm_lightning"].fn(bbox=_UT_BBOX, satellite="goes-99")
     assert ei.value.error_code == "GLM_INPUT_INVALID"
 
 

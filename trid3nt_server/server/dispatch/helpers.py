@@ -100,15 +100,11 @@ def _default_declarable_registry() -> dict[str, Any]:
     every tool except the ``catalog`` and ``internal`` tiers, which are
     registry-resolvable but never declared to the model, and every data source,
     which the model reaches through ``find`` and ``fetch``."""
-    from trid3nt.sources._router.registration import registered_spec_names
-
-    sources = registered_spec_names()
     _reg = {
         name: entry
         for name, entry in TOOL_REGISTRY.items()
         if getattr(entry.metadata, "tier", "general")
         not in ("catalog", "internal")
-        and name not in sources
     }
     return _reg
 
@@ -144,7 +140,9 @@ def _is_terminal_composer(tool_name: str) -> bool:
     """True iff ``tool_name`` is a top-level run-a-model composer, whose return
     IS the answer; a helper that computes an intermediate is excluded, because
     drawing geometry or a profile is mid-pipeline, not a deliverable."""
-    entry = TOOL_REGISTRY.get(tool_name)
+    from trid3nt.templates import get
+
+    entry = TOOL_REGISTRY.get(tool_name) or get(tool_name)
     if entry is None:
         return False
     # Engine templates carry deliverable-producing names that do not start with ``run_``, and a

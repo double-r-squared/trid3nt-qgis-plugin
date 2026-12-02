@@ -1860,7 +1860,9 @@ def _load(runner: str) -> Any:
     A name that resolves as BOTH refuses rather than letting lookup order decide."""
     from trid3nt.tools import TOOL_REGISTRY
 
-    registered = TOOL_REGISTRY.get(runner)
+    from trid3nt.entries import entry_named
+
+    registered = TOOL_REGISTRY.get(runner) or entry_named(runner)
     module_path, _, attr = runner.rpartition(".")
     if registered is not None and module_path:
         raise StepFailedError(

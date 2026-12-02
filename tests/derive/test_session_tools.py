@@ -18,7 +18,7 @@ from trid3nt_contracts.processing_contracts import ProcessingResponsePayload
 
 from trid3nt.render import emission as pe
 from trid3nt.session import processing
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
 from trid3nt.qgis import (
     CodeExecConfirmationRequired,
     run_pyqgis,
@@ -54,7 +54,7 @@ def _answer_when_asked(emitter: _FakeEmitter, **fields):
 
 def test_registered_with_no_cache_and_no_world() -> None:
     for name, fn in (("run_qgis_algorithm", run_qgis_algorithm), ("run_pyqgis", run_pyqgis)):
-        entry = TOOL_REGISTRY[name]
+        entry = CATALOGS["qgis"][name]
         assert entry.fn is fn
         assert entry.metadata.cacheable is False
         assert entry.metadata.ttl_class == "live-no-cache"
@@ -64,7 +64,7 @@ def test_registered_with_no_cache_and_no_world() -> None:
 
 def test_each_carries_a_corpus_and_no_algorithm_catalog() -> None:
     for name in ("run_qgis_algorithm", "run_pyqgis"):
-        folder = Path(TOOL_REGISTRY[name].fn.__code__.co_filename).parent
+        folder = Path(CATALOGS["qgis"][name].fn.__code__.co_filename).parent
         corpus = yaml.safe_load((Path(__file__).resolve().parents[2] / "trid3nt_harness" / "tools"
                                  / "tool_query_corpus.yaml").read_text())
         assert len(corpus[name]) >= 5

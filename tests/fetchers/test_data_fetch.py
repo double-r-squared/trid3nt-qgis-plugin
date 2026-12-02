@@ -15,7 +15,8 @@ from typing import Any
 import pytest
 import requests
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 # fetch_dem twin DELETED (library_delegate fold); its value-bearing
 # tests migrated to test_router_dem.py.
 # fetch_buildings twin DELETED (buildings sidecar-write fold); its value-bearing
@@ -123,21 +124,21 @@ def _route_cache_to_inmemory_s3(monkeypatch):
 
 
 def test_fetch_buildings_is_registered_with_static_30d():
-    entry = TOOL_REGISTRY["fetch_buildings"]
+    entry = SOURCE_ENTRIES["fetch_buildings"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "buildings"
     assert entry.metadata.cacheable is True
 
 
 def test_fetch_population_is_registered_with_static_30d():
-    entry = TOOL_REGISTRY["fetch_population"]
+    entry = SOURCE_ENTRIES["fetch_population"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "population"
     assert entry.metadata.cacheable is True
 
 
 def test_geocode_location_is_registered_with_dynamic_1h():
-    entry = TOOL_REGISTRY["geocode_location"]
+    entry = SOURCE_ENTRIES["geocode_location"]
     assert entry.metadata.ttl_class == "dynamic-1h"
     assert entry.metadata.source_class == "geocode"
     assert entry.metadata.cacheable is True
@@ -148,7 +149,7 @@ def test_registry_contains_job_0039_subset_after_eager_import():
 
     In-process the registry holds only what the package's own imports plus this
     file's explicit ones fire; the startup-only surface is asserted at startup."""
-    names = set(TOOL_REGISTRY.keys())
+    names = set(SOURCE_ENTRIES.keys())
     expected_subset = {
         "fetch_dem",
         "fetch_buildings",
@@ -383,7 +384,7 @@ from trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_pe
 
 def test_fetch_landcover_is_registered_with_static_30d():
     """Registration assertion: fetch_landcover (row-driven) keeps its metadata."""
-    entry = TOOL_REGISTRY["fetch_landcover"]
+    entry = SOURCE_ENTRIES["fetch_landcover"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "landcover"
     assert entry.metadata.cacheable is True
@@ -391,7 +392,7 @@ def test_fetch_landcover_is_registered_with_static_30d():
 
 def test_fetch_landcover_docstring_records_access_tier():
     """Section F.1.1 docstring discipline: the access tier is named (carried verbatim)."""
-    doc = TOOL_REGISTRY["fetch_landcover"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["fetch_landcover"].fn.__doc__ or ""
     assert "Access pattern:" in doc
     assert "Tier" in doc
 
@@ -399,7 +400,7 @@ def test_fetch_landcover_docstring_records_access_tier():
 
 
 def test_lookup_precip_return_period_is_registered_with_static_30d():
-    entry = TOOL_REGISTRY["lookup_precip_return_period"]
+    entry = SOURCE_ENTRIES["lookup_precip_return_period"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "precip_return_period"
     assert entry.metadata.cacheable is True

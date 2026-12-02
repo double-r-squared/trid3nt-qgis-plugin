@@ -1,6 +1,6 @@
 """The settings layer: the changeable judgments the system carries, in one keyword dictionary.
 
-``module_input/settings.json`` is the dictionary, in the engines' own format, so ``describe_keywords(module="settings")`` serves it. A value resolves dictionary default -> the user file -> the run, and every read is journaled with the level it was read at.
+``module_input/settings.json`` is the dictionary served by ``trid3nt.help("settings")``. A value resolves dictionary default -> the user file -> the run, and every read is journaled with the level it was read at.
 """
 
 from .reader import (

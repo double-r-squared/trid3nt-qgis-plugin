@@ -256,7 +256,8 @@ def test_the_drought_monitor_is_a_provider_row_in_mode_open() -> None:
     from pathlib import Path
 
     from trid3nt import sources as fetchers
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
     from trid3nt.sources._router.spec import compose_specs_from_tree
 
     specs = compose_specs_from_tree(Path(fetchers.__file__).resolve().parent)
@@ -265,7 +266,7 @@ def test_the_drought_monitor_is_a_provider_row_in_mode_open() -> None:
     assert spec.ingest["qgis_provider"]["mode"] == "open"
     assert spec.hooks is None or not spec.hooks.model_dump(exclude_none=True)
     assert spec.output.layer_type == "record"
-    assert TOOL_REGISTRY["fetch_us_drought_monitor"].metadata.cacheable is False
+    assert SOURCE_ENTRIES["fetch_us_drought_monitor"].metadata.cacheable is False
     current = qgis_provider.build_uri(spec, {"bbox": _BBOX, "date": None})
     assert current.endswith("US_Drought_Intensity_v1/FeatureServer/3'")
     archive = qgis_provider.build_uri(spec, {"bbox": _BBOX, "date": "20210803"})
@@ -275,8 +276,9 @@ def test_the_drought_monitor_is_a_provider_row_in_mode_open() -> None:
 def test_the_drought_monitor_refuses_by_name_with_no_session(monkeypatch) -> None:
     from trid3nt.render import emission
     from trid3nt.session.processing import SessionUnavailableError
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     monkeypatch.setattr(emission, "current_emitter", lambda: None)
     with pytest.raises(SessionUnavailableError, match="us_drought_monitor"):
-        TOOL_REGISTRY["fetch_us_drought_monitor"].fn(bbox=_BBOX)
+        SOURCE_ENTRIES["fetch_us_drought_monitor"].fn(bbox=_BBOX)

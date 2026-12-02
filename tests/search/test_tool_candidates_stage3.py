@@ -65,12 +65,12 @@ def _candidate_envelopes(sock: _FakeSocket) -> list[dict]:
 _NEAR_TIE = [
     ("run_geoclaw", 0.0500),
     ("fetch_tsunami_events", 0.0499),
-    ("fetch_dem", 0.0300),
+    ("probe_point", 0.0300),
 ]
 
 #: A confident ranking (relative margin 40%).
 _CONFIDENT = [
-    ("fetch_dem", 0.0500),
+    ("probe_point", 0.0500),
     ("fetch_cudem", 0.0300),
     ("fetch_landcover", 0.0200),
 ]
@@ -141,17 +141,17 @@ async def test_ask_mode_emits_card_and_choice_pins_tool(_scripted, monkeypatch):
     for c in cands:
         assert isinstance(c.get("tool_name"), str)
         assert "summary" in c and "score" in c
-    assert cands[0]["tool_name"] == "fetch_dem"
+    assert cands[0]["tool_name"] == "probe_point"
 
     # --- tool_name reply pins the tool for the next dispatch ---
     ok = _PENDING_TOOL_CHOICES.resolve(
-        state2.session_id, payload["request_id"], {"request_id": payload["request_id"], "tool_name": "fetch_dem"},
+        state2.session_id, payload["request_id"], {"request_id": payload["request_id"], "tool_name": "probe_point"},
     )
     assert ok is True
     await asyncio.wait_for(task, timeout=5.0)
     texts = _content_texts(captured["contents"])
     assert any(
-        "Use the tool 'fetch_dem'" in t for t in texts
+        "Use the tool 'probe_point'" in t for t in texts
     ), texts
 
 
@@ -174,8 +174,9 @@ async def test_auto_never_emits_a_card_on_a_near_tie(_scripted, monkeypatch):
 @pytest.mark.asyncio
 async def test_the_card_lists_every_matched_tool(_scripted, monkeypatch):
     monkeypatch.setenv("TRID3NT_MODE", "ask")
-    many = [(f"tool_{i}", 0.5 - i * 0.01) for i in range(7)]
-    task, sock, state, captured = await _start_turn(monkeypatch, many)
+    many = [(name, 0.5 - i * 0.01) for i, name in enumerate(sorted(TOOL_REGISTRY)[:7])]
+    ranked = [("telemac_dye_release", 0.6), *many]
+    task, sock, state, captured = await _start_turn(monkeypatch, ranked)
     card = await _wait_for_card(sock)
     assert [c["tool_name"] for c in card["payload"]["candidates"]] == [n for n, _ in many]
     _PENDING_TOOL_CHOICES.resolve(state.session_id, card["payload"]["request_id"],
@@ -225,18 +226,18 @@ def test_resolve_rejects_wrong_session_and_unknown_id():
         try:
             # wrong session -> refused
             assert not _PENDING_TOOL_CHOICES.resolve(
-        "SESSION-B", "REQ-1", {"request_id": "REQ-1", "tool_name": "fetch_dem"}
+        "SESSION-B", "REQ-1", {"request_id": "REQ-1", "tool_name": "probe_point"}
             )
             # unknown id -> refused
             assert not _PENDING_TOOL_CHOICES.resolve(
-        "SESSION-A", "NOPE", {"request_id": "NOPE", "tool_name": "fetch_dem"}
+        "SESSION-A", "NOPE", {"request_id": "NOPE", "tool_name": "probe_point"}
             )
             # malformed payloads -> refused, never raise
             # right session resolves
             assert _PENDING_TOOL_CHOICES.resolve(
-        "SESSION-A", "REQ-1", {"request_id": "REQ-1", "tool_name": "fetch_dem"}
+        "SESSION-A", "REQ-1", {"request_id": "REQ-1", "tool_name": "probe_point"}
             )
-            assert fut.result()["tool_name"] == "fetch_dem"
+            assert fut.result()["tool_name"] == "probe_point"
         finally:
             _PENDING_TOOL_CHOICES.pop("REQ-1", None)
     finally:

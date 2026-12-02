@@ -40,24 +40,26 @@ def test_a_run_that_states_no_count_leaves_the_modules_own_keyword_standing():
 def test_a_count_past_this_box_refuses_by_name():
     """Refused, never clamped: a partition cut down to fit is one the caller
     was never told about - on the sheet, and on the call before any stage."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     import trid3nt.templates.telemac  # noqa: F401
 
     with pytest.raises(SlotRefused) as raised:
         fill(T2D, **{PROCESSORS: docker_cores() + 1})
     assert "PARALLEL PROCESSORS" in str(raised.value)
     assert str(docker_cores()) in str(raised.value)
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     with pytest.raises(SlotRefused):
         workflow.input("PARALLEL PROCESSORS").accept(docker_cores() + 1)
 
 
 def test_no_template_takes_a_cores_argument():
     """The count is stated once, under the engine's own name for it."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     import trid3nt.templates.telemac  # noqa: F401
 
-    templates = [tool.fn.workflow for tool in TOOL_REGISTRY.values()
+    templates = [tool.fn.workflow for tool in TEMPLATE_ENTRIES.values()
                  if getattr(getattr(tool.fn, "workflow", None), "engine", "") == "telemac"]
     assert templates
     for workflow in templates:
@@ -68,11 +70,12 @@ def test_no_template_takes_a_cores_argument():
 def test_a_coupled_run_states_the_count_once_and_it_is_the_carriers():
     """The launcher partitions a run once, so the bare keyword on a coupled
     run is the carrier's and asks for no body to be named."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     import trid3nt.templates.telemac  # noqa: F401
     from trid3nt.engines.telemac.workflow import run_bodies
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     assert len(run_bodies(workflow.steering)) > 1
     held = workflow.input("PARALLEL PROCESSORS")
     assert held.body is workflow.steering

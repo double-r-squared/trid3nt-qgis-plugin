@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.execution import LayerURI
+from trid3nt.entries import CATALOGS, entry_named
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.sources._fetch_common import KeyAskError, UpstreamAPIError
 from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
@@ -176,7 +177,8 @@ def _assert_sync_offload_safe() -> None:
     offenders: list[str] = []
     uninspectable: list[str] = []
     n_candidates = 0
-    for name, reg in TOOL_REGISTRY.items():
+    records = (TOOL_REGISTRY, *CATALOGS.values())
+    for name, reg in ((name, record) for registry in records for name, record in registry.items()):
         fn = getattr(reg, "fn", None)
         if fn is None or asyncio.iscoroutinefunction(fn):
             continue
@@ -256,11 +258,18 @@ def _reusable_fetch_layer(
     return None
 
 
+def _named_run_entry(name: str):
+    """Resolve an explicit !run name through the entry catalogs."""
+    return TOOL_REGISTRY.get(name) or entry_named(name)
+
+
 async def _invoke_tool_via_emitter(
     websocket: ServerConnection,
     state: SessionState,
     tool_name: str,
     params: dict,
+    *,
+    named_run: bool = False,
 ) -> Any:
     """The tool-call site: every registry ``fn(...)`` runs through this wrapper,
     so each transition emits a step, a ``LayerURI`` return re-emits session
@@ -276,10 +285,12 @@ async def _invoke_tool_via_emitter(
     # emission seam's dispatched name - keys on the source, so a fetch and a direct call cannot diverge.
     if tool_name == FETCH:
         tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
+        entry = CATALOGS["source"].get(tool_name)
+    else:
+        entry = _named_run_entry(tool_name) if named_run else TOOL_REGISTRY.get(tool_name)
     _ensure_emitter(websocket, state)
-    if tool_name not in TOOL_REGISTRY:
+    if entry is None:
         raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
-    entry = TOOL_REGISTRY[tool_name]
 
     # Snapshot the ORIGINAL call args NOW, before normalization, gating, URI-resolve
     # rewrite ``params``: the early input-only frame's args must equal the completion
@@ -681,17 +692,18 @@ async def _dispatch_tool_and_persist(
         try:
             if tool_name == FETCH:
                 tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
-            if tool_name in TOOL_REGISTRY:
+            entry = _named_run_entry(tool_name)
+            if entry is not None:
                 # A plain tool opens the one gate's card for the inputs its call
                 # left out or that refused; a workflow opens none, its fill refuses.
                 _ensure_emitter(websocket, state)
                 params = await review_run_inputs(
-                    tool_name, TOOL_REGISTRY[tool_name].fn, params,
+                    tool_name, entry.fn, params,
                     layers=[layer.model_dump(mode="json")
                             for layer in state.emitter.loaded_layers],
                     emitter=state.emitter)
             result = await _invoke_tool_via_emitter(
-                websocket, state, tool_name, params
+                websocket, state, tool_name, params, named_run=True
             )
             await _emit_value_on_card(state, tool_name, params, result)
         except asyncio.CancelledError:

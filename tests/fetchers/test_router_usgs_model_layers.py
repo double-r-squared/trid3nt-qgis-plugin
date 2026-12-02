@@ -17,7 +17,8 @@ import numpy as np
 import pytest
 
 import trid3nt.sources.cache as cache_mod
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import (
@@ -143,7 +144,7 @@ def _raw(zip_name: str, member: str, shape, row: int, col: int) -> float:
 
 
 def test_registered_and_served():
-    entry = TOOL_REGISTRY["fetch_usgs_model_layers"]
+    entry = SOURCE_ENTRIES["fetch_usgs_model_layers"]
     assert entry.metadata.source_class == "usgs_model_layers"
     assert entry.metadata.ttl_class == "static-30d"
     assert _SPEC is not None and _SPEC.shape == "animation_frames"
@@ -154,7 +155,7 @@ def test_registered_and_served():
 def test_signature_is_bbox_only():
     import inspect
 
-    p = inspect.signature(TOOL_REGISTRY["fetch_usgs_model_layers"].fn).parameters
+    p = inspect.signature(SOURCE_ENTRIES["fetch_usgs_model_layers"].fn).parameters
     assert list(p) == ["bbox", "_extra_ignored"]
 
 
@@ -217,13 +218,13 @@ def test_an_aoi_outside_both_grids_refuses_naming_them():
 
 def test_the_refusal_reaches_the_model_through_the_registry():
     with pytest.raises(RouterInputError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_OCEAN_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_OCEAN_BBOX)
     assert ei.value.error_code == "USGS_MODEL_LAYERS_INPUT_INVALID"
 
 
 def test_cape_cod_is_n_plus_one_frames_in_metres_on_navd88(monkeypatch):
     seen = _wire(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     # ib32 has no active cell over the ring, so the bottom of layer 32 degrades.
     assert [_surface_no(l) for l in layers] == list(range(32))
     assert seen["gets"] == 1
@@ -240,7 +241,7 @@ def test_cape_cod_hand_checked_cell(monkeypatch):
     """One cell: raw archive feet on NGVD29 -> metres by the survey foot -> plus
     the offset at that cell's centre -> NAVD88 metres."""
     seen = _wire(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     arr, tf = _frames(seen, layers)[0]
     r, c, lon, lat = _nearest(arr, tf, _CC_PROBE)
     from rasterio.warp import transform
@@ -260,7 +261,7 @@ def test_the_offset_is_applied_across_the_aoi_not_as_one_number(monkeypatch):
     """Two cells at different places differ by the offset field's difference
     over the model's own difference."""
     seen = _wire(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     arr, tf = _frames(seen, layers)[1]
     xs, ys = _centres(tf, arr)
     from rasterio.warp import transform
@@ -279,7 +280,7 @@ def test_the_offset_is_applied_across_the_aoi_not_as_one_number(monkeypatch):
 
 def test_each_surface_stacks_below_the_one_above(monkeypatch):
     seen = _wire(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     frames = _frames(seen, layers)
     for s in range(1, 32):
         upper, lower = frames[s - 1][0], frames[s][0]
@@ -318,8 +319,8 @@ def test_the_frames_are_the_k_rows_cells(monkeypatch):
     """On Cape Cod, where no layer is inactive under an active one, frame i + 1
     here and frame i of the K row hold values at exactly the same cells, on the same grid."""
     seen = _wire(monkeypatch)
-    surf = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
-    k = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
+    surf = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+    k = SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_CC_BBOX)
     assert seen["gets"] == 1, "the two rows share ONE archive download"
     assert set(seen["metas"]) == {"usgs_model_k"}, (
         "both rows cache the archive under the K row's identity")
@@ -338,15 +339,15 @@ def test_the_frames_are_the_k_rows_cells(monkeypatch):
 
 def test_every_frame_states_its_vertical_datum_and_the_k_frames_state_none(monkeypatch):
     _wire(monkeypatch)
-    surfaces = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
+    surfaces = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
     assert surfaces and {l.vertical_datum for l in surfaces} == {"NAVD88"}
-    k = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
+    k = SOURCE_ENTRIES["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
     assert k and {l.vertical_datum for l in k} == {None}
 
 
 def test_des_moines_is_seven_planned_and_emitted_and_read_as_published(monkeypatch):
     seen = _wire(monkeypatch)
-    layers = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
+    layers = SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
     # Layer 3 has no active cell over the ring but layer 4 does, so layer 3's bottom (4's top) is kept.
     assert sorted(_surface_no(l) for l in layers) == [0, 1, 2, 3, 4, 5, 6]
     assert seen["gets"] == 1
@@ -381,7 +382,7 @@ def test_a_cell_no_grid_covers_refuses_by_name_and_returns_no_frames(monkeypatch
 
     monkeypatch.setattr(_proj_grids, "geodetic_offset", _gap)
     with pytest.raises(RouterInputError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     assert ei.value.error_code == "USGS_MODEL_LAYERS_INPUT_INVALID"
     assert "cannot be put on NAVD88" in str(ei.value)
     assert "no PROJ grid covers the cell" in str(ei.value)
@@ -396,7 +397,7 @@ def test_a_grid_outage_is_retryable_upstream(monkeypatch):
 
     monkeypatch.setattr(_proj_grids, "geodetic_offset", _down)
     with pytest.raises(RouterUpstreamError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     assert ei.value.error_code == "USGS_MODEL_LAYERS_UPSTREAM_ERROR"
     assert ei.value.retryable is True
 
@@ -404,7 +405,7 @@ def test_a_grid_outage_is_retryable_upstream(monkeypatch):
 def test_an_aoi_with_no_active_cell_raises_the_typed_empty(monkeypatch):
     seen = _wire(monkeypatch)
     with pytest.raises(RouterEmptyError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_EMPTY_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_EMPTY_BBOX)
     assert ei.value.error_code == "USGS_MODEL_LAYERS_EMPTY"
     assert "every one of 7 frames" in str(ei.value)
 
@@ -417,7 +418,7 @@ def test_a_failed_archive_download_is_a_typed_upstream_error(monkeypatch):
 
     monkeypatch.setattr(ML, "get_bytes", _down)
     with pytest.raises(RouterUpstreamError) as ei:
-        TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
+        SOURCE_ENTRIES["fetch_usgs_model_layers"].fn(bbox=_CC_BBOX)
     assert ei.value.error_code == "USGS_MODEL_LAYERS_UPSTREAM_ERROR"
     assert ei.value.retryable is False
     assert "simulated outage" in str(ei.value)

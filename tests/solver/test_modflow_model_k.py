@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.engines.modflow.errors import ModflowError
 from trid3nt.engines.modflow.modules.gwf import _paired
@@ -54,7 +55,7 @@ def test_a_list_of_frames_that_holds_none_refuses():
 
 
 def _sheet(template, frames, transmissivity, water_table=None, water_table_depth=2.0):
-    workflow = TOOL_REGISTRY[template].fn.workflow
+    workflow = CATALOGS["template"][template].fn.workflow
     run = {"conductivity_layers": [_k(1), _k(2)] if frames else None,
            "layer_surfaces": [_surface(n) for n in range(3)] if frames else None,
            "transmissivity": transmissivity, "saturated_thickness": 30.0, "water_table": water_table,
@@ -144,8 +145,8 @@ def _ring_frames(monkeypatch):
     monkeypatch.setattr(ML, "get_bytes", get_bytes)
     monkeypatch.setattr(cache_mod, "read_through", inner_rt)
     monkeypatch.setattr(EX, "read_through", outer_rt)
-    return (TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_DM_BBOX),
-            TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX), held)
+    return (CATALOGS["source"]["fetch_usgs_model_k"].fn(bbox=_DM_BBOX),
+            CATALOGS["source"]["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX), held)
 
 
 def test_des_moines_pairs_by_stated_layer_across_its_gap_and_places_the_layers_around_it(monkeypatch, tmp_path):

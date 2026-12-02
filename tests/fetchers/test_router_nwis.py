@@ -82,10 +82,11 @@ def _flat(feature):
 
 
 def test_nwis_registered_and_spec_served(spec):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    assert "fetch_usgs_nwis_gauges" in TOOL_REGISTRY
-    assert "_promoted" in TOOL_REGISTRY["fetch_usgs_nwis_gauges"].module
+    assert "fetch_usgs_nwis_gauges" in SOURCE_ENTRIES
+    assert "_promoted" in SOURCE_ENTRIES["fetch_usgs_nwis_gauges"].module
     assert spec.error_code_prefix == "NWIS_GAUGES"
     assert spec.empty_error_suffix == "NO_STATIONS"
 
@@ -386,7 +387,7 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     from trid3nt_server.server.dispatch import emitter
     from trid3nt.sources._router.errors import router_upstream_error
 
-    async def _raise(*_args):
+    async def _raise(*_args, **_kwargs):
         raise router_upstream_error("NWIS_GAUGES", "NetworkError: Could not reach waterservices.usgs.gov")
 
     class _Socket:

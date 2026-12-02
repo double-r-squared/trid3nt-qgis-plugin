@@ -12,6 +12,7 @@ import json
 
 import pytest
 
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.mesh.artifact import MeshArtifact
 from trid3nt.mesh.meshers import MeshToolError, get_mesher
@@ -183,7 +184,7 @@ def test_every_template_of_the_engine_takes_a_supplied_mesh():
 
     for name in ("artemis_harbor_agitation", "telemac_dye_release",
                  "telemac_rain_on_grid", "telemac3d_stratified_flow"):
-        rows = row_inputs(TOOL_REGISTRY[name].fn.workflow)
+        rows = row_inputs(CATALOGS["template"][name].fn.workflow)
         assert [row.coercion["kinds"] for row in rows if row.slot is MESH] == [
             ("unstructured_tri",)]
 

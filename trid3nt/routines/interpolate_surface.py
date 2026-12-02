@@ -11,7 +11,7 @@ from typing import Any
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 
 __all__ = ["farthest", "inside", "interpolate_surface", "interpolated"]
@@ -146,7 +146,7 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
 _METADATA = AtomicToolMetadata(name="interpolate_surface", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
 def interpolate_surface(layer: Any = None, region: Any = None, algorithm: str | None = None,
                         max_distance: float | None = None, name: str | None = None,
                         **_extra_ignored: Any) -> Any:

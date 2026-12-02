@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 
 from trid3nt_contracts.execution import NWMStreamflowLayerURI
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._fetch_common import FetchError
 from trid3nt.sources.hydrology.fetch_noaa_nwm_streamflow import hooks as ns
 from trid3nt.sources.hydrology.fetch_noaa_nwm_streamflow.hooks import (
@@ -31,14 +32,14 @@ _PINNED_VT = _dt.datetime(2026, 6, 9, 12, 0, 0, tzinfo=_dt.timezone.utc)
 
 
 def _fetch_nwm(**kw: Any) -> Any:
-    return TOOL_REGISTRY["fetch_noaa_nwm_streamflow"].fn(**kw)
+    return SOURCE_ENTRIES["fetch_noaa_nwm_streamflow"].fn(**kw)
 
 
 
 
 def test_nwm_registered_with_expected_metadata() -> None:
-    assert "fetch_noaa_nwm_streamflow" in TOOL_REGISTRY
-    md = TOOL_REGISTRY["fetch_noaa_nwm_streamflow"].metadata
+    assert "fetch_noaa_nwm_streamflow" in SOURCE_ENTRIES
+    md = SOURCE_ENTRIES["fetch_noaa_nwm_streamflow"].metadata
     assert md.ttl_class == "dynamic-1h"
     assert md.source_class == "nwm_streamflow"
     assert md.cacheable is True

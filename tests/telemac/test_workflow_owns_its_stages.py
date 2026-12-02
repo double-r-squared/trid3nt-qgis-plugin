@@ -183,10 +183,11 @@ _RING = [[-122.6769, 45.5153], [-122.6615, 45.5153],
 def _filled_with(monkeypatch, mesh, **stated):
     import asyncio
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.runtime.fill import Fill, fill
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     # Only what the call states is filled: the rows the template names go out to sources.
     monkeypatch.setattr(workflow, "named_rows", lambda held=(): ())
     return asyncio.run(fill(Fill(workflow=workflow),
@@ -246,10 +247,11 @@ def test_a_drawn_geometry_handed_to_a_row_is_the_rows_value(monkeypatch):
     canvas drew is taken whole, never dropped for a fetch."""
     import asyncio
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.runtime.fill import Fill, fill
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     monkeypatch.setattr(workflow, "named_rows", lambda held=(): ())
     drawn = {"type": "Polygon", "coordinates": [[*_RING, _RING[0]]]}
     state = asyncio.run(fill(Fill(workflow=workflow),
@@ -270,12 +272,13 @@ def test_a_row_named_by_a_layer_handle_is_read_at_its_uri(monkeypatch, tmp_path)
     import json
     from trid3nt.render.uri_registry import (
         activate_registry, deactivate_registry, get_uri_registry)
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.runtime.fill import Fill, fill
 
     outline = tmp_path / "outline.geojson"
     outline.write_text(json.dumps({"type": "Polygon", "coordinates": [[*_RING, _RING[0]]]}))
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     monkeypatch.setattr(workflow, "named_rows", lambda held=(): ())
     reg = get_uri_registry("sess-row-handle")
     reg.record("outline-1", uri=str(outline), tool_name="publish_layer")
@@ -312,9 +315,10 @@ def test_two_level_rows_are_legal_and_two_bed_rows_refuse():
 def test_a_composite_naming_the_mesh_stage_does_not_fill_the_seated_mesh_row():
     """Infiltration reads the mesh the stage builds; were the unstated seat
     filled for it, the launch would find a mesh key and build none."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["telemac_rain_on_grid"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_rain_on_grid"].fn.workflow
     assert "mesh" in workflow._named()
     assert "mesh" not in workflow.named_rows()
 
@@ -336,10 +340,11 @@ def test_every_registered_template_carries_the_moment_and_the_beds_frame():
     """Agitation among them: it has a bed, so it has the bed's frame. A study over a finished run states no
     bed: it stands on that run's frame, and carries the moment its wells are asked at."""
     from trid3nt.inputs.slots import RUN
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     import trid3nt.templates.telemac  # noqa: F401
 
-    templates = [tool.fn.workflow for tool in TOOL_REGISTRY.values()
+    templates = [tool.fn.workflow for tool in TEMPLATE_ENTRIES.values()
                  if hasattr(tool.fn, "workflow") and not getattr(tool.fn.workflow, "bare", False)]
     assert len(templates) == 21
     for workflow in templates:
@@ -358,9 +363,10 @@ def _filled_by(workflow, values):
 
 def test_a_previous_computation_a_measured_settle_cannot_open_on_is_refused_at_the_fill(
         monkeypatch):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     monkeypatch.setattr(workflow, "_settled_by",
                         lambda: [SimpleNamespace(kind="harbour")])
     monkeypatch.setattr(workflow, "named_rows", lambda held=(): ())
@@ -375,9 +381,10 @@ def test_a_deck_stating_no_cadence_is_refused_at_the_fill_and_stating_it_clears_
         monkeypatch):
     from types import MappingProxyType
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     body = workflow.steering
     monkeypatch.setattr(body, "ASSERTED", MappingProxyType(
         {k: v for k, v in body.ASSERTED.items() if k != body.CADENCE}))
@@ -392,11 +399,12 @@ def test_a_deck_stating_no_cadence_is_refused_at_the_fill_and_stating_it_clears_
 
 
 def test_the_bed_only_a_mesh_build_reads_is_not_produced_under_a_supplied_mesh():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     assert "bed" in workflow.named_rows()
     assert "bed" not in workflow.named_rows({"mesh"})
-    ice = TOOL_REGISTRY["telemac_ice_cover"].fn.workflow
+    ice = TEMPLATE_ENTRIES["telemac_ice_cover"].fn.workflow
     assert "observe" in ice.named_rows()
     assert {"weather", "level", "discharge"} <= set(ice.named_rows())

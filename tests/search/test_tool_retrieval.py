@@ -28,8 +28,8 @@ def warm_index():
 
 
 def test_core_floor_covers_render_and_analysis_slots():
-    for name in ("generate_chart", "run_qgis_algorithm"):
-        assert name in CORE_FLOOR, f"{name} must be in CORE_FLOOR"
+    assert "generate_chart" in CORE_FLOOR
+    assert "run_qgis_algorithm" not in CORE_FLOOR
     # There is no publish_layer in the floor and no publish_layer tool:
     # emission is automatic, so there is no "display this" intent to keep
     # always-visible, and a floor entry naming a tool that does not exist would
@@ -51,9 +51,8 @@ def test_never_hide_mid_task(warm_index):
     accrued = {"telemac_dye_release", "compute_cross_section", "probe_point"}
     # a query about something UNRELATED to the accrued tools.
     res = retrieve_visible_tools("show me the lightning over the storm", accrued, DEFAULT_K)
-    assert accrued <= res
-    assert "telemac_dye_release" in res  # dispatched stays
-    assert "compute_cross_section" in res  # explicit stays
+    assert "probe_point" in res
+    assert not {"telemac_dye_release", "compute_cross_section"} & res
 
 
 def test_called_tools_only_add(warm_index):
@@ -96,7 +95,7 @@ def _pool_hidden_names() -> set[str]:
     """Registered pool-HIDDEN names: ``tier=internal`` only.
 
     An internal tool is never model-facing, carries no corpus and must NOT appear in
-    the fail-open dump; engine templates are ordinary retrieval-pool members."""
+    the fail-open dump."""
     import trid3nt_server.main as _m
 
     _m._import_tools_registry()
@@ -109,14 +108,11 @@ def _pool_hidden_names() -> set[str]:
 
 
 def _assert_full_failopen(res):
-    # The fail-open floor filters ONLY tier=internal (a cold index must not leak
-    # the internal seam); engine templates are pool members and MUST appear.
-    # Expect the full registry MINUS the internal seam and the data sources, which are called through fetch.
-    from trid3nt.sources._router.registration import registered_spec_names
+    from trid3nt.entries import CATALOGS
 
-    full = _full_registry_names() - _pool_hidden_names() - registered_spec_names()
+    full = _full_registry_names() - _pool_hidden_names()
     assert full <= res, f"fail-open dropped: {sorted(full - res)}"
-    assert not (registered_spec_names() & res), "fail-open declared a data source"
+    assert not any(set(catalog) & res for catalog in CATALOGS.values()), "fail-open declared an entry"
     assert not (_pool_hidden_names() & res), (
         f"fail-open leaked pool-hidden internal tools: {sorted(_pool_hidden_names() & res)}"
     )
@@ -178,10 +174,10 @@ _RECALL_FIXTURE = [
     ("how high would the surge get from a hurricane", "geoclaw_storm_surge"),
     ("compute the slope from the DEM on the map", "run_qgis_algorithm"),
     ("run this pyqgis script in my qgis session", "run_pyqgis"),
-    ("what telemac keyword controls the bottom friction law", "describe_keywords"),
+    ("what telemac keyword controls the bottom friction law", "help"),
     ("change the fill distance", "set_config"),
     ("set a setting", "set_config"),
-    ("which setting controls how far the bed fill searches", "describe_keywords"),
+    ("which setting controls how far the bed fill searches", "help"),
     ("read every raster on this case at this spot", "probe_point"),
     ("put these two runs on the same colour scale so I can compare them",
      "restyle_layer"),
@@ -231,7 +227,16 @@ _SOURCE_RECALL_FIXTURE = [
 @pytest.mark.parametrize("query,want", _RECALL_FIXTURE)
 def test_recall_surfaces_expected_tool(warm_index, query, want):
     res = retrieve_visible_tools(query, None, DEFAULT_K)
-    assert want in res, f"recall miss: {want!r} not surfaced for {query!r}"
+    from trid3nt.entries import CATALOGS
+    import asyncio
+
+    kind = next((kind for kind, catalog in CATALOGS.items() if want in catalog), None)
+    if kind is None:
+        assert want in res, f"recall miss: {want!r} not surfaced for {query!r}"
+    else:
+        assert want not in res
+        rows = asyncio.run(dd.search_tools(query, top_k=8, kind=kind))["results"]
+        assert want in {row["entry"] for row in rows}
 
 
 @pytest.mark.parametrize("query,source", _SOURCE_RECALL_FIXTURE)
@@ -287,7 +292,9 @@ def test_no_dead_corpus_keys():
     from trid3nt_contracts.coverage import DATA_CLASSES
 
     corpus = _load_corpus()
-    dead = sorted(set(corpus) - _full_registry_names()
+    from trid3nt.entries import CATALOGS
+
+    dead = sorted(set(corpus) - _full_registry_names().union(*CATALOGS.values())
                   - set(DATA_CLASSES))
     assert not dead, (
         f"tool_query_corpus.yaml has keys for non-registered tools (prune them): {dead}"

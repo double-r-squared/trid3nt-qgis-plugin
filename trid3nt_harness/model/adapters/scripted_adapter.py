@@ -43,7 +43,7 @@ _SCRIPTED_PROVIDERS = frozenset({"scripted", "replay", "fake"})
 #: geocode gets the geocode call, anything else a plain reply.
 SMOKE_MODEL_ID = "scripted-smoke"
 _SMOKE_PLAIN = {"text": "Hello from the scripted model today."}
-_SMOKE_CALL = {"tool_call": {"name": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}}
+_SMOKE_CALL = {"tool_call": {"name": "fetch", "args": {"source": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}}}
 _SMOKE_CLOSING = {"text": "The scripted model geocoded Chattanooga."}
 
 

@@ -76,7 +76,7 @@ def entry(name: str) -> "Slot":
     raise SlotRefused(
         f"there is no setting {name!r}."
         + (f" Did you mean {', '.join(repr(c) for c in close)}?" if close else "")
-        + ' describe_keywords(module="settings") lists them.')
+        + ' help("settings") lists them.')
 
 
 def typed(slot: "Slot", value: Any) -> Any:

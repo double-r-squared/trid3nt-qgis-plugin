@@ -78,7 +78,7 @@ _STAGE_ORDER: tuple[str, ...] = (
 def _stage_label_for_tool(tool_name: str) -> str:
     """The coarse analysis-flow stage for ONE tool name, by name prefix;
     anything unrecognized falls back to ``"tool-selection"``."""
-    if tool_name.startswith(("fetch_", "geocode_", "search_")):
+    if tool_name in {"fetch", "find_sources"} or tool_name.startswith(("fetch_", "geocode_", "search_")):
         return "acquisition"
     if tool_name.startswith("generate_"):
         return "visualization"
@@ -212,7 +212,8 @@ async def _maybe_emit_tool_candidates(
     from trid3nt_server.server.config import _tool_retrieval_k
     from trid3nt_harness.tools.search.tool_retrieval import retrieve_matched_tools
 
-    ranked = retrieve_matched_tools(user_text, _tool_retrieval_k())
+    ranked = [(name, score) for name, score in retrieve_matched_tools(user_text, _tool_retrieval_k())
+              if name in TOOL_REGISTRY]
     if exclude_tools:
         # Drop this turn's already-dispatched tools, so each later round
         # advances the stage label instead of re-offering the same picks.

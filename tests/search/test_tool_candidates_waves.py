@@ -47,13 +47,13 @@ def _cards(sock: _FakeSocket) -> list[dict]:
 # its tool, the exclusion advances the plurality (tie-broken to the earliest
 # remaining stage) acquisition -> analysis -> visualization.
 _PIPELINE = [
-    ("fetch_dem", 0.050),
+    ("fetch", 0.050),
     ("run_solver", 0.030),
     ("generate_chart", 0.020),
 ]
 
 _SCRIPT = [
-    {"text": "fetching", "tool_call": {"name": "fetch_dem", "args": {}}},
+    {"text": "fetching", "tool_call": {"name": "fetch", "args": {"source": "fetch_dem"}}},
     {"text": "analyzing", "tool_call": {"name": "run_solver", "args": {}}},
     {"text": "done."},
 ]

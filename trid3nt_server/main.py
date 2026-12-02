@@ -30,7 +30,11 @@ def _import_tools_registry() -> int:
     from trid3nt import tools
     import trid3nt_harness  # noqa: F401 -- side-effect: registers the gate and the model's own tools
 
+    from trid3nt.entries import CATALOGS
+
     tools.TOOL_REGISTRY.load_all()
+    for catalog in CATALOGS.values():
+        catalog.load_all()
     return len(tools.TOOL_REGISTRY)
 
 

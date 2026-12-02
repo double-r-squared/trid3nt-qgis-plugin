@@ -22,9 +22,9 @@ def templates():
     import trid3nt_server.main as _main
 
     _main._import_tools_registry()
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
-    return {name: entry for name, entry in TOOL_REGISTRY.items()
+    return {name: entry for name, entry in CATALOGS["template"].items()
             if getattr(entry.metadata, "tier", "") == "template"}
 
 

@@ -15,7 +15,8 @@ from pathlib import Path
 import geopandas as gpd
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import router
 from trid3nt.sources._router.hooks import resolve_hook
 from trid3nt.sources._router.registration import _SPEC_REGISTRY
@@ -51,9 +52,9 @@ class _Res:
 
 @pytest.mark.parametrize("name", list(_SPECS))
 def test_spec_served_under_twin_name(name):
-    assert name in TOOL_REGISTRY
+    assert name in SOURCE_ENTRIES
     assert name in _SPEC_REGISTRY
-    assert "_router._promoted" in TOOL_REGISTRY[name].fn.__module__
+    assert "_router._promoted" in SOURCE_ENTRIES[name].fn.__module__
 
 
 

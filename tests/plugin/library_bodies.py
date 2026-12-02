@@ -6,9 +6,9 @@ LIBRARY_BODY = {
     "generated_at": "2026-09-21T00:00:00Z",
     "subsystems": [
         {"name": "fetchers", "tools": [
-            {"name": "fetch_dem", "description": "Fetch elevation for a bbox.",
+            {"name": "fetch_dem", "kind": "source", "description": "Fetch elevation for a bbox.",
              "facts": {"source_class": "elevation", "cacheable": True}},
-            {"name": "fetch_landcover", "description": "Fetch land cover.",
+            {"name": "fetch_landcover", "kind": "source", "description": "Fetch land cover.",
              "facts": {"source_class": "landcover"}},
         ]},
         {"name": "derives", "tools": [
@@ -34,7 +34,7 @@ LIBRARY_BODY = {
 SEARCH_BODY = {
     "query": "where is the water",
     "hits": [
-        {"name": "fetch_dem", "kind": "tool", "group": "fetchers",
+        {"name": "fetch_dem", "kind": "source", "group": "fetchers",
          "description": "Fetch elevation for a bbox.", "score": 8.4},
         {"name": "3dep", "kind": "row", "group": "elevation / raster",
          "fetcher": "fetch_dem", "description": "USGS 3DEP elevation.",

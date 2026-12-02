@@ -123,12 +123,12 @@ def test_a_source_publishing_no_shift_owes_an_offset_row() -> None:
 def test_the_coercion_reads_the_rows_value_and_fetches_nothing(
         monkeypatch: pytest.MonkeyPatch) -> None:
     from trid3nt.inputs import vertical_datum as vd
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
     def _never(**_kwargs: object) -> object:
         raise AssertionError("the coercion called the fetch")
 
-    monkeypatch.setitem(TOOL_REGISTRY, "fetch_vertical_datum_offset",
+    monkeypatch.setitem(CATALOGS["source"], "fetch_vertical_datum_offset",
                         type("_Row", (), {"fn": staticmethod(_never)})())
     aligned = vd.onto_frame(
         {"vertical_datum": "NGVD29", "name": "the gauge"}, "NAVD88",

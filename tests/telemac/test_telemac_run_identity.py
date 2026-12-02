@@ -29,16 +29,18 @@ TEMPLATE_MODULES: tuple[tuple[str, str], ...] = (
 
 
 def _steering(tool_name: str) -> type:
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY[tool_name].fn.workflow.steering
+    return TEMPLATE_ENTRIES[tool_name].fn.workflow.steering
 
 
 @pytest.mark.parametrize("tool_name,module", TEMPLATE_MODULES)
 def test_every_template_is_values_over_a_module_of_the_one_engine(tool_name, module):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY[tool_name].fn.workflow
+    workflow = TEMPLATE_ENTRIES[tool_name].fn.workflow
     assert workflow.engine == "telemac"
     assert _steering(tool_name).MODULE == module
 

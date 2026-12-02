@@ -1,6 +1,6 @@
 """``set_config`` - change one changeable setting, for the user or for the next run, after the person approves it on a card.
 
-Find a setting and its range with describe_keywords(module="settings", query=...); this tool states the value. ``scope="user"`` writes the person's settings file and holds until reset; ``scope="run"`` binds the session's next run only. ``reset=True`` drops the value so the default stands. A value outside the entry's range refuses before any card opens, and the card shows the name, the value in force, the new value, the scope and what the setting decides.
+Find a setting and its range with help("settings", query=...). ``scope="user"`` writes the person's settings file and holds until reset. ``scope="run"`` binds the session's next run only. ``reset=True`` drops the value so the default stands. A value outside the entry's range refuses before any card opens, and the card shows the name, the value in force, the new value, the scope and what the setting decides.
 """
 
 from __future__ import annotations
@@ -59,11 +59,11 @@ async def set_config(name: str, value: float | int | str | bool | None = None,
     """Change one setting - for the user, or for the session's next run - once the person approves it on a card.
 
     ROUTING: the user asks to change a changeable judgment the system carries (how far a hole is filled, how large a merge may be,
-    how long a card waits). Find the name and range first: `describe_keywords(module="settings", query="fill distance")`.
+    how long a card waits). Find the name and range with `help("settings", query="fill distance")`.
     Never states a physics value: a setting is a limit or a method, and a value outside its range refuses.
 
     Args:
-        name: The setting's name, as describe_keywords lists it (FILL_MAX_DISTANCE).
+        name: The setting's name as help lists it (FILL_MAX_DISTANCE).
         value: The new value; omit with reset=True.
         scope: "user" writes the person's settings file and holds until reset; "run" binds the session's next run only.
         reset: True drops the value at that scope so the next level down (the default for "user") stands.

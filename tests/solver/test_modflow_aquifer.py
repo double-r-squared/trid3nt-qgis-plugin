@@ -614,6 +614,7 @@ class _Held:
 def _ring_frames(monkeypatch):
     """The Des Moines fetchers' own frames over the ring excerpt, offline: K layers 1-2 and surfaces 0-2, as COG bytes by layer."""
     import trid3nt.sources.cache as cache_mod
+    from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
     from trid3nt.sources._router.executors import animation_frames as EX
     from trid3nt.sources.hydrology.fetch_usgs_model_k import hooks as MK
@@ -640,8 +641,8 @@ def _ring_frames(monkeypatch):
     monkeypatch.setattr(ML, "get_bytes", get_bytes)
     monkeypatch.setattr(cache_mod, "read_through", inner_rt)
     monkeypatch.setattr(EX, "read_through", outer_rt)
-    k = TOOL_REGISTRY["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
-    surfaces = TOOL_REGISTRY["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
+    k = CATALOGS["source"]["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
+    surfaces = CATALOGS["source"]["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
     return k, surfaces, held
 
 

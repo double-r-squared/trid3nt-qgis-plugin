@@ -16,6 +16,8 @@ with nothing registered nothing is emitted and nothing asks.
 | `qgis.py` | `run_pyqgis` and `run_qgis_algorithm` - a snippet and a Processing algorithm run in the user's QGIS session. |
 | `_uri_util.py` | The layer-uri query-strip helper `probe.py` reads a published layer's object through. |
 | `errors.py` | `DeclarativeError` - the base every typed failure carries its `error_code` on, below both the input layer and the template runtime. |
+| `entries.py` | Lazy catalogs for sources, templates, routines and QGIS operations. |
+| `entry_rows.py` | The template, QGIS and code-backed source declarations. |
 
 ## Subfolders
 
@@ -37,3 +39,8 @@ with nothing registered nothing is emitted and nothing asks.
 | `templates/` | The template library: one package per engine, one package per question over the module wrappers. |
 | `runtime/` | The template runtime: the producer a row names, the fill, the skeleton and the run's records. |
 | `solver/` | The one executor, which knows no engine. |
+
+The lazy entry catalogs cover sources, templates, routines and QGIS session
+operations. The tool registry supplies callable session actions. `help(entry)`
+reads catalog metadata or module keywords, and link help applies the declared
+operation compatibility rules.

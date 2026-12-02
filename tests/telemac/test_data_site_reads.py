@@ -15,7 +15,8 @@ import pytest
 
 from trid3nt.inputs.observation import Observation
 from trid3nt.render.formats import Published
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.runtime.fill import (
     REJECTED,
     Fill,
@@ -170,7 +171,7 @@ def test_a_gauge_stated_as_a_number_composes_no_series_and_journals_the_miss(
 def test_a_station_argument_refuses_as_unknown(tool, argument):
     """The template takes no station argument: a call carrying one is refused
     by name before anything else answers."""
-    workflow = TOOL_REGISTRY[tool].fn.workflow
+    workflow = TEMPLATE_ENTRIES[tool].fn.workflow
     state = asyncio.run(fill(Fill(workflow=workflow),
                              {argument: [-123.0, 45.0]}))
     verdict = state.inputs[argument]
@@ -203,7 +204,7 @@ async def test_the_only_buoy_matched_is_the_one_the_run_was_forced_with(tool):
     from trid3nt.inputs.run_notes import bind_notes, drain_notes
     from trid3nt.runtime.fill import production
 
-    workflow = TOOL_REGISTRY[tool].fn.workflow
+    workflow = TEMPLATE_ENTRIES[tool].fn.workflow
     env = production(Fill(workflow=workflow))
     run = {"wave": _sea_state("44056"), "observe": _matched("44056")}
     untaken: set[str] = set()
@@ -223,7 +224,7 @@ async def test_a_buoy_other_than_the_forcing_one_is_kept_for_the_run_to_read_at(
     from trid3nt.inputs.run_notes import bind_notes, drain_notes
     from trid3nt.runtime.fill import production
 
-    workflow = TOOL_REGISTRY["tomawac_nearshore_waves"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["tomawac_nearshore_waves"].fn.workflow
     env = production(Fill(workflow=workflow))
     independent = _matched("44056")
     run = {"wave": _sea_state("44100"), "observe": independent}
@@ -250,7 +251,7 @@ async def test_a_run_that_has_not_held_the_buoy_reads_it_before_dropping_it(
         return _matched("44097")
 
     monkeypatch.setattr(fill_mod, "_produce", _buoy)
-    workflow = TOOL_REGISTRY["tomawac_wave_driven_currents"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["tomawac_wave_driven_currents"].fn.workflow
     env = production(Fill(workflow=workflow))
     run = {"wave": _sea_state("44097")}
     untaken: set[str] = set()

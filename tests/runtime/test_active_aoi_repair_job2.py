@@ -15,6 +15,7 @@ import pytest
 
 from trid3nt_server import server
 from trid3nt import tools as agent_tools
+from trid3nt.entries import CATALOGS
 from trid3nt_harness.model.adapters.adapter import build_layers_present_note
 from trid3nt.store.cases import Persistence
 from trid3nt_server.server import (
@@ -216,7 +217,7 @@ def _stub_fetch_dem():
     """Launch-counting ``fetch_dem`` stub landing a DEM layer at the cache
     address a real fetch of the same params would."""
     name = "fetch_dem"
-    original = agent_tools.TOOL_REGISTRY.get(name)
+    original = CATALOGS["source"].get(name)
     _FETCHES.clear()
     reset_uri_registries_for_tests()
 
@@ -231,16 +232,16 @@ def _stub_fetch_dem():
         )
 
     meta = AtomicToolMetadata(name=name, ttl_class="live-no-cache", cacheable=False)
-    agent_tools.TOOL_REGISTRY[name] = RegisteredTool(
+    CATALOGS["source"][name] = RegisteredTool(
         metadata=meta, fn=_fn, module=__name__
     )
     try:
         yield
     finally:
         if original is not None:
-            agent_tools.TOOL_REGISTRY[name] = original
+            CATALOGS["source"][name] = original
         else:
-            agent_tools.TOOL_REGISTRY.pop(name, None)
+            CATALOGS["source"].pop(name, None)
         reset_uri_registries_for_tests()
 
 
@@ -263,7 +264,7 @@ def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
     # First fetch at the Case AOI: the DEM layer lands on the map (the
     # fetch-confirm gate is answered 'proceed' via the harness approver).
     first = asyncio.run(
-        _invoke_with_gate_proceed(ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)})
+        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
     )
     assert isinstance(first, LayerURI)
     assert len(_FETCHES) == 1
@@ -271,7 +272,7 @@ def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
     # Bare follow-up: NO bbox -> fills from the Case AOI via the real cache ->
     # the loaded layer's own cache key answers it -> short-circuit.
     second = asyncio.run(
-        server._invoke_tool_via_emitter(ws, state, "fetch_dem", {})
+        server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {}})
     )
     assert len(_FETCHES) == 1, (
         "bare follow-up re-fetched a duplicate - the real _turn_case_bbox did "
@@ -296,12 +297,12 @@ def test_bare_followup_refetches_without_case_bbox(
     assert _turn_case_bbox(state) is None
 
     asyncio.run(
-        _invoke_with_gate_proceed(ws, state, "fetch_dem", {"bbox": list(_CASE_AOI)})
+        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
     )
     assert len(_FETCHES) == 1
 
     # Bare follow-up with no AOI anchor: nothing fills the slot, so the tool is
     # called without one and refuses rather than guessing an area.
     with pytest.raises(TypeError):
-        asyncio.run(server._invoke_tool_via_emitter(ws, state, "fetch_dem", {}))
+        asyncio.run(server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {}}))
     assert len(_FETCHES) == 1

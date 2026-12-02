@@ -910,11 +910,12 @@ def test_a_floor_that_is_not_a_mapping_refuses_by_name():
 def test_a_template_places_its_reads_through_the_primitives_its_module_binds():
     """A template lists primitives, and every one is bound on its own module's
     wrapper under the primitive's name, published, and captioned."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.engines.telemac.modules import WRAPPERS
 
     for name in _TEMPLATES:
-        workflow = TOOL_REGISTRY[name].fn.workflow
+        workflow = TEMPLATE_ENTRIES[name].fn.workflow
         body = workflow.steering
         for primitive in getattr(workflow.template, "OUTPUTS", ()):
             reader = WRAPPERS[primitive.module] if primitive.module else body
@@ -927,10 +928,11 @@ def test_a_template_places_its_reads_through_the_primitives_its_module_binds():
 def test_the_fill_docstring_names_the_module_its_rubriques_and_its_open_slots():
     """The prose is READ OFF the declaration, so it cannot claim a surface the
     body does not state, and it names the two ways past what it lists."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     for name in _TEMPLATES:
-        entry = TOOL_REGISTRY[name]
+        entry = TEMPLATE_ENTRIES[name]
         body = entry.fn.workflow.steering
         doc = entry.fn.__doc__
         assert f"Sheet: {body.MODULE}" in doc, name
@@ -949,10 +951,11 @@ def test_every_required_file_is_the_template_s_own_statement():
 
     A composite's expansion is not readable until a fill runs it, so a required file
     it filled would read as an open mandatory slot on the docstring and on the card."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     for name in _TEMPLATES:
-        body = TOOL_REGISTRY[name].fn.workflow.steering
+        body = TEMPLATE_ENTRIES[name].fn.workflow.steering
         stated = set(body.ASSERTED)
         unstated = sorted(slot.keyword for n, slot in body.MODULE_INPUT.items()
                           if slot.is_required and n not in stated)

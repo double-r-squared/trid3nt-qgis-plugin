@@ -18,7 +18,7 @@ from trid3nt.inputs.geometry import source_uri
 from trid3nt.routines import OpsError
 from trid3nt.routines._hydrology_common import write_cog, write_conditioned_dem
 from trid3nt.routines._raster_layers import bbox_4326
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 
 __all__ = ["conditioned_dem", "condition_dem"]
 
@@ -78,7 +78,7 @@ def conditioned_dem(dem: Any, *, output_dir: str | None = None) -> LayerURI:
 _METADATA = AtomicToolMetadata(name="condition_dem", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=False,
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False,
                destructive_hint=False, idempotent_hint=True)
 def condition_dem(dem: Any = None, **_extra_ignored: Any) -> LayerURI:
     """CONDITION a DEM by filling pits, depressions and flats before flow analysis.

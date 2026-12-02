@@ -15,7 +15,7 @@ from typing import Any
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 
 __all__ = ["RECEIVES", "marked", "mark_lake_outlets"]
@@ -123,7 +123,7 @@ def marked(flowlines: Any, waterbodies: Any, *, _output_dir: str | None = None) 
 _METADATA = AtomicToolMetadata(name="mark_lake_outlets", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
 async def mark_lake_outlets(flowlines: Any = None, waterbodies: Any = None, **_extra_ignored: Any) -> LayerURI:
     """MARK which flowline each lake drains into: the line a lake's outlet runs into carries the lake's id.
 

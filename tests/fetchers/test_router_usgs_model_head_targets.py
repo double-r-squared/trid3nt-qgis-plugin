@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
@@ -29,7 +30,7 @@ def _parse(**params):
 
 
 def test_the_row_is_served():
-    assert "fetch_usgs_model_head_targets" in TOOL_REGISTRY
+    assert "fetch_usgs_model_head_targets" in SOURCE_ENTRIES
     assert _SPEC is not None
 
 

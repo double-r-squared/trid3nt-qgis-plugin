@@ -269,7 +269,7 @@ def _bed_raster(source: Any, bbox: tuple[float, float, float, float]
     """Stage the bed as a local EPSG:4326 raster -> ``(path, provenance, notes)``.
 
     EPSG:4326: the nodes are sampled in lon/lat, and a projected bed reads fill."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
     from trid3nt.inputs.geometry import source_uri
 
     name = str(source_uri(source) or "").strip()
@@ -277,10 +277,10 @@ def _bed_raster(source: Any, bbox: tuple[float, float, float, float]
         raise MeshToolError(
             "MESH_BED_UNRESOLVED",
             "set_bed was given no source, so the mesh has no elevation to carry.")
-    if name in TOOL_REGISTRY:
+    if name in CATALOGS["source"]:
         _refuse_undated_source(name)
         # The NAMED source only: a bed is TOPOBATHY and a standard DEM measures the water SURFACE, so substitutions are the DATA row's declaration.
-        layer = TOOL_REGISTRY[name].fn(bbox=bbox, target_crs="EPSG:4326")
+        layer = CATALOGS["source"][name].fn(bbox=bbox, target_crs="EPSG:4326")
         return (op_raster(layer), _provenance(name, layer),
                 fetch_notes(layer))
     return op_raster(source), f"bed raster supplied directly: {name}", []

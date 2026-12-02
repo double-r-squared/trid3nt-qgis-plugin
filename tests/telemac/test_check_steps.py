@@ -7,7 +7,8 @@ import asyncio
 import pytest
 
 from trid3nt.inputs.run_notes import bind_notes, drain_notes
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.runtime import fill as fill_mod
 from trid3nt.runtime.fill import Fill
 from trid3nt.runtime import journal
@@ -23,7 +24,7 @@ async def _whole(workflow, state):
 
 
 def _launched(monkeypatch, *, carried, settled=None):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     seen: dict = {}
 
     def fake(name, value=None):
@@ -65,7 +66,7 @@ def test_check_steps_shortens_the_duration_to_that_many_steps_of_the_step_in_for
 
 
 def test_a_stated_time_step_beats_the_settled_one(monkeypatch):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     held = workflow._checked({tw._SETTLED: {"server_facts": {"duration_s": 3600.0}, "keywords": {"TIME_STEP": 0.7, "DURATION": 3600.0}}}, {"TIME_STEP": 2.0}, 100)
     assert held["DURATION"] == pytest.approx(200.0)
 
@@ -76,7 +77,7 @@ def test_a_check_longer_than_the_window_keeps_the_window(monkeypatch):
 
 
 def test_the_printout_period_is_held_to_the_steps_taken(monkeypatch):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     cadence = workflow.steering.CADENCE
     held = workflow._checked({tw._SETTLED: {"server_facts": {"duration_s": 3600.0}, "keywords": {"TIME_STEP": 1.0, "DURATION": 600.0}}}, {cadence: 500}, 100)
     assert held[cadence] == 100
@@ -91,7 +92,7 @@ def test_unset_is_a_normal_run(monkeypatch):
 
 
 def test_a_variable_time_step_refuses_naming_the_control():
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     from trid3nt.engines.telemac.errors import TelemacError
 
     with pytest.raises(TelemacError, match="check_steps"):
@@ -100,9 +101,9 @@ def test_a_variable_time_step_refuses_naming_the_control():
 
 @pytest.mark.parametrize("name", ["modflow_water_table", "geoclaw_tsunami_inundation"])
 def test_an_engine_without_it_refuses_naming_the_control(name):
-    if name not in TOOL_REGISTRY:
+    if name not in TEMPLATE_ENTRIES:
         pytest.skip(f"{name} is not registered")
-    workflow = TOOL_REGISTRY[name].fn.workflow
+    workflow = TEMPLATE_ENTRIES[name].fn.workflow
     refused = workflow.judged(Fill(workflow=workflow, carried={"check_steps": 5}))
     assert refused["check_steps"].code == "CHECK_STEPS_UNSUPPORTED"
     assert "check_steps" in refused["check_steps"].reason
@@ -110,13 +111,13 @@ def test_an_engine_without_it_refuses_naming_the_control(name):
 
 @pytest.mark.parametrize("bad", [0, -3, True, 2.5, "7"])
 def test_a_count_that_is_not_a_whole_number_of_steps_refuses(bad):
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     refused = workflow.judged(Fill(workflow=workflow, carried={"check_steps": bad}))
     assert refused["check_steps"].code == "CHECK_STEPS_INVALID"
 
 
 def test_the_control_is_on_the_wire_and_a_telemac_template_accepts_it():
-    fn = TOOL_REGISTRY["telemac_dye_release"].fn
+    fn = TEMPLATE_ENTRIES["telemac_dye_release"].fn
     assert "check_steps" in fn.param_descriptions
     workflow = fn.workflow
     assert "check_steps" not in workflow.judged(Fill(workflow=workflow, carried={"check_steps": 5}))
@@ -131,7 +132,7 @@ def test_the_journal_record_says_it_is_a_check_run():
 
 
 def test_a_check_shorter_than_the_duration_range_refuses_naming_the_steps_it_needs():
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     from trid3nt.engines.telemac.errors import TelemacError
 
     with pytest.raises(TelemacError, match=r"check_steps of 86 or more") as raised:
@@ -140,7 +141,7 @@ def test_a_check_shorter_than_the_duration_range_refuses_naming_the_steps_it_nee
 
 
 def test_the_fill_window_the_staged_check_reads_is_the_shortened_one():
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     run = {tw._SETTLED: {"server_facts": {"duration_s": 3600.0, "name": "n"}, "keywords": {"TIME_STEP": 1.0, "DURATION": 3600.0}}}
     workflow._checked(run, {}, 100)
     assert run[tw._SETTLED]["server_facts"] == {"duration_s": 100.0, "name": "n"}

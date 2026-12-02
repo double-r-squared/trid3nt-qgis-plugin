@@ -12,7 +12,8 @@ import pytest
 from trid3nt.inputs.point import Point
 from trid3nt.inputs.review import ReviewOutcome
 from trid3nt.workspace.script_run import load_deck, save_deck
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.mesh import step as mesh_step
 from trid3nt.engines.geoclaw import workflow as gw
 from trid3nt.engines.modflow import workflow as mw
@@ -70,7 +71,7 @@ def _stubbed(monkeypatch, template: str, calls: list) -> Fill:
         monkeypatch.setattr(gw, "grid_keywords", lambda *_a, **_k: {})
         monkeypatch.setattr(gw.GeoclawWorkflow, "_data", lambda self, *_a: said("data")())
         monkeypatch.setattr(gw.GeoclawWorkflow, "_catalogue", lambda self, *_a: said("catalogue", None)())
-    workflow = TOOL_REGISTRY[template].fn.workflow
+    workflow = TEMPLATES[template].fn.workflow
     state = Fill(workflow=workflow, carried={"restart_clean": False},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
     if module is tw:

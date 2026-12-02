@@ -84,7 +84,8 @@ def test_a_coupled_wave_body_takes_the_sea_state_and_not_the_level():
 
 
 def test_the_run_reads_the_input_a_coupled_body_fills_itself_from():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["tomawac_wave_driven_currents"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["tomawac_wave_driven_currents"].fn.workflow
     assert "wave" in workflow._fills()

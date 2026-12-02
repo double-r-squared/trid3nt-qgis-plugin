@@ -11,10 +11,8 @@ import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.inputs.user_input import nearest
-from trid3nt.tools import register_tool
 from trid3nt.settings import dictionary as settings_dictionary
 from trid3nt.settings import input_dir as settings_input_dir
 from trid3nt.engines.epanet.modules.module import (
@@ -142,16 +140,6 @@ def _row(slot: Any) -> dict[str, Any]:
     return row
 
 
-@register_tool(
-    AtomicToolMetadata(
-        name="describe_keywords",
-        ttl_class="live-no-cache",
-    ),
-    read_only_hint=True,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=True,
-)
 def describe_keywords(module: str = "", keyword: str | list[str] = "",
                       query: str | list[str] = "", limit: int = 12,
                       template: str = "") -> dict[str, Any]:

@@ -101,9 +101,10 @@ _SANTA_ROSA_YTD_RESPONSE = {
 
 
 def test_wfigs_promoted_as_router_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_wfigs_incident"]
+    entry = SOURCE_ENTRIES["fetch_wfigs_incident"]
     assert entry.metadata.source_class == "wfigs_incident"
     assert entry.metadata.ttl_class == "dynamic-1h"
     assert entry.metadata.cacheable is True

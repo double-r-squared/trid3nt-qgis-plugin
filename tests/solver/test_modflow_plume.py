@@ -6,7 +6,8 @@ import asyncio
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.runtime import fill as fill_mod
 from trid3nt.runtime.fill import Fill, fill as resolve_inputs
 from trid3nt.runtime.sheet import fill
@@ -28,7 +29,7 @@ def _auto_input_mode(user_settings):
 
 
 def _workflow():
-    return TOOL_REGISTRY["modflow_plume"].fn.workflow
+    return TEMPLATE_ENTRIES["modflow_plume"].fn.workflow
 
 
 def _state(monkeypatch, stated):

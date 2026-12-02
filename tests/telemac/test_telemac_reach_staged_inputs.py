@@ -78,9 +78,10 @@ def test_writing_the_manifest_requires_a_cache_bucket(monkeypatch):
 def _results(name: str) -> tuple:
     """The files this template says its run has to write, unstated where the
     deck's own RESULTS statement is the one."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return tuple(getattr(TOOL_REGISTRY[name].fn.workflow.template, "RESULTS", ()))
+    return tuple(getattr(TEMPLATE_ENTRIES[name].fn.workflow.template, "RESULTS", ()))
 
 
 def test_a_plain_tracer_run_must_produce_its_result_and_its_restart():

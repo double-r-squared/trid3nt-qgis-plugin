@@ -629,7 +629,6 @@ _DES_MOINES = (-93.655, 41.676)
 
 
 def _registered_rows():
-    from trid3nt.tools import TOOL_REGISTRY  # noqa: F401 - registers every fetcher's row
     from trid3nt.runtime.match import sources_with_coverage
 
     return sources_with_coverage()
@@ -716,10 +715,10 @@ def _declared_of_needs():
     ``of=``, and a domain's kind - which reaches the match as its ``of`` - stated
     or read off a seed, as every word a hydrography row publishes."""
     from trid3nt.inputs.slots import DOMAIN
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
     asked = set()
-    for entry in TOOL_REGISTRY.values():
+    for entry in CATALOGS["template"].values():
         workflow = getattr(entry.fn, "workflow", None)
         for row in getattr(workflow, "inputs", ()):
             if not row.data_class:

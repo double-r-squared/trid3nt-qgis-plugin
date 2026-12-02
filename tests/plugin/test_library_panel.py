@@ -73,7 +73,8 @@ class TestLibraryFetch(unittest.TestCase):
         names = [item.name for item in library.subsystems[0][1]]
         self.assertEqual(names, ["fetch_dem", "fetch_landcover"])
         first = library.subsystems[0][1][0]
-        self.assertEqual(first.kind, "tool")
+        self.assertEqual(first.kind, "source")
+        self.assertEqual(library.subsystems[1][1][0].kind, "tool")
         self.assertEqual(first.group, "fetchers")
         self.assertIn("elevation", first.description)
         self.assertIn(("source_class", "elevation"), first.facts)

@@ -49,9 +49,10 @@ def _inputs_of(workflow, supplied):
 
 def _resolved_rows(**supplied):
     """The REAL rows: what the fill answers for this template's values."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY[_TEMPLATE].fn.workflow
+    workflow = TEMPLATES[_TEMPLATE].fn.workflow
     return workflow, _inputs_of(workflow, supplied)
 
 
@@ -94,9 +95,10 @@ def test_a_granularity_stated_as_a_keyword_is_read_off_the_one_map() -> None:
     """A lever the module carries as a KEYWORD is read where a value's is - the
     run's inputs by name: a run whose plane count the user stated is refined,
     and one left at the deck's own is a bound."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["telemac3d_stratified_flow"].fn.workflow
+    workflow = TEMPLATES["telemac3d_stratified_flow"].fn.workflow
     lever = workflow.sensitivity.lever
     assert lever == "NUMBER_OF_HORIZONTAL_LEVELS"
     published = {"water_temperature"}
@@ -133,9 +135,10 @@ def test_no_declaration_and_nothing_published_are_both_no_note() -> None:
 def test_every_telemac_template_declares_its_sensitive_reads(
         template: str, quantity: str, cls: str) -> None:
     """The three named templates plus the rest of the family, from one evidence set."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY[template].fn.workflow
+    workflow = TEMPLATES[template].fn.workflow
     assert (quantity, cls) in workflow.sensitivity.rows
     # a converged class must NOT be labeled: labeling everything is labeling nothing
     for converged in ("bottom", "free_surface", "sheltering_ratio"):
@@ -147,10 +150,11 @@ def test_every_declared_quantity_is_one_a_template_publishes() -> None:
     caption this template gives one of its own reads or a variable its module
     writes - never a field of its own."""
     from trid3nt.render.formats import quantity_of
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
     from trid3nt.engines.telemac.modules import wrapper_for
 
-    for entry in TOOL_REGISTRY.values():
+    for entry in TEMPLATES.values():
         workflow = getattr(getattr(entry, "fn", None), "workflow", None)
         if workflow is None or not workflow.sensitivity:
             continue
@@ -170,9 +174,10 @@ def test_the_spacing_is_read_off_the_mesh_the_run_published() -> None:
     """The edge is a fact of the SOLVE, so the note reads the solve step's own
     record rather than a field on the layer."""
     from trid3nt.runtime.workflow import RunResult
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY[_TEMPLATE].fn.workflow
+    workflow = TEMPLATES[_TEMPLATE].fn.workflow
     run = RunResult(value=None)
     run.results[workflow.solve_step] = {"mesh_size_m": 62.5}
     assert workflow._mesh_size_m(run) == 62.5
@@ -181,9 +186,10 @@ def test_the_spacing_is_read_off_the_mesh_the_run_published() -> None:
 def test_the_published_set_is_the_run_s_own_layers() -> None:
     """What a run published is read off its own record."""
     from trid3nt.runtime.workflow import RunResult
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY[_TEMPLATE].fn.workflow
+    workflow = TEMPLATES[_TEMPLATE].fn.workflow
     run = RunResult(value=None)
     run.outputs.append({"quantity": "water_depth"})
     run.outputs.append({"quantity": None})

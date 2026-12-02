@@ -14,7 +14,9 @@ import numpy as np
 import pytest
 import rasterio.transform as _rt
 
-from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
+from trid3nt.entries import CATALOGS
+from trid3nt.entries import CATALOGS
+from trid3nt.tools import RegisteredTool
 from trid3nt.sources._fetch_common import (
     BboxInvalidError,
     PixelBudgetExceededError,
@@ -26,7 +28,7 @@ from trid3nt_contracts.execution import DemLayerURI, LayerURI
 FORT_MYERS_BBOX = (-81.9, 26.55, -81.8, 26.68)
 _WA_STATE_BBOX = (-124.837922, 45.543029, -116.914037, 49.003324)
 
-fetch_dem = TOOL_REGISTRY["fetch_dem"].fn
+fetch_dem = CATALOGS["source"]["fetch_dem"].fn
 
 
 
@@ -49,10 +51,10 @@ def _patch_copernicus_seam(monkeypatch, **mock_kw):
     """Swap the fetch_copernicus_dem registry entry for a MagicMock-carrying one."""
     from unittest.mock import MagicMock
 
-    orig = TOOL_REGISTRY["fetch_copernicus_dem"]
+    orig = CATALOGS["source"]["fetch_copernicus_dem"]
     spy = MagicMock(**mock_kw)
     monkeypatch.setitem(
-        TOOL_REGISTRY, "fetch_copernicus_dem",
+        CATALOGS["source"], "fetch_copernicus_dem",
         RegisteredTool(metadata=orig.metadata, fn=spy, module=orig.module),
     )
     return spy
@@ -91,7 +93,7 @@ def _fake_dem_dataarray(bounds, crs="EPSG:4326"):
 
 
 def test_fetch_dem_is_registered_with_static_30d():
-    entry = TOOL_REGISTRY["fetch_dem"]
+    entry = CATALOGS["source"]["fetch_dem"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "dem"
     assert entry.metadata.cacheable is True

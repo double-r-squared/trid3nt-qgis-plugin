@@ -113,9 +113,10 @@ def test_the_template_states_the_method_and_fill_refuses_one_pestpp_does_not_cal
     import trid3nt_server.main as main
 
     main._import_tools_registry()
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY["calibrate"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["calibrate"].fn.workflow
     (method,) = [row for row in workflow.inputs if row.name == "method"]
     assert method.default == "ies"
     stated = SimpleNamespace(keywords={"noptmax": 2}, carried={}, inputs={"method": SimpleNamespace(value="opt")})

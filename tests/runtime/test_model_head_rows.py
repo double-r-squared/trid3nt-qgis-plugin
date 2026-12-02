@@ -11,7 +11,8 @@ import asyncio
 import pytest
 
 from trid3nt.inputs.run_notes import bind_notes, drain_notes
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATES = CATALOGS["template"]
 from trid3nt.sources._router.errors import router_empty_error
 from trid3nt.runtime.match import Need
 from trid3nt.runtime import fill
@@ -22,7 +23,7 @@ _NAMES = ("water_table", "water_table_depth", "saturated_thickness")
 
 
 def _rows(template="modflow_plume"):
-    workflow = TOOL_REGISTRY[template].fn.workflow
+    workflow = TEMPLATES[template].fn.workflow
     return {row.name: row for row in workflow.inputs if row.name in _NAMES}
 
 

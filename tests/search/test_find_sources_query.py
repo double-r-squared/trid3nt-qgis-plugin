@@ -16,9 +16,9 @@ def registry():
     import trid3nt_server.main as _main
 
     _main._import_tools_registry()
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
-    return TOOL_REGISTRY
+    return CATALOGS["source"]
 
 
 @pytest.fixture(scope="module")
@@ -38,8 +38,29 @@ def _ranked(text, index):
 def test_the_source_index_holds_every_spec_served_fetcher_and_nothing_else(registry, source_index):
     from trid3nt.sources._router.registration import registered_spec_names
 
-    assert set(source_index.tool_names) == registered_spec_names()
+    assert set(source_index.tool_names) == registered_spec_names() | {"geocode_location", "lookup_precip_return_period"}
     assert len(source_index.tool_names) == len(set(source_index.tool_names))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "edits"), [
+    ("geocode_location", {"query": "Portland, Oregon"}),
+    ("lookup_precip_return_period", {"location": [45.5, -122.7], "duration_hours": 24, "return_period_years": 100}),
+])
+async def test_legacy_sources_round_trip_from_search_handle(registry, name, edits):
+    from trid3nt_harness.tools.search.fetch import resolve_fetch
+    from trid3nt.render.uri_registry import SessionUriRegistry, activate_registry, deactivate_registry
+
+    held = SessionUriRegistry(session_id="legacy-source")
+    token = activate_registry(held)
+    try:
+        response = await find_sources(query=name)
+    finally:
+        deactivate_registry(token)
+    row = next(row for row in response["results"] if row["source"] == name)
+    assert row["status"].startswith("needs:")
+    assert resolve_fetch({"source": row["handle"], "edits": edits}, held) == (name, edits)
+    assert resolve_fetch({"source": name, "args": edits}) == (name, edits)
 
 
 @pytest.mark.asyncio

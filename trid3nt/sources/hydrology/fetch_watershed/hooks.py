@@ -109,9 +109,9 @@ def _dem(spec: SourceSpec, bbox: tuple[float, float, float, float],
     Its typed errors are re-raised naming THIS tool's parameter for the source, so
     the retry the DEM names is one the caller can actually make; the underlying
     code and message ride along verbatim."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
 
-    entry = TOOL_REGISTRY.get("fetch_dem")
+    entry = CATALOGS["source"].get("fetch_dem")
     if entry is None:
         raise router_upstream_error(
             spec.error_code_prefix, "fetch_dem is not registered, so no elevation "

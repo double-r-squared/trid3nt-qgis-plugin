@@ -115,9 +115,10 @@ def test_an_argument_the_tool_does_not_declare_is_refused_by_name():
     nothing is close to says so, and nothing is launched."""
     import asyncio
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    out = asyncio.run(TOOL_REGISTRY["telemac_dye_release"].fn(
+    out = asyncio.run(TEMPLATES["telemac_dye_release"].fn(
         spill_duraton_s=600.0, cores=8, description="a dye run"))
     said = out["error_message"]
     assert out["status"] == "error" and out["error_code"] == "INPUT_UNNAMED"
@@ -134,9 +135,10 @@ def test_a_call_carrying_input_mode_is_refused_by_name():
     """The mode is the person's setting, so a call stating it is an unknown input like any other."""
     import asyncio
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    out = asyncio.run(TOOL_REGISTRY["telemac_dye_release"].fn(input_mode="auto"))
+    out = asyncio.run(TEMPLATES["telemac_dye_release"].fn(input_mode="auto"))
     assert out["status"] == "error" and out["error_code"] == "INPUT_UNNAMED"
     assert "'input_mode' is not an input of telemac_dye_release" in out["error_message"]
 
@@ -145,9 +147,10 @@ def test_a_required_param_is_required_on_the_schema_and_says_so_on_its_line():
     """What the fill refuses unstated is what the model is told it must state:
     the schema's ``required`` and the docstring line read the same predicate."""
     from trid3nt_harness.model.adapters.adapter import _tool_schema
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    fn = TOOL_REGISTRY["telemac_rain_on_grid"].fn
+    fn = TEMPLATES["telemac_rain_on_grid"].fn
     wired = [p for p in fn.workflow.inputs if p.fills_from_user]
     required = [p.name for p in wired if p.required]
     assert "pour_point" in required
@@ -163,9 +166,10 @@ def test_values_and_rows_are_documented_in_one_section_in_wire_order():
     """One body, one section: required values, defaulted ones, then the optional
     values and the rows in the order the wire carries them, each row's line still
     saying what a supplied layer is and how the run fills it otherwise."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    fn = TOOL_REGISTRY["telemac_rain_on_grid"].fn
+    fn = TEMPLATES["telemac_rain_on_grid"].fn
     doc = fn.__doc__
     assert "Context layers:" not in doc and doc.count("\nParams:\n") == 1
     block = doc[doc.index("\nParams:\n"):doc.index("\nSheet: ")]
@@ -182,10 +186,11 @@ def test_values_and_rows_are_documented_in_one_section_in_wire_order():
 
 
 def test_every_declared_param_is_on_the_real_tools_wire_and_docstring():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
     for name in ("telemac_do_sag", "telemac_dye_release"):
-        fn = TOOL_REGISTRY[name].fn
+        fn = TEMPLATES[name].fn
         declared = {p.name for p in fn.workflow.inputs}
         assert {"event_time", "vertical_frame"} <= declared
         assert declared <= set(inspect.signature(fn).parameters)
@@ -195,10 +200,11 @@ def test_every_declared_param_is_on_the_real_tools_wire_and_docstring():
 def test_a_stated_seated_input_reaches_the_sheet_as_the_users():
     import asyncio
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
     from seated import resolve_params
 
-    wf = TOOL_REGISTRY["telemac_do_sag"].fn.workflow
+    wf = TEMPLATES["telemac_do_sag"].fn.workflow
     from trid3nt.runtime.fill import ACCEPTED, Fill, fill
 
     state = asyncio.run(fill(Fill(workflow=wf), {"vertical_frame": "IGLD85",

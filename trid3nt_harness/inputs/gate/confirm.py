@@ -13,6 +13,7 @@ from trid3nt_contracts.gate_spec import GateSpec
 from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload, PayloadWarningEnvelopePayload
 from trid3nt_contracts.processing_contracts import CodeExecRequestPayload
 from trid3nt_contracts.ws import ErrorPayload, SpatialInputResponsePayload
+from trid3nt.entries import CATALOGS, entry_named
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt_harness.inputs.gate.cards import _build_spatial_input_request_payload, _get_hard_cap_mb, _get_warning_threshold_mb, _resolve_payload_estimator, _spatial_response_to_result
 from trid3nt.inputs.card_estimate import call_provider
@@ -86,7 +87,7 @@ def _gate_memory_key(tool_name: str, params: dict[str, Any]) -> tuple[str, str]:
 
 def _gate_spec_for(tool_name: str) -> "GateSpec | None":
     """The declared :class:`GateSpec` for ``tool_name``, or ``None`` if un-gated."""
-    entry = TOOL_REGISTRY.get(tool_name)
+    entry = TOOL_REGISTRY.get(tool_name) or entry_named(tool_name)
     if entry is None:
         return None
     return entry.metadata.gate_spec
@@ -95,7 +96,8 @@ def _confirm_tools_by_kind(kind: str) -> "frozenset[str]":
     """Registry-derived confirm-gate membership for one ``kind``, computed on read so import order cannot leave it partial."""
     return frozenset(
         name
-        for name, entry in TOOL_REGISTRY.items()
+        for registry in (TOOL_REGISTRY, CATALOGS["source"])
+        for name, entry in registry.items()
         if entry.metadata.gate_spec is not None
         and entry.metadata.gate_spec.kind == kind
     )
@@ -339,7 +341,7 @@ async def _maybe_gate_on_payload_warning(
     # needed or the user proceeds; (True, revised_args) on narrow_scope; (False, params)
     # on cancel, where the caller surfaces a typed decline to chat. An audit entry is
     # appended to ``state.payload_warning_audit_log`` on emission AND decision.
-    entry = TOOL_REGISTRY.get(tool_name)
+    entry = TOOL_REGISTRY.get(tool_name) or entry_named(tool_name)
     if entry is None:
         return True, params
     estimator_name = entry.metadata.payload_mb_estimator_name

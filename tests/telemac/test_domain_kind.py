@@ -49,9 +49,10 @@ def _picked(of: str) -> str:
 
 
 def _domain(tool: str):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    rows = {row.name: row for row in row_inputs(TOOL_REGISTRY[tool].fn.workflow)}
+    rows = {row.name: row for row in row_inputs(TEMPLATE_ENTRIES[tool].fn.workflow)}
     return rows["domain"]
 
 

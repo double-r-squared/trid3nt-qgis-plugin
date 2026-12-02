@@ -127,8 +127,12 @@ def test_the_embedding_model_loads_on_the_cpu(monkeypatch):
             return np.zeros((len(texts), 2), dtype="float32")
 
     monkeypatch.setattr(sentence_transformers, "SentenceTransformer", _Model)
+    monkeypatch.setenv("TRID3NT_EMBEDDING_MODEL", "cpu-probe")
     encode, _np, name = dd._try_sentence_transformers_backend()
-    encode(["x"])
+    try:
+        encode(["x"])
+    finally:
+        dd._sentence_transformer.cache_clear()
     assert name == "sentence_transformers" and seen == {"device": "cpu"}
 
 
@@ -188,7 +192,17 @@ def test_a_called_tool_stays_and_an_offered_unused_one_is_dropped(warm_index):
 @pytest.mark.parametrize("text,needed", MULTI_STEP)
 def test_every_tool_a_multi_step_message_needs_is_offered_in_round_one(warm_index, text, needed):
     offered = tr.retrieve_visible_tools(text, None, 8)
-    assert set(needed) <= offered, sorted(set(needed) - offered)
+    import asyncio
+    from trid3nt.entries import CATALOGS
+
+    for name in needed:
+        kind = next((kind for kind, catalog in CATALOGS.items() if name in catalog), None)
+        if kind is None:
+            assert name in offered
+        else:
+            assert name not in offered
+            hits = asyncio.run(dd.search_tools(text, top_k=8, kind=kind))["results"]
+            assert name in {row["entry"] for row in hits}
 
 
 def test_the_split_is_what_offers_the_second_steps_tool(warm_index, user_settings):

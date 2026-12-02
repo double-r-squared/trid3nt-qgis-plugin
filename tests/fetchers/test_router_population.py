@@ -92,9 +92,10 @@ def _patch_worldpop_download(monkeypatch, status: int = 200, data: bytes | None 
 
 
 def test_population_promoted_as_library_delegate_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_population"]
+    entry = SOURCE_ENTRIES["fetch_population"]
     assert entry.metadata.source_class == "population"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -109,18 +110,20 @@ def test_population_promoted_as_library_delegate_spec():
 def test_population_signature_matches_twin():
     import inspect
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    p = inspect.signature(TOOL_REGISTRY["fetch_population"].fn).parameters
+    p = inspect.signature(SOURCE_ENTRIES["fetch_population"].fn).parameters
     assert list(p) == ["bbox", "dataset", "target_resolution_m", "_extra_ignored"]
     assert p["dataset"].default == "worldpop_2020"
     assert p["target_resolution_m"].default == 1000
 
 
 def test_population_docstring_is_worldpop_only():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = TOOL_REGISTRY["fetch_population"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["fetch_population"].fn.__doc__ or ""
     assert "WorldPop" in doc
     # The ACS leg is dropped; the doc names only the WorldPop surface.
     assert "Census" not in doc
@@ -137,14 +140,15 @@ def test_acs_dataset_rejected_as_input_error():
 
 def test_acs_request_never_reaches_network(monkeypatch):
     """A full acs_2022 call raises pre-network (validate runs before read_through)."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
     def _no_net(*_a, **_kw):  # pragma: no cover -- must not be reached
         raise AssertionError("requests.get must NOT be called for an acs_* dataset")
 
     monkeypatch.setattr(worldpop.requests, "get", _no_net)
     with pytest.raises(RouterInputError):
-        TOOL_REGISTRY["fetch_population"].fn(bbox=list(FORT_MYERS_BBOX), dataset="acs_2022")
+        SOURCE_ENTRIES["fetch_population"].fn(bbox=list(FORT_MYERS_BBOX), dataset="acs_2022")
 
 
 

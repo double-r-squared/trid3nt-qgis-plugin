@@ -62,13 +62,14 @@ def test_run_solver_rejects_unregistered_solver(reset_solver_di_seams) -> None:
     """A solver nobody registered raises ``SolverNotRegisteredError`` before any
     dispatch, and the refusal NAMES what is registered - borrowing another engine's
     spec is worse than a loud failure."""
+    loaded = set(LOCAL_SOLVER_SPEC_REGISTRY)
     with pytest.raises(SolverNotRegisteredError) as exc_info:
         run_solver(solver="not_an_engine", model_setup_uri="s3://x/y.json")
     message = str(exc_info.value)
     assert "not_an_engine" in message
     # The refusal quotes the roster, so a caller can see what it could have asked.
     assert "telemac" in message
-    assert set(LOCAL_SOLVER_SPEC_REGISTRY) >= {"telemac"}
+    assert set(LOCAL_SOLVER_SPEC_REGISTRY) == loaded
 
 
 

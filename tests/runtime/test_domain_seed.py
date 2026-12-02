@@ -43,9 +43,10 @@ def test_with_the_seed_stated_the_match_is_asked(monkeypatch):
     "telemac_water_temperature", "telemac_ice_cover", "telemac3d_stratified_flow",
     "telemac_eutrophication", "telemac_channel_dredging"])
 def test_a_pure_seed_is_stated_never_required(tool):
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATES = CATALOGS["template"]
 
-    workflow = TOOL_REGISTRY[tool].fn.workflow
+    workflow = TEMPLATES[tool].fn.workflow
     name = "seed_point" if tool == "telemac_channel_dredging" else "seed"
     row = workflow.input(name)
     assert row.stated_only and not row.required

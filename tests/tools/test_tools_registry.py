@@ -11,6 +11,7 @@ import pytest
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt import tools as agent_tools
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import (
     RegisteredTool,
     ToolRegistrationError,
@@ -107,10 +108,11 @@ def test_eager_import_registers_meta_tools():
     A module-level ``@register_tool`` fires at package import with no fixture, and
     the dead ``mongo_query`` stub must NOT be there."""
     # No fixture: we deliberately use the live registry populated by import.
-    assert "run_pyqgis" in agent_tools.TOOL_REGISTRY
+    assert "run_pyqgis" not in agent_tools.TOOL_REGISTRY
+    assert "run_pyqgis" in CATALOGS["qgis"]
     assert "mongo_query" not in agent_tools.TOOL_REGISTRY
 
-    ce = agent_tools.TOOL_REGISTRY["run_pyqgis"]
+    ce = CATALOGS["qgis"]["run_pyqgis"]
     assert ce.metadata.ttl_class == "live-no-cache"
     assert ce.metadata.cacheable is False
 
@@ -134,7 +136,9 @@ def test_global_query_scope_audit():
 
     A tool is global-capable when its natural use is a no-bbox query with a bounded
     payload; everything else is bbox-required, a wrong ``True`` being a huge download."""
-    registry = agent_tools.TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+
+    registry = CATALOGS["source"]
 
     # Tools that legitimately run global/CONUS-wide with no bbox.
     expected_global_capable = {

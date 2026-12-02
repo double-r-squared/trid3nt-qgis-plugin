@@ -43,13 +43,12 @@ class _FakeState:
         self.gate_decisions_this_turn: dict = {}
 
 
-def test_session_tools_in_hot_set() -> None:
-    """The two session tools sit in the always-visible retrieval floor, so the
-    model never narrates a false 'cannot run that' when one is not retrieved."""
+def test_session_operations_are_catalog_entries() -> None:
+    from trid3nt.entries import CATALOGS
     from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
 
-    assert "run_pyqgis" in CORE_FLOOR
-    assert "run_qgis_algorithm" in CORE_FLOOR
+    assert {"run_pyqgis", "run_qgis_algorithm"} <= set(CATALOGS["qgis"])
+    assert CORE_FLOOR.isdisjoint(CATALOGS["qgis"])
 
 
 # Turn-memory fix (bbox-gate-retry-loop) - a live drive found a

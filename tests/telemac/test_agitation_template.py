@@ -16,16 +16,18 @@ from seated import value_inputs, row_inputs
 
 def _declared():
     """The template module the registration was handed, by its own names."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY["artemis_harbor_agitation"].fn.workflow.template
+    return TEMPLATE_ENTRIES["artemis_harbor_agitation"].fn.workflow.template
 
 
 def _rows():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     return {row.name: row
-            for row in row_inputs(TOOL_REGISTRY["artemis_harbor_agitation"].fn.workflow)}
+            for row in row_inputs(TEMPLATE_ENTRIES["artemis_harbor_agitation"].fn.workflow)}
 
 
 def test_the_domain_is_asked_for_as_the_land_water_edge():
@@ -93,10 +95,11 @@ def test_the_mesh_is_cut_from_the_domain_polygon_and_not_from_a_box():
 def test_the_template_declares_no_domain_twin():
     """The domain, its bed and its resolution are the slots' - a param of the
     same name beside them would be two statements of one thing."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     params = {p.name for p in
-              value_inputs(TOOL_REGISTRY["artemis_harbor_agitation"].fn.workflow)}
+              value_inputs(TEMPLATE_ENTRIES["artemis_harbor_agitation"].fn.workflow)}
     assert params.isdisjoint({"location", "bbox", "river_geometry_uri",
                               "reach_length_km"})
 
@@ -106,9 +109,10 @@ def test_every_slot_reaches_the_wire(name: str):
     """A slot the caller cannot name is a slot only a fetcher can fill."""
     import inspect
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    fn = TOOL_REGISTRY["artemis_harbor_agitation"].fn
+    fn = TEMPLATE_ENTRIES["artemis_harbor_agitation"].fn
     assert name in inspect.signature(fn).parameters
     assert f"{name}: " in (fn.__doc__ or "")
 

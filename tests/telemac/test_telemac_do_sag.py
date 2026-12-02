@@ -60,9 +60,10 @@ def test_waqtel_o2_reproduces_streeter_phelps():
 
 # --- the declaration --------------------------------------------------------- #
 def _workflow():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY["telemac_do_sag"].fn.workflow
+    return TEMPLATE_ENTRIES["telemac_do_sag"].fn.workflow
 
 
 def _template():
@@ -123,11 +124,12 @@ def test_the_outfall_seeds_the_domain_match():
     spelling of the same point."""
     import inspect
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     domain = row_inputs(_template().INPUTS)[0]
     assert domain.coercion["near"] == "outfall_coords"
-    wire = set(inspect.signature(TOOL_REGISTRY["telemac_do_sag"].fn).parameters)
+    wire = set(inspect.signature(TEMPLATE_ENTRIES["telemac_do_sag"].fn).parameters)
     assert "outfall_coords" in wire
     assert {"domain", "bed"} <= wire
     assert not {"location", "bbox", "river_geometry_uri",
@@ -140,10 +142,11 @@ def test_the_ex_release_params_are_gone_from_the_declared_wire():
     wire the model is offered - a caller naming the old name gets no such slot."""
     import inspect
 
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
     declared = {p.name for p in value_inputs(_workflow())}
-    wire = set(inspect.signature(TOOL_REGISTRY["telemac_do_sag"].fn).parameters)
+    wire = set(inspect.signature(TEMPLATE_ENTRIES["telemac_do_sag"].fn).parameters)
     gone = {"effluent_q_m3s", "effluent_do_mgl", "effluent_bod_mgl"}
     assert not (declared & gone) and not (wire & gone)
 

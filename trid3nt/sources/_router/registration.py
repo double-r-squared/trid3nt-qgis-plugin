@@ -176,21 +176,21 @@ def _validate_hooks(spec: SourceSpec) -> None:
 
 def register_spec(spec: SourceSpec) -> str:
     """Register the row-driven surface as THE tool under ``spec.name`` and return it; idempotent (a repeat re-records the row)."""
-    from trid3nt import tools as _tools
+    from trid3nt.entries import CATALOGS
     from . import router  # noqa: F401 -- imported before the lock, which guards only the register itself
 
     _validate_hooks(spec)
     name = spec.name
     sig, annotations = promoted_signature(spec)
     with _REGISTER_LOCK:
-        if _tools.TOOL_REGISTRY.peek(name) is not None:
+        if CATALOGS["source"].peek(name) is not None:
             _SPEC_REGISTRY[name] = spec
             return name
         return _promote(spec, sig, annotations)
 
 
 def _promote(spec: SourceSpec, sig: inspect.Signature, annotations: dict[str, Any]) -> str:
-    from trid3nt import tools as _tools
+    from trid3nt.entries import register_entry
     from . import router
 
     name = spec.name
@@ -207,7 +207,7 @@ def _promote(spec: SourceSpec, sig: inspect.Signature, annotations: dict[str, An
     _promoted.__annotations__ = dict(annotations)
 
     metadata = router.synthesize_metadata(spec)
-    _tools.register_tool(metadata)(_promoted)
+    register_entry("source", metadata)(_promoted)
     _SPEC_REGISTRY[name] = spec
     logger.info(
         "router.registration: promoted row-driven tool %s (source_class=%s)",
@@ -272,7 +272,7 @@ def register_source(name: str) -> str:
 
 
 def clear_specs_for_tests() -> None:
-    """Drop all recorded rows (tests only); does NOT unregister from TOOL_REGISTRY."""
+    """Drop recorded specs for tests while retaining their source executors."""
     global _SPEC_ROWS
     _SPEC_REGISTRY.clear()
     _SPEC_ROWS = {}

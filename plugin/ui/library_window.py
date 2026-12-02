@@ -147,7 +147,7 @@ class LibraryWindow(QDockWidget):
         """Repaint the tree from a listing and select its first group. Replaces
         whatever was shown, search hits included."""
         self.group_tree.clear()
-        tools_root = QTreeWidgetItem(["Tools"])
+        tools_root = QTreeWidgetItem(["Tools and entries"])
         tools_root.setData(0, _ITEMS_ROLE, None)
         for name, items in library.subsystems:
             node = QTreeWidgetItem([f"{name} ({len(items)})"])
@@ -176,11 +176,12 @@ class LibraryWindow(QDockWidget):
             self.group_tree.setCurrentItem(first)
         else:
             self._show_items([], "")
-        counts = (
-            f"{sum(len(i) for _, i in library.subsystems)} tools, "
+        items = [item for _, group in library.subsystems for item in group]
+        tool_count = sum(item.kind == "tool" for item in items)
+        self.status_label.setText(
+            f"{tool_count} tools, {len(items) - tool_count} entries, "
             f"{len(library.classes)} data classes"
         )
-        self.status_label.setText(counts)
 
     def set_hits(self, query: str, hits: List[LibraryItem]) -> None:
         """Show ranked search hits in place of a group's entries. The tree keeps

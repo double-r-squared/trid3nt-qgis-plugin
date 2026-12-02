@@ -16,7 +16,8 @@ from trid3nt_contracts.coverage import SourceChoice, SourceOption
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.render.uri_registry import SOURCE_HANDLE_RE, held_source_request
-from trid3nt.tools import TOOL_REGISTRY, register_tool
+from trid3nt.entries import CATALOGS
+from trid3nt.tools import register_tool
 from trid3nt_harness.tools.search.find_sources.find_sources import params_line, window_of
 from trid3nt.runtime.match import (
     AROUND_PLACE_DEG, Need, filled, unreached, window_params)
@@ -69,8 +70,6 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
     """The source a ``fetch`` call names and the arguments to call it with; refuses an unknown source, row or argument by name.
 
     ``held`` is the session's registry a row handle is read from; without it, the registry active for this dispatch."""
-    from trid3nt.sources._router.registration import get_spec, registered_spec_names
-
     named = str(params.get("source") or "").strip()
     stray = sorted(k for k in params if k not in ("source", "args", "edits")
                    and not str(k).startswith("_"))
@@ -86,7 +85,7 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
     else:
         if params.get("edits"):
             raise FetchArgError("edits change a find_sources row: pass its handle, e.g. fetch('S1', edits={...}).")
-        sources = sorted(registered_spec_names())
+        sources = sorted(CATALOGS["source"])
         name = named if named in sources else f"fetch_{named}"
         if name not in sources:
             near = difflib.get_close_matches(named, sources, n=_NEAREST, cutoff=0.5)
@@ -95,13 +94,21 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
                 "Ask find_sources for the sources that hold what you want.")
         args = _object(params.get("args"), "args", name)
     # The source's own alias table maps the spellings it knows; whatever is left unnamed by the row is refused, not dropped.
-    kwargs = normalize_args(name, dict(args or {}), TOOL_REGISTRY[name].fn)
-    spec = get_spec(name)
-    unknown = sorted(k for k in kwargs if k not in spec.params and k not in _CONTROL_KEYS
+    kwargs = normalize_args(name, dict(args or {}), CATALOGS["source"][name].fn)
+    parameters = _parameters(name)
+    unknown = sorted(k for k in kwargs if k not in parameters and k not in _CONTROL_KEYS
                      and k not in _SILENT_DROP)
     if unknown:
-        raise FetchArgError(_unknown_message(name, spec, unknown))
+        raise FetchArgError(_unknown_message(name, parameters, unknown))
     return name, kwargs
+
+
+def _parameters(name: str):
+    from inspect import signature
+    from trid3nt.sources._router.registration import get_spec
+
+    spec = get_spec(name)
+    return spec.params if spec is not None else signature(CATALOGS["source"][name].fn).parameters
 
 
 def _object(value: Any, called: str, name: str) -> dict[str, Any]:
@@ -131,14 +138,20 @@ def _from_handle(handle: str, edits: dict[str, Any], held: Any) -> tuple[str, di
     if row is None:
         raise FetchSourceError(f"no row {handle} in this case; find_sources again.")
     name, args = str(row["source"]), dict(row.get("args") or {})
+    if name not in CATALOGS["source"]:
+        raise FetchSourceError(f"{handle} names an unavailable source {name!r}; find_sources again.")
     if not edits:
         return name, args
-    params = list(getattr(get_spec(name), "params", {}) or {})
-    unknown = [key for key in edits if key not in _OUR_WORDS and key not in params]
+    params = list(_parameters(name))
+    spec = get_spec(name)
+    editable = [*(_OUR_WORDS if spec is not None else ()), *params]
+    unknown = [key for key in edits if key not in editable]
     if unknown:
         raise FetchArgError(
             f"{', '.join(repr(k) for k in unknown)} is not editable on {handle}; its editable "
-            f"names: {', '.join([*_OUR_WORDS, *params])}.")
+            f"names: {', '.join(editable)}.")
+    if spec is None:
+        return name, {**args, **edits}
     box = row.get("box")
     if "box" in edits or "bbox" in edits:
         box = _box(edits.get("box", edits.get("bbox")), handle)
@@ -176,13 +189,13 @@ def _box(value: Any, handle: str) -> list[float]:
     raise FetchArgError(f"box on {handle} is [west, south, east, north] or a [lon, lat] point; got {value!r}.")
 
 
-def _unknown_message(name: str, spec: Any, unknown: list[str]) -> str:
+def _unknown_message(name: str, parameters: Mapping[str, Any], unknown: list[str]) -> str:
     """The refusal naming each argument the source does not take, the nearest parameter, and every parameter it has."""
     said = []
     for key in unknown:
-        near = difflib.get_close_matches(key, list(spec.params), n=1, cutoff=0.5)
+        near = difflib.get_close_matches(key, list(parameters), n=1, cutoff=0.5)
         said.append(f"{key!r} is not a parameter of {name}" + (f"; did you mean {near[0]!r}?" if near else ""))
-    return "; ".join(said) + f". Its parameters: {params_line(spec)}."
+    return "; ".join(said) + f". Its parameters: {', '.join(parameters)}."
 
 
 @register_tool(
@@ -215,7 +228,7 @@ def fetch(
     """
     name, kwargs = resolve_fetch({"source": source, "args": args, "edits": edits,
                                   **_extra_ignored})
-    return TOOL_REGISTRY[name].fn(**kwargs)
+    return CATALOGS["source"][name].fn(**kwargs)
 
 
 fetch.param_descriptions = {  # type: ignore[attr-defined]

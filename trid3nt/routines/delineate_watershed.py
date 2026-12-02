@@ -32,7 +32,7 @@ from trid3nt.routines._hydrology_common import (
     snap_and_delineate_index_space,
 )
 from trid3nt.routines.condition_dem import _layer as _resolve_layer
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 
 __all__ = ["WatershedPointNotViableError", "delineated_watershed", "delineate_watershed"]
 
@@ -226,7 +226,7 @@ def delineated_watershed(dem: Any, at: Any, *, output_dir: str | None = None) ->
 _METADATA = AtomicToolMetadata(name="delineate_watershed", ttl_class="live-no-cache", source_class=None)
 
 
-@register_tool(_METADATA, read_only_hint=False, open_world_hint=False,
+@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False,
                destructive_hint=False, idempotent_hint=True)
 def delineate_watershed(dem: Any = None, at: Any = None,
                         **_extra_ignored: Any) -> LayerURI:

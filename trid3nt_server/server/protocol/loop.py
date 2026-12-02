@@ -617,6 +617,10 @@ async def run_server(host: str | None = None, port: int | None = None) -> None:
         try:
             from trid3nt_harness.tools.search.search_tools import search_tools as _dd_warm
             await asyncio.to_thread(_dd_warm._get_index)
+            from trid3nt.entries import CATALOGS
+
+            for kind in CATALOGS:
+                await asyncio.to_thread(_dd_warm._get_entry_index, kind)
             logger.info("tool_retrieval: discover index warmed at startup")
         except Exception:  # noqa: BLE001 -- warm is best-effort
             logger.warning(

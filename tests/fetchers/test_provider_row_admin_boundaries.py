@@ -16,7 +16,8 @@ import pytest
 from trid3nt_contracts.ws import LayerResponsePayload
 from trid3nt.session.processing import SessionUnavailableError
 from trid3nt import sources as fetchers
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterError
 from trid3nt.sources._router.executors import qgis_provider
@@ -52,7 +53,7 @@ def test_the_row_is_a_provider_row_in_mode_materialise() -> None:
     assert _SPEC.ingest["qgis_provider"]["mode"] == "materialise"
     assert _SPEC.hooks is None or not _SPEC.hooks.model_dump(exclude_none=True)
     assert _SPEC.output.layer_type == "vector" and _SPEC.output.ext == "fgb"
-    assert TOOL_REGISTRY[_NAME].metadata.cacheable is True
+    assert SOURCE_ENTRIES[_NAME].metadata.cacheable is True
 
 
 @pytest.mark.parametrize(
@@ -88,7 +89,7 @@ def test_it_refuses_by_name_with_no_session(monkeypatch) -> None:
 
     monkeypatch.setattr(emission, "current_emitter", lambda: None)
     with pytest.raises(SessionUnavailableError, match="administrative_boundaries"):
-        TOOL_REGISTRY[_NAME].fn(level="county", bbox=_BBOX)
+        SOURCE_ENTRIES[_NAME].fn(level="county", bbox=_BBOX)
 
 
 def test_the_export_lands_under_the_row_shaped_key(monkeypatch, loop_thread, fake_s3):

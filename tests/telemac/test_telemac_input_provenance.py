@@ -33,10 +33,11 @@ def _auto_input_mode(user_settings):
 
 def _resolve_bare(tool_name: str, location: str):
     """The door-1 sheet a BARE ``{"location": ...}`` invocation resolves to."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from seated import resolve_params
 
-    workflow = TOOL_REGISTRY[tool_name].fn.workflow
+    workflow = TEMPLATE_ENTRIES[tool_name].fn.workflow
     supplied, err = asyncio.run(_normalized(workflow, {}))
     assert err is None, f"{tool_name} refused a bare location: {err}"
     return workflow, asyncio.run(resolve_params(value_inputs(workflow), supplied))
@@ -47,14 +48,15 @@ def test_an_unsupplied_moment_is_no_verdict_and_never_invented(
         tool_name: str, location: str) -> None:
     """Nobody sent a moment: a template reading a record refuses naming event_time and holds none;
     one reading no record proceeds with none."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from trid3nt.runtime import fill as fill_mod
     from trid3nt.runtime.fill import Fill, fill
 
     async def _held(env, decl):
         return decl.name
 
-    workflow = TOOL_REGISTRY[tool_name].fn.workflow
+    workflow = TEMPLATE_ENTRIES[tool_name].fn.workflow
     required = workflow.input("event_time").required
     with patch.object(fill_mod, "_produce", _held):
         state = asyncio.run(fill(Fill(workflow=workflow), {}))
@@ -81,10 +83,11 @@ def test_an_unsupplied_moment_leaves_no_provenance_row(tool_name: str,
 
 def test_a_supplied_moment_still_reads_as_the_users() -> None:
     """The abstention is about ABSENCE only: a sent moment is still the user's."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
     from seated import resolve_params
 
-    workflow = TOOL_REGISTRY["telemac_dye_release"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     supplied, err = asyncio.run(_normalized(workflow, 
         {"event_time": "2026-03-04"}))
     assert err is None, err

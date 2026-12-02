@@ -8,7 +8,8 @@ from shapely.geometry import shape
 from trid3nt.inputs.domain import domain
 from trid3nt.inputs.slots import DOMAIN
 from trid3nt.inputs.user_input import UserInputError
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.runtime.fill import _Env, _span_km
 from trid3nt.runtime.workflow import REACH_LENGTH
 
@@ -24,7 +25,7 @@ _BANK = {"type": "Polygon", "coordinates": [[
 
 
 def _row(name):
-    workflow = TOOL_REGISTRY[name].fn.workflow
+    workflow = TEMPLATE_ENTRIES[name].fn.workflow
     return workflow, next(r for r in workflow.inputs if r.slot is DOMAIN)
 
 
@@ -36,7 +37,7 @@ def test_every_span_stating_template_lists_the_reach_with_its_own_default(name, 
 
 
 def test_a_template_stating_no_span_whose_seed_may_stand_in_a_river_lists_the_reach_as_asked():
-    workflow = TOOL_REGISTRY["telemac3d_stratified_flow"].fn.workflow
+    workflow = TEMPLATE_ENTRIES["telemac3d_stratified_flow"].fn.workflow
     reach = next(r for r in workflow.inputs if r.name == REACH_LENGTH.name)
     assert reach.stated_only and "states none, so a run on a river asks for it" in reach.desc
     _workflow, row = _row("telemac3d_stratified_flow")
@@ -46,7 +47,7 @@ def test_a_template_stating_no_span_whose_seed_may_stand_in_a_river_lists_the_re
 
 @pytest.mark.parametrize("name", ["modflow_water_table", "tomawac_wave_driven_currents", "geoclaw_tsunami_inundation"])
 def test_a_domain_of_its_own_kind_lists_no_reach(name):
-    workflow = TOOL_REGISTRY[name].fn.workflow
+    workflow = TEMPLATE_ENTRIES[name].fn.workflow
     assert all(r.name != REACH_LENGTH.name for r in workflow.inputs)
 
 

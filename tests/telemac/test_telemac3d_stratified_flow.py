@@ -23,9 +23,10 @@ def _module():
 
 
 def _workflow():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return TOOL_REGISTRY["telemac3d_stratified_flow"].fn.workflow
+    return TEMPLATE_ENTRIES["telemac3d_stratified_flow"].fn.workflow
 
 
 # -- what the run stands on --------------------------------------------------- #
@@ -163,9 +164,10 @@ def test_the_dissolved_params_are_gone(gone):
 def test_the_model_surface_takes_a_body_of_water_and_never_a_place():
     """Nothing on the wire names a place or a box: the domain IS the argument, and
     a place name is geocoded to a shape before it gets here."""
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    fn = TOOL_REGISTRY["telemac3d_stratified_flow"].fn
+    fn = TEMPLATE_ENTRIES["telemac3d_stratified_flow"].fn
     args = set(inspect.signature(fn).parameters)
     assert {"domain", "bed", "level", "seed"} <= args
     assert not args & {"location", "bbox"}

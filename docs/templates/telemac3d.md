@@ -8,7 +8,7 @@ Build a three-dimensional TELEMAC flow and water-column model from scratch.
 |---|---|
 | module | `telemac3d` - 355 keywords in its dictionary, of which this template states 0 |
 | solves | `trid3nt.engines.telemac.engine.solve_case` |
-| engine defaults | every keyword this template does not state keeps the engine's own default; `describe_keywords` names it with that default, and `keywords={...}` sets it |
+| engine defaults | every keyword this template does not state keeps the engine's own default; `help` names it with that default, and `keywords={...}` sets it |
 
 ## The data it consumes
 

@@ -13,7 +13,7 @@ imports it back.
 | --- | --- |
 | `__init__.py` | The package door and its version. |
 | `__main__.py` | `python -m trid3nt_server` - the way the daemon is started. |
-| `main.py` | The `trid3nt-server` console script: importing `trid3nt.tools` is what populates the registry. |
+| `main.py` | The `trid3nt-server` console script loads session tools and declared entries, then warms their search indexes. |
 
 ## Subfolders
 

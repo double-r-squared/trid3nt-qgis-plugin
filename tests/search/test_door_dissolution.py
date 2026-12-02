@@ -1,9 +1,4 @@
-"""Door dissolution: each engine template stands alone in the retrieval pool.
-
-CALLABILITY - every engine template is registered ``tier=template``,
-``source_class=workflow_dispatch`` and directly callable, and no ``tier=door``
-tool or alias survives. RETRIEVAL - each template is surfaced in the model-free
-top-8 by at least one of its natural-language corpus queries. ASCII only."""
+"""Pin the template catalog and the discoverability of each declaration."""
 
 from __future__ import annotations
 
@@ -14,7 +9,6 @@ import yaml
 
 import trid3nt_server.main as _main
 from trid3nt_harness.tools.search.search_tools import search_tools as dd
-from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
 
 #: The engine templates the tree registers. Pinned as a SET, not derived: a
 #: template that stops registering is a capability that silently left, and the
@@ -85,18 +79,12 @@ def test_no_engine_door_survives():
     assert still == set(), f"deleted door names must be gone (no alias): {sorted(still)}"
 
 
-def test_all_templates_registered_and_callable():
-    """Every engine template is registered tier=template, workflow_dispatch, and
-    directly callable (no door, no gate expansion)."""
-    reg = _full_registry()
-    registered_templates = {
-        n for n, e in reg.items() if getattr(e.metadata, "tier", "general") == "template"
-    }
-    assert registered_templates == EXPECTED_TEMPLATES, (
-        "registered tier=template set drifted from the expected set: "
-        f"missing={sorted(EXPECTED_TEMPLATES - registered_templates)} "
-        f"unexpected={sorted(registered_templates - EXPECTED_TEMPLATES)}"
-    )
+def test_all_templates_registered_in_the_catalog():
+    from trid3nt.entries import CATALOGS
+
+    reg = CATALOGS["template"]
+    assert set(reg) == EXPECTED_TEMPLATES
+    assert EXPECTED_TEMPLATES.isdisjoint(_full_registry())
     for name in EXPECTED_TEMPLATES:
         entry = reg[name]
         assert callable(entry.fn), f"{name} is not callable"
@@ -123,7 +111,8 @@ def _template_corpus() -> dict[str, list[str]]:
     return out
 
 
-def test_every_template_surfaces_in_top8(warm_index):
+@pytest.mark.asyncio
+async def test_every_template_surfaces_in_top8(warm_index):
     """Model-free retrieve_visible_tools(query, None, 8): for EACH engine
     template, at least one of its natural corpus queries surfaces it in the
     top-8. This is the discovery guarantee that lets the doors die."""
@@ -132,7 +121,12 @@ def test_every_template_surfaces_in_top8(warm_index):
     for tmpl in sorted(EXPECTED_TEMPLATES):
         queries = corpus.get(tmpl, [])
         assert queries, f"{tmpl} has NO corpus queries (retrieval-corpus-first rule)"
-        surfaced = any(tmpl in retrieve_visible_tools(q, None, 8) for q in queries)
+        surfaced = False
+        for query in queries:
+            result = await dd.search_tools(query, 8, kind="template")
+            if tmpl in {row["entry"] for row in result["results"]}:
+                surfaced = True
+                break
         if not surfaced:
             misses[tmpl] = queries
     assert not misses, (

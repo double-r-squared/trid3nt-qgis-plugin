@@ -14,7 +14,7 @@ from geopy.geocoders import Nominatim
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.inputs.review import resolve_input_gate_mode
-from trid3nt.tools import register_tool
+from trid3nt.entries import register_entry
 from trid3nt.sources.cache import read_through
 from trid3nt.sources._fetch_common import (
     BboxInvalidError,
@@ -112,7 +112,7 @@ def _fetch_nominatim_geocode_bytes(query: str) -> bytes:
     return json.dumps(structured).encode("utf-8")
 
 
-@register_tool(
+@register_entry("source",
     _GEOCODE_LOCATION_METADATA,
     # Annotations: readOnlyHint=True, openWorldHint=True (OSM Nominatim API),
     # destructiveHint=False, idempotentHint=True (cache shim deduplicates).

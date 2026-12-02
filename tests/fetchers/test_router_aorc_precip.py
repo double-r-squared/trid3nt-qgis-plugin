@@ -82,9 +82,10 @@ def _inject_read_through(monkeypatch, store: dict[str, bytes]):
 
 
 def test_aorc_promoted_as_record_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_aorc_precip"]
+    entry = SOURCE_ENTRIES["fetch_aorc_precip"]
     assert entry.metadata.source_class == "aorc_precip"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.fn.__module__.endswith("_promoted.fetch_aorc_precip")

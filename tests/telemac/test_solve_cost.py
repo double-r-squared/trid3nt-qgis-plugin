@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
+from trid3nt.entries import CATALOGS
+TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.engines.telemac.helpers.solve_cost import (
     SECONDS_PER_NODE_STEP, SERIAL_FRACTION, solve_wall_seconds)
 from trid3nt.engines.telemac.helpers.time_step import suggest_time_step_s
 
 
 def _workflow(name="telemac_dye_release"):
-    return TOOL_REGISTRY[name].fn.workflow
+    return TEMPLATE_ENTRIES[name].fn.workflow
 
 
 def test_the_steps_are_the_run_length_over_the_settles_own_step():

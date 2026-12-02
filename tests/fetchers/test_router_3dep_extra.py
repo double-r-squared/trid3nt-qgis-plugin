@@ -59,9 +59,10 @@ def _patch_tnm_read(monkeypatch, values: Any = None, nodata: Any = None, exc: Ex
 
 
 def test_3dep_promoted_as_library_delegate_spec():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = TOOL_REGISTRY["fetch_3dep_extra"]
+    entry = SOURCE_ENTRIES["fetch_3dep_extra"]
     assert entry.metadata.source_class == "3dep_extra"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -72,9 +73,10 @@ def test_3dep_promoted_as_library_delegate_spec():
 
 
 def test_3dep_docstring_carried_verbatim():
-    from trid3nt.tools import TOOL_REGISTRY
+    from trid3nt.entries import CATALOGS
+    SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = TOOL_REGISTRY["fetch_3dep_extra"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["fetch_3dep_extra"].fn.__doc__ or ""
     assert "3DEP" in doc and "arc-second" in doc
 
 
