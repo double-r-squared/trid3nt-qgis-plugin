@@ -29,7 +29,7 @@ def test_explicit_domain_overrides_a_search_on_the_bare_entry(tmp_path, kind):
     else:
         m.domain = _POLYGON
 
-    verdict = m.fill()["domain"]
+    verdict = m.run(plan=True).form["domain"]
     assert verdict.value.bbox == (-83.41, 35.05, -83.40, 35.06)
     assert verdict.origin.value == "user"
     assert verdict.value.geometry["type"] == "Polygon"
@@ -41,7 +41,7 @@ def test_required_point_uses_its_description_and_does_not_take_the_view(tmp_path
     row = m._workflow.input("pour_point")
     ambient = bind_domain(Domain(bbox=(-83.41, 35.05, -83.40, 35.06), geometry=_POLYGON))
     try:
-        form = m.fill()
+        form = m.run(plan=True).form
     finally:
         reset_domain(ambient)
     assert row.type is Point
@@ -58,13 +58,13 @@ def test_explicit_transport_detach_refuses_qualified_values(tmp_path, entry):
     m = getattr(c, entry)()
     m.Transport = {"slots": {}}
     m.gwt.IC_STRT = 0.0
-    assert m.fill()["Transport"].state != "rejected"
+    assert m.run(plan=True).form["Transport"].state != "rejected"
     m.Transport = None
-    verdict = m.fill()["Transport"]
+    verdict = m.run(plan=True).form["Transport"]
     assert verdict.code == "MODFLOW_COUPLING_REFUSED"
     assert "gwt: IC_STRT" in verdict.reason
     m.gwt.IC_STRT = None
-    assert "Transport" not in m.fill().verdicts
+    assert "Transport" not in m.run(plan=True).form.verdicts
 
 
 def test_native_telemac_detach_refuses_the_qualified_values(tmp_path):
@@ -72,9 +72,9 @@ def test_native_telemac_detach_refuses_the_qualified_values(tmp_path):
     m["COUPLING WITH"] = "WAQTEL"
     m.WATER_QUALITY_PROCESS = 1
     m.waqtel.WATER_DENSITY = 1000.0
-    assert "coupling" not in m.fill().verdicts
+    assert "coupling" not in m.run(plan=True).form.verdicts
     m["COUPLING WITH"] = None
-    verdict = m.fill()["coupling"]
+    verdict = m.run(plan=True).form["coupling"]
     assert verdict.code == "TELEMAC_COUPLING_REFUSED"
     assert "waqtel: WATER_DENSITY" in verdict.reason
 

@@ -10,8 +10,8 @@ runtime's own (`docs/design/workflows.md`).
     c = case("dye-l1")                 # the directory dye-l1 under the current one, opened or created
     m = c.telemac_dye_release(release=(lon, lat), spill_duration_s=1800, DURATION=1800.0)
     m.FRICTION_COEFFICIENT = 35        # checked on set
-    form = m.fill()                    # every input's verdict and the written, checked deck; nothing solved
-    result = m.run()                   # a Result, or a Failure
+    plan = m.run(plan=True)            # inspect plan.form for input verdicts and the checked deck
+    result = m.run()                   # a Result with the solve or the items that stopped it
 
 - `case.<template>(**values)` makes a Model over any registered template; each value is set as an attribute is.
 - `c.model("telemac2d", **values)` opens a bare TELEMAC model. The same form works for `telemac3d`,
@@ -24,7 +24,8 @@ runtime's own (`docs/design/workflows.md`).
 
 - A set runs the input's own accept - `Keyword.accept` (type, choices, arity, bounds, the box, a module's
   lock), `Input.accept` (a value's range), the shape check of a row - and raises that input's typed refusal at
-  the line; the value held before stays. `None` unstates a value.
+  the line; the value held before stays. `None` unstates a value. Input resolution and file ingestion begin at
+  `run()`. A script that only declares a model performs neither.
 - Reading a name gives the value in force: the model's, else the template's, else the module dictionary's
   own. `repr(m)` lists each with its origin.
 - The model version hashes its template pin, stated inputs, keywords, steps and strictness.
@@ -32,9 +33,9 @@ runtime's own (`docs/design/workflows.md`).
 ## From zero and existing engine files
 
 For a bare model, state the native keywords and use `files={deck_name: source}` for native assets.
-`c.model("telemac2d", steering="river.cas")` reads the steering through the engine dictionary and copies
-its local input files into the case. `c.model("mf6_gwf", simulation="mfsim.nam")` loads the native
-package graph through FloPy, retaining its grid and external files. The fill labels imported values
+`run()` reads a declared TELEMAC `steering="river.cas"` through the engine dictionary and copies its
+local inputs into the case. For MODFLOW `simulation="mfsim.nam"`, it loads the native package graph
+through FloPy, retaining its grid and external files. The fill labels imported values
 with origin `file`. In chat the same entries take staged object URIs. MODFLOW takes a ZIP with
 `mfsim.nam` at its root, so package paths resolve together. `c.model("epanet", inp="net.inp", DURATION="48:00")`
 solves a supplied EPANET network, its stated keywords overriding the file's keyword sections (`docs/design/epanet.md`).
@@ -43,29 +44,24 @@ To attach a TELEMAC body, supply `coupling=[{"module": "waqtel", "process": proc
 keywords on `m.waqtel`. Use `steering` on the body declaration to change its generated steering name,
 which is `waqtel.cas` for WAQTEL. The module and any required process come from the caller.
 
-## fill and run
+## Run and plan
 
-- `m.fill()` is the template fill (`Workflow.filled`) over what the model states and, where it is ready, the
-  engine's launch up to its deck (`Workflow.prepared`: the world, the mesh, the settle, the deck written and its
-  staged directory checked against itself) -> a `Form`: each input's `Verdict` (state, value, origin, source, code,
-  reason, remedies), `ready`, the `(code, sentence)` that keeps it from ready (an input's, or the typed refusal the
-  launch stopped on), `deck` (a `Staged`: the run id, the sha256 of every file the engine receives by its name in
-  the run directory, one sha256 over them all - the lock's deck hash - and the mesh's content key) and `checked`
-  (the staged deck passed the engine's own check; a deck is staged only once it has, and where the check refused
-  the refusal's code is `<ENGINE>_STAGED_*`). Nothing is solved. It never raises for an input; a fault in the code
-  still raises.
-- `m.run()` solves the deck the last fill wrote (`Workflow.execute(state, deck)`: the engine's `solve`, the
-  publish, the record) under a runner of its own (The runner, below) with no emitter bound: the products are
-  written to the case directory and recorded as a daemon run's are, and reach no map. It blocks and returns a
-  `Result` (run id, the typed result as the run's log carries it, the run's journal record) or a `Failure` (code,
-  sentence, and the form where the fill refused).
+- `m.run()` resolves the model's declarations, beginning with the domain. Where the inputs are ready it
+  prepares and checks the deck, then launches under the case's runner. A refused input or deck check stops
+  before solving. `m.run(plan=True)` stops after planning even when the deck is ready.
+- Both return a `Result`. `result.form` reports each input's verdict, coverage, and any checked `deck` with its
+  staged file hashes. An open item carries a typed `result.code` and `result.sentence` with its remedy. A solve
+  reports `run_id`, the typed published `value` and the journal `record`. A runner error uses the same code and
+  sentence fields. Programming faults still raise.
+- `m.run(settings={"LOCAL_CORES": 2})` states run-level settings through the existing typed settings dictionary.
 - STALENESS. A written deck is solved only while it is current: the model's `version` is the one the fill was made
   at, the model's row of the case's lock (what each input read, the template's version, the mesh key and the deck
   hash) is the one the fill left, and every staged file still hashes to the deck's sha256. No clock is read. A set
   that changes a value changes the version; another fill of the same template in the case rewrites the row. A deck
   that is not current is dropped, its staged copy removed, and the run fills again - mesh, settle and deck - before
   it solves. A deck is solved once. A model run again unchanged - the same version and deck sha256 - re-attaches to
-  its run while that run is under way and returns it once it finished complete, printing `nothing changed since run
+  its run while that run is under way and returns it once it finished complete when explicit run settings
+  also agree, printing `nothing changed since run
   <id>; change an input to re-solve`; there is no re-solve flag. PEST++ stages the first selected tool at fill. Later
   stages write their own decks when their inputs are known.
 - The run's record names `template`, `case`, `model` (the template a model was made over) and `version`; a call
@@ -74,7 +70,7 @@ which is `waqtel.cas` for WAQTEL. The module and any required process come from 
 
 ## The runner
 
-An SDK run is always detached. `m.run()` fills in the caller's process, then hands the deck to a runner it starts in
+An SDK solve is detached. `m.run()` plans in the caller's process, then hands the deck to a runner it starts in
 a session of its own (`trid3nt/workspace/runner.py`: `start`, `serve`), and waits on the run's lease and log. The
 runner is the chat's supervisor (`run_child`): it starts a child interpreter that solves the handed deck in the case
 (`solve`), relays the child's events, bounds the run by `SOLVE_BUDGET_S` and stops it on a cancel. The handoff -
@@ -96,16 +92,16 @@ deck that does not pickle refuses `SCRIPT_HANDOFF_FAILED` before any runner star
 - CANCEL. `c.runs.cancel(run_id, force=False)` stops a run from outside the script that started it -> the solver's
   `Cancelled(run_id, reason, strength)` once it has ended: the reason (`USER_STOP`) and strength are written beside
   the lease (`cancel.json`), the runner is signalled, and its child stops the container with them (graceful lets the
-  engine stop itself and keep what it wrote, `force` kills it); the waiter's `m.run()` returns a `Failure` whose code
+  engine stop itself and keep what it wrote, `force` kills it); the waiter's `m.run()` returns a `Result` whose code
   is the reason. A run whose runner is gone has its container stopped by name - a killed `docker run` client leaves
   its container running. A run the case never started refuses `RUN_UNKNOWN`.
 - BUDGET AND EPHEMERAL. A positive `SOLVE_BUDGET_S` stops the run gracefully once it passes, its reason
   `SCRIPT_TIME_BUDGET`. With `EPHEMERAL` on (off by default) the waiter beats the lease (`caller.beat`) and a run whose
   waiter misses `EPHEMERAL_BEATS` beats stops gracefully, its reason `ephemeral_lapsed`.
-- A RUNNING LOOP. `fill()`, `run()` and a study's stages run their coroutine on a private loop in a worker thread with
+- A RUNNING LOOP. `run()` and a study's stages run their coroutine on a private loop in a worker thread with
   the caller's context copied when a loop is already running in the calling thread (a notebook cell); an interrupt
   cancels it there and is raised in the caller once it has ended.
-- THE PERSON'S BINDING. What the person bound around `fill()` or `run()` (`bind_run`, e.g. `VERBOSE` 2) is held as
+- THE PERSON'S BINDING. What the person bound around `run()` (`bind_run`, e.g. `VERBOSE` 2) is held as
   theirs (`bind_person`) and stated over the run's own statements, through the fill and into the runner.
 
 The case lock's read-modify-write (`Lock.edited`, every `save`) holds an exclusive file lock on `.trid3nt.lock.hold`
@@ -291,25 +287,24 @@ next where that held nothing - so a chat run picks as it always has.
 
 ## Generating a case script
 
-A fill resolves the recipe's data declarations, states the settings used by its
+`run()` resolves the recipe's data declarations, states the settings used by its
 fallback steps, and writes the editable `case.py`. The recipe supplies its model
 constructor, initial assignments and declared source searches. A called
 declaration that precedes assignment-style recipes supplies its defaults through
 the constructor. Only direct assignments and link arguments are editable by the
-fill. A named branch and ordinary Python statements keep their source spans.
+run. A named branch and ordinary Python statements keep their source spans.
 
 A direct `...` asks for the named input or link argument. The registered review
-or drawing host supplies a value through the input's validation. When the fill
+or drawing host supplies a value through the input's validation. When the run
 cannot obtain one, it leaves the partial file and refuses with the location in
 `case.py`, the expected value and the blocked inputs. An ellipsis inside a
 payload or computed expression is outside the editable spans.
 
 The generated `case.py` uses jupytext percent cells and runs as
-`python case.py`. Its paths are anchored at the script and its main guard keeps
-fill and solve out of the forkserver child. The lock pins the input bytes.
-`trid3nt.assist.codegen.generate(template, values, form, case_dir=...)` verifies
-the script's standalone deck against a checked SDK form. Its `Script` gives
-the text, path, check result and any typed refusal.
+`python case.py`. Its paths are anchored at the script, and its main guard calls
+`m.run()`. The lock pins the input bytes. When rendering changes the model
+identity, the SDK compares a standalone plan of the emitted bytes to the
+checked deck before writing the script.
 
 ## Scripts from chat
 
@@ -317,14 +312,14 @@ A chat case has one ordinary editable model. A different model returns a typed
 conflict directing the caller to a new case. Native studies keep their own
 study scripts and the finished model they read.
 
-The SDK fills the case script to a checked deck. The review card shows the
-unified diff against the recipe for the first fill and against the preceding
-case script for later edits. Card revisions use the SDK assignment and fill
+The SDK calls `run(plan=True)` on the case script. The review card shows the
+unified diff against the recipe for the first plan and against the preceding
+case script for later edits. Card revisions assign the new values and plan
 again. At approval the script bytes, lock, input graph and staged deck must
-still agree with the latest review. A change triggers a new fill and review.
+still agree with the latest review. A change triggers a new plan and review.
 
-The runner executes a snapshot of the approved script bytes in a fresh
-interpreter and process group. The handoff binds the script digest, the model
+The runner calls `m.run()` by executing a snapshot of the approved script bytes
+in a fresh interpreter and process group. The handoff binds the script digest, the model
 version of those declarations, the lock and input graph identity, and the
 staged deck digest. A script publication or execution refusal reaches the
 chat turn. The child's checked run records `CODEGEN_CHECKED`.
@@ -442,7 +437,7 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
 ## Coverage and strictness
 
     m.steps = {"bed": ["merge_surfaces", ("interpolate_surface", {"max_distance": 50})]}
-    form = m.fill()
+    form = m.run(plan=True).form
     form.coverage["bed"]        # Coverage: text, shares by source, unmeasured share, steps, shortfall
     form.warnings               # each unresolved Shortfall the fill let run (strict off)
     c = case("dye", strict=True); m.strict = False   # the model's own wins over its case's
@@ -492,7 +487,7 @@ interpolation, and sending a packed case in a runner request remain outside this
 Call `c.optimize(files=..., model=..., decisions=..., objective=..., constraints=..., iterations=...)`
 to fill and run a deterministic MODFLOW 6 management study. The files map native deck names to case
 inputs. The [PEST++ design page](pestpp.md#optimize) describes the decision and forecast declarations.
-`fill()` stages the deck for review. `run().value` returns an `OptimizeResult` with the objective trace,
+`run(plan=True)` stages the deck for review. `run().value` returns an `OptimizeResult` with the objective trace,
 decisions, and signed constraint margins. The reviewed chat run archives `optimize.py` and its lock.
 The script can fill and run from its case directory on a machine with the solver images installed.
 
@@ -507,7 +502,7 @@ Call `c.tradeoff(files=..., model=..., decisions=..., objectives=..., constraint
 population=..., generator=..., seed=...)` to fill and run a deterministic MODFLOW 6 trade-off study.
 Constraints are optional. The files map native deck names to case inputs. The
 [PEST++ design page](pestpp.md#tradeoff) describes the objective senses and the archive reader.
-`fill()` stages the deck for review. `run().value` returns a `TradeoffResult` whose `candidates` are the
+`run(plan=True)` stages the deck for review. `run().value` returns a `TradeoffResult` whose `candidates` are the
 feasible non-dominated set; each holds its decisions, objective values, feasibility, Pareto front and
 constraint slack. An empty feasible set is the `empty` outcome. The run paints the trade-off and its
 constraint slack and publishes no raster or mesh, so no candidate becomes the answer by itself. The
@@ -527,7 +522,7 @@ non-overlapping windows (zero-based id, one-based stress period); `parameters` c
 bounds and source, with `state: true` on a fixed initial-head parameter; `observations` carry their
 instructions, per-cycle `values` and `weights`, and an optional `state_par_link`. The
 [PEST++ design page](pestpp.md#assimilate) describes the cycle tables and the state linkage.
-`fill()` stages the study for review. `run().value` returns an `AssimilateResult` with each cycle's
+`run(plan=True)` stages the study for review. `run().value` returns an `AssimilateResult` with each cycle's
 forecast and analysis phi and ensembles, the parameter evolution, the phi trace and the state
 transfer. The reviewed chat run archives `assimilate.py` and its lock.
 

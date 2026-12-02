@@ -187,7 +187,7 @@ def test_the_persons_binding_wins_over_the_runs_own_statements_through_the_fill(
     user_settings(VERBOSE=0)
     token = bind_run({"VERBOSE": 2})
     try:
-        case(tmp_path / "verbose").telemac_dye_release(**_ZERO_FETCH).fill()
+        case(tmp_path / "verbose").telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
     finally:
         reset_run(token)
     assert "[trid3nt] mesh ..." in capsys.readouterr().out

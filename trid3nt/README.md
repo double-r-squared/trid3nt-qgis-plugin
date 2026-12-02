@@ -23,7 +23,7 @@ with nothing registered nothing is emitted and nothing asks.
 | --- | --- |
 | `credentials/` | The connect handshake, and the resolver over the credential each row declares. |
 | `inputs/` | Every input into the system as a typed value: a Point, an Extent and a Shape, each with one ingestion from every form a user hands it in, and the user's own file adopted as a layer. |
-| `workspace/` | The SDK's own front: `case(name)` and a Model over a pinned called or copied template, set by attribute, filled and run in-process, unattended. |
+| `workspace/` | The SDK's own front: `case(name)` and a Model over a pinned called or copied template, declared by attribute, planned in-process by `run()`, and solved by its runner. |
 | `render/` | The format set a product reaches the map in - a COG raster, a GeoJSON vector, an MDAL mesh, a chart payload - and everything it passes through on the way. |
 | `assist/` | What assists a run beyond its tools: the case-script codegen and the fill policy the control plane registers. |
 | `session/` | The requests a live QGIS session answers - a processing run, a provider layer - and the replies they park on; with no session bound each refuses. |

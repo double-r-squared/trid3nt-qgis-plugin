@@ -100,12 +100,7 @@ class Case:
             pin = self._called(lock, template)
             workflow = load(*_load_args(lock, pin["sha256"]), name=template)
             held = Template(template, "called", pin["sha256"], template, pin["sha256"])
-            if getattr(workflow, "bare", False):
-                values, taken, file_values = workflow.open_inputs(self, values)
-            else:
-                taken, file_values = {}, {}
-            result = Model(self, workflow, values, template=held,
-                           taken=taken, file_values=file_values)
+            result = Model(self, workflow, values, template=held)
             lock.save()
             self.lock = lock
             return result
@@ -315,27 +310,28 @@ class Case:
         child = current()
         if child is not None and child.handoff.get("runner"):
             raise DeclarationError("The run requested an unpinned input.", error_code="REMOTE_INPUT_UNPINNED")
-        part = self.root / "data" / ".taking.part"
-        if parsed.scheme in ("http", "https"):
-            with urllib.request.urlopen(value) as answer, part.open("wb") as handle:  # noqa: S310 - the person's URL
-                shutil.copyfileobj(answer, handle)
-            source, suffix = "url", Path(parsed.path).suffix
-        elif parsed.scheme == "s3":
-            storage.served_client().download_file(parsed.netloc, parsed.path.lstrip("/"), str(part))
-            source, suffix = "s3", Path(parsed.path).suffix
-        elif not parsed.scheme and Path(value).expanduser().is_file():
-            if Path(value).suffix.lower() == ".shp":
-                raise StorageError(
-                    "a shapefile is several files beside each other and one of them alone reads nothing: hand "
-                    "the layer as one file (GeoPackage, FlatGeobuf, GeoJSON).")
-            shutil.copyfile(Path(value).expanduser(), part)
-            source, suffix = "path", Path(value).suffix
-        else:
-            raise StorageError(f"{value} is neither a file, an http(s) URL nor an s3 URI, so nothing can be "
-                               "copied into the case.")
-        digest = sha256_of(part)
-        name = f"{digest}{suffix.lower() if suffix[1:].isalnum() else ''}"
-        part.replace(self.root / "data" / name)
+        with tempfile.TemporaryDirectory(dir=self.root / "data", prefix=".taking-") as pending:
+            part = Path(pending) / "input"
+            if parsed.scheme in ("http", "https"):
+                with urllib.request.urlopen(value) as answer, part.open("wb") as handle:  # noqa: S310 - caller URL
+                    shutil.copyfileobj(answer, handle)
+                source, suffix = "url", Path(parsed.path).suffix
+            elif parsed.scheme == "s3":
+                storage.served_client().download_file(parsed.netloc, parsed.path.lstrip("/"), str(part))
+                source, suffix = "s3", Path(parsed.path).suffix
+            elif not parsed.scheme and Path(value).expanduser().is_file():
+                if Path(value).suffix.lower() == ".shp":
+                    raise StorageError(
+                        "a shapefile is several files beside each other and one of them alone reads nothing: hand "
+                        "the layer as one file (GeoPackage, FlatGeobuf, GeoJSON).")
+                shutil.copyfile(Path(value).expanduser(), part)
+                source, suffix = "path", Path(value).suffix
+            else:
+                raise StorageError(f"{value} is neither a file, an http(s) URL nor an s3 URI, so nothing can be "
+                                   "copied into the case.")
+            digest = sha256_of(part)
+            name = f"{digest}{suffix.lower() if suffix[1:].isalnum() else ''}"
+            part.replace(self.root / "data" / name)
         return f"s3://data/{name}", {"source": source, "request": value, "uri": f"data/{name}", "sha256": digest}
 
     def version(self, version: str):

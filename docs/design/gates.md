@@ -28,11 +28,11 @@ callbacks and nothing else:
   answers anything launches nothing and the card is drawn again.
 
 The workflow projects its current verdicts, source choices, and coverage into
-the SDK Form for the card. A case script revision goes through SDK assignment
-and fill to stage a fresh deck and update the diff. The proceed check verifies
+the SDK run plan for the card. A case script revision assigns the new values
+and calls `run(plan=True)` to stage a fresh deck and update the diff. The proceed check verifies
 the script, lock and staged bytes. A change blocks that proceed and opens
 another round over the rebuilt case. The runner executes the approved
-snapshot and verifies its handoff before solving.
+snapshot, whose `m.run()` verifies the handoff before solving.
 
 The mode is the person's alone: the boolean `AUTO` setting (off by default: the run pauses for a person; on: the system proceeds without one),
 changed at user level in Settings. No call carries it and no run states it: a call naming

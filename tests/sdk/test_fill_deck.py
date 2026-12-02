@@ -67,10 +67,12 @@ def _stubbed(monkeypatch) -> list:
     return calls
 
 
-def test_fill_writes_the_deck_and_solves_nothing_and_the_form_carries_it(monkeypatch, tmp_path):
+def test_run_plan_writes_the_deck_and_solves_nothing(monkeypatch, tmp_path):
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
-    form = c.telemac_dye_release(**_ZERO_FETCH).fill()
+    result = c.telemac_dye_release(**_ZERO_FETCH).run(plan=True)
+    form = result.form
+    assert result.run_id is None and result.code is None and result.record == {}
     assert form.ready and form.checked and calls.count("write") == 1 and "solve" not in calls
     body = (c.root / "cache" / "telemac" / form.deck.run_id / "deck.cas").read_bytes()
     files = {"deck.cas": hashlib.sha256(body).hexdigest()}
@@ -84,9 +86,12 @@ def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monk
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
     m = c.telemac_dye_release(**_ZERO_FETCH)
-    form = m.fill()
+    plan = m.run(plan=True)
+    form = plan.form
     calls.clear()
     first = m.run()
+    assert type(first) is type(plan)
+    assert first.form == form and first.code is None
     assert first.run_id == "RUNFILLDECK"
     assert calls.count("solve") == 1 and not {"mesh", "write"} & set(calls)
     # A model that changed nothing since its run returns that run, saying so, and neither fills nor solves.
@@ -96,7 +101,7 @@ def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monk
     assert again.record == first.record and not calls
     assert capsys.readouterr().out == (f"[trid3nt] nothing changed since run {form.deck.run_id}; "
                                        "change an input to re-solve\n")
-    superseded = m.fill()
+    superseded = m.run(plan=True).form
     m.FRICTION_COEFFICIENT = 35
     calls.clear()
     m.run()
@@ -110,10 +115,25 @@ def test_a_staged_file_whose_bytes_changed_is_written_again(monkeypatch, tmp_pat
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
     m = c.telemac_dye_release(**_ZERO_FETCH)
-    form = m.fill()
+    form = m.run(plan=True).form
     (c.root / "cache" / "telemac" / form.deck.run_id / "deck.cas").write_bytes(b"edited")
     calls.clear()
     m.run()
+    assert calls.count("write") == calls.count("solve") == 1
+
+
+def test_run_settings_do_not_reuse_a_different_plan_or_solve(monkeypatch, tmp_path):
+    calls = _stubbed(monkeypatch)
+    model = case(tmp_path / "deck").telemac_dye_release(**_ZERO_FETCH)
+    settings = {"VERBOSE": 0}
+    plan = model.run(plan=True, settings=settings)
+    assert plan.form.checked
+    calls.clear()
+    solved = model.run(settings=settings)
+    assert solved.form == plan.form and calls.count("solve") == 1 and "write" not in calls
+    calls.clear()
+    again = model.run()
+    assert again.code is None
     assert calls.count("write") == calls.count("solve") == 1
 
 
@@ -155,8 +175,8 @@ def test_template_copy_preserves_source_deck_and_catalog(monkeypatch, tmp_path):
     c = case(tmp_path / "copy")
     path = c.copy_template(_TEMPLATE)
     assert path.read_bytes() == original
-    called = c.telemac_dye_release(**_ZERO_FETCH).fill()
-    copied = c.model(path, **_ZERO_FETCH).fill()
+    called = c.telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
+    copied = c.model(path, **_ZERO_FETCH).run(plan=True).form
     assert called.checked and copied.checked and copied.deck.files == called.deck.files
     assert TOOL_REGISTRY == registered
     assert tuple(retrieve_visible_tools(query, None, 8)) == hits
@@ -169,7 +189,7 @@ def test_a_template_copy_uses_its_own_edited_constant(monkeypatch, tmp_path):
     path = c.copy_template(_TEMPLATE)
     path.write_bytes(_changed(original))
     m = c.model(path, **_ZERO_FETCH)
-    assert _friction(c, m.fill()) == b"FRICTION 35.0"
+    assert _friction(c, m.run(plan=True).form) == b"FRICTION 35.0"
     assert upstream.read_bytes() == original
     record = m.run().record
     assert record["template_path"] == "copied"
@@ -183,11 +203,11 @@ def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
     current = hashlib.sha256(_changed(original)).hexdigest()
     called, copied = case(tmp_path / "called"), case(tmp_path / "copied")
     relative = copied.copy_template(_TEMPLATE).relative_to(copied.root)
-    called.telemac_dye_release(**_ZERO_FETCH).fill()
-    copied.model(relative, **_ZERO_FETCH).fill()
+    called.telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
+    copied.model(relative, **_ZERO_FETCH).run(plan=True).form
     assert (called.root / "data" / f"{pinned}.py").read_bytes() == original
     upstream.unlink()
-    replayed = case(called.root).telemac_dye_release(**_ZERO_FETCH).fill()
+    replayed = case(called.root).telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
     assert _friction(called, replayed) == b"FRICTION 33.0"
     upstream.write_bytes(_changed(original))
 
@@ -196,7 +216,7 @@ def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
         (case(copied.root), "copied", lambda c: c.model(relative, **_ZERO_FETCH)),
     ):
         m = factory(c)
-        form = m.fill()
+        form = m.run(plan=True).form
         assert form.ready and _friction(c, form) == b"FRICTION 33.0"
         warning, = form.warnings
         assert (warning.code, warning.template, warning.pinned_sha256, warning.current_sha256) == (
@@ -205,11 +225,11 @@ def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
         assert warning.fix.call == expected and warning.fix.args == (_TEMPLATE,)
         assert warning.fix.diff == (None if kind == "called" else relative.as_posix())
         m.strict = True
-        strict = m.fill()
+        strict = m.run(plan=True).form
         assert strict.refusal[0] == warning.code and strict.deck is None
         getattr(c, expected)(*warning.fix.args)
         refreshed = factory(c)
-        form = refreshed.fill()
+        form = refreshed.run(plan=True).form
         assert not form.warnings and _friction(c, form) == b"FRICTION 35.0"
         held = json.loads((c.root / "trid3nt.lock").read_text())["models"]
         assert any(row["template"]["path"] == kind and row["template"]["version"] == current
@@ -253,7 +273,7 @@ def test_case_template_overrides_captions_over_the_pinned_upstream(monkeypatch, 
     )
     m = c.model(path, upstream=_TEMPLATE, **_ZERO_FETCH)
     assert m._workflow.captions["T1"] == "tracer concentration"
-    assert _friction(c, m.fill()) == b"FRICTION 33.0"
+    assert _friction(c, m.run(plan=True).form) == b"FRICTION 33.0"
     upstream.write_bytes(_changed(original))
     path.write_text(
         "import sys\n"
@@ -264,5 +284,5 @@ def test_case_template_overrides_captions_over_the_pinned_upstream(monkeypatch, 
         "coerce=base.telemac_dye_release.workflow.coercions)\n"
     )
     m = c.model(path, upstream=_TEMPLATE, **_ZERO_FETCH)
-    form = m.fill()
+    form = m.run(plan=True).form
     assert form.warnings[0].code == "TEMPLATE_DRIFT" and _friction(c, form) == b"FRICTION 33.0"

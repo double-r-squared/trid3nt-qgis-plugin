@@ -102,7 +102,7 @@ def test_each_telemac_bare_tool_writes_and_checks_its_own_deck(tmp_path, entry, 
     model = case(tmp_path / "case").model(
         entry, GEOMETRY_FILE="mesh.slf", BOUNDARY_CONDITIONS_FILE="mesh.cli",
         files={name: str(tmp_path / name) for name in ("mesh.slf", "mesh.cli")}, **keywords)
-    form = model.fill()
+    form = model.run(plan=True).form
     assert form.ready and form.checked, form
     assert {f"{entry}.cas", "mesh.slf", "mesh.cli"} <= form.deck.files.keys()
 

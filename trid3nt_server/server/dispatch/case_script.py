@@ -103,7 +103,7 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         destination = root / "runs" / run_id
         _publish(draft, destination, bucket, run_id, script_name=filename)
         if filename == "case.py":
-            _keep_first(root, draft, script.model_version)
+            _save_version(root, draft, script.model_version)
         capture.path = destination / filename
     return {"code": script.check_code, "checked": script.checked, "deck_sha256": digest,
             "uri": f"s3://{bucket}/{run_id}/{filename}", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
@@ -284,26 +284,14 @@ def _publish(draft: Path, destination: Path, bucket: str, run_id: str, *, script
     local.rename(destination)
 
 
-def _keep_first(root: Path, draft: Path, version: str | None) -> None:
-    for name in ("data", "versions"):
-        (root / name).mkdir(exist_ok=True)
-    if version is not None:
-        target = root / "versions" / f"{version}.lock"
-        if not target.exists():
-            snapshot = draft / "version.lock"
-            shutil.copyfile(draft / "trid3nt.lock", snapshot)
-            try:
-                os.link(snapshot, target)
-            except FileExistsError:
-                pass
-    if (root / "case.py").exists() or (root / "trid3nt.lock").exists():
+def _save_version(root: Path, draft: Path, version: str | None) -> None:
+    if version is None:
         return
+    target = root / "versions" / f"{version}.lock"
+    target.parent.mkdir(exist_ok=True)
+    snapshot = draft / "version.lock"
+    shutil.copyfile(draft / "trid3nt.lock", snapshot)
     try:
-        os.link(draft / "case.py", root / "case.py")
+        os.link(snapshot, target)
     except FileExistsError:
-        return
-    try:
-        os.link(draft / "trid3nt.lock", root / "trid3nt.lock")
-    except OSError:
-        (root / "case.py").unlink()
-        raise
+        pass

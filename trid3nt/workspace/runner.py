@@ -325,7 +325,7 @@ def start(handoff: dict[str, Any]) -> Any:
     held.write_bytes(pickle.dumps(handoff, protocol=pickle.HIGHEST_PROTOCOL))
     lease = Lease(root, run_id)
     lease.write(status="starting", pid=None, beat=time.time(), model=handoff["model"], deck=handoff["deck_sha256"],
-                ephemeral=handoff["ephemeral"])
+                ephemeral=handoff["ephemeral"], settings_id=handoff.get("settings_id"))
     if handoff["ephemeral"]:
         lease.beat_caller()
     return _spawn(root, run_id)
@@ -600,14 +600,14 @@ def finished(root: Path, run_id: str) -> tuple[Any, dict[str, Any]]:
     return None, {}
 
 
-def ran_before(root: Path, version: str, deck: str | None) -> Lease | None:
-    """The run of this model version and deck that finished complete or is still under way, newest first."""
+def ran_before(root: Path, version: str, deck: str | None, settings_id: str | None = None) -> Lease | None:
+    """Find the newest completed or live run with this model, deck and explicit run settings."""
     if deck is None:
         return None
     for path in sorted((root / "runs").glob("*/runner.json"), reverse=True):
         lease = Lease(root, path.parent.name)
         held = lease.read() or {}
-        if held.get("model") != version or held.get("deck") != deck:
+        if held.get("model") != version or held.get("deck") != deck or held.get("settings_id") != settings_id:
             continue
         if held.get("status") == "complete" or lease.live():
             return lease

@@ -20,8 +20,6 @@ _DYE = "telemac_dye_release"
 
 
 def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch, tmp_path):
-    from trid3nt.assist.codegen import generate
-
     _SUPPORT["_stubbed"](monkeypatch)
     bootstrap = tmp_path / "support"
     bootstrap.mkdir()
@@ -38,21 +36,22 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     values = _SUPPORT["_ZERO_FETCH"]
     m = c.telemac_dye_release(**values)
     m.steps = {"bed": [("accept", {"code": "BED_WET_HOLE"})]}
-    form = m.fill()
-    script = generate(_DYE, values, form, case_dir=root)
-    assert script.checked and script.refusal is None
-    assert script.path == root / "case.py" and script.path.read_text() == script.text
-    tree = ast.parse(script.text)
-    assert "# %%" in script.text and "strict=True" in script.text and 'if __name__ == "__main__":' in script.text
-    assert "accept" in script.text and "merge_surfaces" not in script.text
-    ran = subprocess.run([sys.executable, str(script.path)], cwd=tmp_path,
+    plan = m.run(plan=True)
+    assert plan.form.checked and plan.code is None and plan.run_id is None
+    script = root / "case.py"
+    body = script.read_text()
+    tree = ast.parse(body)
+    assert "# %%" in body and "strict=True" in body and 'if __name__ == "__main__":' in body
+    assert "accept" in body and "merge_surfaces" not in body
+    assert ast.unparse(tree.body[-1].body[0]) == "result = m.run()"
+    ran = subprocess.run([sys.executable, str(script)], cwd=tmp_path,
                          capture_output=True, text=True, check=False)
     assert ran.returncode == 0, ran.stderr
     assert not (tmp_path / "trid3nt.lock").exists()
     assert not (tmp_path / ".trid3nt.lock.hold").exists()
     assert [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))] == [
         "from pathlib import Path", "import trid3nt"]
-    assert case(root).lock.data["models"][_DYE]["deck"]["sha256"] == form.deck.sha256
+    assert case(root).lock.data["models"][_DYE]["deck"]["sha256"] == plan.form.deck.sha256
 
 
 @pytest.mark.parametrize(("values", "code"), [
@@ -61,27 +60,27 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     ({"bed": {"source": "fetch_dem", "bbox": [0]}}, "DEM_INPUT_ERROR"),
 ])
 def test_invalid_lines_refuse_without_a_script(tmp_path, values, code):
-    from trid3nt.assist.codegen import generate
+    from trid3nt.assist.codegen import check_lines
 
-    result = generate(_DYE, values, Form({}, ready=True), case_dir=tmp_path)
+    result = check_lines(_DYE, values, Form({}, ready=True), case_dir=tmp_path)
     assert result.refusal[0] == code and not result.checked
-    assert result.path is None and not (tmp_path / "case.py").exists()
+    assert not result.text and not (tmp_path / "case.py").exists()
 
 
-def test_fetched_input_renders_its_named_request_and_rank(monkeypatch, tmp_path):
+def test_fetched_input_renders_its_named_request_and_rank(tmp_path):
     import trid3nt.assist.codegen as codegen
     from trid3nt.workspace.model import Staged
 
-    monkeypatch.setattr(codegen, "_check", lambda path: ("from-harness", None))
     options = {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]}
     form = Form({}, ready=True, deck=Staged("RUN", {}, "from-harness"), checked=True,
                 choices={"bed": (SourceRequest("fetch_dem", 2, 3, options),)})
-    script = codegen.generate("modflow_water_table", {}, form, case_dir=tmp_path)
-    assert script.checked
+    script = codegen.check_lines("modflow_water_table", {}, form, case_dir=tmp_path)
+    assert script.check_code == "CODEGEN_LINE_CHECKED"
     assert f"m.bed = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
 
 
-def test_generate_checks_the_same_assignment_recipe_as_fill(monkeypatch, tmp_path):
+@pytest.mark.parametrize("replay_digest", ["from-harness", "different"])
+def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, tmp_path, replay_digest):
     from trid3nt.assist import codegen
     from trid3nt.runtime.fill import Fill, production
     from trid3nt.workspace.model import Model, Staged
@@ -97,24 +96,28 @@ def test_generate_checks_the_same_assignment_recipe_as_fill(monkeypatch, tmp_pat
         return state, Staged("RUN", {}, "from-harness"), None
 
     monkeypatch.setattr(Model, "_filling", filled)
-    monkeypatch.setattr(codegen, "_check", lambda path: ("from-harness", None))
-    form = model.fill()
+    monkeypatch.setattr(codegen, "_check", lambda source: (replay_digest, None))
+    result = model.run(plan=True)
     target = tmp_path / "case.py"
+    if replay_digest != "from-harness":
+        assert result.code == "CODEGEN_DECK_MISMATCH"
+        assert not result.form.checked and not target.exists()
+        return
+    form = result.form
     body = target.read_bytes()
     saved = runpy.run_path(str(target))["m"]
     assert saved.NAM_NEWTONOPTIONS == "NEWTON"
 
     draft = codegen.check_lines(template, values, form, case_dir=tmp_path)
     assert draft.model_version == saved.version
-    script = codegen.generate(template, values, form, case_dir=tmp_path)
-    assert script.checked and target.read_bytes() == body
+    assert form.checked and target.read_bytes() == body
     assert b"# ranked 2 of 3" in body
 
     changed = body.replace(b"m.mesh_resolution_m = 100.0", b"m.mesh_resolution_m = 200.0")
     assert changed != body
     target.write_bytes(changed)
-    refused = codegen.generate(template, values, form, case_dir=tmp_path)
-    assert refused.refusal[0] == "CODEGEN_SCRIPT_EXISTS"
+    refused = case(tmp_path).telemac_dye_release().run()
+    assert refused.code == "CASE_MODEL_CONFLICT"
     assert target.read_bytes() == changed
 
 
@@ -169,17 +172,18 @@ def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path
                     staged={"inputs": [{"dest": "stress.json", "gs_uri": f"s3://cache/{key}"}]})
 
     def standalone(path):
-        form = runpy.run_path(str(path))["fill_case"]()
+        form = runpy.run_path(str(path))["m"].run(plan=True).form
         assert form.ready, form.refusal
         return form.deck.sha256, None
 
     monkeypatch.setattr(fill, "_produce", produced)
     monkeypatch.setattr(ModflowWorkflow, "prepare", prepare)
-    monkeypatch.setattr(codegen, "_check", standalone)
+    monkeypatch.setattr(codegen, "_standalone", standalone)
     model = case(tmp_path, strict=True).modflow_water_table(**values)
-    form = model.fill()
+    form = model.run(plan=True).form
     assert form.ready, form.refusal
-    assert codegen.generate("modflow_water_table", values, form, case_dir=tmp_path).checked
+    replay = runpy.run_path(str(tmp_path / "case.py"))["m"].run(plan=True)
+    assert replay.form.checked and replay.form.deck.sha256 == form.deck.sha256
 
 
 def test_modflow_observations_keep_the_layer_in_a_keyword_statement():
@@ -200,7 +204,6 @@ def test_file_keyword_accepts_a_layer_reference():
 
 
 def test_ellipsis_refuses_with_its_exact_span_and_preserves_opaque_values(tmp_path, monkeypatch):
-
     monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
     path = tmp_path / "case.py"
     text = (
@@ -213,10 +216,14 @@ def test_ellipsis_refuses_with_its_exact_span_and_preserves_opaque_values(tmp_pa
     )
     path.write_text(text)
     model = runpy.run_path(str(path))["m"]
-    form = model.fill()
-    assert not form.ready and form.refusal[0] == "CASE_VALUE_REQUIRED"
-    assert "case.py:6:22: state spill_duration_s" in form.refusal[1]
-    assert "Blocks spill_duration_s" in form.refusal[1]
+    result = model.run()
+    from trid3nt.workspace import Result
+
+    assert type(result) is Result
+    assert not result.form.ready and result.code == "CASE_VALUE_REQUIRED"
+    assert result.run_id is None and result.value is None and result.record == {}
+    assert "case.py:6:22: state spill_duration_s" in result.sentence
+    assert "Blocks spill_duration_s" in result.sentence
     assert path.read_text() == text
 
 
@@ -249,5 +256,5 @@ def test_asker_seats_a_required_value_in_place(tmp_path, monkeypatch):
     monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
     register_gate(review=answer, draw=draw)
     model = runpy.run_path(str(path))["m"]
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     assert path.read_text() == text.replace("= ...  #", "= 300  #")

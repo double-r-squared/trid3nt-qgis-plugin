@@ -37,12 +37,12 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
     root = tmp_path / "chat"
     receipt = archive(root, capture, deck)
     assert receipt["code"] == "CODEGEN_LINE_CHECKED"
-    assert "m.FRICTION_COEFFICIENT = 35" in (root / "case.py").read_text()
-    assert (root / "trid3nt.lock").is_file()
+    assert not (root / "case.py").exists()
+    assert not (root / "trid3nt.lock").exists()
     version, = (root / "versions").glob("*.lock")
     assert len(version.stem) == 64
     first_script = root / "runs" / _RUN / "case.py"
-    assert first_script.is_file()
+    assert "m.FRICTION_COEFFICIENT = 35" in first_script.read_text()
     (root / "case.py").write_text("# user kept this version\n")
     next_id = "01M833H3N0B90A6M7GJ3HND42T"
     next_deck = Deck(state, run_id=next_id, staged=deck.staged)

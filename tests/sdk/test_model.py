@@ -76,7 +76,7 @@ def test_with_no_walk_registered_an_unstated_sourced_input_refuses_naming_the_ra
 
     monkeypatch.setattr(fill_mod, "_call_runner", _runner)
     monkeypatch.setattr(fill_mod, "_RANKED", {})
-    form = case(tmp_path / "sdk-nopick").telemac_dye_release(release=[-122.669784, 45.518485], event_time="now").fill()
+    form = case(tmp_path / "sdk-nopick").telemac_dye_release(release=[-122.669784, 45.518485], event_time="now").run(plan=True).form
     domain = form["domain"]
     assert not form.ready and form.refusal[0] == "DATA_SOURCE_UNSTATED" and called == []
     assert domain.state == "rejected" and domain.code == "DATA_SOURCE_UNSTATED" and "domain" in domain.reason
@@ -95,9 +95,9 @@ def test_with_no_walk_registered_a_named_source_that_held_nothing_refuses_naming
     monkeypatch.setattr(fill_mod, "_call_runner", _runner)
     monkeypatch.setattr(fill_mod, "_RANKED", {})
     stated = {key: value for key, value in _ZERO_FETCH.items() if key != "bed"}
-    unstated = case(tmp_path / "sdk-named").telemac_dye_release(**stated).fill()["bed"]
+    unstated = case(tmp_path / "sdk-named").telemac_dye_release(**stated).run(plan=True).form["bed"]
     top, *rest = unstated.remedies
-    bed = case(tmp_path / "sdk-named").telemac_dye_release(**stated, bed={"source": top}).fill()["bed"]
+    bed = case(tmp_path / "sdk-named").telemac_dye_release(**stated, bed={"source": top}).run(plan=True).form["bed"]
     assert called == [top]
     assert bed.code == "DATA_SOURCE_UNSTATED" and f"{top} held nothing" in bed.reason
     assert list(bed.remedies) == rest
@@ -111,7 +111,7 @@ def test_with_the_harness_walk_registered_the_same_fill_asks_the_ranked_candidat
         raise RuntimeError("held nothing")
 
     monkeypatch.setattr(fill_mod, "_call_runner", _runner)
-    form = case(tmp_path / "sdk-walk").telemac_dye_release(release=[-122.669784, 45.518485], event_time="now").fill()
+    form = case(tmp_path / "sdk-walk").telemac_dye_release(release=[-122.669784, 45.518485], event_time="now").run(plan=True).form
     assert called and form["domain"].code != "DATA_SOURCE_UNSTATED"
 
 
@@ -192,7 +192,7 @@ runner._SERVE = ("from trid3nt.workspace import runner\nrunner._BOOT = " + repr(
                  + "\n" + runner._SERVE)
 from trid3nt import case
 m = case(sys.argv[2]).telemac_dye_release(**json.loads(sys.argv[1]))
-form = m.fill()
+form = m.run(plan=True).form
 result = m.run()
 print(json.dumps({"ready": form.ready, "ran": type(result).__name__, "read": read, "asked": asked,
                   "code": getattr(result, "code", None),

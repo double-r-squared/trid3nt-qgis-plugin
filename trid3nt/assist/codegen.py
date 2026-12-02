@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import inspect
 import json
 import keyword
 import math
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from typing import Any, Mapping
 
 from trid3nt import case
@@ -24,15 +26,14 @@ from trid3nt.workspace import Form, Model
 from trid3nt.runtime.fill import SourceRequest
 from .source import Source, _bytes, _call_on, _insertion, _model_conflict
 
-__all__ = ["Script", "check_lines", "generate"]
+__all__ = ["Script", "check_lines"]
 
 
 @dataclass(frozen=True)
 class Script:
-    """A published case script or the typed refusal that prevented publication."""
+    """A checked declaration draft or its typed refusal."""
 
     text: str = ""
-    path: Path | None = None
     checked: bool = False
     refusal: tuple[str, str] | None = None
     check_code: str | None = None
@@ -111,11 +112,20 @@ def _statements(model: Model) -> dict[str, Any]:
     return {**stated, "keywords": dict(model._keywords)}
 
 
-def materialize(model: Model, form: Form) -> None:
-    """Write a checked SDK fill into the case script where its source is available."""
+def check_owner(model: Model) -> None:
+    path = model._case.root / _script_name(model._template.upstream)
+    if (original := _bytes(path)) is not None:
+        source = Source(path, original, original)
+        if (owner := source.owner()) is not None and owner != model._template.upstream:
+            _model_conflict()
+
+
+async def materialize(model: Model, form: Form) -> None:
+    """Write the run's declarations and verify a translated model against its staged deck."""
     from trid3nt.workspace.lock import Lock
 
-    if not form.ready or not form.checked or model._template.path != "called":
+    if (not form.ready or not form.checked or form.deck is None or model._template.path != "called"
+            or model._template.key != model._template.upstream):
         return
     path = model._case.root / _script_name(model._template.upstream)
     original = _bytes(path)
@@ -126,11 +136,21 @@ def materialize(model: Model, form: Form) -> None:
             choices = {name: requests for name, requests in form.choices.items()
                        if name not in model._chains and name not in model._plan}
             source = draft(seed, statements, replace(form, choices=choices))
+            if not model.strict:
+                source.body = source.body.replace(b"parent, strict=True)", b"parent)", 1)
             source.insert(_link_lines(model, Lock(model._case.root)))
         except DeclarationError as refused:
             if refused.error_code not in {"CODEGEN_LITERAL_UNSUPPORTED", "CODEGEN_STEP_TRACE_MISMATCH"}:
                 raise
             return
+        replay = source.model(model._template.upstream)
+        if not _same_declarations(model, replay):
+            digest, code = await asyncio.to_thread(_check, source)
+            if code:
+                raise DeclarationError("The script's standalone plan refused.", error_code=code)
+            if digest != form.deck.sha256:
+                raise DeclarationError("The script's deck differs from the checked deck.",
+                                       error_code="CODEGEN_DECK_MISMATCH")
         source.write()
         return
     if not (model._chains or any(site["file"] == path.name for site in model._statements.values())):
@@ -140,6 +160,20 @@ def materialize(model: Model, form: Form) -> None:
         _model_conflict()
     _pin_links(source, model, Lock(model._case.root))
     source.write()
+
+
+def _same_declarations(model: Model, replay: Model) -> bool:
+    if replay.version == model.version:
+        return True
+    # Rendering writes effective coverage steps with their omitted arguments resolved.
+    def effective(item: Model) -> dict[str, list[tuple[str, Any]]]:
+        return {name: [(step["name"], step["args"]) for step in resolved_steps(steps)]
+                for name, steps in item.steps.items()}
+
+    if effective(replay) != effective(model):
+        return False
+    replay.steps = model._steps
+    return replay.version == model.version
 
 
 def _link_lines(model: Model, lock: Any) -> list[str]:
@@ -495,24 +529,19 @@ _VERIFY = """\
 import json, runpy, sys
 sys.modules["trid3nt_harness"] = None
 sys.modules["trid3nt_server"] = None
+from trid3nt.settings import bind_run
+bind_run(json.load(sys.stdin))
 scope = runpy.run_path(sys.argv[1])
-form = scope["fill_case"]()
+form = scope["m"].run(plan=True).form
 result = (form.deck.sha256 if form.ready and form.checked and form.deck else None, form.refusal)
 print(json.dumps(result))
 """
 
 _RUN = """
-# %% Fill and run
-def fill_case():
-    return m.fill()
-
-
+# %% Run
 if __name__ == "__main__":
-    form = fill_case()
-    if not form.ready:
-        raise SystemExit(form.refusal[0])
     result = m.run()
-    if getattr(result, "code", None):
+    if result.code:
         raise SystemExit(result.code)
     print(result.run_id)
 """
@@ -584,48 +613,37 @@ def _script_name(template: str) -> str:
         template, "case.py")
 
 
-def generate(template: str, values: Mapping[str, Any], form: Form, *, case_dir: str | os.PathLike[str]) -> Script:
-    """Publish a strict called-template case after the generated file reproduces the reviewed deck.
-
-    The case directory supplies the locked inputs for both fills and is the working directory when running the script.
-    """
-    draft = check_lines(template, values, form, case_dir=case_dir)
-    if draft.refusal is not None:
-        return draft
-    text = draft.text
-    root = Path(case_dir).expanduser().resolve()
-    target = root / _script_name(template)
-    existing = _bytes(target)
-    if existing is not None and existing != text.encode():
-        try:
-            if Source(target, existing, existing).model(template).version != draft.model_version:
-                return _refused("CODEGEN_SCRIPT_EXISTS", "The case already holds a different script.")
-        except (SyntaxError, DeclarativeError):
-            return _refused("CODEGEN_SCRIPT_EXISTS", "The case already holds a different script.")
-        text = existing.decode()
-    with NamedTemporaryFile(dir=root, prefix=".codegen-", suffix=".py") as draft_file:
-        candidate = Path(draft_file.name)
-        candidate.write_text(text, encoding="utf-8")
-        digest, code = _check(candidate)
-        if code is not None:
-            return _refused(code, "The generated script's standalone fill refused.")
-        if digest != form.deck.sha256:
-            return _refused("CODEGEN_DECK_MISMATCH", "The generated deck differs from the reviewed deck.")
-        try:
-            os.link(candidate, target)
-        except FileExistsError:
-            if target.read_bytes() != text.encode("utf-8"):
-                return _refused("CODEGEN_SCRIPT_EXISTS", "The case already holds a different script.")
-    return Script(text, target, True)
-
-
 def _refused(code: str, reason: str) -> Script:
     return Script(refusal=(code, reason))
 
 
-def _check(path: Path) -> tuple[str | None, str | None]:
+def _check(source: Source) -> tuple[str | None, str | None]:
+    from trid3nt.workspace.case import _pinned_rows, _template_hashes
+    from trid3nt.workspace.link_lock import kept_files
+    from trid3nt.workspace.lock import Lock
+
+    root = source.path.parent
+    lock = Lock(root)
+    paths = {"trid3nt.lock", *(f"data/{sha}.py" for sha in _template_hashes(lock.data)), *kept_files(lock.data)}
+    for entry in _pinned_rows(lock.data):
+        paths.update((lock.relative(entry["uri"]), *(entry.get("files") or {})))
+    with TemporaryDirectory(dir=root, prefix=".script-check-") as staging:
+        snapshot = Path(staging)
+        for relative in paths:
+            origin = lock.local(relative)
+            target = snapshot / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(origin, target)
+        path = snapshot / source.path.name
+        path.write_bytes(source.body)
+        return _standalone(path)
+
+
+def _standalone(path: Path) -> tuple[str | None, str | None]:
+    from trid3nt.settings import run_stated
+
     done = subprocess.run([sys.executable, "-c", _VERIFY, str(path)],
-                          cwd=path.parent, capture_output=True, text=True, check=False)
+                          cwd=path.parent, input=json.dumps(run_stated()), capture_output=True, text=True, check=False)
     if done.returncode or not done.stdout.strip():
         return None, "CODEGEN_CHECK_FAILED"
     try:
@@ -677,7 +695,7 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
         lines.extend(_input_lines(model, name, inputs, form))
     declared = form.steps or model.steps
     plans = {name: resolved_steps(steps) for name, steps in declared.items()}
-    if any(plans.values()):
+    if plans:
         steps = {name: [(step["name"], step["args"]) for step in plan]
                  for name, plan in plans.items()}
         model.steps = steps

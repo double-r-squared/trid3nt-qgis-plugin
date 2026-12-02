@@ -40,7 +40,7 @@ def test_apply_is_ordered_and_stale_uses_version_hashes(tmp_path):
     (warning,) = model._study_warnings()
     assert (warning.code, warning.name, warning.base_version, warning.current_version) == (
         "STUDY_STALE", "fit", base_version, current)
-    form = model.fill()
+    form = model.run(plan=True).form
     assert form.refusal == (warning.code, str(warning))
     assert form.deck is None
     model["NPF_K"] = 3.0

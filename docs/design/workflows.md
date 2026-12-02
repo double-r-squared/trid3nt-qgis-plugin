@@ -9,7 +9,8 @@ launches on an explicit act, and the engine's run is straight-line code in one o
 fill, mesh, settle, one review, solve. The launch is split at its deck: the engine's `prepare` runs up to and
 including the written, checked deck and its review card and returns a `Deck` (the fill, the run's tag, the staged
 run, what the run said on the way); its `solve` hands that deck to the box and publishes. The daemon calls both in
-order in one task (`Workflow._launched`); the SDK's fill ends at `prepare` and its run solves the deck it holds. The skeleton is `runtime/workflow.py`; the TELEMAC
+order on a direct launch (`Workflow._launched`). The SDK resolves and prepares through `Model.run()`.
+A chat review uses `run(plan=True)` and executes the approved script's `run()` after the handoff checks. The skeleton is `runtime/workflow.py`; the TELEMAC
 facade is `engines/telemac/workflow.py`, the MODFLOW one `engines/modflow/workflow.py`, the GeoClaw one `engines/geoclaw/workflow.py` and the EPANET one `engines/epanet/bare.py`. The
 publish is the runtime's (`publish_reads`, `runtime/primitives.py`): each engine hands it
 how a solved module is opened, its module table of what the run wrote, and the run's record.

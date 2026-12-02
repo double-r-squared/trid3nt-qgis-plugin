@@ -188,14 +188,14 @@ def test_every_row_the_sheet_reads_is_in_the_mapping_after_the_fill(monkeypatch)
     from trid3nt.tools import TOOL_REGISTRY
     from trid3nt.mesh.recipe import input_names
     from trid3nt.runtime import fill as fill_mod
-    from trid3nt.runtime.fill import Fill
+    from trid3nt.runtime.fill import Fill, fill as resolve_inputs
 
     async def _produce(env, decl):
         return decl.name
 
     monkeypatch.setattr(fill_mod, "_produce", _produce)
     workflow = TOOL_REGISTRY["modflow_water_table"].fn.workflow
-    state = asyncio.run(fill_mod.fill(Fill(workflow=workflow), {
+    state = asyncio.run(resolve_inputs(Fill(workflow=workflow), {
         "drain_conductance": 100.0, "event_time": "now"}))
     assert state.ready, state.refusal()
     read = set(workflow.steering.named()) | set(input_names(workflow.template.MESH))

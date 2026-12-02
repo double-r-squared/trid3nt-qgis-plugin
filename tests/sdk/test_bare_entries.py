@@ -7,7 +7,7 @@ def test_bare_telemac_has_no_assertions_and_does_not_pick_a_source(tmp_path):
     model = case(tmp_path / "bare").model("telemac2d")
     assert model._workflow.steering.ASSERTED == {}
     assert model["FRICTION COEFFICIENT"] == model._workflow.steering.slot("FRICTION_COEFFICIENT").engine_default
-    form = model.fill()
+    form = model.run(plan=True).form
     assert not form.ready
     assert "GEOMETRY FILE" in form.refusal[1]
     assert "BOUNDARY CONDITIONS FILE" in form.refusal[1]
@@ -33,7 +33,7 @@ def test_bare_telemac_exposes_the_selected_body(tmp_path):
     ("pestpp", ("tool", "trial", "files", "parameters", "observations", "templates", "instructions")),
 ])
 def test_each_bare_entry_refuses_the_unstated_inputs(name, required, tmp_path):
-    form = case(tmp_path / "bare").model(name).fill()
+    form = case(tmp_path / "bare").model(name).run(plan=True).form
     assert not form.ready and form.deck is None
     assert all(key in form.refusal[1] for key in required)
 
@@ -47,7 +47,7 @@ def test_geoclaw_stages_the_explicit_native_grid_and_topography(tmp_path):
     model = c.model("geoclaw", files={"topo.tt3": str(topo)}, CLAW_LOWER=[-1., -1.],
                     CLAW_UPPER=[1., 1.], CLAW_NUM_CELLS=[4, 4], CLAW_TFINAL=3.,
                     CLAW_NUM_OUTPUT_TIMES=1, TOPO_TOPOFILES=[[3, "topo.tt3"]])
-    form = model.fill()
+    form = model.run(plan=True).form
     assert form.ready and form.checked, form
     assert {"claw.data", "topo.data", "topo.tt3"} <= form.deck.files.keys()
 
@@ -66,7 +66,7 @@ def test_pestpp_stages_only_an_installed_trial_command(tmp_path):
         parameters=[{"PARNME": "k", "PARVAL1": 2.0, "PARLBND": 1.0, "PARUBND": 3.0,
                      "PARGP": "p", "PARTRANS": "none", "PARCHGLIM": "relative", "SCALE": 1.0, "OFFSET": 0.0}],
         observations=[{"OBSNME": "h", "OBSVAL": 10.0, "WEIGHT": 1.0, "OBGNME": "heads"}], NOPTMAX=1)
-    form = model.fill()
+    form = model.run(plan=True).form
     assert form.ready and form.checked, form
     pst = c.root / "cache" / "pestpp" / form.deck.run_id / "pestpp.pst"
     assert "* model command line\npython /opt/trid3nt/workers/pestpp/modflow_trial.py\n" in pst.read_text()

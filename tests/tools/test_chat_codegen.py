@@ -17,7 +17,7 @@ def test_chat_line_check_neither_fills_nor_publishes(tmp_path, monkeypatch):
     monkeypatch.setattr(codegen, "_check", no_check)
     draft = codegen.check_lines(_DYE, {"spill_duration_s": 300}, _READY, case_dir=tmp_path)
     assert not draft.checked and draft.check_code == "CODEGEN_LINE_CHECKED"
-    assert draft.refusal is None and draft.path is None
+    assert draft.refusal is None
     assert "m.spill_duration_s = 300" in draft.text
     assert not (tmp_path / "case.py").exists()
 
@@ -27,7 +27,8 @@ def test_chat_line_check_returns_the_models_typed_refusal(tmp_path):
 
     draft = check_lines(_DYE, {"spill_duration_s": -1}, _READY, case_dir=tmp_path)
     assert draft.refusal[0] == "GATE_INPUT_REQUIRED"
-    assert not draft.text and not draft.checked and draft.path is None
+    assert not draft.text and not draft.checked
+    assert not (tmp_path / "case.py").exists()
 
 
 def test_reviewed_study_script_names_its_base_choices_and_stage_order(tmp_path):

@@ -61,7 +61,7 @@ class BareWorkflow(Workflow):
             for name, value in keywords.items()})
 
     def open_inputs(self, case: Any, values: Mapping[str, Any]) -> tuple[dict, dict, dict]:
-        """Pin any inputs supplied as local files before the case model is built."""
+        """Pin native files when the case model plans its run."""
         if "files" not in values:
             return dict(values), {}, {}
         files, pins = {}, {}

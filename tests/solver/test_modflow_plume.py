@@ -8,7 +8,7 @@ import pytest
 
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.runtime import fill as fill_mod
-from trid3nt.runtime.fill import Fill
+from trid3nt.runtime.fill import Fill, fill as resolve_inputs
 from trid3nt.runtime.sheet import fill
 
 _STATED = {
@@ -36,7 +36,7 @@ def _state(monkeypatch, stated):
         return decl.name
 
     monkeypatch.setattr(fill_mod, "_produce", _produce)
-    return asyncio.run(fill_mod.fill(Fill(workflow=_workflow()), {"event_time": "1990-01-01", **stated}))
+    return asyncio.run(resolve_inputs(Fill(workflow=_workflow()), {"event_time": "1990-01-01", **stated}))
 
 
 def test_a_fully_stated_run_is_ready(monkeypatch):

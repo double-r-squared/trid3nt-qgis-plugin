@@ -67,8 +67,8 @@ def _find(source="fetch_dem", **request):
 
 def test_case_fill_records_the_link_and_reuses_its_kept_result(model, fetched):
     model.bed = find("terrain").fetch("fetch_dem", source="3dep").pipe(_depth, to=Path("bed.json"))
-    assert model.fill().ready
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
+    assert model.run(plan=True).form.ready
     assert len(fetched) == 1
     graph = _graph(model._case)
     row = graph["links"][graph["slots"]["bed"]]
@@ -92,19 +92,19 @@ def test_shared_fetch_is_once_and_edits_only_recompute_descendants(model, fetche
     model.level = shared.pipe(_depth)
     token = bind_run({"CHAIN_RETENTION": 2})
     try:
-        form = model.fill()
+        form = model.run(plan=True).form
         assert form.ready, form
         assert form["bed"].value.depth_m == 5 and form["level"].value.value == 4
         assert len(fetched) == 1 and len(operations) == 2
         graph = _graph(model._case)
         assert graph["links"][graph["slots"]["bed"]]["upstream"] == graph["links"][graph["slots"]["level"]]["upstream"]
         operations.clear()
-        assert model.fill().ready and not operations
+        assert model.run(plan=True).form.ready and not operations
         model.bed = shared.pipe(_replace_depth, offset=2)
-        assert model.fill().ready and operations == [f"{_TEMPLATE}.bed.pipe.1"]
+        assert model.run(plan=True).form.ready and operations == [f"{_TEMPLATE}.bed.pipe.1"]
         operations.clear()
         model.bed = shared.pipe(_depth, offset=2)
-        assert model.fill().ready and operations == [f"{_TEMPLATE}.bed.pipe.1"]
+        assert model.run(plan=True).form.ready and operations == [f"{_TEMPLATE}.bed.pipe.1"]
         assert len(fetched) == 1
     finally:
         reset_run(token)
@@ -116,15 +116,15 @@ def test_request_edits_keep_the_pin_until_its_fetch_record_is_cleared(model, fet
     available = discovery()
     monkeypatch.setattr(fill, "sources_with_coverage", lambda: available)
     model.bed = _find("").pipe(_depth)
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     first = fetched[-1][0]
     available = [row for row in available if row[0] == "fetch_copernicus_dem"]
     model.bed = _find("", bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth)
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     assert len(fetched) == 2 and fetched[-1][0] == first
     with Lock.edited(c.root) as lock:
         lock.data["chains"]["models"][_TEMPLATE]["links"].pop("bed.fetch.1")
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     assert len(fetched) == 3 and fetched[-1][0] == "fetch_copernicus_dem" != first
 
 
@@ -132,7 +132,7 @@ def test_linked_keyword_uses_its_output_digest_and_shared_parent(model, fetched)
     shared = _find()
     offset = shared.pipe(_depth, offset=1)
     model.bed = shared.pipe(_linked_offset, other=offset)
-    result = model.fill()
+    result = model.run(plan=True).form
     assert result.ready and result["bed"].value.depth_m == 9
     graph = _graph(model._case)
     terminal = graph["links"][graph["slots"]["bed"]]
@@ -156,17 +156,17 @@ def test_pipe_source_and_upstream_request_edits_invalidate_kept_results(model, f
     model.bed = _find().pipe(depth)
     token = bind_run({"CHAIN_RETENTION": 2})
     try:
-        assert model.fill()["bed"].value.depth_m == 4
-        assert model.fill().ready and len(calls) == 1
+        assert model.run(plan=True).form["bed"].value.depth_m == 4
+        assert model.run(plan=True).form.ready and len(calls) == 1
         original = _row(model._case, "pipe")["call"]
         script.write_text("def depth(value):\n    return value['depth'] + 1\n")
         depth = runpy.run_path(str(script))["depth"]
         model.bed = _find().pipe(depth)
-        assert model.fill()["bed"].value.depth_m == 5 and len(calls) == 2
+        assert model.run(plan=True).form["bed"].value.depth_m == 5 and len(calls) == 2
         edited = _row(model._case, "pipe")["call"]
         assert edited["identity"] == original["identity"] and edited["source"] != original["source"]
         model.bed = _find(bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(depth)
-        assert model.fill()["bed"].value.depth_m == 5 and len(calls) == 3
+        assert model.run(plan=True).form["bed"].value.depth_m == 5 and len(calls) == 3
         assert len(fetched) == 2
     finally:
         reset_run(token)
@@ -195,14 +195,14 @@ def test_pipe_executes_the_registered_tools_routine_body_and_replays_its_raster(
     model.bed = _find().pipe(interpolated_layer, algorithm="inverse_distance", max_distance=2)
     token = bind_run({"CHAIN_RETENTION": 0})
     try:
-        first = model.fill()
+        first = model.run(plan=True).form
         assert first.ready, first
         row = _row(model._case, "pipe")
         assert row["call"]["identity"].endswith(":interpolated_layer")
         assert row["call"]["name"] == "interpolate_surface"
         assert len(row["call"]["version"]) == 64 and row["cacheable"]
         assert row["format"] == "raster" and row["args"]["max_distance"] == 2 and not row["files"]
-        replay = model.fill()
+        replay = model.run(plan=True).form
         assert replay.ready, replay
         assert _row(model._case, "pipe")["output"] == row["output"]
     finally:
@@ -226,13 +226,13 @@ def test_retention_modes_and_dropped_link_replay(model, fetched, monkeypatch, mo
     c = model._case
     token = bind_run({"CHAIN_RETENTION": mode})
     try:
-        assert model.fill().ready
+        assert model.run(plan=True).form.ready
         graph = _graph(c)
         assert {row["kind"] for row in graph["links"].values() if row["files"]} == kept
-        assert model.fill().ready
+        assert model.run(plan=True).form.ready
         assert len(fetched) == (2 if mode == 0 else 1)
         assert len(calls) == (1 if mode == 2 else 2)
-        outcome = model.fill()
+        outcome = model.run(plan=True).form
         if mode < 2:
             assert outcome.refusal[0] == "DIGEST_MISMATCH"
             assert _graph(c) == graph
@@ -247,13 +247,13 @@ def test_explicit_checkpoints_survive_mode_changes_and_managed_files_are_swept(m
     model.bed = _find().pipe(_depth, to="outputs/bed.json")
     token = bind_run({"CHAIN_RETENTION": 2})
     try:
-        assert model.fill().ready
+        assert model.run(plan=True).form.ready
         originals = list(_row(c, "fetch")["files"])
     finally:
         reset_run(token)
     token = bind_run({"CHAIN_RETENTION": 0})
     try:
-        assert model.fill().ready and len(fetched) == 1
+        assert model.run(plan=True).form.ready and len(fetched) == 1
     finally:
         reset_run(token)
     assert (c.root / "outputs" / "bed.json").read_text() == "4"
@@ -266,21 +266,21 @@ def test_explicit_checkpoints_survive_mode_changes_and_managed_files_are_swept(m
 def test_invalid_destinations_preserve_the_previous_graph(model, fetched, path, code):
     c = model._case
     model.bed = _find().pipe(_depth)
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     graph = _graph(c)
     (c.root / "collision.json").write_text("protected")
     model.bed = _find().pipe(_depth, to=path, offset=1)
-    assert model.fill().refusal[0] == code
+    assert model.run(plan=True).form.refusal[0] == code
     assert (c.root / "collision.json").read_text() == "protected" and _graph(c) == graph
 
 
 def test_kept_file_drift_refuses_even_when_the_source_would_reproduce_it(model, fetched):
     c = model._case
     model.bed = _find().pipe(_depth, to="bed.json")
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     graph = _graph(c)
     (c.root / "bed.json").write_text("9")
-    assert model.fill().refusal[0] == "DIGEST_MISMATCH"
+    assert model.run(plan=True).form.refusal[0] == "DIGEST_MISMATCH"
     assert len(fetched) == 1 and _graph(c) == graph
 
 
@@ -293,7 +293,7 @@ def test_closure_runs_even_when_its_checkpoint_is_kept(model, fetched):
 
     model.bed = _find().pipe(closure, to="bed.json")
     for _ in range(2):
-        result = model.fill()
+        result = model.run(plan=True).form
         assert result.ready and any("CHAIN_VOLATILE" in note for note in result.notes)
     assert len(observed) == 2 and len(fetched) == 1
 
@@ -358,7 +358,7 @@ def test_pipe_codec_preserves_crs_raster_and_time_metadata(tmp_path):
 def test_partial_commit_rolls_back_the_explicit_file_and_graph(model, fetched, monkeypatch):
     c = model._case
     model.bed = _find().pipe(_depth)
-    assert model.fill().ready
+    assert model.run(plan=True).form.ready
     graph = _graph(c)
     model.bed = _find().pipe(_depth, offset=1, to="new.json")
 
@@ -368,7 +368,7 @@ def test_partial_commit_rolls_back_the_explicit_file_and_graph(model, fetched, m
     with monkeypatch.context() as context:
         context.setattr(Lock, "save", interrupted)
         with pytest.raises(OSError, match="isolated lock write"):
-            model.fill()
+            model.run(plan=True).form
     assert _graph(c) == graph and not (c.root / "new.json").exists()
 
 
@@ -376,7 +376,7 @@ def test_partial_commit_rolls_back_the_explicit_file_and_graph(model, fetched, m
 async def test_concurrent_fills_conflict_and_cancelled_fill_leaves_the_committed_graph(model, fetched, monkeypatch):
     c = model._case
     model.bed = _find().pipe(_depth)
-    assert (await model._fill()).ready
+    assert (await model._run(plan=True)).form.ready
     other = c.telemac_dye_release(**_VALUES)
     arrived, go = asyncio.Event(), asyncio.Event()
     count = 0
@@ -392,17 +392,17 @@ async def test_concurrent_fills_conflict_and_cancelled_fill_leaves_the_committed
     monkeypatch.setattr(fill, "_chain_fetch", fetch)
     model.bed = _find(bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth, to="one.json")
     other.bed = _find(bbox=[-122.8, 45.5, -122.6, 45.6]).pipe(_depth, to="two.json")
-    tasks = [asyncio.create_task(item._fill()) for item in (model, other)]
+    tasks = [asyncio.create_task(item._run(plan=True)) for item in (model, other)]
     await asyncio.wait_for(arrived.wait(), 5)
     go.set()
-    forms = await asyncio.gather(*tasks)
+    forms = [result.form for result in await asyncio.gather(*tasks)]
     assert sum(form.ready for form in forms) == 1
     assert next(form.refusal[0] for form in forms if not form.ready) == "CHAIN_FILL_CONFLICT"
     assert sum((c.root / file).is_file() for file in ("one.json", "two.json")) == 1
     graph = _graph(c)
     go.clear()
     model.bed = _find(bbox=[-122.9, 45.5, -122.6, 45.6]).pipe(_depth)
-    task = asyncio.create_task(model._fill())
+    task = asyncio.create_task(model._run(plan=True))
     await asyncio.sleep(0)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -428,7 +428,7 @@ def test_missing_link_argument_names_the_shared_branch_consumers(model, fetched,
     )
     path.write_text(text)
     script_model = runpy.run_path(str(path))["m"]
-    form = script_model.fill()
+    form = script_model.run(plan=True).form
     assert form.refusal == ("CASE_VALUE_REQUIRED", "case.py:9:38: state pipe.offset. Blocks bed, level.")
     assert path.read_text() == text
     assert not fetched
@@ -451,7 +451,7 @@ def test_auto_writes_the_watershed_fixit_and_retries_the_link(model, fetched):
     )
     path.write_text(text)
     script_model = runpy.run_path(str(path))["m"]
-    form = script_model.fill()
+    form = script_model.run(plan=True).form
     assert form.ready, form
     assert "CASE_FIXIT_APPLIED: AUTO applied the watershed fix-it to at." in form.notes
     assert path.read_text() == text.replace("at=[0, 0]", "at=[-122.6, 45.5]")

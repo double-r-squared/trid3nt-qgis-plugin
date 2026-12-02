@@ -49,7 +49,7 @@ def test_a_spotty_bed_with_no_step_warns_with_its_coverage_and_remedies_and_runs
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "spotty")
     m = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": ()})
-    form = m.fill()
+    form = m.run(plan=True).form
     assert form.ready and form.checked and form.refusal is None
     (short,) = form.warnings
     assert short.code == "BED_WET_HOLE" and short.input == "bed" and short.cells > 0 and 0 < short.share < 1
@@ -71,7 +71,7 @@ def test_the_same_bed_under_strict_refuses_naming_the_code_and_remedies(monkeypa
     _stubbed(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
     m = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": ()})
-    form = m.fill()
+    form = m.run(plan=True).form
     assert not form.ready and form.refusal[0] == "BED_WET_HOLE" and form.warnings == ()
     short = form.coverage["bed"].shortfall
     assert short.code == "BED_WET_HOLE" and _names(short.remedies)[-2:] == [INTERPOLATE, ACCEPT]
@@ -79,14 +79,14 @@ def test_the_same_bed_under_strict_refuses_naming_the_code_and_remedies(monkeypa
     assert failed.code == "BED_WET_HOLE"
     # The model's own strictness wins over its case's.
     m.strict = False
-    assert m.fill().ready
+    assert m.run(plan=True).form.ready
 
 
 def test_an_accept_line_naming_the_code_resolves_the_shortfall(monkeypatch, tmp_path):
     _stubbed(monkeypatch)
     m = case(tmp_path / "spotty", strict=True).telemac_dye_release(
         **_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": [(ACCEPT, {"code": "BED_WET_HOLE"})]})
-    form = m.fill()
+    form = m.run(plan=True).form
     assert form.ready and form.warnings == ()
     assert form.coverage["bed"].shortfall.accepted
 
@@ -96,7 +96,7 @@ def test_the_steps_declared_in_the_script_leave_no_warning_and_state_the_shares(
     c = case(tmp_path / "spotty", strict=True)
     m = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"),
                               steps={"bed": [MERGE, (INTERPOLATE, {"algorithm": "linear", "max_distance": 50})]})
-    form = m.fill()
+    form = m.run(plan=True).form
     assert form.ready and form.warnings == ()
     covered = form.coverage["bed"]
     assert covered.shortfall is None and covered.unmeasured == 0.0
@@ -114,7 +114,7 @@ def test_the_operations_called_in_the_script_answer_the_shortfall_themselves(mon
     with c.bound():
         filled = interpolate_surface(uri, region=_RING, max_distance=50)
     m = c.telemac_dye_release(**_DYE, bed=filled, steps={"bed": ()})
-    form = m.fill()
+    form = m.run(plan=True).form
     assert form.ready and form.warnings == () and form.coverage["bed"].shortfall is None
 
 
@@ -123,11 +123,11 @@ def test_a_template_call_states_its_default_steps_and_fills_as_before(monkeypatc
     c = case(tmp_path / "spotty", strict=True)
     bare = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"))
     assert bare.steps == {"bed": (Step(MERGE), Step(INTERPOLATE))}
-    form = bare.fill()
+    form = bare.run(plan=True).form
     assert form.ready and form.warnings == () and dict(form.coverage["bed"].shares)["filled"] > 0
     stated = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": [MERGE, INTERPOLATE]})
     assert stated.steps == bare.steps and stated.version != bare.version
-    assert stated.fill().coverage["bed"] == form.coverage["bed"]
+    assert stated.run(plan=True).form.coverage["bed"] == form.coverage["bed"]
 
 
 def test_a_step_the_slot_does_not_run_and_a_bad_argument_refuse_on_set(tmp_path):
@@ -151,6 +151,6 @@ def test_a_node_left_with_no_bed_value_refuses_under_both_settings(tmp_path):
     on = case(tmp_path / "on", strict=True).telemac_dye_release(
         **_DYE, bed=spotty, steps={"bed": [(ACCEPT, {"code": "BED_WET_HOLE"})]})
     for model in (off, on):
-        form = model.fill()
+        form = model.run(plan=True).form
         assert not form.ready and form.refusal[0] == "MESH_BED_UNPAINTED", form.refusal
         assert form.deck is None and not form.checked

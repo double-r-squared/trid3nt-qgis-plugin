@@ -18,7 +18,7 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from .case import Case
     from .study import StudyStale
 
-__all__ = ["Failure", "Form", "Model", "Result", "Staged"]
+__all__ = ["Form", "Model", "Result", "Staged"]
 
 #: The origin a keyword nobody states carries: the module dictionary's own value.
 _ENGINE = "engine default"
@@ -108,13 +108,20 @@ class Form:
 
 @dataclass(frozen=True)
 class Result:
-    """A run that solved and published: its run id, the typed result it published, and its journal record."""
+    """The outcome of a planned, stopped or solved run.
 
-    run_id: str | None
-    value: Any
+    The form holds input verdicts and deck evidence. A stop carries its code and
+    sentence, and a solve carries its run id, published value and journal record.
+    """
+
+    run_id: str | None = None
+    value: Any = None
     record: Mapping[str, Any] = field(default_factory=dict)
 
     root: Path | None = field(default=None, repr=False, compare=False)
+    form: Form | None = None
+    code: str | None = None
+    sentence: str | None = None
 
     def show(self, *, mesh: bool = False, frame: int = -1) -> list[Any]:
         """Draw the recorded outputs and return their matplotlib figures."""
@@ -141,15 +148,6 @@ class Result:
             return {}
 
 
-@dataclass(frozen=True)
-class Failure:
-    """A run that did not solve: the code and sentence it refused or failed on, and the form where the fill refused."""
-
-    code: str
-    sentence: str
-    form: Form | None = None
-
-
 class _Body:
     """One coupled body of a model, by its module word: ``m.waqtel.X`` is ``m["waqtel: X"]``."""
 
@@ -171,11 +169,9 @@ class _Body:
 class Model:
     """One simulation over one template: its inputs, the engine's keywords and each coupled body by attribute.
     A set is checked by the input's own accept and raises its typed refusal; ``None`` unstates a value.
-    ``fill()`` returns the form and never raises for an input; ``run()`` returns a ``Result`` or a ``Failure``."""
+    ``run()`` resolves the declarations and returns a ``Result``."""
 
-    def __init__(self, case: "Case", workflow: Any, values: Mapping[str, Any], *, template: Template,
-                 taken: Mapping[str, Any] | None = None,
-                 file_values: Mapping[str, Any] | None = None) -> None:
+    def __init__(self, case: "Case", workflow: Any, values: Mapping[str, Any], *, template: Template) -> None:
         object.__setattr__(self, "_case", case)
         object.__setattr__(self, "_workflow", workflow)
         object.__setattr__(self, "_base_workflow", workflow)
@@ -187,7 +183,8 @@ class Model:
         object.__setattr__(self, "_keywords", {})
         #: Each input stated as outside data, by name: its lock entry, the copy in the case's data.
         object.__setattr__(self, "_taken", {})
-        object.__setattr__(self, "_file_values", dict(file_values or {}))
+        object.__setattr__(self, "_file_values", {})
+        object.__setattr__(self, "_native_pending", bool(getattr(workflow, "bare", False)))
         object.__setattr__(self, "_base_run", None)
         object.__setattr__(self, "_applied", [])
         object.__setattr__(self, "_study_origins", {})
@@ -208,7 +205,6 @@ class Model:
                 self._missing[key] = (name, row, (workflow.template.__file__, 1))
         for name, value in values.items():
             setattr(self, name, value)
-        self._taken.update(taken or {})
 
     def _held(self, name: str) -> tuple[str, Any]:
         """The key a name is stated under and what it names: an input by its own name, a keyword by its identifier,
@@ -361,22 +357,30 @@ class Model:
             self._taken.pop(key, None)
             self._study_origins.pop(key, None)
             return
-        taken = None
-        if not isinstance(held, Keyword) and held.is_row and isinstance(value, str) and _outside(value):
-            # Outside data is copied into the case and the slot reads the copy: a replay reads the same bytes.
-            value, taken = self._case.take(value)
         if isinstance(held, Keyword) or not held.is_row:
             held.accept(value)
-        else:
+        elif not (isinstance(value, str) and _outside(value)):
             value = _checked_row(held, value)
         held_in[key] = value
         self._chains.pop(key, None)
         self._statements[key] = {"file": site.as_posix(), "line": frame.f_lineno}
         self._study_origins.pop(key, None)
-        if taken is not None:
-            self._taken[key] = taken
-        else:
-            self._taken.pop(key, None)
+        self._taken.pop(key, None)
+        if getattr(self._base_workflow, "bare", False) and key in {"files", "inp", "simulation", "steering"}:
+            object.__setattr__(self, "_native_pending", True)
+
+    def _pin_inputs(self) -> None:
+        if self._native_pending:
+            values, taken, file_values = self._base_workflow.open_inputs(self._case, self._stated)
+            self._stated.update(values)
+            self._taken.update(taken)
+            object.__setattr__(self, "_file_values", file_values)
+            object.__setattr__(self, "_native_pending", False)
+        for name, value in self._stated.items():
+            if name not in self._taken and isinstance(value, str) and _outside(value):
+                _, row = self._held(name)
+                if row.is_row:
+                    self._stated[name], self._taken[name] = self._case.take(value)
 
     def _value(self, key: str, held: Any) -> tuple[Any, str]:
         """The value in force for one name and its origin: the model's, else the template's, else the engine's."""
@@ -553,12 +557,7 @@ class Model:
         and written. Runs inside the case's binding."""
         from trid3nt.runtime.chains import Chains, bound
         from .link_lock import digest, graphs
-        from trid3nt.assist.codegen import LinkFix, replace_links, resolve_gaps
-
-        try:
-            await resolve_gaps(self)
-        except DeclarativeError as refused:
-            return Fill(self._workflow), None, (refused.error_code, said(refused))
+        from trid3nt.assist.codegen import LinkFix, replace_links
 
         lock = self._case.lock
         evidence = {name: {**site, "value": (self._taken.get(name) or {}).get("sha256")
@@ -604,7 +603,6 @@ class Model:
             from trid3nt.assist.codegen import served_wire
             wire = served_wire(self._case.lock, wire)
         state = await self._workflow.filled(wire, model=self._named(), steps=self._steps)
-        from dataclasses import replace
         from trid3nt_contracts.common import Origin
 
         for key in self._study_origins:
@@ -640,55 +638,50 @@ class Model:
                                                          self._study_deck))
         return state, staged, refusal
 
-    async def _fill(self) -> Form:
+    async def _reviewed_deck(self) -> _Written:
         from .script_run import current, load_deck
 
         child = current()
-        if child is not None:
-            handoff = child.handoff
-            child.verify_inputs(self._case.root)
-            self._refresh_interface()
-            deck = load_deck(handoff["deck"], self._workflow)
-            deck.state.settings = handoff.get("settings", deck.state.settings)
-            row = handoff["row"]
-            if handoff["receipt"].get("model_version", row["model"]) != row["model"]:
-                self._refuse_reviewed()
-            staged = Staged(deck.run_id, row["deck"]["files"], row["deck"]["sha256"], row.get("mesh"))
-            object.__setattr__(self, "_written", _Written(row["model"], row, deck.state, deck, staged))
-            if await asyncio.to_thread(self._current) is None:
-                self._refuse_reviewed()
-            child.verify()
-            return _form(deck.state, staged, strict=self.strict)
-        bind_turn_case(self._case.name)
-        warning = self._template_warning()
-        from trid3nt.assist.codegen import materialize, resolve_gaps
+        handoff = child.handoff
+        child.verify_inputs(self._case.root)
+        await asyncio.to_thread(self._pin_inputs)
+        self._refresh_interface()
+        deck = load_deck(handoff["deck"], self._workflow)
+        deck.state.settings = handoff.get("settings", deck.state.settings)
+        row = handoff["row"]
+        if handoff["receipt"].get("model_version", row["model"]) != row["model"]:
+            self._refuse_reviewed()
+        staged = Staged(deck.run_id, row["deck"]["files"], row["deck"]["sha256"], row.get("mesh"))
+        object.__setattr__(self, "_written", _Written(row["model"], row, deck.state, deck, staged))
+        written = await asyncio.to_thread(self._current)
+        if written is None:
+            self._refuse_reviewed()
+        child.verify()
+        return written
 
-        try:
-            await resolve_gaps(self)
-        except DeclarativeError as refused:
-            return _form(Fill(self._workflow), refusal=(refused.error_code, said(refused)))
-        with _person(), self._case.bound(), unattended(), strictness(self.strict), runs.logging_run(printer=True):
-            state, staged, refusal = await self._filling(warning)
-        from dataclasses import replace
+    async def _plan_run(self, warning: TemplateDrift | None, settings_id: str | None = None) -> Result:
+        from trid3nt.assist.codegen import materialize
 
+        state, staged, refusal = await self._filling(warning)
         form = _form(state, staged, refusal, strict=self.strict, warning=warning)
         try:
-            materialize(self, form)
+            await materialize(self, form)
         except DeclarativeError as refused:
-            form = replace(form, ready=False, checked=False, refusal=(refused.error_code, said(refused)))
-        return replace(form, warnings=(*form.warnings, *self._study_warnings()),
+            self._drop()
+            form = replace(form, ready=False, checked=False, deck=None,
+                           refusal=(refused.error_code, said(refused)))
+        form = replace(form, warnings=(*form.warnings, *self._study_warnings()),
                        verdicts=self._study_verdicts(form.verdicts))
+        if self._written is not None:
+            object.__setattr__(self, "_written", replace(self._written, form=form, settings_id=settings_id))
+        code, sentence = form.refusal or (None, None)
+        if code is not None:
+            runs.record("refused", code, sentence)
+        return Result(form=form, code=code, sentence=sentence)
 
     @staticmethod
     def _refuse_reviewed() -> None:
         raise DeclarationError("The reviewed deck changed before launch.", error_code="SCRIPT_DECK_STALE")
-
-    def fill(self) -> Form:
-        """Every input answered and, where they all are, the deck written and checked -> the form; nothing is solved.
-        Each fetch is read through the case's lock, and what the fill read and wrote is written to it."""
-        from .runner import blocking
-
-        return blocking(self._fill)
 
     def _locked(self, state: Fill, staged: Staged | None, *, chains: Any = None) -> None:
         """The model's row of the case's lock after a fill: its template and version, what each input read, and
@@ -765,68 +758,96 @@ class Model:
         if written is not None and written.deck.run_id:
             discard_run(written.deck.run_id, written.deck.prefix, stem=self._workflow.engine)
 
-    async def _run(self) -> Result | Failure:
+    async def _run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None,
+                   source: Any = None) -> Result:
+        from trid3nt.assist.codegen import check_owner, resolve_gaps
+        from trid3nt.runtime.script import current as capture
+        from trid3nt.settings import entry, refuse_person_only, typed
+        from trid3nt.store.objects import StorageError
         from .script_run import current, interruptible
 
         if (child := current()) is not None:
             bind_turn_case(child.handoff["case"])
             with interruptible(), unattended(), strictness(self.strict):
-                written = await asyncio.to_thread(self._current)
-                if written is None:
-                    self._refuse_reviewed()
+                written = await self._reviewed_deck()
+                form = _form(written.state, written.staged, strict=self.strict)
+                if plan:
+                    return Result(form=form)
                 object.__setattr__(self, "_written", None)
                 published = await self._workflow.execute(written.state, written.deck)
             if isinstance(published, Mapping) and published.get("status") == "error":
                 child.failure = (str(published["error_code"]), str(published["error_message"]))
-                return Failure(*child.failure)
-            return Result(written.deck.run_id, published, child.record or {}, self._case.root)
-        bind_turn_case(self._case.name)
-        named = self._named()
+                return Result(form=form, code=child.failure[0], sentence=child.failure[1])
+            return Result(written.deck.run_id, published, child.record or {}, self._case.root, form)
+        served = (active := capture()) is not None and active.managed
+        if not served:
+            bind_turn_case(self._case.name)
         warning = self._template_warning()
         from . import runner
+        from .lock import canonical
 
-        with _person():
+        overrides = {}
+        try:
+            for name, value in (settings or {}).items():
+                slot = entry(name)
+                refuse_person_only(slot.identifier)
+                overrides[slot.identifier] = typed(slot, value)
+            check_owner(self)
+            if source is not None:
+                source.write()
+            await resolve_gaps(self)
+            await asyncio.to_thread(self._pin_inputs)
+        except (DeclarativeError, StorageError) as refused:
+            code, sentence = refused.error_code, said(refused)
+            return Result(form=_form(Fill(self._workflow), refusal=(code, sentence)), code=code, sentence=sentence)
+
+        if served:
+            with self._case.bound(served=True), strictness(self.strict):
+                return await self._plan_run(warning)
+
+        settings_id = hashlib.sha256(canonical(overrides)).hexdigest() if overrides else None
+        with _person(overrides):
             with self._case.bound(), unattended(), strictness(self.strict), \
                     runs.logging_run(printer=True) as log:
                 refused = self.strict and (warning is not None or self._study_warnings())
                 if warning is not None:
                     runs.record("warning", warning.code)
-                written = None if refused else self._current()
-                if written is None and not refused and not self._chains:
+                written = None if plan or refused else self._current()
+                if written is not None and (written.form is None or written.settings_id != settings_id):
+                    written = None
+                if written is None and self._written is None and not (plan or refused or self._chains):
                     row = self._row()
-                    held = runner.ran_before(self._case.root, self.version, (row.get("deck") or {}).get("sha256")
-                                             if row.get("model") == self.version else None)
+                    sha256 = (row.get("deck") or {}).get("sha256") if row.get("model") == self.version else None
+                    held = runner.ran_before(self._case.root, self.version, sha256, settings_id)
                     if held is not None:
                         runs.close()
                         return await self._attached(held)
                 if written is None:
-                    state, staged, refusal = await self._filling(warning)
-                    if not state.ready or refusal is not None:
-                        code, sentence = refusal or state.refusal()
-                        from dataclasses import replace
-
-                        form = _form(state, staged, refusal, strict=self.strict, warning=warning)
-                        runs.record("refused", code, sentence)
-                        return Failure(code, sentence, replace(form, warnings=(*form.warnings,
-                                                                               *self._study_warnings())))
+                    result = await self._plan_run(warning, settings_id)
+                    if plan or not result.form.ready:
+                        return result
                     written = self._written
+                    form = result.form
+                else:
+                    form = written.form
                 held = runner.ran_before(self._case.root, self.version,
-                                         None if written.staged is None else written.staged.sha256)
+                                         None if written.staged is None else written.staged.sha256, settings_id)
                 if held is not None:
                     self._drop()
                     runs.close()
-                    return await self._attached(held)
+                    return replace(await self._attached(held), form=form)
                 runs.name(written.deck.run_id)
                 # A deck is solved once: the next run fills again, under a new run id.
                 object.__setattr__(self, "_written", None)
                 try:
-                    handoff = self._handoff(named, written, log)
+                    handoff = self._handoff(self._named(), written, log)
                 except (AttributeError, OSError, TypeError, ValueError, pickle.PickleError) as failed:
                     runs.record("refused", "SCRIPT_HANDOFF_FAILED", type(failed).__name__)
-                    return Failure("SCRIPT_HANDOFF_FAILED", "The filled deck could not be handed to its runner.")
+                    return Result(form=form, code="SCRIPT_HANDOFF_FAILED",
+                                  sentence="The checked deck could not be handed to its runner.")
                 runs.close()
                 process = runner.start(handoff)
-            return await self._waited(handoff["run_id"], process)
+            return replace(await self._waited(handoff["run_id"], process), form=form)
 
     def _handoff(self, named: Mapping[str, str], written: "_Written", log: Any) -> dict[str, Any]:
         """What this run's runner is handed: the case, the template, the deck pickled against it, the settings the
@@ -854,10 +875,11 @@ class Model:
                 **({"configuration": configuration} if configuration else {}),
                 "strict": self.strict, "model": self.version,
                 "deck_sha256": None if written.staged is None else written.staged.sha256,
+                "settings_id": written.settings_id,
                 "deck": save_deck(written.deck), "settings": settings, "cores": cores, "budget": budget,
                 "ephemeral": ephemeral, "beats": beats, "log": log.held()}
 
-    async def _attached(self, held: Any) -> Result | Failure:
+    async def _attached(self, held: Any) -> Result:
         """The run of this model unchanged: returned where it finished, saying so, else waited on."""
         lease = held.read() or {}
         if lease.get("status") == "complete":
@@ -866,19 +888,19 @@ class Model:
         runs.say(f"run {held.run_id} is solving this model unchanged; waiting on it")
         return await self._waited(held.run_id, None)
 
-    async def _waited(self, run_id: str, process: Any) -> Result | Failure:
+    async def _waited(self, run_id: str, process: Any) -> Result:
         from . import runner
 
         shown = len(runner._lines(self._case.root / "runs" / run_id / "log.jsonl"))
         lease = await runner.wait(self._case.root, run_id, process=process, shown=shown)
         return self._outcome(run_id, lease)
 
-    def _outcome(self, run_id: str, lease: Mapping[str, Any]) -> Result | Failure:
+    def _outcome(self, run_id: str, lease: Mapping[str, Any]) -> Result:
         """A run's ending as its lease states it -> the result its log ends on, or the failure it ended on."""
         from . import runner
 
         if lease.get("status") != "complete":
-            return Failure(str(lease.get("code") or "RUNNER_DIED"), str(lease.get("sentence") or ""))
+            return Result(code=str(lease.get("code") or "RUNNER_DIED"), sentence=str(lease.get("sentence") or ""))
         # A run staged under its id logs there; one that named its run only as it solved logs under the record's id.
         value, record = runner.finished(self._case.root, run_id)
         if not record and lease.get("run"):
@@ -888,14 +910,15 @@ class Model:
             object.__setattr__(self, "_base_run", row["finished"])
         return Result(run_id=record.get("run_id"), value=value, record=record, root=self._case.root)
 
-    def run(self) -> Result | Failure:
-        """Solve, publish and record the deck the last fill wrote, where it is still this model's; otherwise fill
-        again first -> the result, or the failure it refused or failed on. The run is solved by a runner of its own,
-        which outlives this process: an interrupt stops the wait, never the run, and a run of this model unchanged
-        is re-attached to while it solves, or returned once it finished, saying so."""
+    def run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None) -> Result:
+        """Resolve the model, write its case script and check its deck.
+
+        Return open inputs or a checked plan when requested. Otherwise solve
+        under the case's runner, which can continue after this call is interrupted.
+        """
         from .runner import blocking
 
-        return blocking(self._run)
+        return blocking(lambda: self._run(plan=plan, settings=settings))
 
     def help(self, name: str | None = None) -> str:
         """Every input and stated keyword with its value in force, origin and one-line description; a name returns
@@ -977,18 +1000,23 @@ class _Written:
     deck: Deck
     staged: Staged | None
     study: object | None = None
+    form: Form | None = None
+    settings_id: str | None = None
 
 
 @contextmanager
-def _person() -> Iterator[None]:
+def _person(settings: Mapping[str, Any] | None = None) -> Iterator[None]:
     """What the person bound around this call held as theirs, over every run's own statements inside."""
-    from trid3nt.settings import bind_person, reset_person
+    from trid3nt.settings import bind_person, bind_run, reset_person, reset_run, run_stated
 
+    run = bind_run({**run_stated(), **settings}) if settings else None
     token = bind_person()
     try:
         yield
     finally:
         reset_person(token)
+        if run is not None:
+            reset_run(run)
 
 
 async def _executed(case: "Case", key: str, named: Mapping[str, str], deck: Deck) -> None:

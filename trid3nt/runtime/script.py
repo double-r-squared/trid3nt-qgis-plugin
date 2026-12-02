@@ -137,16 +137,15 @@ class Reviewed:
 
 
 async def run_reviewed(workflow: Any, capture: Capture) -> Any:
-    """Fill the editable script and run the byte-identical approved snapshot."""
+    """Plan the editable script and run the byte-identical approved snapshot."""
     from trid3nt_contracts.payload_warning import ParamSheet
-    from trid3nt.inputs.coverage import strictness
     from trid3nt.inputs.review import GateCard, gate_input_review
     from trid3nt.runtime.fill import production
     from trid3nt.runtime.review import _entries, _param_row
     from trid3nt.runtime.workflow import Deck
     from trid3nt.solver.staging import discard_run
     from trid3nt import case
-    from trid3nt.assist.codegen import _assign_values, _pin_links, draft
+    from trid3nt.assist.codegen import _assign_values, draft
     from trid3nt.assist.source import Source, _bytes, _model_conflict
     from trid3nt.store.objects import runs_bucket
     from trid3nt.workspace import runs
@@ -178,15 +177,14 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
         lock.save()
         if source is None:
             source = draft(model, values, replace(form, choices=choices), served=True)
-            source.write()
         else:
             model = source.model(template)
             source.revise(model, _assign_values(model, {name: value for name, value in values.items()
                                                         if value is not None}))
-            source.write()
 
     round_base = source.original
     recipe = source.recipe
+    pending = source
     prepared = None
     edits: Mapping[str, Any] = {}
     from trid3nt.settings import setting
@@ -209,29 +207,29 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                     lock.data["served"] = previous
 
     async def present() -> GateCard:
-        nonlocal prepared, edits
+        nonlocal prepared, edits, pending
         if prepared is not None:
             return prepared[3]
         for _attempt in range(int(setting("MAX_ROUNDS"))):
             current = _bytes(path)
-            if current is None:
-                raise DeclarationError("Restore case.py and fill it again.", error_code="CASE_SCRIPT_REQUIRED")
-            source = Source(path, current, recipe)
+            source, pending = pending, None
+            if source is None:
+                if current is None:
+                    raise DeclarationError("Restore case.py and plan it again.", error_code="CASE_SCRIPT_REQUIRED")
+                source = Source(path, current, recipe)
             model = source.model(template)
             if edits:
                 source.revise(model, edits)
-                source.write()
                 model = source.model(template)
                 edits = {}
             model._taken.update(pins)
             capture.card = None
-            with model._case.bound(served=True), strictness(model.strict):
-                state, staged, refusal = await model._filling(model._template_warning())
-            if refusal or not state.ready:
-                code, why = refusal or state.refusal()
-                raise DeclarationError(why, error_code=code)
+            result = await model._run(plan=True, source=source)
+            if result.code:
+                raise DeclarationError(result.sentence, error_code=result.code)
+            staged = result.form.deck
             if staged is None or model._written is None:
-                raise DeclarationError("Fill requires a checked deck.", error_code="CODEGEN_DECK_MISSING")
+                raise DeclarationError("Review requires a checked deck.", error_code="CODEGEN_DECK_MISSING")
             deck = model._written.deck
             try:
                 script_bytes = _bytes(path)
@@ -241,11 +239,6 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                     source = Source(path, script_bytes, recipe)
                     if source.model(template).version != model.version:
                         continue
-                lock = Lock(c.root)
-                _pin_links(source, model, lock)
-                if source.body != script_bytes:
-                    source.write()
-                    continue
                 proposed = f"s3://{runs_bucket()}/{staged.run_id}"
                 with Lock.edited(c.root) as lock:
                     previous = lock.data.get("served")
@@ -264,7 +257,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                                     staged.sha256, files)
                 card = capture.card
                 if card is None:
-                    rows = [_param_row(name, verdict.value, True) for name, verdict in state.inputs.items()
+                    rows = [_param_row(name, verdict.value, True) for name, verdict in deck.state.inputs.items()
                             if isinstance(verdict.value, (int, float, str, bool))]
                     card = GateCard([], ParamSheet(workflow=template, rows=rows) if rows else None)
                 card = replace(card, script_diff=shown.diff)
@@ -273,7 +266,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             finally:
                 if prepared is None:
                     await asyncio.to_thread(discard_run, deck.run_id, deck.prefix, stem=workflow.engine)
-        raise DeclarationError("The case changed while it was being filled.", error_code="CASE_REVIEW_EXHAUSTED")
+        raise DeclarationError("The case changed while it was being planned.", error_code="CASE_REVIEW_EXHAUSTED")
 
     async def revise(values: Mapping[str, Any]) -> None:
         nonlocal edits, round_base

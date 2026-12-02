@@ -73,7 +73,13 @@ class Source:
             self.body = b"".join(lines)
 
     def owner(self) -> str | None:
-        return next((constructor.func.attr for constructor in self.constructors()), None)
+        for constructor in self.constructors():
+            if constructor.func.attr != "model":
+                return constructor.func.attr
+            if constructor.args and isinstance(asked := constructor.args[0], ast.Constant):
+                if isinstance(asked.value, str) and asked.value.isidentifier():
+                    return asked.value
+        return None
 
     def constructors(self) -> list[ast.Call]:
         declared = []
