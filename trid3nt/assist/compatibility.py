@@ -38,12 +38,18 @@ ROUTINE_ROWS = {
     "interpolate_surface": ("trid3nt.routines.interpolate_surface", Operation(ELEVATION, ELEVATION)),
     "grid_soundings": ("trid3nt.routines.grid_soundings",
                        Operation(SOUNDINGS, Kind("raster", SOUNDINGS.classes))),
-    "green_ampt_parameters": ("trid3nt.inputs.soil", Operation(
+    "green_ampt_parameters": ("trid3nt.routines.green_ampt_parameters", Operation(
         SOIL, Kind("bundle", frozenset({"soil"})),
         (("silt", SOIL), ("clay", SOIL), ("organic_carbon", SOIL)))),
 }
 
 ROUTINE_KINDS = {name: operation for name, (_, operation) in ROUTINE_ROWS.items()}
+
+QGIS_KINDS = {
+    "native:slope": Operation(Kind("raster"), Kind("raster")),
+    "native:clip": Operation(Kind("vector", geometry="polygon"), Kind("vector", geometry="polygon"),
+                             (("OVERLAY", Kind("vector", geometry="polygon")),)),
+}
 
 
 def declared_kind(body: dict) -> Kind:
@@ -97,6 +103,10 @@ def link_kind(link) -> Kind:
             if link.action is registered:
                 upstream = link_kind(link.parent)
                 return _output(operation, upstream) if compatible(upstream, operation.primary) else Kind()
+    if link.kind == "qgis" and isinstance(link.action, str) and link.action in QGIS_KINDS:
+        operation = QGIS_KINDS[link.action]
+        upstream = link_kind(link.parent)
+        return qgis_output(link.action, upstream) if compatible(upstream, operation.primary) else Kind()
     return Kind()
 
 
@@ -108,8 +118,14 @@ def _output(operation: Operation, upstream: Kind) -> Kind:
     return operation.output
 
 
-def compatible_operations(upstream: Kind, destination: Kind | None = None) -> tuple[str, ...]:
+def compatible_operations(upstream: Kind, destination: Kind | None = None, *, catalog: str = "routine") -> tuple[str, ...]:
     """List operations that can read the upstream and supply the destination."""
-    return tuple(name for name, operation in ROUTINE_KINDS.items()
+    operations = QGIS_KINDS if catalog == "qgis" else ROUTINE_KINDS
+    return tuple(name for name, operation in operations.items()
                  if compatible(upstream, operation.primary)
-                 and (destination is None or compatible(_output(operation, upstream), destination)))
+                 and (destination is None or compatible(qgis_output(name, upstream) if catalog == "qgis"
+                                                        else _output(operation, upstream), destination)))
+
+
+def qgis_output(name: str, upstream: Kind) -> Kind:
+    return QGIS_KINDS[name].output if name == "native:slope" else _output(QGIS_KINDS[name], upstream)

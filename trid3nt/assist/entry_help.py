@@ -46,8 +46,8 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
     if kind == "module" or asked in {"", "settings"}:
         return describe_keywords(module=name if kind == "module" else asked,
                                  keyword=keyword, query=query, limit=limit)
-    if not name:
-        name = kind
+    if kind not in CATALOGS:
+        name = asked
         matches = [key for key, records in CATALOGS.items() if name in records]
         if len(matches) != 1:
             raise DeclarationError("Use a qualified catalog entry name.", error_code="ENTRY_HELP_NAME")
@@ -69,7 +69,13 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
     elif kind == "template":
         result["inputs"] = describe_keywords(template=name, keyword=keyword)
     elif kind == "qgis":
-        result["output"] = _wire(Kind())
+        from .compatibility import QGIS_KINDS
+
+        operation = QGIS_KINDS.get(name)
+        result["verified"] = operation is not None
+        if operation is not None:
+            result["operation"] = _wire(operation)
+            result["capability"] = {"provider": name.partition(":")[0], "output": "OUTPUT"}
     return result
 
 

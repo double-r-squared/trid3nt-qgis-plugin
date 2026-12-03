@@ -13,7 +13,8 @@ with nothing registered nothing is emitted and nothing asks.
 | `__init__.py` | The package door: `case`, loaded on first use. |
 | `cog.py` | The array-to-COG writer for a product made in memory: float32 DEFLATE, tiled, CRS-tagged, with a nodata; the neutral raster-format module the fetchers and the runtime write through. |
 | `probe.py` | `probe_point` - every raster layer of a case read at one point. |
-| `qgis.py` | `run_pyqgis` and `run_qgis_algorithm` - a snippet and a Processing algorithm run in the user's QGIS session. |
+| `qgis.py` | Processing entries with a live provider capability and session-only exact-source approval. |
+| `qgis_corpus.yaml` | Discovery phrases for Processing IDs. |
 | `_uri_util.py` | The layer-uri query-strip helper `probe.py` reads a published layer's object through. |
 | `errors.py` | `DeclarativeError` - the base every typed failure carries its `error_code` on, below both the input layer and the template runtime. |
 | `entries.py` | Lazy catalogs for sources, templates, routines and QGIS operations. |

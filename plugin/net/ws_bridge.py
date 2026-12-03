@@ -283,10 +283,11 @@ class AgentWorker(QObject):
         result: Optional[dict] = None,
         error: Optional[str] = None,
         stdout: str = "",
+        error_code: Optional[str] = None,
     ) -> None:
         if self.client is not None:
             self.client.send_processing_response(
-                request_id, status, result=result, error=error, stdout=stdout
+                request_id, status, result=result, error=error, stdout=stdout, error_code=error_code
             )
 
     def send_layer_response(
@@ -462,10 +463,11 @@ class AgentBridge(QObject):
         result: Optional[dict] = None,
         error: Optional[str] = None,
         stdout: str = "",
+        error_code: Optional[str] = None,
     ) -> None:
         if self._worker is not None:
             self._worker.send_processing_response(
-                request_id, status, result=result, error=error, stdout=stdout
+                request_id, status, result=result, error=error, stdout=stdout, error_code=error_code
             )
 
     def send_layer_response(

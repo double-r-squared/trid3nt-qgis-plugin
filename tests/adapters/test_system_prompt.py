@@ -76,8 +76,9 @@ def test_the_prompt_forbids_ending_at_a_precursor() -> None:
 def test_the_prompt_clips_an_admin_region_by_polygon() -> None:
     flat = " ".join(SYSTEM_PROMPT.split())
     assert "means the polygon, not its bbox" in flat
-    assert "gdal:cliprasterbymasklayer" in flat
-    assert "native:clip" in flat
+    assert "verified clipping operation" in flat
+    assert "QGIS catalog" in flat
+    assert "run_qgis_algorithm" not in flat
     for kind in ("state", "county", "city", "ZCTA", "watershed"):
         assert kind in flat, kind
 

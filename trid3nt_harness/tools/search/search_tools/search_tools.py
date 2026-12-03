@@ -248,6 +248,7 @@ def _compose_corpus_from_tree() -> dict[str, list[str]]:
                  for cpath in (root / sub).rglob("corpus.yaml")]
         for _, cpath in sorted(found):
             composed.update(_read_corpus_yaml(cpath))
+    composed.update(_read_corpus_yaml(roots[0] / "qgis_corpus.yaml"))
     composed.update(script_queries())
     residual = harness_dir / "tools" / "tool_query_corpus.yaml"
     composed.update(_read_corpus_yaml(residual))
@@ -691,6 +692,14 @@ def rank_entries(kind: str, query: str) -> list[str]:
     return [index.tool_names[at] for at, _ in ranked_docs(query, index)]
 
 
+def _processing_requirement(name: str) -> dict[str, Any]:
+    from trid3nt.assist.compatibility import QGIS_KINDS
+
+    if name not in QGIS_KINDS:
+        return {"verified": False}
+    return {"verified": True, "capability": {"provider": name.partition(":")[0], "output": "OUTPUT"}}
+
+
 @register_tool(
     _SEARCH_TOOLS_METADATA,
     supports_global_query=False,
@@ -756,7 +765,7 @@ async def search_tools(
             output = declared_kind(destination) if destination is not None else None
         except (TypeError, ValueError) as error:
             raise SearchToolsError(str(error)) from error
-        allowed = set(compatible_operations(inputs, output)) if kind == "routine" else set()
+        allowed = set(compatible_operations(inputs, output, catalog=kind))
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
     for idx, score in fused:
@@ -774,6 +783,7 @@ async def search_tools(
                 "score": round(float(score), 6),
                 "description_snippet": snippet,
                 "matched_queries": matched,
+                **(_processing_requirement(tool_name) if kind == "qgis" else {}),
             }
         )
 

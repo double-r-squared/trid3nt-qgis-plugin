@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from trid3nt_contracts.processing_contracts import ProcessingResponsePayload
 
 logger = logging.getLogger("trid3nt.session.processing")
+_APPROVE_CODE = None
 
 __all__ = [
     "SessionProcessingError",
@@ -59,13 +60,43 @@ class SessionProcessingFailedError(SessionProcessingError):
     error_code = "SESSION_PROCESSING_FAILED"
 
 
+def register_code_approval(approve):
+    """Bind the live host's exact-code approval card."""
+    global _APPROVE_CODE
+    _APPROVE_CODE = approve
+
+
+async def approved_code(code: str, rationale: str | None = None):
+    """Run one explicitly approved snippet on the session that approved it."""
+    from trid3nt.render.emission import current_emitter
+
+    emitter = current_emitter()
+    if emitter is None or _APPROVE_CODE is None:
+        raise SessionUnavailableError("PyQGIS requires a live QGIS session and its approval card.")
+    approval = await _APPROVE_CODE(emitter, code, rationale)
+    return approval, await _processing_request(kind="code", code=code, code_exec_id=approval)
+
+
 async def run_in_session(
+    *, kind: str, algorithm: str, params: dict | None = None,
+    provider_version: str | None = None, output: str | None = None,
+) -> "ProcessingResponsePayload":
+    """Send a Processing capability query or algorithm request."""
+    if kind not in {"algorithm", "capability"}:
+        raise SessionProcessingFailedError("Use the session's exact-source approval for PyQGIS.")
+    return await _processing_request(kind=kind, algorithm=algorithm, params=params,
+                                     provider_version=provider_version, output=output)
+
+
+async def _processing_request(
     *,
     kind: str,
     algorithm: str | None = None,
     params: dict | None = None,
     code: str | None = None,
     code_exec_id: str | None = None,
+    provider_version: str | None = None,
+    output: str | None = None,
 ) -> "ProcessingResponsePayload":
     """Emit one ``processing-request`` on the turn's session and WAIT for its
     response; an ``error`` response is raised as the session's own message."""
@@ -81,6 +112,7 @@ async def run_in_session(
     payload = ProcessingRequestPayload(
         request_id=request_id, kind=kind, algorithm=algorithm,
         params=params or {}, code=code, code_exec_id=code_exec_id,
+        provider_version=provider_version, output=output,
     )
     loop = asyncio.get_running_loop()
     fut: asyncio.Future = loop.create_future()
@@ -99,8 +131,11 @@ async def run_in_session(
     finally:
         _PENDING_PROCESSING.pop(request_id, None)
     if response.status != "ok":
-        raise SessionProcessingFailedError(
+        failure = SessionProcessingFailedError(
             response.error or f"the QGIS session reported an error on {kind} "
             f"request {request_id!r} without a message"
         )
+        if response.error_code in {"QGIS_PROVIDER_UNAVAILABLE", "QGIS_PROVIDER_CHANGED", "QGIS_OUTPUT_INVALID"}:
+            failure.error_code = response.error_code
+        raise failure
     return response

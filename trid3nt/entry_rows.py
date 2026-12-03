@@ -43,6 +43,7 @@ LEGACY_SOURCES = (
 )
 
 QGIS = (
-    ("run_pyqgis", "trid3nt.qgis"),
-    ("run_qgis_algorithm", "trid3nt.qgis"),
+    ("native:slope", "trid3nt.qgis"),
+    ("native:clip", "trid3nt.qgis"),
+    ("native:buffer", "trid3nt.qgis"),
 )

@@ -70,7 +70,7 @@ def ros_run(monkeypatch, tmp_path):
     monkeypatch.setattr(nodes_mod, "sample_layer_at_nodes",
                         lambda layer, lonlat, interp=None, fill_holes=True: np.array(under[layer["uri"]], dtype=float))
 
-    async def _fill(keywords=None, under_k=None, **params):
+    async def _fill(keywords=None, under_k=None, soil_value=_SOIL, **params):
         from trid3nt.engines.telemac.modules import fill
         from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING
 
@@ -88,7 +88,7 @@ def ros_run(monkeypatch, tmp_path):
             mesh_resolution_m=40.0)
         return fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                     produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
-                              "landcover": {"uri": "s3://cache/lc.tif"}, "soil": _SOIL, "rain": None},
+                              "landcover": {"uri": "s3://cache/lc.tif"}, "soil": soil_value, "rain": None},
                     params=asked)
 
     return _fill
@@ -101,13 +101,96 @@ def test_registered_with_the_soil_row_and_green_ampt_on_the_deck():
 
     assert TEMPLATE_ENTRIES["telemac_rain_on_soil"].metadata.tier == "template"
     rows = {row.name: row for row in row_inputs(telemac_rain_on_soil.workflow)}
-    assert rows["soil"].slot is SOIL and rows["soil"].data_class == "soil" and rows["soil"].observes == "sand"
+    assert rows["soil"].slot is SOIL and rows["soil"].data_class == "soil"
     assert STEERING.ASSERTED["RAINFALL_RUNOFF_MODEL"] == 3
     assert not {"SUCTION", "SATURATED_WATER_CONTENT", "INITIAL_WATER_CONTENT"} & set(STEERING.ASSERTED)
 
 
-def test_the_soil_row_asks_its_silt_clay_and_organic_carbon_beside_it():
-    assert [name for name, _word, _shape in needs_of(SOIL, "")] == ["silt", "clay", "organic_carbon"]
+def test_the_soil_row_declares_the_four_texture_branches():
+    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import INPUTS
+
+    link = INPUTS.soil.default
+    assert link.kind == "pipe" and link.action.__name__ == "green_ampt_parameters"
+    assert link.parent.head.options["of"] == "sand"
+    assert {name: branch.head.options["of"] for name, branch in link.args.items()} == {
+        "silt": "silt", "clay": "clay", "organic_carbon": "organic_carbon"}
+    assert not needs_of(SOIL, "")
+
+
+@pytest.mark.asyncio
+async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch, tmp_path):
+    from trid3nt import case
+    from trid3nt_contracts.execution import LayerURI
+    from trid3nt.inputs.bound_domain import Domain, bind_domain, reset_domain
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.chains import Chains, bound
+    from trid3nt.settings import bind_run, reset_run
+    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import telemac_rain_on_soil
+    from trid3nt.workspace.lock import Lock
+
+    row = telemac_rain_on_soil.workflow.input("soil")
+    seen = {}
+    missing = set()
+
+    async def fetch(_env, _row, source, request):
+        assert source == "fetch_soilgrids"
+        fraction = request["soil_property"]
+        seen[fraction] = dict(request)
+        if fraction in missing:
+            return None
+        # SYNTHETIC carbon on the measured texture grid tests the fourth branch's contract.
+        return LayerURI(layer_id=fraction, name=fraction, layer_type="raster",
+                        units="g/kg" if fraction == "soc" else "percent",
+                        uri=str(_FIXTURES / f"gulf_{'sand' if fraction == 'soc' else fraction}.tif"))
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    token = bind_domain(Domain(bbox=(-97.3, 29.0, -97.2, 29.1)))
+    settings = bind_run({"CHAIN_RETENTION": 2})
+    try:
+        project = case(tmp_path)
+        lock = project.lock
+        chains = Chains(lock, "storm", {row.name: row.default}, {}, tmp_path)
+        with project.bound(), bound(chains):
+            found = await fill._produce(fill._Env(data={row.name: row}), row)
+        assert isinstance(found, Soil)
+        assert set(seen) == {"sand", "silt", "clay", "soc"}
+        requests = [{k: v for k, v in request.items() if k != "soil_property"} for request in seen.values()]
+        assert requests == [requests[0]] * 4
+        assert requests[0]["depth"] == "0-5cm" and requests[0]["statistic"] == "mean"
+        seen.clear()
+        graph = chains.record()
+        lock.data["chains"] = {"version": 1, "models": {"storm": graph}}
+        with chains.values.publish(graph["links"], {}):
+            lock.save()
+        replay = Chains(Lock(tmp_path), "storm", {row.name: row.default}, {}, tmp_path)
+        with project.bound(), bound(replay):
+            restored = await fill._produce(fill._Env(data={row.name: row}), row)
+        assert not seen
+        assert restored == found
+        missing.add("silt")
+        chains = Chains(lock, "missing", {row.name: row.default}, {}, tmp_path)
+        with project.bound(), bound(chains), pytest.raises(fill.StepFailedError) as refused:
+            await fill._produce(fill._Env(data={row.name: row}), row)
+        assert refused.value.error_code == "GREEN_AMPT_FRACTION_MISSING"
+        assert "silt" in str(refused.value)
+    finally:
+        reset_run(settings)
+        reset_domain(token)
+
+
+@pytest.mark.asyncio
+async def test_the_named_bundle_stages_the_same_deck_bytes_as_explicit_soil(ros_run, tmp_path):
+    from trid3nt.engines.telemac.authoring.serializer import serialize
+
+    params = {"keywords": {"INITIAL_WATER_CONTENT": 0.15}, "rain_series_mm": [3.0, 12.5, 0.0]}
+    legacy = await ros_run(**params)
+    bundle = [{**layer, "quantity": name} for name, layer in _SOIL.layers.items()]
+    linked = await ros_run(soil_value=soil(bundle), **params)
+    before, after = tmp_path / "legacy", tmp_path / "linked"
+    serialize(legacy, before)
+    written = serialize(linked, after)
+    for name in set(written["files"]) | linked.files.keys():
+        assert (after / name).read_bytes() == (before / name).read_bytes(), name
 
 
 def test_a_soil_need_reaches_soilgrids_alone_asking_the_property_in_its_own_word(monkeypatch):
@@ -203,20 +286,18 @@ def test_the_authored_routine_is_the_engine_s_with_the_block_branch_only():
     assert "INTEGER, PARAMETER ::RAINDEF=3" in scs
 
 
-def test_the_soil_ingestion_composes_the_derive_over_recorded_soilgrids(tmp_path, monkeypatch):
+def test_the_soil_slot_validates_the_bundle_derived_over_recorded_soilgrids(tmp_path):
     from trid3nt_contracts.execution import LayerURI
     import importlib
 
-    derive_mod = importlib.import_module("trid3nt.inputs.soil")
+    derive_mod = importlib.import_module("trid3nt.routines.green_ampt_parameters")
 
     def layer(fraction):
         return LayerURI(layer_id=f"gulf-{fraction}", name=fraction, layer_type="raster", units="percent",
                         uri=str(_FIXTURES / f"gulf_{fraction}.tif"))
 
-    original = derive_mod.derived
-    monkeypatch.setattr(derive_mod, "derived",
-                        lambda *a, **k: original(*a, **k, _output_dir=str(tmp_path)))
-    found = soil(layer("sand"), silt=layer("silt"), clay=layer("clay"))
+    layers = derive_mod.derived(layer("sand"), layer("silt"), layer("clay"), _output_dir=str(tmp_path))
+    found = soil(layers)
     assert set(found.layers) == {"green_ampt_hydraulic_conductivity", "green_ampt_wetting_front_suction",
                                  "green_ampt_porosity", "green_ampt_effective_porosity"}
     assert found.layer("green_ampt_hydraulic_conductivity").units == "cm/h"

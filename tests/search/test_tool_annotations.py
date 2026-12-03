@@ -156,17 +156,14 @@ def test_fetch_dem_annotations():
     assert meta.idempotent_hint is True, "fetch_dem is cached / idempotent"
 
 
-def test_session_tool_annotations():
-    """The two session tools write to the user's project and mint a request
-    each call: not read-only, not open-world, not idempotent."""
+def test_processing_entries_are_separate_from_the_tool_registry():
     snapshot = _registry_snapshot()
-    for name in ("run_qgis_algorithm", "run_pyqgis"):
+    assert {"run_qgis_algorithm", "run_pyqgis"}.isdisjoint(snapshot)
+    for name in ("native:slope", "native:clip", "native:buffer"):
         assert name not in snapshot
         meta = CATALOGS["qgis"][name].metadata
-        assert meta.read_only_hint is False
-        assert meta.open_world_hint is False, f"{name} runs in the session, not the world"
-        assert meta.destructive_hint is False
-        assert meta.idempotent_hint is False
+        assert meta.read_only_hint and meta.idempotent_hint
+        assert not meta.open_world_hint and not meta.destructive_hint
 
 
 def test_fetch_tool_annotations():

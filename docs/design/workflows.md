@@ -754,12 +754,11 @@ interrupt of an SDK caller stops its waiting on the runner, never the wait on th
 ## Green-Ampt infiltration - the soil row and the conductivity it hands
 
 `telemac_rain_on_soil` is the rain-on-grid catchment with TELEMAC-2D's RAINFALL-RUNOFF MODEL 3. Its
-SOIL row (`inputs/slots.py`, `inputs/soil.py`) matches the sand fraction (`find(data_class="soil", of="sand")`;
-SoilGrids is the soil row that asks by the property's own word) and produces the silt, clay and
-organic carbon beside it on the same grid; its ingestion composes the `green_ampt_parameters` derive,
-which classes each cell on its three fractions as given (USDA Soil Survey Manual ch. 3; a cell in no
-class or two is nodata) and takes the class's row of Rawls, Brakensiek and Miller (1983) Table 2, or,
-for silt, Saxton and Rawls (2006) through the 1983 paper's Eqs. 4 and 6.
+SOIL row declares four SoilGrids links over one area at the declared 0-5 cm depth and mean statistic.
+The sand link consumes the silt, clay and organic-carbon links through `green_ampt_parameters`.
+The soil slot reads the resulting named parameter bundle. The routine uses the USDA texture classes
+and the existing Rawls, Brakensiek and Miller parameters. For silt it uses the Saxton and Rawls
+pedotransfer equations with measured organic carbon.
 
 WHICH CONDUCTIVITY. The engine's `runoff_greenampt.f` reads one value per node from FORMATTED DATA
 FILE 2 in mm/h and uses it as `FCAPA = KS (1 + (HF + CC)(THETAS - THETAI) / F)`: the conductivity of

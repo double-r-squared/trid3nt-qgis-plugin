@@ -106,6 +106,8 @@ def _same_state(before, after, original, pinned, seen):
             _same_state(item, after[name], original, pinned, seen)
     elif is_dataclass(before):
         for field in fields(before):
+            if field.metadata.get("source_span"):
+                continue
             _same_state(getattr(before, field.name), getattr(after, field.name), original, pinned, seen)
     elif isinstance(before, (list, tuple)):
         assert len(before) == len(after)

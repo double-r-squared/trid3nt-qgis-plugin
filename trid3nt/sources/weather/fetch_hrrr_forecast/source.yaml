@@ -218,7 +218,7 @@ docstring: |-
       - Consumes nothing (Tier-1 substrate fetcher; no upstream tool).
       - Feeds: AOI zonal stats in the session (aggregate to admin
         boundaries), ``telemac_rain_on_grid`` (precip forcing), a further
-        sub-clip in the session, and a run_pyqgis snippet (combine with MRMS,
+        sub-clip in the session, and an approved PyQGIS snippet (combine with MRMS,
         ERA5, NWS alerts for compound claims).
 
   Raises:

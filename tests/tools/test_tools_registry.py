@@ -109,10 +109,10 @@ def test_eager_import_registers_meta_tools():
     the dead ``mongo_query`` stub must NOT be there."""
     # No fixture: we deliberately use the live registry populated by import.
     assert "run_pyqgis" not in agent_tools.TOOL_REGISTRY
-    assert "run_pyqgis" in CATALOGS["qgis"]
+    assert "run_pyqgis" not in CATALOGS["qgis"]
     assert "mongo_query" not in agent_tools.TOOL_REGISTRY
 
-    ce = CATALOGS["qgis"]["run_pyqgis"]
+    ce = CATALOGS["qgis"]["native:slope"]
     assert ce.metadata.ttl_class == "live-no-cache"
     assert ce.metadata.cacheable is False
 

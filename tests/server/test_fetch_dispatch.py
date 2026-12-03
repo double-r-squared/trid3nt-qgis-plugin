@@ -95,10 +95,15 @@ def _first_param(name: str) -> dict:
     return {next(iter(get_spec(name).params)): "x"}
 
 
-async def _dispatch(call_name, params, session_id=None, *, named_run=False):
+async def _dispatch(call_name, params, session_id=None, *, source_entry=False):
     ws = FakeWS()
     state = server.SessionState(session_id=session_id or new_ulid())
-    result = await server._invoke_tool_via_emitter(ws, state, call_name, params, named_run=named_run)
+    if source_entry:
+        from trid3nt_server.server.dispatch.emitter import _invoke_entry
+
+        result = await _invoke_entry(ws, state, CATALOGS["source"][call_name], params)
+    else:
+        result = await server._invoke_tool_via_emitter(ws, state, call_name, params)
     steps = sorted({step.get("tool_name") for frame in map(json.loads, ws.sent)
                     for step in (frame.get("payload", {}).get("steps") or [])})
     return result, steps, [row.layer_id for row in state.emitter.loaded_layers]
@@ -111,7 +116,7 @@ async def test_a_fetch_is_the_direct_call(world, name):
     stub(name)
     args = _first_param(name)
 
-    direct, direct_steps, direct_layers = await _dispatch(name, dict(args), named_run=True)
+    direct, direct_steps, direct_layers = await _dispatch(name, dict(args), source_entry=True)
     direct_asked = {k: list(v) for k, v in asked.items()}
     for v in asked.values():
         v.clear()

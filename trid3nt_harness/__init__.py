@@ -20,3 +20,8 @@ from trid3nt_harness.tools.search.fetch import fetch  # noqa: E402,F401
 from trid3nt_harness.inputs.gate import spatial_input_tool  # noqa: E402,F401
 
 _register_entry_ranker(search_tools.rank_entries)
+
+from trid3nt.session.processing import register_code_approval  # noqa: E402
+from trid3nt_harness.inputs.gate.confirm import approve_session_code  # noqa: E402
+
+register_code_approval(approve_session_code)

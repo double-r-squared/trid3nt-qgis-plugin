@@ -103,3 +103,11 @@ class Link:
         from trid3nt.assist.entry_help import link_help
 
         return link_help(self, destination)
+
+    def qgis(self, algorithm: str | Selection, *, to: str | Path | None = None, **params: Any) -> Link:
+        """Apply a verified QGIS Processing ID through the live session."""
+        from trid3nt.assist.selection import Selection
+
+        if not isinstance(algorithm, (str, Selection)) or self.kind == "find":
+            raise DeclarationError("QGIS takes a Processing ID and an input link.", error_code="QGIS_LINK_ARGUMENTS")
+        return Link("qgis", self, algorithm, params, to, site=call_site(sys._getframe(1)))

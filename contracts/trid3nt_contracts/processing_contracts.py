@@ -26,7 +26,7 @@ __all__ = [
 _CODE_CAP = 64 * 1024
 
 #: What the session runs: a Processing algorithm over named canvas layers, or a Python snippet.
-ProcessingKind = Literal["algorithm", "code"]
+ProcessingKind = Literal["algorithm", "capability", "code"]
 
 
 class CodeExecRequestPayload(ContractModel):
@@ -58,11 +58,15 @@ class ProcessingRequestPayload(ContractModel):
     code: str | None = Field(default=None, min_length=1, max_length=_CODE_CAP)
     #: The approval card a code request rode in on, so the session joins the outcome to it.
     code_exec_id: ULIDStr | None = None
+    provider_version: str | None = Field(default=None, min_length=1, max_length=200)
+    output: str | None = Field(default=None, min_length=1, max_length=100)
 
     @model_validator(mode="after")
     def _kind_carries_its_body(self) -> "ProcessingRequestPayload":
-        if self.kind == "algorithm" and not self.algorithm:
+        if self.kind in {"algorithm", "capability"} and not self.algorithm:
             raise ValueError("an algorithm request names its algorithm")
+        if (self.provider_version is None) != (self.output is None):
+            raise ValueError("a linked algorithm names its provider version and output")
         if self.kind == "code" and not self.code:
             raise ValueError("a code request carries its code")
         return self
@@ -79,6 +83,7 @@ class ProcessingResponsePayload(ContractModel):
     status: Literal["ok", "error"]
     result: dict[str, Any] | None = None
     error: str | None = Field(default=None, max_length=16 * 1024)
+    error_code: str | None = Field(default=None, max_length=100)
     stdout: str = Field(default="", max_length=16 * 1024)
 
 

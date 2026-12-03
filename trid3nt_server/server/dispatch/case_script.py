@@ -66,7 +66,7 @@ async def review_template_choice(websocket, state, intent: str, result: dict[str
     from trid3nt.entries import CATALOGS
     from trid3nt.errors import DeclarationError
     from trid3nt.inputs.review import gate_input_review
-    from trid3nt_server.server.dispatch.emitter import _invoke_tool_via_emitter
+    from trid3nt_server.server.dispatch.emitter import _invoke_entry
     from trid3nt_server.server.session.case_state import _turn_case_id
 
     offered = {row["entry"]: Candidate(row["entry"], row.get("description_snippet", ""))
@@ -101,7 +101,7 @@ async def review_template_choice(websocket, state, intent: str, result: dict[str
     with held_candidates("template", intent, list(offered.values())):
         draft.model(selected)
         draft.write()
-    return selected, await _invoke_tool_via_emitter(websocket, state, selected, {}, named_run=True)
+    return selected, await _invoke_entry(websocket, state, CATALOGS["template"][selected], {})
 
 
 def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:

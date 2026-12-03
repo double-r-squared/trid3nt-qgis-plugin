@@ -7,7 +7,7 @@ import logging
 from dataclasses import dataclass
 from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.execution import LayerURI
-from trid3nt.entries import CATALOGS, entry_named
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.sources._fetch_common import KeyAskError, UpstreamAPIError
 from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
@@ -24,7 +24,7 @@ from trid3nt_server.server.dispatch.results import _run_to_completion_shielded
 from trid3nt_harness.inputs.gate.cards.key_ask import ask_for_key
 from trid3nt_harness.inputs.gate.cards.run_inputs import review_run_inputs
 from trid3nt.credentials.resolver import bind_session, unbind_session
-from trid3nt_harness.inputs.gate.errors import CodeExecConfirmationCancelledError, GateConfirmationTimeoutError, PayloadWarningCancelledError, SolverConfirmationCancelledError, UserDeclinedError
+from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError, PayloadWarningCancelledError, SolverConfirmationCancelledError, UserDeclinedError
 from trid3nt_server.server.errors import ToolNotFoundError
 from trid3nt_server.server.session.case_state import _persist_case_layer_handles, _persist_case_loaded_layers, _turn_case_bbox, _turn_case_id
 from trid3nt_server.server.session.state import SessionState
@@ -258,39 +258,30 @@ def _reusable_fetch_layer(
     return None
 
 
-def _named_run_entry(name: str):
-    """Resolve an explicit !run name through the entry catalogs."""
-    return TOOL_REGISTRY.get(name) or entry_named(name)
-
-
 async def _invoke_tool_via_emitter(
-    websocket: ServerConnection,
-    state: SessionState,
-    tool_name: str,
-    params: dict,
-    *,
-    named_run: bool = False,
+    websocket: ServerConnection, state: SessionState, tool_name: str, params: dict,
 ) -> Any:
-    """The tool-call site: every registry ``fn(...)`` runs through this wrapper,
-    so each transition emits a step, a ``LayerURI`` return re-emits session
-    state, and a cancel propagates while any other exception becomes a wire code."""
+    """Resolve a session tool or a source addressed through fetch."""
+    if tool_name == FETCH:
+        tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
+        entry = CATALOGS["source"].get(tool_name)
+    else:
+        entry = TOOL_REGISTRY.get(tool_name)
+    if entry is None:
+        raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
+    return await _invoke_entry(websocket, state, entry, params)
+
+
+async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry: Any, params: dict) -> Any:
+    """Apply the dispatch gates and emit transitions for a resolved entry or tool."""
     from trid3nt_harness.inputs.gate.confirm import (
-        _gate_on_code_exec,
         _gate_spec_for,
         _gate_with_turn_memory,
         _maybe_gate_on_payload_warning,
     )
 
-    # A ``fetch`` call IS a call of the source it names: everything below - the gates, the cards, the reuse guard, the
-    # emission seam's dispatched name - keys on the source, so a fetch and a direct call cannot diverge.
-    if tool_name == FETCH:
-        tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
-        entry = CATALOGS["source"].get(tool_name)
-    else:
-        entry = _named_run_entry(tool_name) if named_run else TOOL_REGISTRY.get(tool_name)
+    tool_name = entry.metadata.name
     _ensure_emitter(websocket, state)
-    if entry is None:
-        raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
 
     # Snapshot the ORIGINAL call args NOW, before normalization, gating, URI-resolve
     # rewrite ``params``: the early input-only frame's args must equal the completion
@@ -340,20 +331,6 @@ async def _invoke_tool_via_emitter(
         _maybe_gate_on_payload_warning(websocket, state, tool_name, params),
         lambda _approved: PayloadWarningCancelledError(tool_name),
     )
-
-    # run_pyqgis confirm gate: running arbitrary Python in the user's session is a consequential
-    # action -- the user MUST approve the exact code first. A model-supplied confirmed/code_exec_id
-    # is STRIPPED before gating (the gate is server-owned); approval re-injects them. Fail-closed:
-    # a cancel raises a typed non-retryable decline, an unanswered card its own timeout.
-    if tool_name == "run_pyqgis":
-        params.pop("confirmed", None)
-        params.pop("code_exec_id", None)
-        params = await _through_gate(
-            _gate_on_code_exec(websocket, state, params),
-            lambda refused: CodeExecConfirmationCancelledError(
-                refused.get("code_exec_id", "unknown")
-            ),
-        )
 
     # Centralized kwarg sweep: the model routinely invents kwargs that don't exist on our tools
     # (``run_name``, ``scenario_id``, ``return_period_years`` when the tool accepts
@@ -692,7 +669,11 @@ async def _dispatch_tool_and_persist(
         try:
             if tool_name == FETCH:
                 tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
-            entry = _named_run_entry(tool_name)
+                entry = CATALOGS["source"].get(tool_name)
+            else:
+                entry = TOOL_REGISTRY.get(tool_name)
+            if entry is None:
+                raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
             if entry is not None:
                 # A plain tool opens the one gate's card for the inputs its call
                 # left out or that refused; a workflow opens none, its fill refuses.
@@ -702,9 +683,7 @@ async def _dispatch_tool_and_persist(
                     layers=[layer.model_dump(mode="json")
                             for layer in state.emitter.loaded_layers],
                     emitter=state.emitter)
-            result = await _invoke_tool_via_emitter(
-                websocket, state, tool_name, params, named_run=True
-            )
+            result = await _invoke_entry(websocket, state, entry, params)
             await _emit_value_on_card(state, tool_name, params, result)
         except asyncio.CancelledError:
             raise

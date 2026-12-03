@@ -124,9 +124,7 @@ docstring: |-
     ground look like here?" -- render with the ``continuous_dem`` QML preset.
   - A hydraulic model setup requires a
     DEM for the model grid; this tool supplies it.
-  - Pre-processing step before slope, hillshade, aspect or an AOI-scoped
-    raster summary run in the session with ``run_qgis_algorithm`` (zonal stats
-    over a polygon).
+  - Feed the DEM to the ``native:slope`` Processing link to calculate terrain slope in degrees.
 
   **When NOT to use:**
   - Bathymetry (below-water elevation) -- 3DEP/GLO-30 are land/surface models;

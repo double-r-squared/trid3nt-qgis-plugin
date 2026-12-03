@@ -17,3 +17,10 @@ grid_soundings:
   - lay bathymetric point measurements on a grid
   - rasterize these surveyed depth points by their cell means
   - grid a point survey using only actual soundings and leave empty cells as nodata
+
+green_ampt_parameters:
+  - derive Green Ampt parameters from soil texture
+  - find hydraulic conductivity from measured sand silt and clay
+  - compute wetting front suction from the fraction rasters
+  - estimate effective porosity from the USDA soil classes
+  - derive infiltration parameters including organic carbon for silt

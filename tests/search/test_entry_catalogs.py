@@ -16,13 +16,13 @@ async def test_catalog_entries_stay_out_of_all_declaration_paths(monkeypatch):
     tools = _default_declarable_registry()
     assert len(tools) == 14
     assert {kind: len(records) for kind, records in CATALOGS.items()} == {
-        "source": 121, "template": 32, "routine": 8, "qgis": 2}
+        "source": 121, "template": 32, "routine": 8, "qgis": 3}
     assert not names.intersection(decl.name for decl in build_tool_declarations(tools))
     assert CORE_FLOOR <= tools.keys()
 
     monkeypatch.setattr(discovery, "_INDEX", None)
     assert not names.intersection(retrieve_visible_tools("run a dye release", names))
-    for name in ("telemac_dye_release", "interpolate_surface", "run_pyqgis", "geocode_location"):
+    for name in ("telemac_dye_release", "interpolate_surface", "native:slope", "geocode_location"):
         assert _union_pinned_tool(name, tools, None) is tools
     result = await discovery.search_tools("how far downstream does a dye spill travel", kind="template")
     assert result["results"][0]["entry"] == "telemac_dye_release"
@@ -46,7 +46,8 @@ def test_help_reads_all_kinds_and_dictionary():
     assert help("telemac_dye_release")["kind"] == "template"
     assert help("source:geocode_location")["parameters"]["query"]["required"]
     assert help("routine:condition_dem")["operation"]["primary"]["form"] == "raster"
-    assert help("qgis:run_qgis_algorithm")["output"]["form"] == "unknown"
+    assert help("qgis:native:slope")["operation"]["output"]["form"] == "raster"
+    assert help("native:buffer")["verified"] is False
     assert help("module:telemac2d", keyword="FRICTION COEFFICIENT")["entry"]
     assert help("settings", keyword="AUTO")["entry"]
 

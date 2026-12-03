@@ -184,7 +184,9 @@ PROCESSING_ALG_REQUEST_ROW: dict[str, Any] = {
     "request_id": STUB_PROCESSING_ALG_REQUEST_ID,
     "kind": "algorithm",
     "algorithm": "native:slope",
-    "params": {"INPUT": "DEM", "Z_FACTOR": 1.0},
+    "params": {"INPUT": "/case/staged-dem.tif", "Z_FACTOR": 1.0},
+    "provider_version": "native:3.40:stub",
+    "output": "OUTPUT",
     "code": None,
     "code_exec_id": None,
 }

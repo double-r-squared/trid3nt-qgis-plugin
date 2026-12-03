@@ -1,0 +1,18 @@
+"native:slope":
+  - compute slope in degrees from the DEM on the map
+  - measure the terrain gradient of this elevation raster
+  - run native slope on the elevation grid
+  - turn a DEM into a raster of slope angles
+  - calculate steepness of each DEM cell in degrees
+"native:clip":
+  - clip this polygon layer to the county polygon
+  - keep the portions of parcels inside the boundary
+  - intersect the polygon features with this mask
+  - trim vector polygons to this area
+  - crop the polygon layer using a polygon overlay
+"native:buffer":
+  - make buffer polygons around the layer
+  - buffer these vector features by a distance
+  - draw a setback zone around the roads
+  - grow these shapes outward by a fixed distance
+  - generate a corridor around the vector features

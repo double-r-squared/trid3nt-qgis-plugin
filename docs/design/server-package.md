@@ -67,7 +67,8 @@ windowless QGIS session. See
 - Heavy compute runs locally: TELEMAC and the mesher through locally built
   docker images -- see [Engines](../site/engines.md) for what a shipped engine
   means here. Geoprocessing and ad hoc code run in the user's QGIS session
-  through the plugin (`run_qgis_algorithm`, `run_pyqgis`). No cloud queue.
+  through the plugin. Processing links query the live provider and run the declared output.
+  Explicit PyQGIS source is sent only after its exact-source approval card.
 - Every wire message validated through `trid3nt_contracts` -- no hand-rolled
   JSON.
 

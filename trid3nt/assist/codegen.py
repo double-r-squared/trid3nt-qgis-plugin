@@ -173,15 +173,20 @@ async def materialize(model: Model, form: Form) -> None:
     source = Source(path, original, original)
     if (owner := source.owner()) is not None and owner != model._template.upstream:
         _model_conflict()
+    missing = {name: link for name, link in model._chains.items()
+               if name not in source.assignments() and link is model._workflow.input(name).default}
+    if missing:
+        source.insert(_link_lines(model, Lock(model._case.root), slots=missing))
     _pin_links(source, model, Lock(model._case.root))
     source.write()
 
 
-def _link_lines(model: Model, lock: Any) -> list[str]:
+def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = None) -> list[str]:
     from trid3nt.runtime.chains import _addresses
     from trid3nt.workspace.link_lock import graphs
 
-    addresses, _ = _addresses(model._chains)
+    addressed = model._chains if slots is None else slots
+    addresses, _ = _addresses(addressed)
     variables = {node: "link_" + "".join(c if c.isalnum() else "_" for c in address)
                  for node, address in addresses.items()}
     graph = graphs(lock.data).get(model._template.key, {}).get("links", {})
@@ -197,8 +202,9 @@ def _link_lines(model: Model, lock: Any) -> list[str]:
             expr += f".optional_find({_literal(head.instead_of)})"
         return expr
 
-    for name, head in model._plan.items():
-        lines.append(f"{_target(name)} = {find_call(head) if isinstance(head, Find) else _literal(head)}")
+    if slots is None:
+        for name, head in model._plan.items():
+            lines.append(f"{_target(name)} = {find_call(head) if isinstance(head, Find) else _literal(head)}")
     for node, address in addresses.items():
         comment = ""
         if node.kind == "find":
@@ -212,6 +218,8 @@ def _link_lines(model: Model, lock: Any) -> list[str]:
                 action = argument(row.get("source", node.action))
                 if row:
                     comment = f"  # ranked {row['rank']} of {row['count']}"
+            elif node.kind == "qgis":
+                action = repr(node.action)
             else:
                 fn = node.action
                 module, name = getattr(fn, "__module__", ""), getattr(fn, "__qualname__", "")
@@ -226,7 +234,7 @@ def _link_lines(model: Model, lock: Any) -> list[str]:
             args = ", ".join([action, *(f"{name}={argument(value)}" for name, value in kwargs.items())])
             expr = f"{variables[node.parent]}.{node.kind}({args})"
         lines.append(f"{variables[node]} = {expr}{comment}")
-    lines.extend(f"{_target(name)} = {variables[node]}" for name, node in model._chains.items())
+    lines.extend(f"{_target(name)} = {variables[node]}" for name, node in addressed.items())
     return (["from trid3nt import find", *lines]
             if model._chains or any(isinstance(value, Find) for value in model._plan.values()) else lines)
 

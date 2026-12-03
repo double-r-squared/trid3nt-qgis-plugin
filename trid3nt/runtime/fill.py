@@ -193,6 +193,9 @@ async def _produce(env: _Env, decl: Input) -> Any:
     if handed_in is not None:
         _validate_supplied(env, decl, handed_in)
         return await _ingested(env, decl, handed_in, stated_by=_handed_row(decl, handed_in))
+    if isinstance(decl.default, Link):
+        raise StepFailedError(f"Plan the {decl.name} data links through the case model.",
+                              error_code="CHAIN_SCRIPT_REQUIRED")
     if decl.stated_only:
         # The user MAY state one; unstated, the run's own machinery answers - the
         # supplied-mesh builder, the mesher's own edge. No verdict, no sentence.

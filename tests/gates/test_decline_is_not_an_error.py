@@ -111,7 +111,13 @@ async def _dispatch_gate(ws, state, name):
     params = dict(PARAMS[name])
     if name == "fetch_dem":
         return await _invoke_tool_via_emitter(ws, state, "fetch", {"source": name, "args": params})
-    return await _invoke_tool_via_emitter(ws, state, name, params, named_run=name == "run_pyqgis")
+    if name == "run_pyqgis":
+        from trid3nt.qgis import pyqgis
+        from trid3nt_server.server.dispatch.emitter import _ensure_emitter
+
+        _ensure_emitter(ws, state)
+        return await state.emitter.emit_tool_call(name=name, tool_name=name, invoke=lambda: pyqgis(**params))
+    return await _invoke_tool_via_emitter(ws, state, name, params)
 
 
 async def _decline(tool_name: str) -> tuple[_FakeWS, BaseException]:

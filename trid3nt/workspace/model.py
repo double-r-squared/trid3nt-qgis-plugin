@@ -191,7 +191,10 @@ class Model:
         #: The deck the last fill wrote, held for the run until a set or another fill supersedes it.
         object.__setattr__(self, "_written", None)
         object.__setattr__(self, "_strict", None)
-        object.__setattr__(self, "_chains", {})
+        from trid3nt.inputs.chain import Link
+
+        object.__setattr__(self, "_chains", {row.name: row.default for row in workflow.inputs
+                                             if isinstance(row.default, Link)})
         object.__setattr__(self, "_statements", {})
         object.__setattr__(self, "_missing", {})
         for name, value in getattr(workflow.template, "ASSIGNMENTS", {}).items():
@@ -322,6 +325,8 @@ class Model:
         if value is None:
             held_in.pop(key, None)
             self._chains.pop(key, None)
+            if getattr(held, "is_row", False) and isinstance(held.default, Link):
+                self._chains[key] = held.default
             self._statements.pop(key, None)
             if self._interface is not None and key in self._interface.attachments:
                 if key in getattr(self._base_workflow.template, "ASSIGNMENTS", {}):

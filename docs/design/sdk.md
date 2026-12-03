@@ -441,6 +441,17 @@ A model is held `unattended` (`trid3nt/inputs/review.py`): every gate proceeds w
 is drawn, no run refuses `NO_SESSION`, and the person's AUTO setting is never read. What no source states still
 refuses where it is read (law 9): a river reach nobody states refuses `REACH_LENGTH_UNSTATED` as AUTO does.
 
+## QGIS Processing links
+
+Use `.qgis("native:slope", Z_FACTOR=...)` on a DEM link and `.qgis("native:clip", OVERLAY=mask)` on a polygon link.
+The linked mask must be a polygon data link. `.qgis(select(k))` expands a verified, compatible Processing ID.
+The session checks that the Processing provider and its declared `OUTPUT` are available. The graph pins its version,
+arguments and upstream digests. On every plan, a retained QGIS output still needs the pinned provider capability.
+Processing receives staged files from the graph, independent of canvas aliases. Discovery labels unverified IDs.
+
+Explicit PyQGIS source uses `await pyqgis(code)` from `trid3nt.qgis` in a live session. The exact source is presented
+for approval on every execution, including in AUTO. A missing session cannot approve or execute code.
+
 ## Coverage and strictness
 
 ```python

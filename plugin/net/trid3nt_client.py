@@ -1581,6 +1581,7 @@ class AgentClient:
         result: Optional[dict] = None,
         error: Optional[str] = None,
         stdout: str = "",
+        error_code: Optional[str] = None,
     ) -> None:
         """Answer a ``processing-request`` with what the session produced."""
         self._send(
@@ -1591,6 +1592,7 @@ class AgentClient:
                 "result": result,
                 "error": error,
                 "stdout": stdout,
+                **({"error_code": error_code} if error_code else {}),
             },
             case_id=self.case_id,
             queue_if_closed=True,

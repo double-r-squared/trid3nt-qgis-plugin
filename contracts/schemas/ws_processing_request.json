@@ -45,15 +45,44 @@
     "kind": {
       "enum": [
         "algorithm",
+        "capability",
         "code"
       ],
       "title": "Kind",
       "type": "string"
     },
+    "output": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output"
+    },
     "params": {
       "additionalProperties": true,
       "title": "Params",
       "type": "object"
+    },
+    "provider_version": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Version"
     },
     "request_id": {
       "title": "Request Id",

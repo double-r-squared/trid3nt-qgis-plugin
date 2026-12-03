@@ -20,7 +20,7 @@ from rasterio.transform import from_origin
 
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.routines import OpsError
-from trid3nt.inputs.soil import (
+from trid3nt.routines.green_ampt_parameters import (
     CLASSES, NODATA, _NAMES, classes, derived, green_ampt_parameters, saxton_rawls)
 
 _FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "green_ampt"

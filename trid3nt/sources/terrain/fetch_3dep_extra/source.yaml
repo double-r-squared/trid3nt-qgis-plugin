@@ -151,9 +151,7 @@ docstring: |-
       debris-flow watershed delineation.
 
   Cross-tool dependencies:
-      - Composes WITH: ``run_qgis_algorithm`` (slope, aspect, hillshade and
-        the other terrain derivatives; a clip to a watershed
-        / burn perimeter); pfdf debris-flow workflows that depend on
+      - Composes WITH: the ``native:slope`` Processing link and pfdf debris-flow workflows that depend on
         the 1/9 arc-second channel DEM.
       - Sibling: ``fetch_dem`` -- the canonical 10 m / 30 m path. Use
         fetch_dem unless you specifically need one of the five

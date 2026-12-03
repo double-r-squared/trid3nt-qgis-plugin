@@ -80,8 +80,9 @@ _MINIMAL_VALID_PARAMS: dict[str, dict[str, Any]] = {
         "title": "t",
         "records": [{"label": "a", "count": 1}],
     },
-    "run_qgis_algorithm": {"algorithm": "native:slope", "params": {"INPUT": "DEM"}},
-    "run_pyqgis": {"code": "result = 1"},
+    "native:slope": {"layer": "DEM", "Z_FACTOR": 1.0},
+    "native:clip": {"layer": "layer", "OVERLAY": "mask"},
+    "native:buffer": {"layer": "layer"},
     "fetch_administrative_boundaries": {
         "level": "county",
         "bbox": _SAMPLE_BBOX,
@@ -275,7 +276,7 @@ def test_all_tools_have_native_extra_ignored() -> None:
 
 def test_dispatch_surface_has_its_declared_tools_and_entries() -> None:
     assert len(TOOL_REGISTRY) == 14
-    assert sum(map(len, CATALOGS.values())) == 163
+    assert sum(map(len, CATALOGS.values())) == 164
 
 
 

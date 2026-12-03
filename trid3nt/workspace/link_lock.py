@@ -159,6 +159,16 @@ class Values:
                         payload = payload.model_copy(update=updates)
                     else:
                         payload = preserved
+            elif derived and isinstance(payload, (list, tuple)):
+                from trid3nt_contracts.execution import LayerURI
+
+                kept = []
+                for item in payload:
+                    if isinstance(item, LayerURI):
+                        pinned = object_ref(item.uri)
+                        item = item.model_copy(update={"uri": pinned, "layer_id": f"chain-{Path(pinned).stem[:16]}"})
+                    kept.append(item)
+                payload = tuple(kept) if isinstance(payload, tuple) else kept
 
             def reference(uri: str) -> str:
                 return uri if uri[5:] in refs else object_ref(uri)

@@ -52,7 +52,9 @@ class TestProcessingRoundTrip(unittest.TestCase):
         self.assertEqual(ev.data["request_id"], STUB_PROCESSING_ALG_REQUEST_ID)
         self.assertEqual(ev.data["kind"], "algorithm")
         self.assertEqual(ev.data["algorithm"], PROCESSING_ALG_REQUEST_ROW["algorithm"])
-        self.assertEqual(ev.data["params"], {"INPUT": "DEM", "Z_FACTOR": 1.0})
+        self.assertEqual(ev.data["params"], {"INPUT": "/case/staged-dem.tif", "Z_FACTOR": 1.0})
+        self.assertEqual(ev.data["provider_version"], "native:3.40:stub")
+        self.assertEqual(ev.data["output"], "OUTPUT")
         self.client.send_processing_response(
             ev.data["request_id"], "ok",
             result={"layer_name": "Slope", "kind": "raster", "band_count": 1},
@@ -113,6 +115,8 @@ class TestProcessingInQgis(unittest.TestCase):
             f"{proc.stdout}\n--- stderr ---\n{proc.stderr[-4000:]}",
         )
         self.assertIn("[processing] native:slope over the canvas DEM", proc.stdout)
+        self.assertIn("[processing] linked slope attests the provider and refuses canvas aliases", proc.stdout)
+        self.assertIn("[processing] linked clip returns the declared polygon output", proc.stdout)
         self.assertIn("[processing] run_pyqgis snippet read the project back", proc.stdout)
         self.assertIn("[processing] a raising snippet answers with its traceback", proc.stdout)
         self.assertIn("[processing] reproject -> IDW over the case layer", proc.stdout)

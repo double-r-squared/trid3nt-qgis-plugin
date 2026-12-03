@@ -1,9 +1,4 @@
-"""QGIS-session operations: ``run_pyqgis`` and ``run_qgis_algorithm``.
-
-``run_pyqgis`` executes a PyQGIS snippet in the user's QGIS session and REFUSES without ``confirmed=True``: the dispatch
-layer strips a model-supplied flag, presents the approval card, and re-dispatches with the flag only on the user's
-approval. ``run_qgis_algorithm`` runs one Processing algorithm over case layers; each output becomes a case layer.
-"""
+"""QGIS Processing entries and explicitly approved session code."""
 
 from __future__ import annotations
 
@@ -11,96 +6,19 @@ import asyncio
 import os
 from typing import Any
 
-from trid3nt_contracts import new_ulid
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.session.processing import SessionProcessingFailedError, run_in_session
+from trid3nt.session.processing import SessionProcessingFailedError, approved_code, run_in_session
 from trid3nt.entries import register_entry
 
-__all__ = ["CodeExecConfirmationRequired", "QgisLayerURI", "run_pyqgis", "run_qgis_algorithm"]
-
-_PYQGIS_METADATA = AtomicToolMetadata(
-    name="run_pyqgis",
-    ttl_class="live-no-cache",
-    source_class="workflow_dispatch",
-)
-
-_ALGORITHM_METADATA = AtomicToolMetadata(
-    name="run_qgis_algorithm",
-    ttl_class="live-no-cache",
-    source_class="workflow_dispatch",
-)
-
-
-class CodeExecConfirmationRequired(RuntimeError):
-    """Raised when ``run_pyqgis`` is invoked without ``confirmed=True`` - the
-    fail-closed guard. ``retryable=False``: no retry gets past a missing user
-    approval, the gate has to run."""
-
-    error_code: str = "CODE_EXEC_CONFIRMATION_REQUIRED"
-    retryable: bool = False
-
-    def __init__(self, code_exec_id: str | None = None) -> None:
-        super().__init__(
-            "run_pyqgis requires user confirmation before running: the server "
-            "emits a code-exec-request card and awaits approval, then re-dispatches "
-            "with confirmed=True. This call had confirmed=False"
-            + (f" (code_exec_id={code_exec_id})" if code_exec_id else "")
-            + "."
-        )
-        self.code_exec_id = code_exec_id
-
-
-@register_entry("qgis",
-    _PYQGIS_METADATA,
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=False,
-)
-async def run_pyqgis(
-    code: str,
-    rationale: str | None = None,
-    *,
-    confirmed: bool = False,
-    code_exec_id: str | None = None,
-    # absorb model-invented kwargs.
-    **_extra_ignored: Any,
-) -> dict[str, Any]:
-    """Run a PyQGIS snippet in the user's QGIS session; the user approves the exact code first.
-
-    ROUTING: what the QGIS session can do that no tool and no single Processing
-    algorithm covers - read or edit the features and attributes of a canvas
-    layer, chain several algorithms, style or group layers, compute a number or
-    a table over a layer's own data, drive the temporal controller. NOT for
-    fetching data (`find_sources` then `fetch`) and NOT for one standard algorithm
-    (run_qgis_algorithm).
-
-    The code runs in the session's Python with `iface`, `QgsProject`,
-    `processing` and the qgis.core names available; reach a layer by its canvas
-    name through QgsProject.instance().mapLayersByName(name). Assign the answer
-    to `result` (a JSON-serializable value); what the snippet prints comes back
-    as stdout. A short `rationale` captions the approval card. Example, a number
-    over a result layer: `layer = QgsProject.instance().mapLayersByName("Flood depth (peak)")[0]`,
-    `stats = layer.dataProvider().bandStatistics(1, QgsRasterBandStats.All)`,
-    `result = {"max_m": stats.maximumValue, "mean_m": stats.mean}`.
-
-    Returns {status, result, stdout} or the session's error verbatim. A denied
-    card is a refusal: never re-issue the same snippet unless the user asks.
-    """
-    if not confirmed:
-        raise CodeExecConfirmationRequired(code_exec_id)
+async def pyqgis(code: str, rationale: str | None = None) -> dict[str, Any]:
+    """Execute exact Python source after the live QGIS session approves it."""
     if not isinstance(code, str) or not code.strip():
-        raise SessionProcessingFailedError("code must be a non-empty Python snippet")
-    cx_id = code_exec_id or new_ulid()
-    response = await run_in_session(kind="code", code=code, code_exec_id=cx_id)
-    return {
-        "status": "ok",
-        "result": (response.result or {}).get("value"),
-        "stdout": response.stdout,
-        "code_exec_id": cx_id,
-    }
+        raise SessionProcessingFailedError("State the PyQGIS source to approve.")
+    approval, response = await approved_code(code, rationale)
+    return {"status": "ok", "result": (response.result or {}).get("value"), "stdout": response.stdout,
+            "code_exec_id": approval}
 
 
 #: What an output says about its values, carried from the layer it was computed
@@ -169,13 +87,6 @@ def _case_layer(algorithm: str, output: dict[str, Any], **fields: Any) -> QgisLa
         extent=output.get("extent") or [], **fields)
 
 
-@register_entry("qgis",
-    _ALGORITHM_METADATA,
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=False,
-)
 async def run_qgis_algorithm(
     algorithm: str,
     params: dict[str, Any] | None = None,
@@ -223,3 +134,71 @@ async def run_qgis_algorithm(
                                       outputs=result.get("outputs") or {}, **inherited)
               for output in outputs]
     return layers[0] if len(layers) == 1 else layers
+
+
+async def capability(algorithm: str) -> str:
+    """Require the live provider to attest the linked Processing output."""
+    from trid3nt.assist.compatibility import QGIS_KINDS
+    from trid3nt.errors import DeclarationError
+
+    if algorithm not in QGIS_KINDS:
+        raise DeclarationError(f"{algorithm} has no verified Processing link contract.",
+                               error_code="QGIS_LINK_UNVERIFIED")
+    response = await run_in_session(kind="capability", algorithm=algorithm)
+    result = response.result or {}
+    version = result.get("provider_version")
+    if not isinstance(version, str) or not version.startswith(f"{algorithm.partition(':')[0]}:"):
+        raise DeclarationError(f"{algorithm} requires an identified Processing provider.",
+                               error_code="QGIS_PROVIDER_UNAVAILABLE")
+    if "OUTPUT" not in result.get("outputs", ()):
+        raise DeclarationError(f"{algorithm} does not publish OUTPUT.", error_code="QGIS_OUTPUT_INVALID")
+    return version
+
+
+async def linked(algorithm: str, version: str, value: Any, options: dict[str, Any]) -> QgisLayerURI:
+    """Run the declared Processing edge over verified staged inputs."""
+    import tempfile
+
+    from trid3nt.assist.compatibility import QGIS_KINDS
+    from trid3nt.errors import DeclarationError
+    from trid3nt.routines._raster_layers import staged
+
+    operation = QGIS_KINDS[algorithm]
+    layers = {"INPUT": value, **{name: options[name] for name, _ in operation.secondary}}
+    with tempfile.TemporaryDirectory(prefix="processing-") as scratch:
+        paths = await asyncio.to_thread(lambda: {name: staged(layer, name, scratch) for name, layer in layers.items()})
+        response = await run_in_session(kind="algorithm", algorithm=algorithm, provider_version=version, output="OUTPUT",
+                                        params={**options, **paths})
+    output = response.result or {}
+    if (output.get("output") != "OUTPUT" or output.get("kind") != operation.output.form
+            or operation.output.geometry and operation.output.geometry not in str(output.get("geometry_type", "")).lower()):
+        raise DeclarationError(f"{algorithm} returned an incompatible OUTPUT.", error_code="QGIS_OUTPUT_INVALID")
+    if algorithm == "native:clip":
+        fields = value if isinstance(value, dict) else vars(value) if hasattr(value, "__dict__") else {}
+        metadata = {key: fields[key] for key in (*_INHERITED, "units") if fields.get(key) is not None}
+    else:
+        metadata = {"quantity": "slope", "units": "degree"}
+    return await asyncio.to_thread(_case_layer, algorithm, output, **metadata)
+
+
+def _entry(id: str):
+    return register_entry("qgis", AtomicToolMetadata(name=id, ttl_class="live-no-cache"), read_only_hint=True,
+                          open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+
+
+@_entry("native:slope")
+async def slope(layer: Any, Z_FACTOR: float) -> QgisLayerURI:
+    """Calculate terrain slope in degrees from a DEM raster."""
+    return await linked("native:slope", await capability("native:slope"), layer, {"Z_FACTOR": Z_FACTOR})
+
+
+@_entry("native:clip")
+async def clip(layer: Any, OVERLAY: Any) -> QgisLayerURI:
+    """Clip vector polygons to a polygon overlay."""
+    return await linked("native:clip", await capability("native:clip"), layer, {"OVERLAY": OVERLAY})
+
+
+@_entry("native:buffer")
+async def buffer(layer: Any) -> QgisLayerURI:
+    """Find the polygon buffer Processing ID. It has no verified link edge."""
+    await capability("native:buffer")

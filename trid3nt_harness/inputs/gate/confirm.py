@@ -495,6 +495,7 @@ async def _gate_on_code_exec(
     websocket: ServerConnection,
     state: Any,
     params: dict,
+    *, emit=None,
 ) -> tuple[bool, dict]:
     """Confirm gate for ``run_pyqgis`` -- MANDATORY, fail-closed.
 
@@ -516,6 +517,12 @@ async def _gate_on_code_exec(
         rationale=rationale[:512] if isinstance(rationale, str) else None,
     )
 
+    async def report_error(code: str, message: str) -> None:
+        if emit is None:
+            await _send_error(websocket, state.session_id, code, message)
+        else:
+            await emit("error", ErrorPayload(error_code=code, message=message, retryable=False))
+
     logger.info(
         "code-exec-request emitted session=%s code_exec_id=%s code_len=%d",
         state.session_id,
@@ -531,8 +538,8 @@ async def _gate_on_code_exec(
         decision_payload: PayloadConfirmationEnvelopePayload = (
             await _PENDING_CONFIRMATIONS.park(
                 state.session_id, code_exec_id,
-                lambda: _send(websocket, state.session_id,
-                    "code-exec-request", request_payload),
+                lambda: (emit("code-exec-request", request_payload) if emit is not None else
+                         _send(websocket, state.session_id, "code-exec-request", request_payload)),
                 approval_timeout_s))
     except asyncio.TimeoutError:
         logger.warning(
@@ -542,9 +549,7 @@ async def _gate_on_code_exec(
             code_exec_id,
             approval_timeout_s,
         )
-        await _send_error(
-            websocket,
-            state.session_id,
+        await report_error(
             "CONFIRMATION_TIMEOUT",
             f"run_pyqgis {code_exec_id!r} approval card was not answered "
             f"within {approval_timeout_s:.0f}s; the code did not run",
@@ -564,9 +569,7 @@ async def _gate_on_code_exec(
 
     if decision_payload.decision != "proceed":
         # cancel OR narrow_scope (the latter is meaningless for code; fail-closed).
-        await _send_error(
-            websocket,
-            state.session_id,
+        await report_error(
             "CODE_EXEC_CANCELLED",
             f"run_pyqgis {code_exec_id!r} declined by user "
             f"(decision={decision_payload.decision!r}); the code did not run",
@@ -579,6 +582,17 @@ async def _gate_on_code_exec(
     approved["confirmed"] = True
     approved["code_exec_id"] = code_exec_id
     return True, approved
+
+
+async def approve_session_code(emitter, code: str, rationale: str | None) -> str:
+    """Approve the exact source for the current QGIS session."""
+    from .errors import CodeExecConfirmationCancelledError
+
+    allowed, result = await _gate_on_code_exec(None, emitter, {"code": code, "rationale": rationale},
+                                               emit=emitter.send_envelope)
+    if not allowed:
+        raise CodeExecConfirmationCancelledError(result["code_exec_id"])
+    return result["code_exec_id"]
 
 # The LLM-facing tool returns a sentinel the turn loop replaces with the parsed drawn
 # geometry; the websocket pause/resume lives here, where the live socket and the session

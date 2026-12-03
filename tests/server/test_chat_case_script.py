@@ -46,15 +46,15 @@ async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatc
     def rerank(*args):
         pytest.fail("The submitted choice must use its original candidate order.")
 
-    async def invoke(_ws, _state, name, params, *, named_run):
-        assert named_run and name == "telemac2d" and not params
+    async def invoke(_ws, _state, entry, params):
+        assert entry.metadata.name == "telemac2d" and not params
         assert "m = c.model('telemac2d'" in path.read_text()
         assert "# rank 2 of 2: native flow" in path.read_text()
         return "approved"
 
     monkeypatch.setattr(review, "gate_input_review", approve)
     monkeypatch.setattr(selection, "_RANK", rerank)
-    monkeypatch.setattr(emitter, "_invoke_tool_via_emitter", invoke)
+    monkeypatch.setattr(emitter, "_invoke_entry", invoke)
     state = SimpleNamespace(emitter=None, current_turn_case_id=None, active_case_id=None)
     results = {"results": [
         {"kind": "template", "entry": "telemac_rain_on_grid", "description_snippet": "rain"},

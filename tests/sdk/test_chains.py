@@ -577,3 +577,63 @@ def test_auto_writes_the_watershed_fixit_and_retries_the_link(model, fetched):
     assert path.read_text() == text.replace("at=[0, 0]", "at=[-122.6, 45.5]")
     lock = _graph(script_model._case)
     assert lock["links"][lock["slots"]["bed"]]["args"]["at"] == [-122.6, 45.5]
+
+
+def _depth_after_slope(_raster):
+    return 4.0
+
+
+def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model, monkeypatch, tmp_path):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from trid3nt.assist.source import Source
+    from trid3nt.qgis import QgisLayerURI
+    from trid3nt.session.processing import SessionUnavailableError
+    from trid3nt_contracts.execution import LayerURI
+
+    raster = tmp_path / "terrain.tif"
+    with rasterio.open(raster, "w", driver="GTiff", width=4, height=4, count=1, dtype="float32",
+                       crs=4326, transform=from_origin(-122.68, 45.53, 0.01, 0.01)) as out:
+        out.write(np.full((4, 4), -4, dtype="float32"), 1)
+    acquired, calls = [], []
+    versions = ["native:v1"]
+
+    async def source(*_args):
+        acquired.append("fetch")
+        return LayerURI(layer_id="terrain", name="terrain", layer_type="raster", uri=str(raster))
+
+    async def capability(name):
+        assert name == "native:slope"
+        if versions[0] is None:
+            raise SessionUnavailableError("The QGIS session is absent.")
+        return versions[0]
+
+    async def linked(name, version, value, options):
+        assert value.uri != "terrain" and options == {"Z_FACTOR": 1.0}
+        calls.append((name, version))
+        return QgisLayerURI(layer_id="slope", name="slope", layer_type="raster", uri=str(raster), algorithm=name)
+
+    monkeypatch.setattr(fill, "_chain_fetch", source)
+    monkeypatch.setattr("trid3nt.qgis.capability", capability)
+    monkeypatch.setattr("trid3nt.qgis.linked", linked)
+    path = model._case.root / "case.py"
+    recipe = ("from pathlib import Path\nfrom trid3nt import case, find, select\n"
+              "from tests.sdk.test_chains import _depth_after_slope\n"
+              "c = case(Path(__file__).parent)\n"
+              f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
+              "terrain = find('terrain').fetch('fetch_dem')\n"
+              "measured = terrain.qgis(select(1), Z_FACTOR=1.0)  # keep me\n"
+              "m.bed = measured.pipe(_depth_after_slope)\n").encode()
+    path.write_bytes(recipe)
+    selected = Source(path, recipe, recipe).model(_TEMPLATE)
+    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).form.ready
+    assert ".qgis('native:slope', Z_FACTOR=1.0)" in path.read_text() and "# keep me" in path.read_text()
+    row = _row(model._case, "qgis")
+    assert row["call"] == {"name": "native:slope", "output": "OUTPUT", "provider_version": "native:v1"}
+    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).form.ready
+    assert acquired == ["fetch"] and calls == [("native:slope", "native:v1")]
+    versions[0] = "native:v2"
+    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "QGIS_PROVIDER_CHANGED"
+    versions[0] = None
+    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "SESSION_UNAVAILABLE"

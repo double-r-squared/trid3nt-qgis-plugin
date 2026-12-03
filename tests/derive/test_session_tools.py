@@ -19,13 +19,7 @@ from trid3nt_contracts.processing_contracts import ProcessingResponsePayload
 from trid3nt.render import emission as pe
 from trid3nt.session import processing
 from trid3nt.entries import CATALOGS
-from trid3nt.qgis import (
-    CodeExecConfirmationRequired,
-    run_pyqgis,
-)
-from trid3nt.qgis import (
-    run_qgis_algorithm,
-)
+from trid3nt.qgis import pyqgis, run_qgis_algorithm
 
 
 class _FakeEmitter:
@@ -52,30 +46,22 @@ def _answer_when_asked(emitter: _FakeEmitter, **fields):
     return asyncio.create_task(_reply())
 
 
-def test_registered_with_no_cache_and_no_world() -> None:
-    for name, fn in (("run_qgis_algorithm", run_qgis_algorithm), ("run_pyqgis", run_pyqgis)):
-        entry = CATALOGS["qgis"][name]
-        assert entry.fn is fn
-        assert entry.metadata.cacheable is False
-        assert entry.metadata.ttl_class == "live-no-cache"
-        assert entry.metadata.open_world_hint is False
-        assert entry.metadata.read_only_hint is False
+def test_qgis_catalog_has_processing_ids_and_no_generic_executables() -> None:
+    assert set(CATALOGS["qgis"]) == {"native:slope", "native:clip", "native:buffer"}
+    for entry in CATALOGS["qgis"].values():
+        assert entry.metadata.cacheable is False and entry.metadata.open_world_hint is False
 
 
-def test_each_carries_a_corpus_and_no_algorithm_catalog() -> None:
-    for name in ("run_qgis_algorithm", "run_pyqgis"):
-        folder = Path(CATALOGS["qgis"][name].fn.__code__.co_filename).parent
-        corpus = yaml.safe_load((Path(__file__).resolve().parents[2] / "trid3nt_harness" / "tools"
-                                 / "tool_query_corpus.yaml").read_text())
-        assert len(corpus[name]) >= 5
-        assert not (folder / "algorithms.yaml").exists()
+def test_each_id_carries_a_prepared_corpus() -> None:
+    corpus = yaml.safe_load((Path(__file__).resolve().parents[2] / "trid3nt" / "qgis_corpus.yaml").read_text())
+    assert all(len(corpus[name]) >= 5 for name in CATALOGS["qgis"])
 
 
-def test_run_pyqgis_refuses_without_the_card() -> None:
-    with pytest.raises(CodeExecConfirmationRequired) as exc:
-        asyncio.run(run_pyqgis("result = 2 + 2"))
-    assert exc.value.error_code == "CODE_EXEC_CONFIRMATION_REQUIRED"
-    assert exc.value.retryable is False
+def test_pyqgis_refuses_without_a_session(monkeypatch) -> None:
+    monkeypatch.setattr(pe, "current_emitter", lambda: None)
+    with pytest.raises(processing.SessionUnavailableError) as exc:
+        asyncio.run(pyqgis("result = 2 + 2"))
+    assert exc.value.error_code == "SESSION_UNAVAILABLE" and exc.value.retryable is False
 
 
 @pytest.mark.asyncio
@@ -103,7 +89,12 @@ async def test_confirmed_code_request_rides_the_wire(monkeypatch) -> None:
     monkeypatch.setattr(pe, "current_emitter", lambda: emitter)
     reply = _answer_when_asked(emitter, status="ok", result={"value": 4}, stdout="hi\n")
     cx = new_ulid()
-    out = await run_pyqgis("result = 2 + 2", confirmed=True, code_exec_id=cx)
+    async def approve(held, code, rationale):
+        assert held is emitter and code == "result = 2 + 2"
+        return cx
+
+    monkeypatch.setattr(processing, "_APPROVE_CODE", approve)
+    out = await pyqgis("result = 2 + 2")
     await reply
     _kind, payload = emitter.sent[0]
     assert payload.kind == "code" and payload.code == "result = 2 + 2"
@@ -116,8 +107,12 @@ async def test_an_error_reply_is_the_sessions_own_message(monkeypatch) -> None:
     emitter = _FakeEmitter()
     monkeypatch.setattr(pe, "current_emitter", lambda: emitter)
     reply = _answer_when_asked(emitter, status="error", error="NameError: name 'x' is not defined")
+    async def approve(*_args):
+        return new_ulid()
+
+    monkeypatch.setattr(processing, "_APPROVE_CODE", approve)
     with pytest.raises(processing.SessionProcessingFailedError, match="NameError"):
-        await run_pyqgis("result = x", confirmed=True)
+        await pyqgis("result = x")
     await reply
     assert not processing._PENDING_PROCESSING
 
@@ -162,7 +157,7 @@ def test_bad_arguments_refuse_before_the_wire(monkeypatch) -> None:
     with pytest.raises(processing.SessionProcessingFailedError):
         asyncio.run(run_qgis_algorithm("native:slope", ["INPUT"]))  # type: ignore[arg-type]
     with pytest.raises(processing.SessionProcessingFailedError):
-        asyncio.run(run_pyqgis("   ", confirmed=True))
+        asyncio.run(pyqgis("   "))
 
 
 async def _a_qgis_output(monkeypatch, tmp_path, store, session: str):

@@ -137,27 +137,32 @@ def _addresses(slots: Mapping[str, Link]) -> tuple[dict[Link, str], dict[Link, l
     return addresses, aliases
 
 
-def _select_routine(decl: Any, node: Link, source: str = "") -> None:
-    from trid3nt.assist.compatibility import Kind, ROUTINE_KINDS, compatible_operations, link_kind, source_kind
+def _destination(decl: Any):
+    from trid3nt.assist.compatibility import Kind
+
+    geometry = decl.geometry or getattr(decl.slot, "geometry", None)
+    vector = geometry in {"point", "polyline", "polygon"}
+    form = "vector" if vector else "raster" if geometry == "raster" else "unknown"
+    return Kind(form, frozenset(getattr(decl.slot, "classes", ()) or ()), geometry if vector else None)
+
+
+def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> None:
+    from trid3nt.assist.compatibility import QGIS_KINDS, ROUTINE_KINDS, compatible_operations, link_kind, source_kind
     from trid3nt.assist.selection import Candidate, ExpandLink, operation_settings
     from trid3nt.entries import CATALOGS
 
     upstream = source_kind(source, node.head.options.get("data_class", "")) if source else link_kind(node.parent)
-    geometry = decl.geometry or getattr(decl.slot, "geometry", None)
-    vector = geometry in {"point", "polyline", "polygon"}
-    form = "vector" if vector else "raster" if geometry == "raster" else "unknown"
-    classes = frozenset(getattr(decl.slot, "classes", ()) or ())
-    destination = Kind(form, classes, geometry if vector else None)
-    names = compatible_operations(upstream, destination)
+    catalog = "qgis" if node.kind == "qgis" else "routine"
+    names = compatible_operations(upstream, _destination(decl) if terminal else None, catalog=catalog)
     entries = []
     for name in names:
-        if name == "green_ampt_parameters":
-            continue
-        fn = CATALOGS["routine"][name].fn
+        fn = CATALOGS[catalog][name].fn
         entries.append(Candidate(name, (fn.__doc__ or name).strip().partition("\n")[0]))
     winner = node.action.choose(entries)
-    operation = ROUTINE_KINDS[winner.name]
+    operation = (QGIS_KINDS if catalog == "qgis" else ROUTINE_KINDS)[winner.name]
     missing = tuple(name for name, _ in operation.secondary if name not in node.args)
+    if winner.name == "native:slope" and "Z_FACTOR" not in node.args:
+        missing = (*missing, "Z_FACTOR")
     settings = operation_settings(winner.name, node.args.keys())
     raise ExpandLink(node, winner, node.action.rank, len(entries), missing, settings)
 
@@ -228,7 +233,7 @@ class Chains:
         if self._retention is None:
             self._retention = int(setting("CHAIN_RETENTION"))
         parents = ([node.parent] if isinstance(node.parent, Link) else []) + _dependencies(node.args)
-        if node.kind == "pipe" and isinstance(node.action, Selection):
+        if node.kind == "qgis" or node.kind == "pipe" and isinstance(node.action, Selection):
             source = ""
             if isinstance(node.parent, Link) and isinstance(node.parent.action, Selection):
                 before = next((self.previous[key] for key in self.aliases[node.parent] if key in self.previous), {})
@@ -237,7 +242,9 @@ class Chains:
                 else:
                     parent = await self._evaluate(env, decl, node.parent)
                     source = parent.get("source", "")
-            _select_routine(decl, node, source)
+            if isinstance(node.action, Selection):
+                _select_operation(decl, node, source, terminal=self.slots.get(decl.name) is node)
+        qgis_version = await self._qgis_version(decl, node, source) if node.kind == "qgis" else None
         upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
         args = _map_arguments(node.args, lambda link: {"digest": upstream[link]["output"]})
         options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link]))
@@ -264,6 +271,11 @@ class Chains:
                 external["rank"], external["count"] = self.choices[address]
             external["question"] = question
             call = external["source"]
+        elif node.kind == "qgis":
+            call = {"name": node.action, "provider_version": qgis_version, "output": "OUTPUT"}
+            if old.get("call", {}).get("provider_version") not in {None, qgis_version}:
+                raise DeclarationError(f"{node.action} needs its pinned Processing provider version.",
+                                       error_code="QGIS_PROVIDER_CHANGED")
         else:
             call, cacheable = _function(node.action)
             libraries += ("geopandas", "pandas", "pyarrow", "rioxarray", "rasterio", "xarray")
@@ -305,6 +317,10 @@ class Chains:
                     value = await fill._chain_fetch(env, head, source, request)
                     if legacy is not None:
                         value = self.values.lock._replayed(legacy, lambda: value)
+            elif node.kind == "qgis":
+                from trid3nt.qgis import linked
+
+                value = await linked(node.action, qgis_version, self.values.decode(upstream[node.parent]), options)
             else:
                 parent = upstream[node.parent]
                 value = self.values.decode(parent)
@@ -322,7 +338,7 @@ class Chains:
                         if fixed is not None:
                             raise fixed from refused
                     raise
-            stored = self.values.encode(value, derived=node.kind == "pipe")
+            stored = self.values.encode(value, derived=node.kind in {"pipe", "qgis"})
             if external.get("members") and isinstance(value, Mapping):
                 stored["format"] = "series"
             if prior is not None and stored["output"] != prior["output"]:
@@ -334,6 +350,33 @@ class Chains:
                       addresses=self.aliases[node], status="applied", **external)
         self.rows[address] = stored
         return stored
+
+    async def _qgis_version(self, decl: Any, node: Link, source: str) -> str:
+        from math import isfinite
+        from trid3nt.assist.compatibility import QGIS_KINDS, compatible, compatible_operations, link_kind, source_kind
+        from trid3nt.qgis import capability
+
+        operation = QGIS_KINDS.get(node.action)
+        if operation is None:
+            raise DeclarationError(f"{node.action} has no verified Processing link contract.",
+                                   error_code="QGIS_LINK_UNVERIFIED")
+        terminal = self.slots.get(decl.name) is node
+        destination = _destination(decl) if terminal else None
+        primary = source_kind(source, node.head.options.get("data_class", "")) if source else link_kind(node.parent)
+        if node.action not in compatible_operations(primary, destination, catalog="qgis"):
+            raise DeclarationError(f"{node.action} cannot bind the declared input or output kind.",
+                                   error_code="QGIS_LINK_KIND")
+        if node.action == "native:slope":
+            factor = node.args.get("Z_FACTOR")
+            valid = node.args.keys() == {"Z_FACTOR"} and type(factor) in (int, float) and isfinite(factor) and factor > 0
+        else:
+            valid = node.args.keys() == {name for name, _ in operation.secondary} and all(
+                isinstance(node.args[name], Link) and compatible(link_kind(node.args[name]), kind)
+                for name, kind in operation.secondary)
+        if not valid:
+            raise DeclarationError(f"{node.action} needs its declared Processing arguments.",
+                                   error_code="QGIS_LINK_ARGUMENTS")
+        return await capability(node.action)
 
     def _legacy_paths(self, row: Mapping[str, Any]) -> list[str]:
         return [self.values.lock.relative(row["uri"]), *row.get("files", {})]

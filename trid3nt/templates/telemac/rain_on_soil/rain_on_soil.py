@@ -11,7 +11,8 @@ import sys
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.inputs.slots import BED, DOMAIN, RAIN, SOIL
 from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
-from trid3nt.inputs.input import Input
+from trid3nt.inputs.input import Input, find
+from trid3nt.routines.green_ampt_parameters import green_ampt_parameters
 from trid3nt.runtime import register_workflow
 from trid3nt.inputs import point_arg
 from trid3nt.engines.telemac.modules import T2D, series
@@ -33,6 +34,12 @@ _RESULT = "r2d_rog.slf"
 _BASIN_WINDOW_KM = 15.0
 
 
+sand = find("soil", of="sand").fetch("fetch_soilgrids", depth="0-5cm", statistic="mean")
+silt = find("soil", of="silt").fetch("fetch_soilgrids", depth="0-5cm", statistic="mean")
+clay = find("soil", of="clay").fetch("fetch_soilgrids", depth="0-5cm", statistic="mean")
+carbon = find("soil", of="organic_carbon").fetch("fetch_soilgrids", depth="0-5cm", statistic="mean")
+
+
 class INPUTS:
     pour_point = Input()
 
@@ -47,7 +54,7 @@ class INPUTS:
     bed = Input(BED).find("terrain")
     rivers = Input().find("hydrography", geometry="polyline")
     landcover = Input().find("land cover")
-    soil = Input(SOIL).find("soil", of="sand")
+    soil = Input(SOIL, default=sand.pipe(green_ampt_parameters, silt=silt, clay=clay, organic_carbon=carbon)).find("soil")
     rain = Input(RAIN).find("precipitation series").optional_find()
 
 
