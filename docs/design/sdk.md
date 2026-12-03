@@ -28,7 +28,7 @@ runtime's own (`docs/design/workflows.md`).
   `run()`. A script that only declares a model performs neither.
 - Reading a name gives the value in force: the model's, else the template's, else the module dictionary's
   own. `repr(m)` lists each with its origin.
-- The model version hashes its template pin, stated inputs, keywords, steps and strictness.
+- The model version hashes its template pin, stated inputs, keywords, link declarations and strictness.
 
 ## From zero and existing engine files
 
@@ -230,21 +230,28 @@ interpreter, with a time ceiling on `from trid3nt import case` and on making a m
 
 ## Templates
 
-    c.copy_template("telemac_rain_on_grid")
-    copied = c.model("templates/rain_on_grid.py", **values)
-    called = c.telemac_rain_on_grid(**values)
+    path = c.export_template("telemac_rain_on_grid")
+    # Edit the exported file, then open it as this case's model.
+    m = c.model(path, **values)
 
 Copying writes the registered declaration byte for byte. Edit the copy's
 model assignments in Python, then load it
-with `c.model`. The model holds the source it loaded. A declaration that fails
+with `c.model`. Existing scripts can still read a template by its legacy attribute
+call. The model holds the source it loaded. A declaration that fails
 to load or build its workflow raises `TEMPLATE_INVALID`. Load Python from cases
 you trust, as you would any Python module.
 
-The rain-on-grid and water-table templates assign values on `c.telemac2d()` and `c.mf6_gwf()`.
+In case.py, import `select` from `trid3nt` and state
+`m = c.model(template=select(1), intent="river dye transport")` to choose a
+template by its catalog rank. Planning expands the direct declaration to a
+named model call and records the rank in a comment. Subsequent runs read the
+explicit name.
+
+The rain-on-grid and water-table templates assign values on `c.model("telemac2d")` and `c.model("mf6_gwf")`.
 The loader supplies `c` and `find` when it reads these files. In a case script, import `find`
 from `trid3nt` to use the same expression. A `find(data_class=..., at=..., span_km=...)`
-assignment states the input's fallback search. Its `.steps(...)` states the allowed coverage
-steps. A supplied value on the same input takes precedence over the search.
+assignment states the input's fallback search. A supplied value on the same input takes
+precedence over the search.
 
 Assign an explicit polygon, layer or four-number box to `m.domain`. Boxes become closed polygons
 in EPSG:4326. A separately consumed point such as `pour_point` still needs coordinates.
@@ -272,7 +279,7 @@ When upstream changes, fill reports `TEMPLATE_DRIFT` with the name, pinned and
 current SHA-256 hashes in pinned_sha256 and current_sha256,
 and a structured fix with call, args and diff. A called or extended model's fix
 is `c.repin_template(name)`. A copied model's fix gives the case-relative path
-to diff and the call `c.copy_template(name)`. A copy with local edits raises `TEMPLATE_COPY_EDITED` unless the call supplies
+to diff and the call `c.export_template(name)`. A copy with local edits raises `TEMPLATE_COPY_EDITED` unless the call supplies
 `overwrite=True`. Make a new model after either operation to use the new
 source. With strict off, the fill uses its pinned declaration. With strict on,
 the same code refuses before the deck is staged.
@@ -287,8 +294,8 @@ next where that held nothing - so a chat run picks as it always has.
 
 ## Generating a case script
 
-`run()` resolves the recipe's data declarations, states the settings used by its
-fallback steps, and writes the editable `case.py`. The recipe supplies its model
+`run()` resolves the recipe's data declarations and writes the editable `case.py`.
+Selected operations state their settings as literal arguments. The recipe supplies its model
 constructor, initial assignments and declared source searches. A called
 declaration that precedes assignment-style recipes supplies its defaults through
 the constructor. Only direct assignments and link arguments are editable by the
@@ -436,45 +443,40 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
 
 ## Coverage and strictness
 
-    m.steps = {"bed": ["merge_surfaces", ("interpolate_surface", {"max_distance": 50})]}
-    form = m.run(plan=True).form
-    form.coverage["bed"]        # Coverage: text, shares by source, unmeasured share, steps, shortfall
-    form.warnings               # each unresolved Shortfall the fill let run (strict off)
-    c = case("dye", strict=True); m.strict = False   # the model's own wins over its case's
+```python
+from trid3nt import find, select
+from trid3nt.routines.interpolate_surface import interpolate_surface
 
-- A COVERAGE STEP is declared, never implicit: a name and its arguments (`trid3nt/inputs/coverage.py` `Step`),
-  the name being the derive that runs it - `merge_surfaces` (the bed walks the next ranked surface while the water
-  is left a wet hole; with no rank walk registered the walk ends at the sources the model named),
-  `interpolate_surface` (the holes inside the cut filled by `algorithm` up to `max_distance` pixels, each unstated
-  argument the setting in force, `FILL_ALGORITHM` / `FILL_MAX_DISTANCE`) - or `accept` naming a shortfall's code.
-  A slot states the steps it runs (`Slot.steps`; the bed's are those three); any other refuses at the set.
-- THE TEMPLATE STATES ITS DEFAULT STEPS on its row (`Input(BED).find("bathymetry").steps("merge_surfaces",
-  "interpolate_surface")`), so a bare template call and every daemon run lay the bed as before (a TELEMAC deck
-  filled from a raster bed is byte-identical to the one before the steps were declared). The engine and the
-  framework state none. A GeoClaw bed, an engine laying its own ladder, states `interpolate_surface`, which
-  interpolates a layer of soundings and never a raster the engine lays whole. `m.steps = {input: [...]}` states a
-  model's own over its template's, `()` none at all; the steps are part of the model's version.
-- THE OPERATIONS ARE FUNCTIONS. `merge_surfaces(layers, region=None, name=None)` and
-  `interpolate_surface(layer, region=None, algorithm=None, max_distance=None, name=None)` are registered derive
-  tools (`trid3nt/routines/`), callable from a script inside `c.bound()` as from chat: each returns a two-band
-  raster whose band 2 names each cell's source (`FILLED` for an interpolated cell), with the share each source
-  reached and the share nothing reached. The bed slot lays its surfaces through the same code.
-- `condition_dem(dem)` fills pits, depressions and flats on the input raster's grid. `delineate_watershed(dem, at=...)`
-  traces from the DEM cell containing the EPSG:4326 point; that point is never moved. A cell is viable when D8
-  accumulation reaches 100 cells, matching `fetch_watershed`'s stream criterion. A miss refuses with the nearest
-  viable cell's coordinates and distance, and a basin touching the DEM edge refuses as truncated.
-- COVERAGE AS DATA. Each input whose ingestion measures its coverage reports a `Coverage` on the form: the
-  coverage lines the ingestion already says (on the card and the journal), the share each source valued over the
-  water (the grid where the domain was cut with no polygon), the share nothing valued, the steps in force, and the
-  `Shortfall` its declared steps left: `code` (`BED_WET_HOLE`), `cells`, `share`, `farthest_px` (from the
-  farthest unvalued cell to a valued one) and `remedies`, each a `Step` - a `merge_surfaces` per ranked source
-  the bed has not laid (by `source`), the `interpolate_surface` that reaches `farthest_px` where none declared
-  reaches it, and the `accept` naming the code. No sentence is composed for a remedy.
-- STRICT. A shortfall is RESOLVED when the steps declared answer it (nothing is left short) or an `accept` names
-  its code. `strict=False` (the SDK's default): an unresolved shortfall is a warning on the form and the run goes
-  ahead where the engine can. `strict=True` (the harness registers it at import, so every daemon run): it refuses
-  `BED_WET_HOLE` as before, the shortfall and its remedies on the form. A node the engine would carry no value at is
-  not a strictness level: the mesh refuses `MESH_BED_UNPAINTED` under both. The record names `strict`.
+bed = find("bathymetry").fetch(select(1))
+m.bed = bed
+form = m.run(plan=True).form
+shortfall = form.coverage["bed"].shortfall
+```
+
+A bed that fits offers no coverage repair. A linked bed with unmeasured wet cells reports
+`BED_WET_HOLE`, counts, shares and the farthest distance to a measured cell. Its scope
+identifies the graph output, the wet polygon and the run's vertical frame. The review card
+offers eligible repairs for that scope and writes the chosen operation into `case.py` before
+planning again. The SDK form exposes the same proposals in `shortfall.repairs`.
+
+- `grid_soundings` takes measured survey points and preserves their datum and quantity.
+  Its output is a sparse raster, with cell means at the survey's measured spacing.
+- `merge_surfaces` keeps the first surface's measurements, takes a second source through
+  `other=...`, and records their provenance. The run's cut is passed as `region`.
+- `interpolate_surface` paints holes inside `region` with an explicit `algorithm` and
+  `max_distance` in pixels. The selection pass states approved settings as literals.
+  A later settings change leaves those literals in place.
+- `acknowledge_coverage` passes the input through and applies to one shortfall code on
+  one observed input revision. A changed surface, frame or wet cut needs a fresh review.
+
+Strict mode refuses unresolved wet holes. Without strict mode the plan carries the shortfall
+as a warning. A mesh node without an elevation still refuses with `MESH_BED_UNPAINTED`.
+Archived coverage-step declarations without verified graph parity give
+`COVERAGE_MIGRATION_REQUIRED` before planning or solving.
+
+`condition_dem` fills pits, depressions and flats. `delineate_watershed(dem, at=...)`
+uses the DEM cell containing the EPSG:4326 point. A miss names the nearest viable cell
+and a basin touching the DEM edge refuses as truncated.
 
 ## Out of scope here
 

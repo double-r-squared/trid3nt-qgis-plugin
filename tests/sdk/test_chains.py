@@ -65,6 +65,126 @@ def _find(source="fetch_dem", **request):
     return find("terrain").fetch(source, **request)
 
 
+def test_an_unavailable_named_source_refuses_before_discovery(model, fetched, monkeypatch):
+    def discover():
+        pytest.fail("A named unavailable source must refuse before ranking candidates.")
+
+    monkeypatch.setattr(fill, "sources_with_coverage", discover)
+    old = {}
+    with pytest.raises(fill.StepFailedError) as refused:
+        asyncio.run(fill._chain_request(None, None, "fetch_removed_source", {}, old, unchanged=False))
+    assert refused.value.error_code == "CHAIN_SOURCE_UNAVAILABLE"
+    assert "fetch_removed_source" in str(refused.value)
+    assert not fetched
+
+
+def test_a_named_source_outside_its_coverage_keeps_its_refusal(monkeypatch):
+    from trid3nt.errors import DeclarationError
+    from trid3nt.runtime.match import Need
+
+    async def need(*args, **kwargs):
+        return Need("bed", "terrain", lon=-63.0, lat=-79.0)
+
+    def discover():
+        pytest.fail("The explicit name must not be replaced by another source.")
+
+    monkeypatch.setattr(fill, "_need", need)
+    monkeypatch.setattr(fill, "sources_with_coverage", discover)
+    row = type("Row", (), {"data_class": "terrain", "name": "bed"})()
+    with pytest.raises(DeclarationError) as refused:
+        asyncio.run(fill._chain_request(None, row, "fetch_dem", {}, {}, unchanged=False))
+    assert refused.value.error_code == "DATA_NEED_UNMATCHED"
+    assert "fetch_dem" in str(refused.value)
+
+
+@pytest.mark.parametrize(("ordinal", "required"), [("select(1)", False), ("", False), ("select(1)", True)])
+def test_fetch_selection_expands_before_calling_the_selected_source(model, monkeypatch, ordinal, required):
+    from trid3nt_contracts.source_spec import ParamSpec
+    from trid3nt.sources._router.registration import _SPEC_REGISTRY, get_spec
+
+    path = model._case.root / "case.py"
+    script = (
+        "from pathlib import Path\n"
+        "from trid3nt import case, find, select\n"
+        "c = case(Path(__file__).parent)\n"
+        f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
+        f"m.bed = find('terrain').fetch({ordinal})  # keep this note\n"
+    )
+    spec = get_spec("fetch_dem")
+    if required:
+        spec = spec.model_copy(update={"params": {**spec.params, "sample": ParamSpec(type="int", required=True)}})
+        monkeypatch.setitem(_SPEC_REGISTRY, "fetch_dem", spec)
+    rows = [("fetch_dem", row) for row in spec.coverage]
+    monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
+    fetched = []
+
+    async def fetch(_env, _decl, source, request):
+        assert "fetch('fetch_dem')" in path.read_text()
+        fetched.append(source)
+        return 4.0
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    path.write_text(script)
+    namespace = {"__file__": str(path)}
+    exec(compile(script, str(path), "exec"), namespace)
+    planned = namespace["m"].run(plan=True)
+    if required:
+        assert planned.code == "CASE_VALUE_REQUIRED", planned
+        assert "fetch('fetch_dem', sample=...)" in path.read_text()
+        assert fetched == []
+    else:
+        assert planned.form.ready, planned
+        assert fetched == ["fetch_dem"]
+    assert "# keep this note" in path.read_text()
+    assert "# rank 1 of 1:" in path.read_text()
+
+
+def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, monkeypatch):
+    from trid3nt.sources._router.registration import get_spec
+
+    path = model._case.root / "case.py"
+    script = (
+        "from pathlib import Path\n"
+        "from trid3nt import case, find, select\n"
+        "c = case(Path(__file__).parent)\n"
+        f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
+        "m.bed = find('terrain').fetch(select(1)).pipe(select(3))  # keep this note\n"
+    )
+    rows = [("fetch_dem", row) for row in get_spec("fetch_dem").coverage]
+    monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
+    fetched, applied = [], []
+    call = fill.call
+
+    async def fetch(_env, _decl, source, request):
+        assert "fetch('fetch_dem').pipe(_trid3nt_interpolate_surface" in path.read_text()
+        fetched.append(source)
+        return 4.0
+
+    async def apply(fn, kwargs, label):
+        if ".pipe." in label:
+            applied.append(kwargs)
+            return 5.0
+        return await call(fn, kwargs, label)
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    monkeypatch.setattr(fill, "call", apply)
+    path.write_text(script)
+    namespace = {"__file__": str(path)}
+    exec(compile(script, str(path), "exec"), namespace)
+    planned = namespace["m"].run(plan=True, settings={"FILL_MAX_DISTANCE": 17})
+    assert planned.form.ready, planned
+    assert fetched == ["fetch_dem"]
+    assert applied[0]["max_distance"] == 17
+    assert "max_distance=17  # from settings: FILL_MAX_DISTANCE" in path.read_text()
+    assert "# keep this note" in path.read_text()
+    assert "# rank 3 of 3:" in path.read_text()
+    explicit = path.read_bytes()
+    replay = {"__file__": str(path)}
+    exec(compile(explicit, str(path), "exec"), replay)
+    assert replay["m"].run(plan=True, settings={"FILL_MAX_DISTANCE": 99}).form.ready
+    assert path.read_bytes() == explicit
+
+
 def test_case_fill_records_the_link_and_reuses_its_kept_result(model, fetched):
     model.bed = find("terrain").fetch("fetch_dem", source="3dep").pipe(_depth, to=Path("bed.json"))
     assert model.run(plan=True).form.ready
@@ -75,7 +195,7 @@ def test_case_fill_records_the_link_and_reuses_its_kept_result(model, fetched):
     assert row["files"] == {"bed.json": row["output"]}
     assert graph["stated"]["level"]["file"] == Path(__file__).name
     assert {"file", "line", "value"} == graph["stated"]["level"].keys()
-    assert all(step["status"] == "skipped" for step in graph["coverage"]["bed"])
+    assert "bed" not in graph["coverage"]
 
 
 def test_shared_fetch_is_once_and_edits_only_recompute_descendants(model, fetched, monkeypatch):

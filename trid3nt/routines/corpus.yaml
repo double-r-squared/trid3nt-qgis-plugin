@@ -10,3 +10,10 @@ delineate_watershed:
   - find the drainage basin at this stream location
   - create the basin polygon and outlet run for this point
   - delineate a watershed from a conditioned elevation raster
+
+grid_soundings:
+  - grid survey soundings into raster cells using the measured point spacing
+  - turn the measured channel soundings into a sparse raster
+  - lay bathymetric point measurements on a grid
+  - rasterize these surveyed depth points by their cell means
+  - grid a point survey using only actual soundings and leave empty cells as nodata

@@ -315,12 +315,13 @@ def test_a_slot_that_takes_a_number_states_one_on_the_wire(slot):
     from trid3nt.inputs.input import Input
 
     one = str | float | None
-    assert Input(name="x", slot=slot).wire_type == (one | list if slot.listed else one)
+    assert Input(name="x", slot=slot).wire_type == one
     assert Input(name="x", slot=DOMAIN).wire_type != (str | float | None)
 
 
-def test_only_the_bed_takes_an_ordered_list_on_the_wire():
-    from trid3nt.inputs import slots
+def test_bed_requires_an_explicit_operation_for_two_surfaces():
+    from trid3nt.inputs.bed import bed
 
-    assert sorted(slot.name for slot in vars(slots).values()
-                  if isinstance(slot, slots.Slot) and slot.listed) == ["bed"]
+    with pytest.raises(UserInputError) as refused:
+        bed(["survey.tif", "terrain.tif"])
+    assert refused.value.error_code == "BED_EXPLICIT_MERGE_REQUIRED"

@@ -1,35 +1,33 @@
-"""Coverage is data and every coverage step is declared: a shortfall no declared step resolves warns (strict off) or
-refuses naming its code and remedies (strict on), and a node with no bed value refuses under both.
+"""Offline checks for observing a bed and acting on its coverage.
 
-The beds here are SYNTHETIC rasters written by the test (an isolated verification gate, not a product run): one
-constant elevation over the dye release's drawn ring with a square of cells left unvalued.
+The rasters are synthetic fixtures for an isolated verification gate.
 """
 
 from __future__ import annotations
 
+import asyncio
+
 import numpy as np
 import pytest
 
-from trid3nt import case
-from trid3nt.inputs.coverage import ACCEPT, INTERPOLATE, MERGE, Step
+from trid3nt import case, find
+from trid3nt.inputs.coverage import ACCEPT, INTERPOLATE, WET_HOLE, acknowledge_coverage
 
 from tests.sdk.test_fill_deck import _stubbed
 
-#: Each run here stubs its workflow, so its runner solves in this process.
 pytestmark = pytest.mark.usefixtures("inline_runner")
 
-#: The zero-fetch dye release with its bed left for each test to hand.
 _DYE = dict(
     release=[-122.669784, 45.518485], spill_duration_s=300.0, event_time="2024-03-01T12:00:00Z",
     mesh_resolution_m=40.0, DURATION=1800.0, discharge=56.6, level=0.0,
     domain=[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198], [-122.6769, 45.5198]])
 
-_RING = {"type": "Polygon", "coordinates": [[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198],
-                                             [-122.6769, 45.5198], [-122.6769, 45.5153]]]}
+_RING = {"type": "Polygon", "coordinates": [[[-122.6769, 45.5153], [-122.6615, 45.5153],
+                                             [-122.6615, 45.5198], [-122.6769, 45.5198],
+                                             [-122.6769, 45.5153]]]}
 
 
 def _spotty(path, *, hole=(slice(16, 26), slice(36, 46))):
-    """A -4 m surface over the ring, 80 x 40 cells of about 20 m, ``hole`` left unvalued (a 200 m square by default)."""
     import rasterio
     from rasterio.transform import from_bounds
 
@@ -41,115 +39,180 @@ def _spotty(path, *, hole=(slice(16, 26), slice(36, 46))):
     return str(path)
 
 
-def _names(remedies):
-    return [remedy.name for remedy in remedies]
+def _linked(monkeypatch, path):
+    from trid3nt.runtime import fill
+    from trid3nt_contracts.execution import LayerURI
+
+    async def fetch(*_args):
+        return LayerURI(layer_id="bed", name="survey", uri=path, layer_type="raster", units="m")
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    return find("terrain").fetch("fetch_dem")
 
 
-def test_a_spotty_bed_with_no_step_warns_with_its_coverage_and_remedies_and_runs(monkeypatch, tmp_path):
+def test_a_spotty_bed_warns_with_its_observed_coverage_and_runs(monkeypatch, tmp_path):
     calls = _stubbed(monkeypatch)
-    c = case(tmp_path / "spotty")
-    m = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": ()})
+    m = case(tmp_path / "spotty").model("telemac_dye_release", **_DYE, bed=_spotty(tmp_path / "bed.tif"))
     form = m.run(plan=True).form
     assert form.ready and form.checked and form.refusal is None
     (short,) = form.warnings
-    assert short.code == "BED_WET_HOLE" and short.input == "bed" and short.cells > 0 and 0 < short.share < 1
+    assert short.code == WET_HOLE and short.input == "bed" and short.cells > 0 and 0 < short.share < 1
     assert not short.accepted and short.farthest_px > 0
-    names = _names(short.remedies)
-    assert names[-2:] == [INTERPOLATE, ACCEPT] and MERGE in names
-    assert all(isinstance(remedy, Step) for remedy in short.remedies)
-    assert short.remedies[-2].arg("max_distance") == short.farthest_px
-    assert short.remedies[-1].arg("code") == "BED_WET_HOLE"
-    assert all(remedy.arg("source") for remedy in short.remedies if remedy.name == MERGE)
     covered = form.coverage["bed"]
-    assert covered.shortfall == short and covered.steps == () and covered.unmeasured == short.share
-    assert covered.text and any(line.startswith("Over the WATER") for line in covered.text)
+    assert covered.shortfall == short and covered.unmeasured == short.share
+    assert any(line.startswith("Over the WATER") for line in covered.text)
+    assert any(line.startswith("Over the LAND") for line in covered.text)
     result = m.run()
     assert result.run_id == "RUNFILLDECK" and "solve" in calls
 
 
-def test_the_same_bed_under_strict_refuses_naming_the_code_and_remedies(monkeypatch, tmp_path):
+def test_the_same_bed_under_strict_refuses_with_observed_coverage(monkeypatch, tmp_path):
     _stubbed(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
-    m = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": ()})
+    m = c.model("telemac_dye_release", **_DYE, bed=_spotty(tmp_path / "bed.tif"))
     form = m.run(plan=True).form
-    assert not form.ready and form.refusal[0] == "BED_WET_HOLE" and form.warnings == ()
-    short = form.coverage["bed"].shortfall
-    assert short.code == "BED_WET_HOLE" and _names(short.remedies)[-2:] == [INTERPOLATE, ACCEPT]
-    failed = m.run()
-    assert failed.code == "BED_WET_HOLE"
-    # The model's own strictness wins over its case's.
+    assert not form.ready and form.refusal[0] == WET_HOLE and form.warnings == ()
+    assert form.coverage["bed"].shortfall.farthest_px > 0
+    assert m.run().code == WET_HOLE
     m.strict = False
     assert m.run(plan=True).form.ready
 
 
-def test_an_accept_line_naming_the_code_resolves_the_shortfall(monkeypatch, tmp_path):
-    _stubbed(monkeypatch)
-    m = case(tmp_path / "spotty", strict=True).telemac_dye_release(
-        **_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": [(ACCEPT, {"code": "BED_WET_HOLE"})]})
-    form = m.run(plan=True).form
-    assert form.ready and form.warnings == ()
-    assert form.coverage["bed"].shortfall.accepted
+def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(monkeypatch, tmp_path):
+    from trid3nt.assist.source import Source
+    from trid3nt.inputs import review
+    from trid3nt.runtime.script import review_coverage
 
-
-def test_the_steps_declared_in_the_script_leave_no_warning_and_state_the_shares(monkeypatch, tmp_path):
     _stubbed(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
-    m = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"),
-                              steps={"bed": [MERGE, (INTERPOLATE, {"algorithm": "linear", "max_distance": 50})]})
-    form = m.run(plan=True).form
-    assert form.ready and form.warnings == ()
-    covered = form.coverage["bed"]
-    assert covered.shortfall is None and covered.unmeasured == 0.0
-    shares = dict(covered.shares)
-    assert shares["filled"] > 0 and sum(shares.values()) == pytest.approx(1.0, abs=1e-3)
-    assert any("by linear interpolation reaching at most 50 px" in line for line in covered.text)
+    raster = _spotty(tmp_path / "bed.tif")
+    _linked(monkeypatch, raster)
+    path = c.root / "case.py"
+    script = ("from pathlib import Path\nfrom trid3nt import case, find\n"
+              "c = case(Path(__file__).parent, strict=True)\n"
+              f"m = c.model('telemac_dye_release', **{_DYE!r})\n"
+              "m.bed = find('terrain').fetch('fetch_dem')  # measured survey\n").encode()
+    path.write_bytes(script)
+    source = Source(path, script, script)
+    m = source.model("telemac_dye_release")
+    first = m.run(plan=True)
+    assert first.code == WET_HOLE, first
+    short = first.form.coverage["bed"].shortfall
+    assert short.scope.slot == "bed" and short.scope.address == "bed.fetch.1"
+    assert short.scope.region["type"] == "Polygon"
+    assert [repair.operation for repair in short.repairs][-2:] == [INTERPOLATE, ACCEPT]
+    assert all(repair.source != "fetch_dem" for repair in short.repairs)
+
+    async def choose(**kwargs):
+        options = kwargs["param_sheet"].rows[0].options
+        return review.ReviewOutcome(True, [], {"coverage": options[-1].value})
+
+    monkeypatch.setitem(review._ASK, "review", choose)
+    asyncio.run(review_coverage(m, source, short))
+    acknowledged = source.model("telemac_dye_release")
+    second = acknowledged.run(plan=True)
+    assert second.form.ready, second
+    assert second.form.coverage["bed"].shortfall.accepted
+    assert "# measured survey" in path.read_text() and "# rank " in path.read_text()
+    graph = c.lock.__class__(c.root).data["chains"]["models"]["telemac_dye_release"]
+    final = graph["links"][graph["slots"]["bed"]]
+    assert final["output"] == short.scope.output
+    acknowledged.domain = [[lon + 0.00001, lat] for lon, lat in _DYE["domain"]]
+    assert acknowledged.run(plan=True).code == "COVERAGE_ACK_STALE"
 
 
-def test_the_operations_called_in_the_script_answer_the_shortfall_themselves(monkeypatch, tmp_path):
+def test_an_explicit_interpolation_writes_its_provenance_and_closes_the_shortfall(monkeypatch, tmp_path):
     from trid3nt.routines.interpolate_surface import interpolate_surface
 
     _stubbed(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
-    uri, _entry = c.take(_spotty(tmp_path / "bed.tif"))
-    with c.bound():
-        filled = interpolate_surface(uri, region=_RING, max_distance=50)
-    m = c.telemac_dye_release(**_DYE, bed=filled, steps={"bed": ()})
+    m = c.model("telemac_dye_release", **_DYE)
+    surface = _linked(monkeypatch, _spotty(tmp_path / "bed.tif"))
+    m.bed = surface.pipe(interpolate_surface, region=_RING, algorithm="linear", max_distance=50)
     form = m.run(plan=True).form
-    assert form.ready and form.warnings == () and form.coverage["bed"].shortfall is None
+    assert form.ready and form.warnings == (), form
+    covered = form.coverage["bed"]
+    assert covered.shortfall is None and covered.unmeasured == 0.0
+    shares = dict(covered.shares)
+    assert shares["filled"] > 0 and sum(shares.values()) == pytest.approx(1.0, abs=1e-3)
 
 
-def test_a_template_call_states_its_default_steps_and_fills_as_before(monkeypatch, tmp_path):
+def test_a_ranked_merge_is_written_as_a_distinct_second_link(monkeypatch, tmp_path):
+    from trid3nt.assist.source import Source
+    from trid3nt.runtime import fill
+    from trid3nt.sources._router.registration import get_spec
+    from trid3nt.workspace.lock import Lock
+    from trid3nt_contracts.execution import LayerURI
+
     _stubbed(monkeypatch)
-    c = case(tmp_path / "spotty", strict=True)
-    bare = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"))
-    assert bare.steps == {"bed": (Step(MERGE), Step(INTERPOLATE))}
-    form = bare.run(plan=True).form
-    assert form.ready and form.warnings == () and dict(form.coverage["bed"].shares)["filled"] > 0
-    stated = c.telemac_dye_release(**_DYE, bed=_spotty(tmp_path / "bed.tif"), steps={"bed": [MERGE, INTERPOLATE]})
-    assert stated.steps == bare.steps and stated.version != bare.version
-    assert stated.run(plan=True).form.coverage["bed"] == form.coverage["bed"]
+    c = case(tmp_path / "merge", strict=True)
+    first, second = "fetch_dem", "fetch_copernicus_dem"
+    limited = _spotty(tmp_path / "limited.tif")
+    complete = _spotty(tmp_path / "complete.tif", hole=(slice(0, 0), slice(0, 0)))
+    rows = [(name, row) for name in (first, second) for row in get_spec(name).coverage]
+    monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
+    acquired = []
+
+    async def fetch(_env, _decl, source, _request):
+        acquired.append(source)
+        return LayerURI(layer_id=source, name=source, uri=limited if source == first else complete,
+                        layer_type="raster", units="m", vertical_datum="NAVD88")
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    path = c.root / "case.py"
+    script = ("from pathlib import Path\nfrom trid3nt import case, find\n"
+              "c = case(Path(__file__).parent, strict=True)\n"
+              f"m = c.model('telemac_dye_release', **{_DYE!r})\n"
+              f"m.bed = find('terrain').fetch({first!r})\n").encode()
+    path.write_bytes(script)
+    source = Source(path, script, script)
+    model = source.model("telemac_dye_release")
+    open_plan = model.run(plan=True)
+    assert acquired == [first]
+    short = open_plan.form.coverage["bed"].shortfall
+    merge, = [repair for repair in short.repairs if repair.operation == "merge_surfaces"]
+    assert merge.source == second
+    source.apply_coverage(model, short, merge, 1, len(short.repairs))
+    source.write()
+    planned = source.model("telemac_dye_release").run(plan=True)
+    assert planned.form.ready and acquired == [first, second], planned
+    assert dict(planned.form.coverage["bed"].shares)[first] > 0.9
+    graph = Lock(c.root).data["chains"]["models"]["telemac_dye_release"]
+    final = graph["links"][graph["slots"]["bed"]]
+    assert [graph["links"][name]["source"] for name in final["upstream"]] == [first, second]
 
 
-def test_a_step_the_slot_does_not_run_and_a_bad_argument_refuse_on_set(tmp_path):
+def test_a_fitting_bed_offers_no_covering_operation(monkeypatch, tmp_path):
+    _stubbed(monkeypatch)
+    m = case(tmp_path / "complete", strict=True).model("telemac_dye_release", **_DYE)
+    m.bed = _linked(monkeypatch, _spotty(tmp_path / "bed.tif", hole=(slice(0, 0), slice(0, 0))))
+    form = m.run(plan=True).form
+    assert form.ready and not form.warnings and form.coverage["bed"].shortfall is None
+
+
+def test_historical_coverage_declarations_refuse_before_they_can_run(tmp_path):
     from trid3nt.errors import DeclarationError
+    from trid3nt.workspace.template import load
 
-    m = case(tmp_path / "steps").telemac_dye_release(**_DYE)
-    with pytest.raises(DeclarationError):
-        m.steps = {"discharge": [INTERPOLATE]}
-    with pytest.raises(DeclarationError):
-        m.steps = {"bed": [(INTERPOLATE, {"algorithm": "kriging"})]}
-    with pytest.raises(DeclarationError):
-        m.steps = {"bed": ["fit_reach"]}
+    m = case(tmp_path / "history").model("telemac_dye_release", **_DYE)
+    with pytest.raises(DeclarationError) as refused:
+        m.steps = {"bed": [("accept", {"code": WET_HOLE})]}
+    assert refused.value.error_code == "COVERAGE_MIGRATION_REQUIRED"
+    with pytest.raises(DeclarationError) as refused:
+        load(b"find('terrain').steps('interpolate_surface')", tmp_path / "historic.py")
+    assert refused.value.error_code == "COVERAGE_MIGRATION_REQUIRED"
     with pytest.raises(DeclarationError):
         m.strict = "yes"
 
 
-def test_a_node_left_with_no_bed_value_refuses_under_both_settings(tmp_path):
-    """The real launch up to the deck: the mesh's nodes inside the unvalued square have no elevation."""
+def test_a_node_left_with_no_bed_value_refuses_under_both_settings(monkeypatch, tmp_path):
     spotty = _spotty(tmp_path / "bed.tif")
-    off = case(tmp_path / "off").telemac_dye_release(**_DYE, bed=spotty, steps={"bed": ()})
-    on = case(tmp_path / "on", strict=True).telemac_dye_release(
-        **_DYE, bed=spotty, steps={"bed": [(ACCEPT, {"code": "BED_WET_HOLE"})]})
+    off = case(tmp_path / "off").model("telemac_dye_release", **_DYE, bed=spotty)
+    on = case(tmp_path / "on", strict=True).model("telemac_dye_release", **_DYE)
+    surface = _linked(monkeypatch, spotty)
+    on.bed = surface
+    short = on.run(plan=True).form.coverage["bed"].shortfall
+    on.bed = surface.pipe(acknowledge_coverage, code=short.code, revision=short.scope.revision)
     for model in (off, on):
         form = model.run(plan=True).form
         assert not form.ready and form.refusal[0] == "MESH_BED_UNPAINTED", form.refusal

@@ -56,6 +56,54 @@ def host():
     return Host(root, _declarations, partial(archive, root))
 
 
+async def review_template_choice(websocket, state, intent: str, result: dict[str, Any]) -> tuple[str, Any] | None:
+    """Resolve the template among the entries that the session just found."""
+    from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
+    from trid3nt import case
+    from trid3nt.assist.codegen import template_selection_script
+    from trid3nt.assist.selection import Candidate, held_candidates
+    from trid3nt.assist.source import _bytes
+    from trid3nt.entries import CATALOGS
+    from trid3nt.errors import DeclarationError
+    from trid3nt.inputs.review import gate_input_review
+    from trid3nt_server.server.dispatch.emitter import _invoke_tool_via_emitter
+    from trid3nt_server.server.session.case_state import _turn_case_id
+
+    offered = {row["entry"]: Candidate(row["entry"], row.get("description_snippet", ""))
+               for row in result.get("results", ()) if row.get("kind") == "template"
+               and row.get("entry") in CATALOGS["template"]}
+    if not offered:
+        return None
+    root = case_root(_turn_case_id(state))
+    if root is None:
+        raise DeclarationError("Open a case to choose its template.", error_code="CASE_SCRIPT_REQUIRED")
+    path = root / "case.py"
+    original = _bytes(path)
+    first = next(iter(offered))
+    options = [ParamOption(value=entry.name, label=f"{rank}. {entry.name} - {entry.summary}"[:200])
+               for rank, entry in enumerate(offered.values(), 1)]
+    sheet = ParamSheet(workflow="template", title="Choose a model template", rows=[
+        ParamSheetRow(name="template", value=first, desc="Choose a template for this case.", options=options)
+    ])
+    decision = await gate_input_review(tool_name="template", entries=[], params={"template": first},
+                                       param_sheet=sheet, emitter=state.emitter)
+    if not decision.proceed:
+        raise DeclarationError(decision.cancel_reason or "The template choice was cancelled.",
+                               error_code="USER_INPUT_CANCELLED")
+    selected = decision.params.get("template")
+    if not isinstance(selected, str) or selected not in offered:
+        raise DeclarationError("Select a template shown on this card.", error_code="CASE_CHOICE_RANK")
+    if _bytes(path) != original:
+        raise DeclarationError("case.py changed while choosing its template.", error_code="CASE_SCRIPT_CHANGED")
+    rank = list(offered).index(selected) + 1
+    case(root, strict=True)
+    draft = template_selection_script(path, original, intent, rank, selected)
+    with held_candidates("template", intent, list(offered.values())):
+        draft.model(selected)
+        draft.write()
+    return selected, await _invoke_tool_via_emitter(websocket, state, selected, {}, named_run=True)
+
+
 def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
     """Publish the run's own script and lock. The editable case script is retained."""
     if capture.reviewed is not None:

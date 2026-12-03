@@ -102,37 +102,55 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
 
     from trid3nt_contracts.execution import layer_seed
 
-    from trid3nt.inputs.coverage import INTERPOLATE, interpolation, step
     from trid3nt.inputs.vertical_datum import datum_of
     from trid3nt.routines._raster_layers import (
-        FILLED, UNMEASURED, RasterLayerURI, bbox_4326, coverage, label_of, polygons, read, sources_of, staged,
+        FILLED, UNMEASURED, RasterLayerURI, bbox_4326, coverage, label_of, read, sources_of, staged, stated,
         written)
+    from trid3nt.inputs.run_notes import cut_coverage
+    from trid3nt.settings import entry, setting, typed
 
     try:
-        declared = interpolation((step(INTERPOLATE, algorithm=algorithm, max_distance=max_distance),))
-    except Exception as refused:  # noqa: BLE001 - the step's own refusal names the argument
+        if algorithm is not None:
+            algorithm = typed(entry("FILL_ALGORITHM"), algorithm)
+        if max_distance is not None:
+            max_distance = typed(entry("FILL_MAX_DISTANCE"), max_distance)
+    except Exception as refused:  # noqa: BLE001 - the setting's refusal names the value
         raise OpsError("INTERPOLATE_ARGUMENT", str(refused)) from None
     held = _layer(layer)
-    with tempfile.TemporaryDirectory(prefix="interpolate-") as scratch:
-        values, provenance, crs, transform = read(staged(held, "surface", scratch))
-    from rasterio.warp import transform_geom
+    if region:
+        from .merge_surfaces import laid
 
-    shapes = [transform_geom("EPSG:4326", crs, g) for g in polygons(_layer(region))] if region else []
-    within = inside(shapes, crs, transform, values.shape)
+        grid = laid([held], [label_of(held, 0)], region=_layer(region), preserve_provenance=True)
+        values, provenance, crs, transform, within = grid.values, grid.won, grid.crs, grid.transform, grid.within
+        sources = grid.labels
+    else:
+        with tempfile.TemporaryDirectory(prefix="interpolate-") as scratch:
+            values, provenance, crs, transform = read(staged(held, "surface", scratch))
+        within = np.ones(values.shape, dtype=bool)
+        sources = sources_of(held, provenance) if provenance is not None else [label_of(held, 0)]
     known = within & np.isfinite(values)
+    if provenance is not None:
+        known &= provenance < FILLED
     if not known.any():
         raise OpsError("INTERPOLATE_NOTHING_MEASURED",
                           "the surface measured no cell inside the region, so there is nothing to interpolate from.")
     holes = within & ~np.isfinite(values)
-    painted = interpolated(values, holes, known, algorithm=declared.algorithm, max_distance=declared.max_distance)
+    method = str(setting("FILL_ALGORITHM") if algorithm is None else algorithm)
+    reach = float(setting("FILL_MAX_DISTANCE") if max_distance is None else max_distance)
+    painted = interpolated(values, holes, known, algorithm=method, max_distance=reach)
     filled = holes & np.isfinite(painted)
     won = (provenance.copy() if provenance is not None
            else np.where(np.isfinite(values), 0, UNMEASURED).astype("uint8"))
+    before, unmeasured = coverage(won, sources, within)
     won[filled] = FILLED
-    sources = [*(sources_of(held, provenance) if provenance is not None else [label_of(held, 0)])]
     if "filled" not in sources:
         sources.append("filled")
     reached, blank = coverage(won, sources, within)
+    notes = [f"Before interpolation {stated(before, unmeasured)}"]
+    if filled.any():
+        notes.append(f"The fill painted {int(filled.sum())} cells by {method} interpolation up to {reach:g} px.")
+    for note in notes:
+        cut_coverage(note)
     seed = layer_seed()
     height, width = painted.shape
     uri = written(painted, won, crs=crs, transform=transform, prefix="interpolated", seed=seed, output_dir=None)
@@ -140,7 +158,8 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
         "interpolated", seed=seed, name=name or f"{label_of(held, 0)} interpolated", layer_type="raster", uri=uri,
         role="primary", units=_said(held, "units"), quantity=_said(held, "quantity"),
         bbox=bbox_4326(crs, transform, width, height),
-        vertical_datum=datum_of(held) or None, sources=sources, coverage=reached, unmeasured_fraction=blank)
+        vertical_datum=datum_of(held) or None, sources=sources, coverage=reached, unmeasured_fraction=blank,
+        notes=notes)
 
 
 _METADATA = AtomicToolMetadata(name="interpolate_surface", ttl_class="live-no-cache", source_class=None)

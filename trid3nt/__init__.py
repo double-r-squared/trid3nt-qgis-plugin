@@ -1,7 +1,7 @@
 """The TRID3NT SDK: the domain - fetchers and derives, the mesh, the engines and their templates, the typed inputs,
 the format set, the store, settings and credentials. It imports neither trid3nt_harness nor trid3nt_server."""
 
-__all__ = ["case", "find", "help", "view"]
+__all__ = ["case", "find", "help", "select", "view"]
 
 
 def __getattr__(name: str):
@@ -18,6 +18,10 @@ def __getattr__(name: str):
         from trid3nt.assist.entry_help import help
 
         return help
+    if name == "select":
+        from trid3nt.assist.selection import select
+
+        return select
     if name == "view":
         from trid3nt.workspace.view import view
 

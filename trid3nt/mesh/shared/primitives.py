@@ -77,10 +77,8 @@ def _reached(source: Any, values: Any, lonlat: Any, provenance: str) -> None:
         f"elevation from {provenance}: they stand between "
         f"({at[:, 0].min():.5f}, {at[:, 1].min():.5f}) and "
         f"({at[:, 0].max():.5f}, {at[:, 1].max():.5f}), on cells no row of this "
-        f"bed measured. {_feedback(source)} Hand the bed a further surface "
-        "after this one that covers them (an ordered list, the first handed "
-        "winning), raise the setting FILL_MAX_DISTANCE so the fill reaches "
-        "them, or state the depth this water body holds.")
+        f"bed measured. {_feedback(source)} Add a surface that covers them, "
+        "state interpolation and its reach on a bed link, or state the depth this water body holds.")
 
 
 def _feedback(source: Any) -> str:

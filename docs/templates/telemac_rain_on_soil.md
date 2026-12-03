@@ -15,7 +15,7 @@ How much of a storm the SOIL takes in and how much RUNS OFF the catchment a poin
 | row | produced by | what it is | datum |
 |---|---|---|---|
 | `domain` | matched on a need for hydrography | the closed polygon this run solves over, as a uri, a layer name or a drawn shape; unfilled, the run matches a source of hydrography. | - |
-| `bed` | matched on a need for terrain | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, a layer of soundings, or a depth in metres below the free surface; or an ORDERED LIST of surfaces - layer names, or {"source": fetcher} - the first winning every cell it measured, a later one only the cells left empty; unfilled, the run matches a source of terrain. | - |
+| `bed` | matched on a need for terrain | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of terrain. | - |
 | `rivers` | matched on a need for hydrography | the hydrography this run reads, as a uri or a layer name; unfilled, the run matches a source of hydrography. | - |
 | `landcover` | matched on a need for land cover | the land cover this run reads, as a uri or a layer name; unfilled, the run matches a source of land cover. | - |
 | `soil` | matched on a need for soil | the soil under the domain: the sand percent raster its texture is read from, with silt, clay and organic carbon fetched beside it on the same grid, derived into Green-Ampt parameters; unfilled, the run matches a source of soil. | - |

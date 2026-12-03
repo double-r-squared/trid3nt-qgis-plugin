@@ -161,8 +161,6 @@ class _Env:
     published_units: Mapping[str, str] = field(default_factory=dict)
     #: The engine lays its own ladder of bed surfaces, so the bed slot neither merges nor fills.
     lays_own_bed: bool = False
-    #: The coverage steps the run states for an input, by name, over the ones its row declares.
-    steps: Mapping[str, tuple[Any, ...]] = field(default_factory=dict)
 
 
 def _data_step_label(name: str) -> str:
@@ -182,14 +180,16 @@ async def _produce(env: _Env, decl: Input) -> Any:
         link = chains.slots[decl.name]
         bound = link.terminal(decl).bind(decl)
         value = await chains.resolve(env, bound, link)
-        ingested = await _ingested(env, bound, value,
+        try:
+            return await _ingested(env, bound, value,
                                    row=_fetcher_row(env.sources.get(decl.name, ""), bound.data_class)
                                    if link.kind == "fetch" else None)
-        chains.covered(decl.name, _chain_steps(env, bound), reported(decl.name))
-        return ingested
+        finally:
+            chains.covered(decl.name, reported(decl.name))
     handed_in = env.supplied.get(decl.name)
-    if handed_in is not None and decl.slot is BED and isinstance(handed_in, list):
-        return await _ingested(env, decl, await _bed_list(env, decl, handed_in))
+    if decl.slot is BED and isinstance(handed_in, list):
+        raise StepFailedError(f"{decl.name} takes one surface. Lay ordered surfaces with merge_surfaces.",
+                              error_code="BED_EXPLICIT_MERGE_REQUIRED")
     if handed_in is not None:
         _validate_supplied(env, decl, handed_in)
         return await _ingested(env, decl, handed_in, stated_by=_handed_row(decl, handed_in))
@@ -413,112 +413,59 @@ async def _reach_length_asked(env: _Env, decl: Input) -> None:
     journal_note(f"{decl.name}: the river reach is {km:g} km, as answered on the review card.")
 
 
-async def _bed_list(env: _Env, decl: Input, listed: list[Any]) -> list[Any]:
-    """An ORDERED LIST handed the bed: each surface as it came, a ``{"source": name}`` among them fetched
-    through the match under its own row, in the order handed - which is the order they win."""
-    laid = []
-    for rank, item in enumerate(listed, start=1):
-        if not (isinstance(item, Mapping) and "source" in item):
-            _validate_supplied(env, decl, item)
-            laid.append(item)
-            continue
-        laid.append(await _named_surface(env, decl, rank, item))
-    return laid
-
-
-async def _named_surface(env: _Env, decl: Input, rank: int, item: Mapping[str, Any]) -> Any:
-    """The surface the NAMED source holds for this bed, matched on the bed class it serves; one serving none
-    of them, or holding nothing here, refuses rather than another source taking its place in the order."""
-    named = str(item["source"])
-    served = next((c for c in (decl.data_class, *sorted(BED.classes))
-                   if c and _fetcher_row(named, c) is not None), "")
-    if not served:
-        raise StepFailedError(
-            f"surface {rank} of the {decl.name!r} names {named!r}, which serves none of the bed's classes "
-            f"({', '.join(sorted(BED.classes))}).", error_code="DATA_NEED_UNMATCHED",
-            step=_data_step_label(decl.name))
-    row = dataclasses.replace(decl, name=f"{decl.name}_{rank}", data_class=served)
-    _stated(env, row, item)
-    choice, top = await _probe(env, row, served, f"{row.name} {served}", input_name=decl.name)
-    if top is None or choice.picked != named:
-        raise StepFailedError(
-            f"surface {rank} of the {decl.name!r} names {named!r}, and it holds nothing here: "
-            f"{choice.sentence}", error_code="DATA_NEED_UNMATCHED", step=_data_step_label(decl.name))
-    return top
-
-
 async def _bed_surface(env: _Env, decl: Input, ingest: Any = None) -> Any:
-    """THE BED: the row the match ranked first, then - where the run declares the merge - each next ranked surface
-    while the water is left a wet hole.
-
-    ``ingest`` reads what is laid; only BED_WET_HOLE continues the walk, and an engine laying its own bed
-    takes the one row. Soundings are laid at the slot, not here. A hole the walk leaves is judged as the slot
-    judges one: refused under strict unless accepted, else the bed laid as it stands and the shortfall reported."""
-    from trid3nt.inputs.coverage import MERGE, named, refuses, reported
-
-    choice, top = await _probe(env, decl, decl.data_class,
-                               f"{decl.name} {decl.data_class}")
+    """Take the first source that holds an answer for the bed's class."""
+    named = env.picks.get(decl.name)
+    if named and _fetcher_row(named, decl.data_class) is None:
+        raise StepFailedError(f"{named!r} does not serve the {decl.name} search for {decl.data_class}.",
+                              error_code="DATA_NEED_UNMATCHED", step=_data_step_label(decl.name))
+    choice, top = await _probe(env, decl, decl.data_class, f"{decl.name} {decl.data_class}")
     if top is None:
         raise StepFailedError(choice.sentence, error_code="DATA_NEED_UNMATCHED",
                               step=_data_step_label(decl.name))
-    if ingest is None or env.lays_own_bed:
-        return await ingest(top) if ingest is not None else top
-    from trid3nt.inputs.user_input import UserInputError
-
-    walks = named(_steps_of(env, decl), MERGE) is not None
-    laid, won = [top], [choice.picked]
-    while True:
-        try:
-            ingested = await ingest(laid[0] if len(laid) == 1 else list(laid), walking=walks, taken=tuple(won))
-        except Exception as hole:  # noqa: BLE001 - only a wet hole walks on
-            if getattr(hole, "error_code", None) != "BED_WET_HOLE" or not walks:
-                raise
-            # With nothing to take a ranked source the walk ends where the run's own sources do.
-            nxt, more = (await _probe(env, decl, decl.data_class, f"{decl.name} {decl.data_class}",
-                                      skip=tuple(won)) if "takes" in _RANKED else (None, None))
-            if more is None:
-                held = reported(decl.name)
-                if held is None or held.shortfall is None or refuses(held.shortfall):
-                    await _remedied(env, decl, won)
-                    raise UserInputError(f"{hole} Surfaces tried, in rank order: {', '.join(won)}.",
-                                         code="BED_WET_HOLE") from hole
-                ingested = await ingest(laid[0] if len(laid) == 1 else list(laid), walking=False, taken=tuple(won))
-                break
-            laid.append(more)
-            won.append(nxt.picked)
-            continue
-        break
-    if len(won) > 1:
-        journal_note(f"{decl.name}: the surfaces won in this order, each measuring where the one before did "
-                     f"not: {', '.join(won)}.")
-    return ingested
+    return await ingest(top) if ingest is not None else top
 
 
-def _steps_of(env: _Env, decl: Input) -> tuple[Any, ...]:
-    """The coverage steps in force for one input: the run's, else its row's own."""
-    return tuple(env.steps.get(decl.name, decl.coverage_steps))
+async def _coverage_repairs(env: _Env, decl: Input, short: Any) -> list[Any]:
+    from trid3nt.assist.compatibility import ELEVATION, compatible, source_kind
+    from trid3nt.assist.selection import operation_settings
+    from trid3nt.inputs.coverage import ACCEPT, GRID_REQUIRED, INTERPOLATE, MERGE, CoverageRepair
+    from trid3nt.runtime.match import needed
+    from .chains import current
 
+    chains = current()
+    link = chains.slots[decl.name]
+    if short.code == GRID_REQUIRED:
+        return [CoverageRepair("grid_soundings", "Grid the measured survey points")]
+    repairs = []
+    if not env.lays_own_bed:
+        search = link.search(decl)
+        need = await _need(env, search, search.data_class, search.name, explicit_point=True)
+        taken = {row.get("source") for row in chains.rows.values()}
+        rows = [(name, row) for name, row in sources_with_coverage()
+                if name not in taken and row.data_class == need.data_class
+                and compatible(source_kind(name, need.data_class), ELEVATION)]
+        supplied = {arg for name, row in rows for arg in needed(name, row, need)}
+        match_result, _ = ranked_choice(dataclasses.replace(need, pick=""), rows, supplied=supplied)
+        for name in dict.fromkeys(option.fetcher for option in match_result.rows if not option.excluded):
+            row = _matched_row(match_result, name)
+            gaps = tuple(sorted(needed(name, row, need)))
+            repairs.append(CoverageRepair(MERGE, f"Merge {name} into the unmeasured cells", name, gaps,
+                                          operation_settings(MERGE)))
+    from trid3nt.routines.grid_soundings import grid_soundings
+    from trid3nt.routines.interpolate_surface import interpolate_surface
 
-async def _remedied(env: _Env, decl: Input, laid: Sequence[str] = ()) -> None:
-    """The input's reported shortfall with the merges that could answer it put first: each source the match ranks
-    for it that the bed has not laid, by name."""
-    import dataclasses as dc
-
-    from trid3nt.inputs.coverage import MERGE, report, reported, step
-
-    held = reported(decl.name)
-    if held is None or held.shortfall is None or not decl.data_class:
-        return
-    handed = env.supplied.get(decl.name)
-    taken = {*laid, *(str(i["source"]) for i in handed if isinstance(i, Mapping) and "source" in i)
-             } if isinstance(handed, list) else set(laid)
-    try:
-        choice = await _ranked(env, decl, decl.data_class, decl.name)
-    except Exception:  # noqa: BLE001 - no ranking is no merge to name
-        return
-    merges = tuple(step(MERGE, source=row.fetcher) for row in choice.rows
-                   if not row.excluded and row.fetcher not in taken)
-    report(dc.replace(held, shortfall=dc.replace(held.shortfall, remedies=(*merges, *held.shortfall.remedies))))
+    sounded = any(node.action is grid_soundings for node in chains.addresses if chains.addresses[node].startswith(
+        f"{decl.name}.pipe."))
+    if short.farthest_px and (not env.lays_own_bed or sounded):
+        settings = operation_settings(INTERPOLATE)
+        previous = (link.action is interpolate_surface and link.args.get("region") == short.scope.region
+                    and all(link.args.get(arg) == value for arg, _, value in settings))
+        if not previous:
+            repairs.append(CoverageRepair(INTERPOLATE, "Interpolate the unmeasured cells inside the wet cut",
+                                          settings=settings))
+    repairs.append(CoverageRepair(ACCEPT, f"Acknowledge {short.code} for this bed and wet cut"))
+    return repairs
 
 
 async def _ranked(env: _Env, decl: Input, data_class: str,
@@ -541,12 +488,6 @@ async def _chain_context(env: _Env, decl: Input) -> dict[str, Any]:
             "span_km": _span_km(env, decl)}
 
 
-def _chain_steps(env: _Env, decl: Input) -> list[dict[str, Any]]:
-    from trid3nt.inputs.coverage import resolved_steps
-
-    return resolved_steps(_steps_of(env, decl))
-
-
 def _chain_source_version(spec: Any) -> str:
     from trid3nt.sources._router.hooks import resolve_hook
     from trid3nt.sources._router.router import select_executor
@@ -564,16 +505,17 @@ async def _chain_request(env: _Env, decl: Input, source: str,
     same_source = bool(old and old["source"] == source)
     spec = _spec_of(source) if source else None
     keys = ("source", "request", "rank", "count", "choice", "source_version", "members")
-    if same_source and spec is None:
-        if unchanged:
+    if source and spec is None:
+        if same_source and unchanged:
             return {key: old[key] for key in keys}
-        raise StepFailedError("The pinned source is unavailable.", error_code="CHAIN_SOURCE_UNAVAILABLE")
+        raise StepFailedError(f"Source {source!r} is unavailable.",
+                              error_code="CHAIN_SOURCE_UNAVAILABLE")
     if same_source and unchanged:
         source_version = _chain_source_version(spec)
         if old["source_version"] == source_version:
             return {key: old[key] for key in keys}
     need = await _need(env, decl, decl.data_class, decl.name, explicit_point=True)
-    if same_source:
+    if source:
         candidates = [(source, row) for row in spec.coverage]
     else:
         candidates = sources_with_coverage()
@@ -598,11 +540,34 @@ async def _chain_request(env: _Env, decl: Input, source: str,
             if {"time", "series"} <= set(spec.fields) else {}}
 
 
+async def _select_source(env: _Env, decl: Input, node: Link, options: Mapping[str, Any]) -> None:
+    from trid3nt.assist.selection import Candidate, ExpandLink
+    from trid3nt.runtime.match import needed
+
+    need = await _need(env, decl, decl.data_class, decl.name, explicit_point=True)
+    candidates = [(name, row) for name, row in sources_with_coverage() if row.data_class == need.data_class]
+    supplied = set(options)
+    missing = {}
+    for name, row in candidates:
+        missing.setdefault(name, set()).update(set(needed(name, row, need)) - supplied)
+    answerable = supplied.union(*missing.values())
+    _, survivors = ranked_choice(dataclasses.replace(need, pick=""), candidates, supplied=answerable)
+    entries = [Candidate(name, (_spec_of(name).docstring or name).strip().partition("\n")[0]) for name in survivors]
+    winner = node.action.choose(entries)
+    from trid3nt.runtime.match import picked_row
+
+    chosen, _ = ranked_choice(dataclasses.replace(need, pick=winner.name),
+                              [(name, row) for name, row in candidates if name == winner.name],
+                              supplied=answerable)
+    gaps = set(needed(winner.name, picked_row(chosen), need)) - supplied
+    raise ExpandLink(node, winner, node.action.rank, len(entries), tuple(sorted(gaps)))
+
+
 async def _chain_fetch(env: _Env, decl: Input, source: str, request: Mapping[str, Any]) -> Any:
     from trid3nt.sources._router.router import bind_pin, reset_pin
 
     if _spec_of(source) is None:
-        raise StepFailedError("The pinned source cannot reproduce the dropped bytes.",
+        raise StepFailedError(f"Pinned source {source!r} cannot reproduce the dropped bytes.",
                               error_code="CHAIN_SOURCE_UNAVAILABLE")
     token = bind_pin(None)
     try:
@@ -622,24 +587,18 @@ def _chain_feedback(env: _Env, decl: Input, stored: Mapping[str, Any]) -> None:
 
 
 async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
-                 read: Any = None, skip: Sequence[str] = (),
-                 input_name: str | None = None) -> tuple[SourceChoice, Any]:
+                 read: Any = None) -> tuple[SourceChoice, Any]:
     """Match a class, then CALL the survivors in rank order -> the first answer.
 
     A source holding nothing over this domain is dropped and the next takes its turn;
-    ``read`` is the slot's own reading, so an unreadable record drops out like an empty one;
-    ``skip`` names the sources already laid, which are not asked again. A survivor the
-    fill may not take refuses the input, naming none of them as taken."""
+    ``read`` is the slot's own reading, so an unreadable record drops out like an empty one.
+    A survivor the fill may not take refuses the input, naming none of them as taken."""
     named = _pick(env, decl, data_class)
     choice = match(await _need(env, decl, data_class, label),
                    sources_with_coverage())
     ranked = ()
     if env.choices is not None:
         ranked = tuple(dict.fromkeys(row.fetcher for row in choice.rows if not row.excluded))
-    for laid in skip:
-        choice = dropped_from(choice, laid, "already laid")
-    if skip and not choice.picked:
-        return choice, None
     while _takes(choice, named):
         ask = await _ask_for(env, choice, decl)
         if choice.picked == named and env.source_options is not None:
@@ -663,7 +622,7 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
         journal_note(choice.sentence)
         env.sources[decl.name] = choice.picked
         if env.choices is not None:
-            trace = env.choices.setdefault(input_name or decl.name, [])
+            trace = env.choices.setdefault(decl.name, [])
             trace.append(SourceRequest(choice.picked, ranked.index(choice.picked) + 1, len(ranked), dict(ask)))
         return choice, value
     if choice.picked:
@@ -947,7 +906,7 @@ async def _domain_companion(env: _Env, named: str) -> Any:
 
 async def _ingested(env: _Env, decl: Input, value: Any,
                     row: Any = None, beside: Mapping[str, Any] | None = None,
-                    stated_by: Any = None, walking: bool = False, taken: Sequence[str] = ()) -> Any:
+                    stated_by: Any = None) -> Any:
     """A SLOT's value through the one ingestion its type reads; a plain row's value as it came.
     ``row`` is the row the match took; ``stated_by`` the row of the fetch a handed-in layer came from, which says
     how its record reads and is put to no test of whether it is this run's water.
@@ -981,12 +940,17 @@ async def _ingested(env: _Env, decl: Input, value: Any,
         # The reach's inflow face stands one mesh edge above the release, so the release is meshed off the rim.
         coercion["above_m"] = _mesh_m(env)
     if decl.slot is BED:
-        # THE CUT IS WHERE THE WATER IS: the bed states its coverage over it, fills
-        # inside it and refuses a wet hole, and an empty one says the run was cut with none.
+        from trid3nt.inputs.coverage import WET_HOLE
+        from .chains import current
+
         coercion["water"] = _cut_polygon() or {}
-        coercion["merge"] = not env.lays_own_bed
-        coercion["steps"] = _steps_of(env, decl)
-        coercion["walking"] = walking
+        if (chains := current()) is not None and decl.name in chains.slots:
+            scope, acknowledgement = chains.coverage_scope(decl.name, coercion["water"],
+                                                            coercion.get("frame"), coercion.get("offset"))
+            if acknowledgement and acknowledgement != {"code": WET_HOLE, "revision": scope.revision}:
+                raise StepFailedError(f"{decl.name}: the coverage acknowledgement needs the current wet cut and input.",
+                                      error_code="COVERAGE_ACK_STALE")
+            coercion.update(coverage_scope=scope, acknowledged=bool(acknowledgement))
     if decl.slot is DOMAIN and row is not None and _asked_of(decl, coercion.get("near")) == "flowline":
         # A spatial search window bounds the river request. A closed waterbody or basin keeps its own boundary.
         searched = await _searched_in(env, decl)
@@ -999,8 +963,13 @@ async def _ingested(env: _Env, decl: Input, value: Any,
         ingested = await asyncio.to_thread(ingest_slot, decl.slot, value,
                                            label=decl.name, **coercion)
     finally:
-        if decl.slot is BED and not walking:
-            await _remedied(env, decl, taken)
+        if decl.slot is BED and "coverage_scope" in coercion:
+            from trid3nt.inputs.coverage import report, reported
+
+            held = reported(decl.name)
+            if held is not None and (short := held.shortfall) is not None and not short.accepted:
+                repairs = await _coverage_repairs(env, decl, short)
+                report(dataclasses.replace(held, shortfall=dataclasses.replace(short, repairs=tuple(repairs))))
     if decl.slot is DOMAIN and ingested is not None:
         # THE DOMAIN a run solves over IS the run's domain from the moment its
         # slot is filled: what a supplied artifact is checked against, and what
@@ -1247,10 +1216,6 @@ async def _on_the_run_s_frame(env: _Env, decl: Input, value: Any,
         return {}
     frame = _frame(env)
     told = {"frame": frame} if decl.slot is BED else {"to_datum": frame}
-    if decl.slot is BED and isinstance(value, list):
-        # ONE OFFSET PER SURFACE, each asked where that surface has data.
-        return {**told, "offset": [await _offset_row(env, f"{decl.name}_{rank}", item, frame)
-                                   for rank, item in enumerate(value, start=1)]}
     chosen = await _picked_gauge(decl, value, told_so_far or {}) if decl.slot is LEVEL else None
     source, at = chosen if chosen else (value, None)
     measured = await _offset_row(env, decl.name, source, frame, at=at)
@@ -1426,8 +1391,6 @@ class Fill:
     settings_read: dict[str, dict[str, Any]] = field(default_factory=dict)
     #: The SDK model this is a fill of, by ``name`` and ``version``, which the run's record names; none on a call.
     model: Mapping[str, str] | None = None
-    #: The coverage steps the run states for an input, by name, over the ones its row declares; none on a call.
-    steps: Mapping[str, tuple[Any, ...]] = field(default_factory=dict)
     #: What each input's data covers, by name, as its ingestion reported it.
     coverage: dict[str, Any] = field(default_factory=dict)
 
@@ -1719,7 +1682,7 @@ def production(state: Fill) -> _Env:
             workflow=wf.name,
             window_s=wf.run_window_s(state.keywords), moment=wf.moment,
             slot_units=wf.slot_units(), captions=wf.captions,
-            lays_own_bed=wf.lays_own_bed, steps=dict(state.steps),
+            lays_own_bed=wf.lays_own_bed,
             source_options={} if state.model is not None else None,
             choices={} if state.model is not None or current() is not None else None)
     state.env.run.update({row.name: getattr(state.inputs.get(row.name), "value", None)

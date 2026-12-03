@@ -79,16 +79,94 @@ def test_native_telemac_detach_refuses_the_qualified_values(tmp_path):
     assert "waqtel: WATER_DENSITY" in verdict.reason
 
 
+def test_named_template_and_legacy_constructor_hold_the_same_model(tmp_path):
+    c = case(tmp_path / "named")
+    named = c.model("telemac_rain_on_grid")
+    legacy = c.telemac_rain_on_grid()
+    assert named._template == legacy._template
+    assert named.version == legacy.version
+
+
+def test_model_plan_expands_the_selected_template_and_keeps_user_statements(tmp_path, monkeypatch):
+    from trid3nt.assist.selection import Candidate
+    from trid3nt.workspace import pending
+    from trid3nt.workspace.model import Form, Model, Result
+
+    asked = []
+
+    def rank(kind, intent):
+        asked.append((kind, intent))
+        return [Candidate("telemac_rain_on_grid", "rain on a mesh"), Candidate("telemac2d", "native flow")]
+
+    async def checked(self, *, plan, settings, source=None):
+        assert plan
+        assert self._template.key == "telemac2d"
+        if source is not None:
+            source.write()
+        return Result(form=Form({}, False))
+
+    monkeypatch.setattr(pending, "candidates", rank)
+    monkeypatch.setattr(Model, "_run", checked)
+    path = tmp_path / "case.py"
+    script = (
+        "from pathlib import Path\n"
+        "from trid3nt import case, select\n"
+        "c = case(Path(__file__).parent)\n"
+        "étude = 1; m = c.model(template=select(2), intent='flow')  # user note\n"
+        "m.DURATION = 300\n"
+        "result = m.run(plan=True)\n"
+    )
+    path.write_text(script)
+    namespace = {"__file__": str(path)}
+    exec(compile(script, str(path), "exec"), namespace)
+    assert namespace["result"].code is None
+    assert asked == [("template", "flow")]
+    expanded = path.read_text()
+    assert "étude = 1; m = c.model('telemac2d'" in expanded
+    assert "# user note" in expanded and "# rank 2 of 2: native flow" in expanded
+    assert "m.DURATION = 300" in expanded and "result = m.run(plan=True)" in expanded
+    assert "intent=" not in expanded and "select(2)" not in expanded
+    exec(compile(expanded, str(path), "exec"), {"__file__": str(path)})
+    assert asked == [("template", "flow")]
+
+
+def test_edited_pending_template_refuses_before_ranking_again(tmp_path, monkeypatch):
+    from trid3nt.workspace import pending
+
+    def rank(*args):
+        pytest.fail("An edited declaration must refuse before ranking its stale choice.")
+
+    monkeypatch.setattr(pending, "candidates", rank)
+    path = tmp_path / "case.py"
+    script = (
+        "from pathlib import Path\n"
+        "from trid3nt import case, select\n"
+        "c = case(Path(__file__).parent)\n"
+        "m = c.model(template=select(1), intent='flow')\n"
+    )
+    path.write_text(script)
+    namespace = {"__file__": str(path)}
+    exec(compile(script, str(path), "exec"), namespace)
+    edited = script.replace("flow", "rain")
+    path.write_text(edited)
+    result = namespace["m"].run(plan=True)
+    assert result.code == "CASE_SCRIPT_CHANGED"
+    assert path.read_text() == edited
+
+
 def test_copy_and_overrides_run_through_the_same_interface(tmp_path):
     c = case(tmp_path)
-    path = c.copy_template("telemac_rain_on_grid")
+    path = c.export_template("telemac_rain_on_grid")
+    assert not c.lock.data["models"]
+    assert c.copy_template("telemac_rain_on_grid") == path
     source = path.read_text().replace("m.DURATION = 43200.0", "m.DURATION = 600.0")
     path.write_text(source)
     m = c.model(path, DURATION=1200.0)
     assert m.DURATION == 1200.0
     m.DURATION = None
     assert m.DURATION == 600.0
-    assert [step.name for step in m.steps["bed"]] == ["merge_surfaces", "interpolate_surface"]
+    assert m._workflow.input("bed").data_class == "terrain"
+    assert ".steps(" not in source
     assert c.telemac_rain_on_grid().DURATION == 43200.0
 
     scope = {"c": c, "find": find}

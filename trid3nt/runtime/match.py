@@ -160,7 +160,7 @@ def _named_first(need: Need, survivors: Sequence[SourceOption],
             f"the run picks {need.pick!r} for the {need.slot!r} slot and it is "
             "not a survivor of the match: "
             + (excluded or f"no row on it serves {need.data_class}")
-            + ". Pick a source the list carries, or state the value.")
+            + ". Pick a source the list carries, or state the value.", error_code="DATA_NEED_UNMATCHED")
     return [named] + [row for row in survivors if row.fetcher != need.pick]
 
 

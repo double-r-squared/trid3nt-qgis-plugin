@@ -43,7 +43,7 @@ class INPUTS:
     mesh_resolution_m = RESOLUTION
 
     domain = Input(DOMAIN).find("hydrography", at="seed")
-    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    bed = Input(BED).find("bathymetry")
     level = Input(LEVEL).find("water level series")
 
 

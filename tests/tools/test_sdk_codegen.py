@@ -19,6 +19,42 @@ _SUPPORT = runpy.run_path(str(_HELPER))
 _DYE = "telemac_dye_release"
 
 
+def test_direct_edits_preserve_utf8_and_coalesce_a_shared_span(tmp_path):
+    from trid3nt.assist.source import Source
+
+    body = "étude = left(); second = right()  # user note\n".encode()
+    source = Source(tmp_path / "case.py", None, body)
+    first, second = (statement.value for statement in source.statements())
+    source.replace([(first, "first()"), (second, "other()"), (first, "first()")])
+    assert source.body == "étude = first(); second = other()  # user note\n".encode()
+
+
+def test_conflicting_direct_edits_leave_the_source_untouched(tmp_path):
+    from trid3nt.assist.source import Source
+    from trid3nt.errors import DeclarationError
+
+    body = b"value = outer(inner())\n"
+    source = Source(tmp_path / "case.py", None, body)
+    outer = source.statements()[0].value
+    with pytest.raises(DeclarationError) as rejected:
+        source.replace([(outer, "known()"), (outer.args[0], "different()")])
+    assert rejected.value.error_code == "CASE_SCRIPT_EDIT_CONFLICT"
+    assert source.body == body
+
+
+def test_two_link_calls_on_one_line_have_distinct_source_spans(tmp_path):
+    from trid3nt import find
+    from trid3nt.assist.source import Source, _call_on
+
+    path = tmp_path / "case.py"
+    body = "étude = find('terrain').fetch('first'); second = find('terrain').fetch('other')\n".encode()
+    namespace = {"find": find}
+    exec(compile(body, str(path), "exec"), namespace)
+    source = Source(path, None, body)
+    assert _call_on(source, namespace["étude"].site, "fetch").args[0].value == "first"
+    assert _call_on(source, namespace["second"].site, "fetch").args[0].value == "other"
+
+
 def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch, tmp_path):
     _SUPPORT["_stubbed"](monkeypatch)
     bootstrap = tmp_path / "support"
@@ -35,14 +71,13 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     c = case(root, strict=True)
     values = _SUPPORT["_ZERO_FETCH"]
     m = c.telemac_dye_release(**values)
-    m.steps = {"bed": [("accept", {"code": "BED_WET_HOLE"})]}
     plan = m.run(plan=True)
     assert plan.form.checked and plan.code is None and plan.run_id is None
     script = root / "case.py"
     body = script.read_text()
     tree = ast.parse(body)
     assert "# %%" in body and "strict=True" in body and 'if __name__ == "__main__":' in body
-    assert "accept" in body and "merge_surfaces" not in body
+    assert ".steps" not in body and "merge_surfaces" not in body
     assert ast.unparse(tree.body[-1].body[0]) == "result = m.run()"
     ran = subprocess.run([sys.executable, str(script)], cwd=tmp_path,
                          capture_output=True, text=True, check=False)

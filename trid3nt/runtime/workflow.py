@@ -381,10 +381,8 @@ class Workflow:
 
 
     async def filled(self, wire: Mapping[str, Any], *,
-                     model: Mapping[str, str] | None = None,
-                     steps: Mapping[str, Any] | None = None) -> Fill:
-        """Every input ``wire`` states answered -> the fill; ``model`` names the SDK model it is a fill of, for the record,
-        and ``steps`` the coverage steps it states for an input over the ones the input's row declares."""
+                     model: Mapping[str, str] | None = None) -> Fill:
+        """Fill every input and record the identity of the SDK model when supplied."""
         from .fill import Fill, fill
 
         coupled = self._states("COUPLED_KEYWORDS", {})
@@ -393,7 +391,7 @@ class Workflow:
         # Each call starts from no domain: a domain bound by an earlier call of the same turn is not this run's place.
         token = bind_domain(None)
         try:
-            return await fill(Fill(workflow=self, model=model, steps=dict(steps or {})), wire)
+            return await fill(Fill(workflow=self, model=model), wire)
         finally:
             reset_domain(token)
 

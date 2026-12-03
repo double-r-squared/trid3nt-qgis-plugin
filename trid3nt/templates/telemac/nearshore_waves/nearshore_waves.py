@@ -35,7 +35,7 @@ class INPUTS:
 
     extent = Input(EXTENT).find(geometry="rectangle")
     domain = Input(DOMAIN).find("hydrography", kind="coastline", geometry="polyline")
-    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    bed = Input(BED).find("bathymetry")
     wave = Input(WAVE).find("wave series", at="seed")
     level = Input(LEVEL).find("water level series")
     # The check: a station the run was NOT forced at, so the answers there are

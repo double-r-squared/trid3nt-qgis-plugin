@@ -62,16 +62,15 @@ def _written_under(monkeypatch, tmp_path):
 
 
 def _laid(layers):
-    """The bed slot's own lay of an ordered list -> the one layer it hands on."""
-    from trid3nt.inputs.bed import bed
+    """Merge an ordered list before giving the result to the mesh."""
+    from trid3nt.routines.merge_surfaces import merge_surfaces
 
-    return bed(layers, frame="NAVD88").source
+    return merge_surfaces(layers, frame="NAVD88")
 
 
-def test_the_bed_is_one_source_and_two_are_laid_by_the_slot_before_the_op(
+def test_the_mesh_reads_the_one_raster_from_an_explicit_merge(
         tmp_path, monkeypatch):
-    """A channel survey where it was flown and the surface elsewhere is ONE bed,
-    laid by the bed slot from the ordered list it was handed; the op takes that layer."""
+    """Survey measurements win the cells they cover, with terrain elsewhere."""
     from trid3nt_contracts.execution import LayerURI
 
     _written_under(monkeypatch, tmp_path)
@@ -91,7 +90,7 @@ def test_the_bed_is_one_source_and_two_are_laid_by_the_slot_before_the_op(
     painted = sorted({round(float(v), 1) for v in bedded.bed})
     assert painted == [-9.0, 3.0]
     assert all(share > 0.0 for _label, share in laid.coverage[:2])
-    assert "bed_laid" in bedded.meta["bed_sources"][0]
+    assert "merged" in bedded.meta["bed_sources"][0]
 
 
 def test_the_journal_states_the_share_of_nodes_each_input_painted_off_band_2(
@@ -159,7 +158,7 @@ def test_a_node_no_row_reached_refuses_with_the_feedback_and_never_a_zero(
     assert excinfo.value.error_code == "MESH_BED_UNPAINTED"
     assert "of 9 nodes have no elevation" in said
     assert "-75.7" in said and "36.1" in said
-    assert "Over the grid survey" in said and "FILL_MAX_DISTANCE" in said
+    assert "Over the grid survey" in said and "interpolation and its reach" in said
     assert "0.0" not in said.split("nodes have no elevation")[0]
 
 

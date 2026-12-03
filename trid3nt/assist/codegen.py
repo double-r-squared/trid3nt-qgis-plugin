@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import hashlib
 import inspect
 import json
 import keyword
@@ -19,8 +20,8 @@ from typing import Any, Mapping
 
 from trid3nt import case
 from trid3nt.errors import DeclarationError, DeclarativeError
-from trid3nt.inputs.coverage import resolved_steps
-from trid3nt.inputs.chain import Link
+from trid3nt.inputs.coverage import coverage_migration_required
+from trid3nt.inputs.chain import Link, Site
 from trid3nt.inputs.input import Find
 from trid3nt.workspace import Form, Model
 from trid3nt.runtime.fill import SourceRequest
@@ -57,10 +58,23 @@ def draft(model: Model, values: Mapping[str, Any], form: Form, *, served: bool =
     return source
 
 
+def template_selection_script(path: Path, original: bytes | None, intent: str, rank: int,
+                              template: str) -> Source:
+    """Build the exact declaration selected on the review card."""
+    if original is not None:
+        source = Source(path, original, original)
+        if source.owner() not in (None, template):
+            _model_conflict()
+        return source
+    body = "\n".join(["# %% Case", *_CASE_HEADER, "from trid3nt import select",
+                      f"m = c.model(template=select({rank}), intent={intent!r})", _RUN]).encode()
+    return Source(path, None, body)
+
+
 def _render_source(model: Model, values: Mapping[str, Any], form: Form) -> Source:
     path = model._case.root / _script_name(model._template.upstream)
     recipe = "\n".join(["# %% Case", *_CASE_HEADER,
-                         f"m = c.{model._template.upstream}()", _RUN]).encode()
+                         f"m = c.model({model._template.upstream!r})", _RUN]).encode()
     rendered = _render(model._template.upstream, model, values, form).encode()
     _, template_source = model._case.lock.template_source(model._template.sha256)
     template_script = Source(path, None, template_source)
@@ -69,7 +83,7 @@ def _render_source(model: Model, values: Mapping[str, Any], form: Form) -> Sourc
         recipe = header.encode() + template_source + _RUN.encode()
         source = Source(path, None, recipe)
         constructor, = source.constructors()
-        source.replace([(constructor, f"c.{model._template.upstream}()")])
+        source.replace([(constructor, f"c.model({model._template.upstream!r})")])
         source.overlay(Source(path, None, rendered))
     else:
         source = Source(path, None, recipe)
@@ -99,8 +113,9 @@ def _assign_values(model: Model, values: Mapping[str, Any]) -> dict[str, Any]:
     if interface is not None:
         keywords = interface.replay_keywords(keywords)
     picks = inputs.pop("picks", {}) or {}
-    for name in ("strict", "steps"):
-        inputs.pop(name, None)
+    if "steps" in inputs:
+        coverage_migration_required()
+    inputs.pop("strict", None)
     return {**inputs, **{name: {"source": value} for name, value in picks.items()}, **keywords}
 
 
@@ -140,11 +155,11 @@ async def materialize(model: Model, form: Form) -> None:
                 source.body = source.body.replace(b"parent, strict=True)", b"parent)", 1)
             source.insert(_link_lines(model, Lock(model._case.root)))
         except DeclarationError as refused:
-            if refused.error_code not in {"CODEGEN_LITERAL_UNSUPPORTED", "CODEGEN_STEP_TRACE_MISMATCH"}:
+            if refused.error_code != "CODEGEN_LITERAL_UNSUPPORTED":
                 raise
             return
         replay = source.model(model._template.upstream)
-        if not _same_declarations(model, replay):
+        if model.version != replay.version:
             digest, code = await asyncio.to_thread(_check, source)
             if code:
                 raise DeclarationError("The script's standalone plan refused.", error_code=code)
@@ -162,22 +177,7 @@ async def materialize(model: Model, form: Form) -> None:
     source.write()
 
 
-def _same_declarations(model: Model, replay: Model) -> bool:
-    if replay.version == model.version:
-        return True
-    # Rendering writes effective coverage steps with their omitted arguments resolved.
-    def effective(item: Model) -> dict[str, list[tuple[str, Any]]]:
-        return {name: [(step["name"], step["args"]) for step in resolved_steps(steps)]
-                for name, steps in item.steps.items()}
-
-    if effective(replay) != effective(model):
-        return False
-    replay.steps = model._steps
-    return replay.version == model.version
-
-
 def _link_lines(model: Model, lock: Any) -> list[str]:
-    from trid3nt.inputs.coverage import steps
     from trid3nt.runtime.chains import _addresses
     from trid3nt.workspace.link_lock import graphs
 
@@ -193,10 +193,6 @@ def _link_lines(model: Model, lock: Any) -> list[str]:
     def find_call(head: Find) -> str:
         args = ", ".join(f"{name}={argument(value)}" for name, value in head.options.items())
         expr = f"find({args})"
-        if head.coverage:
-            plan = resolved_steps(steps(head.coverage))
-            args = ", ".join(_literal((step["name"], step["args"])) for step in plan)
-            expr += f".steps({args})"
         if head.optional:
             expr += f".optional_find({_literal(head.instead_of)})"
         return expr
@@ -215,7 +211,6 @@ def _link_lines(model: Model, lock: Any) -> list[str]:
                 row = graph.get(address, {})
                 action = argument(row.get("source", node.action))
                 if row:
-                    kwargs = {**row["request"], **kwargs}
                     comment = f"  # ranked {row['rank']} of {row['count']}"
             else:
                 fn = node.action
@@ -274,7 +269,7 @@ class Gap:
     argument: str
 
     @property
-    def site(self) -> tuple[str, int] | None:
+    def site(self) -> Site | None:
         return self.owner.site
 
     @property
@@ -353,7 +348,7 @@ def _argument(source: Source, gap: Gap, *, literal: bool = True) -> ast.expr | N
 
 
 def _missing_error(path: Path, node: ast.expr | None, expected: str, blocked: list[str],
-                   site: tuple[str, int] | None) -> DeclarationError:
+                   site: Site | None) -> DeclarationError:
     line = node.lineno if node is not None else site[1] if site else 1
     column = 1 if node is None else node.col_offset + 1
     return DeclarationError(f"{path.name}:{line}:{column}: state {expected}. Blocks {', '.join(blocked)}.",
@@ -391,7 +386,9 @@ async def _ask(model: Model, name: str, expected: str, check: Any, *, point: boo
 
 async def resolve_gaps(model: Model) -> None:
     """Fill exact declaration spans where a model or its links read Ellipsis."""
+    from trid3nt.assist.selection import Selection
     from trid3nt.inputs.point import Point, point as as_point
+    from trid3nt.runtime.chains import _addresses
     from trid3nt.workspace.model import _checked_row
 
     links = [*model._chains.items(), *((name, value) for name, value in model._plan.items()
@@ -408,7 +405,7 @@ async def resolve_gaps(model: Model) -> None:
     if original is None:
         sites = [details[2] for details in model._missing.values()]
         sites.extend(gap.site for gap, _ in gaps.values() if gap.site is not None)
-        local = {Path(file).resolve() for file, _ in sites}
+        local = {Path(site[0]).resolve() for site in sites}
         recipe_path = next(iter(local)) if len(local) == 1 else None
         if recipe_path is not None and recipe_path.is_relative_to(path.parent) and recipe_path.is_file():
             recipe = recipe_path.read_bytes()
@@ -421,6 +418,10 @@ async def resolve_gaps(model: Model) -> None:
         source.original = source.body
     else:
         source = Source(path, original, original)
+
+    selections = [node.action for node in _addresses(model._chains)[0] if isinstance(node.action, Selection)]
+    if selections and any(choice.revision != hashlib.sha256(source.body).hexdigest() for choice in selections):
+        raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
 
     edits, stated, refused = [], {}, []
     for name, row, site in tuple(model._missing.values()):
@@ -481,10 +482,13 @@ async def resolve_gaps(model: Model) -> None:
 
     if edits:
         source.replace(edits)
+        replay = source.model(model._template.key) if selections else None
         source.write()
         for name, value in stated.items():
             model[name] = value
         replace_links(model, answers)
+        if replay is not None:
+            object.__setattr__(model, "_chains", replay._chains)
     if refused:
         raise DeclarationError("\n".join(map(str, refused)), error_code="CASE_VALUE_REQUIRED")
 
@@ -564,7 +568,7 @@ def check_lines(template: str, values: Mapping[str, Any], form: Form, *,
     if template not in c.templates():
         return _refused("CODEGEN_TEMPLATE_UNREGISTERED", "Select a registered template.")
     try:
-        model = getattr(c, template)()
+        model = c.model(template)
         source = _render_source(model, values, form)
         if not form.ready or not form.checked or form.deck is None:
             code = form.refusal[0] if form.refusal else "CODEGEN_DECK_MISSING"
@@ -655,7 +659,7 @@ def _standalone(path: Path) -> tuple[str | None, str | None]:
 
 def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) -> str:
     lines = ["# %% Case", *_CASE_HEADER]
-    lines.append(f"m = c.{template}()")
+    lines.append(f"m = c.model({template!r})")
     inputs = dict(values)
     keywords = inputs.pop("keywords", {}) or {}
     picks = inputs.pop("picks", {}) or {}
@@ -669,13 +673,8 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
     inputs.update({name: {"source": source} for name, source in picks.items()})
     inputs.update(keywords)
 
-    requested_steps = inputs.pop("steps", None)
-    if requested_steps is not None:
-        model.steps = requested_steps
-        if set(requested_steps) != form.steps.keys() or any(
-                model.steps[name] != declared for name, declared in form.steps.items()):
-            raise DeclarationError("Stated coverage steps differ from the reviewed fill.",
-                                   error_code="CODEGEN_STEP_TRACE_MISMATCH")
+    if "steps" in inputs:
+        coverage_migration_required()
     strict = inputs.pop("strict", None)
     if strict is not None and strict is not True:
         raise DeclarationError("Generation requires a strict fill.", error_code="CODEGEN_STRICT_REQUIRED")
@@ -693,22 +692,6 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
         del names["domain"]
     for name in names:
         lines.extend(_input_lines(model, name, inputs, form))
-    declared = form.steps or model.steps
-    plans = {name: resolved_steps(steps) for name, steps in declared.items()}
-    if plans:
-        steps = {name: [(step["name"], step["args"]) for step in plan]
-                 for name, plan in plans.items()}
-        model.steps = steps
-        lines.extend(("", "# %% Coverage", "m.steps = {"))
-        for name, plan in plans.items():
-            lines.append(f"    {name!r}: [")
-            for step in plan:
-                provenance = ", ".join(f"{arg} from {setting['name']} ({setting['level']})"
-                                       for arg, setting in step["settings"].items())
-                comment = f"  # {provenance}" if provenance else ""
-                lines.append(f"        {_literal((step['name'], step['args']))},{comment}")
-            lines.append("    ],")
-        lines.append("}")
     return "\n".join([*lines, _RUN])
 
 

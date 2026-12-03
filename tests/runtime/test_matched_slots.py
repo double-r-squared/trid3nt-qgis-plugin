@@ -44,9 +44,8 @@ def _hole(code="BED_WET_HOLE"):
     return UserInputError("49.4% of the water in this domain is measured by nothing in the bed", code=code)
 
 
-def _walk(world, monkeypatch, holes, *, own_bed=False, steps=("merge_surfaces", "interpolate_surface")):
-    """Walk the bed, its row declaring ``steps``, with an ingestion that refuses ``holes[i]`` on its i-th call (None
-    accepts); returns what it saw."""
+def _observe(holes, *, own_bed=False):
+    """Give the fill a recording bed reader and an observed coverage refusal."""
     seen = []
 
     async def ingest(laid, **_told):
@@ -58,49 +57,31 @@ def _walk(world, monkeypatch, holes, *, own_bed=False, steps=("merge_surfaces", 
 
     env = _env()
     env.lays_own_bed = own_bed
-    bed = _row(Input(BED).find("bathymetry").steps(*steps), "bed")
+    bed = _row(Input(BED).find("bathymetry"), "bed")
     return env, bed, ingest, seen
 
 
 def test_a_first_surface_that_covers_leaves_the_second_unasked(world, monkeypatch):
-    env, bed, ingest, seen = _walk(world, monkeypatch, [None])
+    env, bed, ingest, seen = _observe([None])
     out = asyncio.run(fill._bed_surface(env, bed, ingest))
     assert out == "s3://b/fetch_soundings.geojson" and len(seen) == 1
     assert [runner for runner, _kw in world] == ["fetch_soundings"]
 
 
-def test_a_wet_hole_walks_to_the_next_surface_and_hands_the_ordered_list(world, monkeypatch):
-    env, bed, ingest, seen = _walk(world, monkeypatch, [_hole(), None])
-    out = asyncio.run(fill._bed_surface(env, bed, ingest))
-    assert out == ["s3://b/fetch_soundings.geojson", "s3://b/fetch_bed_raster.tif"]
-    assert [runner for runner, _kw in world] == ["fetch_soundings", "fetch_bed_raster"]
-
-
-def test_a_bed_declaring_no_merge_takes_the_one_surface_and_walks_no_further(world, monkeypatch):
+def test_a_wet_hole_refuses_before_another_surface_is_asked(world):
     from trid3nt.inputs.user_input import UserInputError
 
-    env, bed, ingest, seen = _walk(world, monkeypatch, [_hole(), None], steps=("interpolate_surface",))
+    env, bed, ingest, seen = _observe([_hole(), None])
     with pytest.raises(UserInputError) as refused:
         asyncio.run(fill._bed_surface(env, bed, ingest))
     assert refused.value.error_code == "BED_WET_HOLE" and len(seen) == 1
     assert [runner for runner, _kw in world] == ["fetch_soundings"]
 
 
-def test_every_surface_leaving_a_hole_refuses_the_last_hole_naming_each_surface(world, monkeypatch):
-    from trid3nt.inputs.user_input import UserInputError
-
-    env, bed, ingest, seen = _walk(world, monkeypatch, [_hole(), _hole()])
-    with pytest.raises(UserInputError) as refused:
-        asyncio.run(fill._bed_surface(env, bed, ingest))
-    assert refused.value.error_code == "BED_WET_HOLE"
-    assert "fetch_soundings, fetch_bed_raster" in str(refused.value)
-    assert len(seen) == 2
-
-
 def test_a_refusal_other_than_a_wet_hole_is_not_walked_past(world, monkeypatch):
     from trid3nt.inputs.user_input import UserInputError
 
-    env, bed, ingest, seen = _walk(world, monkeypatch, [_hole("BED_CLIFF")])
+    env, bed, ingest, seen = _observe([_hole("BED_CLIFF")])
     with pytest.raises(UserInputError) as refused:
         asyncio.run(fill._bed_surface(env, bed, ingest))
     assert refused.value.error_code == "BED_CLIFF"
@@ -110,13 +91,13 @@ def test_a_refusal_other_than_a_wet_hole_is_not_walked_past(world, monkeypatch):
 def test_an_engine_laying_its_own_bed_takes_the_one_row_and_never_walks(world, monkeypatch):
     from trid3nt.inputs.user_input import UserInputError
 
-    env, bed, ingest, seen = _walk(world, monkeypatch, [_hole()], own_bed=True)
+    env, bed, ingest, seen = _observe([_hole()], own_bed=True)
     with pytest.raises(UserInputError):
         asyncio.run(fill._bed_surface(env, bed, ingest))
     assert [runner for runner, _kw in world] == ["fetch_soundings"]
 
 
-def test_two_surfaces_each_measuring_half_the_water_make_a_bed_through_the_slot(world, monkeypatch, tmp_path):
+def test_an_explicit_merge_covers_the_shortfall_left_by_the_first_source(world, monkeypatch, tmp_path):
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
@@ -139,14 +120,23 @@ def test_two_surfaces_each_measuring_half_the_water_make_a_bed_through_the_slot(
     monkeypatch.setattr(fill, "_call_runner", _runner)
     water = {"type": "Polygon", "coordinates": [[
         [-122.72, 45.50], [-122.62, 45.50], [-122.62, 45.56], [-122.72, 45.56], [-122.72, 45.50]]]}
-    from trid3nt.settings import bind_run, reset_run
+    from trid3nt.inputs.bed import bed as read_bed
+    from trid3nt.inputs.user_input import UserInputError
+    from trid3nt.routines.merge_surfaces import merge_surfaces
 
     token = bind_domain(Domain(bbox=WILLAMETTE, geometry=water, label="reach"))
-    reach = bind_run({"FILL_MAX_DISTANCE": 3})
     try:
-        asyncio.run(fill._matched(_env(), _row(Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface"), "bed")))
+        env = _env()
+        row = _row(Input(BED).find("bathymetry"), "bed")
+        first = asyncio.run(fill._bed_surface(env, row))
+        with pytest.raises(UserInputError, match="WET hole"):
+            read_bed(first, frame="NAVD88", water=water)
+        assert [runner for runner, _kw in world] == ["fetch_soundings"]
+        env.picks["bed"] = "fetch_bed_raster"
+        second = asyncio.run(fill._bed_surface(env, row))
+        merged = merge_surfaces(first, other=second, region=water, frame="NAVD88")
+        assert read_bed(merged, frame="NAVD88", water=water).source is merged
     finally:
-        reset_run(reach)
         reset_domain(token)
     assert [runner for runner, _kw in world] == ["fetch_soundings", "fetch_bed_raster"]
 
@@ -289,14 +279,13 @@ def test_a_raster_measurement_reaches_the_bed_without_being_gridded(world,
     assert out == "s3://b/fetch_soundings.tif"
 
 
-def test_a_wet_hole_past_the_fill_s_reach_is_refused_naming_the_setting(world,
+def test_a_wet_hole_is_observed_before_any_interpolation(world,
                                                                        monkeypatch,
                                                                        tmp_path):
     """The matched row measures the east half of water cut over the whole of
     it, so the west half is a WET hole the fill reaches only so far: past the
     stated reach the fill refuses by name, naming the setting and a further surface."""
     from trid3nt.inputs.user_input import UserInputError
-    from trid3nt.settings import bind_run, reset_run
 
     monkeypatch.setitem(SPECS, "fetch_soundings",
                         _Spec(coverage("bathymetry", res=1.0), "raster",
@@ -312,16 +301,14 @@ def test_a_wet_hole_past_the_fill_s_reach_is_refused_naming_the_setting(world,
         [-122.72, 45.56], [-122.72, 45.50]]]}
     token = bind_domain(Domain(bbox=(-122.72, 45.50, -122.62, 45.56),
                                geometry=water, label="reach"))
-    reach = bind_run({"FILL_MAX_DISTANCE": 3})
     try:
         with pytest.raises(UserInputError) as refused:
-            asyncio.run(fill._matched(_env(), _row(Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface"), "bed")))
+            asyncio.run(fill._matched(_env(), _row(Input(BED).find("bathymetry"), "bed")))
     finally:
-        reset_run(reach)
         reset_domain(token)
     said = str(refused.value)
     assert refused.value.error_code == "BED_WET_HOLE"
-    assert "FILL_MAX_DISTANCE (now 3 px)" in said and "further surface" in said
+    assert "interpolation link" in said and "surface that measures it" in said
     assert "merge_rasters" not in said and "fill_nodata" not in said
 
 
@@ -341,7 +328,7 @@ def _surface(tmp_path, name, value, cols):
     return {"uri": str(path), "name": name, "vertical_datum": "NAVD88"}
 
 
-def test_an_ordered_list_handed_the_bed_fetches_each_named_source_in_order(
+def test_explicit_sources_can_be_selected_in_order_for_a_merge(
         world, monkeypatch, tmp_path):
     """A merge is a second fetch into the same slot: each named source is asked
     under the class it serves, in the order handed, and the first wins."""
@@ -363,11 +350,16 @@ def test_an_ordered_list_handed_the_bed_fetches_each_named_source_in_order(
     monkeypatch.setattr(fill, "_call_runner", _runner)
     env = _env()
     row = _row(Input(BED).find("bathymetry"), "bed")
-    fill._stated(env, row, [{"source": "fetch_bed_raster"}, {"source": "fetch_terrain"}])
-    laid = asyncio.run(fill._produce(env, row))
+    from trid3nt.routines.merge_surfaces import merge_surfaces
+
+    env.picks["bed"] = "fetch_bed_raster"
+    first = asyncio.run(fill._bed_surface(env, row))
+    env.picks["bed"] = "fetch_terrain"
+    second = asyncio.run(fill._bed_surface(env, dataclasses.replace(row, data_class="terrain")))
+    laid = merge_surfaces(first, other=second, frame="NAVD88")
     assert [runner for runner, _kw in world] == ["fetch_bed_raster", "fetch_terrain"]
-    assert laid.source.sources[:2] == ["chart", "terrain"]
-    with rasterio.open(laid.source.uri) as src:
+    assert laid.sources[:2] == ["chart", "terrain"]
+    with rasterio.open(laid.uri) as src:
         values = src.read(1)
     assert np.all(values[:, 10:] == -8.0) and np.all(values[:, :10] == 3.0)
 
@@ -378,10 +370,11 @@ def test_a_named_source_serving_no_bed_class_refuses_rather_than_another_taking_
 
     env = _env()
     row = _row(Input(BED).find("bathymetry"), "bed")
-    fill._stated(env, row, [{"source": "fetch_bed_raster"}, {"source": "fetch_gauges"}])
-    with pytest.raises(StepFailedError) as refused:
-        asyncio.run(fill._produce(env, row))
-    assert "surface 2" in str(refused.value) and "fetch_gauges" in str(refused.value)
+    env.picks["bed"] = "fetch_gauges"
+    with pytest.raises(StepFailedError, match="fetch_gauges") as refused:
+        asyncio.run(fill._bed_surface(env, row))
+    assert refused.value.error_code == "DATA_NEED_UNMATCHED"
+    assert not world
 
 
 def test_no_measurement_over_this_domain_refuses_rather_than_reaching_a_class(
@@ -663,6 +656,7 @@ def test_each_handed_surface_on_another_frame_is_asked_its_own_offset_off_its_re
     from trid3nt.render.uri_registry import (
         activate_registry, deactivate_registry, get_uri_registry)
     from trid3nt.routines import _hydrology_common as common
+    from trid3nt.routines.merge_surfaces import merge_surfaces
 
     real = common.write_cog
     monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(
@@ -684,14 +678,14 @@ def test_each_handed_surface_on_another_frame_is_asked_its_own_offset_off_its_re
     try:
         env = _env()
         row = _row(Input(BED).find("bathymetry"), "bed")
-        fill._stated(env, row, ["chart-1", terrain])
-        laid = asyncio.run(fill._produce(env, row))
+        corrected = asyncio.run(fill._ingested(env, row, "chart-1"))
+        laid = merge_surfaces(corrected.source, other=terrain, frame="NAVD88")
     finally:
         deactivate_registry(token)
     asked = [kw for runner, kw in world if runner == "fetch_vertical_datum_offset"]
     assert [(kw["from_frame"], kw["to_frame"]) for kw in asked] == [("igld85", "navd88")]
-    assert "bed_1_datum_offset" in env.data
-    with rasterio.open(laid.source.uri) as src:
+    assert "bed_datum_offset" in env.data
+    with rasterio.open(laid.uri) as src:
         values = src.read(1)
     assert np.allclose(values[:, 10:], -6.5) and np.allclose(values[:, :10], 3.0)
 

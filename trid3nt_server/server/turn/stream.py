@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.ws import AgentMessageChunkPayload, AgentThinkingChunkPayload, PipelineStatePayload, PipelineStep
 from trid3nt_contracts.message import Message
@@ -278,6 +279,7 @@ async def _stream_model_reply(
     # _continuation_nudged is the one-per-turn nudge budget shared by both turn-loop invariants.
     _turn_tools_dispatched: set[str] = set()
     _turn_dispatch_targets: set[str] = set()
+    _template_reviewed = False
     _continuation_nudged = False
     _turn_geocode_bbox: list[float] | None = None
 
@@ -628,6 +630,15 @@ async def _stream_model_reply(
                         websocket, state, call.name if call.name == FETCH else _name,
                         call.args if call.name == FETCH else _args,
                     )
+                    if (_name == "search_tools" and not _template_reviewed and isinstance(result, dict)
+                            and (_args or {}).get("kind") == "template"
+                            and re.match(r"\s*(?:please\s+)?(?:run|simulate|solve)\b", user_text, re.I)):
+                        from trid3nt_server.server.dispatch.case_script import review_template_choice
+
+                        _template_reviewed = True
+                        chosen = await review_template_choice(websocket, state, _args["query"], result)
+                        if chosen is not None:
+                            _name, result = chosen
                     # The tool has no websocket access; here the live socket is reachable, so the
                     # turn PAUSES for the drawn reply. Timeout/cancel/malformed draw all become a
                     # typed result, never a fabricated AOI.

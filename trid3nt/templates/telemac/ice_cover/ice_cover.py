@@ -46,7 +46,7 @@ class INPUTS:
     domain = Input(DOMAIN).find("hydrography", at="seed",
                                 span_km=_REACH_LENGTH_KM)
 
-    bed = Input(BED).find("bathymetry").steps("merge_surfaces", "interpolate_surface")
+    bed = Input(BED).find("bathymetry")
 
     discharge = Input(DISCHARGE).find("discharge series")
     level = Input(LEVEL).find("water level series")

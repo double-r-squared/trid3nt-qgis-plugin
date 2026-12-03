@@ -246,7 +246,7 @@ class Values:
                     key = f"chain-inputs/{pinned.name}"
                     objects.client().upload_file(str(pinned), bucket, key)
                     return f"s3://{bucket}/{key}"
-                if pinned.is_relative_to(self.root):
+                if not self.served and pinned.is_relative_to(self.root):
                     relative = pinned.relative_to(self.root)
                     if relative.parts[0] in objects.CASE_BUCKETS:
                         return f"s3://{relative.as_posix()}"

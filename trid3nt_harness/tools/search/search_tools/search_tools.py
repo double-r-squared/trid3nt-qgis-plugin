@@ -683,6 +683,14 @@ _SEARCH_TOOLS_METADATA = AtomicToolMetadata(
 )
 
 
+def rank_entries(kind: str, query: str) -> list[str]:
+    """Order the entries of one catalog using its search index."""
+    from trid3nt_harness.tools.search.tool_retrieval import ranked_docs
+
+    index = _get_entry_index(kind)
+    return [index.tool_names[at] for at, _ in ranked_docs(query, index)]
+
+
 @register_tool(
     _SEARCH_TOOLS_METADATA,
     supports_global_query=False,

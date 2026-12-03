@@ -94,3 +94,25 @@ def test_each_is_a_registered_derive_with_its_corpus(name):
     import yaml
 
     assert len(yaml.safe_load(corpus.read_text())[name]) >= 5
+
+
+def test_grid_soundings_preserves_the_sparse_survey_bytes(tmp_path):
+    from trid3nt.routines.grid_soundings import grid_soundings, gridded_soundings
+
+    survey = {
+        "type": "FeatureCollection",
+        "quantity": "elevation",
+        "vertical_datum": "NAVD88",
+        "features": [
+            {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-83.4, 35.0]},
+             "properties": {"elevation_m": 5.0}},
+            {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-83.399, 35.0]},
+             "properties": {"elevation_m": 6.0}},
+        ],
+    }
+    c = case(tmp_path / "soundings")
+    with c.bound():
+        explicit = grid_soundings(survey)
+        held = gridded_soundings(survey, label="bed", code="BED_INVALID")
+        assert c.path(explicit.uri).read_bytes() == c.path(held.uri).read_bytes()
+    assert explicit.vertical_datum == held.vertical_datum == "NAVD88"

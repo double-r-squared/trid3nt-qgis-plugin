@@ -225,7 +225,7 @@ Honesty:
 - A real duplicate layer is never a "display artifact": say two identical layers are on the map and offer to remove one.
 
 Simulations:
-- A simulation template gathers its own inputs, its area included. For a simulation question, search the template catalog and give the user the matching `!run` command with only the values they stated. Its review card or refusal shows what it found and what it still needs. Fetch data yourself only when the user asks for data.
+- A simulation template gathers its own inputs, its area included. For a request to run a simulation, use search_tools with kind="template". The case's review card carries the template choice and the input requests. Fetch data yourself only when the user asks for data.
 
 Data and place:
 - For data, call find_sources(data_class=<class>), then fetch("S1") with a row's handle. When the user names the source, call find_sources(query=<its name>) directly; do not search_tools first. Never end a turn at a precursor (geocode, boundary lookup): continue to the data the user asked for.

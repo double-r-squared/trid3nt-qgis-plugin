@@ -15,7 +15,7 @@ from seated import resolve_params, value_inputs
 from trid3nt import case
 from trid3nt.inputs.bed import bed
 from trid3nt.inputs.boundary import BoundaryRun
-from trid3nt.inputs.coverage import Coverage, Shortfall, step
+from trid3nt.inputs.coverage import Coverage, CoverageRepair, Shortfall
 from trid3nt.inputs.domain import Domain
 from trid3nt.inputs.extent import Extent
 from trid3nt.inputs.observation import observation
@@ -145,9 +145,10 @@ async def test_the_registered_template_deck_state_survives_the_reviewed_handoff(
         state.inputs[name] = Verdict(ACCEPTED, value, origin=Origin.PRODUCER)
     if "bed" in env.data:
         env.supplied["bed"] = layer
-        remedy = step("interpolate_surface", max_distance=50)
-        state.coverage["bed"] = Coverage("bed", unmeasured=0.5, steps=(remedy,),
-                                        shortfall=Shortfall("BED_UNPAINTED", "bed", 2, 0.5, 1, (remedy,)))
+        repair = CoverageRepair("interpolate_surface", "Interpolate the wet cut",
+                                settings=(("max_distance", "FILL_MAX_DISTANCE", 50),))
+        state.coverage["bed"] = Coverage("bed", unmeasured=0.5,
+                                        shortfall=Shortfall("BED_WET_HOLE", "bed", 2, 0.5, 1, repairs=(repair,)))
         env.choices = {"bed": [SourceRequest("fixture", 1, 1, MappingProxyType({"bbox": _BBOX}))]}
     held = {}
     if original.engine != "pestpp":

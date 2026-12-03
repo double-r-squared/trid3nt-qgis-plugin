@@ -61,20 +61,19 @@ def test_named_options_reach_request_while_chat_keeps_its_wire(monkeypatch, tmp_
                      ("fetch_dem", {"purpose": "bed", "bbox": box})]
 
 
-def test_form_keeps_the_whole_ordered_bed_walk(monkeypatch, tmp_path):
+def test_form_keeps_the_bed_source_rank_when_coverage_refuses(monkeypatch, tmp_path):
     calls = _selection(monkeypatch)
     m = case(tmp_path).modflow_water_table()
     state = fill.Fill(m._workflow, model=m._named())
     env = fill.production(state)
-    row = Input(BED).find("terrain").steps("merge_surfaces")
-    row = fill.dataclasses.replace(row, name="bed")
+    row = fill.dataclasses.replace(Input(BED).find("terrain"), name="bed")
 
-    async def ingest(laid, **kwargs):
-        if isinstance(laid, str):
-            raise UserInputError("Isolated coverage shortfall.", code="BED_WET_HOLE")
-        return laid
+    async def ingest(laid):
+        raise UserInputError("Isolated coverage shortfall.", code="BED_WET_HOLE")
 
-    assert asyncio.run(fill._bed_surface(env, row, ingest)) == ["fetch_dem", "fetch_etopo"]
-    choices = _form(state).choices["bed"]
-    assert [(c.source, c.rank, c.candidate_count, c.options) for c in choices] == [
-        ("fetch_dem", 1, 2, calls[0][1]), ("fetch_etopo", 2, 2, calls[1][1])]
+    with pytest.raises(UserInputError):
+        asyncio.run(fill._bed_surface(env, row, ingest))
+    (choice,) = _form(state).choices["bed"]
+    assert (choice.source, choice.rank, choice.candidate_count, choice.options) == (
+        "fetch_dem", 1, 2, calls[0][1])
+    assert len(calls) == 1

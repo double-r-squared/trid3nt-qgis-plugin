@@ -66,6 +66,10 @@ as `settings: [{name, value, level}]`, beside its outputs. A `settings:` keyword
 is taken out of the keyword floor at the fill and held to its entry; a value
 outside the range is a refused keyword, never a run.
 
+Coverage choices write `FILL_ALGORITHM`, `FILL_MAX_DISTANCE`, and the merge
+seam width `MERGE_BUFFER_CELLS` as literal arguments marked `# from settings: <name>`. An explicit argument
+can be edited for that link, and its value holds when the settings change.
+
 ## Changing one
 
 `set_config(name, value, scope, reset)` is always gated: a value outside the

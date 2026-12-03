@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import ast
 from difflib import unified_diff
+from hashlib import sha256
+from io import StringIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from tokenize import COMMENT, DEDENT, ENDMARKER, INDENT, NEWLINE, NL, generate_tokens
 from typing import TYPE_CHECKING, Any, Mapping
 
 from trid3nt.errors import DeclarationError
 
 if TYPE_CHECKING:
+    from trid3nt.assist.selection import Candidate, ExpandLink, Selection
+    from trid3nt.inputs.chain import Site
+    from trid3nt.inputs.coverage import CoverageRepair, Shortfall
     from trid3nt.workspace.model import Model
 
 
@@ -76,9 +82,10 @@ class Source:
         for constructor in self.constructors():
             if constructor.func.attr != "model":
                 return constructor.func.attr
-            if constructor.args and isinstance(asked := constructor.args[0], ast.Constant):
-                if isinstance(asked.value, str) and asked.value.isidentifier():
-                    return asked.value
+            path = constructor.args[0] if constructor.args else next(
+                (kw.value for kw in constructor.keywords if kw.arg == "path"), None)
+            if isinstance(path, ast.Constant) and isinstance(path.value, str) and path.value.isidentifier():
+                return path.value
         return None
 
     def constructors(self) -> list[ast.Call]:
@@ -114,32 +121,220 @@ class Source:
         offsets = [0]
         for line in self.body.splitlines(keepends=True):
             offsets.append(offsets[-1] + len(line))
-        changes = [(offsets[node.lineno - 1] + node.col_offset,
-                    offsets[node.end_lineno - 1] + node.end_col_offset, text.encode()) for node, text in edits]
-        for start, end, patch in sorted(changes, reverse=True):
+        changes: dict[tuple[int, int], bytes] = {}
+        for node, text in edits:
+            span = (offsets[node.lineno - 1] + node.col_offset,
+                    offsets[node.end_lineno - 1] + node.end_col_offset)
+            patch = text.encode()
+            if changes.setdefault(span, patch) != patch:
+                _edit_conflict(node.lineno)
+        end_of_previous = 0
+        ordered = sorted(changes.items())
+        for (start, end), _ in ordered:
+            if start < end_of_previous:
+                _edit_conflict(self.body.count(b"\n", 0, start) + 1)
+            end_of_previous = end
+        for (start, end), patch in reversed(ordered):
             self.body = self.body[:start] + patch + self.body[end:]
 
-    def write(self) -> None:
+    def write(self, *, lock_revision: bytes | None = None) -> None:
         from trid3nt.workspace.lock import _held
 
         with _held(self.path.parent):
             if _bytes(self.path) != self.original:
                 raise DeclarationError("case.py changed during fill.", error_code="CASE_SCRIPT_CHANGED")
+            if lock_revision is not None and _bytes(self.path.parent / "trid3nt.lock") != lock_revision:
+                raise DeclarationError("The case inputs changed during coverage review.",
+                                       error_code="CASE_REVIEW_STALE")
             if self.body != self.original:
                 _write(self.path, self.body)
 
+    def expand_template(self, selection: Selection, entry: Candidate, count: int) -> None:
+        if Path(selection.site[0]).resolve() != self.path or len(selection.site) != 5:
+            raise DeclarationError("Select the template directly on the case.py model declaration.",
+                                   error_code="CASE_CHOICE_SPAN")
+        if selection.revision != sha256(self.body).hexdigest():
+            raise DeclarationError("case.py changed before template selection.", error_code="CASE_SCRIPT_CHANGED")
+        calls = [call for call in self.constructors() if call.func.attr == "model"]
+        if len(calls) != 1:
+            raise DeclarationError("case.py must contain one direct model declaration.",
+                                   error_code="CASE_CHOICE_SPAN")
+        call, = calls
+        ranked = next((keyword for keyword in call.keywords if keyword.arg == "template"), None)
+        intent = next((keyword for keyword in call.keywords if keyword.arg == "intent"), None)
+        if ranked is None or intent is None or _span(ranked.value) != selection.site[1:]:
+            raise DeclarationError("The template choice no longer matches its case.py declaration.",
+                                   error_code="CASE_CHOICE_SPAN")
+        lines = self.body.splitlines()
+        tokens = []
+        for token in generate_tokens(StringIO(self.body.decode()).readline):
+            if token.type in (NL, NEWLINE, INDENT, DEDENT, ENDMARKER):
+                continue
+            line, column = token.start
+            start = (line, len(lines[line - 1].decode()[:column].encode()))
+            if token.type == COMMENT:
+                if any((kw.lineno, kw.col_offset) <= start < (kw.end_lineno, kw.end_col_offset)
+                       for kw in (ranked, intent)):
+                    raise DeclarationError("Put the selection or intent comment beside the model declaration.",
+                                           error_code="CASE_CHOICE_SPAN")
+                continue
+            tokens.append((start, token.string))
+        before = [tok for tok in tokens if tok[0] < (intent.lineno, intent.col_offset)]
+        after = [tok for tok in tokens if tok[0] >= (intent.end_lineno, intent.end_col_offset)]
+        delimiters = after[:1] + before[-1:]
+        position = next((start for start, spelling in delimiters if spelling == ","), None)
+        if position is None:
+            raise DeclarationError("Keep the template and intent arguments in the direct model call.",
+                                   error_code="CASE_CHOICE_SPAN")
+        comma = _insertion(*position)
+        comma.end_col_offset += 1
+        explicit = repr(entry.name) if call.keywords[0] is ranked else f"path={entry.name!r}"
+        comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
+        self.replace([(ranked, explicit), (intent, ""), (comma, ""),
+                      (comment, f"  # rank {selection.rank} of {count}: {entry.summary}")])
+
+    def expand_link(self, edit: ExpandLink) -> None:
+        link = edit.node
+        if link.action.revision != sha256(self.body).hexdigest():
+            raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
+        call = _call_on(self, link.site, link.kind)
+        if (call is None or len(link.action.site) != 5
+                or Path(link.action.site[0]).resolve() != self.path):
+            raise DeclarationError("The link choice no longer matches its direct case.py argument.",
+                                   error_code="CASE_CHOICE_SPAN")
+        separator = ""
+        argument = call.args[0] if call.args else None
+        if link.action.implicit:
+            if argument is None:
+                if call.keywords:
+                    first = call.keywords[0]
+                    argument, separator = _insertion(first.lineno, first.col_offset), ", "
+                else:
+                    argument = _insertion(call.end_lineno, call.end_col_offset - 1)
+            elif not isinstance(argument, ast.Constant) or argument.value != "":
+                raise DeclarationError("State the automatic choice directly on fetch().",
+                                       error_code="CASE_CHOICE_SPAN")
+        elif argument is None or _span(argument) != link.action.site[1:]:
+            raise DeclarationError("The link choice no longer matches its direct case.py argument.",
+                                   error_code="CASE_CHOICE_SPAN")
+        action = repr(edit.entry.name)
+        imports = []
+        if link.kind == "pipe":
+            action, imports = self._operation_import(edit.entry.name)
+        arguments = ", ".join([action, *(f"{name}=..." for name in edit.gaps)])
+        if edit.settings:
+            rendered = [f"    {name}={value!r}{',' if i < len(edit.settings) - 1 else ''}"
+                        f"  # from settings: {key}" for i, (name, key, value) in enumerate(edit.settings)]
+            arguments += ",\n" + "\n".join(rendered) + "\n    "
+        lines = self.body.splitlines()
+        comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
+        self.replace([*imports, (argument, arguments + separator),
+                      (comment, f"  # rank {edit.rank} of {edit.count}: {edit.entry.summary}")])
+
+    def _operation_import(self, name: str) -> tuple[str, list[tuple[ast.expr, str]]]:
+        from trid3nt.entries import CATALOGS
+
+        return self._binding(CATALOGS["routine"][name].fn, name)
+
+    def declare_fetch(self, name: str, data_class: str, request: Any) -> None:
+        from trid3nt import find
+        from .codegen import _literal, _target
+
+        alias, imports = self._binding(find, "find")
+        supplied = [repr(request.source), *(f"{arg}={_literal(value)}" for arg, value in request.options.items())]
+        expression = f"{alias}({data_class!r}).fetch({', '.join(supplied)})"
+        target = self.assignments().get(name)
+        if target is None:
+            self.replace(imports)
+            self.insert([f"{_target(name)} = {expression}"])
+        else:
+            self.replace([*imports, (target, expression)])
+
+    def apply_coverage(self, model: Model, short: Shortfall, repair: CoverageRepair,
+                       rank: int, count: int) -> None:
+        from trid3nt import find
+        from trid3nt.inputs.coverage import ACCEPT, MERGE, acknowledge_coverage
+        from .codegen import _literal
+
+        scope = short.scope
+        target = self.assignments().get(scope.slot) if scope is not None else None
+        if target is None or scope.slot not in model._chains:
+            raise DeclarationError("Assign the reviewed bed link directly in case.py.",
+                                   error_code="CASE_CHOICE_SPAN")
+        if repair.operation == ACCEPT:
+            alias, imports = self._binding(acknowledge_coverage, acknowledge_coverage.__name__)
+            args = [f"code={short.code!r}", f"revision={scope.revision!r}"]
+        else:
+            alias, imports = self._operation_import(repair.operation)
+            args = [f"region={_literal(scope.region)}"] if repair.operation != "grid_soundings" else []
+            if repair.operation == MERGE:
+                find_alias, find_import = self._binding(find, "find")
+                # Both imports may start at the first executable line.
+                if imports and find_import and _span(imports[0][0]) == _span(find_import[0][0]):
+                    imports = [(imports[0][0], imports[0][1] + find_import[0][1])]
+                else:
+                    imports.extend(find_import)
+                head = model._chains[scope.slot].head.options
+                search = ", ".join(f"{name}={_literal(value)}" for name, value in head.items())
+                fetch = ", ".join([repr(repair.source), *(f"{name}=..." for name in repair.gaps)])
+                args.insert(0, f"other={find_alias}({search}).fetch({fetch})")
+                if scope.frame is not None:
+                    args.append(f"frame={scope.frame!r}")
+                if scope.offset is not None:
+                    args.append(f"offsets={_literal([scope.offset, None])}")
+        declaration = ast.get_source_segment(self.body.decode(), target)
+        call = f"({declaration}).pipe({', '.join([alias, *args])}"
+        if repair.settings:
+            literals = [f"    {arg}={_literal(value)},  # from settings: {name}"
+                        for arg, name, value in repair.settings]
+            call += ",\n" + "\n".join(literals) + "\n    "
+        suffix = _insertion(target.end_lineno, len(self.body.splitlines()[target.end_lineno - 1]))
+        self.replace([*imports, (target, call + ")"), (suffix, f"  # rank {rank} of {count}: {repair.summary}")])
+
+    def _binding(self, fn: Any, name: str) -> tuple[str, list[tuple[ast.expr, str]]]:
+        alias = f"_trid3nt_{name}"
+        tree = self.tree()
+        imports = [item for item in tree.body if isinstance(item, (ast.Import, ast.ImportFrom))
+                   and any(binding.asname == alias for binding in item.names)]
+        stored = any((isinstance(item, ast.Name) and item.id == alias and isinstance(item.ctx, ast.Store))
+                     or (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                         and item.name == alias) for item in ast.walk(tree))
+        if (len(imports) == 1 and isinstance(imports[0], ast.ImportFrom) and imports[0].module == fn.__module__
+                and any(binding.name == fn.__name__ and binding.asname == alias for binding in imports[0].names)
+                and not stored):
+            return alias, []
+        if imports or stored or any(isinstance(item, ast.Name) and item.id == alias for item in ast.walk(tree)):
+            raise DeclarationError(f"Rename the existing case name {alias}.", error_code="CASE_CHOICE_SPAN")
+        start = 1
+        for index, item in enumerate(tree.body):
+            if not ((index == 0 and isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant)
+                     and isinstance(item.value.value, str))
+                    or (isinstance(item, ast.ImportFrom) and item.module == "__future__")):
+                start = item.lineno
+                break
+        return alias, [(_insertion(start, 0), f"from {fn.__module__} import {fn.__name__} as {alias}\n")]
+
     def model(self, template: str) -> Model:
+        from trid3nt.assist.selection import source_snapshot
         from trid3nt.workspace.model import Model
+        from trid3nt.workspace.pending import PendingModel
 
         if (owner := self.owner()) is not None and owner != template:
             _model_conflict()
         namespace = {"__name__": "<run_path>", "__file__": str(self.path)}
+        token = source_snapshot.set((self.path, self.body))
         try:
-            exec(compile(self.body, str(self.path), "exec"), namespace)  # noqa: S102 - the case's Python declaration
+            script = self.tree()
+            script.body = [stmt for stmt in script.body if not _model_run(stmt)]
+            exec(compile(script, str(self.path), "exec"), namespace)  # noqa: S102 - the case's Python declaration
         except SyntaxError as error:
             raise DeclarationError(f"case.py:{error.lineno}:{error.offset}: correct the Python syntax.",
                                    error_code="CASE_SCRIPT_SYNTAX") from error
+        finally:
+            source_snapshot.reset(token)
         model = namespace.get("m")
+        if isinstance(model, PendingModel) and model._case.root == self.path.parent:
+            return model.expanded_model(self, expected=template)
         if not isinstance(model, Model) or model._case.root != self.path.parent:
             raise DeclarationError("case.py must state its model as m in this case.", error_code="CASE_SCRIPT_MODEL_REQUIRED")
         if model._template.key != template:
@@ -147,7 +342,17 @@ class Source:
         return model
 
 
-def _call_on(source: Source, site: tuple[str, int] | None, verb: str) -> ast.Call | None:
+def _span(node: ast.AST) -> tuple[int, int, int, int]:
+    return node.lineno, node.col_offset, node.end_lineno, node.end_col_offset
+
+
+def _model_run(stmt: ast.stmt) -> bool:
+    value = stmt.value if isinstance(stmt, (ast.Expr, ast.Assign, ast.AnnAssign)) else None
+    return (isinstance(value, ast.Call) and isinstance(fn := value.func, ast.Attribute)
+            and fn.attr == "run" and isinstance(fn.value, ast.Name) and fn.value.id == "m")
+
+
+def _call_on(source: Source, site: Site | None, verb: str) -> ast.Call | None:
     if site is None or Path(site[0]).resolve() != source.path:
         return None
     calls = []
@@ -158,8 +363,9 @@ def _call_on(source: Source, site: tuple[str, int] | None, verb: str) -> ast.Cal
         while isinstance(call, ast.Call):
             fn = call.func
             name = fn.attr if isinstance(fn, ast.Attribute) else fn.id if isinstance(fn, ast.Name) else ""
-            if name == verb and call.lineno <= site[1] <= call.end_lineno:
-                calls.append(call)
+            if name == verb:
+                if (_span(call) == site[1:] if len(site) == 5 else call.lineno <= site[1] <= call.end_lineno):
+                    calls.append(call)
             call = fn.value if isinstance(fn, ast.Attribute) else None
     return calls[0] if len(calls) == 1 else None
 
@@ -194,6 +400,11 @@ def _assignment(stmt: ast.stmt) -> tuple[str, ast.expr] | None:
 def _model_conflict() -> None:
     raise DeclarationError("This case already holds a different model. Open a new case for this model.",
                            error_code="CASE_MODEL_CONFLICT")
+
+
+def _edit_conflict(line: int) -> None:
+    raise DeclarationError(f"case.py:{line}: competing edits target the same declaration.",
+                           error_code="CASE_SCRIPT_EDIT_CONFLICT")
 
 
 def _bytes(path: Path) -> bytes | None:

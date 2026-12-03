@@ -1,4 +1,4 @@
-"""A case: a directory that is the whole truth of its runs, with one factory per registered template.
+"""A case directory holds the declarations and records of its runs.
 
 ``<case>/trid3nt.lock`` pins every byte a run read, held under ``data/<sha256>.<ext>``; ``runs/<run_id>/`` holds
 what each run wrote and the journal its records; ``versions/`` a lock snapshot per model version that ran;
@@ -21,7 +21,7 @@ import urllib.request
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import TYPE_CHECKING, Any, Callable, Iterator
 
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.user_input import WireArgsError
@@ -33,6 +33,10 @@ from .link_lock import checkpoint_path, kept_files
 from .model import Model
 from .runs import Runs
 from .template import Template, digest, load
+
+if TYPE_CHECKING:
+    from .pending import PendingModel
+    from trid3nt.assist.selection import Selection
 
 logger = logging.getLogger("trid3nt.workspace.case")
 
@@ -61,7 +65,7 @@ def _summary(template: str) -> str:
 
 
 class Case:
-    """One case directory: ``case.<template>(**values)`` makes a Model over that template, each value set as an
+    """One case directory: ``case.model(name, **values)`` makes a Model over that template, each value set as an
     attribute is; ``pack()`` and ``link(store)`` move it between packed and served."""
 
     def __init__(self, where: str | os.PathLike[str], *, strict: bool = False) -> None:
@@ -96,56 +100,62 @@ class Case:
                                  + ", ".join(self.templates()) + ".")
 
         def model(**values: Any) -> Model:
-            lock = Lock(self.root)
-            pin = self._called(lock, template)
-            workflow = load(*_load_args(lock, pin["sha256"]), name=template)
-            held = Template(template, "called", pin["sha256"], template, pin["sha256"])
-            result = Model(self, workflow, values, template=held)
-            lock.save()
-            self.lock = lock
-            return result
+            return self._named_model(template, values)
 
         model.__name__ = model.__qualname__ = template
         if registered is not None:
             model.__doc__ = _registered_fn(template).__doc__
         return model
 
+    def _named_model(self, template: str, values: dict[str, Any]) -> Model:
+        lock = Lock(self.root)
+        pin = self._called(lock, template)
+        workflow = load(*_load_args(lock, pin["sha256"]), name=template)
+        held = Template(template, "called", pin["sha256"], template, pin["sha256"])
+        result = Model(self, workflow, values, template=held)
+        lock.save()
+        self.lock = lock
+        return result
+
     @property
     def runs(self) -> Runs:
         """This case's runs: ``case.runs.log(run_id, level=)`` reads a run's log back."""
         return Runs(self.root)
 
-    def copy_template(self, name: str, *, overwrite: bool = False) -> Path:
-        """Write the registered module's source to the case. An edited destination requires overwrite."""
+    def export_template(self, name: str, *, overwrite: bool = False) -> Path:
+        """Export the registered declaration to a case-owned Python file for editing."""
         registered = _workflow(name)
         source = self._upstream_source(name)
         if registered is None or source is None:
             raise DeclarationError("The registered template source is absent.", error_code="TEMPLATE_SOURCE_MISSING")
-        lock = Lock(self.root)
-        relative = f"templates/{registered.template.__name__.rsplit('.', 1)[-1]}.py"
-        path = self._template_path(relative)
-        copies = lock.data.setdefault("copied_templates", {})
-        previous = copies.get(relative)
-        if previous is not None and previous["name"] != name:
-            raise DeclarationError("Another template owns the copy path.", error_code="TEMPLATE_COPY_CONFLICT")
-        current = digest(source)
-        if path.exists():
-            baseline = previous["sha256"] if previous is not None else current
-            if digest(path.read_bytes()) != baseline and not overwrite:
-                raise DeclarationError("The template copy has edits.", error_code="TEMPLATE_COPY_EDITED")
-        lock.hold_template(source)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as part:
-            staged = Path(part.name)
-        try:
-            staged.write_bytes(source)
-            staged.replace(path)
-        finally:
-            staged.unlink(missing_ok=True)
-        copies[relative] = {"name": name, "sha256": current, "source_sha256": current}
-        lock.save()
+        with Lock.edited(self.root) as lock:
+            relative = f"templates/{registered.template.__name__.rsplit('.', 1)[-1]}.py"
+            path = self._template_path(relative)
+            copies = lock.data.setdefault("copied_templates", {})
+            previous = copies.get(relative)
+            if previous is not None and previous["name"] != name:
+                raise DeclarationError("Another template owns the copy path.", error_code="TEMPLATE_COPY_CONFLICT")
+            current = digest(source)
+            if path.exists():
+                baseline = previous["sha256"] if previous is not None else current
+                if digest(path.read_bytes()) != baseline and not overwrite:
+                    raise DeclarationError("The template copy has edits.", error_code="TEMPLATE_COPY_EDITED")
+            lock.hold_template(source)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as part:
+                staged = Path(part.name)
+            try:
+                staged.write_bytes(source)
+                staged.replace(path)
+            finally:
+                staged.unlink(missing_ok=True)
+            copies[relative] = {"name": name, "sha256": current, "source_sha256": current}
         self.lock = lock
         return path
+
+    def copy_template(self, name: str, *, overwrite: bool = False) -> Path:
+        """Read the historical export verb against the same template pins."""
+        return self.export_template(name, overwrite=overwrite)
 
     def repin_template(self, name: str) -> None:
         """Take the current registered declaration for subsequent calls and extensions in this case."""
@@ -154,12 +164,23 @@ class Case:
         lock.save()
         self.lock = lock
 
-    def model(self, path: str | os.PathLike[str], *, upstream: str | None = None, **values: Any) -> Model:
-        """Open a registered bare model or load a case-owned declaration."""
+    def model(self, path: str | os.PathLike[str] | None = None, *, upstream: str | None = None,
+              template: Selection | None = None, intent: str = "", **values: Any) -> Model | PendingModel:
+        """Open a named template or load a case-owned declaration."""
+        if template is not None:
+            from trid3nt.assist.selection import Selection
+            from .pending import PendingModel
+
+            if not isinstance(template, Selection) or path is not None or upstream is not None:
+                raise DeclarationError("State either a model name, a path, or a template selection.",
+                                       error_code="TEMPLATE_INVALID")
+            return PendingModel(self, template, intent, values)
+        if path is None or intent:
+            raise DeclarationError("State a model name, a path, or a template selection.",
+                                   error_code="TEMPLATE_INVALID")
         if isinstance(path, str) and upstream is None:
-            registered = _workflow(path)
-            if getattr(registered, "bare", False):
-                return getattr(self, path)(**values)
+            if path.isidentifier():
+                return self._named_model(path, values)
         path = self._template_path(path)
         relative = path.relative_to(self.root).as_posix()
         lock = Lock(self.root)

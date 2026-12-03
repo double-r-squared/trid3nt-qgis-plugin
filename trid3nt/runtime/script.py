@@ -136,6 +136,35 @@ class Reviewed:
         return hashlib.sha256(self.source).hexdigest()
 
 
+async def review_coverage(model: Any, source: Any, shortfall: Any) -> None:
+    """Offer repairs for an observed link result and write the choice before planning again."""
+    from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
+    from trid3nt.assist.source import _bytes
+    from trid3nt.inputs.review import gate_input_review
+
+    lock = _bytes(source.path.parent / "trid3nt.lock")
+    options = [ParamOption(value=str(rank), label=f"{rank}. {repair.summary}"[:200])
+               for rank, repair in enumerate(shortfall.repairs, 1)]
+    sheet = ParamSheet(workflow=model._template.key, title="Choose a coverage repair", rows=[
+        ParamSheetRow(name="coverage", value="1", options=options,
+                      desc=(f"{shortfall.input} has {shortfall.cells} unmeasured wet cells." if shortfall.cells
+                            else f"{shortfall.input} needs a grid of its measured survey points."))
+    ])
+    decision = await gate_input_review(tool_name=model._template.key, entries=[],
+                                       params={"coverage": "1"}, param_sheet=sheet)
+    if not decision.proceed:
+        raise DeclarationError(decision.cancel_reason or "The coverage review was cancelled.",
+                               error_code="NO_SESSION" if decision.cancel_code == "no_session"
+                               else "USER_INPUT_CANCELLED")
+    selection = decision.params.get("coverage")
+    if not isinstance(selection, str) or selection not in {option.value for option in options}:
+        raise DeclarationError("Select a coverage repair shown on this card.", error_code="CASE_CHOICE_RANK")
+    rank = int(selection)
+    source.apply_coverage(model, shortfall, shortfall.repairs[rank - 1], rank, len(options))
+    source.model(model._template.key)
+    source.write(lock_revision=lock)
+
+
 async def run_reviewed(workflow: Any, capture: Capture) -> Any:
     """Plan the editable script and run the byte-identical approved snapshot."""
     from trid3nt_contracts.payload_warning import ParamSheet
@@ -163,7 +192,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
     if source is not None and (owner := source.owner()) is not None and owner != template:
         _model_conflict()
     capture.managed = True
-    model = getattr(c, template)()
+    model = c.model(template)
     pins = {}
     if source is None or capture.wire:
         entered = {name: value for name, value in capture.wire.items() if value is not None}
@@ -181,6 +210,10 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             model = source.model(template)
             source.revise(model, _assign_values(model, {name: value for name, value in values.items()
                                                         if value is not None}))
+        for name, coverage in form.coverage.items():
+            traces = choices.get(name, ())
+            if coverage.shortfall is not None and len(traces) == 1 and name not in model._chains:
+                source.declare_fetch(name, workflow.input(name).data_class, traces[0])
 
     round_base = source.original
     recipe = source.recipe
@@ -226,6 +259,18 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             capture.card = None
             result = await model._run(plan=True, source=source)
             if result.code:
+                short = next((report.shortfall for report in result.form.coverage.values()
+                              if report.shortfall is not None and report.shortfall.code == result.code
+                              and report.shortfall.repairs), None)
+                if short is not None:
+                    planned = _bytes(path)
+                    if planned is None:
+                        raise DeclarationError("Restore case.py and plan it again.", error_code="CASE_SCRIPT_REQUIRED")
+                    editable = Source(path, planned, recipe)
+                    if editable.model(template).version != model.version:
+                        raise DeclarationError("case.py changed during planning.", error_code="CASE_SCRIPT_CHANGED")
+                    await review_coverage(model, editable, short)
+                    continue
                 raise DeclarationError(result.sentence, error_code=result.code)
             staged = result.form.deck
             if staged is None or model._written is None:

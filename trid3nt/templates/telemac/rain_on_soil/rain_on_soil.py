@@ -44,7 +44,7 @@ class INPUTS:
 
     domain = Input(DOMAIN).find("hydrography", kind="basin", at="pour_point",
                                 span_km=_BASIN_WINDOW_KM)
-    bed = Input(BED).find("terrain").steps("merge_surfaces", "interpolate_surface")
+    bed = Input(BED).find("terrain")
     rivers = Input().find("hydrography", geometry="polyline")
     landcover = Input().find("land cover")
     soil = Input(SOIL).find("soil", of="sand")

@@ -21,6 +21,54 @@ _SUPPORT = _ROOT / "tests/sdk/test_fill_deck.py"
 _RUN = "01M833H3N0B90A6M7GJ3HND42S"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stale", [False, True])
+async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatch, stale):
+    from types import SimpleNamespace
+
+    from trid3nt.assist import selection
+    from trid3nt.errors import DeclarationError
+    from trid3nt.inputs import review
+    from trid3nt_server.server.dispatch import case_script, emitter
+
+    root = tmp_path / "chosen-case"
+    root.mkdir()
+    path = root / "case.py"
+    monkeypatch.setattr(case_script, "case_root", lambda _: root)
+
+    async def approve(**kwargs):
+        assert [option.value for option in kwargs["param_sheet"].rows[0].options] == [
+            "telemac_rain_on_grid", "telemac2d"]
+        if stale:
+            path.write_text("# an intervening user edit\n")
+        return review.ReviewOutcome(True, [], {"template": "telemac2d"})
+
+    def rerank(*args):
+        pytest.fail("The submitted choice must use its original candidate order.")
+
+    async def invoke(_ws, _state, name, params, *, named_run):
+        assert named_run and name == "telemac2d" and not params
+        assert "m = c.model('telemac2d'" in path.read_text()
+        assert "# rank 2 of 2: native flow" in path.read_text()
+        return "approved"
+
+    monkeypatch.setattr(review, "gate_input_review", approve)
+    monkeypatch.setattr(selection, "_RANK", rerank)
+    monkeypatch.setattr(emitter, "_invoke_tool_via_emitter", invoke)
+    state = SimpleNamespace(emitter=None, current_turn_case_id=None, active_case_id=None)
+    results = {"results": [
+        {"kind": "template", "entry": "telemac_rain_on_grid", "description_snippet": "rain"},
+        {"kind": "template", "entry": "telemac2d", "description_snippet": "native flow"},
+    ]}
+    if stale:
+        with pytest.raises(DeclarationError) as rejected:
+            await case_script.review_template_choice(None, state, "flow", results)
+        assert rejected.value.error_code == "CASE_SCRIPT_CHANGED"
+        assert path.read_text() == "# an intervening user edit\n"
+    else:
+        assert await case_script.review_template_choice(None, state, "flow", results) == ("telemac2d", "approved")
+
+
 def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkeypatch):
     values = dict(runpy.run_path(str(_SUPPORT))["_ZERO_FETCH"])
     storage = objects.FileStore(tmp_path / "store")
@@ -162,7 +210,7 @@ def test_reviewed_optimize_script_names_the_native_study_and_pins_its_input(tmp_
     path = capture.path
     assert path.name == "optimize.py"
     assert receipt["uri"] == f"s3://runs/{_RUN}/optimize.py"
-    assert "m = c.optimize()" in path.read_text()
+    assert "m = c.model('optimize')" in path.read_text()
     lock = json.loads(path.with_name("trid3nt.lock").read_text())
     model = lock["models"]["optimize"]
     assert model["inputs"]["files:mfsim.nam"]["sha256"] == hashlib.sha256(b"native simulation").hexdigest()
@@ -189,7 +237,7 @@ def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_
     path = capture.path
     assert path.name == "tradeoff.py"
     assert receipt["uri"] == f"s3://runs/{_RUN}/tradeoff.py"
-    assert "m = c.tradeoff()" in path.read_text()
+    assert "m = c.model('tradeoff')" in path.read_text()
     lock = json.loads(path.with_name("trid3nt.lock").read_text())
     model = lock["models"]["tradeoff"]
     assert model["inputs"]["files:mfsim.nam"]["sha256"] == hashlib.sha256(b"native simulation").hexdigest()
@@ -275,9 +323,72 @@ def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch
     assert diffs[0].startswith("--- recipe\n+++ case.py\n")
     assert diffs[1].startswith("--- case.py\n+++ case.py\n")
     assert "+m.FRICTION_COEFFICIENT = 35" in diffs[1]
-    assert "FILL_ALGORITHM" in diffs[0]
+    assert "+m.bed = 4.0" in diffs[0]
+    assert "FILL_ALGORITHM" not in diffs[0]
     assert len(diffs) == (2 if changed is None else 3)
     other = case(tmp_path / "other").modflow_water_table()._workflow
     result = asyncio.run(other.run({}))
     assert result["error_code"] == "CASE_MODEL_CONFLICT"
     assert "new case" in result["error_message"]
+
+
+@pytest.mark.asyncio
+async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path, monkeypatch):
+    from tests.sdk.test_coverage import _DYE, _spotty
+    from tests.sdk.test_fill_deck import _stubbed
+    from trid3nt.inputs import review
+    from trid3nt.runtime import fill
+    from trid3nt_contracts.execution import LayerURI
+    from trid3nt_server.server.dispatch import case_script
+
+    _stubbed(monkeypatch)
+    store = objects.FileStore(tmp_path / "store")
+    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "cache")
+    monkeypatch.setattr(objects, "client", lambda: store)
+    monkeypatch.setattr(objects, "served_client", lambda: store)
+    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
+    root = tmp_path / "chat"
+    root.mkdir()
+    source = root / "case.py"
+    source.write_text("from pathlib import Path\nfrom trid3nt import case, find\n"
+                      "c = case(Path(__file__).parent, strict=True)\n"
+                      f"m = c.model('telemac_dye_release', **{_DYE!r})\n"
+                      "m.bed = find('terrain').fetch('fetch_dem')  # survey\n")
+    raster = _spotty(tmp_path / "survey.tif")
+    seen = []
+
+    async def fetch(*_args):
+        return LayerURI(layer_id="survey", name="survey", uri=raster, layer_type="raster",
+                        units="m", vertical_datum="NAVD88")
+
+    async def answer(**kwargs):
+        if kwargs.get("param_sheet") is not None:
+            assert not seen
+            assert ".pipe(" not in source.read_text()
+            options = kwargs["param_sheet"].rows[0].options
+            selected, = [option.value for option in options if "Interpolate" in option.label]
+            seen.append("coverage")
+            return review.ReviewOutcome(True, [], {"coverage": selected})
+        card = await kwargs["present"]()
+        assert seen == ["coverage"]
+        assert "from settings: FILL_MAX_DISTANCE" in card.script_diff
+        assert not await kwargs["blocked"]()
+        seen.append("deck")
+        return review.ReviewOutcome(True, [], {})
+
+    async def run(path, _deck, receipt):
+        assert seen == ["coverage", "deck"]
+        body = source.read_bytes()
+        assert path.read_bytes() == body
+        assert hashlib.sha256(body).hexdigest() == receipt["script_sha256"]
+        assert b".pipe(_trid3nt_interpolate_surface" in body and b"# survey" in body
+        return script.Executed("solved")
+
+    monkeypatch.setattr(fill, "_chain_fetch", fetch)
+    monkeypatch.setattr(review, "gate_input_review", answer)
+    monkeypatch.setattr(review, "no_session", lambda *_: None)
+    host = script.Host(root, case_script._declarations, lambda capture, deck: archive(root, capture, deck))
+    monkeypatch.setattr(script, "_HOST", lambda: host)
+    monkeypatch.setattr(script, "_RUN", run)
+    workflow = case(tmp_path / "recipe").model("telemac_dye_release")._workflow
+    assert await workflow.run({}) == "solved"

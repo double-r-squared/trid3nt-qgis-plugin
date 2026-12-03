@@ -10,11 +10,12 @@ picks a source; the method is `docs/design/sdk.md`.
 | file | what it is |
 | --- | --- |
 | `__init__.py` | The door: `case`, `Case`, `Model`, `Form`, `Result`. |
-| `case.py` | `case(path, strict=False)` -> a `Case`, the directory opened or created. Registered-template attributes and `model(name_or_path)` make models. It also copies and re-pins templates, copies outside data and supports `link(store)` and `pack()`; `help()` lists the templates and bare entries it can open. |
+| `case.py` | `case(path, strict=False)` -> a `Case`, the directory opened or created. Registered-template attributes and `model(name_or_path)` make models. It exports and re-pins templates, copies outside data and supports `link(store)` and `pack()`; `help()` lists the templates and bare entries it can open. |
 | `deck_state.py` | Encode reviewed state as a JSON graph and rebind it to pinned declarations and local files. |
 | `link_lock.py` | Verify link value bundles, publish retained files under the case hold and sweep unreferenced managed checkpoints. |
 | `lock.py` | `Lock`: `trid3nt.lock`, every fetch read through it and pinned under `data/` by sha256, each pinned file and template source checked on read; `Lock.edited` and every save hold an exclusive file lock between processes. |
 | `model.py` | `Model` declares inputs by attribute and resolves them in `run()`. A `Result` carries a checked plan, a typed stop or the published run. `run(plan=True)` stages and stops before solving. `help()` lists inputs and keywords, and `help(name)` describes one name. |
+| `pending.py` | A template choice expands the direct case.py declaration before the named model plans. |
 | `run_messages.py` | The shared reviewed-run instruction, event (with its VERBOSE level per kind) and Stop messages. |
 | `runner.py` | The runner: one process per run supervising its solve in a child interpreter (`run_child`, the child's `main`), the SDK run's detached start, its lease `runs/<run_id>/runner.json`, the wait, re-attach, cancel from outside, the ephemeral beat and the loop-safe `blocking` entry. |
 | `runs.py` | The run log: `runs/<run_id>/log.jsonl` written by whatever runs it, the printer that shows the same events as far as VERBOSE says, and `Runs.log(run_id, level)` and `Runs.cancel(run_id, force)` behind `case.runs`. |

@@ -48,7 +48,7 @@ class Template:
         current = digest(source)
         if current == self.upstream_sha256:
             return None
-        call = "copy_template" if self.copy is not None else "repin_template"
+        call = "export_template" if self.copy is not None else "repin_template"
         return TemplateDrift(self.upstream, self.upstream_sha256, current, TemplateFix(call, (self.upstream,), self.copy))
 
 
@@ -85,7 +85,9 @@ def load(source: bytes, path: Path, *, name: str | None = None,
         if len(workflows) != 1 or workflows[0].template is not module:
             raise ValueError("one workflow declaration required")
         return workflows[0]
-    except Exception:  # noqa: BLE001 - a case module that cannot load refuses without exposing source text
+    except Exception as error:  # noqa: BLE001 - a case module that cannot load refuses without exposing source text
+        if getattr(error, "error_code", None) == "COVERAGE_MIGRATION_REQUIRED":
+            raise
         raise DeclarationError("The template must state one model or declare one workflow.", error_code="TEMPLATE_INVALID") from None
     finally:
         del sys.modules[module_name]
@@ -115,6 +117,9 @@ class _Assignments:
 
 
 class _ScriptCase:
+    def model(self, name: str, **values):
+        return self.__getattr__(name)(**values)
+
     def __getattr__(self, name: str):
         from trid3nt.templates import get
 

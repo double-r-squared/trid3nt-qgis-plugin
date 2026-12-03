@@ -221,7 +221,7 @@ def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
         warning, = form.warnings
         assert (warning.code, warning.template, warning.pinned_sha256, warning.current_sha256) == (
             "TEMPLATE_DRIFT", _TEMPLATE, pinned, current)
-        expected = "repin_template" if kind == "called" else "copy_template"
+        expected = "repin_template" if kind == "called" else "export_template"
         assert warning.fix.call == expected and warning.fix.args == (_TEMPLATE,)
         assert warning.fix.diff == (None if kind == "called" else relative.as_posix())
         m.strict = True

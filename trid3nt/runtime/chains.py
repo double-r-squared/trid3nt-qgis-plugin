@@ -7,12 +7,15 @@ import json
 import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import asdict
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from trid3nt.assist.selection import Selection
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.chain import Link
+from trid3nt.inputs.coverage import CoverageScope, acknowledge_coverage
 from trid3nt.inputs.link_values import pipe_value
 from trid3nt.settings import setting
 from trid3nt.workspace.link_lock import Values, digest, graphs
@@ -95,9 +98,11 @@ def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
     addresses, aliases = _addresses(slots)
     return {address: {"kind": link.kind,
                       "parent": addresses[link.parent] if isinstance(link.parent, Link) else dict(link.head.options),
-                      "call": _function(link.action)[0] if callable(link.action) else link.action,
+                      "call": (("" if link.action.implicit else {"select": link.action.rank})
+                               if isinstance(link.action, Selection)
+                               else _function(link.action)[0] if callable(link.action) else link.action),
                       "args": _canonical_args(_map_arguments(link.args, lambda node: {"link": addresses[node]})),
-                      "steps": link.head.coverage, "optional": link.head.optional, "instead_of": link.head.instead_of,
+                      "optional": link.head.optional, "instead_of": link.head.instead_of,
                       "to": str(link.to) if link.to is not None else None, "libraries": link.libraries,
                       "addresses": aliases[link]}
             for link, address in addresses.items()}
@@ -132,11 +137,37 @@ def _addresses(slots: Mapping[str, Link]) -> tuple[dict[Link, str], dict[Link, l
     return addresses, aliases
 
 
+def _select_routine(decl: Any, node: Link, source: str = "") -> None:
+    from trid3nt.assist.compatibility import Kind, ROUTINE_KINDS, compatible_operations, link_kind, source_kind
+    from trid3nt.assist.selection import Candidate, ExpandLink, operation_settings
+    from trid3nt.entries import CATALOGS
+
+    upstream = source_kind(source, node.head.options.get("data_class", "")) if source else link_kind(node.parent)
+    geometry = decl.geometry or getattr(decl.slot, "geometry", None)
+    vector = geometry in {"point", "polyline", "polygon"}
+    form = "vector" if vector else "raster" if geometry == "raster" else "unknown"
+    classes = frozenset(getattr(decl.slot, "classes", ()) or ())
+    destination = Kind(form, classes, geometry if vector else None)
+    names = compatible_operations(upstream, destination)
+    entries = []
+    for name in names:
+        if name == "green_ampt_parameters":
+            continue
+        fn = CATALOGS["routine"][name].fn
+        entries.append(Candidate(name, (fn.__doc__ or name).strip().partition("\n")[0]))
+    winner = node.action.choose(entries)
+    operation = ROUTINE_KINDS[winner.name]
+    missing = tuple(name for name, _ in operation.secondary if name not in node.args)
+    settings = operation_settings(winner.name, node.args.keys())
+    raise ExpandLink(node, winner, node.action.rank, len(entries), missing, settings)
+
+
 class Chains:
     """A fill's pending graph, addressed by input and keyed by semantic digest."""
 
     def __init__(self, lock: Any, model: str, slots: Mapping[str, Link],
-                 evidence: Mapping[str, Any], scratch: Path, *, served: bool = False) -> None:
+                 evidence: Mapping[str, Any], scratch: Path, *, served: bool = False,
+                 choices: Mapping[str, tuple[int, int]] | None = None) -> None:
         self.model = model
         self.slots = dict(slots)
         self.addresses, self.aliases = _addresses(slots)
@@ -144,6 +175,7 @@ class Chains:
         self.rows: dict[str, Any] = {}
         self.values = Values(lock, scratch, served=served)
         self.evidence = evidence
+        self.choices = choices if choices is not None else {}
         self.coverage: dict[str, Any] = {}
         self._retention: int | None = None
         self.prior = {row["semantic"]: row for row in self.old.get("links", {}).values() if row["cacheable"]}
@@ -154,11 +186,26 @@ class Chains:
         return json.loads(canonical({"slots": {name: self.addresses[node] for name, node in self.slots.items()},
                                      "links": self.rows, "stated": self.evidence, "coverage": self.coverage}))
 
-    def covered(self, name: str, plan: list[dict[str, Any]], coverage: Any) -> None:
-        applied = coverage.applied if coverage is not None else ()
-        if plan:
-            self.coverage[name] = [{**step, "status": "applied" if step["name"] in applied else "skipped"}
-                                   for step in plan]
+    def covered(self, name: str, coverage: Any) -> None:
+        if coverage is not None:
+            self.coverage[name] = {"observation": asdict(coverage), "terminal": self.addresses[self.slots[name]]}
+
+    def coverage_pending(self, state: Any) -> bool:
+        return (not state.ready and set(self.addresses.values()) <= self.rows.keys()
+                and any(report.shortfall is not None and report.shortfall.repairs
+                        and state.inputs[name].code == report.shortfall.code
+                        for name, report in state.coverage.items() if name in self.slots))
+
+    def coverage_scope(self, slot: str, region: Mapping[str, Any], frame: str | None,
+                       offset: Any) -> tuple[CoverageScope, Mapping[str, Any]]:
+        link = self.slots[slot]
+        acknowledgement = link.args if link.action is acknowledge_coverage else {}
+        if acknowledgement:
+            link = link.parent
+        address = self.addresses[link]
+        row = self.rows[address]
+        revision = digest([slot, address, row["output"], region, frame, offset])
+        return CoverageScope(slot, address, row["output"], revision, region, frame, offset), acknowledgement
 
     async def resolve(self, env: Any, row: Any, node: Link) -> Any:
         from . import fill
@@ -181,6 +228,16 @@ class Chains:
         if self._retention is None:
             self._retention = int(setting("CHAIN_RETENTION"))
         parents = ([node.parent] if isinstance(node.parent, Link) else []) + _dependencies(node.args)
+        if node.kind == "pipe" and isinstance(node.action, Selection):
+            source = ""
+            if isinstance(node.parent, Link) and isinstance(node.parent.action, Selection):
+                before = next((self.previous[key] for key in self.aliases[node.parent] if key in self.previous), {})
+                if node.parent.action.implicit and before.get("source"):
+                    source = before["source"]
+                else:
+                    parent = await self._evaluate(env, decl, node.parent)
+                    source = parent.get("source", "")
+            _select_routine(decl, node, source)
         upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
         args = _map_arguments(node.args, lambda link: {"digest": upstream[link]["output"]})
         options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link]))
@@ -191,14 +248,20 @@ class Chains:
         libraries = node.libraries
         if node.kind == "find":
             head = node.search(decl)
-            args = {"question": dict(node.head.options), "context": await fill._chain_context(env, head),
-                    "steps": fill._chain_steps(env, node.terminal(decl).bind(decl))}
+            args = {"question": dict(node.head.options), "context": await fill._chain_context(env, head)}
         elif node.kind == "fetch":
             head = node.search(decl)
-            pinned = str(node.action or old.get("source") or "")
+            if isinstance(node.action, Selection):
+                if not node.action.implicit or not old.get("source"):
+                    await fill._select_source(env, head, node, options)
+                pinned = old["source"]
+            else:
+                pinned = str(node.action or old.get("source") or "")
             question = upstream[node.parent]["semantic"]
             unchanged = old.get("question") == question and old.get("args") == json.loads(canonical(args))
             external = await fill._chain_request(env, head, pinned, options, old, unchanged=unchanged)
+            if address in self.choices:
+                external["rank"], external["count"] = self.choices[address]
             external["question"] = question
             call = external["source"]
         else:
@@ -224,7 +287,10 @@ class Chains:
             prior = None
         if not cacheable:
             journal_note(f"CHAIN_VOLATILE: {self.model}.{address} runs on every fill.")
-        if prior is not None and self.values.restored(prior, f"{self.model}.{address}"):
+        if node.action is acknowledge_coverage:
+            parent = upstream[node.parent]
+            stored = {key: parent[key] for key in ("format", "envelope", "objects", "primary", "output")}
+        elif prior is not None and self.values.restored(prior, f"{self.model}.{address}"):
             stored = {key: prior[key] for key in ("format", "envelope", "objects", "primary", "output")}
         else:
             if node.kind == "find":

@@ -8,20 +8,23 @@ schema and prose: ``hydrate`` takes it onto the body before the body is declared
 
 from __future__ import annotations
 
-from .chain import Link
+from .chain import Link, Site, call_site
 
 import json
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from trid3nt_contracts.coverage import DATA_CLASSES
 
 from trid3nt.errors import DeclarationError, GateRefusedError
 
 from .validate import scalar
+
+if TYPE_CHECKING:
+    from trid3nt.assist.selection import Selection
 
 __all__ = ["GEOMETRY_CLASS", "Input", "declared", "find", "hydrate", "take_name"]
 
@@ -72,8 +75,6 @@ class Input:
     #: What the run tells this row's ingestion: ``near`` names the run input holding the point a nearest-site query ranks against,
     #: ``when`` the one holding the instant a record is read at; ``every`` takes each site.
     coercion: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
-    #: The steps this row declares to answer what its data does not cover, in the order they run; none is none run.
-    coverage_steps: tuple[Any, ...] = ()
 
     def __post_init__(self) -> None:
         if self.slot is not None and not hasattr(self.slot, "ingestion"):
@@ -171,7 +172,7 @@ class Input:
         if self.is_row:
             # A schema advertising only a layer name would refuse a known level or a one-number pond.
             one = str | float | None if getattr(self.slot, "number", False) else str | None
-            return one | list if getattr(self.slot, "listed", False) else one
+            return one
         if self.type is not None:
             from .point import Point
 
@@ -291,18 +292,12 @@ class Input:
         refusal, no sentence: the one standing where absence is the design."""
         return replace(self, stated_only=True)
 
-    def steps(self, *declared: Any) -> "Input":
-        """The steps this row declares when its data does not cover the run, by name or ``(name, {args})``: the
-        template's default, which a run states its own over. A step a row's slot does not run refuses here."""
-        from .coverage import steps as checked
+    def __getattr__(self, name: str) -> Any:
+        if name == "steps":
+            from .coverage import coverage_migration_required
 
-        held = checked(declared)
-        runs = getattr(self.slot, "steps", frozenset())
-        if any(s.name not in runs for s in held):
-            raise DeclarationError(
-                f"Input {self.name!r} declares the steps {[s.name for s in held]}, and its slot runs "
-                f"{sorted(runs) or 'none'}.")
-        return replace(self, coverage_steps=held)
+            coverage_migration_required()
+        raise AttributeError(name)
 
     def optional_find(self, instead_of: str = "") -> "Input":
         """The need is asked of the match, and a place no source covers leaves the row unfilled: no verdict against the run, the absence said once in the journal.
@@ -363,18 +358,21 @@ class Find:
     """A data search assigned to a model input, bound to its type at fill."""
 
     options: Mapping[str, Any]
-    coverage: tuple[Any, ...] = ()
     optional: bool = False
     instead_of: str = ""
-    site: tuple[str, int] | None = field(default=None, repr=False, compare=False, metadata={"source_span": True})
+    site: Site | None = field(default=None, repr=False, compare=False, metadata={"source_span": True})
 
-    def steps(self, *choices: Any) -> Find:
-        return replace(self, coverage=choices)
+    def __getattr__(self, name: str) -> Any:
+        if name == "steps":
+            from .coverage import coverage_migration_required
+
+            coverage_migration_required()
+        raise AttributeError(name)
 
     def optional_find(self, instead_of: str = "") -> Find:
         return replace(self, optional=True, instead_of=instead_of)
 
-    def fetch(self, source: str = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
+    def fetch(self, source: str | Selection = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
         """Defer one source fetch for the data this search describes."""
         return Link("find", self).fetch(source, to=to, **request)
 
@@ -382,8 +380,6 @@ class Find:
         if not row.is_row:
             raise DeclarationError(f"{row.name} takes a value. Assign find() to a data input.")
         bound = replace(row, stated_only=False).find(**self.options)
-        if self.coverage:
-            bound = bound.steps(*self.coverage)
         return bound.optional_find(self.instead_of) if self.optional else bound
 
 
@@ -395,7 +391,7 @@ def find(data_class: str = "", *, to: str | Path | None = None, **options: Any) 
     from sys import _getframe
 
     frame = _getframe(1)
-    head = Find({"data_class": data_class, **options}, site=(frame.f_code.co_filename, frame.f_lineno))
+    head = Find({"data_class": data_class, **options}, site=call_site(frame))
     return Link("find", head, to=to) if to is not None else head
 
 

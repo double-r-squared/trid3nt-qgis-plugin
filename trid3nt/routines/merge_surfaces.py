@@ -27,19 +27,14 @@ __all__ = ["Laid", "laid", "merge_surfaces", "published"]
 
 @dataclass(frozen=True)
 class Laid:
-    """The surfaces on one grid: band 1 ``values``, band 2 ``won``, and what the merge and the fill did."""
+    """The surfaces on one grid, with values and the source of each cell."""
 
     values: Any
     won: Any
     crs: Any
     transform: Any
-    cell_m: float
     labels: list[str]
-    #: Cells inside the region nothing measured that the fill painted, and those it could not reach.
-    filled: Any
     unreached: Any
-    #: Did the grid differ from the one surface's own: a second surface, a seam blend, or a fill.
-    changed: bool
     #: The cells inside the region, every cell where it carries none.
     within: Any = None
 
@@ -130,14 +125,13 @@ def _no_cliff(grids: list[Any], won: Any, labels: list[str]) -> None:
             "met. Hand surfaces on one frame, or ones whose zero the offset service knows.", code="BED_CLIFF")
 
 
-def _seam(won: Any, ranks: int) -> Any:
+def _seam(won: Any, ranks: int, width: int) -> Any:
     """The cells of each later surface within MERGE_BUFFER_CELLS of what the earlier ones measured.
 
     Blanked and interpolated, so the bed passes from one surface to the next across them."""
     import numpy as np
     from scipy.ndimage import binary_dilation
 
-    width = int(setting("MERGE_BUFFER_CELLS"))
     seam = np.zeros(won.shape, dtype=bool)
     if width <= 0:
         return seam
@@ -148,27 +142,34 @@ def _seam(won: Any, ranks: int) -> Any:
 
 
 def laid(surfaces: list[Any], labels: list[str], *, region: Any = None,
-         fill: Any = None) -> Laid:
+         preserve_provenance: bool = False, buffer_cells: int | None = None,
+         algorithm: str | None = None, max_distance: float | None = None) -> Laid:
     """The surfaces, in the order handed and named by ``labels``, laid into one grid -> :class:`Laid`.
 
-    ``region`` is the polygon the fill reaches inside (every cell where it carries none); ``fill`` is the
-    interpolation the holes inside it are filled by, ``None`` laying without filling.
-    A grid nothing measured a cell of refuses BED_DISJOINT; a cliff refuses BED_CLIFF."""
+    The grid extends to ``region``. A grid with no measurements refuses BED_DISJOINT,
+    and a cliff refuses BED_CLIFF."""
     import tempfile
     from contextlib import ExitStack
 
     import numpy as np
     import rasterio
 
-    from trid3nt.inputs.coverage import interpolation
-
     with tempfile.TemporaryDirectory(prefix="bed-merge-") as scratch:
         paths = [staged(surface, labels[rank], scratch) for rank, surface in enumerate(surfaces)]
         with ExitStack() as opened:
             sources = [opened.enter_context(rasterio.open(path)) for path in paths]
-            crs, width, height, transform, cell, shapes = _grid(
+            crs, width, height, transform, _cell, shapes = _grid(
                 sources, polygons(region) if region else [])
             grids = [_warped(src, crs, width, height, transform) for src in sources]
+            provenance = None
+            stated = surfaces[0].get("sources") if isinstance(surfaces[0], dict) else getattr(
+                surfaces[0], "sources", None)
+            if preserve_provenance and len(sources) == 1 and sources[0].count == 2 and stated:
+                from rasterio.warp import reproject
+
+                provenance = np.full((height, width), UNMEASURED, dtype="uint8")
+                reproject(rasterio.band(sources[0], 2), provenance, dst_transform=transform,
+                          dst_crs=crs, src_nodata=UNMEASURED, dst_nodata=UNMEASURED)
     won = np.full((height, width), UNMEASURED, dtype="uint8")
     values = np.full((height, width), NODATA, dtype="float32")
     for rank, grid in enumerate(grids):
@@ -179,25 +180,23 @@ def laid(surfaces: list[Any], labels: list[str], *, region: Any = None,
             f"none of the {len(surfaces)} surfaces handed the bed ({', '.join(labels)}) measured a single cell "
             "of the grid they span with the domain. Hand surfaces over the domain's ground.", code="BED_DISJOINT")
     _no_cliff(grids, won, labels)
-    seam = _seam(won, len(grids))
-    if seam.any():
-        # The seam is the merge's own blend, interpolated by the settings in force.
-        blend = interpolation(None)
-        values = interpolated(values, seam, np.isfinite(values), algorithm=blend.algorithm,
-                              max_distance=blend.max_distance)
-        won[seam] = np.where(np.isfinite(values[seam]), FILLED, UNMEASURED)
+    if len(grids) > 1:
+        width = int(setting("MERGE_BUFFER_CELLS") if buffer_cells is None else buffer_cells)
+        seam = _seam(won, len(grids), width)
+        if seam.any():
+            method = setting("FILL_ALGORITHM") if algorithm is None else algorithm
+            reach = setting("FILL_MAX_DISTANCE") if max_distance is None else max_distance
+            values = interpolated(values, seam, np.isfinite(values), algorithm=method, max_distance=reach)
+            won[seam] = np.where(np.isfinite(values[seam]), FILLED, UNMEASURED)
+    if provenance is not None:
+        from ._raster_layers import sources_of
+
+        identified = (won != UNMEASURED) & (provenance != UNMEASURED)
+        won[identified] = provenance[identified]
+        labels = sources_of(surfaces[0], won)
     within = inside(shapes, crs, transform, values.shape)
-    holes = within & ~np.isfinite(values)
-    filled = np.zeros(values.shape, dtype=bool)
-    if fill is not None and holes.any():
-        values = interpolated(values, holes, within & np.isfinite(values), algorithm=fill.algorithm,
-                              max_distance=fill.max_distance)
-        filled = holes & np.isfinite(values)
-        won[filled] = FILLED
     return Laid(values=values, won=won, crs=crs, transform=transform,
-                cell_m=cell * _metres_per_unit(crs), labels=labels, filled=filled,
-                unreached=holes & ~filled, within=within,
-                changed=len(surfaces) > 1 or bool(seam.any()) or bool(filled.any()))
+                labels=labels, unreached=within & ~np.isfinite(values), within=within)
 
 
 #: A laid surface is an elevation in metres.
@@ -225,18 +224,23 @@ def published(grid: Laid, *, frame: str | None, name: str, notes: list[str], kin
         unmeasured_fraction=blank, notes=notes)
 
 
-def merged_layer(layers: list[Any], *, region: Any = None, name: str | None = None) -> Any:
+def merged_layer(layers: list[Any], *, region: Any = None, name: str | None = None,
+                 frame: str | None = None, offsets: list[Any] | None = None,
+                 buffer_cells: int | None = None, algorithm: str | None = None,
+                 max_distance: float | None = None) -> Any:
     """The tool's body: each surface read as elevations on its own zero, the zeros held to one, laid -> the layer."""
     from trid3nt.inputs.bed import elevations
+    from trid3nt.inputs.run_notes import cut_coverage
     from trid3nt.inputs.vertical_datum import DatumError, datum_of, one_datum
-    from trid3nt.render.uri_registry import lookup_layer_for_handle
-    from trid3nt.routines._raster_layers import label_of
+    from trid3nt.routines._raster_layers import coverage, label_of, stated
 
     if not isinstance(layers, (list, tuple)) or not layers:
         raise OpsError("MERGE_ARGUMENT", "merge_surfaces takes an ordered list of raster layers, the first winning.")
-    held = [lookup_layer_for_handle(v) or v if isinstance(v, str) else v for v in layers]
-    surfaces = [elevations(layer, frame=None, label=f"surface {rank + 1}", code="MERGE_SURFACE")
-                for rank, layer in enumerate(held)]
+    if offsets is not None and len(offsets) != len(layers):
+        raise OpsError("MERGE_ARGUMENT", "State one offset per input surface.")
+    held = [_region(v.get("layer", v) if isinstance(v, dict) else v) for v in layers]
+    surfaces = [elevations(layer, frame=frame, offset=None if offsets is None else offsets[rank],
+                           label=f"surface {rank + 1}", code="MERGE_SURFACE") for rank, layer in enumerate(held)]
     stating = [surface for surface in surfaces if datum_of(surface)]
     try:
         frame = one_datum(*stating, code_prefix="MERGE_") if len(stating) > 1 else (
@@ -244,8 +248,39 @@ def merged_layer(layers: list[Any], *, region: Any = None, name: str | None = No
     except DatumError as exc:
         raise OpsError(exc.error_code, str(exc)) from exc
     labels = [label_of(layer, rank) for rank, layer in enumerate(held)]
-    grid = laid(surfaces, labels, region=_region(region))
-    return published(grid, frame=frame or None, name=name or f"merged ({', '.join(labels)})", notes=[])
+    grid = laid(surfaces, labels, region=_region(region), buffer_cells=buffer_cells,
+                algorithm=algorithm, max_distance=max_distance)
+    notes = [_aged(held, labels)] if len(held) > 1 else []
+    measured = stated(*coverage(grid.won, [*grid.labels, "filled"], grid.within))
+    observation = f"Over the {'cut' if region else 'grid'} {measured}"
+    notes.append(observation)
+    cut_coverage(observation)
+    return published(grid, frame=frame or None, name=name or f"merged ({', '.join(labels)})", notes=notes)
+
+
+def _aged(surfaces: list[Any], labels: list[str]) -> str:
+    from trid3nt.inputs.instant import instant_or_none
+    from trid3nt.inputs.run_notes import cut_coverage
+
+    dated, undated = [], []
+    for surface, name in zip(surfaces, labels):
+        stamps = [surface.get(field) if isinstance(surface, dict) else getattr(surface, field, None)
+                  for field in ("reference_time", "valid_from")]
+        stamp = next((day for value in stamps if (day := instant_or_none(value)) is not None), None)
+        (dated.append((stamp, name)) if stamp is not None else undated.append(name))
+    parts = []
+    if len(dated) > 1:
+        dated.sort()
+        days = (dated[-1][0] - dated[0][0]).days
+        parts.append(f"the surfaces were measured {days} days apart ("
+                     + "; ".join(f"{name} {stamp.date().isoformat()}" for stamp, name in dated) + ")")
+    elif dated:
+        parts.append(f"{dated[0][1]} was measured {dated[0][0].date().isoformat()}")
+    if undated:
+        parts.append(f"{', '.join(undated)} state{'s' if len(undated) == 1 else ''} no instant it was measured")
+    line = "Age of the bed: " + ", and ".join(parts) + "."
+    cut_coverage(line)
+    return line
 
 
 def _region(region: Any) -> Any:
@@ -258,21 +293,32 @@ _METADATA = AtomicToolMetadata(name="merge_surfaces", ttl_class="live-no-cache",
 
 
 @register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
-def merge_surfaces(layers: list[Any] | None = None, region: Any = None, name: str | None = None,
+def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = None, *, other: Any = None,
+                   frame: str | None = None, offsets: list[Any] | None = None,
+                   buffer_cells: int | None = None, algorithm: str | None = None, max_distance: float | None = None,
                    **_extra_ignored: Any) -> Any:
     """DERIVE: lay an ordered list of raster surfaces (beds, DEMs, bathymetry) into one, the first winning where it measured.
 
     ROUTING: "merge the survey with the DEM", "combine these two bathymetry rasters, the survey first", "lay the eHydro
     grid over CUDEM", "mosaic these elevation layers in this order". A new case layer; the inputs are not changed.
 
-    `layers` is an ordered list of case layer ids (or uris) of rasters: the first handed wins every cell it measured, a
+    `layers` is an ordered list of case layer ids (or uris) of rasters, or one raster followed by `other`. The first handed wins every cell it measured, a
     later one paints only the cells left empty. Each is read as elevations on the zero it states (a surface of depths
     counted up from its own); two surfaces stating different zeros refuse naming both - bring one onto the other's
-    first. `region` is an optional polygon layer id or GeoJSON the grid reaches over. Nothing is interpolated: holes
-    stay nodata (interpolate_surface fills them).
+    first, or state their `frame` and measured `offsets`. `region` is an optional polygon layer id or GeoJSON the grid
+    reaches over. Holes remain nodata. `buffer_cells`, `algorithm`, and `max_distance` state the optional seam blend.
 
     Returns a two-band raster on the finest surface's grid: band 1 the elevations, band 2 which surface valued each
     cell, with the share each surface reached and the share nothing reached. Two populations farther apart than the
     relief refuse (BED_CLIFF), and surfaces with no ground in common refuse (BED_DISJOINT).
     """
-    return merged_layer(list(layers or []), region=region, name=name)
+    from trid3nt.settings import entry, typed
+
+    originals = {"buffer_cells": ("MERGE_BUFFER_CELLS", buffer_cells), "algorithm": ("FILL_ALGORITHM", algorithm),
+                 "max_distance": ("FILL_MAX_DISTANCE", max_distance)}
+    try:
+        blend = {arg: typed(entry(key), value) for arg, (key, value) in originals.items() if value is not None}
+    except Exception as refused:  # noqa: BLE001 - the dictionary refusal identifies the invalid argument
+        raise OpsError("MERGE_ARGUMENT", str(refused)) from None
+    ordered = [layers, other] if other is not None else list(layers or [])
+    return merged_layer(ordered, region=region, name=name, frame=frame, offsets=offsets, **blend)

@@ -4,8 +4,7 @@ Every name resolves through the workflow's one lookup, and a value is held as th
 takes it as it takes a call's. The model is held unattended: nothing asks a person, the person's AUTO setting
 is never read, and no source is picked for an input the model leaves unstated. It fills in this process and its run
 solves under a runner of its own, both in its case directory, and what it read, wrote and ran is written to the
-case's lock. ``strict`` and ``steps`` are the model's own: whether an unresolved coverage shortfall refuses, and the
-coverage steps it states over its template's.
+case's lock. ``strict`` controls whether an unresolved coverage shortfall refuses.
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
 from trid3nt.errors import DeclarationError, DeclarativeError
-from trid3nt.inputs.coverage import Coverage, Shortfall, Step, strictness
+from trid3nt.inputs.coverage import Coverage, Shortfall, coverage_migration_required, strictness
 from trid3nt.inputs.review import unattended
 from trid3nt.inputs.slots import BED
 from trid3nt.render.emission import bind_turn_case
@@ -73,7 +72,6 @@ class Form:
     coverage: Mapping[str, Coverage] = field(default_factory=dict)
     warnings: tuple[Shortfall | TemplateDrift | StudyStale, ...] = ()
     choices: Mapping[str, tuple[SourceRequest, ...]] = field(default_factory=dict)
-    steps: Mapping[str, tuple[Step, ...]] = field(default_factory=dict)
     review_choices: tuple[Any, ...] = ()
     review_coverage: tuple[str, ...] = ()
 
@@ -192,10 +190,7 @@ class Model:
         object.__setattr__(self, "_native_study", {})
         #: The deck the last fill wrote, held for the run until a set or another fill supersedes it.
         object.__setattr__(self, "_written", None)
-        #: Whether an unresolved shortfall refuses, where the model states it (else the case's), and the coverage
-        #: steps the model states by input over the ones its template's rows declare.
         object.__setattr__(self, "_strict", None)
-        object.__setattr__(self, "_steps", {})
         object.__setattr__(self, "_chains", {})
         object.__setattr__(self, "_statements", {})
         object.__setattr__(self, "_missing", {})
@@ -242,36 +237,13 @@ class Model:
             object.__setattr__(self, "_strict", value)
             return
         if name == "steps":
-            object.__setattr__(self, "_steps", self._stepped(value))
-            return
+            coverage_migration_required()
         self[name] = value
 
     @property
     def strict(self) -> bool:
         """Whether template drift or an unresolved shortfall refuses, inherited from the case unless set here."""
         return self._case.strict if self._strict is None else self._strict
-
-    @property
-    def steps(self) -> dict[str, tuple[Any, ...]]:
-        """The coverage steps in force by input: the model's, else the ones its template's row declares."""
-        return {row.name: self._steps.get(row.name, row.coverage_steps)
-                for row in self._workflow.inputs if getattr(row.slot, "steps", None)}
-
-    def _stepped(self, value: Any) -> dict[str, tuple[Any, ...]]:
-        """The steps a model states, by input, each held to what its row's slot runs; ``None`` states none of its own."""
-        if value is None:
-            return {}
-        if not isinstance(value, Mapping):
-            raise DeclarationError("steps is a mapping of input name to its steps, in the order they run.")
-        held = {}
-        for name, declared in value.items():
-            row = next((r for r in self._workflow.inputs if r.name == name), None)
-            if row is None and self._interface is not None:
-                row = self._interface.row(name)
-            if row is None or not getattr(row.slot, "steps", None):
-                raise DeclarationError(f"{name!r} is no input of {self._workflow.name} that takes steps.")
-            held[name] = row.steps(*(declared or ())).coverage_steps
-        return held
 
     def __getitem__(self, name: str) -> Any:
         if name.upper() in self._native_study:
@@ -463,9 +435,7 @@ class Model:
         return json.loads(json.dumps({"inputs": self._stated, "keywords": keywords, "strict": self.strict,
                                       "native_study": self._native_study,
                                       **({"plan": self._plan_state()} if self._plan or composites else {}),
-                                      **({"chains": declaration(self._chains)} if self._chains else {}),
-                                      "steps": {name: [(step.name, dict(step.args)) for step in steps]
-                                                for name, steps in self._steps.items()}}, default=str))
+                                      **({"chains": declaration(self._chains)} if self._chains else {})}, default=str))
 
     def _wire(self) -> dict[str, Any]:
         return {**self._stated, **self._chains, **({"keywords": dict(self._keywords)} if self._keywords else {})}
@@ -491,13 +461,14 @@ class Model:
         self._refresh_interface()
 
     def _restore_configuration(self, configuration: Mapping[str, Any]) -> None:
+        if configuration.get("steps"):
+            coverage_migration_required()
         if configuration.get("chains"):
             raise DeclarationError("Open case.py to replay the model's data links.", error_code="CHAIN_SCRIPT_REQUIRED")
         for name, value in configuration.get("keywords", {}).items():
             self[name] = value
         object.__setattr__(self, "_native_study", configuration.get("native_study") or {})
         self._restore_plan(configuration)
-        self.steps = configuration.get("steps", {})
         self.strict = configuration.get("strict", False)
 
     def _refresh_interface(self) -> None:
@@ -529,8 +500,7 @@ class Model:
 
     @property
     def version(self) -> str:
-        """The content hash of what this model states: its template, its inputs, its keywords, and its steps and
-        strictness where it states them."""
+        """The content hash of what this model states: its template, its inputs, its keywords, and its strictness."""
         from trid3nt.runtime.chains import declaration
 
         stated = {"template": self._template.key, "template_sha256": self._template.sha256,
@@ -538,8 +508,6 @@ class Model:
                   **({"native_study": self._native_study} if self._native_study else {}),
                   **({"plan": self._plan_state()} if self._plan else {}),
                   **({"chains": declaration(self._chains)} if self._chains else {}),
-                  **({"steps": {k: [[s.name, list(s.args)] for s in v] for k, v in self._steps.items()}}
-                     if self._steps else {}),
                   **({"strict": True} if self.strict else {})}
         return hashlib.sha256(json.dumps(stated, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
@@ -555,9 +523,11 @@ class Model:
         """The fill, then the launch up to its written, checked deck where the fill is ready -> the fill, the deck,
         and the typed refusal the launch stopped on; the deck is held for the run, and the lock names what was read
         and written. Runs inside the case's binding."""
-        from trid3nt.runtime.chains import Chains, bound
+        from trid3nt.assist.selection import ExpandLink, Selection
+        from trid3nt.assist.source import Source, _bytes
+        from trid3nt.runtime.chains import Chains, _addresses, bound
         from .link_lock import digest, graphs
-        from trid3nt.assist.codegen import LinkFix, replace_links
+        from trid3nt.assist.codegen import LinkFix, replace_links, resolve_gaps
 
         lock = self._case.lock
         evidence = {name: {**site, "value": (self._taken.get(name) or {}).get("sha256")
@@ -572,13 +542,39 @@ class Model:
             return await self._prepare_fill(warning, served=served)
         scratch = self._case.root / "cache" / "chain-values"
         scratch.mkdir(parents=True, exist_ok=True)
+        source = None
+        selected = [node.action for node in _addresses(self._chains)[0] if isinstance(node.action, Selection)]
+        if selected:
+            path = self._case.root / "case.py"
+            if (original := _bytes(path)) is None:
+                return Fill(self._workflow), None, ("CASE_CHOICE_SPAN", "State link choices in case.py.")
+            revision = hashlib.sha256(original).hexdigest()
+            if any(choice.revision != revision for choice in selected):
+                return Fill(self._workflow), None, ("CASE_SCRIPT_CHANGED", "case.py changed before link selection.")
+            source = Source(path, original, original)
         fixed = False
+        choices: dict[str, tuple[int, int]] = {}
         while True:
             with tempfile.TemporaryDirectory(dir=scratch) as pending:
-                chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending), served=served)
+                chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending),
+                                served=served, choices=choices)
                 with bound(chains):
                     try:
                         state, staged, refusal = await self._prepare_fill(warning, chains=chains, served=served)
+                    except ExpandLink as edit:
+                        try:
+                            source.expand_link(edit)
+                            replay = source.model(self._template.key)
+                            source.write()
+                            if edit.node.kind == "fetch":
+                                choices[chains.addresses[edit.node]] = (edit.rank, edit.count)
+                            object.__setattr__(self, "_chains", replay._chains)
+                            await resolve_gaps(self)
+                            current_bytes = _bytes(source.path)
+                            source = Source(source.path, current_bytes, source.recipe)
+                        except DeclarativeError as error:
+                            return Fill(self._workflow), None, (error.error_code, said(error))
+                        continue
                     except LinkFix as edit:
                         if fixed:
                             return Fill(self._workflow), None, ("CASE_FIXIT_RETRY", "The corrected point still refuses.")
@@ -602,7 +598,7 @@ class Model:
         if served:
             from trid3nt.assist.codegen import served_wire
             wire = served_wire(self._case.lock, wire)
-        state = await self._workflow.filled(wire, model=self._named(), steps=self._steps)
+        state = await self._workflow.filled(wire, model=self._named())
         from trid3nt_contracts.common import Origin
 
         for key in self._study_origins:
@@ -627,7 +623,8 @@ class Model:
                     raise
                 refusal = (str(failed.error_code), said(failed))
         staged = _staged(self._case.root, deck, served=served)
-        if chains is not None and self._chains and (not state.ready or refusal is not None):
+        if chains is not None and self._chains and (not state.ready or refusal is not None) \
+                and not chains.coverage_pending(state):
             return state, None, refusal
         try:
             self._locked(state, staged, chains=chains)
@@ -793,6 +790,12 @@ class Model:
                 refuse_person_only(slot.identifier)
                 overrides[slot.identifier] = typed(slot, value)
             check_owner(self)
+            from .link_lock import graphs
+
+            graph = graphs(self._case.lock.data).get(self._template.key, {})
+            if any(row.get("kind") == "find" and row.get("args", {}).get("steps")
+                   for row in graph.get("links", {}).values()):
+                coverage_migration_required()
             if source is not None:
                 source.write()
             await resolve_gaps(self)
@@ -984,8 +987,6 @@ class Model:
             origin = "study" if name in self._study_origins else "user"
             lines.append(f"  {name} = {_short(value)}  [{origin}]")
         lines.append(f"  every other keyword = the module dictionary's own value  [{_ENGINE}]")
-        for name, declared in self.steps.items():
-            lines.append(f"  {name} steps = {list(declared)}  [{'user' if name in self._steps else 'template'}]")
         lines.append(f"  strict = {self.strict}  [{'user' if self._strict is not None else 'case'}]")
         return "\n".join(lines)
 
@@ -1105,8 +1106,7 @@ def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | 
                 deck=staged, checked=staged is not None, coverage=coverage,
                 warnings=warnings + ((warning,) if warning is not None else ()),
                 choices={name: tuple(choices) for name, choices in
-                         (state.env.choices or {}).items()} if state.env is not None else {},
-                steps=dict(state.steps))
+                         (state.env.choices or {}).items()} if state.env is not None else {})
 
 
 def _staged(root: Path, deck: Deck | None, *, served: bool = False) -> Staged | None:

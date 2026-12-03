@@ -25,6 +25,7 @@ DEM = Kind("raster", frozenset({"terrain"}))
 FLOWLINE = Kind("vector", frozenset({"hydrography"}), "polyline")
 BASIN = Kind("vector", frozenset({"hydrography"}), "polygon")
 SOIL = Kind("raster", frozenset({"soil"}))
+SOUNDINGS = Kind("vector", frozenset({"bathymetry", "channel survey"}), "point")
 ROUTINE_ROWS = {
     "condition_dem": ("trid3nt.routines.condition_dem", Operation(DEM, DEM)),
     "delineate_watershed": ("trid3nt.routines.delineate_watershed",
@@ -33,8 +34,10 @@ ROUTINE_ROWS = {
     "mark_lake_outlets": ("trid3nt.routines.mark_lake_outlets",
                           Operation(FLOWLINE, FLOWLINE, (("waterbodies", BASIN),))),
     "merge_surfaces": ("trid3nt.routines.merge_surfaces",
-                       Operation(ELEVATION, ELEVATION, (("layers", ELEVATION),))),
+                       Operation(ELEVATION, ELEVATION, (("other", ELEVATION),))),
     "interpolate_surface": ("trid3nt.routines.interpolate_surface", Operation(ELEVATION, ELEVATION)),
+    "grid_soundings": ("trid3nt.routines.grid_soundings",
+                       Operation(SOUNDINGS, Kind("raster", SOUNDINGS.classes))),
     "green_ampt_parameters": ("trid3nt.inputs.soil", Operation(
         SOIL, Kind("bundle", frozenset({"soil"})),
         (("silt", SOIL), ("clay", SOIL), ("organic_carbon", SOIL)))),
@@ -100,6 +103,8 @@ def link_kind(link) -> Kind:
 def _output(operation: Operation, upstream: Kind) -> Kind:
     if operation.output == operation.primary:
         return Kind(operation.output.form, upstream.classes, upstream.geometry)
+    if operation.output.classes == operation.primary.classes:
+        return Kind(operation.output.form, upstream.classes, operation.output.geometry)
     return operation.output
 
 

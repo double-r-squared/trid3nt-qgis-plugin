@@ -224,7 +224,7 @@ class NamedStudy:
                 raise DeclarationError(f"State {row} once.", error_code="STUDY_OBSERVATIONS_REPEATED")
             choices[row] = choices.pop("observations")
         keywords = choices.pop("keywords", {}) or {}
-        model = self.case.calibrate(**choices)
+        model = self.case.model("calibrate", **choices)
         self._model = model
         for key, value in keywords.items():
             model[key] = value
@@ -244,7 +244,7 @@ class NamedStudy:
         if not base:
             raise DeclarationError("The base version has no finished deck.", error_code="STUDY_BASE_UNFINISHED")
         model._stated["run"] = finished(Lock(self.case.root), base)
-        state = await model._workflow.filled(model._wire(), steps=model._steps)
+        state = await model._workflow.filled(model._wire())
         if not state.ready:
             code, sentence = state.refusal()
             raise PestppError(sentence, error_code=code)

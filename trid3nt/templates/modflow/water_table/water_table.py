@@ -3,9 +3,9 @@ from trid3nt.runtime.primitives import mass_balance, series
 
 
 if "c" in globals():
-    m = c.mf6_gwf()
+    m = c.model("mf6_gwf")
     m.domain = find(data_class="hydrography", kind="basin")
-    m.bed = find(data_class="terrain").steps("merge_surfaces", "interpolate_surface")
+    m.bed = find(data_class="terrain")
     m.saturated_thickness = find(data_class="aquifer property", of="aquifer_saturated_thickness")
     m.conductivity_layers = find(data_class="aquifer property", of="aquifer_hydraulic_conductivity").optional_find(
         instead_of="transmissivity")

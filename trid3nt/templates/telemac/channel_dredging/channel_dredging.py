@@ -58,7 +58,7 @@ class INPUTS:
     domain = Input(DOMAIN).find("hydrography", at="seed_point",
                                 span_km=_REACH_LENGTH_KM)
     line = Input(LINE).find(geometry="polyline")
-    bed = Input(BED).find("channel survey").steps("merge_surfaces", "interpolate_surface")
+    bed = Input(BED).find("channel survey")
     discharge = Input(DISCHARGE).find("discharge series")
     dredge_area = Input().find(geometry="polygon")
     dump_area = Input().find(geometry="polygon")
