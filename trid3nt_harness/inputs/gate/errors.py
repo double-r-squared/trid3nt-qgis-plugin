@@ -50,7 +50,7 @@ class PayloadWarningCancelledError(UserDeclinedError):
 
 
 class CodeExecConfirmationCancelledError(UserDeclinedError):
-    """Raised when the ``run_pyqgis`` confirm gate denies the run on the user's
+    """Raised when the ``PyQGIS`` confirm gate denies the run on the user's
     cancel; the gate fails closed and ``retryable=False``, since the user
     declined to run THIS code."""
 
@@ -58,9 +58,9 @@ class CodeExecConfirmationCancelledError(UserDeclinedError):
 
     def __init__(self, code_exec_id: str) -> None:
         super().__init__(
-            f"run_pyqgis {code_exec_id!r} cancelled at the confirm gate "
+            f"PyQGIS {code_exec_id!r} cancelled at the confirm gate "
             "(the user chose 'cancel'); the code did not run",
-            "The user declined the code-approval card for run_pyqgis, which "
+            "The user declined the code-approval card for PyQGIS, which "
             "asked permission to run the proposed snippet in their QGIS "
             "session. The code did not run.",
         )

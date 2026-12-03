@@ -83,7 +83,7 @@ from trid3nt.workspace import runner
 runner._SERVE = ("from trid3nt.workspace import runner\nrunner._BOOT = " + repr(_SOLVE + runner._BOOT) + "\n"
                  + runner._SERVE)
 c = case(root)
-m = c.telemac_dye_release(**values)
+m = c.model('telemac_dye_release', **values)
 form = m.run(plan=True).form
 ran = m.run()
 decks = {p.parent.name: _deck(root, _manifest_rows(root, "telemac", p.parent.name))
@@ -156,7 +156,7 @@ def test_a_pinned_file_edited_refuses_on_its_sha256(first_run, tmp_path, monkeyp
         handle.seek(-1, 2)
         handle.write(b"\x01")
     monkeypatch.setattr(router, "_keyed", lambda spec, raw: pytest.fail(f"{spec.name} was fetched"))
-    verdict = case(tampered).telemac_dye_release(**_DYE).run(plan=True).form["bed"]
+    verdict = case(tampered).model('telemac_dye_release', **_DYE).run(plan=True).form["bed"]
     assert verdict.code == "DIGEST_MISMATCH"
     with pytest.raises(DigestMismatchError):
         FileStore(tampered).get_object(Bucket="data", Key=bed["uri"].split("/", 1)[1])
@@ -198,8 +198,8 @@ def test_outside_data_by_path_and_url_is_copied_into_the_case_and_pinned(tmp_pat
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         c = case(tmp_path / "outside-data")
-        by_path = c.telemac_dye_release(bed=str(held))
-        by_url = c.telemac_dye_release(bed=f"http://127.0.0.1:{server.server_port}/bed.tif")
+        by_path = c.model('telemac_dye_release', bed=str(held))
+        by_url = c.model('telemac_dye_release', bed=f"http://127.0.0.1:{server.server_port}/bed.tif")
         assert not by_path._taken and not by_url._taken
         assert not (c.root / "data" / f"{digest}.tif").exists()
         by_path.run(plan=True)
@@ -281,7 +281,7 @@ def test_pack_replays_chain_checkpoints_at_their_case_relative_paths(tmp_path, m
         return {"depth": 4}
 
     monkeypatch.setattr(fill, "_chain_fetch", fake_source)
-    assert c.telemac_dye_release(**dict(_DYE, bed=surface)).run(plan=True).form.ready
+    assert c.model('telemac_dye_release', **dict(_DYE, bed=surface)).run(plan=True).form.ready
     c.link("s3://bucket/chains/original")
     packed = case(tmp_path / "packed")
     (packed.root / "trid3nt.lock").write_bytes((c.root / "trid3nt.lock").read_bytes())
@@ -292,7 +292,7 @@ def test_pack_replays_chain_checkpoints_at_their_case_relative_paths(tmp_path, m
         pytest.fail("a kept chain cannot call its source")
 
     monkeypatch.setattr(fill, "_chain_fetch", no_source)
-    assert packed.telemac_dye_release(**dict(_DYE, bed=surface)).run(plan=True).form.ready
+    assert packed.model('telemac_dye_release', **dict(_DYE, bed=surface)).run(plan=True).form.ready
 
 
 def test_a_run_whose_engine_image_is_absent_refuses_naming_the_image_and_its_build(tmp_path, monkeypatch):

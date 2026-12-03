@@ -387,7 +387,9 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     from trid3nt_server.server.dispatch import emitter
     from trid3nt.sources._router.errors import router_upstream_error
 
-    async def _raise(*_args, **_kwargs):
+    async def _raise(_socket, _state, entry, args):
+        assert entry.metadata.name == "fetch_usgs_nwis_gauges"
+        assert args == {}
         raise router_upstream_error("NWIS_GAUGES", "NetworkError: Could not reach waterservices.usgs.gov")
 
     class _Socket:

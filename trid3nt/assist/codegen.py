@@ -20,7 +20,6 @@ from typing import Any, Mapping
 
 from trid3nt import case
 from trid3nt.errors import DeclarationError, DeclarativeError
-from trid3nt.inputs.coverage import coverage_migration_required
 from trid3nt.inputs.chain import Link, Site
 from trid3nt.inputs.input import Find
 from trid3nt.workspace import Form, Model
@@ -113,8 +112,6 @@ def _assign_values(model: Model, values: Mapping[str, Any]) -> dict[str, Any]:
     if interface is not None:
         keywords = interface.replay_keywords(keywords)
     picks = inputs.pop("picks", {}) or {}
-    if "steps" in inputs:
-        coverage_migration_required()
     inputs.pop("strict", None)
     return {**inputs, **{name: {"source": value} for name, value in picks.items()}, **keywords}
 
@@ -146,7 +143,7 @@ async def materialize(model: Model, form: Form) -> None:
     original = _bytes(path)
     if original is None:
         try:
-            seed = getattr(model._case, model._template.upstream)()
+            seed = model._case.model(model._template.upstream)
             statements = _statements(model)
             choices = {name: requests for name, requests in form.choices.items()
                        if name not in model._chains and name not in model._plan}
@@ -681,8 +678,6 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
     inputs.update({name: {"source": source} for name, source in picks.items()})
     inputs.update(keywords)
 
-    if "steps" in inputs:
-        coverage_migration_required()
     strict = inputs.pop("strict", None)
     if strict is not None and strict is not True:
         raise DeclarationError("Generation requires a strict fill.", error_code="CODEGEN_STRICT_REQUIRED")

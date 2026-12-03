@@ -70,7 +70,7 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     root = tmp_path / "case"
     c = case(root, strict=True)
     values = _SUPPORT["_ZERO_FETCH"]
-    m = c.telemac_dye_release(**values)
+    m = c.model('telemac_dye_release', **values)
     plan = m.run(plan=True)
     assert plan.form.checked and plan.code is None and plan.run_id is None
     script = root / "case.py"
@@ -122,7 +122,7 @@ def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, 
 
     template = "modflow_water_table"
     values = {"mesh_resolution_m": 100.0}
-    model = case(tmp_path, strict=True).modflow_water_table(**values)
+    model = case(tmp_path, strict=True).model('modflow_water_table', **values)
 
     async def filled(self, warning):
         state = Fill(self._workflow, model=self._named())
@@ -151,7 +151,7 @@ def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, 
     changed = body.replace(b"m.mesh_resolution_m = 100.0", b"m.mesh_resolution_m = 200.0")
     assert changed != body
     target.write_bytes(changed)
-    refused = case(tmp_path).telemac_dye_release().run()
+    refused = case(tmp_path).model('telemac_dye_release').run()
     assert refused.code == "CASE_MODEL_CONFLICT"
     assert target.read_bytes() == changed
 
@@ -214,7 +214,7 @@ def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path
     monkeypatch.setattr(fill, "_produce", produced)
     monkeypatch.setattr(ModflowWorkflow, "prepare", prepare)
     monkeypatch.setattr(codegen, "_standalone", standalone)
-    model = case(tmp_path, strict=True).modflow_water_table(**values)
+    model = case(tmp_path, strict=True).model('modflow_water_table', **values)
     form = model.run(plan=True).form
     assert form.ready, form.refusal
     replay = runpy.run_path(str(tmp_path / "case.py"))["m"].run(plan=True)
@@ -245,7 +245,7 @@ def test_ellipsis_refuses_with_its_exact_span_and_preserves_opaque_values(tmp_pa
         "from pathlib import Path\n"
         "from trid3nt import case\n"
         "c = case(Path(__file__).parent)\n"
-        "m = c.telemac_dye_release()\n"
+        "m = c.model('telemac_dye_release')\n"
         "opaque = {'value': ...}\n"
         "m.spill_duration_s = ...  # required\n"
     )
@@ -273,7 +273,7 @@ def test_asker_seats_a_required_value_in_place(tmp_path, monkeypatch):
         "from pathlib import Path\n"
         "from trid3nt import case\n"
         "c = case(Path(__file__).parent)\n"
-        f"m = c.telemac_dye_release(**{values!r})\n"
+        f"m = c.model('telemac_dye_release', **{values!r})\n"
         "opaque = [Ellipsis, ...]\n"
         "m.spill_duration_s = ...  # required\n"
     )

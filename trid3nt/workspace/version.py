@@ -30,8 +30,8 @@ class Version(dict):
         declaration, config = row["template"], row["configuration"]
         lock = Lock(self.case.root)
         source_hash = declaration["version"]
-        upstream = declaration.get("upstream", declaration["name"])
-        upstream_hash = declaration.get("upstream_version", source_hash)
+        upstream = declaration["upstream"]
+        upstream_hash = declaration["upstream_version"]
         path, source = lock.template_source(source_hash)
         pending = None
         if declaration["path"] == "called" and source_hash != upstream_hash:

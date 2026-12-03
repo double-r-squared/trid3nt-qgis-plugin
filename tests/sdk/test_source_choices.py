@@ -15,7 +15,7 @@ from trid3nt_contracts.coverage import SourceChoice, SourceOption
 
 
 def test_named_source_options_refuse_before_replacing_the_value(tmp_path):
-    m = case(tmp_path).modflow_water_table(bed=4.0)
+    m = case(tmp_path).model('modflow_water_table', bed=4.0)
     with pytest.raises(RouterInputError) as refused:
         m.bed = {"source": "fetch_dem", "bbox": [0]}
     assert refused.value.error_code == "DEM_INPUT_ERROR"
@@ -50,7 +50,7 @@ def _selection(monkeypatch):
 def test_named_options_reach_request_while_chat_keeps_its_wire(monkeypatch, tmp_path):
     calls = _selection(monkeypatch)
     box = [-93.6729, 41.6625, -93.6369, 41.6895]
-    m = case(tmp_path).modflow_water_table(bed={"source": "fetch_dem", "bbox": box})
+    m = case(tmp_path).model('modflow_water_table', bed={"source": "fetch_dem", "bbox": box})
     row = m._workflow.input("bed")
     for named in (None, m._named()):
         state = fill.Fill(m._workflow, model=named)
@@ -63,7 +63,7 @@ def test_named_options_reach_request_while_chat_keeps_its_wire(monkeypatch, tmp_
 
 def test_form_keeps_the_bed_source_rank_when_coverage_refuses(monkeypatch, tmp_path):
     calls = _selection(monkeypatch)
-    m = case(tmp_path).modflow_water_table()
+    m = case(tmp_path).model('modflow_water_table')
     state = fill.Fill(m._workflow, model=m._named())
     env = fill.production(state)
     row = fill.dataclasses.replace(Input(BED).find("terrain"), name="bed")

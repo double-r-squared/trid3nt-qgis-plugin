@@ -8,13 +8,13 @@ hand from those values. The soil ingestion runs the real derive over recorded So
 from __future__ import annotations
 
 import pathlib
-from types import MappingProxyType, SimpleNamespace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from trid3nt.inputs.slots import SOIL, needs_of
-from trid3nt.inputs.soil import Soil, soil
+from trid3nt.inputs.soil import soil
 from trid3nt.runtime.module import SlotRefused
 from trid3nt.engines.telemac.authoring.selafin_io import BOUNDARY_CONDITIONS_FILE, GEOMETRY_FILE
 from seated import row_inputs
@@ -36,11 +36,12 @@ _UNDER = {
     "s3://soil/effective.tif": [0.434, 0.412, 0.486, 0.385],
     "s3://cache/lc.tif": [42.0, 24.0, 11.0, 999.0],
 }
-_SOIL = Soil(MappingProxyType({
+_SOIL_LAYERS = {
     "green_ampt_hydraulic_conductivity": {"uri": "s3://soil/k.tif"},
     "green_ampt_wetting_front_suction": {"uri": "s3://soil/suction.tif"},
     "green_ampt_porosity": {"uri": "s3://soil/porosity.tif"},
-    "green_ampt_effective_porosity": {"uri": "s3://soil/effective.tif"}}))
+    "green_ampt_effective_porosity": {"uri": "s3://soil/effective.tif"}}
+_SOIL = soil(_SOIL_LAYERS)
 _OUTLET = {"at_boundary": 1, "of_boundaries": 1, "rows": [[0.0, 0.8], [2.5, 1.1], [5.0, 1.4]],
            "note": "derived Z(Q) at liquid boundary 1"}
 
@@ -152,7 +153,7 @@ async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch
         chains = Chains(lock, "storm", {row.name: row.default}, {}, tmp_path)
         with project.bound(), bound(chains):
             found = await fill._produce(fill._Env(data={row.name: row}), row)
-        assert isinstance(found, Soil)
+        assert found.layer("green_ampt_hydraulic_conductivity").units == "cm/h"
         assert set(seen) == {"sand", "silt", "clay", "soc"}
         requests = [{k: v for k, v in request.items() if k != "soil_property"} for request in seen.values()]
         assert requests == [requests[0]] * 4
@@ -179,15 +180,15 @@ async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_the_named_bundle_stages_the_same_deck_bytes_as_explicit_soil(ros_run, tmp_path):
+async def test_the_named_bundle_stages_the_same_deck_bytes_in_either_input_form(ros_run, tmp_path):
     from trid3nt.engines.telemac.authoring.serializer import serialize
 
     params = {"keywords": {"INITIAL_WATER_CONTENT": 0.15}, "rain_series_mm": [3.0, 12.5, 0.0]}
-    legacy = await ros_run(**params)
+    mapped = await ros_run(**params)
     bundle = [{**layer, "quantity": name} for name, layer in _SOIL.layers.items()]
     linked = await ros_run(soil_value=soil(bundle), **params)
-    before, after = tmp_path / "legacy", tmp_path / "linked"
-    serialize(legacy, before)
+    before, after = tmp_path / "mapped", tmp_path / "linked"
+    serialize(mapped, before)
     written = serialize(linked, after)
     for name in set(written["files"]) | linked.files.keys():
         assert (after / name).read_bytes() == (before / name).read_bytes(), name

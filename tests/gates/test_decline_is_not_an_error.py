@@ -1,6 +1,6 @@
 """A decline is not an error, and a timeout is not a decline.
 
-Each of the three gates - the payload-size warning, the ``run_pyqgis`` code
+Each of the three gates - the payload-size warning, the ``PyQGIS`` code
 approval and the run confirmation - answers a cancel with ITS OWN wire code, a
 pipeline step marked cancelled rather than failed, and a plain declined result
 for the model; the circuit breaker leaves the declined tool's budget alone. A
@@ -36,7 +36,7 @@ from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
 #: must carry, so every assertion below runs against all three.
 DECLINES = [
     ("payload_warning_gate_tool", PayloadWarningCancelledError, "PAYLOAD_WARNING_CANCELLED"),
-    ("run_pyqgis", CodeExecConfirmationCancelledError, "CODE_EXEC_CANCELLED"),
+    ("PyQGIS", CodeExecConfirmationCancelledError, "CODE_EXEC_CANCELLED"),
     ("fetch_dem", SolverConfirmationCancelledError, "SOLVER_CONFIRMATION_CANCELLED"),
 ]
 
@@ -44,7 +44,7 @@ DECLINES = [
 #: answers before any tool body runs.
 PARAMS: dict[str, dict] = {
     "payload_warning_gate_tool": {"mb": 50.0},
-    "run_pyqgis": {"code": "result = 1 + 1", "rationale": "proof"},
+    "PyQGIS": {"code": "result = 1 + 1", "rationale": "proof"},
     "fetch_dem": {"bbox": [-114.48, 42.55, -114.46, 42.57]},
 }
 
@@ -66,7 +66,7 @@ def _cap_gate_waits(monkeypatch) -> None:
 @pytest.fixture(autouse=True)
 def _register_the_payload_warning_tool() -> None:
     """Add the one dummy beside the real registry; the other two gates are the
-    real ``run_pyqgis`` and ``fetch_dem`` entries."""
+    real ``PyQGIS`` and ``fetch_dem`` entries."""
     name = "payload_warning_gate_tool"
     TOOL_REGISTRY[name] = RegisteredTool(
         metadata=AtomicToolMetadata(
@@ -111,7 +111,7 @@ async def _dispatch_gate(ws, state, name):
     params = dict(PARAMS[name])
     if name == "fetch_dem":
         return await _invoke_tool_via_emitter(ws, state, "fetch", {"source": name, "args": params})
-    if name == "run_pyqgis":
+    if name == "PyQGIS":
         from trid3nt.qgis import pyqgis
         from trid3nt_server.server.dispatch.emitter import _ensure_emitter
 

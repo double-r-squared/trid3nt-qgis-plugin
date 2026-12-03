@@ -157,7 +157,7 @@ def _prepare(root: Path, instruction: RunInstruction) -> tuple[Path, dict, float
         _download(f"{instruction.served}/{relative}", digest, _path(root, relative))
     launch = json.loads((root / "launch.json").read_bytes())
     local = case(root)
-    model = getattr(local, launch["tool"])()
+    model = local.model(launch["tool"])
     workflow = model._workflow
     deck = decode(launch["state"], workflow, lambda name: _path(root, name))
     if deck.run_id != instruction.run_id:

@@ -74,7 +74,7 @@ def test_a_model_loads_its_own_engine_and_no_fetcher() -> None:
     modules, _ = _loaded("""
         import tempfile
         from trid3nt import case
-        case(tempfile.mkdtemp()).modflow_water_table()
+        case(tempfile.mkdtemp()).model("modflow_water_table")
         """)
     assert _engines(modules) == {"modflow"}
     assert _fetcher_modules(modules) == []
@@ -173,7 +173,7 @@ def test_importing_the_case_front_stays_under_its_ceiling() -> None:
 
 def test_making_a_model_stays_under_its_ceiling() -> None:
     code = ("import time, tempfile; t = time.perf_counter(); from trid3nt import case; "
-            "case(tempfile.mkdtemp()).modflow_water_table(); print(time.perf_counter() - t)")
+            "case(tempfile.mkdtemp()).model('modflow_water_table'); print(time.perf_counter() - t)")
     best = min(_timed(code) for _ in range(3))
     assert best < CASE_MODEL_CEILING_S, f"a model over a template took {best:.2f}s"
 

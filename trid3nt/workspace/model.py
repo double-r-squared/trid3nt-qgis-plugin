@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Mapping
 
 from trid3nt.errors import DeclarationError, DeclarativeError
-from trid3nt.inputs.coverage import Coverage, Shortfall, coverage_migration_required, strictness
+from trid3nt.inputs.coverage import Coverage, Shortfall, strictness
 from trid3nt.inputs.review import unattended
 from trid3nt.inputs.slots import BED
 from trid3nt.render.emission import bind_turn_case
@@ -239,8 +239,6 @@ class Model:
                 raise DeclarationError(f"strict is True or False, not {value!r}.")
             object.__setattr__(self, "_strict", value)
             return
-        if name == "steps":
-            coverage_migration_required()
         self[name] = value
 
     @property
@@ -466,8 +464,6 @@ class Model:
         self._refresh_interface()
 
     def _restore_configuration(self, configuration: Mapping[str, Any]) -> None:
-        if configuration.get("steps"):
-            coverage_migration_required()
         if configuration.get("chains"):
             raise DeclarationError("Open case.py to replay the model's data links.", error_code="CHAIN_SCRIPT_REQUIRED")
         for name, value in configuration.get("keywords", {}).items():
@@ -795,12 +791,6 @@ class Model:
                 refuse_person_only(slot.identifier)
                 overrides[slot.identifier] = typed(slot, value)
             check_owner(self)
-            from .link_lock import graphs
-
-            graph = graphs(self._case.lock.data).get(self._template.key, {})
-            if any(row.get("kind") == "find" and row.get("args", {}).get("steps")
-                   for row in graph.get("links", {}).values()):
-                coverage_migration_required()
             if source is not None:
                 source.write()
             await resolve_gaps(self)
@@ -1187,7 +1177,7 @@ def _primary(lock: Any, entry: Mapping[str, Any]) -> tuple[str, str]:
     uri = (value.get("fields") or {}).get("uri") if isinstance(value, dict) else None
     if isinstance(uri, str) and uri.startswith("s3://data/"):
         relative = uri[len("s3://"):]
-        return relative, dict(entry.get("files") or {})[relative]
+        return relative, entry["files"][relative]
     return entry["uri"], entry["sha256"]
 
 

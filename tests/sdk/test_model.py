@@ -36,7 +36,7 @@ _ZERO_FETCH = dict(
 ])
 def test_a_bad_value_set_raises_the_input_s_own_refusal_naming_it_and_leaves_the_value(name, value, code, named,
                                                                                          tmp_path):
-    m = case(tmp_path / "sdk-set").telemac_dye_release()
+    m = case(tmp_path / "sdk-set").model('telemac_dye_release')
     before = getattr(m, name)
     with pytest.raises(DeclarativeError) as refused:
         setattr(m, name, value)
@@ -45,14 +45,14 @@ def test_a_bad_value_set_raises_the_input_s_own_refusal_naming_it_and_leaves_the
 
 
 def test_a_locked_option_set_raises_its_refusal_naming_it(tmp_path):
-    m = case(tmp_path / "sdk-set").calibrate()
+    m = case(tmp_path / "sdk-set").model('calibrate')
     with pytest.raises(DeclarativeError) as refused:
         m.save_binary = True
     assert refused.value.error_code == "KEYWORD_REFUSED" and "save_binary" in str(refused.value)
 
 
 def test_every_spelling_of_a_name_is_the_one_lookup_and_repr_says_each_origin(tmp_path):
-    m = case(tmp_path / "sdk-names").telemac_dye_release(release=[-122.669784, 45.518485])
+    m = case(tmp_path / "sdk-names").model('telemac_dye_release', release=[-122.669784, 45.518485])
     assert m.FRICTION_COEFFICIENT == 33.0
     m.friction_coefficient = 35
     assert m["FRICTION COEFFICIENT"] == m.FRICTION_COEFFICIENT == 35
@@ -76,7 +76,7 @@ def test_with_no_walk_registered_an_unstated_sourced_input_refuses_naming_the_ra
 
     monkeypatch.setattr(fill_mod, "_call_runner", _runner)
     monkeypatch.setattr(fill_mod, "_RANKED", {})
-    form = case(tmp_path / "sdk-nopick").telemac_dye_release(release=[-122.669784, 45.518485], event_time="now").run(plan=True).form
+    form = case(tmp_path / "sdk-nopick").model('telemac_dye_release', release=[-122.669784, 45.518485], event_time="now").run(plan=True).form
     domain = form["domain"]
     assert not form.ready and form.refusal[0] == "DATA_SOURCE_UNSTATED" and called == []
     assert domain.state == "rejected" and domain.code == "DATA_SOURCE_UNSTATED" and "domain" in domain.reason
@@ -95,9 +95,9 @@ def test_with_no_walk_registered_a_named_source_that_held_nothing_refuses_naming
     monkeypatch.setattr(fill_mod, "_call_runner", _runner)
     monkeypatch.setattr(fill_mod, "_RANKED", {})
     stated = {key: value for key, value in _ZERO_FETCH.items() if key != "bed"}
-    unstated = case(tmp_path / "sdk-named").telemac_dye_release(**stated).run(plan=True).form["bed"]
+    unstated = case(tmp_path / "sdk-named").model('telemac_dye_release', **stated).run(plan=True).form["bed"]
     top, *rest = unstated.remedies
-    bed = case(tmp_path / "sdk-named").telemac_dye_release(**stated, bed={"source": top}).run(plan=True).form["bed"]
+    bed = case(tmp_path / "sdk-named").model('telemac_dye_release', **stated, bed={"source": top}).run(plan=True).form["bed"]
     assert called == [top]
     assert bed.code == "DATA_SOURCE_UNSTATED" and f"{top} held nothing" in bed.reason
     assert list(bed.remedies) == rest
@@ -111,7 +111,7 @@ def test_with_the_harness_walk_registered_the_same_fill_asks_the_ranked_candidat
         raise RuntimeError("held nothing")
 
     monkeypatch.setattr(fill_mod, "_call_runner", _runner)
-    form = case(tmp_path / "sdk-walk").telemac_dye_release(release=[-122.669784, 45.518485], event_time="now").run(plan=True).form
+    form = case(tmp_path / "sdk-walk").model('telemac_dye_release', release=[-122.669784, 45.518485], event_time="now").run(plan=True).form
     assert called and form["domain"].code != "DATA_SOURCE_UNSTATED"
 
 
@@ -135,7 +135,7 @@ def _stub_launch(monkeypatch):
 
 def test_the_record_names_the_template_case_model_and_version(monkeypatch, tmp_path):
     _stub_launch(monkeypatch)
-    m = case(tmp_path / "sdk-record").telemac_dye_release(**_ZERO_FETCH)
+    m = case(tmp_path / "sdk-record").model('telemac_dye_release', **_ZERO_FETCH)
     result = m.run()
     record = read_records(tmp_path / "sdk-record" / "runs" / "run_journal.jsonl")[-1]
     assert (record["template"], record["case"], record["model"], record["version"]) == (
@@ -191,7 +191,7 @@ from trid3nt.workspace import runner
 runner._SERVE = ("from trid3nt.workspace import runner\nrunner._BOOT = " + repr(patches + "\n" + runner._BOOT)
                  + "\n" + runner._SERVE)
 from trid3nt import case
-m = case(sys.argv[2]).telemac_dye_release(**json.loads(sys.argv[1]))
+m = case(sys.argv[2]).model('telemac_dye_release', **json.loads(sys.argv[1]))
 form = m.run(plan=True).form
 result = m.run()
 print(json.dumps({"ready": form.ready, "ran": type(result).__name__, "read": read, "asked": asked,

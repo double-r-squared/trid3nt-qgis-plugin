@@ -8,7 +8,7 @@ runtime's own (`docs/design/workflows.md`).
 
     from trid3nt import case
     c = case("dye-l1")                 # the directory dye-l1 under the current one, opened or created
-    m = c.telemac_dye_release(release=(lon, lat), spill_duration_s=1800, DURATION=1800.0)
+    m = c.model('telemac_dye_release', release=(lon, lat), spill_duration_s=1800, DURATION=1800.0)
     m.FRICTION_COEFFICIENT = 35        # checked on set
     plan = m.run(plan=True)            # inspect plan.form for input verdicts and the checked deck
     result = m.run()                   # a Result with the solve or the items that stopped it
@@ -236,8 +236,7 @@ interpreter, with a time ceiling on `from trid3nt import case` and on making a m
 
 Copying writes the registered declaration byte for byte. Edit the copy's
 model assignments in Python, then load it
-with `c.model`. Existing scripts can still read a template by its legacy attribute
-call. The model holds the source it loaded. A declaration that fails
+with `c.model`. The model holds the source it loaded. A declaration that fails
 to load or build its workflow raises `TEMPLATE_INVALID`. Load Python from cases
 you trust, as you would any Python module.
 
@@ -271,9 +270,7 @@ pin. A copy has its own upstream baseline from the last copy operation and its
 own source hash. The lock's model row records both hashes and the called or
 copied path. The run record carries `template_path`, `template_sha256` and
 `template_upstream_sha256`. A moved case can load its held source after upstream
-changes. For a legacy lock whose recorded hash differs from the installed
-source, the SDK refuses `TEMPLATE_SOURCE_MISSING` until that source is available
-or the caller explicitly takes the installed version.
+changes. A missing pinned declaration refuses with `TEMPLATE_SOURCE_MISSING`.
 
 When upstream changes, fill reports `TEMPLATE_DRIFT` with the name, pinned and
 current SHA-256 hashes in pinned_sha256 and current_sha256,
@@ -414,7 +411,7 @@ results from an earlier stage, the child sends a JSON request and the daemon
 renders the existing card and returns the decision. This uses the same review
 mode as the rest of the chat run.
 
-Configure `c.calibrate(...)` with its normal inputs and PEST++ dictionary keywords. Set
+Configure `c.model('calibrate', ...)` with its normal inputs and PEST++ dictionary keywords. Set
 `m.stages = ["calibrate"]` to fit without re-solving the physical model. `m.run()` returns a
 `StudyResult` in `Result.value`, with the study ID and completed stage IDs. A run with
 `resolve` still returns the calibrated model's layer.
@@ -482,8 +479,6 @@ planning again. The SDK form exposes the same proposals in `shortfall.repairs`.
 
 Strict mode refuses unresolved wet holes. Without strict mode the plan carries the shortfall
 as a warning. A mesh node without an elevation still refuses with `MESH_BED_UNPAINTED`.
-Archived coverage-step declarations without verified graph parity give
-`COVERAGE_MIGRATION_REQUIRED` before planning or solving.
 
 `condition_dem` fills pits, depressions and flats. `delineate_watershed(dem, at=...)`
 uses the DEM cell containing the EPSG:4326 point. A miss names the nearest viable cell
@@ -497,7 +492,7 @@ interpolation, and sending a packed case in a runner request remain outside this
 
 ## Management optimization
 
-Call `c.optimize(files=..., model=..., decisions=..., objective=..., constraints=..., iterations=...)`
+Call `c.model('optimize', files=..., model=..., decisions=..., objective=..., constraints=..., iterations=...)`
 to fill and run a deterministic MODFLOW 6 management study. The files map native deck names to case
 inputs. The [PEST++ design page](pestpp.md#optimize) describes the decision and forecast declarations.
 `run(plan=True)` stages the deck for review. `run().value` returns an `OptimizeResult` with the objective trace,
@@ -511,7 +506,7 @@ and returns its run ID, objective value, and measured constraint margins.
 
 ## Management trade-off
 
-Call `c.tradeoff(files=..., model=..., decisions=..., objectives=..., constraints=..., generations=...,
+Call `c.model('tradeoff', files=..., model=..., decisions=..., objectives=..., constraints=..., generations=...,
 population=..., generator=..., seed=...)` to fill and run a deterministic MODFLOW 6 trade-off study.
 Constraints are optional. The files map native deck names to case inputs. The
 [PEST++ design page](pestpp.md#tradeoff) describes the objective senses and the archive reader.
@@ -529,7 +524,7 @@ names the candidate and the trade-off run it came from.
 
 ## Sequential data assimilation
 
-Call `c.assimilate(files=..., model=..., cycles=..., parameters=..., observations=..., options=...)`
+Call `c.model('assimilate', files=..., model=..., cycles=..., parameters=..., observations=..., options=...)`
 to fill and run a sequential PEST++-DA study over a pinned MODFLOW 6 deck. `cycles` are ordered
 non-overlapping windows (zero-based id, one-based stress period); `parameters` carry their templates,
 bounds and source, with `state: true` on a fixed initial-head parameter; `observations` carry their

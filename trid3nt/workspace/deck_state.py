@@ -25,14 +25,14 @@ from trid3nt.runtime.module import UNSET
 
 _TYPES = {cls.__name__: cls for cls in (str, int, float, bool, dict, list, tuple, object, type(None))}
 _DECLARATIONS = ("trid3nt.inputs.", "trid3nt.engines.", "trid3nt.runtime.", "trid3nt.solver.", "trid3nt.templates.", "trid3nt.mesh.", "trid3nt_contracts.")
-_ROUTINES = "trid3nt.routines."
+_QGIS_LAYER = ("trid3nt.qgis", "QgisLayerURI")
 
 
 def _type_name(cls: type) -> str:
     module, name = cls.__module__, cls.__qualname__
     if module == builtins.__name__ and name in _TYPES:
         return name
-    if module.startswith(_DECLARATIONS) and "." not in name:
+    if (module, name) == _QGIS_LAYER or module.startswith(_DECLARATIONS) and name.isidentifier():
         return f"{module}:{name}"
     raise DeclarationError("Unsupported reviewed state type.", error_code="REMOTE_STATE_UNSUPPORTED")
 
@@ -41,7 +41,7 @@ def _type(name: str) -> type:
     module, _, cls = name.partition(":")
     if not cls:
         return _TYPES[name]
-    if not module.startswith(_DECLARATIONS) or not cls.isidentifier():
+    if (module, cls) != _QGIS_LAYER and not (module.startswith(_DECLARATIONS) and cls.isidentifier()):
         raise ValueError("Invalid reviewed declaration.")
     result = getattr(importlib.import_module(module), cls)
     if not isinstance(result, type) or result.__module__ != module:
@@ -73,8 +73,12 @@ def encode(value: Any, workflow: Any, path, *, uri=lambda value: value) -> Any:
             return ["union", *map(visit, value.__args__)]
         if isinstance(value, types.GenericAlias):
             return ["generic", visit(value.__origin__), *map(visit, value.__args__)]
-        if isinstance(value, types.FunctionType) and value.__module__.startswith(_ROUTINES) and "." not in value.__qualname__:
-            return ["function", f"{value.__module__}:{value.__qualname__}"]
+        if isinstance(value, types.FunctionType):
+            from trid3nt.entries import CATALOGS
+
+            routines = CATALOGS["routine"]
+            if value.__name__ in routines and routines[value.__name__].fn is value:
+                return ["routine", value.__name__]
         if isinstance(value, Enum):
             return ["enum", _type_name(type(value)), visit(value.value)]
         if isinstance(value, Path):
@@ -150,14 +154,13 @@ def decode(document: dict, workflow: Any, path, *, uri=lambda value: value) -> A
             return body
         if tag == "type":
             return _type(values[0])
-        if tag == "function":
-            module, _, name = values[0].partition(":")
-            if not module.startswith(_ROUTINES) or not name.isidentifier():
+        if tag == "routine":
+            from trid3nt.entries import CATALOGS
+
+            routines = CATALOGS["routine"]
+            if len(values) != 1 or not isinstance(values[0], str) or values[0] not in routines:
                 raise ValueError("Invalid reviewed routine.")
-            result = getattr(importlib.import_module(module), name)
-            if not isinstance(result, types.FunctionType) or result.__module__ != module:
-                raise ValueError("Invalid reviewed routine.")
-            return result
+            return routines[values[0]].fn
         if tag == "union":
             return reduce(operator.or_, map(visit, values))
         if tag == "generic":

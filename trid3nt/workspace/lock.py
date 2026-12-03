@@ -215,14 +215,14 @@ class Lock:
         return f"s3://{path}"
 
     def _replayed(self, entry: Mapping[str, Any], fetch: Callable[[], Any]) -> Any:
-        pinned = {self.relative(entry["uri"]): entry["sha256"], **dict(entry.get("files") or {})}
+        pinned = {self.relative(entry["uri"]): entry["sha256"], **entry["files"]}
         gone = [path for path in pinned if not (self.root / path).is_file()]
         for path in gone:
             if self.data.get("served"):
                 self._served(path, pinned[path])
         if any(not (self.root / path).is_file() for path in gone):
             again = self._pinned(entry["source"], entry["request"], fetch())
-            if (again["sha256"], again["files"]) != (entry["sha256"], dict(entry.get("files") or {})):
+            if (again["sha256"], again["files"]) != (entry["sha256"], entry["files"]):
                 raise DigestMismatchError(
                     f"the {entry['source']} fetch pinned in this case's lock answers different bytes now: "
                     f"pinned {entry['sha256']}, read {again['sha256']}. Delete its entry from the lock to "

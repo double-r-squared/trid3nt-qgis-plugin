@@ -70,7 +70,7 @@ def _stubbed(monkeypatch) -> list:
 def test_run_plan_writes_the_deck_and_solves_nothing(monkeypatch, tmp_path):
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
-    result = c.telemac_dye_release(**_ZERO_FETCH).run(plan=True)
+    result = c.model('telemac_dye_release', **_ZERO_FETCH).run(plan=True)
     form = result.form
     assert result.run_id is None and result.code is None and result.record == {}
     assert form.ready and form.checked and calls.count("write") == 1 and "solve" not in calls
@@ -85,7 +85,7 @@ def test_run_plan_writes_the_deck_and_solves_nothing(monkeypatch, tmp_path):
 def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monkeypatch, tmp_path, capsys):
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
-    m = c.telemac_dye_release(**_ZERO_FETCH)
+    m = c.model('telemac_dye_release', **_ZERO_FETCH)
     plan = m.run(plan=True)
     form = plan.form
     calls.clear()
@@ -114,7 +114,7 @@ def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monk
 def test_a_staged_file_whose_bytes_changed_is_written_again(monkeypatch, tmp_path):
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
-    m = c.telemac_dye_release(**_ZERO_FETCH)
+    m = c.model('telemac_dye_release', **_ZERO_FETCH)
     form = m.run(plan=True).form
     (c.root / "cache" / "telemac" / form.deck.run_id / "deck.cas").write_bytes(b"edited")
     calls.clear()
@@ -124,7 +124,7 @@ def test_a_staged_file_whose_bytes_changed_is_written_again(monkeypatch, tmp_pat
 
 def test_run_settings_do_not_reuse_a_different_plan_or_solve(monkeypatch, tmp_path):
     calls = _stubbed(monkeypatch)
-    model = case(tmp_path / "deck").telemac_dye_release(**_ZERO_FETCH)
+    model = case(tmp_path / "deck").model('telemac_dye_release', **_ZERO_FETCH)
     settings = {"VERBOSE": 0}
     plan = model.run(plan=True, settings=settings)
     assert plan.form.checked
@@ -173,9 +173,9 @@ def test_template_copy_preserves_source_deck_and_catalog(monkeypatch, tmp_path):
     registered = dict(CATALOGS["template"])
     assert len(registered) == 32
     c = case(tmp_path / "copy")
-    path = c.copy_template(_TEMPLATE)
+    path = c.export_template(_TEMPLATE)
     assert path.read_bytes() == original
-    called = c.telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
+    called = c.model('telemac_dye_release', **_ZERO_FETCH).run(plan=True).form
     copied = c.model(path, **_ZERO_FETCH).run(plan=True).form
     assert called.checked and copied.checked and copied.deck.files == called.deck.files
     assert dict(CATALOGS["template"]) == registered
@@ -186,7 +186,7 @@ def test_a_template_copy_uses_its_own_edited_constant(monkeypatch, tmp_path):
     _stubbed(monkeypatch)
     upstream, original = _template_source(monkeypatch, tmp_path)
     c = case(tmp_path / "edited")
-    path = c.copy_template(_TEMPLATE)
+    path = c.export_template(_TEMPLATE)
     path.write_bytes(_changed(original))
     m = c.model(path, **_ZERO_FETCH)
     assert _friction(c, m.run(plan=True).form) == b"FRICTION 35.0"
@@ -202,17 +202,17 @@ def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
     pinned = hashlib.sha256(original).hexdigest()
     current = hashlib.sha256(_changed(original)).hexdigest()
     called, copied = case(tmp_path / "called"), case(tmp_path / "copied")
-    relative = copied.copy_template(_TEMPLATE).relative_to(copied.root)
-    called.telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
+    relative = copied.export_template(_TEMPLATE).relative_to(copied.root)
+    called.model('telemac_dye_release', **_ZERO_FETCH).run(plan=True).form
     copied.model(relative, **_ZERO_FETCH).run(plan=True).form
     assert (called.root / "data" / f"{pinned}.py").read_bytes() == original
     upstream.unlink()
-    replayed = case(called.root).telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
+    replayed = case(called.root).model('telemac_dye_release', **_ZERO_FETCH).run(plan=True).form
     assert _friction(called, replayed) == b"FRICTION 33.0"
     upstream.write_bytes(_changed(original))
 
     for c, kind, factory in (
-        (case(called.root), "called", lambda c: c.telemac_dye_release(**_ZERO_FETCH)),
+        (case(called.root), "called", lambda c: c.model('telemac_dye_release', **_ZERO_FETCH)),
         (case(copied.root), "copied", lambda c: c.model(relative, **_ZERO_FETCH)),
     ):
         m = factory(c)
@@ -243,16 +243,16 @@ def test_template_copy_refuses_bad_shape_and_guards_edits(monkeypatch, tmp_path)
 
     _, original = _template_source(monkeypatch, tmp_path)
     c = case(tmp_path / "invalid")
-    path = c.copy_template(_TEMPLATE)
+    path = c.export_template(_TEMPLATE)
     path.write_bytes(original.replace(b"class INPUTS:", b"class BAD_INPUTS:"))
     with pytest.raises(DeclarationError) as broken:
         c.model(path, **_ZERO_FETCH)
     assert broken.value.error_code == "TEMPLATE_INVALID"
     edited = path.read_bytes()
     with pytest.raises(DeclarationError) as conflict:
-        c.copy_template(_TEMPLATE)
+        c.export_template(_TEMPLATE)
     assert conflict.value.error_code == "TEMPLATE_COPY_EDITED" and path.read_bytes() == edited
-    c.copy_template(_TEMPLATE, overwrite=True)
+    c.export_template(_TEMPLATE, overwrite=True)
     assert path.read_bytes() == original
 
 

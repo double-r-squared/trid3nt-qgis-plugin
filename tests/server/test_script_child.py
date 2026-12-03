@@ -134,7 +134,7 @@ def prepared(tmp_path, monkeypatch):
     monkeypatch.setenv("SCRIPT_TEST_MODE", "normal")
     monkeypatch.setattr(script_child, "setting", lambda name: {"LOCAL_CORES": 1, "SOLVE_BUDGET_S": 0}[name])
     store.put_object(Bucket="cache", Key="deck.cas", Body=b"reviewed deck")
-    state = Fill(case(tmp_path / "declaration").telemac_dye_release()._workflow)
+    state = Fill(case(tmp_path / "declaration").model('telemac_dye_release')._workflow)
     production(state).run["discharge"] = Series((0, 60), (1, 2), units="m3/s")
     deck = Deck(state, run_id=_RUN, staged={"inputs": [{"dest": "deck.cas", "gs_uri": "s3://cache/deck.cas"}]})
     capture = script.Capture(dict(runpy.run_path(str(_INPUTS))["_ZERO_FETCH"]), lambda *args: {})

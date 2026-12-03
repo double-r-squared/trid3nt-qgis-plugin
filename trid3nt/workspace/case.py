@@ -21,7 +21,7 @@ import urllib.request
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterator
+from typing import TYPE_CHECKING, Any, Iterator
 
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.user_input import WireArgsError
@@ -91,22 +91,6 @@ class Case:
     def lock(self, value: Lock) -> None:
         self._lock = value
 
-    def __getattr__(self, template: str) -> Callable[..., Model]:
-        if template.startswith("_"):
-            raise AttributeError(template)
-        registered = _workflow(template)
-        if registered is None and template not in Lock(self.root).data.get("called_templates", {}):
-            raise AttributeError("no registered template is called so; the templates are "
-                                 + ", ".join(self.templates()) + ".")
-
-        def model(**values: Any) -> Model:
-            return self._named_model(template, values)
-
-        model.__name__ = model.__qualname__ = template
-        if registered is not None:
-            model.__doc__ = _registered_fn(template).__doc__
-        return model
-
     def _named_model(self, template: str, values: dict[str, Any]) -> Model:
         lock = Lock(self.root)
         pin = self._called(lock, template)
@@ -152,10 +136,6 @@ class Case:
             copies[relative] = {"name": name, "sha256": current, "source_sha256": current}
         self.lock = lock
         return path
-
-    def copy_template(self, name: str, *, overwrite: bool = False) -> Path:
-        """Read the historical export verb against the same template pins."""
-        return self.export_template(name, overwrite=overwrite)
 
     def repin_template(self, name: str) -> None:
         """Take the current registered declaration for subsequent calls and extensions in this case."""
@@ -252,15 +232,10 @@ class Case:
         source = self._upstream_source(name)
         if registered is None or source is None:
             raise DeclarationError("The registered template source is absent.", error_code="TEMPLATE_SOURCE_MISSING")
-        legacy = lock.data["models"].get(name, {}).get("template", {}).get("version")
         sha256 = digest(source)
-        if not take and legacy is not None and legacy != sha256:
-            lock.template_source(legacy)
-            sha256 = legacy
-        else:
-            if take:
-                load(source, Path(registered.template.__file__), name=name)
-            lock.hold_template(source)
+        if take:
+            load(source, Path(registered.template.__file__), name=name)
+        lock.hold_template(source)
         pins[name] = {"sha256": sha256, "module": registered.template.__name__}
         return pins[name]
 
@@ -480,7 +455,7 @@ def _template_hashes(lock: dict[str, Any]) -> set[str]:
     for row in lock["models"].values():
         template = row.get("template", {})
         if template.get("path"):
-            hashes.update((template["version"], template.get("upstream_version", template["version"])))
+            hashes.update((template["version"], template["upstream_version"]))
     return hashes
 
 

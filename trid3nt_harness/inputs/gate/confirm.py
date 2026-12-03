@@ -497,7 +497,7 @@ async def _gate_on_code_exec(
     params: dict,
     *, emit=None,
 ) -> tuple[bool, dict]:
-    """Confirm gate for ``run_pyqgis`` -- MANDATORY, fail-closed.
+    """Confirm gate for ``PyQGIS`` -- MANDATORY, fail-closed.
 
     The user approves the EXACT code first; ``narrow_scope`` is not offered and is a cancel,
     and a card nobody answers raises the typed timeout."""
@@ -551,13 +551,13 @@ async def _gate_on_code_exec(
         )
         await report_error(
             "CONFIRMATION_TIMEOUT",
-            f"run_pyqgis {code_exec_id!r} approval card was not answered "
+            f"PyQGIS {code_exec_id!r} approval card was not answered "
             f"within {approval_timeout_s:.0f}s; the code did not run",
         )
         # Typed resolution of the parked tool call: the turn COMPLETES, reading the card
         # as expired rather than as a refusal to run the code.
         raise GateConfirmationTimeoutError(
-            "code-approval card", f"run_pyqgis {code_exec_id}", approval_timeout_s
+            "code-approval card", f"PyQGIS {code_exec_id}", approval_timeout_s
         ) from None
 
     logger.info(
@@ -571,7 +571,7 @@ async def _gate_on_code_exec(
         # cancel OR narrow_scope (the latter is meaningless for code; fail-closed).
         await report_error(
             "CODE_EXEC_CANCELLED",
-            f"run_pyqgis {code_exec_id!r} declined by user "
+            f"PyQGIS {code_exec_id!r} declined by user "
             f"(decision={decision_payload.decision!r}); the code did not run",
         )
         return False, {**params, "code_exec_id": code_exec_id}

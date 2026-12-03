@@ -46,7 +46,7 @@ def model(monkeypatch, tmp_path):
     from trid3nt.engines.telemac.workflow import TelemacWorkflow
 
     monkeypatch.setattr(TelemacWorkflow, "prepare", Workflow.prepare)
-    return case(tmp_path / "chain").telemac_dye_release(**_VALUES)
+    return case(tmp_path / "chain").model('telemac_dye_release', **_VALUES)
 
 
 @pytest.fixture
@@ -65,14 +65,15 @@ def _find(source="fetch_dem", **request):
     return find("terrain").fetch(source, **request)
 
 
-def test_an_unavailable_named_source_refuses_before_discovery(model, fetched, monkeypatch):
+@pytest.mark.parametrize("unchanged", [False, True])
+def test_an_unavailable_named_source_refuses_before_discovery(model, fetched, monkeypatch, unchanged):
     def discover():
         pytest.fail("A named unavailable source must refuse before ranking candidates.")
 
     monkeypatch.setattr(fill, "sources_with_coverage", discover)
-    old = {}
+    old = {"source": "fetch_removed_source"} if unchanged else {}
     with pytest.raises(fill.StepFailedError) as refused:
-        asyncio.run(fill._chain_request(None, None, "fetch_removed_source", {}, old, unchanged=False))
+        asyncio.run(fill._chain_request(None, None, "fetch_removed_source", {}, old, unchanged=unchanged))
     assert refused.value.error_code == "CHAIN_SOURCE_UNAVAILABLE"
     assert "fetch_removed_source" in str(refused.value)
     assert not fetched
@@ -497,7 +498,7 @@ async def test_concurrent_fills_conflict_and_cancelled_fill_leaves_the_committed
     c = model._case
     model.bed = _find().pipe(_depth)
     assert (await model._run(plan=True)).form.ready
-    other = c.telemac_dye_release(**_VALUES)
+    other = c.model('telemac_dye_release', **_VALUES)
     arrived, go = asyncio.Event(), asyncio.Event()
     count = 0
 
@@ -537,7 +538,7 @@ def test_missing_link_argument_names_the_shared_branch_consumers(model, fetched,
         "from pathlib import Path\n"
         "from trid3nt import case, find\n"
         "c = case(Path(__file__).parent)\n"
-        f"m = c.telemac_dye_release(**{_VALUES!r})\n"
+        f"m = c.model('telemac_dye_release', **{_VALUES!r})\n"
         "def depth(record, *, offset):\n"
         "    unused = {'payload': ...}\n"
         "    return record['depth'] + offset\n"
@@ -561,7 +562,7 @@ def test_auto_writes_the_watershed_fixit_and_retries_the_link(model, fetched):
         "from trid3nt import case, find\n"
         "from trid3nt.routines.delineate_watershed import WatershedPointNotViableError\n"
         "c = case(Path(__file__).parent)\n"
-        f"m = c.telemac_dye_release(**{_VALUES!r})\n"
+        f"m = c.model('telemac_dye_release', **{_VALUES!r})\n"
         "def delineate(record, *, at):\n"
         "    if at == [0, 0]:\n"
         "        raise WatershedPointNotViableError((-122.6, 45.5, 10))\n"

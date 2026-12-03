@@ -62,7 +62,7 @@ def load(source: bytes, path: Path, *, name: str | None = None,
     module_name = f"_trid3nt_case_template_{uuid4().hex}"
     module = ModuleType(module_name)
     module.__file__ = str(path)
-    reader = _import_from(upstream) if upstream is not None else _legacy_import
+    reader = _import_from(upstream) if upstream is not None else builtins.__import__
     module.__dict__.update(c=_ScriptCase(), find=find,
                            __builtins__={**vars(builtins), "__import__": reader})
     sys.modules[module_name] = module
@@ -85,9 +85,7 @@ def load(source: bytes, path: Path, *, name: str | None = None,
         if len(workflows) != 1 or workflows[0].template is not module:
             raise ValueError("one workflow declaration required")
         return workflows[0]
-    except Exception as error:  # noqa: BLE001 - a case module that cannot load refuses without exposing source text
-        if getattr(error, "error_code", None) == "COVERAGE_MIGRATION_REQUIRED":
-            raise
+    except Exception:  # noqa: BLE001 - a case module that cannot load refuses without exposing source text
         raise DeclarationError("The template must state one model or declare one workflow.", error_code="TEMPLATE_INVALID") from None
     finally:
         del sys.modules[module_name]
@@ -118,28 +116,13 @@ class _Assignments:
 
 class _ScriptCase:
     def model(self, name: str, **values):
-        return self.__getattr__(name)(**values)
-
-    def __getattr__(self, name: str):
         from trid3nt.templates import get
 
         entry = get(name)
         bare = entry.fn.workflow if entry is not None else None
         if not getattr(bare, "bare", False) or getattr(bare, "interface", None) is None:
             raise AttributeError(name)
-        return lambda **values: _Assignments(bare, values)
-
-
-def _legacy_import(module, globals=None, locals=None, fromlist=(), level=0):  # noqa: A002 - __import__ signature
-    from trid3nt.templates import script_module
-
-    if level == 0 and fromlist:
-        if (held := script_module(module)) is not None:
-            return held
-        members = {name: held for name in fromlist if (held := script_module(f"{module}.{name}")) is not None}
-        if members:
-            return _package_import(module, globals, locals, fromlist, level, members)
-    return builtins.__import__(module, globals, locals, fromlist, level)
+        return _Assignments(bare, values)
 
 
 def _import_from(upstream: tuple[str, ModuleType]):
@@ -153,7 +136,7 @@ def _import_from(upstream: tuple[str, ModuleType]):
             raise ImportError("Use a from import for the pinned template.")
         if level == 0 and module == parent and leaf in fromlist:
             return _package_import(module, globals, locals, fromlist, level, {leaf: pinned})
-        return _legacy_import(module, globals, locals, fromlist, level)
+        return builtins.__import__(module, globals, locals, fromlist, level)
 
     return read
 

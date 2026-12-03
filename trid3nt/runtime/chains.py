@@ -184,8 +184,7 @@ class Chains:
         self.coverage: dict[str, Any] = {}
         self._retention: int | None = None
         self.prior = {row["semantic"]: row for row in self.old.get("links", {}).values() if row["cacheable"]}
-        self.previous = {alias: row for address, row in self.old.get("links", {}).items()
-                         for alias in row.get("addresses", [address])}
+        self.previous = {alias: row for row in self.old.get("links", {}).values() for alias in row["addresses"]}
 
     def record(self) -> dict[str, Any]:
         return json.loads(canonical({"slots": {name: self.addresses[node] for name, node in self.slots.items()},
@@ -309,14 +308,14 @@ class Chains:
                 value = args
             elif node.kind == "fetch":
                 source, request = external["source"], external["request"]
-                legacy = self.values.lock.data["fetched"].get(request_key(source, request)) if not old else None
-                if legacy is not None and not any(not self.values.lock.local(path).is_file()
-                                                  for path in self._legacy_paths(legacy)):
-                    value = self.values.lock._replayed(legacy, lambda: None)
+                lock = self.values.lock
+                pin = lock.data["fetched"].get(request_key(source, request)) if not old else None
+                if pin is not None and all(lock.local(path).is_file() for path in (pin["uri"], *pin["files"])):
+                    value = lock._replayed(pin, lambda: None)
                 else:
                     value = await fill._chain_fetch(env, head, source, request)
-                    if legacy is not None:
-                        value = self.values.lock._replayed(legacy, lambda: value)
+                    if pin is not None:
+                        value = lock._replayed(pin, lambda: value)
             elif node.kind == "qgis":
                 from trid3nt.qgis import linked
 
@@ -377,6 +376,3 @@ class Chains:
             raise DeclarationError(f"{node.action} needs its declared Processing arguments.",
                                    error_code="QGIS_LINK_ARGUMENTS")
         return await capability(node.action)
-
-    def _legacy_paths(self, row: Mapping[str, Any]) -> list[str]:
-        return [self.values.lock.relative(row["uri"]), *row.get("files", {})]

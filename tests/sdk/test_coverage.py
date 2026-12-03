@@ -190,17 +190,19 @@ def test_a_fitting_bed_offers_no_covering_operation(monkeypatch, tmp_path):
     assert form.ready and not form.warnings and form.coverage["bed"].shortfall is None
 
 
-def test_historical_coverage_declarations_refuse_before_they_can_run(tmp_path):
+def test_removed_coverage_steps_refuse_as_unknown_api(tmp_path):
     from trid3nt.errors import DeclarationError
+    from trid3nt.runtime.module import SlotRefused
     from trid3nt.workspace.template import load
 
     m = case(tmp_path / "history").model("telemac_dye_release", **_DYE)
-    with pytest.raises(DeclarationError) as refused:
+    with pytest.raises(SlotRefused, match="steps"):
         m.steps = {"bed": [("accept", {"code": WET_HOLE})]}
-    assert refused.value.error_code == "COVERAGE_MIGRATION_REQUIRED"
+    with pytest.raises(AttributeError, match="steps"):
+        getattr(find("terrain"), "steps")
     with pytest.raises(DeclarationError) as refused:
         load(b"find('terrain').steps('interpolate_surface')", tmp_path / "historic.py")
-    assert refused.value.error_code == "COVERAGE_MIGRATION_REQUIRED"
+    assert refused.value.error_code == "TEMPLATE_INVALID"
     with pytest.raises(DeclarationError):
         m.strict = "yes"
 

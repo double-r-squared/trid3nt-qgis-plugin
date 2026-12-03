@@ -64,13 +64,6 @@ class Link:
                          kind="", span_km=None, geometry=None, default=None)
         return head.bind(search)
 
-    def __getattr__(self, name: str) -> Any:
-        if name == "steps":
-            from .coverage import coverage_migration_required
-
-            coverage_migration_required()
-        raise AttributeError(name)
-
     def optional_find(self, instead_of: str = "") -> Link:
         return replace(self, parent=self.parent.optional_find(instead_of))
 

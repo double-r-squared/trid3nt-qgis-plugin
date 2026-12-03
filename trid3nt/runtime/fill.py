@@ -509,8 +509,6 @@ async def _chain_request(env: _Env, decl: Input, source: str,
     spec = _spec_of(source) if source else None
     keys = ("source", "request", "rank", "count", "choice", "source_version", "members")
     if source and spec is None:
-        if same_source and unchanged:
-            return {key: old[key] for key in keys}
         raise StepFailedError(f"Source {source!r} is unavailable.",
                               error_code="CHAIN_SOURCE_UNAVAILABLE")
     if same_source and unchanged:

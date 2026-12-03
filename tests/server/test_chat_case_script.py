@@ -76,7 +76,7 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
     monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
     storage.put_object(Bucket="cache", Key="deck.cas", Body=b"FRICTION 35")
     c = case(tmp_path / "scratch")
-    workflow = c.telemac_dye_release()._workflow
+    workflow = c.model('telemac_dye_release')._workflow
     state = Fill(workflow)
     production(state)
     deck = Deck(state, run_id=_RUN, staged={"inputs": [{"dest": "deck.cas", "gs_uri": "s3://cache/deck.cas"}]})
@@ -122,7 +122,7 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
 
 def test_archive_refuses_a_deck_that_has_not_been_prepared(tmp_path):
     c = case(tmp_path / "scratch")
-    workflow = c.telemac_dye_release()._workflow
+    workflow = c.model('telemac_dye_release')._workflow
     capture = script.Capture({}, lambda *args: {})
     assert archive(tmp_path / "chat", capture, Deck(Fill(workflow))) == {"code": "CODEGEN_DECK_MISSING"}
     assert not (tmp_path / "chat").exists()
@@ -133,7 +133,7 @@ def test_archived_layer_inputs_keep_the_producers_units(tmp_path, monkeypatch):
     from trid3nt_server.server.dispatch import case_script
 
     c = case(tmp_path / "case")
-    state = Fill(c.modflow_water_table()._workflow)
+    state = Fill(c.model('modflow_water_table')._workflow)
     env = production(state)
     uri = "s3://cache/thickness.tif"
     env.supplied["saturated_thickness"] = uri
@@ -165,7 +165,7 @@ def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_pat
     banks = fixtures / "nhd_water_surface" / "missouri_release_7_5km.fgb"
     centerline = str(fixtures / "nhdplus_nldi" / "missouri_release_dm_7km.fgb")
     store.put_object(Bucket="cache", Key="banks.fgb", Body=banks.read_bytes())
-    model = case(tmp_path / "case").telemac_dye_release()
+    model = case(tmp_path / "case").model('telemac_dye_release')
     state = Fill(model._workflow)
     env = production(state)
     coordinates = (-95.921233757, 41.257659140)
@@ -200,7 +200,7 @@ def test_reviewed_optimize_script_names_the_native_study_and_pins_its_input(tmp_
     monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
     storage.put_object(Bucket="cache", Key="mfsim.nam", Body=b"native simulation")
     c = case(tmp_path / "scratch")
-    state = Fill(c.optimize()._workflow)
+    state = Fill(c.model('optimize')._workflow)
     production(state)
     deck = Deck(state, run_id=_RUN, staged={
         "inputs": [{"dest": "mfsim.nam", "gs_uri": "s3://cache/mfsim.nam"}],
@@ -227,7 +227,7 @@ def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_
     monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
     storage.put_object(Bucket="cache", Key="mfsim.nam", Body=b"native simulation")
     c = case(tmp_path / "scratch")
-    state = Fill(c.tradeoff()._workflow)
+    state = Fill(c.model('tradeoff')._workflow)
     production(state)
     deck = Deck(state, run_id=_RUN, staged={
         "inputs": [{"dest": "mfsim.nam", "gs_uri": "s3://cache/mfsim.nam"}],
@@ -318,7 +318,7 @@ def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch
     monkeypatch.setattr(review, "gate_input_review", answer)
     monkeypatch.setattr(review, "no_session", lambda *_: None)
     monkeypatch.setattr(script, "_RUN", run)
-    workflow = case(tmp_path / "recipe").telemac_dye_release()._workflow
+    workflow = case(tmp_path / "recipe").model('telemac_dye_release')._workflow
     assert asyncio.run(workflow.run(values)) == "solved"
     assert diffs[0].startswith("--- recipe\n+++ case.py\n")
     assert diffs[1].startswith("--- case.py\n+++ case.py\n")
@@ -326,7 +326,7 @@ def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch
     assert "+m.bed = 4.0" in diffs[0]
     assert "FILL_ALGORITHM" not in diffs[0]
     assert len(diffs) == (2 if changed is None else 3)
-    other = case(tmp_path / "other").modflow_water_table()._workflow
+    other = case(tmp_path / "other").model('modflow_water_table')._workflow
     result = asyncio.run(other.run({}))
     assert result["error_code"] == "CASE_MODEL_CONFLICT"
     assert "new case" in result["error_message"]

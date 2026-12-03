@@ -1,4 +1,4 @@
-"""The code-exec approval gate in front of ``run_pyqgis``: fail-closed.
+"""The code-exec approval gate in front of ``PyQGIS``: fail-closed.
 
 The gate emits the card with the verbatim code, injects the approval only on a
 ``proceed`` reply, refuses a cancel, and a card nobody answers expires into a

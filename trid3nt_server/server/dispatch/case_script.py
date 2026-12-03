@@ -139,6 +139,7 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
                 "name": deck.state.workflow.name,
                 "version": lock.data["called_templates"][deck.state.workflow.name]["sha256"],
                 "path": "called",
+                "upstream": deck.state.workflow.name,
                 "upstream_version": lock.data["called_templates"][deck.state.workflow.name]["sha256"],
             },
             "model": script.model_version,
@@ -212,7 +213,7 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         for field in ("called_templates", "copied_templates", "fetched", "remote_files"):
             lock.data[field] = dict(base.data.get(field, {}))
         declaration = row["template"]
-        for hash_ in {declaration["version"], declaration.get("upstream_version", declaration["version"])}:
+        for hash_ in {declaration["version"], declaration["upstream_version"]}:
             _, source = base.template_source(hash_)
             lock.hold_template(source)
         for entry in lock.data["fetched"].values():
@@ -235,7 +236,7 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         lock.data["models"]["calibrate"] = {
             "model": script.model_version, "configuration": script.configuration, "inputs": inputs,
             "deck": {"sha256": digest, "files": files},
-            "template": {"name": "calibrate", "path": "called",
+            "template": {"name": "calibrate", "path": "called", "upstream": "calibrate",
                          "version": lock.data["called_templates"]["calibrate"]["sha256"],
                          "upstream_version": lock.data["called_templates"]["calibrate"]["sha256"]},
         }

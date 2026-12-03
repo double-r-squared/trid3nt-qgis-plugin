@@ -13,8 +13,8 @@ from trid3nt.runtime.workflow import Deck
 def test_snapshot_rebinds_the_pinned_workflow_and_slot_identities(tmp_path):
     from trid3nt.workspace.script_run import load_deck, save_deck
 
-    source = case(tmp_path / "daemon").telemac_dye_release()
-    destination = case(tmp_path / "child").telemac_dye_release()
+    source = case(tmp_path / "daemon").model('telemac_dye_release')
+    destination = case(tmp_path / "child").model('telemac_dye_release')
     state = Fill(source._workflow)
     env = production(state)
     env.run["test"] = MappingProxyType({"slot": DOMAIN})
@@ -32,7 +32,7 @@ async def test_launch_with_no_script_surfaces_the_refusal(tmp_path, monkeypatch,
     from trid3nt.runtime import script
 
     c = case(tmp_path / "case")
-    model = c.calibrate() if code == "CODEGEN_DECK_MISSING" else c.telemac_dye_release()
+    model = c.model('calibrate') if code == "CODEGEN_DECK_MISSING" else c.model('telemac_dye_release')
     workflow = model._workflow
     state = Fill(workflow)
     deck = Deck(state)

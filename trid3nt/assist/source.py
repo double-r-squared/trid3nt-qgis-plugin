@@ -80,8 +80,6 @@ class Source:
 
     def owner(self) -> str | None:
         for constructor in self.constructors():
-            if constructor.func.attr != "model":
-                return constructor.func.attr
             path = constructor.args[0] if constructor.args else next(
                 (kw.value for kw in constructor.keywords if kw.arg == "path"), None)
             if isinstance(path, ast.Constant) and isinstance(path.value, str) and path.value.isidentifier():
@@ -94,7 +92,7 @@ class Source:
             if (isinstance(statement, ast.Assign) and len(statement.targets) == 1
                     and isinstance(target := statement.targets[0], ast.Name) and target.id == "m"
                     and isinstance(value := statement.value, ast.Call) and isinstance(fn := value.func, ast.Attribute)
-                    and isinstance(fn.value, ast.Name) and fn.value.id == "c"):
+                    and fn.attr == "model" and isinstance(fn.value, ast.Name) and fn.value.id == "c"):
                 declared.append(value)
         return declared
 
@@ -155,7 +153,7 @@ class Source:
                                    error_code="CASE_CHOICE_SPAN")
         if selection.revision != sha256(self.body).hexdigest():
             raise DeclarationError("case.py changed before template selection.", error_code="CASE_SCRIPT_CHANGED")
-        calls = [call for call in self.constructors() if call.func.attr == "model"]
+        calls = self.constructors()
         if len(calls) != 1:
             raise DeclarationError("case.py must contain one direct model declaration.",
                                    error_code="CASE_CHOICE_SPAN")

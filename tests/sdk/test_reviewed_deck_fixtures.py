@@ -22,7 +22,7 @@ from trid3nt.inputs.observation import observation
 from trid3nt.inputs.point import Point
 from trid3nt.inputs.rain import Rain
 from trid3nt.inputs.run import FinishedRun
-from trid3nt.inputs.soil import Soil
+from trid3nt.inputs.soil import soil
 from trid3nt.inputs.temporal import Series
 from trid3nt.inputs.wave import Wave
 from trid3nt.inputs.weather import Weather
@@ -76,14 +76,15 @@ def row_values():
         "level": level, "observe": (level,), "discharge": observation(15.0, to_units="m3/s"),
         "line": {"type": "LineString", "coordinates": [(_POINT.lon, _POINT.lat), (_BBOX[0], _BBOX[1])]},
         "wave": Wave(1.0, 8.0, 270.0), "rain": Rain.every(3600, (0.0, 1.0)),
-        "soil": Soil(MappingProxyType({"sand": _FIXTURES / "green_ampt/desmoines_sand.tif"})),
+        "soil": soil({f"green_ampt_{name}": {"uri": str(_FIXTURES / "green_ampt/desmoines_sand.tif")}
+                      for name in ("hydraulic_conductivity", "wetting_front_suction", "porosity", "effective_porosity")}),
         "weather": weather, "cloud": weather, "run": finished,
     }, {
         "display_uri": mesh_file, "points": points, "cells": cells, "elevations": elevations,
     }, layer
 
 
-def _same_state(before, after, original, pinned, seen):
+def _same_state(before, after, original, pinned, seen, *, portable):
     """Compare the typed graph while checking the declarations that must rebind."""
     if before is original:
         assert after is pinned
@@ -103,21 +104,38 @@ def _same_state(before, after, original, pinned, seen):
     if isinstance(before, Mapping):
         assert before.keys() == after.keys()
         for name, item in before.items():
-            _same_state(item, after[name], original, pinned, seen)
+            _same_state(item, after[name], original, pinned, seen, portable=portable)
     elif is_dataclass(before):
         for field in fields(before):
-            if field.metadata.get("source_span"):
-                continue
-            _same_state(getattr(before, field.name), getattr(after, field.name), original, pinned, seen)
+            expected = None if portable and field.metadata.get("source_span") else getattr(before, field.name)
+            _same_state(expected, getattr(after, field.name), original, pinned, seen, portable=portable)
     elif isinstance(before, (list, tuple)):
         assert len(before) == len(after)
         for item, restored in zip(before, after, strict=True):
-            _same_state(item, restored, original, pinned, seen)
+            _same_state(item, restored, original, pinned, seen, portable=portable)
     elif isinstance(before, np.ndarray):
         assert before.dtype == after.dtype
         np.testing.assert_array_equal(before, after)
     else:
         assert before == after
+
+
+def test_portable_state_rebinds_only_registered_routines_and_keeps_qgis_layer_identity():
+    from trid3nt.qgis import QgisLayerURI
+    from trid3nt.routines.green_ampt_parameters import derived, green_ampt_parameters
+    from trid3nt.workspace.deck_state import decode, encode
+    from trid3nt.errors import DeclarationError
+
+    held = QgisLayerURI(layer_id="slope", name="Slope", layer_type="raster", uri="s3://cache/slope.tif",
+                        algorithm="native:slope", units="degree", crs="EPSG:32617")
+    restored = decode(encode([held, green_ampt_parameters], object(), str), object(), Path,
+                      uri=lambda _uri: "s3://cache/verified-slope.tif")
+    assert restored == [held.model_copy(update={"uri": "s3://cache/verified-slope.tif"}), green_ampt_parameters]
+    with pytest.raises(DeclarationError) as refused:
+        encode(derived, object(), str)
+    assert refused.value.error_code == "REMOTE_STATE_UNSUPPORTED"
+    with pytest.raises(ValueError, match="Invalid reviewed routine"):
+        decode({"root": ["routine", "derived"], "nodes": []}, object(), Path)
 
 
 @pytest.mark.parametrize("portable", [False, True])
@@ -129,7 +147,7 @@ def _same_state(before, after, original, pinned, seen):
 @pytest.mark.asyncio
 async def test_the_registered_template_deck_state_survives_the_reviewed_handoff(tmp_path, row_values, template, sibling, portable):
     original = _workflow(template)
-    pinned = getattr(case(tmp_path / "child"), template)()._workflow
+    pinned = case(tmp_path / "child").model(template)._workflow
     rows, mesh, layer = row_values
     supplied = {row.name: (_POINT.lon, _POINT.lat) for row in value_inputs(original) if row.type is Point}
     if sibling:
@@ -172,7 +190,7 @@ async def test_the_registered_template_deck_state_survives_the_reviewed_handoff(
         received = decode(json.loads(json.dumps(encode(deck, original, str))), pinned, Path)
     else:
         received = load_deck(save_deck(deck), pinned)
-    _same_state(deck, received, original, pinned, set())
+    _same_state(deck, received, original, pinned, set(), portable=portable)
     assert received.state.env.inputs is received.state.inputs
     for name in received.state.env.data:
         assert received.state.inputs[name].value is received.state.env.run[name]

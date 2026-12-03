@@ -92,7 +92,7 @@ def test_an_interrupted_wait_leaves_the_run_going_and_an_unchanged_model_re_atta
         detached, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("RUNNER_TEST_SOLVE_S", "3")
     c = case(tmp_path / "detached")
-    m = c.telemac_dye_release(**_ZERO_FETCH)
+    m = c.model('telemac_dye_release', **_ZERO_FETCH)
     run_id = _interrupted(m)
     assert f"stopped waiting on run {run_id}; it goes on" in capsys.readouterr().out
     assert runner.Lease(c.root, run_id).live()
@@ -113,7 +113,7 @@ def test_an_ephemeral_run_whose_waiter_stops_beating_stops_gracefully_for_that_r
     user_settings(EPHEMERAL=True, EPHEMERAL_BEATS=1)
     monkeypatch.setenv("RUNNER_TEST_SOLVE_S", "60")
     c = case(tmp_path / "ephemeral")
-    run_id = _interrupted(c.telemac_dye_release(**_ZERO_FETCH))
+    run_id = _interrupted(c.model('telemac_dye_release', **_ZERO_FETCH))
     lease = runner.Lease(c.root, run_id)
     _until(lambda: not lease.live(), timeout_s=40)
     held = lease.read()
@@ -123,7 +123,7 @@ def test_an_ephemeral_run_whose_waiter_stops_beating_stops_gracefully_for_that_r
 def test_a_cancel_from_outside_the_script_ends_the_waited_run_as_that_cancel(detached, tmp_path, monkeypatch):
     monkeypatch.setenv("RUNNER_TEST_SOLVE_S", "60")
     c = case(tmp_path / "cancelled")
-    m = c.telemac_dye_release(**_ZERO_FETCH)
+    m = c.model('telemac_dye_release', **_ZERO_FETCH)
     ran = {}
     waiter = threading.Thread(target=lambda: ran.setdefault("result", m.run()))
     waiter.start()
@@ -141,7 +141,7 @@ def test_a_cancel_from_outside_the_script_ends_the_waited_run_as_that_cancel(det
 def test_a_run_past_its_budget_stops_with_the_budget_as_its_reason(detached, tmp_path, monkeypatch, user_settings):
     user_settings(SOLVE_BUDGET_S=2)
     monkeypatch.setenv("RUNNER_TEST_SOLVE_S", "60")
-    failed = case(tmp_path / "budget").telemac_dye_release(**_ZERO_FETCH).run()
+    failed = case(tmp_path / "budget").model('telemac_dye_release', **_ZERO_FETCH).run()
     assert failed.code == "SCRIPT_TIME_BUDGET"
 
 
@@ -187,7 +187,7 @@ def test_the_persons_binding_wins_over_the_runs_own_statements_through_the_fill(
     user_settings(VERBOSE=0)
     token = bind_run({"VERBOSE": 2})
     try:
-        case(tmp_path / "verbose").telemac_dye_release(**_ZERO_FETCH).run(plan=True).form
+        case(tmp_path / "verbose").model('telemac_dye_release', **_ZERO_FETCH).run(plan=True).form
     finally:
         reset_run(token)
     assert "[trid3nt] mesh ..." in capsys.readouterr().out

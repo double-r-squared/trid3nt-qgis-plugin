@@ -5,22 +5,13 @@ from __future__ import annotations
 import contextvars
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Iterator, Mapping, NoReturn
-
-from trid3nt.errors import DeclarationError
+from typing import Any, Iterator, Mapping
 
 ACCEPT = "accept"
 INTERPOLATE = "interpolate_surface"
 MERGE = "merge_surfaces"
 WET_HOLE = "BED_WET_HOLE"
 GRID_REQUIRED = "BED_SOUNDINGS_GRID_REQUIRED"
-
-
-def coverage_migration_required() -> NoReturn:
-    """Require an explicit migration before an unverified historical plan runs."""
-    raise DeclarationError(
-        "This declaration uses coverage steps. Keep its pinned inputs and use explicit coverage links in a new case.",
-        error_code="COVERAGE_MIGRATION_REQUIRED")
 
 
 @dataclass(frozen=True)

@@ -292,13 +292,6 @@ class Input:
         refusal, no sentence: the one standing where absence is the design."""
         return replace(self, stated_only=True)
 
-    def __getattr__(self, name: str) -> Any:
-        if name == "steps":
-            from .coverage import coverage_migration_required
-
-            coverage_migration_required()
-        raise AttributeError(name)
-
     def optional_find(self, instead_of: str = "") -> "Input":
         """The need is asked of the match, and a place no source covers leaves the row unfilled: no verdict against the run, the absence said once in the journal.
         ``instead_of`` names the row this one stands in for: it is read first, and where it fills that row is not asked for."""
@@ -361,13 +354,6 @@ class Find:
     optional: bool = False
     instead_of: str = ""
     site: Site | None = field(default=None, repr=False, compare=False, metadata={"source_span": True})
-
-    def __getattr__(self, name: str) -> Any:
-        if name == "steps":
-            from .coverage import coverage_migration_required
-
-            coverage_migration_required()
-        raise AttributeError(name)
 
     def optional_find(self, instead_of: str = "") -> Find:
         return replace(self, optional=True, instead_of=instead_of)

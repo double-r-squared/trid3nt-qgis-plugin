@@ -12,7 +12,7 @@ from trid3nt.tools.meta.describe_keywords.describe_keywords import (
 
 
 def test_model_help_lists_an_input_with_its_origin(tmp_path):
-    m = case(tmp_path / "sdk-help-list").telemac_dye_release(
+    m = case(tmp_path / "sdk-help-list").model('telemac_dye_release',
         release=[-122.669784, 45.518485], spill_duration_s=300.0)
     shown = m.help()
     assert "release = [-122.669784, 45.518485]" in shown
@@ -20,19 +20,19 @@ def test_model_help_lists_an_input_with_its_origin(tmp_path):
 
 
 def test_model_help_by_name_returns_the_describe_keywords_text(tmp_path):
-    m = case(tmp_path / "sdk-help-input").calibrate()
+    m = case(tmp_path / "sdk-help-input").model('calibrate')
     expected = describe_keywords(template="calibrate", keyword="parameters")["entry"]["help"]
     assert m.help("parameters") == expected
 
 
 def test_model_help_names_an_engine_keyword(tmp_path):
-    m = case(tmp_path / "sdk-help-keyword").telemac_dye_release()
+    m = case(tmp_path / "sdk-help-keyword").model('telemac_dye_release')
     expected = describe_keywords(module="telemac2d", keyword="FRICTION COEFFICIENT")["entry"]["help"]
     assert m.help("FRICTION COEFFICIENT") == expected
 
 
 def test_model_help_refuses_an_unknown_name_with_the_nearest(tmp_path):
-    m = case(tmp_path / "sdk-help-unknown").telemac_dye_release()
+    m = case(tmp_path / "sdk-help-unknown").model('telemac_dye_release')
     with pytest.raises(WireArgsError) as refused:
         m.help("friction_coefficent")
     assert "FRICTION_COEFFICIENT" in str(refused.value)

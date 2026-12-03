@@ -11,7 +11,7 @@ from trid3nt.workspace.study import AppliedStudy
 
 def test_case_study_is_pinned_and_reuses_no_taken_name(tmp_path, monkeypatch):
     c = case(tmp_path / "case")
-    base = c.modflow_water_table()
+    base = c.model('modflow_water_table')
     assert callable(c.study)
     state = c.study(base, name="cal-1", parameters={"NPF_K": [0.1, 10.]}, stages=["calibrate"])
     assert state.name == "cal-1"
@@ -29,7 +29,7 @@ def test_case_study_is_pinned_and_reuses_no_taken_name(tmp_path, monkeypatch):
 
 def test_apply_is_ordered_and_stale_uses_version_hashes(tmp_path):
     c = case(tmp_path / "case")
-    model = c.modflow_water_table()
+    model = c.model('modflow_water_table')
     base_version = model.version
     model["NPF_K"] = 1.0
     model.strict = True
@@ -62,7 +62,7 @@ async def test_applied_deck_matches_the_recorded_resolve_files(tmp_path, monkeyp
     from trid3nt.runtime.fill import Fill, production
 
     c = case(tmp_path / "case")
-    model = c.modflow_water_table()
+    model = c.model('modflow_water_table')
     fixture = Path(__file__).resolve().parents[1] / "fixtures/pestpp/calibrate"
     manifest = json.loads((fixture / "manifest.json").read_text())
     run_id = "01M849BHJS2NZ7JGQG18KCQFAM"
@@ -79,7 +79,8 @@ async def test_applied_deck_matches_the_recorded_resolve_files(tmp_path, monkeyp
     lock.data["models"]["modflow_water_table"] = {
         "model": model.version,
         "configuration": model._configuration(),
-        "template": {"name": model._workflow.name, "path": "called", "version": model._template.sha256},
+        "template": {"name": model._workflow.name, "path": "called", "version": model._template.sha256,
+                     "upstream": model._template.upstream, "upstream_version": model._template.upstream_sha256},
     }
     with c.bound():
         # Version input data never depends on a live daemon or remote store.
@@ -137,7 +138,7 @@ def test_strict_apply_invalidates_a_written_deck_even_for_the_same_values(tmp_pa
     from trid3nt.runtime.workflow import Deck
 
     c = case(tmp_path / "case", strict=True)
-    model = c.modflow_water_table(NPF_K=2.0)
+    model = c.model('modflow_water_table', NPF_K=2.0)
     state = Fill(model._workflow)
     version = model.version
     old = _Written(version, model._row(), state, Deck(state), None)

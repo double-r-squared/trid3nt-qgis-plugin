@@ -41,7 +41,7 @@ def test_a_run_in_the_sdk_writes_every_event_to_its_log_in_the_case(monkeypatch,
     user_settings(VERBOSE=0)
     _launch_that_speaks(monkeypatch)
     c = case(tmp_path / "log-case")
-    result = c.telemac_dye_release(**_ZERO_FETCH).run()
+    result = c.model('telemac_dye_release', **_ZERO_FETCH).run()
     events = c.runs.log(result.run_id)
     assert [e.kind for e in events[-6:]] == ["stage-start", "note", "stage-end", "progress", "warning", "complete"]
     assert {e.kind for e in events[:-6]} == {"note"}
@@ -62,7 +62,7 @@ def test_a_run_in_the_sdk_writes_every_event_to_its_log_in_the_case(monkeypatch,
 def test_the_printer_shows_what_the_users_verbose_allows(monkeypatch, tmp_path, capsys, user_settings, level, shown):
     user_settings(VERBOSE=level)
     _launch_that_speaks(monkeypatch)
-    case(tmp_path / "print-case").telemac_dye_release(**_ZERO_FETCH).run()
+    case(tmp_path / "print-case").model('telemac_dye_release', **_ZERO_FETCH).run()
     assert capsys.readouterr().out.splitlines()[-len(shown):] == [f"[trid3nt] {line}" for line in shown]
 
 

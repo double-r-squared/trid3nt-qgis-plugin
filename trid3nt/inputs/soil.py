@@ -12,7 +12,7 @@ from .user_input import UserInputError
 
 
 @dataclass(frozen=True, slots=True)
-class Soil:
+class _Soil:
     """The derived parameter rasters, by quantity (``green_ampt_hydraulic_conductivity`` and its three siblings)."""
 
     layers: Mapping[str, Any]
@@ -24,9 +24,9 @@ class Soil:
         return self.layers[quantity]
 
 
-def soil(value: Any, *, label: str = "soil") -> Soil | None:
+def soil(value: Any, *, label: str = "soil") -> _Soil | None:
     """Read the four parameter rasters, each under its published quantity."""
-    if value is None or isinstance(value, Soil):
+    if value is None:
         return value
     expected = {"green_ampt_hydraulic_conductivity": "cm/h", "green_ampt_wetting_front_suction": "cm",
                 "green_ampt_porosity": "cm3/cm3", "green_ampt_effective_porosity": "cm3/cm3"}
@@ -51,4 +51,4 @@ def soil(value: Any, *, label: str = "soil") -> Soil | None:
         if (not isinstance(uri, (str, Path)) or not str(uri).strip()
                 or fields.get("layer_type") not in (None, "raster") or fields.get("units") not in (None, units)):
             raise UserInputError(f"{label} needs a {name} raster in {units}.", code="SOIL_BUNDLE_REQUIRED")
-    return Soil(MappingProxyType(layers))
+    return _Soil(MappingProxyType(layers))

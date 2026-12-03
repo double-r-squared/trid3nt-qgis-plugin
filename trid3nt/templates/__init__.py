@@ -58,19 +58,3 @@ def register_script(name: str) -> None:
         return {**wire, "keywords": adapted} if adapted != keywords else wire
 
     workflow_tool(workflow, doc, adapt=adapt)
-
-
-def script_module(module: str) -> Any:
-    """Resolve imports of a template module while reading historical Python pins."""
-    name = next((name for name in SCRIPT_TEMPLATES if _MODULES[name] == module), None)
-    if name is None:
-        return None
-    from types import ModuleType
-
-    fn = get(name).fn
-    workflow = fn.workflow
-    namespace = ModuleType(module)
-    vars(namespace).update(vars(workflow.template))
-    namespace.INPUTS = type("Inputs", (), {row.name: row for row in workflow.inputs})
-    setattr(namespace, name, fn)
-    return namespace
