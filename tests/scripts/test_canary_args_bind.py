@@ -82,3 +82,63 @@ def test_port_huron_hands_its_bed_an_ordered_list_in_the_order_the_last_passing_
         "depth_below_datum_m", 9.14)
     assert "-tr 40 40" in grid["params"]["EXTRA"]
     assert run.args["bed"] == ["$survey", "$chart", "$relief", "$terrain"]
+
+
+@pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
+                                     if "check_steps" not in run.args
+                                     and not any(step.tool == "run_qgis_algorithm" for step in run.before)))
+def test_migratable_canaries_enter_the_case_lane(monkeypatch, name):
+    from dev.testing import canaries
+
+    seen = []
+    def run_case(name, **kwargs):
+        seen.append(name)
+        return 0
+    def reject_dispatch(*args, **kwargs):
+        raise AssertionError("a migrated template must not be dispatched as a tool")
+    monkeypatch.setattr(canaries, "_case_canary", run_case)
+    monkeypatch.setattr(canaries, "run", reject_dispatch)
+    assert canaries.main([name]) == 0
+    assert seen == [name]
+
+
+def test_case_values_preserve_source_picks_and_engine_keywords():
+    from dev.testing.case_lane import values_for_model
+
+    assert values_for_model({"wave": None, "picks": {"wave": "fetch_ndbc_buoys"},
+                             "keywords": {"DURATION": 12}}) == {
+        "wave": {"source": "fetch_ndbc_buoys"}, "DURATION": 12}
+    with pytest.raises(ValueError, match="check_steps"):
+        values_for_model({"check_steps": 100})
+
+
+def test_case_prerequisites_resolve_in_order(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from dev.testing.case_lane import run_before
+    from trid3nt import entries
+
+    calls = []
+    def lookup(name):
+        def execute(**kwargs):
+            calls.append((name, kwargs))
+            return {"uri": f"{name}.gpkg"}
+        return SimpleNamespace(fn=execute)
+    monkeypatch.setattr(entries, "entry_named", lookup)
+    case = SimpleNamespace(bound=nullcontext)
+    steps = [{"name": "first", "tool": "source_example", "args": {"x": 1}},
+             {"name": "second", "tool": "derive_example", "args": {"layer": "$first"}}]
+    assert run_before(case, steps, {"bed": "$second.uri"}) == {"bed": "derive_example.gpkg"}
+    assert calls == [("source_example", {"x": 1}),
+                     ("derive_example", {"layer": {"uri": "source_example.gpkg"}})]
+
+
+@pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
+                                     if not run.before and "check_steps" not in run.args))
+def test_case_model_binds_declared_values_offline(tmp_path, name):
+    from trid3nt import case
+    from dev.testing.case_lane import values_for_model
+
+    declared = CANARIES[name]
+    model = case(tmp_path / name, strict=True).model(declared.tool, **values_for_model(declared.args))
+    assert model._workflow.name == declared.tool
