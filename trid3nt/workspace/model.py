@@ -320,6 +320,13 @@ class Model:
         key, held = self._held(name)
         self._missing.pop(key, None)
         held_in = self._keywords if isinstance(held, Keyword) else self._stated
+        if value is None and getattr(held, "empty_allowed", False):
+            held_in[key] = None
+            self._chains.pop(key, None)
+            self._plan.pop(key, None)
+            self._statements[key] = {"file": site.as_posix(), "line": frame.f_lineno}
+            self._taken.pop(key, None)
+            return
         if value is None:
             held_in.pop(key, None)
             self._chains.pop(key, None)
@@ -658,11 +665,14 @@ class Model:
         return written
 
     async def _plan_run(self, warning: TemplateDrift | None, settings_id: str | None = None) -> Result:
-        from trid3nt.assist.codegen import materialize
+        from trid3nt.assist.codegen import materialize, pin_empty
 
         state, staged, refusal = await self._filling(warning)
         form = _form(state, staged, refusal, strict=self.strict, warning=warning)
         try:
+            if pin_empty(self, state):
+                state, staged, refusal = await self._filling(warning)
+                form = _form(state, staged, refusal, strict=self.strict, warning=warning)
             await materialize(self, form)
         except DeclarativeError as refused:
             self._drop()

@@ -436,20 +436,16 @@ carrier's values fill last over the template; a coupled body's compose through
 `Transport`/`Energy` itself - the same slot checks, stress expansion and
 TDIS/DISV refusals a template statement takes - and merge over the template's
 statement of that deck, never replacing it. `Workflow.input` answers off the
-same bodies. A qualifier also NAMES the body: where the template states no
-`Transport`/`Energy`, the run's qualified names add gwt/gwe to the run's bodies
-(`run_bodies`), the composite creating that deck with only what the run stated,
-and its required keywords refuse at the write (`_unstated`,
-`MODFLOW_KEYWORD_UNSTATED`) exactly as a template-stated body's do. A body the
+same bodies. A qualifier also names the body: qualified GWE inputs can add that body to the run;
+qualified GWT inputs require an explicit `Transport` attachment. Required keywords
+refuse at the write (`_unstated`, `MODFLOW_KEYWORD_UNSTATED`). A body the
 carrier cannot couple (a qualifier for no registered module word) is
 identify_on's to refuse naming the run's bodies.
 
 The GWF SDK entry and the water-table value script attach GWT with `Transport`.
 For example, `m.Transport = {"slots": {}}` attaches the body so `m.gwt.IC_STRT`
 and other qualified assignments fill its package inputs. Clearing `Transport` while
-qualified GWT values remain refuses with their names. The library translates the water-table
-chat call's qualifier-only attachment into this explicit statement, and generated scripts
-write it before the qualified values. Historical Python pins retain their original input reader.
+qualified GWT values remain refuses with their names. A qualifier-only GWT call refuses until the run states `Transport`.
 
 serialize writes the coupled sheet model by model (`authoring/simulation.py`):
 one name file per model over the SAME filename-only DISV, one IMS per model,

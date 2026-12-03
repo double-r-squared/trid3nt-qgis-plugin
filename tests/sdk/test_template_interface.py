@@ -179,3 +179,32 @@ def test_copy_and_overrides_run_through_the_same_interface(tmp_path):
     assert reopened.version == bare.version
     assert reopened._workflow.steering.ASSERTED["rating"] == {"measured": "outlet"}
     assert reopened._workflow.input("domain").span_km == 15.0
+
+
+def test_gwt_qualifiers_do_not_attach_transport_implicitly(tmp_path):
+    from trid3nt.assist.codegen import _render
+    from trid3nt.workspace import Form
+    m = case(tmp_path).model("modflow_water_table")
+    body = _render("modflow_water_table", m, {"keywords": {"gwt: IC_STRT": 0.0}}, Form({}, ready=False))
+    assert "m.Transport =" not in body
+    assert "m.gwt.IC_STRT = 0.0" in body
+
+
+@pytest.mark.asyncio
+async def test_water_table_tool_does_not_attach_transport_implicitly(monkeypatch):
+    from trid3nt.templates import get
+    entry = get("modflow_water_table").fn
+    async def capture(wire):
+        return wire
+    monkeypatch.setattr(entry.workflow, "run", capture)
+    wire = await entry(keywords={"gwt: IC_STRT": 0.0})
+    assert wire["keywords"] == {"gwt: IC_STRT": 0.0}
+
+
+def test_gwt_qualifiers_alone_refuse_by_name(tmp_path):
+    model = case(tmp_path).model("modflow_water_table")
+    model.gwt.IC_STRT = 0.0
+    verdict = model.run(plan=True).form["Transport"]
+    assert verdict.code == "MODFLOW_COUPLING_REFUSED"
+    assert "State Transport to attach gwt" in verdict.reason
+    assert "gwt: IC_STRT" in verdict.reason

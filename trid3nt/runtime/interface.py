@@ -30,11 +30,7 @@ class Interface:
     body: type
     rows: tuple[Input, ...]
     extras: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None
-    keyword_replay: Callable[[Mapping[str, Any]], dict[str, Any]] = dict
     attachments: frozenset[str] = frozenset()
-
-    def replay_keywords(self, keywords: Mapping[str, Any]) -> dict[str, Any]:
-        return self.keyword_replay(keywords)
 
     def row(self, name: str) -> Input | None:
         return next((row for row in self.rows if row.name == name), None)

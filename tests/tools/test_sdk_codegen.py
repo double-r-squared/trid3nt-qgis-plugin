@@ -111,7 +111,7 @@ def test_fetched_input_renders_its_named_request_and_rank(tmp_path):
                 choices={"bed": (SourceRequest("fetch_dem", 2, 3, options),)})
     script = codegen.check_lines("modflow_water_table", {}, form, case_dir=tmp_path)
     assert script.check_code == "CODEGEN_LINE_CHECKED"
-    assert f"m.bed = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
+    assert f"m.bed         = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
 
 
 @pytest.mark.parametrize("replay_digest", ["from-harness", "different"])
@@ -378,3 +378,16 @@ def test_generated_rain_case_replays_its_deck_without_a_ranker(monkeypatch, tmp_
     from trid3nt.assist.codegen import _standalone
     digest, refusal = _standalone(root / "case.py")
     assert refusal is None and digest == planned.form.deck.sha256
+
+
+def test_modflow_input_blocks_group_hydrography_aquifer_and_forcing(tmp_path):
+    from trid3nt.assist.codegen import _render
+    model = case(tmp_path).model("modflow_water_table")
+    text = _render("modflow_water_table", model,
+                   {"recharge": 1, "water_table": 2, "streams": "line.gpkg", "bed": 3,
+                    "river_areas": "rivers.gpkg", "domain": [[0, 0], [1, 0], [1, 1]],
+                    "saturated_thickness": 4}, Form({}, ready=False))
+    block = text.split("# %% Inputs\n", 1)[1].split("# %% Run", 1)[0]
+    assert block.index("m.domain") < block.index("m.bed") < block.index("m.streams")
+    assert block.index("m.river_areas") < block.index("m.saturated_thickness")
+    assert block.index("m.water_table") < block.index("m.recharge")

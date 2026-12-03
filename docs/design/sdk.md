@@ -24,7 +24,8 @@ runtime's own (`docs/design/workflows.md`).
 
 - A set runs the input's own accept - `Keyword.accept` (type, choices, arity, bounds, the box, a module's
   lock), `Input.accept` (a value's range), the shape check of a row - and raises that input's typed refusal at
-  the line; the value held before stays. `None` unstates a value. Input resolution and file ingestion begin at
+  the line; the value held before stays. `None` unstates a value, except on an input declaring `empty_allowed`,
+  where it states an absence. Input resolution and file ingestion begin at
   `run()`. A script that only declares a model performs neither.
 - Reading a name gives the value in force: the model's, else the template's, else the module dictionary's
   own. `repr(m)` lists each with its origin.

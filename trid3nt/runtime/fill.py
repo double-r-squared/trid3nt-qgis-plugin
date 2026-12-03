@@ -295,7 +295,7 @@ async def _matched(env: _Env, decl: Input) -> Any:
     choice, value = await _probe(
         env, decl, decl.data_class, decl.name,
         read=lambda answer, row: _ingested(env, decl, answer, row, beside))
-    if value is None and not decl.optional:
+    if value is None and not (decl.optional or decl.empty_allowed):
         sentence = (f"{choice.sentence} State {decl.slot.desc}."
                     if decl.slot is not None and decl.slot.name == "rain" else choice.sentence)
         raise StepFailedError(sentence, error_code="DATA_NEED_UNMATCHED",
@@ -617,6 +617,11 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - an empty source drops out
+            from trid3nt.sources._router.errors import RouterEmptyError
+
+            if decl.empty_allowed and not isinstance(exc, RouterEmptyError) \
+                    and not isinstance(exc.__cause__, RouterEmptyError):
+                raise
             if getattr(exc, "retryable", False) or _malformed_ask(exc):
                 raise
             logger.info("%s: %s held nothing (%s); the next survivor takes its "
@@ -1441,7 +1446,9 @@ async def fill(state: Fill, values: Mapping[str, Any]) -> Fill:
     A value is a literal, ``{"layer": id}`` or ``{"source": name}``; a sourced or layer
     input is fetched and ingested first. Inputs not named keep their verdicts."""
     wf = state.workflow
-    values = {k: v for k, v in dict(values).items() if v is not None}
+    empty = {row.name for row in wf.inputs if row.is_row and row.empty_allowed
+             and row.name in values and values[row.name] is None}
+    values = {k: v for k, v in dict(values).items() if v is not None or k in empty}
     for name in _CARRIED:
         if name in values:
             state.carried[name] = values.pop(name)
@@ -1486,9 +1493,13 @@ async def fill(state: Fill, values: Mapping[str, Any]) -> Fill:
                 "row or output of this run is called that.")
         # What the workflow refuses of the whole run answers before any unstated row is fetched.
         state.inputs.update(wf.judged(state))
-        sourced = {row.name: row.default for row in wf.inputs if row.is_row and row.default is not None}
+        for name in empty:
+            production(state).run[name] = None
+            state.inputs[name] = Verdict(ACCEPTED, None, origin=Origin.USER)
+        sourced = {row.name: row.default for row in wf.inputs
+                   if row.is_row and row.default is not None and row.name not in empty}
         sourced.update({name: values[name] for name, held in found.items()
-                        if getattr(held, "is_row", False)})
+                        if getattr(held, "is_row", False) and name not in empty})
         # Every stated row is registered before any is produced: producing one
         # forces the domain, which must already see the caller's own.
         for name, value in sourced.items():

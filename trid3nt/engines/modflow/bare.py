@@ -30,7 +30,7 @@ from .authoring.simulation import _REQUIRED_PACKAGES
 from .errors import ModflowError
 from .modules import COUPLED_BODIES, GWE, GWT, PRT
 from .workflow import (ModflowWorkflow, _DISPATCH as _DISPATCH, _SUPPLIED_MESH,
-                       _validated, replay_keywords, transport_refusal)
+                       _validated, transport_refusal)
 from ...runtime.workflow import EVENT_TIME
 from ...mesh.recipe import RESOLUTION
 
@@ -99,13 +99,13 @@ class BareModflowWorkflow(BareWorkflow):
         "The streams that drain the aquifer: the NHDPlus flowline network over the domain, each line a drain "
         "at the land surface, or where stream_width is stated a routed stream whose slope is the flowline's own; "
         "unfilled, the source publishing the flowline network here.")),
-            Input(name="waterbodies", geometry="polygon", desc=(
+            Input(name="waterbodies", geometry="polygon", empty_allowed=True, desc=(
         "The lakes, ponds and reservoirs of the domain as polygons; unfilled, the source publishing "
         "waterbodies here, and absent where none does. Each one holding a cell centre of the mesh is a lake "
         "that exchanges water with the aquifer, and where stream_width is stated and streams carries the tags "
         "mark_lake_outlets writes also discharges into the stream line leaving it; one smaller than the mesh is "
         "skipped and said.")),
-            Input(name="river_areas", geometry="polygon", desc=(
+            Input(name="river_areas", geometry="polygon", empty_allowed=True, desc=(
         "The rivers wide enough to have two banks, as the polygons NHD maps their water surface in; unfilled, the "
         "source publishing river areas here, and absent where none does. Every solved cell a polygon overlaps is a "
         "river cell, exchanging with the aquifer over the river's measured area in it, in place of the drain of a "
@@ -115,7 +115,7 @@ class BareModflowWorkflow(BareWorkflow):
         "against at the well's own cell: a point layer of wells reporting it; "
         "unfilled, the measured groundwater levels here.")),
             RESOLUTION, EVENT_TIME, _SUPPLIED_MESH,
-        ), keyword_replay=replay_keywords, attachments=frozenset(COUPLED_BODIES))
+        ), attachments=frozenset(COUPLED_BODIES))
 
     def wrappers(self) -> tuple[type, ...]:
         return (self.steering, GWT, GWE, PRT)

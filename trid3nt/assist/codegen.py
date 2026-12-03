@@ -108,9 +108,6 @@ def served_wire(lock: Any, value: Any) -> Any:
 def _assign_values(model: Model, values: Mapping[str, Any]) -> dict[str, Any]:
     inputs = dict(values)
     keywords = inputs.pop("keywords", {}) or {}
-    interface = getattr(model._workflow.template, "INTERFACE", None)
-    if interface is not None:
-        keywords = interface.replay_keywords(keywords)
     picks = inputs.pop("picks", {}) or {}
     inputs.pop("strict", None)
     return {**inputs, **{name: {"source": value} for name, value in picks.items()}, **keywords}
@@ -130,6 +127,33 @@ def check_owner(model: Model) -> None:
         source = Source(path, original, original)
         if (owner := source.owner()) is not None and owner != model._template.upstream:
             _model_conflict()
+
+
+def pin_empty(model: Model, state: Any) -> bool:
+    """Pin searched empty inputs in the case script before its deck is retained."""
+    empty = [row.name for row in model._workflow.inputs
+             if row.empty_allowed and row.name not in model._stated
+             and (verdict := state.inputs.get(row.name)) is not None
+             and verdict.state == "accepted" and verdict.value is None]
+    if not empty:
+        return False
+    path = model._case.root / _script_name(model._template.upstream)
+    original = _bytes(path)
+    source = (Source(path, original, original) if original is not None
+              else draft(model, _statements(model), Form({}, ready=False)))
+    if (owner := source.owner()) is not None and owner != model._template.upstream:
+        _model_conflict()
+    assignments = source.assignments()
+    edits = [(assignments[name], "None  # none within the domain")
+             for name in empty if name in assignments]
+    source.replace(edits)
+    source.insert([f"{_target(name)} = None  # none within the domain"
+                   for name in empty if name not in assignments])
+    source.write()
+    for name in empty:
+        model[name] = None
+        model._statements[name] = {"file": path.name, "line": 1}
+    return True
 
 
 async def materialize(model: Model, form: Form) -> None:
@@ -672,9 +696,6 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
         raise DeclarationError("The keywords declaration takes a mapping.", error_code="KEYWORD_REFUSED")
     if not isinstance(picks, Mapping):
         raise DeclarationError("The picks declaration takes a mapping.")
-    interface = getattr(model._workflow.template, "INTERFACE", None)
-    if interface is not None:
-        keywords = interface.replay_keywords(keywords)
     inputs.update({name: {"source": source} for name, source in picks.items()})
     inputs.update(keywords)
 
@@ -687,11 +708,19 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
     for name, verdict in form.verdicts.items():
         if getattr(verdict.origin, "value", None) == "user" and verdict.value is not None:
             inputs.setdefault(name, verdict.value)
+        elif verdict.state == "accepted" and verdict.value is None:
+            try:
+                row = model._workflow.input(name)
+            except Exception:
+                continue
+            if getattr(row, "empty_allowed", False):
+                inputs.setdefault(name, None)
 
     lines.extend(("", "# %% Inputs"))
     names = list(dict.fromkeys((*inputs, *form.choices)))
-    groups = (("domain",), ("bed", "rivers", "waterbodies", "landcover"),
-              ("soil",), ("rain", "recharge", "level", "weather"))
+    groups = (("domain",), ("bed", "rivers", "streams", "waterbodies", "river_areas", "landcover"),
+              ("soil", "saturated_thickness", "conductivity_layers", "layer_surfaces", "transmissivity",
+               "water_table", "water_table_depth"), ("rain", "recharge", "level", "weather"))
     grouped = [[name for name in group if name in names] for group in groups]
     grouped.append([name for name in names if not any(name in group for group in groups)])
     for group in (group for group in grouped if group):

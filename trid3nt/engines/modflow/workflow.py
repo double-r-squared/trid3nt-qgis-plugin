@@ -101,15 +101,6 @@ def run_bodies(steering: type, names: Sequence[str] = ()) -> list[type]:
 _COMPOSITE_FOR = {module: name for name, module in COUPLED_BODIES.items()}
 
 
-def replay_keywords(keywords: Mapping[str, Any]) -> dict[str, Any]:
-    """Express a qualifier-only GWT deck with its explicit exchange statement."""
-    held = dict(keywords)
-    if "Transport" not in held and any(name.partition(":")[0].strip().lower() == "gwt"
-                                        for name in held if ":" in name):
-        return {"Transport": {"slots": {}}, **held}
-    return held
-
-
 def transport_refusal(own: Mapping[str, Any], coupled: Mapping[str, Any]) -> str | None:
     if "gwt" in coupled and own.get("Transport") is None:
         names = ", ".join(f"gwt: {name}" for name in sorted(coupled["gwt"]))

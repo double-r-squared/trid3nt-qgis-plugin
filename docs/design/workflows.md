@@ -149,6 +149,10 @@ run's own machinery answers" - the supplied mesh the builder replaces, the
 mesher's own edge, the moment a dated source asks for at its own parameter -
 and carries no verdict, no refusal and no sentence.
 
+An input that declares `empty_allowed` accepts a searched empty result. A case pins it as
+`m.<name> = None  # none within the domain`; deleting the line searches again. `None` is a
+stated absence on such a row, while `...` is a missing value. A source failure refuses.
+
 `optional_find()` (after `find`) is the standing of "fill this where a source covers, else go on without
 it": a need the match answers with no source leaves the row unfilled (no verdict against the run; the
 probe's own journal line, "nothing measures ... here", says its absence once) instead of rejecting it, and

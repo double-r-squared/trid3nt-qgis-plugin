@@ -811,11 +811,10 @@ def register_workflow(
     return workflow_tool(workflow, _routing_doc(template), **register_kwargs)
 
 
-def workflow_tool(workflow: Workflow, document: Mapping[str, Any], *,
-                  adapt: Callable[[dict], dict] | None = None, **register_kwargs: Any) -> Callable[..., Any]:
+def workflow_tool(workflow: Workflow, document: Mapping[str, Any], **register_kwargs: Any) -> Callable[..., Any]:
     """Expose a workflow on the tool wire with its routing prose and input types."""
     async def _run(**wire: Any) -> Any:
-        return await workflow.run(wire if adapt is None else adapt(wire))
+        return await workflow.run(wire)
 
     _run.workflow = workflow  # type: ignore[attr-defined]
     _run.__name__ = workflow.name

@@ -50,11 +50,4 @@ def register_script(name: str) -> None:
     doc.pop("queries")
     workflow = load(path.read_bytes(), path, name=name)
 
-    def adapt(wire: dict) -> dict:
-        keywords = wire.get("keywords")
-        if not isinstance(keywords, dict):
-            return wire
-        adapted = workflow.template.INTERFACE.replay_keywords(keywords)
-        return {**wire, "keywords": adapted} if adapted != keywords else wire
-
-    workflow_tool(workflow, doc, adapt=adapt)
+    workflow_tool(workflow, doc)

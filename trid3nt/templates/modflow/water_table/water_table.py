@@ -5,20 +5,24 @@ from trid3nt.runtime.primitives import mass_balance, series
 if "c" in globals():
     m = c.model("mf6_gwf")
     m.domain = find(data_class="hydrography", kind="basin")
-    m.bed = find(data_class="terrain")
+
+    m.bed         = find(data_class="terrain")
+    m.streams     = find(data_class="hydrography", of="flowline network", geometry="polyline")
+    m.waterbodies = find(data_class="hydrography", of="waterbodies", geometry="polygon")
+    m.river_areas = find(data_class="hydrography", of="river areas", geometry="polygon")
+
     m.saturated_thickness = find(data_class="aquifer property", of="aquifer_saturated_thickness")
     m.conductivity_layers = find(data_class="aquifer property", of="aquifer_hydraulic_conductivity").optional_find(
         instead_of="transmissivity")
-    m.layer_surfaces = find(data_class="aquifer property", of="aquifer_layer_elevation").optional_find(
+    m.layer_surfaces      = find(data_class="aquifer property", of="aquifer_layer_elevation").optional_find(
         instead_of="transmissivity")
-    m.transmissivity = find(data_class="aquifer property", of="aquifer_transmissivity")
-    m.water_table = find(data_class="groundwater level", of="water_table_elevation").optional_find(
+    m.transmissivity      = find(data_class="aquifer property", of="aquifer_transmissivity")
+    m.water_table         = find(data_class="groundwater level", of="water_table_elevation").optional_find(
         instead_of="water_table_depth")
-    m.water_table_depth = find(data_class="groundwater level", of="water_table_depth")
+    m.water_table_depth   = find(data_class="groundwater level", of="water_table_depth")
+
     m.recharge = find(data_class="aquifer property", of="groundwater_recharge")
-    m.streams = find(data_class="hydrography", of="flowline network", geometry="polyline")
-    m.waterbodies = find(data_class="hydrography", of="waterbodies", geometry="polygon").optional_find()
-    m.river_areas = find(data_class="hydrography", of="river areas", geometry="polygon").optional_find()
+
     m.observe = find(data_class="groundwater level", geometry="point")
 
     m.mesh_recipe = tool.build_mesh(

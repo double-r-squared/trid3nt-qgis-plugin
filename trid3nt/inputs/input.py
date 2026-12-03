@@ -64,6 +64,8 @@ class Input:
     data_class: str = ""
     #: What of the class is asked for, by the name the source publishes it under; empty where any will do.
     observes: str = ""
+    #: An empty result is a valid stated absence for this input.
+    empty_allowed: bool = False
     #: A need no source covers leaves the row unfilled instead of rejecting it; the user can still state it.
     optional: bool = False
     #: The row this one stands in for: where this one fills, that one is not asked for, and where the user states that one, this one is not.
