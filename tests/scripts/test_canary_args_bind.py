@@ -142,3 +142,25 @@ def test_case_model_binds_declared_values_offline(tmp_path, name):
     declared = CANARIES[name]
     model = case(tmp_path / name, strict=True).model(declared.tool, **values_for_model(declared.args))
     assert model._workflow.name == declared.tool
+
+
+def test_synthetic_plume_wells_are_dated_observations():
+    from trid3nt.inputs.observation import observation
+
+    declared = CANARIES["modflow_plume_zero_fetch"]
+    readings = observation(declared.args["observe"], at=declared.args["snapshot"],
+                           to_units="mg/L", every=True)
+    assert [item.value for item in readings] == [0.2, 0.05, 0.0]
+    assert all(item.sampled == "2020-12-30T00:00:00Z" for item in readings)
+
+
+def test_input_context_does_not_count_as_a_completed_solve(tmp_path):
+    from dev.testing.case_lane import completed_at_fill
+
+    run_dir = tmp_path / "case" / "runs" / "sample"
+    run_dir.mkdir(parents=True)
+    (run_dir / "domain.geojson").write_text("{}")
+    (run_dir / "log.jsonl").write_text("")
+    assert not completed_at_fill(tmp_path / "case", "sample")
+    (run_dir / "completion.json").write_text("{}")
+    assert completed_at_fill(tmp_path / "case", "sample")
