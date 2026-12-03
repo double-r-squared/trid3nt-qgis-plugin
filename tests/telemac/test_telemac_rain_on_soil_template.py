@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from trid3nt.inputs import DesignStorm, Rain
 
 from trid3nt.inputs.slots import SOIL, needs_of
 from trid3nt.inputs.soil import soil
@@ -78,7 +79,7 @@ def ros_run(monkeypatch, tmp_path):
         if under_k is not None:
             under["s3://soil/k.tif"] = under_k
         mesh = _mesh()
-        asked = {"design_storm_mm_per_day": 600.0, "rain_series_mm": None, **params}
+        asked = {"rain": DesignStorm(600.0, 6.0), **params}
         settled = await asm_mod.open_water(
             mesh=mesh,
             files={"engine_files": dict(mesh["engine_files"]),
@@ -89,7 +90,7 @@ def ros_run(monkeypatch, tmp_path):
             mesh_resolution_m=40.0)
         return fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                     produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
-                              "landcover": {"uri": "s3://cache/lc.tif"}, "soil": soil_value, "rain": None},
+                              "landcover": {"uri": "s3://cache/lc.tif"}, "soil": soil_value, "rain": asked["rain"]},
                     params=asked)
 
     return _fill
@@ -183,7 +184,7 @@ async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch
 async def test_the_named_bundle_stages_the_same_deck_bytes_in_either_input_form(ros_run, tmp_path):
     from trid3nt.engines.telemac.authoring.serializer import serialize
 
-    params = {"keywords": {"INITIAL_WATER_CONTENT": 0.15}, "rain_series_mm": [3.0, 12.5, 0.0]}
+    params = {"keywords": {"INITIAL_WATER_CONTENT": 0.15}, "rain": Rain.every(3600.0, [3.0, 12.5, 0.0])}
     mapped = await ros_run(**params)
     bundle = [{**layer, "quantity": name} for name, layer in _SOIL.layers.items()]
     linked = await ros_run(soil_value=soil(bundle), **params)
@@ -267,7 +268,7 @@ async def test_a_node_the_soil_states_no_conductivity_under_refuses(ros_run):
 
 @pytest.mark.asyncio
 async def test_a_measured_storm_compiles_the_green_ampt_routine_reading_the_blocks(ros_run):
-    sheet = await ros_run(keywords={"INITIAL_WATER_CONTENT": 0.15}, rain_series_mm=[3.0, 12.5, 0.0])
+    sheet = await ros_run(keywords={"INITIAL_WATER_CONTENT": 0.15}, rain=Rain.every(3600.0, [3.0, 12.5, 0.0]))
     deck = dict(sheet.resolved())
     assert deck["FORTRAN FILE"] == "user_fortran" and deck["FORMATTED DATA FILE 1"] == "rog_hyeto.txt"
     routine = sheet.files["user_fortran/runoff_greenampt.f"]
@@ -379,18 +380,10 @@ async def test_auto_takes_the_derived_pair_and_says_so_and_leaves_the_initial_co
 
 
 @pytest.mark.asyncio
-async def test_a_model_reading_only_the_constant_runs_on_it_and_warns_the_series_was_not_used(ros_run):
-    from trid3nt.errors import INPUT_NOT_USED
-    from trid3nt.inputs.run_notes import bind_notes, drain_notes
-
-    token = bind_notes()
-    sheet = await ros_run(keywords={"INITIAL_WATER_CONTENT": 0.15, "RAINFALL_RUNOFF_MODEL": 2}, rain_series_mm=[3.0, 12.5, 0.0])
-    notes = drain_notes(token)
-    assert dict(sheet.resolved())["RAINFALL-RUNOFF MODEL"] == 2
-    warned = [note for note in notes if note.startswith(INPUT_NOT_USED)]
-    assert len(warned) == 1
-    assert "storm" in warned[0] and "RAINFALL_RUNOFF_MODEL" in warned[0] and "Horton" not in warned[0]
-    assert "3.0" not in warned[0] and "12.5" not in warned[0]
+async def test_horton_refuses_measured_rain(ros_run):
+    with pytest.raises(Exception, match="rain.*RAINFALL_RUNOFF_MODEL"):
+        await ros_run(keywords={"INITIAL_WATER_CONTENT": 0.15, "RAINFALL_RUNOFF_MODEL": 2},
+                      rain=Rain.every(3600.0, [3.0, 12.5, 0.0]))
 
 
 def test_the_unused_input_warning_names_identifiers_only_and_never_a_value():

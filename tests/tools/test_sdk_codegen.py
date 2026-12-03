@@ -293,3 +293,88 @@ def test_asker_seats_a_required_value_in_place(tmp_path, monkeypatch):
     model = runpy.run_path(str(path))["m"]
     assert model.run(plan=True).form.ready
     assert path.read_text() == text.replace("= ...  #", "= 300  #")
+
+
+def test_rain_case_replay_fills_the_clocked_slot_without_a_ranker(tmp_path):
+    from trid3nt.assist.codegen import draft
+    from trid3nt.inputs import Rain
+
+    root = tmp_path / "rain"
+    model = case(root, strict=True).model("telemac_rain_on_grid")
+    source = draft(model, {"rain": Rain.every(900, [1, 2, 0])}, Form({}, ready=False))
+    path = root / "case.py"
+    path.write_bytes(source.body)
+    probe = '''
+import asyncio, runpy, sys
+sys.modules["trid3nt_harness"] = None
+sys.modules["trid3nt_server"] = None
+from trid3nt.runtime import fill
+m = runpy.run_path(sys.argv[1])["m"]
+assert "rain" not in m._chains
+rain = m._workflow.input("rain")
+domain = m._workflow.input("domain")
+env = fill._Env(data={"rain": rain, "domain": domain}, supplied={"rain": m._stated["rain"]})
+value = asyncio.run(fill._produce(env, rain))
+assert value.interval_s == 900 and value.series.values == (1, 2, 0)
+'''
+    result = subprocess.run([sys.executable, "-c", probe, str(path)], cwd=tmp_path,
+                            env={**os.environ, "PYTHONPATH": str(_ROOT)}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_generated_input_blocks_follow_physical_group_order(tmp_path):
+    from trid3nt.assist.codegen import _render
+
+    model = case(tmp_path).model("telemac_rain_on_grid")
+    text = _render("telemac_rain_on_grid", model,
+                   {"rain": {"mm_per_day": 50}, "landcover": "cover.tif",
+                    "rivers": "rivers.geojson", "bed": 3, "domain": [[0, 0], [1, 0], [1, 1]]},
+                   Form({}, ready=False))
+    block = text.split("# %% Inputs\n", 1)[1].split("# %% Run", 1)[0]
+    assert block.index("m.domain") < block.index("m.bed") < block.index("m.rivers") < block.index("m.landcover") < block.index("m.rain")
+    assert "\n\n" in block
+    assert "m.bed       = " in block and "m.rivers    = " in block
+
+
+def _rain_replay_stubs(monkeypatch):
+    from trid3nt.engines.telemac import workflow as tw
+    from trid3nt.engines.telemac.authoring import rating_curve
+
+    _SUPPORT["_stubbed"](monkeypatch)
+
+    async def sheet(*, write, **kwargs):
+        rain = kwargs["produced"]["rain"]
+        await write(f"RAIN {rain.interval_s} {list(rain.series.values)}")
+        return {"name": "sheet"}
+
+    async def rating(**kwargs):
+        return {"at_boundary": 1, "of_boundaries": 1, "rows": [(0, 0), (1, 1)], "note": "offline"}
+
+    monkeypatch.setattr(tw, "fill_sheet", sheet)
+    monkeypatch.setattr(rating_curve, "settle_outlet_rating", rating)
+
+
+def test_generated_rain_case_replays_its_deck_without_a_ranker(monkeypatch, tmp_path):
+    from trid3nt.inputs import Rain
+
+    _rain_replay_stubs(monkeypatch)
+    bootstrap = tmp_path / "support"
+    bootstrap.mkdir()
+    (bootstrap / "sitecustomize.py").write_text(
+        "import runpy, pytest\n"
+        f"runpy.run_path({str(Path(__file__).resolve())!r})['_rain_replay_stubs'](pytest.MonkeyPatch())\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(bootstrap), str(_ROOT)]))
+    root = tmp_path / "case"
+    m = case(root, strict=True).model("telemac_rain_on_grid",
+        pour_point=[-122.669784, 45.518485],
+        domain=[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198], [-122.6769, 45.5198]],
+        bed=4.0, rivers={"fixture": "rivers"}, landcover={"fixture": "landcover"},
+        rain=Rain.every(900, [1, 2, 0]), mesh_resolution_m=40.0, event_time="none")
+    planned = m.run(plan=True)
+    assert planned.form.checked, planned.form.refusal
+    body = (root / "case.py").read_text()
+    assert "optional_find" not in body and "trid3nt.inputs.Rain(" in body
+    from trid3nt.assist.codegen import _standalone
+    digest, refusal = _standalone(root / "case.py")
+    assert refusal is None and digest == planned.form.deck.sha256

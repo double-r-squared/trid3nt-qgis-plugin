@@ -434,7 +434,7 @@ async def resolve_gaps(model: Model) -> None:
         if not isinstance(expr, ast.Constant) or expr.value is not Ellipsis:
             expr = None
         shape = getattr(row, "type", None)
-        expected = f"{name} ({getattr(row, 'desc', '') or getattr(shape, '__name__', None) or 'declared value'})"
+        expected = f"{name} ({getattr(row, 'desc', '') or getattr(getattr(row, 'slot', None), 'desc', '') or getattr(shape, '__name__', None) or 'declared value'})"
 
         async def take(value: Any) -> Any:
             if shape is Point:
@@ -689,12 +689,21 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
             inputs.setdefault(name, verdict.value)
 
     lines.extend(("", "# %% Inputs"))
-    names = dict.fromkeys((*inputs, *form.choices))
-    if "domain" in names:
-        lines.extend(_input_lines(model, "domain", inputs, form))
-        del names["domain"]
-    for name in names:
-        lines.extend(_input_lines(model, name, inputs, form))
+    names = list(dict.fromkeys((*inputs, *form.choices)))
+    groups = (("domain",), ("bed", "rivers", "waterbodies", "landcover"),
+              ("soil",), ("rain", "recharge", "level", "weather"))
+    grouped = [[name for name in group if name in names] for group in groups]
+    grouped.append([name for name in names if not any(name in group for group in groups)])
+    for group in (group for group in grouped if group):
+        if lines[-1] != "# %% Inputs":
+            lines.append("")
+        width = max(len(_target(name)) for name in group)
+        for name in group:
+            rows = _input_lines(model, name, inputs, form)
+            target = _target(name)
+            if rows and rows[0].startswith(target + " = "):
+                rows[0] = target.ljust(width) + rows[0][len(target):]
+            lines.extend(rows)
     return "\n".join([*lines, _RUN])
 
 
@@ -743,6 +752,16 @@ def _set(model: Model, name: str, value: Any) -> str:
 
 
 def _literal(value: Any) -> str:
+    from trid3nt.inputs.rain import DesignStorm, Rain
+    from trid3nt.inputs.temporal import Series
+
+    if isinstance(value, DesignStorm):
+        return f"trid3nt.inputs.DesignStorm(mm_per_day={_literal(value.mm_per_day)}, hours={_literal(value.hours)})"
+    if isinstance(value, Rain):
+        return f"trid3nt.inputs.Rain({_literal(value.series)}, {_literal(value.interval_s)})"
+    if isinstance(value, Series):
+        return (f"trid3nt.inputs.Series({_literal(list(value.times_s))}, {_literal(list(value.values))}, "
+                f"units={_literal(value.units)})")
     if value is Ellipsis:
         return "..."
     if value is None or type(value) in (bool, int, str) or (type(value) is float and math.isfinite(value)):

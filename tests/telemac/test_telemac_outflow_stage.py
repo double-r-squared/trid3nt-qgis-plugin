@@ -250,13 +250,12 @@ def test_the_flow_range_is_the_gross_rain_rate_on_the_meshed_area():
     assert "1.000 km2" in basis and "36 mm/h" in basis
 
     from trid3nt.inputs.rain import Rain
-    from trid3nt.engines.telemac.modules.telemac2d import storm_rain
 
     # A stated series is hourly; a record's rate is over its OWN interval.
-    stated = storm_rain([3.0, 12.5, 0.0], Rain.every(900.0, [1.0, 1.0]))
+    stated = Rain.every(3600.0, [3.0, 12.5, 0.0])
     peak, _basis = CURVE._rain_ceiling(stated.peak_mm_per_s / 1000.0, cells, xy)
     assert peak == pytest.approx(0.0125 / 3600.0 * 1.0e6)
-    record = storm_rain(None, Rain.every(900.0, [3.0, 12.5, 0.0]))
+    record = Rain.every(900.0, [3.0, 12.5, 0.0])
     peak, _basis = CURVE._rain_ceiling(record.peak_mm_per_s / 1000.0, cells, xy)
     assert peak == pytest.approx(0.0125 / 900.0 * 1.0e6)
 
@@ -269,10 +268,9 @@ def test_a_catchment_with_no_rain_stated_fetched_or_designed_refuses_by_name():
     with pytest.raises(TelemacError) as excinfo:
         asyncio.run(CURVE.settle_outlet_rating(
             mesh={}, files={}, landcover=None, roughness={}, unmapped=None,
-            friction_law=4))
+            friction_law=4, rain=None))
     assert excinfo.value.error_code == "TELEMAC_STORM_EMPTY"
-    assert "no rainfall series" in str(excinfo.value)
-    assert "no design rate" in str(excinfo.value)
+    assert "rain" in str(excinfo.value) and "DesignStorm" in str(excinfo.value)
 
 
 def test_the_curve_is_spaced_EVENLY_IN_DISCHARGE_so_the_low_end_is_not_a_cliff():

@@ -43,25 +43,24 @@ carbon = find("soil", of="organic_carbon").fetch("fetch_soilgrids", depth="0-5cm
 class INPUTS:
     pour_point = Input()
 
-    rain_series_mm = Input().stated()
-    design_storm_mm_per_day = Input().stated()
-
     mesh_resolution_m = RESOLUTION
     mesh_max_edge_m = MAX_EDGE
 
     domain = Input(DOMAIN).find("hydrography", kind="basin", at="pour_point",
                                 span_km=_BASIN_WINDOW_KM)
-    bed = Input(BED).find("terrain")
-    rivers = Input().find("hydrography", geometry="polyline")
+
+    bed       = Input(BED).find("terrain")
+    rivers    = Input().find("hydrography", geometry="polyline")
     landcover = Input().find("land cover")
+
     soil = Input(SOIL, default=sand.pipe(green_ampt_parameters, silt=silt, clay=clay, organic_carbon=carbon)).find("soil")
-    rain = Input(RAIN).find("precipitation series").optional_find()
+
+    rain = Input(RAIN).find("precipitation series")
 
 
 _OUTLET = Measured(
     "outlet", kind="rating",
-    reads={"landcover": "landcover", "mm_per_day": "design_storm_mm_per_day",
-           "series": "rain_series_mm", "record": "rain"},
+    reads={"landcover": "landcover", "rain": "rain"},
     asked={"roughness": LANDCOVER_CN_MANNING, "unmapped": LANDCOVER_UNMAPPED})
 
 
@@ -92,11 +91,7 @@ class STEERING(T2D):
     # Green-Ampt
     RAINFALL_RUNOFF_MODEL = 3
 
-    storm = Storm(mm_per_day="design_storm_mm_per_day",
-                  hours=6.0,
-                  series="rain_series_mm",
-                  record="rain",
-                  tracers=0)
+    storm = Storm(rain="rain", tracers=0)
     green_ampt = GreenAmpt(soil="soil", landcover="landcover",
                            table=LANDCOVER_CN_MANNING, unmapped=LANDCOVER_UNMAPPED)
 

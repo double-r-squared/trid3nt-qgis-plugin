@@ -270,6 +270,9 @@ async def _matched(env: _Env, decl: Input) -> Any:
             f"draw or supply {decl.name} itself.",
             error_code="DATA_NEED_UNPLACED", step=_data_step_label(decl.name))
     if "takes" not in _RANKED and not _pick(env, decl, decl.data_class):
+        if decl.slot is not None and decl.slot.name == "rain":
+            raise StepFailedError(f"{decl.name}: state {decl.slot.desc}.", error_code=_UNSTATED,
+                                  step=_data_step_label(decl.name))
         raise _unstated(decl.name)
     await _somewhere_to_ask(env)
     if decl.slot is BED:
@@ -293,7 +296,9 @@ async def _matched(env: _Env, decl: Input) -> Any:
         env, decl, decl.data_class, decl.name,
         read=lambda answer, row: _ingested(env, decl, answer, row, beside))
     if value is None and not decl.optional:
-        raise StepFailedError(choice.sentence, error_code="DATA_NEED_UNMATCHED",
+        sentence = (f"{choice.sentence} State {decl.slot.desc}."
+                    if decl.slot is not None and decl.slot.name == "rain" else choice.sentence)
+        raise StepFailedError(sentence, error_code="DATA_NEED_UNMATCHED",
                               step=_data_step_label(decl.name))
     return value
 

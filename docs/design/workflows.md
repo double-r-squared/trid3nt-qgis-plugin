@@ -784,13 +784,11 @@ A measured storm compiles the routine OF THE DECK'S MODEL with the block-hyetogr
 engine's v9.0.0 source with RAINDEF=3 and no other change). Roughness is Manning n off the same
 land-cover table `telemac_rain_on_grid` reads.
 
-RAINFALL-RUNOFF MODEL 2 (Horton) reads only the constant RAIN_MMPD keyword (`runoff_horton.f` fixes its rain
-definition; no routine of it reads a hyetograph). A deck stating model 2 beside a measured series or matched record
-runs on the constant rate and journals the generic `INPUT_NOT_USED` warning (`trid3nt/errors.py`,
-`unused_input_warning`): code, "the storm input was handed and is not used, because the option stated under
-RAINFALL_RUNOFF_MODEL does not read it", and what to do. A warning names only the slot and the keyword identifier,
-never a source's or a person's value, and is a run note opening with its code. The ask card's badge and the AUTO
-note read "derived from <source slot>" off the module's ASKED declaration.
+Rain is one input: a precipitation find, a clocked `Series`, `Rain.every` with its
+step in seconds, or `DesignStorm` with a required rate in mm/day and optional duration
+in hours. JSON callers may state the rate and hours in a mapping, or `values` and `step_s` together. A bare list refuses for its step. An unstated duration leaves TELEMAC's
+native duration. RAINFALL-RUNOFF MODEL 2 (Horton) cannot read a measured series and
+refuses it by name; it accepts a constant design storm.
 
 ## MODFLOW - a sheet over the accepted mesh
 

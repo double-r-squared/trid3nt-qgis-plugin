@@ -201,6 +201,9 @@ _RECALL_FIXTURE = [
      "telemac_rain_on_soil"),
     ("rainfall runoff from the soil texture's conductivity and suction instead of a curve number",
      "telemac_rain_on_soil"),
+    ("outlet hydrograph for a design storm falling on the catchment a pour point drains, rain-on-grid overland flow", "telemac_rain_on_grid"),
+    ("drive the runoff from the real hourly rainfall record of a past storm rather than a design storm", "telemac_rain_on_grid"),
+    ("outlet hydrograph from a past storm's real rainfall infiltrating by Green-Ampt into SoilGrids soil", "telemac_rain_on_soil"),
     ("calibrate this groundwater model against the measured well levels", "calibrate"),
     ("tune the run's parameters so it matches what was measured", "calibrate"),
 ]

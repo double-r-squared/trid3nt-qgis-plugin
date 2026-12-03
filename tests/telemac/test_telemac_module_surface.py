@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from trid3nt.engines.telemac.modules.telemac2d import Storm
+from trid3nt.inputs import DesignStorm
 from trid3nt.engines.telemac.modules import (
     Sheet,
     SheetIncomplete,
@@ -189,11 +190,11 @@ def test_a_body_is_static_and_no_fill_changes_what_it_asserts():
     is imported, so two fills of the same body start from the same statement."""
     class RIVER(T2D):
         SOLVER = 1
-        storm = Storm(mm_per_day="storm_mm_per_day", hours=None)
+        storm = Storm(rain="storm_mm_per_day")
 
     before = dict(RIVER.ASSERTED)
-    fill(RIVER, params={"storm_mm_per_day": 6.0}, produced=_SETTLED)
-    fill(RIVER, params={"storm_mm_per_day": 9.0}, produced=_SETTLED,
+    fill(RIVER, params={"storm_mm_per_day": DesignStorm(6.0)}, produced=_SETTLED)
+    fill(RIVER, params={"storm_mm_per_day": DesignStorm(9.0)}, produced=_SETTLED,
          SOLVER=3)
     assert dict(RIVER.ASSERTED) == before
 
@@ -444,9 +445,9 @@ def test_rain_carries_one_value_per_tracer():
     carries none of them - which is the array a hand-written deck gets wrong the
     moment a coupling adds a tracer behind the dye."""
     slots, _ = T2D.COMPOSITES["storm"].expand(
-        Storm(mm_per_day=3.5, hours=None, tracers=4))
+        Storm(rain=DesignStorm(3.5), tracers=4))
     assert slots["VALUES_OF_TRACERS_IN_THE_RAIN"] == [0.0, 0.0, 0.0, 0.0]
-    dry, _ = T2D.COMPOSITES["storm"].expand(Storm(mm_per_day=3.5, hours=None))
+    dry, _ = T2D.COMPOSITES["storm"].expand(Storm(rain=DesignStorm(3.5)))
     # A run with no tracers states no rainwater concentrations at all: an empty
     # list is a keyword with nothing after it, not the absence of one.
     assert "VALUES_OF_TRACERS_IN_THE_RAIN" not in dry
@@ -1184,7 +1185,8 @@ async def _answer(emitter: _Emitter, *replies) -> None:
 
 class _CARD(T2D):
     DURATION = 600.0
-    storm = Storm(mm_per_day="storm_mm_per_day", hours=None)
+    from trid3nt.engines.telemac.modules.telemac2d import Wind
+    wind = Wind(speed_mps="storm_mm_per_day", from_deg=270.0)
 
 
 def _card_run(monkeypatch, *replies, spent=(), seat=None,
@@ -1215,7 +1217,7 @@ def test_a_template_param_edited_on_the_card_lands_and_the_card_redraws(
     sheet, emitter = _card_run(
         monkeypatch, ("narrow_scope", {"storm_mm_per_day": 9.0}),
         ("proceed", None))
-    assert dict(sheet.resolved())["RAIN OR EVAPORATION IN MM PER DAY"] == 9.0
+    assert dict(sheet.resolved())["SPEED AND DIRECTION OF WIND"][0] == 9.0
     drawn = [{row.name: row.value for row in card.param_sheet.rows}
              for card in emitter.sent]
     assert [card["storm_mm_per_day"] for card in drawn] == [6.0, 9.0]
@@ -1225,7 +1227,7 @@ def test_the_deck_is_written_before_each_card_is_drawn(monkeypatch):
     seen = []
 
     async def write(sheet):
-        seen.append(dict(sheet.resolved())["RAIN OR EVAPORATION IN MM PER DAY"])
+        seen.append(dict(sheet.resolved())["SPEED AND DIRECTION OF WIND"][0])
 
     _sheet, emitter = _card_run(
         monkeypatch, ("narrow_scope", {"storm_mm_per_day": 9.0}),

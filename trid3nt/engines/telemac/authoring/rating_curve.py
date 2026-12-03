@@ -10,6 +10,7 @@ import asyncio
 from typing import Any, Mapping, Sequence
 
 from trid3nt.inputs.run_notes import journal_note
+from trid3nt.inputs.rain import DesignStorm, Rain
 from trid3nt.mesh.shared.nodes import (
     accepted_mesh_nodes,
     sample_layer_at_nodes,
@@ -145,24 +146,16 @@ async def settle_outlet_rating(
     roughness: Mapping[Any, Any],
     unmapped: Any,
     friction_law: int,
-    mm_per_day: float | None = None,
-    series: Any = None,
-    record: Any = None,
+    rain: Rain | DesignStorm,
 ) -> dict[str, Any]:
     """The stage-discharge curve the catchment's outlet holds, and which boundary reads it.
 
     Section, slope and roughness are measured off the accepted mesh; the flow range is the gross
     rain on it. ``friction_law`` is the deck's, so the curve matches the roughness the run solves at.
     """
-    from ..modules.telemac2d import storm_rain
-
-    measured = storm_rain(series, record)
-    if measured is None and mm_per_day is None:
-        raise TelemacError(
-            "no rain reaches this run: no rainfall series was stated, no "
-            "rainfall record was fetched for its window, and no design rate "
-            "in mm per day was stated. State one of them.",
-            error_code="TELEMAC_STORM_EMPTY")
+    if not isinstance(rain, (Rain, DesignStorm)):
+        raise TelemacError("rain needs a precipitation record, clocked series, or DesignStorm.",
+                           error_code="TELEMAC_STORM_EMPTY")
     topology, outlet_boundary, outlet_prescribes, n_liquid = _outlet_boundary(files)
     if outlet_prescribes != "elevation":
         raise TelemacError(
@@ -175,8 +168,8 @@ async def settle_outlet_rating(
         accepted_mesh_nodes, mesh)
     # A measured storm is gross mm per interval; a design storm is the engine's keyword in mm/day. Both become depth per second over the meshed area.
     q_ceiling, q_ceiling_basis = _rain_ceiling(
-        measured.peak_mm_per_s / 1000.0 if measured is not None
-        else float(mm_per_day) / 1000.0 / 86400.0, cells, points_utm)
+        rain.peak_mm_per_s / 1000.0 if isinstance(rain, Rain)
+        else float(rain.mm_per_day) / 1000.0 / 86400.0, cells, points_utm)
     manning = await asyncio.to_thread(
         _outlet_manning, landcover, lonlat[_outlet_nodes(topology)], roughness,
         unmapped)

@@ -72,8 +72,7 @@ def _measurements(values: Mapping[str, Any]) -> dict[str, Measured]:
     return {"outlet": Measured(
         "outlet", kind="rating",
         reads={"landcover": infiltration.get("landcover"),
-               "mm_per_day": storm.get("mm_per_day"), "series": storm.get("series"),
-               "record": storm.get("record")},
+               "rain": storm.get("rain")},
         asked={"roughness": infiltration.get("table"), "unmapped": infiltration.get("unmapped")})}
 
 
@@ -87,8 +86,6 @@ class BareTelemacWorkflow(BareWorkflow):
             return None
         defaults = hydrate((
             Input(name="pour_point"),
-            Input(name="rain_series_mm").stated(),
-            Input(name="design_storm_mm_per_day").stated(),
             Input(name="curve_number").stated(),
             Input(name="steep_slope_correction", type=bool).stated(),
             RESOLUTION,

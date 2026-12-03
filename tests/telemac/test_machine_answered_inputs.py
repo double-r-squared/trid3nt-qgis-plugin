@@ -11,7 +11,7 @@ from trid3nt.templates import get
 
 
 @pytest.mark.parametrize("workflow, names", [
-    (get("telemac_rain_on_grid").fn.workflow, ("curve_number", "rain_series_mm", "design_storm_mm_per_day")),
+    (get("telemac_rain_on_grid").fn.workflow, ("curve_number",)),
     (bed_scour.telemac_bed_scour.workflow, ("sediment_gradation",)),
 ])
 def test_an_input_the_machinery_answers_is_stated_only(workflow, names):
@@ -33,5 +33,5 @@ def test_unstated_gradation_leaves_the_decks_single_class_and_stated_wins():
     assert len(stated["CLASSES_SEDIMENT_DIAMETERS"]) == 2
 
 
-def test_the_rain_record_is_asked_without_refusing_where_none_covers():
-    assert get("telemac_rain_on_grid").fn.workflow.input("rain").optional
+def test_the_rain_record_is_required():
+    assert not get("telemac_rain_on_grid").fn.workflow.input("rain").optional

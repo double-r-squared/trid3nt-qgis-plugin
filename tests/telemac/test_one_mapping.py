@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from trid3nt.inputs import Rain
 
 from trid3nt.entries import CATALOGS
 TEMPLATE_ENTRIES = CATALOGS["template"]
@@ -127,8 +128,7 @@ _STATED = {"pour_point": [-82.42, 43.0],
            "seed": [-82.42, 43.0], "seed_point": [-82.42, 43.0],
            "release": [-82.42, 43.0], "outfall_coords": [-82.42, 43.0],
            "sediment_gradation": "fine sand",
-           "rain_series_mm": [0.0, 5.0, 10.0],
-           "design_storm_mm_per_day": 50.0, "curve_number": 70.0,
+           "rain": Rain.every(3600.0, [0.0, 5.0, 10.0]), "curve_number": 70.0,
            "event_time": "2024-06-01T00:00:00Z"}
 
 

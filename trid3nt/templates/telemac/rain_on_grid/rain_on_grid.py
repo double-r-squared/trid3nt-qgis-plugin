@@ -8,10 +8,12 @@ from trid3nt.engines.telemac.modules.telemac2d import (
 if "c" in globals():
     m = c.model("telemac2d")
     m.domain = find(data_class="hydrography", kind="basin", at="pour_point", span_km=15.0)
-    m.bed = find(data_class="terrain")
-    m.rivers = find(data_class="hydrography", geometry="polyline")
+
+    m.bed       = find(data_class="terrain")
+    m.rivers    = find(data_class="hydrography", geometry="polyline")
     m.landcover = find(data_class="land cover")
-    m.rain = find(data_class="precipitation series").optional_find()
+
+    m.rain = find(data_class="precipitation series")
     m.steep_slope_correction = False
     m.mesh_max_edge_m = 300.0
     m.mesh_recipe = CHANNEL_MESH
@@ -42,11 +44,7 @@ if "c" in globals():
     # SCS Curve Number
     m.RAINFALL_RUNOFF_MODEL = 1
 
-    m.storm = Storm(mm_per_day="design_storm_mm_per_day",
-                  hours=6.0,
-                  series="rain_series_mm",
-                  record="rain",
-                  tracers=0)
+    m.storm = Storm(rain="rain", tracers=0)
     m.infiltration = Infiltration(
         landcover="landcover",
         table=LANDCOVER_CN_MANNING, unmapped=LANDCOVER_UNMAPPED,

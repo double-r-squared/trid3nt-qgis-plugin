@@ -9,9 +9,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
-from trid3nt.errors import unused_input_warning
 from trid3nt.inputs.run_notes import journal_note
-from trid3nt.inputs.rain import Rain
+from trid3nt.inputs.rain import DesignStorm, Rain
 from trid3nt.inputs.series import align
 from trid3nt.inputs.temporal import RATE, STATE, Series
 
@@ -676,34 +675,12 @@ def _rating(value: Mapping[str, Any]) -> tuple[Mapping[str, Any],
             {RATING_FILENAME: "\n".join(lines) + "\n"})
 
 
-# The interval a rainfall series STATED on the call is accumulated over; a fetched record carries its own.
-_STORM_INTERVAL_S = 3600.0
+def Storm(*, rain: Any, tracers: Any = 0) -> Mapping[str, Any]:  # noqa: N802
+    """The rain over the domain, measured or stated as a constant design rate."""
+    return MappingProxyType({"rain": rain, "settled": "settled", "tracers": tracers})
 
 
-def Storm(*, mm_per_day: Any, hours: Any,  # noqa: N802
-          series: Any = None, record: Any = None,
-          tracers: Any = 0) -> Mapping[str, Any]:
-    """The storm over the domain: a measured record, or a constant design rate.
-
-    A stated hourly gross-mm ``series`` wins, else the ingested ``record``; with neither, the constant rate over ``hours`` (RAIN OR EVAPORATION IN MM PER DAY's unit).
-    """
-    return MappingProxyType({"mm_per_day": mm_per_day, "hours": hours,
-                             "settled": "settled", "series": series,
-                             "record": record, "tracers": tracers})
-
-
-def storm_rain(series: Any, record: Rain | None) -> Rain | None:
-    """The measured storm of a run: the series stated on the call over the record ingested for its window, or neither."""
-    if series is None:
-        return record
-    if len(series) < 2:
-        raise ValueError(f"a measured storm carries {len(series)} interval(s); "
-                         "a hyetograph needs at least two. Widen the window, or "
-                         "state a design rate.")
-    return Rain.every(_STORM_INTERVAL_S, series)
-
-
-# The engine fixes this model's rain to the constant keyword: no routine of it reads a hyetograph, so a handed storm is warned unused.
+# This model reads the constant rain keyword and cannot apply a hyetograph.
 _HORTON_MODEL = 2
 
 
@@ -713,35 +690,30 @@ def _storm(value: Mapping[str, Any], *, run: Mapping[str, Any] | None = None
 
     A record is ``[t_end_s, gross_mm]`` blocks with a dry tail past the last instant so the recession limb can fall; a design rate is the engine's constant branch.
     """
-    rain = storm_rain(value.get("series"), value.get("record"))
-    if rain is None:
-        rate = value["mm_per_day"]
-        if rate is None:
-            return ({}, {})
+    rain = value.get("rain")
+    if isinstance(rain, DesignStorm):
+        hours = rain.hours
         return ({"RAIN_OR_EVAPORATION": True,
-                 "RAIN_OR_EVAPORATION_IN_MM_PER_DAY": float(rate),
+                 "RAIN_OR_EVAPORATION_IN_MM_PER_DAY": float(rain.mm_per_day),
                  **_rain_tracers(value["tracers"]),
-                 # A window is stated only when it closes inside the run; a storm outlasting the horizon never stops.
-                 **({} if value["hours"] is None
-                    or float(value["hours"]) * _STORM_INTERVAL_S
-                    >= float(value["settled"]["until_s"])
-                    else {"DURATION_OF_RAIN_OR_EVAPORATION_IN_HOURS":
-                          float(value["hours"])})}, {})
+                 **({} if hours is None or float(hours) * 3600.0 >= float(value["settled"]["until_s"])
+                    else {"DURATION_OF_RAIN_OR_EVAPORATION_IN_HOURS": float(hours)})}, {})
+    if not isinstance(rain, Rain):
+        raise SlotRefused("rain needs a precipitation record, clocked series, or DesignStorm.")
     model = (run or {}).get("RAINFALL_RUNOFF_MODEL")
     if model is not None and int(model) == _HORTON_MODEL:
-        journal_note(unused_input_warning(slot="storm", option="RAINFALL_RUNOFF_MODEL"))
-        return _storm({**value, "series": None, "record": None}, run=run)
+        raise SlotRefused("rain: RAINFALL_RUNOFF_MODEL 2 needs a constant DesignStorm.")
     # A block is written by the instant it CLOSES at; one closed before the run opens is not this run's rain, and one open across the run's zero gives the share that falls after it.
     blocks = [(opens + rain.interval_s,
                max(0.0, depth) * min(1.0, (opens + rain.interval_s) / rain.interval_s))
               for opens, depth in zip(rain.series.times_s, rain.series.values)
               if opens + rain.interval_s > 0.0]
     keywords, files = _blocks_file(blocks, value["settled"]["until_s"],
-                                   (run or {}).get("RAINFALL_RUNOFF_MODEL"))
+                                   (run or {}).get("RAINFALL_RUNOFF_MODEL"), rain.interval_s)
     return ({**keywords, **_rain_tracers(value["tracers"])}, files)
 
 
-def _blocks_file(blocks: Any, until_s: Any, model: Any = None
+def _blocks_file(blocks: Any, until_s: Any, model: Any, interval_s: float
                  ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """Gross rain per interval -> the block file and the deck's ``model``'s routine that reads it.
 
@@ -763,7 +735,7 @@ def _blocks_file(blocks: Any, until_s: Any, model: Any = None
         previous = t_end
     if not rows:
         raise ValueError("the hyetograph has no intervals.")
-    tail = float(until_s) + _STORM_INTERVAL_S
+    tail = float(until_s) + interval_s
     if rows[-1][0] < tail:
         rows.append((tail, 0.0))
     routine, text = block_routine(model)
@@ -815,7 +787,7 @@ T2D.composites(reads={
                      "initial_abstraction"),
     "green_ampt": ("mesh", "soil", "landcover"),
     "rating": ("measured",),
-    "storm": ("mm_per_day", "hours", "settled", "series", "record", "tracers"),
+    "storm": ("rain", "settled", "tracers"),
     "tracer_names": ("named_by",)},
                sources=_sources, wind=_wind, breach=_breach, atmosphere=expand_atmosphere,
                oil=_oil, coupling=couples(water_column=False),

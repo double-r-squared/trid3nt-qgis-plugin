@@ -11,7 +11,9 @@ from .domain import Domain, domain
 from .extent import Extent
 from .point import Point, PointNotViableError, point_arg
 from .shape import Shape
+from .rain import DesignStorm, Rain
+from .temporal import Series
 
-__all__ = ["Bed", "BoundaryRun", "Domain", "Extent", "Point",
+__all__ = ["DesignStorm", "Rain", "Series", "Bed", "BoundaryRun", "Domain", "Extent", "Point",
            "PointNotViableError", "Shape", "bed", "boundary_runs", "domain",
            "point_arg", "roles_from_runs", "user_input"]

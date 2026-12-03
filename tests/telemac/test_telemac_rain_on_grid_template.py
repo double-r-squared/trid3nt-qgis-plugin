@@ -15,6 +15,7 @@ from trid3nt.engines.telemac.authoring.selafin_io import (
 
 import numpy as np
 import pytest
+from trid3nt.inputs import DesignStorm, Rain
 from trid3nt.inputs.rain import rain
 from trid3nt.inputs.slots import BED, DOMAIN
 from trid3nt.templates import get
@@ -174,8 +175,7 @@ def test_every_declared_param_and_the_two_slots_are_on_the_wire():
 
     wire = set(inspect.signature(fn).parameters)
     assert {p.name for p in value_inputs(fn.workflow)} <= wire
-    assert {"pour_point", "mesh_resolution_m", "design_storm_mm_per_day",
-            "rain_series_mm", "domain", "bed", "mesh"} <= wire
+    assert {"pour_point", "mesh_resolution_m", "rain", "domain", "bed", "mesh"} <= wire
 
 
 def test_no_domain_twin_or_keyword_twin_is_declared():
@@ -261,7 +261,7 @@ def rog_run(monkeypatch, tmp_path):
 
         mesh = _accepted_catchment_mesh()
         asked = {"curve_number": None, "steep_slope_correction": False,
-                 "design_storm_mm_per_day": 600.0, "rain_series_mm": None,
+                 "rain": rain_record or DesignStorm(600.0, 6.0),
                  **params}
         # THE CLOCK IS THE DECK'S: the settle is handed the seconds the deck
         # states, the way the workflow's own stage reads them off it.
@@ -282,7 +282,7 @@ def rog_run(monkeypatch, tmp_path):
                                # The record row is CONTEXT: where the analysis
                                # published nothing over this catchment the row
                                # is absent, and a tail off it reads as nothing.
-                               "rain": rain_record},
+                               "rain": params.get("rain", rain_record or DesignStorm(600.0, 6.0))},
                      params=asked)
         return settled, sheet
 
@@ -375,7 +375,7 @@ async def test_a_measured_series_drives_the_run_through_the_block_file(rog_run):
     """A record is hourly gross millimetres as it was reported; the blocks and
     the routine that reads them per timestep are the module's, not a step of
     this template's own."""
-    settled, sheet = await rog_run(rain_series_mm=[3.0, 12.5, 0.0],
+    settled, sheet = await rog_run(rain=Rain.every(3600.0, [3.0, 12.5, 0.0]),
                                    duration_s=10800.0)
     deck = dict(sheet.resolved())
     assert deck["FORTRAN FILE"] == "user_fortran"
@@ -403,7 +403,7 @@ async def test_a_measured_storm_s_routine_is_staged_and_passes_the_staged_check(
     the deck names a directory the staged check finds beside it."""
     from trid3nt.engines.telemac.authoring import selafin_io, staged_check
 
-    _settled, sheet = await rog_run(rain_series_mm=[3.0, 12.5, 0.0],
+    _settled, sheet = await rog_run(rain=Rain.every(3600.0, [3.0, 12.5, 0.0]),
                                     duration_s=10800.0)
     deck = dict(sheet.resolved())
     rundir = tmp_path / "staged"
@@ -444,7 +444,7 @@ async def test_the_published_record_drives_the_run_where_the_ask_states_none(rog
                         ["10800.000", "2.00000"]]
 
     _settled, stated = await rog_run(rain_record=record,
-                                     rain_series_mm=[9.0, 9.0],
+                                     rain=Rain.every(3600.0, [9.0, 9.0]),
                                      duration_s=10800.0)
     rows = [line.split() for line in stated.files["rog_hyeto.txt"].splitlines()
             if line[:1].isdigit() and " " in line]

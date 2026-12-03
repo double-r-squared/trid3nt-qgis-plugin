@@ -17,7 +17,7 @@ from .fields import Record
 from .observation import ObservationError, _median_gap, convert
 from .temporal import Series, TemporalShapeError
 
-__all__ = ["Rain", "rain"]
+__all__ = ["DesignStorm", "Rain", "rain"]
 
 _CODE = "RAIN_INVALID"
 
@@ -27,6 +27,14 @@ _STATED: Mapping[str, Member] = {
     "time": Member(field="times"),
     "series": Member(field="precip_mm", unit=UnitField(field="units")),
 }
+
+
+@dataclass(frozen=True, slots=True)
+class DesignStorm:
+    """A stated constant rate in mm/day and optional duration in hours."""
+
+    mm_per_day: float
+    hours: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,13 +58,29 @@ class Rain:
 
 
 def rain(source: Any, *, fields: Mapping[str, Member] | None = None, producer: str = "",
-         at: Any = None, label: str = "rain", code: str = _CODE) -> Rain | None:
+         at: Any = None, label: str = "rain", code: str = _CODE) -> Rain | DesignStorm | None:
     """THE ingestion: a fetched rainfall record -> its depths per interval, in millimetres.
 
     The record states its instants under its ``time`` member and its depths under its ``series``
     member, read by the source's ``fields``; ``at`` is the run's zero."""
     if source is None:
         return None
+    if isinstance(source, (Rain, DesignStorm)):
+        return source
+    if isinstance(source, Mapping) and not fields and "mm_per_day" in source:
+        return DesignStorm(source["mm_per_day"], source.get("hours"))
+    if isinstance(source, Mapping) and not fields and "values" in source:
+        if "step_s" not in source:
+            raise ObservationError(code, f"{label} needs its series step_s.")
+        return Rain.every(source["step_s"], source["values"])
+    if isinstance(source, Series):
+        series = source.in_units("mm")
+        gaps = [b - a for a, b in zip(series.times_s, series.times_s[1:])]
+        if any(abs(gap - gaps[0]) > 1e-6 for gap in gaps[1:]):
+            raise ObservationError(code, f"{label} needs a series with a regular step.")
+        return Rain(series, gaps[0])
+    if isinstance(source, (list, tuple)):
+        raise ObservationError(code, f"{label} needs its series step; state Rain.every(step_s, depths_mm).")
     rec = Record(source, dict(fields or _STATED), source=producer or label) \
         if isinstance(source, Mapping) else None
     times = rec.stated("time") if rec is not None else None

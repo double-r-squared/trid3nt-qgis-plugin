@@ -140,7 +140,7 @@ CLOUD = Slot("cloud", ingestion="cloud", classes=frozenset({"cloud cover"}), rec
 #: The rain that falls on the domain: the depth per interval a record reports.
 RAIN = Slot("rain", ingestion="rain",
             classes=frozenset({"precipitation series"}), record=True,
-            reads="record")
+            reads="record", desc="a precipitation record, a clocked Series or Rain.every(step_s, depths_mm), or DesignStorm(mm_per_day, hours=None)")
 
 #: The soil under the domain as four named Green-Ampt parameter rasters.
 SOIL = Slot("soil", ingestion="soil", classes=frozenset({"soil"}),
