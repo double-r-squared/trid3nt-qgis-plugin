@@ -90,7 +90,7 @@ def ros_run(monkeypatch, tmp_path):
             mesh_resolution_m=40.0)
         return fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                     produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
-                              "landcover": {"uri": "s3://cache/lc.tif"}, "soil": soil_value, "rain": asked["rain"]},
+                              "landcover": {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"}, "soil": soil_value, "rain": asked["rain"]},
                     params=asked)
 
     return _fill

@@ -14,6 +14,7 @@ from trid3nt.inputs.rain import DesignStorm, Rain
 from trid3nt.inputs.series import align
 from trid3nt.inputs.temporal import RATE, STATE, Series
 
+from ..authoring.landcover import landcover_rows
 from ..authoring.atmosphere import (ATMOSPHERE_READS, Atmosphere,
                                      expand_atmosphere)
 from ..helpers.solve_cost import solve_wall_seconds
@@ -404,25 +405,28 @@ _AMC_CONDITIONS: Mapping[str, int] = MappingProxyType({
 })
 
 
-LANDCOVER_CN_MANNING: dict[int, tuple[float, float, str]] = {
-    11: (100.0, 0.040, "river/open-water"),
-    12: (100.0, 0.040, "river/open-water"),
-    21: (75.0, 0.050, "open-land"),
-    22: (89.0, 0.100, "urban"),
-    23: (89.0, 0.100, "urban"),
-    24: (89.0, 0.100, "urban"),
-    31: (85.0, 0.020, "bare-rock/scarce-veg"),
-    41: (80.0, 0.200, "forest"),
-    42: (80.0, 0.200, "forest"),
-    43: (80.0, 0.200, "forest"),
-    51: (75.0, 0.050, "open-land"),
-    52: (75.0, 0.050, "open-land"),
-    71: (75.0, 0.050, "open-land"),
-    72: (75.0, 0.050, "open-land"),
-    81: (80.0, 0.050, "open-land"),
-    82: (80.0, 0.050, "open-land"),
-    90: (90.0, 0.200, "marsh"),
-    95: (90.0, 0.200, "marsh"),
+# Curve number and Manning n by land-cover classification (the layer's units stamp), then class code.
+LANDCOVER_CN_MANNING: dict[str, dict[int, tuple[float, float, str]]] = {
+    "nlcd_class_code": {
+        11: (100.0, 0.040, "river/open-water"),
+        12: (100.0, 0.040, "river/open-water"),
+        21: (75.0, 0.050, "open-land"),
+        22: (89.0, 0.100, "urban"),
+        23: (89.0, 0.100, "urban"),
+        24: (89.0, 0.100, "urban"),
+        31: (85.0, 0.020, "bare-rock/scarce-veg"),
+        41: (80.0, 0.200, "forest"),
+        42: (80.0, 0.200, "forest"),
+        43: (80.0, 0.200, "forest"),
+        51: (75.0, 0.050, "open-land"),
+        52: (75.0, 0.050, "open-land"),
+        71: (75.0, 0.050, "open-land"),
+        72: (75.0, 0.050, "open-land"),
+        81: (80.0, 0.050, "open-land"),
+        82: (80.0, 0.050, "open-land"),
+        90: (90.0, 0.200, "marsh"),
+        95: (90.0, 0.200, "marsh"),
+    },
 }
 
 LANDCOVER_UNMAPPED: tuple[float, float, str] = (75.0, 0.050, "open-land")
@@ -434,7 +438,7 @@ def Infiltration(*, landcover: Any, table: Any, unmapped: Any,  # noqa: N802
                  ) -> Mapping[str, Any]:
     """The infiltration surface: a curve number and a roughness at every node, read off the land cover at the mesh's nodes at fill time.
 
-    ``table`` maps a class to ``(CN2, Manning n, label)``; ``unmapped`` is the row for a class outside it; ``uniform_cn`` overrides curve numbers only.
+    ``table`` maps a land-cover classification to its classes, each ``(CN2, Manning n, label)``, and the land cover's own classification picks the table or refuses; ``unmapped`` is the row for a class outside it; ``uniform_cn`` overrides curve numbers only.
     """
     return MappingProxyType({
         "mesh": "mesh", "landcover": landcover, "table": table, "unmapped": unmapped,
@@ -484,19 +488,14 @@ def _infiltration(value: Mapping[str, Any]) -> tuple[Mapping[str, Any],
 
 
 def _landcover_rows(value: Mapping[str, Any], lonlat: Any) -> list[tuple[Any, ...]]:
-    """The land-cover table's row at each node: the class under it, else the ``unmapped`` row."""
-    from trid3nt.mesh.shared.nodes import sample_layer_at_nodes
-
-    table = {int(code): tuple(row) for code, row in dict(value["table"]).items()}
-    return [table.get(int(round(float(code))), tuple(value["unmapped"]))
-            for code in sample_layer_at_nodes(value["landcover"], lonlat, interp="nearest")]
+    return landcover_rows(value["landcover"], lonlat, value["table"], value["unmapped"])
 
 
 def GreenAmpt(*, soil: Any, landcover: Any, table: Any, unmapped: Any  # noqa: N802
               ) -> Mapping[str, Any]:
     """The Green-Ampt surface: the soil's conductivity and the land cover's roughness at every node, read at the mesh's nodes at fill time.
 
-    ``table`` maps a land-cover class to a row whose second column is Manning n; ``unmapped`` is the row for a class outside it.
+    ``table`` maps a land-cover classification to its classes, each a row whose second column is Manning n, and the land cover's own classification picks the table or refuses; ``unmapped`` is the row for a class outside it.
     """
     return MappingProxyType({"mesh": "mesh", "soil": soil, "landcover": landcover,
                              "table": table, "unmapped": unmapped})

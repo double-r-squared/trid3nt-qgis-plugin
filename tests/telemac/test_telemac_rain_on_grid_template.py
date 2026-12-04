@@ -278,7 +278,7 @@ def rog_run(monkeypatch, tmp_path):
             result=STEERING.ASSERTED["RESULTS_FILE"], mesh_resolution_m=40.0)
         sheet = fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                      produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
-                               "landcover": {"uri": "s3://cache/lc.tif"},
+                               "landcover": {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"},
                                # The record row is CONTEXT: where the analysis
                                # published nothing over this catchment the row
                                # is absent, and a tail off it reads as nothing.

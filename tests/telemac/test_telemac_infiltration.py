@@ -12,6 +12,7 @@ import pytest
 
 from trid3nt.mesh.shared.nodes import reproject_nodes_to_utm
 from trid3nt.engines.telemac.modules import T2D
+from trid3nt.runtime.module import SlotRefused
 from trid3nt.engines.telemac.modules.telemac2d import (
     Infiltration, LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED, _huang,
 )
@@ -36,11 +37,12 @@ def test_huang_clamps_above_14_and_caps_at_100():
 
 
 def test_landcover_table_forest_and_urban_and_the_unmapped_row():
-    cn, n, label = LANDCOVER_CN_MANNING[42]  # Evergreen Forest
+    nlcd = LANDCOVER_CN_MANNING["nlcd_class_code"]
+    cn, n, label = nlcd[42]  # Evergreen Forest
     assert (cn, n, label) == (80.0, 0.200, "forest")
-    cn, n, label = LANDCOVER_CN_MANNING[24]  # Developed High Intensity
+    cn, n, label = nlcd[24]  # Developed High Intensity
     assert (cn, n, label) == (89.0, 0.100, "urban")
-    cn, n, label = LANDCOVER_CN_MANNING[11]  # Open Water
+    cn, n, label = nlcd[11]  # Open Water
     assert (cn, n, label) == (100.0, 0.040, "river/open-water")
     assert LANDCOVER_UNMAPPED == (75.0, 0.050, "open-land")
 
@@ -79,7 +81,7 @@ def surface(monkeypatch):
 
     def _expand(**over):
         return T2D.COMPOSITES["infiltration"].apply(Infiltration(**{
-            "landcover": {"uri": "s3://lc/nlcd.tif"},
+            "landcover": {"uri": "s3://lc/nlcd.tif", "units": "nlcd_class_code"},
             "table": LANDCOVER_CN_MANNING, "unmapped": LANDCOVER_UNMAPPED,
             "uniform_cn": None, "steep_slope_correction": False,
             "antecedent_moisture": "normal", "initial_abstraction": 1, **over}),
@@ -166,3 +168,34 @@ def test_the_land_cover_is_read_as_class_codes_never_blended(surface, monkeypatc
                         kernels.append(interp) or np.array([41.0, 22.0, 7.0]))
     surface()
     assert kernels == ["nearest"]
+
+
+@pytest.mark.parametrize("layer, fragment", [
+    ({"uri": "s3://lc/esri.tif", "units": "esri_io_lulc_class_code"},
+     "no curve-number table for esri_io_lulc_class_code land cover"),
+    ({"uri": "s3://lc/unstated.tif"}, "states no classification"),
+    ({"uri": "s3://lc/unstated.tif", "units": ""}, "states no classification"),
+])
+def test_a_land_cover_with_no_table_refuses_by_name(surface, layer, fragment):
+    """An Esri raster is never read against the NLCD table, and a raster that states no classification is read against none."""
+    with pytest.raises(SlotRefused) as refused:
+        surface(landcover=layer)
+    assert fragment in str(refused.value)
+    assert "nlcd_class_code" in str(refused.value)
+    assert "fetch_landcover" in str(refused.value)
+
+
+def test_the_nlcd_path_is_unchanged_by_the_classification_key(surface):
+    """The classification picks the table; the NLCD rows and their deck values are the ones that ran before."""
+    _slots, files = surface(landcover={"uri": "s3://lc/nlcd.tif", "units": "nlcd_class_code"})
+    assert _cn_column(files) == [80.0, 89.0, 75.0]
+    assert _manning_per_node(files) == [0.20, 0.10, 0.05]
+
+
+def test_the_outlet_rating_reads_the_same_classification_key():
+    """The rating curve's roughness comes off the table the deck's does, so an Esri land cover refuses there too."""
+    from trid3nt.engines.telemac.authoring.rating_curve import _outlet_manning
+
+    with pytest.raises(SlotRefused, match="no curve-number table for esri_io_lulc_class_code"):
+        _outlet_manning({"uri": "s3://lc/esri.tif", "units": "esri_io_lulc_class_code"}, _LONLAT,
+                        LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED)

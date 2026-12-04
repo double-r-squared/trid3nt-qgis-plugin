@@ -11,10 +11,8 @@ from typing import Any, Mapping, Sequence
 
 from trid3nt.inputs.run_notes import journal_note
 from trid3nt.inputs.rain import DesignStorm, Rain
-from trid3nt.mesh.shared.nodes import (
-    accepted_mesh_nodes,
-    sample_layer_at_nodes,
-)
+from trid3nt.mesh.shared.nodes import accepted_mesh_nodes
+from .landcover import landcover_rows
 from .topology import RATING_CURVE_ROLE
 from ..errors import TelemacError
 from .accepted_mesh import face_section, mesh_missing, topology_of
@@ -86,9 +84,7 @@ def _outlet_nodes(topology: Mapping[str, Any]) -> list[int]:
 
 def _outlet_manning(landcover: Any, lonlat: Any, roughness: Mapping[Any, Any],
                     unmapped: Any) -> list[float]:
-    table = {int(code): tuple(row) for code, row in dict(roughness).items()}
-    return [float(table.get(int(round(float(code))), tuple(unmapped))[1])
-            for code in sample_layer_at_nodes(landcover, lonlat, interp="nearest")]
+    return [float(row[1]) for row in landcover_rows(landcover, lonlat, roughness, unmapped)]
 
 
 def _measured_outlet(topology: Mapping[str, Any], node_xy: Any, node_bed: Any,
