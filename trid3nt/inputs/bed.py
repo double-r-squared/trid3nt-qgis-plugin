@@ -203,6 +203,8 @@ def elevations(layer: Any, *, frame: Any,
                   if exc.error_code.endswith('DATUMS_DIFFER') else str(exc))
         refused = UserInputError(reason + " Apply to_datum before using this surface.", code=code)
         refused.remedies = ("to_datum",)
+        refused.datum_source = layer
+        refused.datum_frame = frame
         raise refused from exc
     if not (depths or aligned.shift_m):
         return layer

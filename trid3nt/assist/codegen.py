@@ -292,6 +292,11 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
     lines = []
 
     def argument(value: Any) -> str:
+        from trid3nt.inputs.chain import DeclarationRegion
+        from trid3nt.inputs.input import Input
+
+        if isinstance(value, (Input, DeclarationRegion)):
+            return f"m.inputs.{value.name}"
         return variables[value] if isinstance(value, Link) else _literal(value)
 
     def find_call(head: Find) -> str:

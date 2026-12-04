@@ -274,6 +274,9 @@ class Workflow:
         """Every declared row the fill produces, given the names the run already holds; the skeleton names none."""
         return ()
 
+    def source_region(self, name: str, region: tuple[float, ...], run: Mapping[str, Any]) -> tuple[float, ...]:
+        return region
+
     def sheet_doc(self) -> str | None:
         """The ENGINE SURFACE line of this template's docstring, or nothing.
 

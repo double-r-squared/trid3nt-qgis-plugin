@@ -917,7 +917,10 @@ grid is read at its first frame: written at `CLAW_T0` and holding no cell deeper
 `GEO_DRY_TOLERANCE` it refuses `GEOCLAW_NO_WATER` with the same sentence; a run with no fgout
 or a first frame after its start has no such account and passes.
 
-The bed is the engine's own list of topofiles, coarse to fine. The `Topography`
+The bed is the engine's own list of topofiles, coarse to fine. The default deep surface
+is an ETOPO relief data link over the declared grid extent. GeoClaw extends that
+request by one level-1 cell and checks that the topofile set covers the same margin.
+The `Topography`
 composite on the wrapper takes the surfaces in that order, each a bed (a raster or
 a case layer on the run's `vertical_frame`; use `to_datum` where its zero differs), and states one
 `TOPO_TOPOFILES` row per surface. Authoring (`engines/geoclaw/authoring/topo.py`)

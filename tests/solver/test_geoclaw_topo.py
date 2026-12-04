@@ -52,7 +52,7 @@ def _raster(path: Path, west, north, cell, rows, cols, fill_value=None, crs="EPS
 
 def _ladder(tmp_path):
     """SYNTHETIC: a 2 degree surface over the whole box and a 1 degree one inside it."""
-    coarse = _raster(tmp_path / "coarse.tif", -121.0, 1.0, 2.0, 31, 31)
+    coarse = _raster(tmp_path / "coarse.tif", -123.0, 3.0, 2.0, 33, 33)
     fine = _raster(tmp_path / "fine.tif", -80.0, -20.0, 1.0, 10, 10)
     return coarse, fine
 
@@ -92,8 +92,8 @@ def test_two_surfaces_become_two_topofiles_clawpack_reads_back(tmp_path):
     assert sheet.filled["TOPO_TOPOFILES"].value == [[3, "topo_01.tt3"], [3, "topo_02.tt3"]]
     assert "topo.data" in written["written"]
     first, second = _read(rundir / "topo_01.tt3"), _read(rundir / "topo_02.tt3")
-    assert (first.x[0], first.x[-1]) == pytest.approx((-120.0, -60.0))
-    assert (first.y[0], first.y[-1]) == pytest.approx((-60.0, 0.0))
+    assert (first.x[0], first.x[-1]) == pytest.approx((-122.0, -58.0))
+    assert (first.y[0], first.y[-1]) == pytest.approx((-62.0, 2.0))
     assert (second.x[0], second.x[-1]) == pytest.approx((-79.5, -70.5))
     assert (second.y[0], second.y[-1]) == pytest.approx((-29.5, -20.5))
     with rasterio.open(fine) as src:
@@ -128,7 +128,7 @@ def test_a_fine_surface_inside_a_coarse_one_passes_and_a_gap_refuses(tmp_path):
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     text = str(caught.value)
     assert "topofile 1 spans x -120..-82" in text and "topofile 2" in text
-    assert "uncovered part lies within (-82.0, -60.0, -60.0, 0.0)" in text
+    assert "uncovered part lies within (-122.0, -62.0, -58.0, 2.0)" in text
 
 
 def test_a_surface_alone_inside_the_box_refuses(tmp_path):
@@ -166,6 +166,124 @@ def _egm(path):
             "name": "synthetic egm2008 surface"}
 
 
+@pytest.mark.parametrize('template_name', ['geoclaw_tsunami_inundation', 'geoclaw_storm_surge'])
+def test_coarse_topography_is_a_default_etopo_data_link(template_name, tmp_path):
+    from trid3nt import case
+    from trid3nt.inputs.chain import Link
+
+    model = case(tmp_path).model(template_name)
+    row = model._workflow.input('deep_bed')
+    assert row.is_row and isinstance(row.default, Link)
+    assert row.default.action == 'fetch_etopo'
+    assert row.default.args['surface'] == 'relief'
+    assert model._chains['deep_bed'] is row.default
+
+
+@pytest.mark.parametrize('template_name', ['geoclaw_tsunami_inundation', 'geoclaw_storm_surge'])
+def test_a_stated_coarse_surface_supersedes_the_default_link(template_name, tmp_path):
+    from trid3nt import case
+
+    model = case(tmp_path).model(template_name, deep_bed='my-survey.tif')
+    assert model._workflow.input('deep_bed').is_row
+    assert 'deep_bed' not in model._chains
+    assert model._wire()['deep_bed'] == 'my-survey.tif'
+
+
+def test_a_link_region_references_the_models_extent_declaration(tmp_path):
+    from trid3nt import case, find
+
+    model = case(tmp_path).model('geoclaw_tsunami_inundation')
+    model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('fetch_etopo')
+    model.extent = [-120, -60, -60, 0]
+    assert model._chains['deep_bed'].head.options['region'].name == 'extent'
+
+    from trid3nt.errors import DeclarationError
+    other = case(tmp_path / 'other').model('geoclaw_tsunami_inundation')
+    with pytest.raises(DeclarationError, match='another model'):
+        model.deep_bed = find('bathymetry', region=other.inputs.extent).fetch('fetch_etopo')
+
+
+def test_topofiles_cover_a_level1_cell_beyond_the_grid():
+    from types import SimpleNamespace
+    from trid3nt.engines.geoclaw.authoring.grid import check_topofiles
+
+    artifact = SimpleNamespace(mode='claw_grid', probes={'claw_grid': {
+        'lower': [0, 0], 'upper': [10, 10], 'level1_cell_deg': [1, 1]}})
+    header = {'xll': 0, 'yll': 0, 'cellsize': 1, 'ncols': 11, 'nrows': 11, 'registration': 'centre'}
+    with pytest.raises(GeoclawError) as refused:
+        check_topofiles(artifact, [header])
+    assert refused.value.error_code == 'GEOCLAW_TOPO_COVERAGE'
+
+
+@pytest.mark.parametrize('mode', ['auto', 'decline', 'referenced'])
+def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_path, mode):
+    from trid3nt import case, find
+    from trid3nt.engines.geoclaw.workflow import GeoclawWorkflow
+    from trid3nt.runtime import fill as runtime_fill
+    from trid3nt.runtime.workflow import Deck
+    from trid3nt.workspace.model import Staged
+    from trid3nt.assist import codegen
+    from trid3nt.inputs import review
+    from trid3nt_contracts.execution import LayerURI
+
+    coarse, fine = _ladder(tmp_path)
+    requests = []
+
+    async def fetch(env, row, source, request):
+        assert source == 'fetch_etopo'
+        assert request['surface'] == 'relief'
+        requests.append(request)
+        west, south, east, north = request['bbox']
+        assert west <= -120 and south <= -60 and east >= -60 and north >= 0, request['bbox']
+        return LayerURI(layer_id='etopo', name='synthetic relief', uri=coarse, layer_type='raster',
+                        units='m', quantity='elevation', vertical_datum='EGM2008',
+                        datum_offset_m=2.5, datum_offset_frame='NAVD88')
+
+    monkeypatch.setattr(runtime_fill, '_chain_fetch', fetch)
+    async def prepare(self, state):
+        surface = await runtime_fill.read(runtime_fill.production(state), 'deep_bed')
+        _written(tmp_path / 'plan-output', {'deep': surface}, [{'surface': 'deep'}])
+        return Deck(state, run_id='SYNTHETIC', staged={'inputs': []})
+
+    monkeypatch.setattr(GeoclawWorkflow, 'prepare', prepare)
+    monkeypatch.setattr('trid3nt.workspace.model._staged', lambda *_a, **_k: Staged('SYNTHETIC', {}, 'deck'))
+    monkeypatch.setattr(codegen, '_check', lambda source: ('deck', None))
+    if mode == 'decline':
+        async def decline(**_kwargs):
+            return review.ReviewOutcome(False, [], {})
+        monkeypatch.setattr(review, 'gate_input_review', decline)
+    ring = [[-80, -30], [-70, -30], [-70, -20], [-80, -20]]
+    model = case(tmp_path / 'case', strict=True).model(
+        'geoclaw_tsunami_inundation', seed=[-75, -25],
+        source=[-120, -60, -60, 0], approach=[-120, -60, -60, 0], domain=ring,
+        bed=fine, vertical_frame='NAVD88', GEO_SEA_LEVEL=0)
+    if mode == 'referenced':
+        model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('fetch_etopo', surface='relief')
+    model.extent = [-120, -60, -60, 0]
+    planned = model.run(plan=True)
+    if mode == 'decline':
+        assert planned.code == 'BED_INVALID' and 'to_datum' in planned.sentence
+        assert not (model._case.root / 'case.py').exists()
+        return
+    assert planned.form.ready, planned
+    script = (model._case.root / 'case.py').read_text()
+    assert 'm.deep_bed' in script and 'find(' in script and 'fetch_etopo' in script
+    assert '.pipe(_trid3nt_to_datum' in script and '# rank 1 of 1:' in script
+    west, south, east, north = requests[0]['bbox']
+    assert west <= -120 and south <= -60 and east >= -60 and north >= 0
+    graph = model._case.lock.data['chains']['models']['geoclaw_tsunami_inundation']['links']
+    pinned = next(row for row in graph.values() if row['kind'] == 'fetch' and row['source'] == 'fetch_etopo')
+    assert pinned['request']['bbox'] == requests[0]['bbox']
+    assert west < -120 and south < -60 and east > -60 and north > 0
+    from trid3nt.assist.source import Source
+
+    path = model._case.root / 'case.py'
+    before = len(requests)
+    replay = Source(path, path.read_bytes(), path.read_bytes()).model('geoclaw_tsunami_inundation').run(plan=True)
+    assert replay.form.ready, replay
+    assert len(requests) == before
+
+
 def test_a_surface_on_another_zero_without_its_offset_refuses_by_name(tmp_path):
     coarse, _ = _ladder(tmp_path)
 
@@ -173,6 +291,7 @@ def test_a_surface_on_another_zero_without_its_offset_refuses_by_name(tmp_path):
         _sheet({"coarse": _egm(coarse)}, [{"surface": "coarse"}])
 
     assert "EGM2008" in str(caught.value) and "NAVD88" in str(caught.value)
+    assert "to_datum" in str(caught.value)
 
 
 def test_a_surface_on_another_zero_is_written_shifted_by_its_measured_offset(tmp_path, monkeypatch):
@@ -217,8 +336,8 @@ def test_a_projected_surface_is_written_in_lon_lat(tmp_path):
     from pyproj import Transformer
 
     to_m = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
-    west, south = to_m.transform(-121.0, -61.0)
-    east, north = to_m.transform(-59.0, 1.0)
+    west, south = to_m.transform(-124.0, -64.0)
+    east, north = to_m.transform(-56.0, 4.0)
     cell = 20_000.0
     cols, rows = int((east - west) // cell) + 1, int((north - south) // cell) + 1
     projected = _raster(tmp_path / "merc.tif", west, north, cell, rows, cols,

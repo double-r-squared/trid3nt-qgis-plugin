@@ -15,6 +15,7 @@ STORM SURGE from a real hurricane across the sea to a coast - the water height t
 | row | produced by | what it is | datum |
 |---|---|---|---|
 | `extent` | supplied by the caller | a layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
+| `deep_bed` | supplied by the caller | The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the run's vertical frame; unstated, ETOPO 2022 is fetched over the grid. | - |
 | `domain` | supplied by the caller | the closed polygon this run solves over, as a uri, a layer name or a drawn shape. | - |
 | `bed` | matched on a need for bathymetry | The fine rung of the bed over the deep one: ONE bathymetry or survey raster, or a layer name, on the run's vertical frame - the engine takes the finest surface at each point, so the bed takes one surface; unfilled, the run matches a source of bathymetry. | - |
 
@@ -28,7 +29,6 @@ The values the template declares. `desc` is what the model reads when it fills o
 | `season` | year | required | The season (calendar year) of the storm; names are reused across years. |
 | `seed` | - | optional | A point on the water off the coast: where the vertical datum offset is measured and where the gauge stands, as a Point; the pick's {coordinates, name} verbatim, a (lon, lat) pair or 'lat,lon'. An offset of a tidal datum exists at the water only, and the point is never moved. |
 | `level1_cell_m` | m | 27830.0 | The level-1 cell edge along a meridian, in metres; the example's quarter degree. The user's lever for how coarse the open Gulf is, and nothing refuses one. |
-| `deep_bed` | - | optional | The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the run's vertical frame; unstated, ETOPO 2022 is fetched over the grid. |
 | `event_time` | - | optional | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `module` | - | optional | The GeoClaw module the run solves: 'geoclaw' (shallow water) or 'geoclaw_bouss' (the Boussinesq SGN / Madsen-Sorensen equations, the same keywords plus Clawpack's BOUSS_ ones); unstated, the template's own. |
 | `cores` | - | optional | The MPI process count the Boussinesq executable runs under (PETSc's linear solves use them); a whole number from 1 to the docker host's cores, unstated the CONTAINER_CORES setting divided by the threads. Shallow-water runs take none. |

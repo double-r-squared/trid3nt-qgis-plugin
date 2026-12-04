@@ -204,13 +204,13 @@ def test_a_centre_header_short_of_the_box_refuses_naming_both_grids(tmp_path):
 
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     text = str(caught.value)
-    assert "564.062" in text and "x -12.25..11.75" in text
-    assert "x -12..12" in text and "(-12.0, -12.0, 11.75, 11.75)" in text
+    assert "576" in text and "x -12.25..11.75" in text
+    assert "x -12.5..12.5" in text and "(-12.25, -12.25, 11.75, 11.75)" in text
 
 
 def test_the_same_numbers_under_a_corner_header_cover_the_box(tmp_path):
-    check_topofile(_box_art(tmp_path), _header("corner", 49))
-    check_topofile(_box_art(tmp_path), _header("centre", 50))
+    check_topofile(_box_art(tmp_path), _header("corner", 51, xll=-12.75))
+    check_topofile(_box_art(tmp_path), _header("centre", 51, xll=-12.5))
 
 
 def test_a_corner_header_short_of_the_box_refuses(tmp_path):

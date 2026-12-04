@@ -47,10 +47,10 @@ def _fault(**over):
 
 def _bed(path: Path, value: float) -> str:
     """SYNTHETIC: a constant elevation over chile2010's whole level-1 box."""
-    with rasterio.open(path, "w", driver="GTiff", height=31, width=31, count=1,
+    with rasterio.open(path, "w", driver="GTiff", height=33, width=33, count=1,
                        dtype="float32", crs="EPSG:4326", nodata=-9999.0,
-                       transform=from_origin(-121.0, 1.0, 2.0, 2.0)) as dst:
-        dst.write(np.full((31, 31), value, "float32"), 1)
+                       transform=from_origin(-123.0, 3.0, 2.0, 2.0)) as dst:
+        dst.write(np.full((33, 33), value, "float32"), 1)
     return str(path)
 
 

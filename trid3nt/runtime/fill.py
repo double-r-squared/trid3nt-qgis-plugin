@@ -503,7 +503,7 @@ def _chain_source_version(spec: Any) -> str:
 
 async def _chain_request(env: _Env, decl: Input, source: str,
                          options: dict[str, Any], old: Mapping[str, Any], *,
-                         unchanged: bool) -> dict[str, Any]:
+                         unchanged: bool, region: Any = None) -> dict[str, Any]:
     same_source = bool(old and old["source"] == source)
     spec = _spec_of(source) if source else None
     keys = ("source", "request", "rank", "count", "choice", "source_version", "members")
@@ -531,6 +531,11 @@ async def _chain_request(env: _Env, decl: Input, source: str,
     overrides = {key: value for key, value in options.items() if key not in {"purpose", "visualize"}}
     validate_options(spec, overrides)
     ask = await _ask_for(env, choice, decl, explicit_point=True)
+    if region is not None:
+        if 'bbox' not in ask:
+            raise StepFailedError(f'{source} cannot be asked over the declared region.',
+                                  error_code='CHAIN_REGION_INVALID')
+        ask['bbox'] = list(region)
     ask.update(overrides)
     ask.pop("purpose", None)
     ask.pop("visualize", None)

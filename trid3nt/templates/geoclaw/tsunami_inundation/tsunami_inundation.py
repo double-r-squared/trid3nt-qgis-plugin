@@ -7,7 +7,7 @@ import sys
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.inputs import point_arg
-from trid3nt.inputs.input import Input
+from trid3nt.inputs.input import Input, find
 from trid3nt.inputs.slots import BED, DOMAIN, EXTENT
 from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.engines.geoclaw.modules import GEO
@@ -52,15 +52,15 @@ class INPUTS:
         type=float, default=_LEVEL1_M, units="m",
         desc=("The level-1 cell edge along a meridian, in metres; the tutorial's 4 arcminutes. "
               "The user's lever for how coarse the open sea is, and nothing refuses one."))
-    deep_bed = Input(desc=(
+    extent = Input(EXTENT)
+    deep_bed = Input(geometry="raster", default=find("bathymetry", region=extent).fetch(DEEP_BED, surface="relief"), desc=(
         "The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the "
-        "run's vertical frame; unstated, ETOPO 2022 is fetched over the grid.")).stated()
+        "run's vertical frame; unstated, ETOPO 2022 is fetched over the grid."))
 
     initial_surface = Input(desc=(
         "A water surface the run opens at, as a raster of surface elevation on the run's vertical frame: "
         "a source stated by the sea surface it raises, beside the sea-floor rupture; unstated, the sea opens flat.")).stated()
 
-    extent = Input(EXTENT)
     source = Input(EXTENT)
     approach = Input(EXTENT)
     domain = Input(DOMAIN).find(at="seed")

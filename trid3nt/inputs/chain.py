@@ -19,6 +19,12 @@ if TYPE_CHECKING:
 Site = tuple[str, int] | tuple[str, int, int, int, int]
 
 
+@dataclass(frozen=True, eq=False)
+class DeclarationRegion:
+    name: str
+    owner: Any = field(repr=False)
+
+
 def call_site(frame: FrameType) -> Site:
     position = getframeinfo(frame, context=0).positions
     file = frame.f_code.co_filename

@@ -296,6 +296,17 @@ class Source:
         from trid3nt.routines.to_datum import to_datum
         from .codegen import _literal
 
+        if branch.startswith('slot:'):
+            value = self.assignments().get(branch.partition(':')[2])
+            if value is None:
+                raise DeclarationError('Assign the surface link in case.py.', error_code='CASE_CHOICE_SPAN')
+            alias, imports = self._binding(to_datum, 'to_datum')
+            existing = ast.get_source_segment(self.body.decode(), value)
+            args = f'{alias}, {_literal(target)}' + (f', at={_literal(at)}' if at is not None else '')
+            end = _insertion(value.end_lineno, len(self.body.splitlines()[value.end_lineno - 1]))
+            self.replace([*imports, (value, f'({existing}).pipe({args})'),
+                          (end, '  # rank 1 of 1: align the vertical datum')])
+            return
         call = _call_on(self, node.site, 'pipe')
         if call is None or not isinstance(call.func, ast.Attribute):
             raise DeclarationError('Assign the merge link directly in case.py.', error_code='CASE_CHOICE_SPAN')

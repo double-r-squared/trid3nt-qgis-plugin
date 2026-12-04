@@ -14,7 +14,7 @@ from typing import Any, Iterator, Mapping
 
 from trid3nt.assist.selection import Selection
 from trid3nt.errors import DeclarationError
-from trid3nt.inputs.chain import Link
+from trid3nt.inputs.chain import DeclarationRegion, Link
 from trid3nt.inputs.coverage import CoverageScope, acknowledge_coverage
 from trid3nt.inputs.link_values import pipe_value
 from trid3nt.settings import setting
@@ -95,9 +95,18 @@ def _canonical_args(value: Any) -> Any:
 
 
 def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
+    from trid3nt.inputs.input import Input
+
+    def declared(value: Any) -> Any:
+        if isinstance(value, (Input, DeclarationRegion)):
+            return {"declaration": value.name}
+        if isinstance(value, Mapping):
+            return {key: declared(item) for key, item in value.items()}
+        return value
+
     addresses, aliases = _addresses(slots)
     return {address: {"kind": link.kind,
-                      "parent": addresses[link.parent] if isinstance(link.parent, Link) else dict(link.head.options),
+                      "parent": addresses[link.parent] if isinstance(link.parent, Link) else declared(link.head.options),
                       "call": (("" if link.action.implicit else {"select": link.action.rank})
                                if isinstance(link.action, Selection)
                                else _function(link.action)[0] if callable(link.action) else link.action),
@@ -172,8 +181,9 @@ class Chains:
 
     def __init__(self, lock: Any, model: str, slots: Mapping[str, Link],
                  evidence: Mapping[str, Any], scratch: Path, *, served: bool = False,
-                 choices: Mapping[str, tuple[int, int]] | None = None) -> None:
+                 choices: Mapping[str, tuple[int, int]] | None = None, workflow: Any = None) -> None:
         self.model = model
+        self.workflow = workflow
         self.slots = dict(slots)
         self.addresses, self.aliases = _addresses(slots)
         self.old = graphs(lock.data).get(model, {})
@@ -199,6 +209,33 @@ class Chains:
                 and any(report.shortfall is not None and report.shortfall.repairs
                         and state.inputs[name].code == report.shortfall.code
                         for name, report in state.coverage.items() if name in self.slots))
+
+    async def repair_datum(self, env: Any, refused: Exception) -> None:
+        from . import fill
+        from trid3nt.assist.codegen import DatumFix
+        from trid3nt.inputs.review import gate_input_review
+        from trid3nt.inputs.vertical_datum import datum_of
+        from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
+
+        if getattr(refused, 'remedies', ()) != ('to_datum',):
+            return
+        source = getattr(refused, 'datum_source', None)
+        target = getattr(refused, 'datum_frame', None)
+        if source is None or not target:
+            return
+        for name, node in self.slots.items():
+            if env.run.get(name) is not source:
+                continue
+            datum = datum_of(source)
+            sheet = ParamSheet(workflow=self.model, title='Choose a datum move', rows=[
+                ParamSheetRow(name='datum_move', value='1',
+                              options=[ParamOption(value='1', label=f'1. Move {datum} to {target}')],
+                              desc='Align this surface to the run frame.')])
+            decision = await gate_input_review(tool_name=self.model, entries=[],
+                                               params={'datum_move': '1'}, param_sheet=sheet)
+            if decision.proceed and decision.params.get('datum_move') == '1':
+                raise DatumFix(node, f'slot:{name}', target, await fill._question_seed(env)) from refused
+            return
 
     def coverage_scope(self, slot: str, region: Mapping[str, Any], frame: str | None) -> tuple[CoverageScope, Mapping[str, Any]]:
         link = self.slots[slot]
@@ -266,7 +303,26 @@ class Chains:
         libraries = node.libraries
         if node.kind == "find":
             head = node.search(decl)
-            args = {"question": dict(node.head.options), "context": await fill._chain_context(env, head)}
+            region = node.head.options.get('region')
+            if region is not None:
+                from trid3nt.inputs.input import Input
+                from trid3nt.inputs.extent import as_bbox
+
+                if (not isinstance(region, (Input, DeclarationRegion)) or not region.name
+                        or region.name not in env.data or region.name == decl.name):
+                    raise DeclarationError('A link region must name a model declaration.', error_code='CHAIN_REGION_INVALID')
+                bounds = as_bbox(await fill.read(env, region.name))
+                if bounds is None:
+                    raise DeclarationError(f'{region.name} does not state a region.', error_code='CHAIN_REGION_INVALID')
+                if self.workflow is not None:
+                    bounds = self.workflow.source_region(decl.name, bounds, env.run)
+            else:
+                bounds = None
+            question = {k: ({'declaration': v.name} if k == 'region' else v)
+                        for k, v in node.head.options.items()}
+            args = {"question": question, "context": await fill._chain_context(env, head)}
+            if bounds is not None:
+                args['context']['bbox'] = list(bounds)
         elif node.kind == "fetch":
             head = node.search(decl)
             if isinstance(node.action, Selection):
@@ -277,7 +333,8 @@ class Chains:
                 pinned = str(node.action or old.get("source") or "")
             question = upstream[node.parent]["semantic"]
             unchanged = old.get("question") == question and old.get("args") == json.loads(canonical(args))
-            external = await fill._chain_request(env, head, pinned, options, old, unchanged=unchanged)
+            region = upstream[node.parent]['args']['context'].get('bbox') if node.head.options.get('region') is not None else None
+            external = await fill._chain_request(env, head, pinned, options, old, unchanged=unchanged, region=region)
             if address in self.choices:
                 external["rank"], external["count"] = self.choices[address]
             external["question"] = question

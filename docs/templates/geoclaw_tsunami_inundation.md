@@ -15,6 +15,7 @@ A TSUNAMI from a sea-floor rupture across the open sea to a coast, and how far i
 | row | produced by | what it is | datum |
 |---|---|---|---|
 | `extent` | supplied by the caller | a layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
+| `deep_bed` | supplied by the caller | The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the run's vertical frame; unstated, ETOPO 2022 is fetched over the grid. | - |
 | `source` | supplied by the caller | a layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
 | `approach` | supplied by the caller | a layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
 | `domain` | supplied by the caller | the closed polygon this run solves over, as a uri, a layer name or a drawn shape. | - |
@@ -28,7 +29,6 @@ The values the template declares. `desc` is what the model reads when it fills o
 |---|---|---|---|
 | `seed` | - | optional | A point on the water off the coast: where the vertical datum offsets are measured and where the gauge stands, as a Point; the pick's {coordinates, name} verbatim, a (lon, lat) pair or 'lat,lon'. An offset of a tidal datum exists at the water only, and the point is never moved. |
 | `level1_cell_m` | m | 7421.333333333333 | The level-1 cell edge along a meridian, in metres; the tutorial's 4 arcminutes. The user's lever for how coarse the open sea is, and nothing refuses one. |
-| `deep_bed` | - | optional | The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the run's vertical frame; unstated, ETOPO 2022 is fetched over the grid. |
 | `initial_surface` | - | optional | A water surface the run opens at, as a raster of surface elevation on the run's vertical frame: a source stated by the sea surface it raises, beside the sea-floor rupture; unstated, the sea opens flat. |
 | `event_time` | - | optional | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `module` | - | optional | The GeoClaw module the run solves: 'geoclaw' (shallow water) or 'geoclaw_bouss' (the Boussinesq SGN / Madsen-Sorensen equations, the same keywords plus Clawpack's BOUSS_ ones); unstated, the template's own. |

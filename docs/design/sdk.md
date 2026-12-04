@@ -253,6 +253,10 @@ from `trid3nt` to use the same expression. A `find(data_class=..., at=..., span_
 assignment states the input's fallback search. A supplied value on the same input takes
 precedence over the search.
 
+A link can state `region=m.inputs.extent` using another declaration of the same model.
+The referenced declaration is resolved before the request and its bounding box is pinned
+with that request. An engine may enlarge the region to satisfy its own coverage rule.
+
 Assign an explicit polygon, layer or four-number box to `m.domain`. Boxes become closed polygons
 in EPSG:4326. A separately consumed point such as `pour_point` still needs coordinates.
 

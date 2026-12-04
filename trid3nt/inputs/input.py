@@ -349,7 +349,7 @@ class Find:
     def bind(self, row: Input) -> Input:
         if not row.is_row:
             raise DeclarationError(f"{row.name} takes a value. Assign find() to a data input.")
-        return replace(row, stated_only=False).find(**self.options)
+        return replace(row, stated_only=False).find(**{k: v for k, v in self.options.items() if k != 'region'})
 
 
 def find(data_class: str = "", *, to: str | Path | None = None, **options: Any) -> Find | Link:

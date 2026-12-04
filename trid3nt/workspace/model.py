@@ -164,6 +164,19 @@ class _Body:
         self._model[f"{self._word}: {name}"] = value
 
 
+class _Declarations:
+    def __init__(self, model: "Model") -> None:
+        self.model = model
+
+    def __getattr__(self, name: str) -> Any:
+        from trid3nt.inputs.chain import DeclarationRegion
+
+        _, row = self.model._held(name)
+        if not getattr(row, 'is_row', False):
+            raise AttributeError(name)
+        return DeclarationRegion(row.name, self.model)
+
+
 class Model:
     """One simulation over one template: its inputs, the engine's keywords and each coupled body by attribute.
     A set is checked by the input's own accept and raises its typed refusal; ``None`` unstates a value.
@@ -246,6 +259,10 @@ class Model:
         """Whether template drift or an unresolved shortfall refuses, inherited from the case unless set here."""
         return self._case.strict if self._strict is None else self._strict
 
+    @property
+    def inputs(self) -> _Declarations:
+        return _Declarations(self)
+
     def __getitem__(self, name: str) -> Any:
         if name.upper() in self._native_study:
             return self._native_study[name.upper()]
@@ -295,6 +312,11 @@ class Model:
             value = replace(parent, form=type(value))
         if isinstance(value, Link):
             from trid3nt.assist.codegen import chain_gaps
+            from trid3nt.inputs.chain import DeclarationRegion
+
+            region = value.head.options.get('region')
+            if isinstance(region, DeclarationRegion) and region.owner is not self:
+                raise DeclarationError('A link region belongs to another model.', error_code='CHAIN_REGION_INVALID')
 
             row = self._interface.row(name) if self._interface is not None else None
             if row is None:
@@ -635,7 +657,7 @@ class Model:
         while True:
             with tempfile.TemporaryDirectory(dir=scratch) as pending:
                 chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending),
-                                served=served, choices=choices)
+                                served=served, choices=choices, workflow=self._workflow)
                 with bound(chains):
                     try:
                         state, staged, refusal = await self._prepare_fill(warning, chains=chains, served=served)
@@ -661,9 +683,15 @@ class Model:
                             return Fill(self._workflow), None, ('CASE_FIXIT_RETRY', 'Datum moves did not resolve the merge.')
                         path = self._case.root / 'case.py'
                         original = _bytes(path)
-                        if original is None:
+                        if original is None and edit.branch.startswith('slot:'):
+                            from trid3nt.assist.codegen import _link_lines, _statements, draft
+
+                            source = draft(self, _statements(self), Form({}, ready=False))
+                            source.insert(_link_lines(self, lock))
+                        elif original is None:
                             return Fill(self._workflow), None, ('CASE_CHOICE_SPAN', 'State the merge link in case.py.')
-                        source = Source(path, original, original)
+                        else:
+                            source = Source(path, original, original)
                         try:
                             source.apply_datum(edit.node, edit.branch, edit.target, edit.at)
                             replay = source.model(self._template.key)
@@ -716,6 +744,8 @@ class Model:
 
                         deck = await restage_native(deck, self._native_study)
             except Exception as failed:  # noqa: BLE001 - a typed refusal is the form's, anything else is a fault
+                if chains is not None and state.env is not None:
+                    await chains.repair_datum(state.env, failed)
                 if getattr(failed, "error_code", None) is None:
                     raise
                 refusal = (str(failed.error_code), said(failed))

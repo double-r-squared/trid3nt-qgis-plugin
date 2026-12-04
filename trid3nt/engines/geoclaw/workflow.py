@@ -387,8 +387,7 @@ class GeoclawWorkflow(Workflow):
         """The data rows this workflow declares for itself, by row name -> the tool each reads."""
         from trid3nt.inputs.vertical_datum import OFFSET_FETCH
 
-        return {"deep_bed_fetch": self.template.DEEP_BED,
-                "sea_level_offset": OFFSET_FETCH, "sift_unit_sources_fetch": "fetch_sift_unit_sources",
+        return {"sea_level_offset": OFFSET_FETCH, "sift_unit_sources_fetch": "fetch_sift_unit_sources",
                 "finite_fault_fetch": "fetch_finite_fault", "storm_tracks_fetch": "fetch_storm_tracks",
                 "catalogue_epicentre_fetch": "fetch_earthquake_epicentre"}
 
@@ -410,6 +409,14 @@ class GeoclawWorkflow(Workflow):
     def named_rows(self, held: Any = ()) -> tuple[str, ...]:
         """Every declared row: each is read without the grid recipe."""
         return tuple(row.name for row in self.inputs if row.is_row)
+
+    def source_region(self, name: str, region: tuple[float, ...], run: Mapping[str, Any]) -> tuple[float, ...]:
+        from .authoring.grid import topography_region
+
+        surfaces = self.steering.ASSERTED.get('Topography') or ()
+        if any(isinstance(item, Mapping) and item.get('surface') == name for item in surfaces):
+            return topography_region(region, run.get('level1_cell_m'))
+        return region
 
     async def _recipe(self, env: Any, recipe: Any, untaken: set[str]) -> dict[str, Any]:
         """The grid ask with every input it names read off the run; a rectangle or a domain stands as its box."""
@@ -582,8 +589,7 @@ class GeoclawWorkflow(Workflow):
     async def _data(self, env: Any, own: Mapping[str, Any], steering: type) -> None:
         """The data the template's statements ask the world for, each a declared fetch row the run reads and journals.
 
-        The deep rung of the bed (the coarse surface under the fine one, over the whole grid) unless the run
-        states one; the sea level, as the offset of the template's tidal datum on the run's frame at the seed,
+        The sea level, as the offset of the template's tidal datum on the run's frame at the seed,
         unless the run states GEO_SEA_LEVEL; the unit sources of a SIFT rupture the sheet will state; the record of the earthquake a FiniteFault statement
         names by ``event_id``, unless the statement already holds a record or the run holds one under its name."""
         from trid3nt.inputs.point import lonlat_of
@@ -592,15 +598,6 @@ class GeoclawWorkflow(Workflow):
         run = env.run
         frame = str(run.get(_FRAME.name) or _FRAME.default)
         seed = lonlat_of(run.get("seed"))
-        if run.get("deep_bed") is None:
-            facts = run["mesh"]["artifact"].probes["claw_grid"]
-            cell_x, cell_y = facts["level1_cell_deg"]
-            west, south = facts["lower"]
-            east, north = facts["upper"]
-            layer = await _fetch(env, "deep_bed_fetch", self.template.DEEP_BED,
-                                 bbox=[west - cell_x, south - cell_y, east + cell_x, north + cell_y],
-                                 purpose="deep bed")
-            run["deep_bed"] = layer
         if "GEO_SEA_LEVEL" not in own and steering.ASSERTED.get("GEO_SEA_LEVEL") is None:
             if seed is None:
                 raise GeoclawError(

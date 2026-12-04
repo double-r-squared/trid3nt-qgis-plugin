@@ -97,7 +97,24 @@ def check_topofiles(artifact: Any, headers: Iterable[Mapping[str, Any]]) -> None
     The engine measures the area of the domain the UNION of the files' node extents
     covers, so a fine file inside a coarse one adds nothing and leaves nothing out."""
     facts = _facts(artifact)
-    covered_by(facts["lower"], facts["upper"], headers)
+    lower, upper = padded_box(facts['lower'], facts['upper'], facts['level1_cell_deg'])
+    covered_by(lower, upper, headers)
+
+
+def padded_box(lower: Iterable[float], upper: Iterable[float], cell: Iterable[float]) -> tuple[list[float], list[float]]:
+    return ([float(x) - float(dx) for x, dx in zip(lower, cell)],
+            [float(x) + float(dx) for x, dx in zip(upper, cell)])
+
+
+def topography_region(region: Iterable[float], resolution_m: float) -> tuple[float, ...]:
+    from trid3nt.inputs.geometry import METRES_PER_DEGREE
+
+    west, south, east, north = region
+    step = float(resolution_m) / METRES_PER_DEGREE
+    cell = ((east - west) / max(1, round((east - west) / step)),
+            (north - south) / max(1, round((north - south) / step)))
+    lower, upper = padded_box((west, south), (east, north), cell)
+    return (*lower, *upper)
 
 
 def covered_by(lower: Iterable[float], upper: Iterable[float],
@@ -123,7 +140,7 @@ def covered_by(lower: Iterable[float], upper: Iterable[float],
     _refuse("TOPO_COVERAGE",
             f"the topofiles' nodes cover {reach:g} of the level-1 grid's "
             f"{domain.area:g} square degrees (x {lx:g}..{ux:g}, y {ly:g}..{uy:g}); "
-            f"the engine stops beyond {_COVER_TOLERANCE:g} of the area. {listed}. "
+            f"the coverage tolerance is {_COVER_TOLERANCE:g} of the area. {listed}. "
             f"The nearest covered extent is {nearest}; the uncovered part lies "
             f"within {missing}.")
 

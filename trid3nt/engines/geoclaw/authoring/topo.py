@@ -39,8 +39,14 @@ def write_topofiles(sheet: Any, work: Path) -> dict[str, dict[str, Any]]:
         if isinstance(content, Mapping) and TOPOFILE in content:
             headers[name] = _written(str(content[TOPOFILE]), work / name, name)
     if headers:
-        covered_by(sheet.filled["CLAW_LOWER"].value, sheet.filled["CLAW_UPPER"].value,
-                   headers.values())
+        from .grid import padded_box
+
+        lower = sheet.filled["CLAW_LOWER"].value
+        upper = sheet.filled["CLAW_UPPER"].value
+        count = sheet.filled["CLAW_NUM_CELLS"].value
+        cell = [(hi - lo) / n for lo, hi, n in zip(lower, upper, count)]
+        lower, upper = padded_box(lower, upper, cell)
+        covered_by(lower, upper, headers.values())
     return headers
 
 
