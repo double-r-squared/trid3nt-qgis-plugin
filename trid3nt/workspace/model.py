@@ -278,6 +278,21 @@ class Model:
         if self._interface is not None and name in FIELDS:
             self._plan[name] = value
             return
+        from trid3nt.inputs.aquifer import _Measure, typed
+        from trid3nt.inputs.slots import CONDUCTIVITY, THICKNESS, WATER_TABLE
+        if isinstance(value, Mapping) and len(value) == 1 and next(iter(value)) in {
+                "transmissivity", "depth_below_surface", "thickness_below_surface"}:
+            candidate = self._interface.row(name) if self._interface is not None else None
+            candidate = candidate or self._workflow.input(name)
+            if getattr(candidate, "slot", None) in (CONDUCTIVITY, THICKNESS, WATER_TABLE):
+                value = typed(value)
+        if isinstance(value, _Measure) and isinstance(value.value, (Find, Link)):
+            parent = value.value
+            if isinstance(parent, Find):
+                parent = Link("fetch", Link("find", parent))
+            elif parent.kind == "find":
+                parent = parent.fetch()
+            value = replace(parent, form=type(value))
         if isinstance(value, Link):
             from trid3nt.assist.codegen import chain_gaps
 
@@ -289,7 +304,7 @@ class Model:
             self._chains[name] = value.fetch() if value.kind == "find" else value
             self._plan.pop(name, None)
             self._stated.pop(name, None)
-            self._taken.pop(name, None)
+            self._forget_taken(name)
             self._statements.pop(name, None)
             return
         if isinstance(value, Find):
@@ -303,7 +318,7 @@ class Model:
             self._plan[name] = value
             self._chains.pop(name, None)
             self._stated.pop(name, None)
-            self._taken.pop(name, None)
+            self._forget_taken(name)
             self._statements.pop(name, None)
             return
         if name.upper() in self._native_study:
@@ -325,7 +340,7 @@ class Model:
             self._chains.pop(key, None)
             self._plan.pop(key, None)
             self._statements[key] = {"file": site.as_posix(), "line": frame.f_lineno}
-            self._taken.pop(key, None)
+            self._forget_taken(key)
             return
         if value is None:
             held_in.pop(key, None)
@@ -341,7 +356,7 @@ class Model:
             if self._interface is not None and key in self._interface.attachments:
                 if key in getattr(self._base_workflow.template, "ASSIGNMENTS", {}):
                     self._plan[key] = None
-            self._taken.pop(key, None)
+            self._forget_taken(key)
             self._study_origins.pop(key, None)
             return
         if isinstance(held, Keyword) or not held.is_row:
@@ -355,11 +370,17 @@ class Model:
             self._study_origins.pop(alternate, None)
         held_in[key] = value
         self._chains.pop(key, None)
+        self._plan.pop(key, None)
         self._statements[key] = {"file": site.as_posix(), "line": frame.f_lineno}
         self._study_origins.pop(key, None)
-        self._taken.pop(key, None)
+        self._forget_taken(key)
         if getattr(self._base_workflow, "bare", False) and key in {"files", "inp", "simulation", "steering"}:
             object.__setattr__(self, "_native_pending", True)
+
+    def _forget_taken(self, name: str) -> None:
+        for key in tuple(self._taken):
+            if key == name or key.startswith(name + "."):
+                self._taken.pop(key)
 
     def _pin_inputs(self) -> None:
         if self._native_pending:
@@ -368,11 +389,36 @@ class Model:
             self._taken.update(taken)
             object.__setattr__(self, "_file_values", file_values)
             object.__setattr__(self, "_native_pending", False)
+        from trid3nt.inputs.aquifer import _Measure
+        from trid3nt.inputs.slots import CONDUCTIVITY, THICKNESS, WATER_TABLE
+
+        def take_nested(value, path):
+            if isinstance(value, _Measure):
+                return value.model_copy(update={"value": take_nested(value.value, path)})
+            if hasattr(value, "model_copy") and isinstance(getattr(value, "uri", None), str):
+                return value.model_copy(update={"uri": take_nested(value.uri, f"{path}.uri")})
+            if isinstance(value, Mapping):
+                return {key: take_nested(item, f"{path}.{key}") for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                items = [take_nested(item, f"{path}.{index}") for index, item in enumerate(value)]
+                return tuple(items) if isinstance(value, tuple) else items
+            if isinstance(value, str) and _outside(value):
+                if path in self._taken:
+                    return value
+                pinned, self._taken[path] = self._case.take(value)
+                return pinned
+            return value
+
         for name, value in self._stated.items():
-            if name not in self._taken and isinstance(value, str) and _outside(value):
-                _, row = self._held(name)
+            _, row = self._held(name)
+            if row.is_row and row.slot in (CONDUCTIVITY, THICKNESS, WATER_TABLE) and name not in self._taken:
+                self._stated[name] = take_nested(value, name)
+                continue
+            item = value.value if isinstance(value, _Measure) else value
+            if name not in self._taken and isinstance(item, str) and _outside(item):
                 if row.is_row:
-                    self._stated[name], self._taken[name] = self._case.take(value)
+                    pinned, self._taken[name] = self._case.take(item)
+                    self._stated[name] = value.model_copy(update={"value": pinned}) if isinstance(value, _Measure) else pinned
 
     def _value(self, key: str, held: Any) -> tuple[Any, str]:
         """The value in force for one name and its origin: the model's, else the template's, else the engine's."""
@@ -460,10 +506,11 @@ class Model:
 
         composites = self._assembly_keywords()
         keywords = {key: value for key, value in self._keywords.items() if key not in composites}
+        from trid3nt.inputs.aquifer import wire
         return json.loads(json.dumps({"inputs": self._stated, "keywords": keywords, "strict": self.strict,
                                       "native_study": self._native_study,
                                       **({"plan": self._plan_state()} if self._plan or composites else {}),
-                                      **({"chains": declaration(self._chains)} if self._chains else {})}, default=str))
+                                      **({"chains": declaration(self._chains)} if self._chains else {})}, default=wire))
 
     def _wire(self) -> dict[str, Any]:
         return {**self._stated, **self._chains, **({"keywords": dict(self._keywords)} if self._keywords else {})}
@@ -490,7 +537,11 @@ class Model:
 
     def _restore_configuration(self, configuration: Mapping[str, Any]) -> None:
         if configuration.get("chains"):
-            raise DeclarationError("Open case.py to replay the model's data links.", error_code="CHAIN_SCRIPT_REQUIRED")
+            from trid3nt.runtime.chains import declaration
+
+            defaults = json.loads(json.dumps(declaration(self._chains)))
+            if configuration["chains"] != defaults:
+                raise DeclarationError("Open case.py to replay the model's data links.", error_code="CHAIN_SCRIPT_REQUIRED")
         for name, value in configuration.get("keywords", {}).items():
             self[name] = value
         object.__setattr__(self, "_native_study", configuration.get("native_study") or {})
@@ -683,11 +734,12 @@ class Model:
         return written
 
     async def _plan_run(self, warning: TemplateDrift | None, settings_id: str | None = None) -> Result:
-        from trid3nt.assist.codegen import materialize, pin_empty
+        from trid3nt.assist.codegen import materialize, pin_empty, pin_missing_aquifer
 
         state, staged, refusal = await self._filling(warning)
         form = _form(state, staged, refusal, strict=self.strict, warning=warning)
         try:
+            pin_missing_aquifer(self, state)
             if pin_empty(self, state):
                 state, staged, refusal = await self._filling(warning)
                 form = _form(state, staged, refusal, strict=self.strict, warning=warning)

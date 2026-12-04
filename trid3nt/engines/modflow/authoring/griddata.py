@@ -376,7 +376,25 @@ def _expression(value: Mapping[str, Any], *, slot: Slot, nlay: int, points: Any,
     elif operation == "quotient" and dimension in _QUOTIENT and \
             isinstance(of, (list, tuple)) and len(of) == 2:
         over, under = _QUOTIENT[dimension]
-        numerator, denominator = read(of[0], over), read(of[1], under)
+        numerator = read(of[0], over)
+        if isinstance(of[1], Mapping) and of[1].get("cells") == "saturated_from_surface":
+            whole, water, kind = of[1]["of"]
+            thickness = read(whole, under)
+            _thickness(slot, thickness)
+            if kind == "depth":
+                depth = read(water, under)
+            else:
+                _on_vertical_frame(slot, water, reading="the water table", vertical=str(run.get("vertical_frame") or "").strip())
+                heads = read(water, under)
+                if top is None:
+                    raise ModflowError(f"{slot.identifier} needs the model surface.", error_code="MODFLOW_LAYERING_UNSTATED")
+                tops = [float(top)] * len(cells) if isinstance(top, (int, float)) else list(top)
+                if len(tops) != len(cells):
+                    raise ModflowError(f"{slot.identifier} needs one surface elevation per cell.", error_code="MODFLOW_LAYERING_UNSTATED")
+                depth = [surface - head for surface, head in zip(tops, heads)]
+            denominator = [total - max(below, 0.0) for total, below in zip(thickness, depth)]
+        else:
+            denominator = read(of[1], under)
         _thickness(slot, denominator)
         found = [a / b for a, b in zip(numerator, denominator)]
     elif operation == "below_top" and dimension == "L":

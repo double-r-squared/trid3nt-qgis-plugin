@@ -1,0 +1,156 @@
+import asyncio
+from pathlib import Path
+from trid3nt import case, find
+from trid3nt.inputs import layered_conductivity, Transmissivity, DepthBelowSurface
+from trid3nt.runtime import fill
+from trid3nt.runtime.chains import Chains
+from trid3nt.inputs.input import Input
+from trid3nt.inputs.slots import CONDUCTIVITY
+from trid3nt_contracts.execution import LayerURI
+
+
+def test_pair_and_form(monkeypatch, tmp_path):
+    c=case(tmp_path/'case')
+    scratch=c.root/'cache'/'pair-probe'
+    scratch.mkdir(parents=True)
+    a=find('aquifer property',of='aquifer_hydraulic_conductivity').fetch('fetch_usgs_model_k')
+    b=find('aquifer property',of='aquifer_layer_elevation').fetch('fetch_usgs_model_layers')
+    root=layered_conductivity(a,b)
+    row=Input(CONDUCTIVITY,name='conductivity').find('aquifer property',of='aquifer_hydraulic_conductivity')
+    async def context(*a): return {}
+    async def request(env, head, pinned, options, old, **kwargs):
+        return {'source':pinned,'request':{},'source_version':'test','rank':1,'count':1}
+    async def fetch(env, head, source, request):
+        return [LayerURI(layer_id=source,name=source,layer_type='raster',uri='s3://cache/'+source+'.tif',model_layer=1)]
+    monkeypatch.setattr(fill,'_chain_context',context)
+    monkeypatch.setattr(fill,'_chain_request',request)
+    monkeypatch.setattr(fill,'_chain_fetch',fetch)
+    monkeypatch.setattr(fill,'_chain_feedback',lambda *a:None)
+    with c.bound():
+        from trid3nt.store import objects
+        for name in ('fetch_usgs_model_k','fetch_usgs_model_layers'):
+            objects.client().put_object(Bucket='cache',Key=name+'.tif',Body=b'synthetic raster bytes')
+        graph=Chains(c.lock,'model',{'conductivity':root},{},scratch)
+        result=asyncio.run(graph.resolve(None,row,root))
+        record=graph.record()
+        with graph.values.publish(graph.rows, {}):
+            c.lock.data["chains"]={"version":1,"models":{"model":record}}
+            c.lock.save()
+        replay_scratch=c.root/'cache'/'pair-replay'
+        replay_scratch.mkdir()
+        replay=Chains(c.lock,'model',{'conductivity':root},{},replay_scratch)
+        async def no_fetch(*args, **kwargs):
+            raise AssertionError('a pinned pair fetched again')
+        monkeypatch.setattr(fill,'_chain_fetch',no_fetch)
+        again=asyncio.run(replay.resolve(None,row,root))
+        assert again['layers'][0].model_layer == result['layers'][0].model_layer
+        assert again['surfaces'][0].model_layer == result['surfaces'][0].model_layer
+    assert result['layers'][0].model_layer == 1
+    assert result['surfaces'][0].model_layer == 1
+    assert result['layers'][0].uri != 's3://cache/fetch_usgs_model_k.tif'
+
+
+def test_alternative_form_becomes_one_link(tmp_path):
+    m=case(tmp_path/'case').model('modflow_water_table')
+    m.conductivity=Transmissivity(find('aquifer property',of='aquifer_transmissivity'))
+    m.water_table=DepthBelowSurface(find('groundwater level',of='water_table_depth'))
+    assert m._chains['conductivity'].form is Transmissivity
+    assert m._chains['water_table'].form is DepthBelowSurface
+
+
+def test_typed_find_resolves_in_the_case_graph(monkeypatch, tmp_path):
+    m=case(tmp_path/'case').model('modflow_water_table')
+    m.conductivity=Transmissivity(find('aquifer property',of='aquifer_transmissivity').fetch('fetch_aquifer_transmissivity'))
+    root=m._chains['conductivity']
+    scratch=m._case.root/'cache'/'form-probe'; scratch.mkdir(parents=True)
+    async def context(*a): return {}
+    async def request(env, head, pinned, options, old, **kwargs):
+        return {'source':pinned,'request':{},'source_version':'test','rank':1,'count':1}
+    async def fetch(env, head, source, request): return 140.0
+    monkeypatch.setattr(fill,'_chain_context',context)
+    monkeypatch.setattr(fill,'_chain_request',request)
+    monkeypatch.setattr(fill,'_chain_fetch',fetch)
+    monkeypatch.setattr(fill,'_chain_feedback',lambda *a:None)
+    with m._case.bound():
+        graph=Chains(m._case.lock,'model',{'conductivity':root},{},scratch)
+        resolved=asyncio.run(graph.resolve(None,m._workflow.input('conductivity'),root))
+    assert isinstance(resolved,Transmissivity) and resolved.value==140.0
+
+
+def test_typed_values_survive_model_configuration_roundtrip(tmp_path):
+    c = case(tmp_path / 'case')
+    original = c.model('modflow_water_table', thickness=28.0,
+                       conductivity=Transmissivity(140.0), water_table=DepthBelowSurface(2.0))
+    configuration = original._configuration()
+    replay = c.model('modflow_water_table', **configuration['inputs'])
+    replay._restore_configuration(configuration)
+    assert replay.version == original.version
+    assert replay.conductivity == Transmissivity(140.0)
+    assert replay.water_table == DepthBelowSurface(2.0)
+
+
+def test_missing_canonical_source_leaves_a_typed_fixit(monkeypatch, tmp_path):
+    from trid3nt.runtime.fill import Fill, REJECTED, Verdict
+    from trid3nt.workspace.model import Model
+
+    async def filling(self, warning):
+        state = Fill(self._workflow)
+        state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')
+        return state, None, None
+
+    monkeypatch.setattr(Model, '_filling', filling)
+    model = case(tmp_path / 'case').model('modflow_water_table')
+    assert not model.run(plan=True).form.ready
+    script = (tmp_path / 'case' / 'case.py').read_text()
+    assert any(line.strip().startswith('m.water_table') and line.rstrip().endswith('= ...')
+               for line in script.splitlines())
+    refused = model.run(plan=True)
+    assert refused.code == 'CASE_VALUE_REQUIRED'
+    assert 'DepthBelowSurface' in refused.sentence
+
+
+def test_missing_source_preserves_an_explicit_alternative_link(monkeypatch, tmp_path):
+    from trid3nt.runtime.fill import Fill, REJECTED, Verdict
+    from trid3nt.workspace.model import Model
+
+    async def filling(self, warning):
+        state = Fill(self._workflow)
+        state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')
+        return state, None, None
+
+    monkeypatch.setattr(Model, '_filling', filling)
+    model = case(tmp_path / 'case').model('modflow_water_table')
+    model.conductivity = Transmissivity(find('aquifer property', of='aquifer_transmissivity').fetch('fetch_aquifer_transmissivity'))
+    model.run(plan=True)
+    script = (tmp_path / 'case' / 'case.py').read_text()
+    assert 'Transmissivity(' in script
+    assert 'fetch_aquifer_transmissivity' in script
+
+
+def test_layered_input_pins_each_stated_file(tmp_path):
+    layers = tmp_path / 'layers.tif'
+    surface = tmp_path / 'surface.tif'
+    layers.write_bytes(b'synthetic conductivity raster')
+    surface.write_bytes(b'synthetic elevation raster')
+    model = case(tmp_path / 'case').model('modflow_water_table')
+    model.conductivity = layered_conductivity([str(layers)], [str(surface)])
+    model._pin_inputs()
+    assert model.conductivity['layers'][0].startswith('s3://data/')
+    assert model.conductivity['surfaces'][0].startswith('s3://data/')
+    assert set(model._taken) >= {'conductivity.layers.0', 'conductivity.surfaces.0'}
+
+
+def test_a_failed_source_is_not_rewritten_as_a_missing_value(monkeypatch, tmp_path):
+    from trid3nt.runtime.fill import Fill, REJECTED, Verdict
+    from trid3nt.workspace.model import Model
+
+    async def filling(self, warning):
+        state = Fill(self._workflow)
+        state.inputs['water_table'] = Verdict(REJECTED, code='SOURCE_FAILED', reason='The source failed.')
+        return state, None, None
+
+    monkeypatch.setattr(Model, '_filling', filling)
+    model = case(tmp_path / 'case').model('modflow_water_table')
+    result = model.run(plan=True)
+    assert result.code == 'SOURCE_FAILED'
+    assert not (tmp_path / 'case' / 'case.py').exists()

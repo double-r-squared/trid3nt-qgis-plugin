@@ -290,6 +290,16 @@ is fetched. A source the model names (`{"source": name}`) is called; one that he
 naming the rest. The harness registers the walk at import - an unstated input takes the top survivor, and the
 next where that held nothing - so a chat run picks as it always has.
 
+## Aquifer input forms
+
+MODFLOW uses one input each for saturated `thickness`, water-table elevation and
+`conductivity`. `ThicknessBelowSurface(value)`, `DepthBelowSurface(value)` and
+`Transmissivity(value)` state their alternative measures explicitly; each can wrap a
+number, raster, or a `find`/fetch link. `layered_conductivity(layers, surfaces)` keeps
+the K frames and bounding elevations as one value. The engine samples these inputs on
+its model grid before converting. JSON callers can state the alternatives as objects with
+the single keys `thickness_below_surface`, `depth_below_surface` or `transmissivity`.
+
 ## Generating a case script
 
 `run()` resolves the recipe's data declarations and writes the editable `case.py`.

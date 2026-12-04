@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from trid3nt.inputs import DepthBelowSurface, ThicknessBelowSurface, Transmissivity
 from trid3nt.mesh.artifact import MeshArtifact
 from trid3nt.engines.modflow.authoring import mesh_files as MF
 from trid3nt.engines.modflow.authoring.simulation import serialize
@@ -96,8 +97,8 @@ def _fill(inputs, aquifer, **stated):
         "Aquifer": aquifer, **stated})
 
 
-_FULL = {"thickness": "thick", "water_table_depth": "depth",
-         "transmissivity": "trans"}
+_FULL = {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
+         'conductivity': Transmissivity("trans")}
 
 
 def _layering(sheet, tmp_path):
@@ -151,12 +152,12 @@ def test_a_non_integer_layer_count_refuses(tmp_path):
 
 
 def test_a_stated_conductivity_is_the_raster_itself(tmp_path):
-    sheet = _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+    sheet = _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                        "conductivity": "cond"})
     assert sheet.filled["NPF_K"].value["cells"] == "raster"
 
 
-@pytest.mark.parametrize("argument", ["thickness", "water_table_depth"])
+@pytest.mark.parametrize("argument", ["thickness", "water_table"])
 @pytest.mark.parametrize("dropped", [True, False])
 def test_a_missing_argument_refuses_naming_it(tmp_path, argument, dropped):
     body = dict(_FULL)
@@ -169,16 +170,11 @@ def test_a_missing_argument_refuses_naming_it(tmp_path, argument, dropped):
 
 def test_neither_conductivity_nor_transmissivity_refuses(tmp_path):
     with pytest.raises(ModflowError) as caught:
-        _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth"})
+        _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth")})
     assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
-    assert "neither" in str(caught.value)
+    assert "conductivity" in str(caught.value)
 
 
-def test_both_conductivity_and_transmissivity_refuses(tmp_path):
-    with pytest.raises(ModflowError) as caught:
-        _fill(_inputs(tmp_path), {**_FULL, "conductivity": "cond"})
-    assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
-    assert "both" in str(caught.value)
 
 
 def test_an_argument_the_composite_does_not_take_refuses(tmp_path):
@@ -216,8 +212,8 @@ def test_a_transmissivity_over_a_thickness_is_the_conductivity_per_cell(tmp_path
     k = place(sheet.filled["NPF_K"].value, slot=sheet.filled["NPF_K"].slot, nlay=1,
               run=sheet.run, points=_POINTS, cells=_CELLS, utm_epsg=32617,
               frame=frame_of(sheet))
-    assert k == [pytest.approx([t / h for t, h in zip(
-        _per_cell(_TRANSMISSIVITY), _per_cell(_THICKNESS))])]
+    assert k == [pytest.approx([t / (h - d) for t, h, d in zip(
+        _per_cell(_TRANSMISSIVITY), _per_cell(_THICKNESS), _per_cell(_DEPTH))])]
 
 
 def test_feet_squared_over_feet_onto_a_metre_model_gives_the_same_conductivity(tmp_path):
@@ -232,8 +228,8 @@ def test_feet_squared_over_feet_onto_a_metre_model_gives_the_same_conductivity(t
     k = place(sheet.filled["NPF_K"].value, slot=sheet.filled["NPF_K"].slot, nlay=1,
               run=sheet.run, points=_POINTS, cells=_CELLS, utm_epsg=32617,
               frame=frame_of(sheet))
-    assert k == [pytest.approx([t / h for t, h in zip(
-        _per_cell(_TRANSMISSIVITY), _per_cell(_THICKNESS))], rel=1e-5)]
+    assert k == [pytest.approx([t / (h - d) for t, h, d in zip(
+        _per_cell(_TRANSMISSIVITY), _per_cell(_THICKNESS), _per_cell(_DEPTH))], rel=1e-5)]
 
 
 def test_a_thickness_at_or_below_zero_refuses_naming_the_count(tmp_path):
@@ -309,7 +305,7 @@ def test_the_lattice_with_an_aquifer_recharge_and_drains_serializes(
     assert _array(rundir / "gwf.ic", "strt") == pytest.approx(
         [t - d for t, d in zip(_TOP, _per_cell(_DEPTH))], rel=1e-6)
     assert _array(rundir / "gwf.npf", "k") == pytest.approx(
-        [t / h for t, h in zip(_per_cell(_TRANSMISSIVITY), _per_cell(_THICKNESS))],
+        [t / (h - d) for t, h, d in zip(_per_cell(_TRANSMISSIVITY), _per_cell(_THICKNESS), _per_cell(_DEPTH))],
         rel=1e-6)
 
 
@@ -328,7 +324,7 @@ def _lonlat_ring():
 
 
 def test_stated_numbers_are_the_model_frame_s_own_at_every_cell(tmp_path):
-    sheet = _fill({}, {"thickness": 30.0, "water_table_depth": 3.0,
+    sheet = _fill({}, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0),
                        "conductivity": 5.0})
     top, botm, _ = _layering(sheet, tmp_path)
     assert botm == [pytest.approx([t - 30.0 for t in top])]
@@ -342,8 +338,8 @@ def test_stated_numbers_are_the_model_frame_s_own_at_every_cell(tmp_path):
 
 
 def test_a_saturated_thickness_lies_below_the_water_table_not_the_land_surface(tmp_path):
-    sheet = _fill({}, {"saturated_thickness": 28.0, "water_table_depth": 2.0,
-                       "transmissivity": 140.0})
+    sheet = _fill({}, {'thickness': 28.0, 'water_table': DepthBelowSurface(2.0),
+                       'conductivity': Transmissivity(140.0)})
     top, botm, _ = _layering(sheet, tmp_path)
     assert botm == [pytest.approx([t - 2.0 - 28.0 for t in top])]
 
@@ -358,8 +354,8 @@ def test_a_saturated_thickness_lies_below_the_water_table_not_the_land_surface(t
 def test_layers_split_the_saturated_thickness_under_the_water_table(tmp_path):
     from trid3nt.engines.modflow.authoring.griddata import frame_of, place
 
-    sheet = _fill({}, {"saturated_thickness": 28.0, "water_table_depth": 2.0,
-                       "transmissivity": 140.0, "layers": 2})
+    sheet = _fill({}, {'thickness': 28.0, 'water_table': DepthBelowSurface(2.0),
+                       'conductivity': Transmissivity(140.0), "layers": 2})
     top, _, _ = _layering(sheet, tmp_path)
     botm = place(sheet.filled["DISV_BOTM"].value, slot=sheet.filled["DISV_BOTM"].slot,
                  nlay=2, run=sheet.run, points=_POINTS, cells=_CELLS, utm_epsg=32617,
@@ -373,13 +369,6 @@ def test_layers_split_the_saturated_thickness_under_the_water_table(tmp_path):
     assert head == [pytest.approx([t - 2.0 for t in top])] * 2
 
 
-@pytest.mark.parametrize("stated", [
-    {"thickness": 30.0, "saturated_thickness": 28.0}, {}])
-def test_one_thickness_and_only_one_is_stated(stated):
-    with pytest.raises(ModflowError) as caught:
-        _fill({}, {"water_table_depth": 2.0, "transmissivity": 140.0, **stated})
-    assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
-    assert "saturated_thickness" in str(caught.value)
 
 
 def _k_by_layer(sheet, nlay):
@@ -391,7 +380,7 @@ def _k_by_layer(sheet, nlay):
 
 
 def test_a_conductivity_list_lands_each_entry_on_its_own_layer(tmp_path):
-    sheet = _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+    sheet = _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                        "layers": 3, "conductivity": [5.0, 0.5, 0.05]})
     assert _k_by_layer(sheet, 3) == [[5.0] * 8, [0.5] * 8, [0.05] * 8]
 
@@ -399,14 +388,14 @@ def test_a_conductivity_list_lands_each_entry_on_its_own_layer(tmp_path):
 def test_a_conductivity_list_of_rasters_samples_each_layer_from_its_own_raster(tmp_path):
     inputs = _inputs(tmp_path)
     inputs["deep"] = _raster(tmp_path / "deep.tif", [[10.0, 20.0], [30.0, 40.0]], "m/day", "deep")
-    sheet = _fill(inputs, {"thickness": "thick", "water_table_depth": "depth",
+    sheet = _fill(inputs, {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                            "layers": 2, "conductivity": ["cond", "deep"]})
     assert _k_by_layer(sheet, 2) == [pytest.approx(_per_cell(_DEPTH)),
                                      pytest.approx(_per_cell([[10.0, 20.0], [30.0, 40.0]]))]
 
 
 def test_a_conductivity_list_may_mix_a_number_and_a_raster(tmp_path):
-    sheet = _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+    sheet = _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                        "layers": 2, "conductivity": ["cond", 0.25]})
     assert _k_by_layer(sheet, 2) == [pytest.approx(_per_cell(_DEPTH)), [0.25] * 8]
 
@@ -414,7 +403,7 @@ def test_a_conductivity_list_may_mix_a_number_and_a_raster(tmp_path):
 def test_a_conductivity_list_longer_or_shorter_than_the_layers_refuses_naming_both(tmp_path):
     for listed in ([1.0, 2.0], [1.0, 2.0, 3.0, 4.0]):
         with pytest.raises(ModflowError) as caught:
-            _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+            _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                        "layers": 3, "conductivity": listed})
         assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
         assert f"lists {len(listed)}" in str(caught.value) and "layers is 3" in str(caught.value)
@@ -422,20 +411,20 @@ def test_a_conductivity_list_longer_or_shorter_than_the_layers_refuses_naming_bo
 
 def test_a_conductivity_list_with_no_layer_count_is_one_layer_and_refuses_two_values(tmp_path):
     with pytest.raises(ModflowError) as caught:
-        _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+        _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                    "conductivity": [1.0, 2.0]})
     assert "layers is 1" in str(caught.value)
 
 
 def test_a_transmissivity_list_refuses_by_name(tmp_path):
     with pytest.raises(ModflowError) as caught:
-        _fill(_inputs(tmp_path), {**_FULL, "layers": 2, "transmissivity": ["trans", "trans"]})
+        _fill(_inputs(tmp_path), {**_FULL, "layers": 2, 'conductivity': Transmissivity(["trans", "trans"])})
     assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
     assert "transmissivity" in str(caught.value)
 
 
 def test_a_single_conductivity_still_repeats_on_every_layer(tmp_path):
-    sheet = _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+    sheet = _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                        "layers": 2, "conductivity": 3.0})
     assert sheet.filled["NPF_K"].value["cells"] == "raster"
     assert _k_by_layer(sheet, 2) == [[3.0] * 8, [3.0] * 8]
@@ -443,7 +432,7 @@ def test_a_single_conductivity_still_repeats_on_every_layer(tmp_path):
 
 def test_a_two_layer_list_serializes_one_k_array_per_layer_top_first(staged_beside, tmp_path):
     mesh = _mesh(tmp_path)
-    sheet = _fill(_inputs(tmp_path), {"thickness": "thick", "water_table_depth": "depth",
+    sheet = _fill(_inputs(tmp_path), {"thickness": ThicknessBelowSurface("thick"), 'water_table': DepthBelowSurface("depth"),
                                        "layers": 2, "conductivity": [4.0, 0.4]})
     out = MF._mesh_files(sheet, mesh)
     rundir = tmp_path / "run"
@@ -464,7 +453,7 @@ _DATUM = "NAVD88 (metres, positive up)"
 
 
 def _by_depth(source_k, source_s, **aquifer):
-    return _fill({}, {"thickness": 30.0, "water_table_depth": 3.0,
+    return _fill({}, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0),
                       "conductivity": {"layers": source_k, "surfaces": source_s}, **aquifer})
 
 
@@ -532,7 +521,7 @@ def test_rasters_per_source_layer_and_per_surface_sample_at_each_cell(tmp_path):
                    datum=None),
         "s0": _tif(tmp_path / "s0.tif", [[100.0, 100.0], [100.0, 100.0]], name="s0", units="m"),
         "s1": _tif(tmp_path / "s1.tif", [[90.0, 80.0], [90.0, 80.0]], name="s1", units="m")}
-    sheet = _fill(inputs, {"thickness": 30.0, "water_table_depth": 3.0, "conductivity": {
+    sheet = _fill(inputs, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0), "conductivity": {
         "layers": ["k1", 1.0], "surfaces": ["s0", "s1", 70.0]}})
     # The grid layer is 95 to 85. Where s1 = 90: (5 * K1 + 5 * 1) / 10; where s1 = 80:
     # 10 m of the first layer and none of the second, so K1 itself.
@@ -545,7 +534,7 @@ def test_an_unmeasured_source_cell_weighs_zero(tmp_path):
     nan = float("nan")
     inputs = {"k1": _tif(tmp_path / "k1.tif", [[nan, 20.0], [30.0, 40.0]], name="k1",
                          units="m/day", datum=None)}
-    sheet = _fill(inputs, {"thickness": 30.0, "water_table_depth": 3.0, "conductivity": {
+    sheet = _fill(inputs, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0), "conductivity": {
         "layers": ["k1", 1.0], "surfaces": [100.0, 90.0, 70.0]}})
     got = _depth_k(sheet, tops=95.0, botms=[85.0])[0]
     # Cells 4 and 5 sit on the unmeasured pixel: only the 5 m of the 1 m/d layer counts.
@@ -561,7 +550,7 @@ def test_a_surface_on_another_datum_or_none_or_a_run_with_no_frame_refuses(tmp_p
     def run(datum, frame="NAVD88"):
         inputs = {"s0": _tif(tmp_path / "s0.tif", [[100.0] * 2] * 2, name="s0", units="m",
                              datum=datum)}
-        sheet = _fill(inputs, {"thickness": 30.0, "water_table_depth": 3.0, "conductivity": {
+        sheet = _fill(inputs, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0), "conductivity": {
             "layers": [10.0, 1.0], "surfaces": ["s0", 90.0, 70.0]}})
         return _depth_k(sheet, tops=95.0, botms=[85.0], run={"vertical_frame": frame})
 
@@ -589,15 +578,15 @@ def test_surfaces_not_one_longer_than_the_layers_refuse_naming_both():
     ({"surfaces": [100.0, 90.0, 70.0]}, "layers"), ({"layers": [10.0, 1.0]}, "surfaces")])
 def test_a_layered_source_missing_a_key_refuses_by_name(stated, named):
     with pytest.raises(ModflowError) as caught:
-        _fill({}, {"thickness": 30.0, "water_table_depth": 3.0, "conductivity": stated})
+        _fill({}, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0), "conductivity": stated})
     assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
     assert f"{named} is not stated" in str(caught.value)
 
 
 def test_a_layered_source_under_transmissivity_refuses_by_name():
     with pytest.raises(ModflowError) as caught:
-        _fill({}, {"thickness": 30.0, "water_table_depth": 3.0,
-                   "transmissivity": {"layers": [1.0], "surfaces": [2.0, 1.0]}})
+        _fill({}, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(3.0),
+                   'conductivity': Transmissivity({"layers": [1.0], "surfaces": [2.0, 1.0]})})
     assert "transmissivity" in str(caught.value)
 
 
@@ -696,7 +685,7 @@ def test_a_fetched_layered_model_is_read_by_depth_at_a_cell(monkeypatch, tmp_pat
     # middle: layer 1 ignores the 2 m above the top and takes the part of each source layer it
     # overlaps; layer 2 lies in source layer 2 alone.
     top, bottom = s0 + 2.0, s2 + 1.0
-    sheet = _fill(inputs, {"thickness": top - bottom, "water_table_depth": 1.0, "layers": 2,
+    sheet = _fill(inputs, {"thickness": ThicknessBelowSurface(top - bottom), 'water_table': DepthBelowSurface(1.0), "layers": 2,
                            "conductivity": {"layers": ["k1", "k2"], "surfaces": ["s0", "s1", "s2"]}},
                   DISV_TOP=top)
     run = {**sheet.run, "vertical_frame": "NAVD88"}
@@ -768,7 +757,7 @@ def test_a_gap_layer_of_the_fetched_ring_is_unmeasured_and_the_layers_around_it_
     # weigh nothing, so the third grid layer takes layer 5 alone, k5 * (b4 - b5) / (b4 - b5).
     top, botm = 245.0, [243.0, 234.0, b5]
     assert b4 == pytest.approx(234.0, abs=0.5) and b5 < b4
-    sheet = _fill(inputs, {"thickness": top - b5, "water_table_depth": 1.0, "layers": 3,
+    sheet = _fill(inputs, {"thickness": ThicknessBelowSurface(top - b5), 'water_table': DepthBelowSurface(1.0), "layers": 3,
                            "conductivity": {"layers": [f"k{i}" for i in range(5)],
                                             "surfaces": [f"s{i}" for i in range(6)]}}, DISV_TOP=top)
     got = place(sheet.filled["NPF_K"].value, slot=sheet.filled["NPF_K"].slot, nlay=3,
@@ -781,7 +770,7 @@ def test_a_gap_layer_of_the_fetched_ring_is_unmeasured_and_the_layers_around_it_
 
 def test_a_by_depth_conductivity_serializes_one_k_array_per_grid_layer(staged_beside, tmp_path):
     mesh = _mesh(tmp_path)
-    sheet = _fill({}, {"thickness": 30.0, "water_table_depth": 1.0, "layers": 2,
+    sheet = _fill({}, {"thickness": ThicknessBelowSurface(30.0), 'water_table': DepthBelowSurface(1.0), "layers": 2,
                        "conductivity": {"layers": [4.0, 0.4], "surfaces": [20.0, 0.0, -40.0]}})
     out = MF._mesh_files(sheet, mesh)
     rundir = tmp_path / "run"
@@ -807,19 +796,19 @@ def _placed(sheet, keyword, *, nlay=1, top=None, run=None):
 
 
 def test_a_water_table_elevation_is_the_starting_head_and_the_saturated_thickness_lies_under_it():
-    sheet = _fill({}, {"saturated_thickness": 28.0, "water_table": 50.0, "transmissivity": 140.0, "layers": 2})
+    sheet = _fill({}, {'thickness': 28.0, "water_table": 50.0, 'conductivity': Transmissivity(140.0), "layers": 2})
     assert _placed(sheet, "IC_STRT", nlay=2) == [pytest.approx([50.0] * 8)] * 2
     assert _placed(sheet, "DISV_BOTM", nlay=2) == [pytest.approx([36.0] * 8), pytest.approx([22.0] * 8)]
 
 
 def test_a_head_above_the_bed_stands_where_it_is_stated():
     """The top is the bed: an elevation over it is neither refused nor clamped, as a negative depth is not."""
-    sheet = _fill({}, {"saturated_thickness": 28.0, "water_table": _TOP[0] + 5.0, "transmissivity": 140.0})
+    sheet = _fill({}, {'thickness': 28.0, "water_table": _TOP[0] + 5.0, 'conductivity': Transmissivity(140.0)})
     assert _placed(sheet, "IC_STRT") == [pytest.approx([_TOP[0] + 5.0] * 8)]
 
 
 def test_a_water_table_elevation_with_a_thickness_from_the_land_surface_leaves_the_bottom_under_the_top(tmp_path):
-    sheet = _fill({}, {"thickness": 40.0, "water_table": 50.0, "transmissivity": 140.0})
+    sheet = _fill({}, {"thickness": ThicknessBelowSurface(40.0), "water_table": 50.0, 'conductivity': Transmissivity(140.0)})
     top, botm, _ = _layering(sheet, tmp_path)
     assert botm == [pytest.approx([t - 40.0 for t in top])]
     assert _placed(sheet, "IC_STRT") == [pytest.approx([50.0] * 8)]
@@ -827,7 +816,7 @@ def test_a_water_table_elevation_with_a_thickness_from_the_land_surface_leaves_t
 
 def test_a_water_table_raster_is_read_per_cell_on_the_run_s_frame(tmp_path):
     inputs = {"head": _tif(tmp_path / "head.tif", [[10.0, 20.0], [30.0, 40.0]], name="head", units="m")}
-    sheet = _fill(inputs, {"saturated_thickness": 5.0, "water_table": "head", "transmissivity": 140.0})
+    sheet = _fill(inputs, {'thickness': 5.0, "water_table": "head", 'conductivity': Transmissivity(140.0)})
     head = [10.0, 20.0, 30.0, 40.0]
     want = [head[2 * (1 - cell // 4) + (cell // 2) % 2] for cell in range(8)]
     assert _placed(sheet, "IC_STRT") == [pytest.approx(want)]
@@ -837,7 +826,7 @@ def test_a_water_table_raster_is_read_per_cell_on_the_run_s_frame(tmp_path):
 def test_a_water_table_on_another_datum_or_none_or_a_run_with_no_frame_refuses(tmp_path):
     def run(datum, frame="NAVD88"):
         inputs = {"head": _tif(tmp_path / "head.tif", [[10.0] * 2] * 2, name="head", units="m", datum=datum)}
-        sheet = _fill(inputs, {"saturated_thickness": 5.0, "water_table": "head", "transmissivity": 140.0})
+        sheet = _fill(inputs, {'thickness': 5.0, "water_table": "head", 'conductivity': Transmissivity(140.0)})
         return _placed(sheet, "IC_STRT", run={"vertical_frame": frame})
 
     with pytest.raises(ModflowError) as caught:
@@ -852,18 +841,10 @@ def test_a_water_table_on_another_datum_or_none_or_a_run_with_no_frame_refuses(t
     assert run("NAVD88") == [pytest.approx([10.0] * 8)]
 
 
-@pytest.mark.parametrize("stated, word", [
-    ({"water_table": 50.0, "water_table_depth": 2.0}, "both water_table and water_table_depth"),
-    ({}, "neither water_table nor water_table_depth")])
-def test_one_water_table_and_only_one_is_stated(stated, word):
-    with pytest.raises(ModflowError) as caught:
-        _fill({}, {"saturated_thickness": 28.0, "transmissivity": 140.0, **stated})
-    assert caught.value.error_code == "MODFLOW_AQUIFER_UNSTATED"
-    assert word in str(caught.value)
 
 
 def test_a_water_table_depth_still_lies_below_the_top():
-    sheet = _fill({}, {"saturated_thickness": 28.0, "water_table_depth": 2.0, "transmissivity": 140.0})
+    sheet = _fill({}, {'thickness': 28.0, 'water_table': DepthBelowSurface(2.0), 'conductivity': Transmissivity(140.0)})
     assert sheet.filled["IC_STRT"].value["cells"] == "below_top"
     assert _placed(sheet, "IC_STRT") == [pytest.approx([_TOP[0] - 2.0] * 8)]
 
@@ -884,3 +865,27 @@ def test_a_raster_named_by_its_handle_reads_the_unit_its_producer_stated(tmp_pat
     with pytest.raises(ModflowError) as caught:
         _layering(_fill(inputs, _FULL), tmp_path)
     assert caught.value.error_code == "MODFLOW_UNITS_UNSTATED"
+
+
+@pytest.mark.parametrize("old_name", ["saturated_thickness", "water_table_depth", "transmissivity"])
+def test_legacy_aquifer_fields_refuse_by_name(old_name):
+    stated = {"thickness": 28.0, "water_table": DepthBelowSurface(2.0),
+              "conductivity": Transmissivity(140.0), old_name: 1.0}
+    with pytest.raises(ModflowError, match=old_name):
+        _fill({}, stated)
+
+
+def test_total_thickness_and_transmissivity_use_saturated_thickness_per_cell(tmp_path):
+    from trid3nt.engines.modflow.authoring.griddata import frame_of, place
+
+    sheet = _fill(_inputs(tmp_path), {
+        'thickness': ThicknessBelowSurface('thick'),
+        'water_table': DepthBelowSurface('depth'),
+        'conductivity': Transmissivity('trans')})
+    top, bottom, _ = _layering(sheet, tmp_path)
+    whole, depth, trans = map(_per_cell, (_THICKNESS, _DEPTH, _TRANSMISSIVITY))
+    assert bottom == [pytest.approx([z - h for z, h in zip(top, whole)])]
+    conductivity = place(sheet.filled['NPF_K'].value, slot=sheet.filled['NPF_K'].slot, nlay=1,
+                         run=sheet.run, points=_POINTS, cells=_CELLS, utm_epsg=32617,
+                         frame=frame_of(sheet), top=top)
+    assert conductivity == [pytest.approx([t / (h - d) for t, h, d in zip(trans, whole, depth)])]

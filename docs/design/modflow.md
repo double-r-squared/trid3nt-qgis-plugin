@@ -73,47 +73,27 @@ and the unit the raster publishes converts through the declared unit table onto
 frame stating none, a unit of another dimension and a cell the raster measures
 nothing at each refuse by name.
 
-The aquifer is a coercion of the GWF wrapper: `Aquifer(thickness |
-saturated_thickness, water_table | water_table_depth, conductivity | transmissivity [,
-layers])` states an aquifer as cell expressions against the accepted mesh -
-every argument required, exactly one of each pair, a thickness at or under zero
-refused. `water_table` is an elevation on the run's vertical frame (`{"cells": "elevation"}`; a raster states
-the datum it counts from and it names the run's frame, or the cells refuse): the starting head is that
-elevation, a saturated thickness lies under it, and the top stays the bed; a head above the bed stands where it
-is stated, as a negative `water_table_depth` does. `layers` (an integer from 1, unstated one) splits the saturated
-thickness under the water table into that many equal layers (a whole `thickness`
-splits from the land surface): only layer 1 is convertible (unconfined) and
-layers below it are confined, and the starting head is the water-table
-elevation in every layer. K is the same in each layer unless `conductivity` is a
-list of one number or raster per layer, top first, as long as `layers` (a
-length mismatch refuses naming both; the list is the `{"cells": "layers"}`
-statement, each entry placed as a single K is). `conductivity` may also be a
-layered source read by depth, `{"layers": [K_1..K_m], "surfaces": [S_0..S_m]}` (`{"cells": "by_depth"}`):
-m conductivities and m + 1 elevations, the top of source layer 1 then each layer's bottom, each a number
-or a raster read as a single K or a length is (a surface raster states a vertical datum that names the
-run's `vertical_frame`, else it refuses; a number is on the model's frame). Each cell and Aquifer layer,
-between the grid's placed top (or the bottom above it) and its own `DISV_BOTM`, takes the
-thickness-weighted arithmetic mean of the source layers it overlaps, a source cell unmeasured at its K or
-either surface weighing zero; a part of the layer outside the source is ignored, and a layer overlapping
-no measured source layer at some cell refuses naming the layer and how many cells lie above the source's
-top, below its bottom or over unmeasured cells - the nearest layer is never extended. Where `layers` and
-`surfaces` each name an input holding a whole list of fetched frames (the two published-model rows), the
-frames are paired by the model layer each frame states (`model_layer` on the layer), never by position: layers run 1 to the deepest K
-frame, a layer or a surface with no frame is unmeasured and weighs zero. A by-depth statement whose names
-the run holds nothing for is no conductivity, so `transmissivity` states the aquifer; both stated still
-refuses. The two templates declare the K pair optional and standing in for `transmissivity`
-(`Input.optional_find`, workflows.md): inside a published grid the sheet states conductivity by depth and
-asks no transmissivity, anywhere else, or when the run states a transmissivity, it states that. Inside a published
-grid the water table and the saturated thickness come from the same model as the K: `fetch_usgs_model_water_table`
-(the head of the cell's topmost active layer, an elevation on NAVD88, Cape Cod put onto it per cell by the local PROJ-grid seam, VERTCON 2) and
-`fetch_usgs_model_thickness` (that head over the bottom of the cell's deepest active layer) answer the templates'
-optional `water_table` input, standing in for `water_table_depth`, and the thickness; both measure the same
-cells, and each answers only where it measures every cell of the box (a box a grid holds in part, or one with an
-unmeasured cell, is the row's empty, and the fill takes Zell-Sanford's depth and thickness for both). Outside
-the grids the Zell-Sanford rows answer as before, and a stated depth or elevation wins. The run's head is then
-the model's, not a depth below the run's bed, so every layer lies inside the model's range by construction. `transmissivity` stays one
-value, a list or a layered source there refuses; NPF_K33 is not written, so mf6 takes it equal to
-each layer's K. The stress composites
+The aquifer is a coercion of the GWF wrapper: `Aquifer(thickness, water_table,
+conductivity[, layers])` states one value for each physical input. Thickness is saturated
+thickness, water table is elevation on the run's vertical frame, and conductivity is K.
+`ThicknessBelowSurface(value)`, `DepthBelowSurface(value)` and `Transmissivity(value)`
+state the total thickness below land, water depth below land and transmissivity instead.
+Each alternative is sampled on the accepted model grid before conversion. Transmissivity
+is divided by saturated thickness per cell; where total thickness is stated, saturated
+thickness is the part between the bottom and the water table, bounded above by the total.
+A nonpositive thickness refuses. Surface elevations state a vertical datum that names the
+run's frame; a number is on the model's frame.
+
+`layers` (an integer from 1, unstated one) splits the stated thickness into equal layers;
+only the top is convertible. A conductivity may be a number, raster, one value per model
+layer, or `layered_conductivity(layers, surfaces)`, a single value carrying the source K
+frames and their bounding elevations. The latter pairs frames by their stated `model_layer`
+and weights each source K by its overlap with each model cell and layer; an unmeasured
+cell or a layer with no overlap refuses. The templates match only canonical elevation,
+saturated thickness and K. Their default conductivity declares the K and surface sources
+as a paired link graph. They do not fall back to depth or transmissivity. When a canonical
+source is unavailable, the case exposes an ellipsis naming the typed alternatives.
+NPF_K33 is not written, so mf6 takes it equal to each layer's K. The stress composites
 (`Recharge`, `Drains`, `GeneralHead`, `ConstantHead`, `Wells`) place a geometry
 on the cells and state their package's period data; a geometry reading nothing
 states nothing, and a missing value refuses rather than defaulting. A statement may name

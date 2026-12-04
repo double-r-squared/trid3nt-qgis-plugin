@@ -192,6 +192,46 @@ def pin_empty(model: Model, state: Any) -> bool:
     return True
 
 
+def pin_missing_aquifer(model: Model, state: Any) -> None:
+    from trid3nt.inputs.slots import CONDUCTIVITY, THICKNESS, WATER_TABLE
+
+    missing = []
+    for row in model._workflow.inputs:
+        verdict = state.inputs.get(row.name)
+        if row.slot not in (CONDUCTIVITY, THICKNESS, WATER_TABLE) or verdict is None \
+                or verdict.code != "DATA_NEED_UNMATCHED" or row.name in model._stated:
+            continue
+        original = model._base_workflow.input(row.name)
+        chain = model._chains.get(row.name)
+        if chain is not None and chain is not original.default:
+            continue
+        planned = model._plan.get(row.name)
+        if planned is not None and (not isinstance(planned, Find)
+                                    or planned.options.get("of") != original.observes):
+            continue
+        missing.append(row.name)
+    if not missing:
+        return
+    path = model._case.root / _script_name(model._template.upstream)
+    original = _bytes(path)
+    source = (Source(path, original, original) if original is not None
+              else draft(model, {**_statements(model), **{name: Ellipsis for name in missing}}, Form({}, ready=False)))
+    if original is None:
+        from trid3nt.workspace.lock import Lock
+
+        source.insert(_link_lines(model, Lock(model._case.root), exclude=set(missing)))
+    if (owner := source.owner()) is not None and owner != model._template.upstream:
+        _model_conflict()
+    assignments = source.assignments()
+    source.replace([(assignments[name], "...") for name in missing if name in assignments])
+    source.insert([f"{_target(name)} = ..." for name in missing if name not in assignments])
+    source.write()
+    for name in missing:
+        model._chains.pop(name, None)
+        model._plan.pop(name, None)
+        model[name] = Ellipsis
+
+
 async def materialize(model: Model, form: Form) -> None:
     """Write the run's declarations and verify a translated model against its staged deck."""
     from trid3nt.workspace.lock import Lock
@@ -238,11 +278,13 @@ async def materialize(model: Model, form: Form) -> None:
     source.write()
 
 
-def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = None) -> list[str]:
+def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = None,
+                exclude: set[str] = frozenset()) -> list[str]:
     from trid3nt.runtime.chains import _addresses
     from trid3nt.workspace.link_lock import graphs
 
-    addressed = model._chains if slots is None else slots
+    addressed = {name: link for name, link in (model._chains if slots is None else slots).items()
+                 if name not in exclude}
     addresses, _ = _addresses(addressed)
     variables = {node: "link_" + "".join(c if c.isalnum() else "_" for c in address)
                  for node, address in addresses.items()}
@@ -255,13 +297,12 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
     def find_call(head: Find) -> str:
         args = ", ".join(f"{name}={argument(value)}" for name, value in head.options.items())
         expr = f"find({args})"
-        if head.optional:
-            expr += f".optional_find({_literal(head.instead_of)})"
         return expr
 
     if slots is None:
         for name, head in model._plan.items():
-            lines.append(f"{_target(name)} = {find_call(head) if isinstance(head, Find) else _literal(head)}")
+            if name not in exclude:
+                lines.append(f"{_target(name)} = {find_call(head) if isinstance(head, Find) else _literal(head)}")
     for node, address in addresses.items():
         comment = ""
         if node.kind == "find":
@@ -291,7 +332,9 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
             args = ", ".join([action, *(f"{name}={argument(value)}" for name, value in kwargs.items())])
             expr = f"{variables[node.parent]}.{node.kind}({args})"
         lines.append(f"{variables[node]} = {expr}{comment}")
-    lines.extend(f"{_target(name)} = {variables[node]}" for name, node in addressed.items())
+    lines.extend(f"{_target(name)} = " +
+                 (f"trid3nt.inputs.{node.form.__name__}({variables[node]})" if node.form else variables[node])
+                 for name, node in addressed.items())
     return (["from trid3nt import find", *lines]
             if model._chains or any(isinstance(value, Find) for value in model._plan.values()) else lines)
 
@@ -758,8 +801,7 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
     lines.extend(("", "# %% Inputs"))
     names = list(dict.fromkeys((*inputs, *form.choices)))
     groups = (("domain",), ("bed", "rivers", "streams", "waterbodies", "river_areas", "landcover"),
-              ("soil", "saturated_thickness", "conductivity_layers", "layer_surfaces", "transmissivity",
-               "water_table", "water_table_depth"), ("rain", "recharge", "level", "weather"))
+              ("soil", "thickness", "conductivity", "water_table"), ("rain", "recharge", "level", "weather"))
     grouped = [[name for name in group if name in names] for group in groups]
     grouped.append([name for name in names if not any(name in group for group in groups)])
     for group in (group for group in grouped if group):
@@ -821,8 +863,11 @@ def _set(model: Model, name: str, value: Any) -> str:
 
 def _literal(value: Any) -> str:
     from trid3nt.inputs.rain import DesignStorm, Rain
+    from trid3nt.inputs.aquifer import _Measure
     from trid3nt.inputs.temporal import Series
 
+    if isinstance(value, _Measure):
+        return f"trid3nt.inputs.{type(value).__name__}({_literal(value.value)})"
     if isinstance(value, DesignStorm):
         return f"trid3nt.inputs.DesignStorm(mm_per_day={_literal(value.mm_per_day)}, hours={_literal(value.hours)})"
     if isinstance(value, Rain):

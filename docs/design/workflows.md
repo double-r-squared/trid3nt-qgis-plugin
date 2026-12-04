@@ -153,14 +153,6 @@ An input that declares `empty_allowed` accepts a searched empty result. A case p
 `m.<name> = None  # none within the domain`; deleting the line searches again. `None` is a
 stated absence on such a row, while `...` is a missing value. A source failure refuses.
 
-`optional_find()` (after `find`) is the standing of "fill this where a source covers, else go on without
-it": a need the match answers with no source leaves the row unfilled (no verdict against the run; the
-probe's own journal line, "nothing measures ... here", says its absence once) instead of rejecting it, and
-the user can still state it. A source that matched and then failed is not an absence and still refuses.
-`optional_find(instead_of="row")` is the either-or: the row stands in for another. It is not read when the
-run states that other row (a supplied value or a picked source), and the other row is not asked for when
-the stand-in fills, each said once in the journal - so the composite that reads both never sees both.
-
 A stated-only input may also be the one a PART of the template is composed on,
 and the part is composed only when the input is stated - there is no
 conditional primitive, only the seams the parts already ride. A coupled body

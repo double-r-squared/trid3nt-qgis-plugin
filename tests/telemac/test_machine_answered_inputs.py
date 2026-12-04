@@ -34,4 +34,4 @@ def test_unstated_gradation_leaves_the_decks_single_class_and_stated_wins():
 
 
 def test_the_rain_record_is_required():
-    assert not get("telemac_rain_on_grid").fn.workflow.input("rain").optional
+    assert get("telemac_rain_on_grid").fn.workflow.input("rain").slot.name == "rain"

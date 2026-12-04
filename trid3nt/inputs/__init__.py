@@ -5,6 +5,7 @@ and names the geocoder.
 """
 
 from . import user_input
+from .aquifer import DepthBelowSurface, ThicknessBelowSurface, Transmissivity, layered_conductivity
 from .bed import Bed, bed
 from .boundary import BoundaryRun, boundary_runs, roles_from_runs
 from .domain import Domain, domain
@@ -14,6 +15,6 @@ from .shape import Shape
 from .rain import DesignStorm, Rain
 from .temporal import Series
 
-__all__ = ["DesignStorm", "Rain", "Series", "Bed", "BoundaryRun", "Domain", "Extent", "Point",
+__all__ = ["layered_conductivity", "DepthBelowSurface", "ThicknessBelowSurface", "Transmissivity", "DesignStorm", "Rain", "Series", "Bed", "BoundaryRun", "Domain", "Extent", "Point",
            "PointNotViableError", "Shape", "bed", "boundary_runs", "domain",
            "point_arg", "roles_from_runs", "user_input"]

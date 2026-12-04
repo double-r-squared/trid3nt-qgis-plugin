@@ -200,14 +200,6 @@ async def _produce(env: _Env, decl: Input) -> Any:
         # The user MAY state one; unstated, the run's own machinery answers - the
         # supplied-mesh builder, the mesher's own edge. No verdict, no sentence.
         return None
-    if decl.instead_of and (env.supplied.get(decl.instead_of) is not None
-                            or decl.instead_of in env.picks):
-        journal_note(f"{decl.name} is not read: the run states {decl.instead_of}, which it stands in for.")
-        return None
-    for standing in [row for row in env.data.values() if row.instead_of == decl.name]:
-        if await read(env, standing.name) is not None:
-            journal_note(f"{decl.name} is not asked for: {standing.name} fills in its place.")
-            return None
     producer = decl.producer
     if producer is None and decl.slot is LINE:
         # THE DOMAIN'S PRODUCER measured this beside the polygon it cut - a reach's
@@ -270,7 +262,7 @@ async def _matched(env: _Env, decl: Input) -> Any:
             f"draw or supply {decl.name} itself.",
             error_code="DATA_NEED_UNPLACED", step=_data_step_label(decl.name))
     if "takes" not in _RANKED and not _pick(env, decl, decl.data_class):
-        if decl.slot is not None and decl.slot.name == "rain":
+        if decl.slot is not None and decl.slot.name in {"rain", "conductivity", "water_table", "thickness"}:
             raise StepFailedError(f"{decl.name}: state {decl.slot.desc}.", error_code=_UNSTATED,
                                   step=_data_step_label(decl.name))
         raise _unstated(decl.name)
@@ -295,9 +287,9 @@ async def _matched(env: _Env, decl: Input) -> Any:
     choice, value = await _probe(
         env, decl, decl.data_class, decl.name,
         read=lambda answer, row: _ingested(env, decl, answer, row, beside))
-    if value is None and not (decl.optional or decl.empty_allowed):
+    if value is None and not decl.empty_allowed:
         sentence = (f"{choice.sentence} State {decl.slot.desc}."
-                    if decl.slot is not None and decl.slot.name == "rain" else choice.sentence)
+                    if decl.slot is not None and decl.slot.name in {"rain", "conductivity", "water_table", "thickness"} else choice.sentence)
         raise StepFailedError(sentence, error_code="DATA_NEED_UNMATCHED",
                               step=_data_step_label(decl.name))
     return value
@@ -527,7 +519,10 @@ async def _chain_request(env: _Env, decl: Input, source: str,
         candidates = sources_with_coverage()
     choice, survivors = ranked_choice(dataclasses.replace(need, pick=source), candidates, supplied=options)
     if not choice.picked:
-        raise StepFailedError(choice.sentence, error_code="DATA_NEED_UNMATCHED")
+        sentence = choice.sentence
+        if decl.slot is not None and decl.slot.name in {"conductivity", "water_table", "thickness"}:
+            sentence += f" State {decl.slot.desc}."
+        raise StepFailedError(sentence, error_code="DATA_NEED_UNMATCHED")
     spec = spec or _spec_of(choice.picked)
     from trid3nt.sources._router.router import validate_options
 
@@ -619,7 +614,9 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
         except Exception as exc:  # noqa: BLE001 - an empty source drops out
             from trid3nt.sources._router.errors import RouterEmptyError
 
-            if decl.empty_allowed and not isinstance(exc, RouterEmptyError) \
+            if (decl.empty_allowed or decl.slot is not None and decl.slot.name in {
+                    "conductivity", "water_table", "thickness"}) \
+                    and not isinstance(exc, RouterEmptyError) \
                     and not isinstance(exc.__cause__, RouterEmptyError):
                 raise
             if getattr(exc, "retryable", False) or _malformed_ask(exc):

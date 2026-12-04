@@ -1,3 +1,4 @@
+from trid3nt.inputs import layered_conductivity
 from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.runtime.primitives import mass_balance, series
 
@@ -11,15 +12,11 @@ if "c" in globals():
     m.waterbodies = find(data_class="hydrography", of="waterbodies", geometry="polygon")
     m.river_areas = find(data_class="hydrography", of="river areas", geometry="polygon")
 
-    m.saturated_thickness = find(data_class="aquifer property", of="aquifer_saturated_thickness")
-    m.conductivity_layers = find(data_class="aquifer property", of="aquifer_hydraulic_conductivity").optional_find(
-        instead_of="transmissivity")
-    m.layer_surfaces      = find(data_class="aquifer property", of="aquifer_layer_elevation").optional_find(
-        instead_of="transmissivity")
-    m.transmissivity      = find(data_class="aquifer property", of="aquifer_transmissivity")
-    m.water_table         = find(data_class="groundwater level", of="water_table_elevation").optional_find(
-        instead_of="water_table_depth")
-    m.water_table_depth   = find(data_class="groundwater level", of="water_table_depth")
+    m.thickness    = find(data_class="aquifer property", of="aquifer_saturated_thickness")
+    m.conductivity = layered_conductivity(
+        find(data_class="aquifer property", of="aquifer_hydraulic_conductivity"),
+        find(data_class="aquifer property", of="aquifer_layer_elevation"))
+    m.water_table  = find(data_class="groundwater level", of="water_table_elevation")
 
     m.recharge = find(data_class="aquifer property", of="groundwater_recharge")
 
@@ -52,11 +49,7 @@ if "c" in globals():
     m.OC_BUDGET_FILERECORD = "gwf.cbc"
     m.OC_SAVERECORD = [["HEAD", "ALL"], ["BUDGET", "ALL"]]
 
-    m.Aquifer = {"saturated_thickness": "saturated_thickness",
-               "conductivity": {"layers": "conductivity_layers", "surfaces": "layer_surfaces"},
-               "transmissivity": "transmissivity",
-               "water_table": "water_table",
-               "water_table_depth": "water_table_depth"}
+    m.Aquifer = {"thickness": "thickness", "conductivity": "conductivity", "water_table": "water_table"}
     m.Recharge = {"geometry": "domain", "layer": 1, "rate": "recharge"}
     # at the land surface: a stream drains the aquifer wherever the head stands above its bed
     m.Drains = {"geometry": "streams", "unless": "stream_width", "layer": 1, "elevation": "bed",

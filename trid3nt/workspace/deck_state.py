@@ -75,10 +75,13 @@ def encode(value: Any, workflow: Any, path, *, uri=lambda value: value) -> Any:
             return ["generic", visit(value.__origin__), *map(visit, value.__args__)]
         if isinstance(value, types.FunctionType):
             from trid3nt.entries import CATALOGS
+            from trid3nt.inputs.aquifer import _pair, _pair_surfaces
 
             routines = CATALOGS["routine"]
             if value.__name__ in routines and routines[value.__name__].fn is value:
                 return ["routine", value.__name__]
+            if value in (_pair, _pair_surfaces):
+                return ["aquifer-pair", value.__name__]
         if isinstance(value, Enum):
             return ["enum", _type_name(type(value)), visit(value.value)]
         if isinstance(value, Path):
@@ -161,6 +164,13 @@ def decode(document: dict, workflow: Any, path, *, uri=lambda value: value) -> A
             if len(values) != 1 or not isinstance(values[0], str) or values[0] not in routines:
                 raise ValueError("Invalid reviewed routine.")
             return routines[values[0]].fn
+        if tag == "aquifer-pair":
+            from trid3nt.inputs.aquifer import _pair, _pair_surfaces
+
+            pairs = {_pair.__name__: _pair, _pair_surfaces.__name__: _pair_surfaces}
+            if len(values) != 1 or values[0] not in pairs:
+                raise ValueError("Invalid reviewed aquifer pair.")
+            return pairs[values[0]]
         if tag == "union":
             return reduce(operator.or_, map(visit, values))
         if tag == "generic":

@@ -79,6 +79,7 @@ def row_values():
         "soil": soil({f"green_ampt_{name}": {"uri": str(_FIXTURES / "green_ampt/desmoines_sand.tif")}
                       for name in ("hydraulic_conductivity", "wetting_front_suction", "porosity", "effective_porosity")}),
         "weather": weather, "cloud": weather, "run": finished,
+        "thickness": layer, "conductivity": layer, "water_table": layer,
     }, {
         "display_uri": mesh_file, "points": points, "cells": cells, "elevations": elevations,
     }, layer

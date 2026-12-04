@@ -22,6 +22,7 @@ same standing, and it enters here too.
 | file | what it is |
 | --- | --- |
 | `__init__.py` | The package surface: the kinds and their ingestions. |
+| `aquifer.py` | Canonical aquifer inputs, explicitly typed alternative measures and paired layered conductivity. |
 | `card_estimate.py` | The runtime half of the confirm-card contract: a provider's `CardEstimate`, and the lookup and call of a provider a `GateSpec` names by dotted path. |
 | `chain.py` | Deferred fetch and pipe declarations for a model's data inputs. |
 | `link_values.py` | Formats and typed conversions at data-link boundaries. |

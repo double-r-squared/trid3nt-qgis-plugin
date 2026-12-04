@@ -17,7 +17,7 @@ from typing import Any, Callable, Mapping
 
 from .input import Input
 
-__all__ = ["BED", "DISCHARGE", "DOMAIN", "DRAW", "EXTENT", "LEVEL", "LINE",
+__all__ = ["CONDUCTIVITY", "THICKNESS", "WATER_TABLE", "BED", "DISCHARGE", "DOMAIN", "DRAW", "EXTENT", "LEVEL", "LINE",
            "MESH", "OBSERVE", "RAIN", "RUN", "SOIL", "Slot", "WAVE", "WEATHER",
            "CLOUD", "ask_on_canvas", "draw_on_canvas", "ingest_slot", "needs_of"]
 
@@ -60,6 +60,8 @@ class Slot:
     #: The caller may state the value as the NUMBER itself - the level the
     #: water opens at, the depth of a pond - rather than a layer to read it off.
     number: bool = False
+    #: The slot accepts an explicit object-form value on the wire.
+    object_form: bool = False
     #: The one shape this type's ingestion reads a matched source as, "" for any: a
     #: source publishing its class in another shape is never asked.
     reads: str = ""
@@ -101,6 +103,14 @@ BED = Slot("bed", ingestion="bed",
                     "with them the level over it. A source published on another "
                     "frame reaches this one through a measured offset, and a pair "
                     "nobody publishes an offset between refuses by name"),))
+
+#: Aquifer values are stated as canonical measures or their typed alternatives.
+CONDUCTIVITY = Slot("conductivity", ingestion="aquifer", classes=frozenset({"aquifer property"}), number=True, object_form=True,
+                    desc="conductivity, layered_conductivity(layers, surfaces), or Transmissivity(value)")
+WATER_TABLE = Slot("water_table", ingestion="aquifer", classes=frozenset({"groundwater level"}), number=True, object_form=True,
+                   desc="water-table elevation or DepthBelowSurface(value)")
+THICKNESS = Slot("thickness", ingestion="aquifer", classes=frozenset({"aquifer property"}), number=True, object_form=True,
+                 desc="saturated thickness or ThicknessBelowSurface(value)")
 
 #: The LINE a placed read is measured along.
 LINE = Slot("line", ingestion="line", geometry="polyline")

@@ -42,8 +42,7 @@ _STRESS = {
 }
 
 
-_AQUIFER = ("thickness", "saturated_thickness", "water_table", "water_table_depth", "conductivity",
-            "transmissivity", "layers")
+_AQUIFER = ("thickness", "water_table", "conductivity", "layers")
 
 
 def _layered_source(value: Any) -> bool:
@@ -94,10 +93,6 @@ def _paired(layers: Any, surfaces: Any, *, names: tuple[str, str]) -> Mapping[st
             "surfaces": [s.get(n, unmeasured) for n in range(deepest + 1)]}
 
 
-def _unstated(item: Any, run: Mapping[str, Any]) -> bool:
-    return item is None or (isinstance(item, str) and run.get(item) is None)
-
-
 def _by_depth(source: Mapping[str, Any], run: Mapping[str, Any]) -> Mapping[str, Any]:
     """A layered source's statement with its input names read: ``layers`` and ``surfaces``, or a refusal naming them.
 
@@ -113,6 +108,9 @@ def _by_depth(source: Mapping[str, Any], run: Mapping[str, Any]) -> Mapping[str,
             + (f"{', '.join(missing)} is not stated" if missing else f"{', '.join(extra)} is neither")
             + ".", error_code="MODFLOW_AQUIFER_UNSTATED")
     layers, surfaces = source["layers"], source["surfaces"]
+    if (isinstance(layers, (list, tuple)) and layers and
+            any(_model_layer(item) is not None for item in layers)):
+        return _paired(layers, surfaces, names=("layers", "surfaces"))
     if not isinstance(layers, (list, tuple)) or not isinstance(surfaces, (list, tuple)) or not layers \
             or len(surfaces) != len(layers) + 1:
         raise ModflowError(
@@ -135,18 +133,12 @@ def _by_depth(source: Mapping[str, Any], run: Mapping[str, Any]) -> Mapping[str,
 
 
 def _aquifer(value: Any, *, run: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    """An aquifer's cells: Aquifer(thickness | saturated_thickness, water_table | water_table_depth, conductivity | transmissivity [, layers]).
+    """An aquifer's cells: thickness, water-table elevation and conductivity.
 
-    ``thickness`` runs down from the land surface, ``saturated_thickness`` down from the water table; the
-    bottom lies under whichever, the starting head a water-table depth below the top or the ``water_table``
-    elevation itself (on the run's vertical frame; a saturated thickness then lies under that elevation),
-    and the conductivity is stated or is the transmissivity over the thickness. ``layers`` (an integer from 1, unstated one)
-    splits the saturated thickness into that many equal layers: only layer 1 is convertible (unconfined),
-    and the starting head is the water-table elevation in every layer. K is the same in each layer unless
-    ``conductivity`` is a list of one number or raster per layer, top first, as long as ``layers``, or
-    ``{"layers": [K_1..K_m], "surfaces": [S_0..S_m]}`` (each name an input holding a list of frames is paired by the model layer each frame states): a layered source read by depth, each layer's K the
-    thickness-weighted mean of the source layers it overlaps (m conductivities, m + 1 surfaces - the top of
-    source layer 1 then each layer's bottom - on the run's vertical frame; a layer outside the source refuses)."""
+    Typed alternatives state total thickness below the surface, depth below the surface,
+    or transmissivity. Conversion takes place after sampling onto the model grid.
+    Layered conductivity carries its source layers and their bounding surfaces together.
+    """
     if not isinstance(value, Mapping):
         raise ModflowError(
             f"Aquifer takes a mapping of {', '.join(_AQUIFER)}; got {value!r}.",
@@ -156,34 +148,29 @@ def _aquifer(value: Any, *, run: Mapping[str, Any]) -> tuple[Mapping[str, Any], 
         raise ModflowError(
             f"Aquifer takes {', '.join(_AQUIFER)}; {', '.join(unknown)} is none of them.",
             error_code="MODFLOW_AQUIFER_UNSTATED")
-    whole, saturated = value.get("thickness"), value.get("saturated_thickness")
-    if (whole is None) == (saturated is None):
-        raise ModflowError(
-            "Aquifer states "
-            + ("both thickness and saturated_thickness; state one" if whole is not None
-               else "neither thickness nor saturated_thickness; state one")
-            + " - from the land surface, or down from the water table.",
-            error_code="MODFLOW_AQUIFER_UNSTATED")
-    elevation, depth = value.get("water_table"), value.get("water_table_depth")
-    if (elevation is None) == (depth is None):
-        raise ModflowError(
-            "Aquifer states "
-            + ("both water_table and water_table_depth; state one" if elevation is not None
-               else "neither water_table nor water_table_depth; the engine has no value for it, "
-                    "so state one from a measurement or a named source")
-            + " - an elevation, or a depth below the land surface.",
-            error_code="MODFLOW_AQUIFER_UNSTATED")
-    conductivity, transmissivity = value.get("conductivity"), value.get("transmissivity")
-    if _layered_source(conductivity) and all(_unstated(conductivity.get(key), run) for key in ("layers", "surfaces")):
-        # A by-depth source the run holds nothing for is no conductivity: the transmissivity states the aquifer.
+    from trid3nt.inputs.aquifer import DepthBelowSurface, ThicknessBelowSurface, Transmissivity, _Measure
+
+    thickness, water, conductivity = (value.get("thickness"), value.get("water_table"),
+                                      value.get("conductivity"))
+    for name, item, allowed in (("thickness", thickness, ThicknessBelowSurface),
+                                ("water_table", water, DepthBelowSurface),
+                                ("conductivity", conductivity, Transmissivity)):
+        if isinstance(item, _Measure) and not isinstance(item, allowed):
+            raise ModflowError(f"Aquifer {name} does not take {type(item).__name__}.",
+                               error_code="MODFLOW_AQUIFER_UNSTATED")
+    missing = [name for name, item in (("thickness", thickness), ("water_table", water),
+                                       ("conductivity", conductivity))
+               if item is None or isinstance(item, (DepthBelowSurface, ThicknessBelowSurface, Transmissivity))
+               and item.value is None]
+    if missing:
+        raise ModflowError(f"Aquifer needs {', '.join(missing)}.", error_code="MODFLOW_AQUIFER_UNSTATED")
+    whole = thickness.value if isinstance(thickness, ThicknessBelowSurface) else None
+    saturated = None if whole is not None else thickness
+    depth = water.value if isinstance(water, DepthBelowSurface) else None
+    elevation = None if depth is not None else water
+    transmissivity = conductivity.value if isinstance(conductivity, Transmissivity) else None
+    if transmissivity is not None:
         conductivity = None
-    if (conductivity is None) == (transmissivity is None):
-        raise ModflowError(
-            "Aquifer states "
-            + ("both conductivity and transmissivity; state one" if conductivity is not None
-               else "neither conductivity nor transmissivity; state one")
-            + ", the other follows from the thickness.",
-            error_code="MODFLOW_AQUIFER_UNSTATED")
     layers = value.get("layers")
     if layers is not None and (isinstance(layers, bool) or not isinstance(layers, int)
                                or layers < 1):
@@ -196,6 +183,9 @@ def _aquifer(value: Any, *, run: Mapping[str, Any]) -> tuple[Mapping[str, Any], 
             "Aquifer transmissivity is one value over the whole thickness; a list of "
             "values per layer is a conductivity, so state conductivity as that list.",
             error_code="MODFLOW_AQUIFER_UNSTATED")
+    if isinstance(conductivity, (list, tuple)) and any(_model_layer(item) is not None for item in conductivity):
+        raise ModflowError("Aquifer conductivity frames need their paired layer surfaces.",
+                           error_code="MODFLOW_AQUIFER_UNSTATED")
     if isinstance(conductivity, (list, tuple)) and len(conductivity) != nlay:
         raise ModflowError(
             f"Aquifer conductivity lists {len(conductivity)} value(s) and layers is {nlay}; "
@@ -207,7 +197,9 @@ def _aquifer(value: Any, *, run: Mapping[str, Any]) -> tuple[Mapping[str, Any], 
     stated = ({"cells": ("by_depth" if by_depth
                          else "layers" if isinstance(conductivity, (list, tuple)) else "raster"),
                "of": conductivity} if conductivity is not None
-              else {"cells": "quotient", "of": [transmissivity, saturated if whole is None else whole]})
+              else {"cells": "quotient", "of": [transmissivity, saturated if whole is None else {
+                  "cells": "saturated_from_surface", "of": [whole, depth if depth is not None else elevation,
+                                                          "depth" if depth is not None else "elevation"]}]})
     if elevation is not None:
         bottom = ({"cells": "below_top", "of": whole} if saturated is None
                   else {"cells": "elevation", "of": [elevation, saturated]})

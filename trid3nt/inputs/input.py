@@ -66,10 +66,6 @@ class Input:
     observes: str = ""
     #: An empty result is a valid stated absence for this input.
     empty_allowed: bool = False
-    #: A need no source covers leaves the row unfilled instead of rejecting it; the user can still state it.
-    optional: bool = False
-    #: The row this one stands in for: where this one fills, that one is not asked for, and where the user states that one, this one is not.
-    instead_of: str = ""
     #: The domain's own kind, stated only where the seed cannot imply it; a stated kind wins.
     kind: str = ""
     #: How far the domain reaches, in km; the row's ``ask`` block maps it to the source's own param.
@@ -128,11 +124,6 @@ class Input:
             raise DeclarationError(
                 f"Input states data_class={self.data_class!r} as a {self.slot.name}, "
                 f"which reads {sorted(self.slot.classes)}.")
-        if self.optional and not self.data_class:
-            raise DeclarationError(
-                f"Input {self.name!r} is optional and states no data class: an optional "
-                "row is one whose data class no source covers, and a row with no data class "
-                "has nothing to cover.")
         if self.stated_only and (self.producer is not None or self.data_class):
             raise DeclarationError(
                 f"Input {self.name!r} is stated-only AND declares a producer or a "
@@ -173,6 +164,8 @@ class Input:
         one; a Point is typed by the value it holds and takes every form its ingestion reads."""
         if self.is_row:
             # A schema advertising only a layer name would refuse a known level or a one-number pond.
+            if getattr(self.slot, "object_form", False):
+                return str | float | dict | None
             one = str | float | None if getattr(self.slot, "number", False) else str | None
             return one
         if self.type is not None:
@@ -285,19 +278,13 @@ class Input:
         """What a row with no producer says about how it fills itself."""
         if not self.data_class:
             return "."
-        return (f"; unfilled, the run matches a source of {self.data_class}"
-                + ("; where none covers, the run goes on without it." if self.optional else "."))
+        return f"; unfilled, the run matches a source of {self.data_class}."
 
     def stated(self) -> "Input":
         """The user MAY state one; unstated, the run's own machinery answers - a
         supplied mesh the builder replaces, the mesher's own edge. No verdict, no
         refusal, no sentence: the one standing where absence is the design."""
         return replace(self, stated_only=True)
-
-    def optional_find(self, instead_of: str = "") -> "Input":
-        """The need is asked of the match, and a place no source covers leaves the row unfilled: no verdict against the run, the absence said once in the journal.
-        ``instead_of`` names the row this one stands in for: it is read first, and where it fills that row is not asked for."""
-        return replace(self, optional=True, instead_of=str(instead_of))
 
     def find(self, data_class: str = "", *, at: Any = None, of: Any = "",
              kind: str = "", span_km: float | None = None,
@@ -353,12 +340,7 @@ class Find:
     """A data search assigned to a model input, bound to its type at fill."""
 
     options: Mapping[str, Any]
-    optional: bool = False
-    instead_of: str = ""
     site: Site | None = field(default=None, repr=False, compare=False, metadata={"source_span": True})
-
-    def optional_find(self, instead_of: str = "") -> Find:
-        return replace(self, optional=True, instead_of=instead_of)
 
     def fetch(self, source: str | Selection = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
         """Defer one source fetch for the data this search describes."""
@@ -367,8 +349,7 @@ class Find:
     def bind(self, row: Input) -> Input:
         if not row.is_row:
             raise DeclarationError(f"{row.name} takes a value. Assign find() to a data input.")
-        bound = replace(row, stated_only=False).find(**self.options)
-        return bound.optional_find(self.instead_of) if self.optional else bound
+        return replace(row, stated_only=False).find(**self.options)
 
 
 def find(data_class: str = "", *, to: str | Path | None = None, **options: Any) -> Find | Link:

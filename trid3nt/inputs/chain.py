@@ -39,6 +39,7 @@ class Link:
     to: str | Path | None = None
     libraries: tuple[str, ...] = ()
     site: Site | None = field(default=None, repr=False, metadata={"source_span": True})
+    form: type | None = None
 
     @property
     def head(self) -> Find:
@@ -49,7 +50,7 @@ class Link:
         head = self.head
         if self.kind == "fetch":
             return head
-        options = {"data_class": row.data_class, "at": head.options.get("at")}
+        options = {"data_class": row.data_class, "of": row.observes, "at": head.options.get("at")}
         if row.slot is not None and row.slot.record:
             options.update({key: head.options[key] for key in ("when", "every", "measured") if key in head.options})
         return replace(head, options=options)
@@ -63,9 +64,6 @@ class Link:
         search = replace(row, slot=None, data_class=data_class, producer=None, observes="",
                          kind="", span_km=None, geometry=None, default=None)
         return head.bind(search)
-
-    def optional_find(self, instead_of: str = "") -> Link:
-        return replace(self, parent=self.parent.optional_find(instead_of))
 
     def fetch(self, source: str | Selection = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
         """Choose a source for this search. An empty source reuses the pin or ranks a new choice."""

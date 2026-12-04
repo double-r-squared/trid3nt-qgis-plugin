@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from trid3nt.inputs import DepthBelowSurface, ThicknessBelowSurface, Transmissivity
 from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.engines.modflow.errors import ModflowError
@@ -56,10 +57,11 @@ def test_a_list_of_frames_that_holds_none_refuses():
 
 def _sheet(template, frames, transmissivity, water_table=None, water_table_depth=2.0):
     workflow = CATALOGS["template"][template].fn.workflow
-    run = {"conductivity_layers": [_k(1), _k(2)] if frames else None,
-           "layer_surfaces": [_surface(n) for n in range(3)] if frames else None,
-           "transmissivity": transmissivity, "saturated_thickness": 30.0, "water_table": water_table,
-           "water_table_depth": water_table_depth, "layers": 2,
+    conductivity = ({"layers": [_k(1), _k(2)], "surfaces": [_surface(n) for n in range(3)]}
+                    if frames else Transmissivity(transmissivity) if transmissivity is not None else None)
+    water = water_table if water_table is not None else (DepthBelowSurface(water_table_depth)
+                                                         if water_table_depth is not None else None)
+    run = {"conductivity": conductivity, "thickness": 30.0, "water_table": water, "layers": 2,
            "until": "1994-10-31", "time_steps": 2, "event_time": "1994-01-01T00:00:00+00:00"}
     return fill(workflow.steering, template=template, produced=run, params={})
 
@@ -93,24 +95,9 @@ def test_outside_every_grid_the_sheet_states_the_depth_below_the_top_as_before(t
 
 
 @pytest.mark.parametrize("template", ["modflow_plume", "modflow_water_table"])
-def test_a_deck_stating_an_elevation_and_a_depth_refuses_rather_than_choosing(template):
-    with pytest.raises(ModflowError) as refused:
-        _sheet(template, True, None, water_table=12.0)
-    assert "both water_table and water_table_depth" in str(refused.value)
-
-
-@pytest.mark.parametrize("template", ["modflow_plume", "modflow_water_table"])
-def test_a_deck_stating_a_conductivity_pair_and_transmissivity_refuses_rather_than_choosing(template):
-    with pytest.raises(ModflowError) as refused:
-        _sheet(template, True, 100.0)
-    assert "both conductivity and transmissivity" in str(refused.value)
-
-
-@pytest.mark.parametrize("template", ["modflow_plume", "modflow_water_table"])
-def test_a_deck_stating_neither_refuses(template):
-    with pytest.raises(ModflowError) as refused:
+def test_a_deck_without_conductivity_refuses_by_name(template):
+    with pytest.raises(ModflowError, match="conductivity"):
         _sheet(template, False, None)
-    assert "neither conductivity nor transmissivity" in str(refused.value)
 
 
 class _Held:
@@ -171,7 +158,7 @@ def test_des_moines_pairs_by_stated_layer_across_its_gap_and_places_the_layers_a
     top, botm = 245.0, [243.0, 234.0]
     sheet = fill(GWF, produced=run, NPF_ICELLTYPE=0, DISV_LENGTH_UNITS="meters", TDIS_TIME_UNITS="days", TDIS_NPER=1,
                  TDIS_PERIODDATA=[[10.0, 1, 1.0]], DISV_TOP=top,
-                 Aquifer={"thickness": top - botm[-1], "water_table_depth": 1.0, "layers": 2,
+                 Aquifer={"thickness": ThicknessBelowSurface(top - botm[-1]), "water_table": DepthBelowSurface(1.0), "layers": 2,
                           "conductivity": {"layers": "kf", "surfaces": "sf"}})
     paired = sheet.filled["NPF_K"].value["of"]
     deepest = max(k_by)

@@ -5,8 +5,9 @@ from __future__ import annotations
 import sys
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
-from trid3nt.inputs.input import Input
-from trid3nt.inputs.slots import BED, DOMAIN, OBSERVE
+from trid3nt.inputs import layered_conductivity
+from trid3nt.inputs.input import Input, find
+from trid3nt.inputs.slots import BED, CONDUCTIVITY, DOMAIN, OBSERVE, THICKNESS, WATER_TABLE
 from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.engines.modflow.modules import GWF
 from trid3nt.engines.modflow.workflow import ModflowWorkflow
@@ -46,40 +47,12 @@ class INPUTS:
         "layer: the beds of the release. The run places the source on the "
         "cells whose centres it holds.")).find(geometry="polygon")
 
-    saturated_thickness = Input(desc=(
-        "How thick the saturated aquifer is, its base that far below the water "
-        "table: a number in metres, or a raster publishing its unit; unfilled, "
-        "the source publishing aquifer_saturated_thickness here.")).find(
-        "aquifer property", of="aquifer_saturated_thickness")
-    conductivity_layers = Input(desc=(
-        "The aquifer's conductivity by depth, one raster of metres per day for each layer of "
-        "the published USGS model whose grid holds the domain; unfilled, the source publishing "
-        "aquifer_hydraulic_conductivity here, and absent where none does. Where it fills, "
-        "transmissivity is not asked for; a transmissivity you state is used in its place.")).find(
-        "aquifer property", of="aquifer_hydraulic_conductivity").optional_find(instead_of="transmissivity")
-    layer_surfaces      = Input(desc=(
-        "The top of the published model's first layer and the bottom of each layer, one raster of "
-        "metres each, which place the conductivity by depth; unfilled, the source publishing "
-        "aquifer_layer_elevation here, and absent where none does.")).find(
-        "aquifer property", of="aquifer_layer_elevation").optional_find(instead_of="transmissivity")
-    transmissivity      = Input(desc=(
-        "The aquifer's transmissivity: a number in square metres per day, or a "
-        "raster publishing its unit; unfilled, the source publishing "
-        "aquifer_transmissivity here. Not asked for where the conductivity by depth fills.")).find(
-        "aquifer property", of="aquifer_transmissivity")
-    water_table         = Input(desc=(
-        "Where the water table stands before the solve, as an elevation on the "
-        "run's vertical frame: a number in metres, or a raster publishing its unit "
-        "and datum; unfilled, the source publishing water_table_elevation here, "
-        "and absent where none measures every cell of the domain. Where it fills, "
-        "the depth is not asked for; a depth you state is used in its place.")).find(
-        "groundwater level", of="water_table_elevation").optional_find(instead_of="water_table_depth")
-    water_table_depth   = Input(desc=(
-        "How far below the land surface the water table stands before the "
-        "solve: a number in metres, or a raster publishing its unit; unfilled, "
-        "the source publishing water_table_depth here. Not asked for where the "
-        "water table elevation fills.")).find(
-        "groundwater level", of="water_table_depth")
+    thickness    = Input(THICKNESS).find("aquifer property", of="aquifer_saturated_thickness")
+    conductivity = Input(CONDUCTIVITY, default=layered_conductivity(
+        find("aquifer property", of="aquifer_hydraulic_conductivity"),
+        find("aquifer property", of="aquifer_layer_elevation"))).find(
+        "aquifer property", of="aquifer_hydraulic_conductivity")
+    water_table  = Input(WATER_TABLE).find("groundwater level", of="water_table_elevation")
 
     recharge = Input(desc=(
         "What reaches the water table over the domain: a number in metres per "
@@ -133,12 +106,8 @@ class STEERING(GWF):
 
     # The clock: one period from the run's start to `until`, over `time_steps` equal steps.
     Periods = {"until": "until", "steps": "time_steps"}
-    Aquifer = {"saturated_thickness": "saturated_thickness",
-               "conductivity": {"layers": "conductivity_layers", "surfaces": "layer_surfaces"},
-               "transmissivity": "transmissivity",
-               "water_table": "water_table",
-               "water_table_depth": "water_table_depth",
-               "layers": "layers"}
+    Aquifer = {"thickness": "thickness", "conductivity": "conductivity",
+               "water_table": "water_table", "layers": "layers"}
     # No storage package: the flow is the steady one every period re-solves. The effluent is recharge over the source, on top of the natural recharge, and each carries its own concentration.
     Recharge = [{"geometry": "domain", "layer": 1, "rate": "recharge",
                  "concentration": "background_concentration"},

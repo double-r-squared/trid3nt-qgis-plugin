@@ -268,6 +268,10 @@ class Composite:
 
 
 def _read(run: Mapping[str, Any], value: Any, composite: str) -> Any:
+    from trid3nt.inputs.aquifer import _Measure
+
+    if isinstance(value, _Measure):
+        return value.model_copy(update={"value": _read(run, value.value, composite)})
     if isinstance(value, (list, tuple)):
         return type(value)(_read(run, item, composite) if isinstance(item, str)
                            else item for item in value)

@@ -6,6 +6,8 @@ import asyncio
 
 import pytest
 
+from trid3nt.inputs import DepthBelowSurface, Transmissivity
+
 from trid3nt.entries import CATALOGS
 TEMPLATE_ENTRIES = CATALOGS["template"]
 from trid3nt.runtime import fill as fill_mod
@@ -66,8 +68,8 @@ def test_the_template_states_no_number_of_its_own():
 def test_the_source_polygon_is_the_recharge_that_carries_the_effluent_concentration():
     steering = _workflow().steering
     produced = {"domain": _BED_RING, "source": _BED_RING, "recharge": 5.0e-4,
-                "saturated_thickness": 28.0, "transmissivity": 140.0,
-                "water_table_depth": 2.0, "bed": 0.0, "streams": None,
+                "thickness": 28.0, "conductivity": Transmissivity(140.0),
+                "water_table": DepthBelowSurface(2.0), "bed": 0.0, "streams": None,
                 "event_time": "1936-01-01T00:00:00Z", **{
                     k: _STATED[k] for k in _STATED
                     if k not in ("snapshot", "solute", "concentration_units")}}

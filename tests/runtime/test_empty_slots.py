@@ -140,7 +140,7 @@ def test_both_templates_declare_empty_polygons():
         workflow = get(template).fn.workflow
         for name in ("waterbodies", "river_areas"):
             row = workflow.input(name)
-            assert row.empty_allowed and not row.optional
+            assert row.empty_allowed
             assert row.data_class == "hydrography"
 
 

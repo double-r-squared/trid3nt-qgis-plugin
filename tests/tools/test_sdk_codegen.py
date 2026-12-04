@@ -177,9 +177,9 @@ def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path
     }
     sources = {
         "bed": ("fetch_dem", {"uri": "synthetic/bed.tif", "units": "m"}),
-        "saturated_thickness": ("fetch_usgs_model_thickness", 10.0),
-        "conductivity_layers": ("fetch_usgs_model_k", [{"model_layer": 1}]),
-        "layer_surfaces": ("fetch_usgs_model_layers", [{"model_layer": 0}, {"model_layer": 1}]),
+        "thickness": ("fetch_usgs_model_thickness", 10.0),
+        "conductivity": ("fetch_usgs_model_k", {"layers": [{"model_layer": 1}],
+                                                  "surfaces": [{"model_layer": 0}, {"model_layer": 1}]}),
         "water_table": ("fetch_usgs_model_water_table", 10.0),
         "recharge": ("fetch_groundwater_recharge", 0.1),
         "streams": ("fetch_nhdplus_hr_flowline_network", {"uri": "synthetic/streams.fgb"}),
@@ -386,10 +386,10 @@ def test_modflow_input_blocks_group_hydrography_aquifer_and_forcing(tmp_path):
     text = _render("modflow_water_table", model,
                    {"recharge": 1, "water_table": 2, "streams": "line.gpkg", "bed": 3,
                     "river_areas": "rivers.gpkg", "domain": [[0, 0], [1, 0], [1, 1]],
-                    "saturated_thickness": 4}, Form({}, ready=False))
+                    "thickness": 4}, Form({}, ready=False))
     block = text.split("# %% Inputs\n", 1)[1].split("# %% Run", 1)[0]
     assert block.index("m.domain") < block.index("m.bed") < block.index("m.streams")
-    assert block.index("m.river_areas") < block.index("m.saturated_thickness")
+    assert block.index("m.river_areas") < block.index("m.thickness")
     assert block.index("m.water_table") < block.index("m.recharge")
 
 

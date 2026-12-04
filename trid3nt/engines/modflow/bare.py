@@ -16,7 +16,7 @@ from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
-from trid3nt.inputs.slots import BED, DOMAIN, OBSERVE
+from trid3nt.inputs.slots import BED, CONDUCTIVITY, DOMAIN, OBSERVE, THICKNESS, WATER_TABLE
 
 from ...runtime.bare import BareWorkflow, NativeResult
 from ...runtime.fill import ACCEPTED, MISSING, REJECTED, Fill, Verdict, production
@@ -63,34 +63,15 @@ class BareModflowWorkflow(BareWorkflow):
         "The land surface: the terrain the mesh paints, which the aquifer's top "
         "is and the streams drain at. A DEM, or a depth in metres below the "
         "model's zero for a flat surface.")),
-            Input(name="saturated_thickness", geometry="raster", desc=(
-        "How thick the saturated aquifer is, its base that far below the water "
-        "table: a number in metres, or a raster publishing its unit; unfilled, "
-        "the source publishing aquifer_saturated_thickness here.")),
-            Input(name="conductivity_layers", geometry="raster", desc=(
-        "The aquifer's conductivity by depth, one raster of metres per day for each layer of "
-        "the published USGS model whose grid holds the domain; unfilled, the source publishing "
-        "aquifer_hydraulic_conductivity here, and absent where none does. Where it fills, "
-        "transmissivity is not asked for; a transmissivity you state is used in its place.")),
-            Input(name="layer_surfaces", geometry="raster", desc=(
-        "The top of the published model's first layer and the bottom of each layer, one raster of "
-        "metres each, which place the conductivity by depth; unfilled, the source publishing "
-        "aquifer_layer_elevation here, and absent where none does.")),
-            Input(name="transmissivity", geometry="raster", desc=(
-        "The aquifer's transmissivity: a number in square metres per day, or a "
-        "raster publishing its unit; unfilled, the source publishing "
-        "aquifer_transmissivity here. Not asked for where the conductivity by depth fills.")),
-            Input(name="water_table", geometry="raster", desc=(
-        "Where the water table stands before the solve, as an elevation on the "
-        "run's vertical frame: a number in metres, or a raster publishing its unit "
-        "and datum; unfilled, the source publishing water_table_elevation here, "
-        "and absent where none measures every cell of the domain. Where it fills, "
-        "the depth is not asked for; a depth you state is used in its place.")),
-            Input(name="water_table_depth", geometry="raster", desc=(
-        "How far below the land surface the water table stands before the "
-        "solve: a number in metres, or a raster publishing its unit; unfilled, "
-        "the source publishing water_table_depth here. Not asked for where the "
-        "water table elevation fills.")),
+            Input(THICKNESS, name="thickness", desc=(
+        "Saturated aquifer thickness, a number or raster; ThicknessBelowSurface(value) states total thickness below the land surface.")).find(
+        "aquifer property", of="aquifer_saturated_thickness"),
+            Input(CONDUCTIVITY, name="conductivity", desc=(
+        "Hydraulic conductivity as a number, raster, or paired layers and surfaces; Transmissivity(value) states transmissivity.")).find(
+        "aquifer property", of="aquifer_hydraulic_conductivity"),
+            Input(WATER_TABLE, name="water_table", desc=(
+        "Starting water-table elevation on the run's vertical frame; DepthBelowSurface(value) states depth below the land surface.")).find(
+        "groundwater level", of="water_table_elevation"),
             Input(name="recharge", geometry="raster", desc=(
         "What reaches the water table over the domain: a number in metres per "
         "day, or a raster publishing its unit; unfilled, the source publishing "

@@ -44,7 +44,10 @@ def test_every_arg_a_call_before_a_canary_states_is_one_its_tool_declares(name):
 def _named(args):
     """Every ``"$" + name`` placeholder anywhere in ``args``; ``name.part`` names the call ``name``."""
     from dev.testing.live_run import PLACEHOLDER
+    from trid3nt.inputs.aquifer import _Measure
 
+    if isinstance(args, _Measure):
+        return _named(args.value)
     if isinstance(args, str):
         return {args[len(PLACEHOLDER):].split(".")[0]} if args.startswith(PLACEHOLDER) else set()
     if isinstance(args, dict):
@@ -164,3 +167,15 @@ def test_input_context_does_not_count_as_a_completed_solve(tmp_path):
     assert not completed_at_fill(tmp_path / "case", "sample")
     (run_dir / "completion.json").write_text("{}")
     assert completed_at_fill(tmp_path / "case", "sample")
+
+
+def test_aquifer_forms_preserve_prerequisite_placeholders():
+    import json
+    from dev.testing.case_lane import decode_values, encode_value
+    from dev.testing.live_run import placed
+    from trid3nt.inputs import DepthBelowSurface, Transmissivity
+
+    values = {"conductivity": Transmissivity("$trans"), "water_table": DepthBelowSurface("$depth")}
+    serialized = json.loads(json.dumps(values, default=encode_value))
+    resolved = decode_values(placed(serialized, {"trans": 140.0, "depth": 2.0}))
+    assert resolved == {"conductivity": Transmissivity(140.0), "water_table": DepthBelowSurface(2.0)}

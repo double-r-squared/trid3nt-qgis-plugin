@@ -102,7 +102,7 @@ def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
                                if isinstance(link.action, Selection)
                                else _function(link.action)[0] if callable(link.action) else link.action),
                       "args": _canonical_args(_map_arguments(link.args, lambda node: {"link": addresses[node]})),
-                      "optional": link.head.optional, "instead_of": link.head.instead_of,
+                      "form": f"{link.form.__module__}:{link.form.__name__}" if link.form else None,
                       "to": str(link.to) if link.to is not None else None, "libraries": link.libraries,
                       "addresses": aliases[link]}
             for link, address in addresses.items()}
@@ -220,7 +220,8 @@ class Chains:
             link = link.parent
         if link.kind == "fetch":
             fill._chain_feedback(env, row, self.rows[self.addresses[link]])
-        return self.values.decode(stored, slot=True)
+        value = self.values.decode(stored, slot=True)
+        return node.form(value) if node.form is not None else value
 
     async def _evaluate(self, env: Any, decl: Any, node: Link) -> dict[str, Any]:
         from . import fill
@@ -245,8 +246,10 @@ class Chains:
                 _select_operation(decl, node, source, terminal=self.slots.get(decl.name) is node)
         qgis_version = await self._qgis_version(decl, node, source) if node.kind == "qgis" else None
         upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
+        from trid3nt.inputs.aquifer import _pair, _pair_surfaces
+        pairing = node.kind == "pipe" and node.action in (_pair, _pair_surfaces)
         args = _map_arguments(node.args, lambda link: {"digest": upstream[link]["output"]})
-        options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link]))
+        options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link], slot=pairing))
         old = next((self.previous[key] for key in self.aliases[node] if key in self.previous), {})
         external: dict[str, Any] = {}
         cacheable = True
@@ -322,8 +325,8 @@ class Chains:
                 value = await linked(node.action, qgis_version, self.values.decode(upstream[node.parent]), options)
             else:
                 parent = upstream[node.parent]
-                value = self.values.decode(parent)
-                if "name" not in call:
+                value = self.values.decode(parent, slot=pairing)
+                if "name" not in call and not pairing:
                     kind = parent["format"]
                     value = pipe_value(value, kind, self.values.scratch, parent.get("members"))
                 fn = node.action
