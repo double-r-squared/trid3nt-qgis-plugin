@@ -50,13 +50,15 @@ def test_grid_runs_gdal_and_preserves_survey_metadata(tmp_path):
     from dev.testing.spatial_steps import grid_soundings_idw
 
     points = gpd.GeoDataFrame({"part": ["sounding", "sounding"], "depth_below_datum_m": [5., 9.],
-                               "vertical_datum": ["NAVD88", "NAVD88"]},
+                               "vertical_datum": ["CRD", "CRD"], "datum_offset_m": [1.5, 1.5],
+                               "datum_offset_frame": ["NAVD88", "NAVD88"]},
                               geometry=[Point(5, 5), Point(15, 15)], crs="EPSG:32610")
     source = tmp_path / "points.gpkg"
     points.to_file(source, driver="GPKG")
     grid = grid_soundings_idw({"uri": str(source), "quantity": "depth_below_datum"},
                               [0, 20, 0, 20], [10, 10], 20, output=tmp_path / "grid.tif")
-    assert grid["vertical_datum"] == "NAVD88"
+    assert grid["vertical_datum"] == "CRD"
+    assert (grid["datum_offset_m"], grid["datum_offset_frame"]) == (1.5, 'NAVD88')
     assert grid["quantity"] == "depth_below_datum"
     with rasterio.open(grid["uri"]) as raster:
         assert (raster.width, raster.height, raster.nodata) == (2, 2, -9999)

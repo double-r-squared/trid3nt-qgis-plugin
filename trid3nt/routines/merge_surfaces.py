@@ -225,7 +225,7 @@ def published(grid: Laid, *, frame: str | None, name: str, notes: list[str], kin
 
 
 def merged_layer(layers: list[Any], *, region: Any = None, name: str | None = None,
-                 frame: str | None = None, offsets: list[Any] | None = None,
+                 frame: str | None = None,
                  buffer_cells: int | None = None, algorithm: str | None = None,
                  max_distance: float | None = None) -> Any:
     """The tool's body: each surface read as elevations on its own zero, the zeros held to one, laid -> the layer."""
@@ -236,17 +236,19 @@ def merged_layer(layers: list[Any], *, region: Any = None, name: str | None = No
 
     if not isinstance(layers, (list, tuple)) or not layers:
         raise OpsError("MERGE_ARGUMENT", "merge_surfaces takes an ordered list of raster layers, the first winning.")
-    if offsets is not None and len(offsets) != len(layers):
-        raise OpsError("MERGE_ARGUMENT", "State one offset per input surface.")
     held = [_region(v.get("layer", v) if isinstance(v, dict) else v) for v in layers]
-    surfaces = [elevations(layer, frame=frame, offset=None if offsets is None else offsets[rank],
+    surfaces = [elevations(layer, frame=frame,
                            label=f"surface {rank + 1}", code="MERGE_SURFACE") for rank, layer in enumerate(held)]
     stating = [surface for surface in surfaces if datum_of(surface)]
     try:
         frame = one_datum(*stating, code_prefix="MERGE_") if len(stating) > 1 else (
             datum_of(stating[0]) if stating else None)
     except DatumError as exc:
-        raise OpsError(exc.error_code, str(exc)) from exc
+        frames = '; '.join(f"{label_of(layer, rank)} reads on {datum_of(layer)!r}"
+                           for rank, layer in enumerate(stating))
+        refused = OpsError(exc.error_code, frames + ". Apply to_datum to align the surfaces before merging.")
+        refused.remedies = ("to_datum",)
+        raise refused from exc
     labels = [label_of(layer, rank) for rank, layer in enumerate(held)]
     grid = laid(surfaces, labels, region=_region(region), buffer_cells=buffer_cells,
                 algorithm=algorithm, max_distance=max_distance)
@@ -294,7 +296,7 @@ _METADATA = AtomicToolMetadata(name="merge_surfaces", ttl_class="live-no-cache",
 
 @register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
 def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = None, *, other: Any = None,
-                   frame: str | None = None, offsets: list[Any] | None = None,
+                   frame: str | None = None,
                    buffer_cells: int | None = None, algorithm: str | None = None, max_distance: float | None = None,
                    **_extra_ignored: Any) -> Any:
     """DERIVE: lay an ordered list of raster surfaces (beds, DEMs, bathymetry) into one, the first winning where it measured.
@@ -305,7 +307,7 @@ def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = No
     `layers` is an ordered list of case layer ids (or uris) of rasters, or one raster followed by `other`. The first handed wins every cell it measured, a
     later one paints only the cells left empty. Each is read as elevations on the zero it states (a surface of depths
     counted up from its own); two surfaces stating different zeros refuse naming both - bring one onto the other's
-    first, or state their `frame` and measured `offsets`. `region` is an optional polygon layer id or GeoJSON the grid
+    first with `to_datum`. `region` is an optional polygon layer id or GeoJSON the grid
     reaches over. Holes remain nodata. `buffer_cells`, `algorithm`, and `max_distance` state the optional seam blend.
 
     Returns a two-band raster on the finest surface's grid: band 1 the elevations, band 2 which surface valued each
@@ -314,6 +316,8 @@ def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = No
     """
     from trid3nt.settings import entry, typed
 
+    if 'offsets' in _extra_ignored:
+        raise OpsError('MERGE_ARGUMENT', 'Move each surface with to_datum before merging.')
     originals = {"buffer_cells": ("MERGE_BUFFER_CELLS", buffer_cells), "algorithm": ("FILL_ALGORITHM", algorithm),
                  "max_distance": ("FILL_MAX_DISTANCE", max_distance)}
     try:
@@ -321,4 +325,4 @@ def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = No
     except Exception as refused:  # noqa: BLE001 - the dictionary refusal identifies the invalid argument
         raise OpsError("MERGE_ARGUMENT", str(refused)) from None
     ordered = [layers, other] if other is not None else list(layers or [])
-    return merged_layer(ordered, region=region, name=name, frame=frame, offsets=offsets, **blend)
+    return merged_layer(ordered, region=region, name=name, frame=frame, **blend)

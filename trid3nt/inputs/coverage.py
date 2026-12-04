@@ -24,7 +24,6 @@ class CoverageScope:
     revision: str
     region: Mapping[str, Any]
     frame: str | None
-    offset: Any = None
 
 
 @dataclass(frozen=True)
@@ -36,6 +35,7 @@ class CoverageRepair:
     source: str | None = None
     gaps: tuple[str, ...] = ()
     settings: tuple[tuple[str, str, Any], ...] = ()
+    at: Any = None
 
 
 def acknowledge_coverage(value: Any, *, code: str, revision: str) -> Any:

@@ -36,6 +36,7 @@ ROUTINE_ROWS = {
     "merge_surfaces": ("trid3nt.routines.merge_surfaces",
                        Operation(ELEVATION, ELEVATION, (("other", ELEVATION),))),
     "interpolate_surface": ("trid3nt.routines.interpolate_surface", Operation(ELEVATION, ELEVATION)),
+    "to_datum": ("trid3nt.routines.to_datum", Operation(ELEVATION, ELEVATION)),
     "grid_soundings": ("trid3nt.routines.grid_soundings",
                        Operation(SOUNDINGS, Kind("raster", SOUNDINGS.classes))),
     "green_ampt_parameters": ("trid3nt.routines.green_ampt_parameters", Operation(

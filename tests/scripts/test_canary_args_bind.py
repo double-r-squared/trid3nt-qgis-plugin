@@ -27,12 +27,12 @@ def test_canary_beds_use_an_explicit_ordered_surface_merge():
         for label, values in [('model', run.args), *((step.name, step.args) for step in run.before)]:
             assert not isinstance(values.get('bed'), (list, tuple)), (name, label)
     for name, expected in {
-        'telemac_dye_release': ['$bed', '$terrain'],
-        'telemac_calibration_reach_missouri': ['$bed', '$bed_south'],
-        'telemac_ice_cover_port_huron_day': ['$survey', '$chart', '$relief', '$terrain'],
+        'telemac_dye_release': ['$bed_navd88', '$terrain'],
+        'telemac_calibration_reach_missouri': ['$bed_navd88', '$bed_south_navd88'],
+        'telemac_ice_cover_port_huron_day': ['$survey_navd88', '$chart_navd88', '$relief_navd88', '$terrain'],
     }.items():
         run = CANARIES[name]
-        assert run.args['bed'] == '$merged_bed'
+        assert run.args['bed'] == ('$interpolated_bed' if name == 'telemac_calibration_reach_missouri' else '$merged_bed')
         merge = next(step for step in run.before if step.name == 'merged_bed')
         assert merge.tool == 'merge_surfaces'
         assert merge.args['layers'] == expected
@@ -108,13 +108,13 @@ def test_port_huron_hands_its_bed_an_ordered_list_in_the_order_the_last_passing_
     calls = {call.name: call for call in run.before}
     assert [call.tool for call in run.before] == [
         "fetch_ehydro_surveys", "reproject_vector", "grid_soundings_idw",
-        "fetch_chs_nonna", "fetch_etopo", "fetch_dem", "merge_surfaces"]
+        "fetch_chs_nonna", "fetch_etopo", "fetch_dem", "to_datum", "to_datum", "to_datum", "merge_surfaces"]
     assert calls["projected"].args == {"source": "$soundings", "crs": "EPSG:32617"}
     grid = calls["survey"].args
     assert grid == {"source": "$projected", "radius": 9.14,
                     "extent": [379535.368, 384895.368, 4747399.995, 4759519.995],
                     "resolution": [40, 40]}
-    assert calls["merged_bed"].args["layers"] == ["$survey", "$chart", "$relief", "$terrain"]
+    assert calls["merged_bed"].args["layers"] == ["$survey_navd88", "$chart_navd88", "$relief_navd88", "$terrain"]
     assert run.args["bed"] == "$merged_bed"
 
 

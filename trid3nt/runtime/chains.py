@@ -200,16 +200,15 @@ class Chains:
                         and state.inputs[name].code == report.shortfall.code
                         for name, report in state.coverage.items() if name in self.slots))
 
-    def coverage_scope(self, slot: str, region: Mapping[str, Any], frame: str | None,
-                       offset: Any) -> tuple[CoverageScope, Mapping[str, Any]]:
+    def coverage_scope(self, slot: str, region: Mapping[str, Any], frame: str | None) -> tuple[CoverageScope, Mapping[str, Any]]:
         link = self.slots[slot]
         acknowledgement = link.args if link.action is acknowledge_coverage else {}
         if acknowledgement:
             link = link.parent
         address = self.addresses[link]
         row = self.rows[address]
-        revision = digest([slot, address, row["output"], region, frame, offset])
-        return CoverageScope(slot, address, row["output"], revision, region, frame, offset), acknowledgement
+        revision = digest([slot, address, row["output"], region, frame])
+        return CoverageScope(slot, address, row["output"], revision, region, frame), acknowledgement
 
     async def resolve(self, env: Any, row: Any, node: Link) -> Any:
         from . import fill
@@ -250,6 +249,16 @@ class Chains:
         pairing = node.kind == "pipe" and node.action in (_pair, _pair_surfaces)
         args = _map_arguments(node.args, lambda link: {"digest": upstream[link]["output"]})
         options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link], slot=pairing))
+        from trid3nt.routines.to_datum import to_datum
+
+        if node.kind == "pipe" and node.action is to_datum and options.get("target") == "run":
+            args["target"] = options["target"] = fill._frame(env)
+        if node.kind == "pipe" and node.action is to_datum and options.get("offset") is None:
+            source = self.values.decode(upstream[node.parent], slot=True)
+            offset = await fill._offset_row(env, address.replace('.', '_'), source, options.get('target'),
+                                            at=options.get('at'))
+            if offset is not None:
+                args['offset'] = options['offset'] = offset
         old = next((self.previous[key] for key in self.aliases[node] if key in self.previous), {})
         external: dict[str, Any] = {}
         cacheable = True
@@ -333,6 +342,33 @@ class Chains:
                 try:
                     value = await fill.call(lambda **kw: fn(value, **kw), options, f"{self.model}.{address}")
                 except Exception as refused:
+                    from trid3nt.inputs.vertical_datum import datum_of, one_frame
+                    from trid3nt.routines.merge_surfaces import merge_surfaces
+
+                    cause = getattr(refused, 'cause', refused)
+                    if ((getattr(refused, 'error_code', '') == 'MERGE_DATUMS_DIFFER'
+                         or getattr(cause, 'remedies', ()) == ('to_datum',))
+                            and fn is merge_surfaces
+                            and (self.values.root / 'case.py').is_file()):
+                        from trid3nt.assist.codegen import DatumFix
+
+                        target = fill._frame(env)
+                        candidates = [('parent', node.parent, value), ('other', node.args.get('other'), options.get('other'))]
+                        for branch, link, layer in candidates:
+                            datum = datum_of(layer)
+                            if isinstance(link, Link) and datum and not one_frame([datum, target]):
+                                from trid3nt.inputs.review import gate_input_review
+                                from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
+
+                                sheet = ParamSheet(workflow=self.model, title='Choose a datum move', rows=[
+                                    ParamSheetRow(name='datum_move', value='1',
+                                                  options=[ParamOption(value='1', label=f'1. Move {datum} to {target}')],
+                                                  desc='Align this surface before merging.')])
+                                decision = await gate_input_review(tool_name=self.model, entries=[],
+                                                                   params={'datum_move': '1'}, param_sheet=sheet)
+                                if not decision.proceed or decision.params.get('datum_move') != '1':
+                                    raise refused
+                                raise DatumFix(node, branch, target, await fill._question_seed(env)) from refused
                     if getattr(refused, "retryable", False):
                         from trid3nt.assist.codegen import fix_link
 

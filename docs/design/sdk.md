@@ -481,6 +481,9 @@ planning again. The SDK form exposes the same proposals in `shortfall.repairs`.
 
 - `grid_soundings` takes measured survey points and preserves their datum and quantity.
   Its output is a sparse raster, with cell means at the survey's measured spacing.
+- `to_datum` moves a raster onto a named datum using its published offset or an official
+  offset at the measured footprint. Its result states the datum, quantity and provenance.
+  A model link can name the run's frame with `target="run"`.
 - `merge_surfaces` keeps the first surface's measurements, takes a second source through
   `other=...`, and records their provenance. The run's cut is passed as `region`.
 - `interpolate_surface` paints holes inside `region` with an explicit `algorithm` and

@@ -118,7 +118,7 @@ class STEERING(GEO):
     CLAW_OUTPUT_FORMAT = 2  # binary32
     FGMAX_NUM_FGMAX_VAL = 2
 
-    Topography = [{"surface": "deep_bed", "offset": "deep_bed_offset"}, {"surface": "bed"}]
+    Topography = [{"surface": "deep_bed"}, {"surface": "bed"}]
     Storm = {"storm_tracks": "storm_tracks", "storm_name": "storm_name", "season": "season"}
     # the products on the finest cells of the coast, a frame every three hours, the maxima watched from the first instant
     FixedGrids = {"extent": "domain", "interval": 10800.0, "tstart_max": _T0, "dt_check": 10.0,

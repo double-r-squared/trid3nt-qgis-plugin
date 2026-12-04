@@ -75,9 +75,11 @@ def test_a_points_layer_becomes_a_filled_raster_bed(tmp_path):
 
 
 def test_soundings_of_depth_are_flipped_like_a_depth_raster(tmp_path):
+    from trid3nt.routines.to_datum import to_datum
+
     layer = _points(tmp_path, lambda i, j: 5.0, quantity="depth_below_datum_m", datum="CRD",
-                    datum_offset_m=1.6093, datum_offset_frame="NAVD88")
-    laid = bed(grid_soundings(layer), frame="NAVD88")
+                    datum_offset_m=1.6093, datum_offset_frame="NAVD88", units="m")
+    laid = bed(to_datum(grid_soundings(layer), 'NAVD88'), frame="NAVD88")
     with rasterio.open(laid.source.uri) as src:
         values = src.read(1)
     measured = values[np.isfinite(values)]

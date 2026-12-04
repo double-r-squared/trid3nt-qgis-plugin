@@ -264,7 +264,12 @@ class Source:
             args = [f"code={short.code!r}", f"revision={scope.revision!r}"]
         else:
             alias, imports = self._operation_import(repair.operation)
-            args = [f"region={_literal(scope.region)}"] if repair.operation != "grid_soundings" else []
+            if repair.operation == "to_datum":
+                args = [f"target={scope.frame!r}"]
+                if repair.at is not None:
+                    args.append(f"at={_literal(repair.at)}")
+            else:
+                args = [f"region={_literal(scope.region)}"] if repair.operation != "grid_soundings" else []
             if repair.operation == MERGE:
                 find_alias, find_import = self._binding(find, "find")
                 # Both imports may start at the first executable line.
@@ -278,8 +283,6 @@ class Source:
                 args.insert(0, f"other={find_alias}({search}).fetch({fetch})")
                 if scope.frame is not None:
                     args.append(f"frame={scope.frame!r}")
-                if scope.offset is not None:
-                    args.append(f"offsets={_literal([scope.offset, None])}")
         declaration = ast.get_source_segment(self.body.decode(), target)
         call = f"({declaration}).pipe({', '.join([alias, *args])}"
         if repair.settings:
@@ -288,6 +291,24 @@ class Source:
             call += ",\n" + "\n".join(literals) + "\n    "
         suffix = _insertion(target.end_lineno, len(self.body.splitlines()[target.end_lineno - 1]))
         self.replace([*imports, (target, call + ")"), (suffix, f"  # rank {rank} of {count}: {repair.summary}")])
+
+    def apply_datum(self, node: Any, branch: str, target: str, at: Any) -> None:
+        from trid3nt.routines.to_datum import to_datum
+        from .codegen import _literal
+
+        call = _call_on(self, node.site, 'pipe')
+        if call is None or not isinstance(call.func, ast.Attribute):
+            raise DeclarationError('Assign the merge link directly in case.py.', error_code='CASE_CHOICE_SPAN')
+        value = call.func.value if branch == 'parent' else next(
+            (kw.value for kw in call.keywords if kw.arg == 'other'), None)
+        if value is None:
+            raise DeclarationError('State the surface on the merge link.', error_code='CASE_CHOICE_SPAN')
+        alias, imports = self._binding(to_datum, 'to_datum')
+        existing = ast.get_source_segment(self.body.decode(), value)
+        args = f'{alias}, {_literal(target)}' + (f', at={_literal(at)}' if at is not None else '')
+        end = _insertion(call.end_lineno, len(self.body.splitlines()[call.end_lineno - 1]))
+        self.replace([*imports, (value, f'({existing}).pipe({args})'),
+                      (end, '  # rank 1 of 1: align the vertical datum')])
 
     def _binding(self, fn: Any, name: str) -> tuple[str, list[tuple[ast.expr, str]]]:
         alias = f"_trid3nt_{name}"

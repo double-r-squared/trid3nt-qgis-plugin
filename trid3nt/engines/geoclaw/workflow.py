@@ -56,7 +56,7 @@ _OUTPUTS = ["fgmax*", "fgout*", "gauge*", "geoclaw_metrics.json"]
 _RESTART = "CLAW_RESTART_FILE"
 
 #: The names the workflow writes into the run itself, as the data rows it declares: composites read them, no caller states them.
-_PRODUCED = ("deep_bed_offset", "finite_fault", "sift_unit_sources", "storm_tracks")
+_PRODUCED = ("finite_fault", "sift_unit_sources", "storm_tracks")
 
 _FRAME, = BED.states
 
@@ -387,7 +387,7 @@ class GeoclawWorkflow(Workflow):
         """The data rows this workflow declares for itself, by row name -> the tool each reads."""
         from trid3nt.inputs.vertical_datum import OFFSET_FETCH
 
-        return {"deep_bed_fetch": self.template.DEEP_BED, "deep_bed_offset": OFFSET_FETCH,
+        return {"deep_bed_fetch": self.template.DEEP_BED,
                 "sea_level_offset": OFFSET_FETCH, "sift_unit_sources_fetch": "fetch_sift_unit_sources",
                 "finite_fault_fetch": "fetch_finite_fault", "storm_tracks_fetch": "fetch_storm_tracks",
                 "catalogue_epicentre_fetch": "fetch_earthquake_epicentre"}
@@ -587,7 +587,7 @@ class GeoclawWorkflow(Workflow):
         unless the run states GEO_SEA_LEVEL; the unit sources of a SIFT rupture the sheet will state; the record of the earthquake a FiniteFault statement
         names by ``event_id``, unless the statement already holds a record or the run holds one under its name."""
         from trid3nt.inputs.point import lonlat_of
-        from trid3nt.inputs.vertical_datum import OFFSET_FETCH, offset_ask
+        from trid3nt.inputs.vertical_datum import OFFSET_FETCH
 
         run = env.run
         frame = str(run.get(_FRAME.name) or _FRAME.default)
@@ -600,9 +600,7 @@ class GeoclawWorkflow(Workflow):
             layer = await _fetch(env, "deep_bed_fetch", self.template.DEEP_BED,
                                  bbox=[west - cell_x, south - cell_y, east + cell_x, north + cell_y],
                                  purpose="deep bed")
-            ask = await asyncio.to_thread(offset_ask, layer, frame, at=seed)
             run["deep_bed"] = layer
-            run["deep_bed_offset"] = await _fetch(env, "deep_bed_offset", OFFSET_FETCH, **ask) if ask else None
         if "GEO_SEA_LEVEL" not in own and steering.ASSERTED.get("GEO_SEA_LEVEL") is None:
             if seed is None:
                 raise GeoclawError(

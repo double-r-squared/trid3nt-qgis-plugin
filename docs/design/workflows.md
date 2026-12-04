@@ -563,8 +563,9 @@ engine's own time step.
 A run counts every elevation it ingests from ONE zero: `vertical_frame`,
 which the bed's type declares beside its row, NAVD88 by default, never a
 row a question writes; the level and every matched need read the bed's. The two ELEVATION slots - the bed under the water and the level
-over it - are read on it. A source published on another frame reaches it
-through a shift somebody MEASURED, in one order: the shift the source
+over it - are read on it. A bed on another frame is moved visibly with `to_datum`
+before ingestion. A level on another frame reaches it through a shift somebody
+MEASURED, in one order: the shift the source
 publishes about itself (a district's project datum is stated in the
 survey's own metadata, and no service serves it), else the offset the
 RUNTIME declares as a row on `fetch_vertical_datum_offset`, between
@@ -914,8 +915,7 @@ or a first frame after its start has no such account and passes.
 
 The bed is the engine's own list of topofiles, coarse to fine. The `Topography`
 composite on the wrapper takes the surfaces in that order, each a bed (a raster or
-a case layer, with the measured `offset` onto the run's `vertical_frame` where its
-zero differs; a pair nothing measures refuses by name), and states one
+a case layer on the run's `vertical_frame`; use `to_datum` where its zero differs), and states one
 `TOPO_TOPOFILES` row per surface. Authoring (`engines/geoclaw/authoring/topo.py`)
 writes each as topotype 3, centre-registered, in EPSG:4326 with Clawpack's own
 `Topography.write`; a projected surface is reprojected and trimmed of the corner
@@ -980,8 +980,7 @@ so fgout frame 0 is the initial sea at the resolution the overland products are 
 fgmax and fgout grids on the finest cells that cover the `domain`, on the same nodes.
 
 The bed is the fetched finest surface at the `domain` (the BED row) over a deep rung over the whole grid (ETOPO 2022, or
-`deep_bed`), two topofiles, nothing merged; the deep rung's zero reaches the run's frame by the offset the workflow asks at the seed (`fetch_vertical_datum_offset`:
-PROJ's local geoid grids for NAVD88, NGVD 29 and EGM2008 over CONUS and Alaska, VDatum elsewhere and for every tidal frame - a geodetic-by-tidal pair VDatum refuses falls to the nearest CO-OPS station's published tie). `GEO_SEA_LEVEL` is the offset of the template's tidal datum (`SEA_LEVEL_DATUM`, MHW, as in the tutorial) on that
+`deep_bed`), two topofiles, nothing merged; a deep rung on a different zero requires an explicit `to_datum` move. `GEO_SEA_LEVEL` is the offset of the template's tidal datum (`SEA_LEVEL_DATUM`, MHW, as in the tutorial) on that
 frame, measured by the same row at the seed and never moved, unless the run states it. The rupture is the `SiftFault`
 composite: NOAA PMEL SIFT unit sources (`fetch_sift_unit_sources`) slipped by the tutorial's ASCE_SIFT_Region2 slips, each a
 Fault subfault, the dtopo grid being the one Clawpack's `create_dtopo_xy` lays (10 arcsec, 1 degree margin); no slip anywhere is

@@ -107,7 +107,7 @@ class STEERING(GEO):
     CLAW_OUTPUT_FORMAT = 2  # binary32
     FGMAX_NUM_FGMAX_VAL = 2
 
-    Topography = [{"surface": "deep_bed", "offset": "deep_bed_offset"}, {"surface": "bed"}]
+    Topography = [{"surface": "deep_bed"}, {"surface": "bed"}]
     SiftFault = {"unit_sources": "sift_unit_sources", "slips": _ASCE_SIFT_REGION2,
                  "spacing": 10.0 / 3600.0, "buffer": 1.0, "times": [0.0]}
     InitialSurface = {"surface": "initial_surface"}

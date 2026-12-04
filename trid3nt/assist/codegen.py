@@ -393,6 +393,13 @@ class LinkFix(Exception):
         self.value = value
 
 
+class DatumFix(Exception):
+    retryable = True
+
+    def __init__(self, node: Link, branch: str, target: str, at: Any) -> None:
+        self.node, self.branch, self.target, self.at = node, branch, target, at
+
+
 def fix_link(root: Path, node: Link, refusal: Exception) -> LinkFix | None:
     """Write the suggested point to the link's direct at argument."""
     from trid3nt.inputs.review import resolve_input_gate_mode

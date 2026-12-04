@@ -57,7 +57,7 @@ same standing, and it enters here too.
 | `geometry.py` | Reading a GEOMETRY SOURCE - a layer object, its uri, a path or inline GeoJSON - flattened to its geometries, the one UTM-zone rule, and `artifact_class`, the raster, mesh or vector class read off a supplied artifact's suffix. |
 | `user_input.py` | The user-input species: clicks, sketches and typed values, normalized once per SHAPE, with the coercions that carry the wire route through the same normalizers, and `WireArgsError`, the refusal of wire arguments that cannot be coerced. |
 | `layer_fields.py` | Reading one field off whatever shape a fetched layer arrived in. |
-| `vertical_datum.py` | The ZERO two sources count from - read off the layer that states it, or off the row a bare name declares - and the refusal that names the two when they differ or one states none; `onto_frame`, which reads any source on the RUN's own vertical frame through the shift the source publishes about itself, else the offset the runtime fetches between the two frames at the point the run stands on. |
+| `vertical_datum.py` | The ZERO two sources count from, the refusal naming mismatched frames, and the measured offset and source-footprint request used by explicit datum moves and level observations. |
 | `user_layer.py` | A file the USER pushed in: staged to object storage, validated and converted, then minted as a layer on their case with origin `user`. |
 
 ## Subfolders

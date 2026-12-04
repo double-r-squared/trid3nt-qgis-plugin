@@ -99,16 +99,20 @@ def test_a_survey_of_depths_is_read_onto_the_run_s_frame_through_its_own_shift()
     """5 m of depth below a project datum 1.6093 m above NAVD88 is -3.3907 m on NAVD88."""
     survey = _layer(_write(np.full((4, 4), 5.0), west=500_004.0, north=4_000_000.0, cell=1.0),
                     "soundings", "CRD", quantity="depth_below_datum_m",
-                    datum_offset_m=1.6093, datum_offset_frame="NAVD88")
-    values, _won = _bands(merge_surfaces([survey, _terrain()], frame="NAVD88"))
+                    datum_offset_m=1.6093, datum_offset_frame="NAVD88", units="m")
+    from trid3nt.routines.to_datum import to_datum
+
+    values, _won = _bands(merge_surfaces([to_datum(survey, "NAVD88"), _terrain()], frame="NAVD88"))
     assert values[0, 4] == pytest.approx(-3.3907, abs=1e-4)
 
 
 def test_each_surface_is_moved_onto_the_frame_by_its_own_offset():
+    from trid3nt.routines.to_datum import to_datum
+
     record = {"offset_m": 0.5, "from_frame": "EGM2008", "to_frame": "NAVD88",
               "source": "NOAA VDatum"}
-    values, _won = _bands(merge_surfaces([_survey("EGM2008"), _terrain()], frame="NAVD88",
-                              offsets=[record, None]))
+    survey = _survey("EGM2008", quantity='bed_elevation_m', units='m')
+    values, _won = _bands(merge_surfaces([to_datum(survey, 'NAVD88', offset=record), _terrain()], frame="NAVD88"))
     assert values[0, 4] == pytest.approx(-4.5)
 
 
@@ -337,6 +341,7 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
     from trid3nt import qgis
     from trid3nt.sources._router import router
     from trid3nt.sources._router.spec import compose_specs_from_tree
+    from trid3nt.routines.to_datum import to_datum
 
     spec = compose_specs_from_tree()["fetch_ehydro_surveys"]
     rows = gpd.GeoDataFrame(
@@ -368,7 +373,8 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
             {"INPUT": fetched.layer_id, "RADIUS": 9.14}))
         registry.register_tool_result("run_qgis_algorithm", gridded)
         held = lookup_layer_for_handle(gridded.layer_id)
-        laid = merge_surfaces([gridded.layer_id, "terrain"], frame="NAVD88")
+        assert fetched.units == 'm'
+        laid = merge_surfaces([to_datum({**held, 'units': fetched.units}, "NAVD88"), "terrain"], frame="NAVD88")
     finally:
         deactivate_registry(token)
     assert (held["vertical_datum"], held["quantity"], held["datum_offset_m"],

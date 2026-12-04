@@ -25,8 +25,8 @@ from ..errors import GeoclawError
 __all__ = ["GeoclawModule", "fault", "finite_fault", "fixed_grids", "initial_surface", "module_input_dir", "rupture_end", "sift_fault",
            "moment_tensor_fault", "slab_fault", "storm", "topography"]
 
-#: What one Topography statement may carry: the surface, and the offset onto the run's frame.
-_SURFACE = ("surface", "offset")
+#: What one Topography statement may carry.
+_SURFACE = ("surface",)
 
 #: What one Fault statement carries: the subfaults and the dtopo grid they are summed on.
 _FAULT = ("subfaults", "x", "y", "times")
@@ -49,11 +49,10 @@ def _refuse(code: str, message: str) -> None:
 
 def topography(value: Any, *, run: Mapping[str, Any]
                ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    """The bed ladder as topofiles: Topography([{surface, offset}, ...]), coarse to fine.
+    """The bed ladder as topofiles: Topography([{surface}, ...]), coarse to fine.
 
     Each surface is a bed (a raster or a case layer) read on the run's ``vertical_frame``
-    through the bed's own offset path, so a surface on another zero needs its measured
-    ``offset`` or refuses. Every surface becomes one topotype-3 lon/lat topofile and one
+    after an explicit datum move where needed. Every surface becomes one topotype-3 lon/lat topofile and one
     TOPO_TOPOFILES row; the engine takes the finest file at each point, so nothing is
     merged or filled."""
     from trid3nt.inputs.bed import bed
@@ -75,19 +74,18 @@ def topography(value: Any, *, run: Mapping[str, Any]
     rows: list[list[Any]] = []
     files: dict[str, Any] = {}
     for number, item in enumerate(surfaces, 1):
-        surface, offset = item, None
+        surface = item
         if isinstance(item, Mapping):
             extra = sorted(set(item) - set(_SURFACE))
             if extra:
                 _refuse("TOPOGRAPHY_UNSTATED",
                         f"Topography surface {number} states {', '.join(extra)}; a "
                         f"surface takes {', '.join(_SURFACE)}.")
-            surface, offset = item.get("surface"), item.get("offset")
+            surface = item.get("surface")
         if surface is None:
             _refuse("TOPOGRAPHY_UNSTATED",
                     f"Topography surface {number} states no surface to read.")
-        read = bed(surface, frame=frame, offset=offset,
-                   label=f"topography surface {number}")
+        read = bed(surface, frame=frame, label=f"topography surface {number}")
         if read.is_depth:
             _refuse("TOPOGRAPHY_DEPTH",
                     f"Topography surface {number} is a depth in metres, which is no "

@@ -148,6 +148,7 @@ async def review_coverage(model: Any, source: Any, shortfall: Any) -> None:
     sheet = ParamSheet(workflow=model._template.key, title="Choose a coverage repair", rows=[
         ParamSheetRow(name="coverage", value="1", options=options,
                       desc=(f"{shortfall.input} has {shortfall.cells} unmeasured wet cells." if shortfall.cells
+                            else f"{shortfall.input} needs a datum move." if shortfall.repairs[0].operation == "to_datum"
                             else f"{shortfall.input} needs a grid of its measured survey points."))
     ])
     decision = await gate_input_review(tool_name=model._template.key, entries=[],

@@ -42,7 +42,7 @@ class Bed:
         return self.kind == DEPTH
 
 
-def bed(value: Any, *, frame: Any = None, offset: Any = None, water: Any = None,
+def bed(value: Any, *, frame: Any = None, water: Any = None,
         label: str = "bed", code: str = _CODE, coverage_scope: CoverageScope | None = None,
         acknowledged: bool = False) -> Bed | None:
     """Read a raster, a case layer, or a stated depth in metres."""
@@ -73,7 +73,7 @@ def bed(value: Any, *, frame: Any = None, offset: Any = None, water: Any = None,
         report(Coverage(label, shortfall=shortfall))
         raise UserInputError(f"Grid the {label}'s survey points with grid_soundings before reading them as a bed.",
                              code=shortfall.code)
-    surface = elevations(held, frame=frame, offset=offset, label=label, code=code)
+    surface = elevations(held, frame=frame, label=label, code=code)
     if water is not None:
         from trid3nt.routines._raster_layers import label_of
         from trid3nt.routines.merge_surfaces import laid
@@ -167,13 +167,13 @@ def _depth(value: Any) -> float | None:
     return None
 
 
-def elevations(layer: Any, *, frame: Any, offset: Any = None,
+def elevations(layer: Any, *, frame: Any,
                label: str = "bed", code: str = _CODE) -> Any:
     """One surface on the RUN's vertical frame, counted UP.
 
     A source whose zero reaches the run's frame through nothing refuses by name:
     an invented shift would read downstream as a measurement."""
-    from .vertical_datum import DatumError, datum_of, onto_frame
+    from .vertical_datum import Alignment, DatumError, datum_of, one_datum, record_datum
 
     quantity = (layer.get("quantity") if isinstance(layer, Mapping)
                 else getattr(layer, "quantity", None))
@@ -191,11 +191,19 @@ def elevations(layer: Any, *, frame: Any, offset: Any = None,
         # refuse every bed a user surveyed for this question.
         return layer
     try:
-        aligned = onto_frame(layer, frame, offset=offset, code_prefix="BED_")
+        here = record_datum(layer)
+        aligned = Alignment(datum=one_datum({"name": label, "vertical_datum": here},
+                                            {"name": "the run's vertical frame", "vertical_datum": frame},
+                                            code_prefix="BED_") if frame else here, shift_m=0.0, note="")
     except DatumError as exc:
-        # The refusal already NAMES this surface, its zero and the run's; saying
-        # it again here is one fact stated twice, and the two can disagree.
-        raise UserInputError(str(exc), code=code) from exc
+        name = (layer.get("name") if isinstance(layer, Mapping)
+                else getattr(layer, "name", None))
+        surface = f"{label} {name!r}" if name and name != label else label
+        reason = (f"{surface} reads on {here!r}; the run reads on {frame!r}."
+                  if exc.error_code.endswith('DATUMS_DIFFER') else str(exc))
+        refused = UserInputError(reason + " Apply to_datum before using this surface.", code=code)
+        refused.remedies = ("to_datum",)
+        raise refused from exc
     if not (depths or aligned.shift_m):
         return layer
     _journal(label, layer, aligned, depths)

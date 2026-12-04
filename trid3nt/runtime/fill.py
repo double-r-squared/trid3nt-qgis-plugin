@@ -43,7 +43,7 @@ from . import journal
 from .journal import slot_choice
 from trid3nt.inputs.run_notes import (
     bind_coverage, bind_notes, cut_coverage, drain_coverage, drain_notes, journal_note)
-from trid3nt.inputs.user_input import nearest
+from trid3nt.inputs.user_input import UserInputError, nearest
 from trid3nt.settings import bind_run, reset_run, split_keywords
 from trid3nt.inputs.temporal import RATE, STATE
 
@@ -954,7 +954,7 @@ async def _ingested(env: _Env, decl: Input, value: Any,
         coercion["water"] = _cut_polygon() or {}
         if (chains := current()) is not None and decl.name in chains.slots:
             scope, acknowledgement = chains.coverage_scope(decl.name, coercion["water"],
-                                                            coercion.get("frame"), coercion.get("offset"))
+                                                            coercion.get("frame"))
             if acknowledgement and acknowledgement != {"code": WET_HOLE, "revision": scope.revision}:
                 raise StepFailedError(f"{decl.name}: the coverage acknowledgement needs the current wet cut and input.",
                                       error_code="COVERAGE_ACK_STALE")
@@ -970,12 +970,21 @@ async def _ingested(env: _Env, decl: Input, value: Any,
     try:
         ingested = await asyncio.to_thread(ingest_slot, decl.slot, value,
                                            label=decl.name, **coercion)
+    except UserInputError as exc:
+        if decl.slot is BED and getattr(exc, 'remedies', ()) == ('to_datum',) and 'coverage_scope' in coercion:
+            from trid3nt.inputs.coverage import Coverage, CoverageRepair, Shortfall, report
+
+            scope = coercion['coverage_scope']
+            repair = CoverageRepair('to_datum', f'Move {decl.name} to {scope.frame}', at=await _question_seed(env))
+            report(Coverage(decl.name, shortfall=Shortfall(exc.error_code, decl.name, 0, 0, 0,
+                                                          scope=scope, repairs=(repair,))))
+        raise
     finally:
         if decl.slot is BED and "coverage_scope" in coercion:
             from trid3nt.inputs.coverage import report, reported
 
             held = reported(decl.name)
-            if held is not None and (short := held.shortfall) is not None and not short.accepted:
+            if held is not None and (short := held.shortfall) is not None and not short.accepted and not short.repairs:
                 repairs = await _coverage_repairs(env, decl, short)
                 report(dataclasses.replace(held, shortfall=dataclasses.replace(short, repairs=tuple(repairs))))
     if decl.slot is DOMAIN and ingested is not None:
@@ -1217,13 +1226,14 @@ async def _on_the_run_s_frame(env: _Env, decl: Input, value: Any,
                               told_so_far: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """What an ELEVATION slot is told about the run's own vertical frame.
 
-    Only the bed and the level are elevations; another slot handed a frame would demand a
-    datum of a temperature. A source on ANOTHER frame is bridged by the offset row; a level
-    record is bridged for the gauge the reading picks, which states its own datum."""
+    The bed checks its frame and a different frame needs an explicit move. A level record is
+    bridged for the gauge the reading picks, which states its own datum."""
     if decl.slot not in (BED, LEVEL):
         return {}
     frame = _frame(env)
-    told = {"frame": frame} if decl.slot is BED else {"to_datum": frame}
+    if decl.slot is BED:
+        return {"frame": frame}
+    told = {"to_datum": frame}
     chosen = await _picked_gauge(decl, value, told_so_far or {}) if decl.slot is LEVEL else None
     source, at = chosen if chosen else (value, None)
     measured = await _offset_row(env, decl.name, source, frame, at=at)

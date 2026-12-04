@@ -604,7 +604,7 @@ class Model:
         from trid3nt.assist.source import Source, _bytes
         from trid3nt.runtime.chains import Chains, _addresses, bound
         from .link_lock import digest, graphs
-        from trid3nt.assist.codegen import LinkFix, replace_links, resolve_gaps
+        from trid3nt.assist.codegen import DatumFix, LinkFix, replace_links, resolve_gaps
 
         lock = self._case.lock
         evidence = {name: {**site, "value": (self._taken.get(name) or {}).get("sha256")
@@ -630,6 +630,7 @@ class Model:
                 return Fill(self._workflow), None, ("CASE_SCRIPT_CHANGED", "case.py changed before link selection.")
             source = Source(path, original, original)
         fixed = False
+        datum_fixes = 0
         choices: dict[str, tuple[int, int]] = {}
         while True:
             with tempfile.TemporaryDirectory(dir=scratch) as pending:
@@ -649,6 +650,25 @@ class Model:
                             await resolve_gaps(self)
                             current_bytes = _bytes(source.path)
                             source = Source(source.path, current_bytes, source.recipe)
+                        except DeclarativeError as error:
+                            return Fill(self._workflow), None, (error.error_code, said(error))
+                        continue
+                    except DatumFix as edit:
+                        from trid3nt.settings import setting
+
+                        datum_fixes += 1
+                        if datum_fixes > int(setting('MAX_ROUNDS')):
+                            return Fill(self._workflow), None, ('CASE_FIXIT_RETRY', 'Datum moves did not resolve the merge.')
+                        path = self._case.root / 'case.py'
+                        original = _bytes(path)
+                        if original is None:
+                            return Fill(self._workflow), None, ('CASE_CHOICE_SPAN', 'State the merge link in case.py.')
+                        source = Source(path, original, original)
+                        try:
+                            source.apply_datum(edit.node, edit.branch, edit.target, edit.at)
+                            replay = source.model(self._template.key)
+                            source.write()
+                            object.__setattr__(self, '_chains', replay._chains)
                         except DeclarativeError as error:
                             return Fill(self._workflow), None, (error.error_code, said(error))
                         continue

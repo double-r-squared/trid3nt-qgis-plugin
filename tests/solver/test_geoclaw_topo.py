@@ -175,18 +175,32 @@ def test_a_surface_on_another_zero_without_its_offset_refuses_by_name(tmp_path):
     assert "EGM2008" in str(caught.value) and "NAVD88" in str(caught.value)
 
 
-def test_a_surface_on_another_zero_is_written_shifted_by_its_measured_offset(tmp_path):
+def test_a_surface_on_another_zero_is_written_shifted_by_its_measured_offset(tmp_path, monkeypatch):
+    from trid3nt.routines import _hydrology_common
+    from trid3nt.routines.to_datum import to_datum
+
     coarse, _ = _ladder(tmp_path)
     # SYNTHETIC offset, verification only: the record shape a vertical-datum fetch returns.
     offset = {"offset_m": 2.5, "from_frame": "egm2008", "to_frame": "navd88",
               "source": "synthetic test record"}
 
-    rundir, _, _ = _written(tmp_path, {"coarse": _egm(coarse), "off": offset},
-                            [{"surface": "coarse", "offset": "off"}])
+    write = _hydrology_common.write_cog
+    monkeypatch.setattr(_hydrology_common, 'write_cog', lambda band, **kwargs:
+                        write(band, **{**kwargs, 'output_dir': str(tmp_path)}))
+    source = {**_egm(coarse), 'quantity': 'elevation', 'units': 'm'}
+    shifted = to_datum(source, 'NAVD88', offset=offset)
+    rundir, _, _ = _written(tmp_path, {"coarse": shifted}, [{"surface": "coarse"}])
 
     with rasterio.open(coarse) as src:
         raw = src.read(1)[::-1]
     assert np.allclose(_read(rundir / "topo_01.tt3").Z, raw + 2.5, atol=1e-3)
+
+
+def test_topography_rejects_the_removed_offset_field(tmp_path):
+    coarse, _ = _ladder(tmp_path)
+    with pytest.raises(GeoclawError) as refused:
+        _sheet({'coarse': coarse}, [{'surface': 'coarse', 'offset': 2.5}])
+    assert refused.value.error_code == 'GEOCLAW_TOPOGRAPHY_UNSTATED'
 
 
 def test_a_node_nothing_measured_refuses_naming_the_count(tmp_path):

@@ -645,49 +645,16 @@ def test_the_cut_domain_is_what_the_rest_of_the_run_is_bound_to(coastline):
     assert bound.bbox[0] == pytest.approx(-122.67)
 
 
-def test_each_handed_surface_on_another_frame_is_asked_its_own_offset_off_its_record(
-        world, monkeypatch, tmp_path):
-    """A case layer handed by its handle states its zero on its record, so the runtime asks
-    the offset row for THAT surface and reads it onto the run's frame before it is laid."""
-    import numpy as np
-    import rasterio
+def test_bed_on_another_frame_refuses_without_an_explicit_move(world, tmp_path):
+    from trid3nt.inputs.user_input import UserInputError
 
-    from trid3nt_contracts.execution import LayerURI
-    from trid3nt.render.uri_registry import (
-        activate_registry, deactivate_registry, get_uri_registry)
-    from trid3nt.routines import _hydrology_common as common
-    from trid3nt.routines.merge_surfaces import merge_surfaces
-
-    real = common.write_cog
-    monkeypatch.setattr(common, "write_cog", lambda band, **kw: real(
-        band, **{**kw, "output_dir": str(tmp_path)}))
     chart = _surface(tmp_path, "chart", -8.0, slice(10, 20))
-    terrain = _surface(tmp_path, "terrain", 3.0, slice(0, 20))
-
-    async def _runner(runner, kwargs, label):
-        world.append((runner, dict(kwargs)))
-        return {"offset_m": 1.5, "from_frame": "igld85", "to_frame": "navd88",
-                "source": "NOAA VDatum"}
-
-    monkeypatch.setattr(fill, "_call_runner", _runner)
-    registry = get_uri_registry("bed-offset-per-surface")
-    registry.register_tool_result("fetch_chs_nonna", LayerURI(
-        layer_id="chart-1", name="chart", layer_type="raster", uri=chart["uri"],
-        vertical_datum="IGLD85"))
-    token = activate_registry(registry)
-    try:
-        env = _env()
-        row = _row(Input(BED).find("bathymetry"), "bed")
-        corrected = asyncio.run(fill._ingested(env, row, "chart-1"))
-        laid = merge_surfaces(corrected.source, other=terrain, frame="NAVD88")
-    finally:
-        deactivate_registry(token)
-    asked = [kw for runner, kw in world if runner == "fetch_vertical_datum_offset"]
-    assert [(kw["from_frame"], kw["to_frame"]) for kw in asked] == [("igld85", "navd88")]
-    assert "bed_datum_offset" in env.data
-    with rasterio.open(laid.uri) as src:
-        values = src.read(1)
-    assert np.allclose(values[:, 10:], -6.5) and np.allclose(values[:, :10], 3.0)
+    chart["vertical_datum"] = "IGLD85"
+    env = _env()
+    row = _row(Input(BED).find("bathymetry"), "bed")
+    with pytest.raises(UserInputError, match="to_datum"):
+        asyncio.run(fill._ingested(env, row, chart))
+    assert not [runner for runner, _ in world if runner == "fetch_vertical_datum_offset"]
 
 
 #: The Hawthorne Bridge, where the coastline row holds nothing.

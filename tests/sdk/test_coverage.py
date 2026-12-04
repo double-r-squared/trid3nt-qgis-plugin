@@ -219,3 +219,83 @@ def test_a_node_left_with_no_bed_value_refuses_under_both_settings(monkeypatch, 
         form = model.run(plan=True).form
         assert not form.ready and form.refusal[0] == "MESH_BED_UNPAINTED", form.refusal
         assert form.deck is None and not form.checked
+
+
+def test_a_datum_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_path):
+    from trid3nt.assist.source import Source
+    from trid3nt.runtime import fill
+    from trid3nt_contracts.execution import LayerURI
+
+    _stubbed(monkeypatch)
+    c = case(tmp_path / 'datum', strict=True)
+    raster = _spotty(tmp_path / 'bed.tif', hole=(slice(0, 0), slice(0, 0)))
+    async def fetch(*args):
+        return LayerURI(layer_id='bed', name='survey', uri=raster, layer_type='raster', units='m',
+                        quantity='elevation', vertical_datum='CRD', datum_offset_m=1.5,
+                        datum_offset_frame='NAVD88')
+    monkeypatch.setattr(fill, '_chain_fetch', fetch)
+    path = c.root / 'case.py'
+    script = ('from pathlib import Path\nfrom trid3nt import case, find\n'
+              'c = case(Path(__file__).parent, strict=True)\n'
+              f'm = c.model("telemac_dye_release", **{_DYE!r})\n'
+              'm.bed = find("terrain").fetch("fetch_dem")\n').encode()
+    path.write_bytes(script)
+    source = Source(path, script, script)
+    model = source.model('telemac_dye_release')
+    first = model.run(plan=True)
+    short = first.form.coverage['bed'].shortfall
+    assert first.code == short.code
+    assert [repair.operation for repair in short.repairs] == ['to_datum']
+    source.apply_coverage(model, short, short.repairs[0], 1, 1)
+    source.write()
+    assert '.pipe(_trid3nt_to_datum' in path.read_text()
+    planned = source.model('telemac_dye_release').run(plan=True)
+    assert planned.form.ready, planned
+
+
+@pytest.mark.parametrize(('bad_source', 'mode'), [('fetch_dem', 'auto'), ('fetch_copernicus_dem', 'review')])
+def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, bad_source, mode):
+    from contextlib import nullcontext
+    from trid3nt.assist.source import Source
+    from trid3nt.inputs import review
+    from trid3nt.runtime import fill
+    from trid3nt.routines.to_datum import to_datum
+    from trid3nt_contracts.execution import LayerURI
+
+    _stubbed(monkeypatch)
+    c = case(tmp_path / 'datum-merge', strict=True)
+    first = _spotty(tmp_path / 'first.tif', hole=(slice(0, 0), slice(0, 0)))
+    second = _spotty(tmp_path / 'second.tif', hole=(slice(0, 0), slice(0, 0)))
+    async def fetch(env, head, source, request):
+        crd = source == bad_source
+        return LayerURI(layer_id=source, name=source, uri=first if crd else second,
+                        layer_type='raster', units='m', quantity='elevation',
+                        vertical_datum='CRD' if crd else 'NAVD88',
+                        datum_offset_m=1.5 if crd else None, datum_offset_frame='NAVD88' if crd else None)
+    monkeypatch.setattr(fill, '_chain_fetch', fetch)
+    path = c.root / 'case.py'
+    script = ('from pathlib import Path\nfrom trid3nt import case, find\n'
+              'from trid3nt.routines.merge_surfaces import merge_surfaces\n'
+              'c = case(Path(__file__).parent, strict=True)\n'
+              f'm = c.model("telemac_dye_release", **{_DYE!r})\n'
+              'm.bed = find("terrain").fetch("fetch_dem").pipe(merge_surfaces, '
+              'other=find("terrain").fetch("fetch_copernicus_dem"))\n').encode()
+    path.write_bytes(script)
+    model = Source(path, script, script).model('telemac_dye_release')
+    asked = []
+    if mode == 'review':
+        async def choose(**kwargs):
+            asked.extend(kwargs['param_sheet'].rows[0].options)
+            return review.ReviewOutcome(True, [], {'datum_move': '1'})
+        monkeypatch.setattr(review, 'gate_input_review', choose)
+    with review.unattended() if mode == 'auto' else nullcontext():
+        planned = model.run(plan=True)
+    assert planned.form.ready, planned
+    written = path.read_text()
+    assert '.pipe(_trid3nt_to_datum' in written
+    assert '# rank 1 of 1: align the vertical datum' in written
+    merge = Source(path, path.read_bytes(), path.read_bytes()).model('telemac_dye_release')._chains['bed']
+    moved = merge.parent if bad_source == 'fetch_dem' else merge.args['other']
+    assert moved.action is to_datum
+    if mode == 'review':
+        assert len(asked) == 1 and asked[0].value == '1'

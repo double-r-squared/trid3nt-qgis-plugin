@@ -1,8 +1,7 @@
 # `routines/` - operations over layers
 
-A function over input, never a fetch: it takes a layer or a value and gives one back, useful on its own outside any
-template. `merge_surfaces`, `interpolate_surface`, `drop_minor_divergences`, `mark_lake_outlets`, `condition_dem` and
-`delineate_watershed` register as tools from here; every refusal is an `OpsError`.
+A routine takes a layer or value and gives one back, useful outside a template. The link runtime supplies an official
+offset to `to_datum` where the source does not publish one. Every refusal is an `OpsError`.
 
 ## Files
 
@@ -20,3 +19,4 @@ template. `merge_surfaces`, `interpolate_surface`, `drop_minor_divergences`, `ma
 | `grid_soundings.py` | `grid_soundings` - a sparse grid of measured survey points retaining their datum and quantity. |
 | `mark_lake_outlets.py` | `mark_lake_outlets` - the flowline each lake drains into, as a key a lake-to-stream mover pairs on. |
 | `merge_surfaces.py` | `merge_surfaces` - ranked surfaces merged, the measured one winning where it measured. |
+| `to_datum.py` | `to_datum` - move a raster to a named vertical datum using a published or official offset. |

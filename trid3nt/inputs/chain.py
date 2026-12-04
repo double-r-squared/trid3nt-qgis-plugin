@@ -79,13 +79,28 @@ class Link:
             source = at_site(1, site, implicit=True)
         return Link("fetch", self, source, request, to, site=site)
 
-    def pipe(self, fn: Callable[..., Any] | Selection, *, to: str | Path | None = None,
+    def pipe(self, fn: Callable[..., Any] | Selection, *positional: Any, to: str | Path | None = None,
              libraries: tuple[str, ...] = (), **kwargs: Any) -> Link:
         """Pass an isolated value to a callable. Declare any library versions it depends on."""
         from trid3nt.assist.selection import Selection
 
         if not callable(fn) and not isinstance(fn, Selection):
             raise DeclarationError("A pipe link takes a callable.", error_code="CHAIN_CALLABLE_REQUIRED")
+        if positional:
+            from inspect import Parameter, signature
+
+            try:
+                bound = signature(fn).bind_partial(None, *positional, **kwargs)
+            except (TypeError, ValueError) as exc:
+                raise DeclarationError("The pipe arguments do not fit the callable.",
+                                       error_code="CHAIN_ARGUMENTS") from exc
+            names = list(signature(fn).parameters)[1:1 + len(positional)]
+            if (len(names) != len(positional)
+                    or any(name not in bound.arguments or signature(fn).parameters[name].kind
+                           is not Parameter.POSITIONAL_OR_KEYWORD for name in names)):
+                raise DeclarationError("The pipe positional arguments need named parameters.",
+                                       error_code="CHAIN_ARGUMENTS")
+            kwargs = {**dict(zip(names, positional)), **kwargs}
         frame = sys._getframe(1)
         return Link("pipe", self, fn, kwargs, to, tuple(libraries), call_site(frame))
 

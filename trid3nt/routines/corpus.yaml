@@ -4,6 +4,12 @@ condition_dem:
   - condition this elevation raster before delineating a basin
   - remove sinks and flats from a digital elevation model
   - fill terrain depressions in the DEM without changing its grid
+to_datum:
+  - transform a bathymetry raster to the NAVD88 vertical datum
+  - move a terrain elevation surface to a named vertical frame
+  - convert survey depths between official vertical datums
+  - align the elevation zero of a surface before merging
+  - apply the published vertical datum offset to this raster
 delineate_watershed:
   - delineate the watershed upstream of this outlet point
   - trace a D8 catchment from the cell containing this point
