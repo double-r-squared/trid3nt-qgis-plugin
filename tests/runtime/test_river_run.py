@@ -128,6 +128,46 @@ def test_plan_declares_the_domain_without_its_internal_asides(asked, monkeypatch
         "fetch_nhd_water_surface", "fetch_nhd_water_surface", "fetch_nhdplus_nldi_navigate"]
 
 
+def test_strict_plan_replays_asides_with_the_domains_permission(asked, monkeypatch, tmp_path):
+    from trid3nt import case
+    from trid3nt.assist import codegen, policy
+    from trid3nt.workspace.model import Model, Staged
+
+    monkeypatch.setattr(fill, "_RANKED", {})
+    policy.register_policy()
+
+    async def matched(model):
+        state = fill.Fill(model._workflow, model=model._named())
+        env = fill.production(state)
+        env.run["release"] = list(_ETOWAH_RELEASE)
+        row = _domain_row(2.0)
+        fill._stated(env, row, model._wire().get("domain"))
+        await fill._matched(env, row)
+        return state
+
+    async def filled(self, warning):
+        return await matched(self), Staged("RUN", {}, "recorded-deck"), None
+
+    def standalone(source):
+        replay = source.model("telemac_dye_release")
+        with monkeypatch.context() as isolated:
+            isolated.setattr(fill, "_RANKED", {})
+            try:
+                asyncio.run(matched(replay))
+            except fill.StepFailedError as error:
+                return None, (error.error_code, str(error))
+        return "recorded-deck", None
+
+    monkeypatch.setattr(Model, "_filling", filled)
+    monkeypatch.setattr(codegen, "_check", standalone)
+    model = case(tmp_path, strict=True).model("telemac_dye_release", release=list(_ETOWAH_RELEASE))
+    result = model.run(plan=True)
+    assert result.code is None, result.sentence
+    script = (tmp_path / "case.py").read_text()
+    assert "strict=True" in script and "m.domain " in script
+    assert "domain_water" not in script and "domain_banks" not in script
+
+
 def test_internal_aside_fetch_replays_through_the_case_lock(monkeypatch, tmp_path):
     from trid3nt import case
     from trid3nt.sources._router import router

@@ -310,7 +310,8 @@ async def _beside(env: _Env, decl: Input) -> dict[str, Any]:
             continue
         aside = dataclasses.replace(decl, name=f"{decl.name}_{name}", kind="",
                                     slot=None, observes=word, geometry=geometry)
-        _choice, value = await _probe(env, aside, decl.data_class, aside.name, record_choice=False)
+        _choice, value = await _probe(env, aside, decl.data_class, aside.name,
+                                      record_choice=False, parent=decl)
         if value is None:
             raise StepFailedError(
                 f"the {decl.name!r} slot needs the {word} at this place beside "
@@ -353,7 +354,8 @@ async def _kind_of_the_water_under(env: _Env, decl: Input) -> Input:
                                     observes=observes, geometry="polygon")
         water = await _handed_beside(env, "banks") if name == "water" else None
         if water is None:
-            _choice, water = await _probe(env, aside, decl.data_class, aside.name, record_choice=False)
+            _choice, water = await _probe(env, aside, decl.data_class, aside.name,
+                                         record_choice=False, parent=decl)
         kind = "" if water is None else await asyncio.to_thread(kind_under, water, seed)
         if kind:
             break
@@ -588,19 +590,21 @@ def _chain_feedback(env: _Env, decl: Input, stored: Mapping[str, Any]) -> None:
 
 
 async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
-                 read: Any = None, record_choice: bool = True) -> tuple[SourceChoice, Any]:
+                 read: Any = None, record_choice: bool = True,
+                 parent: Input | None = None) -> tuple[SourceChoice, Any]:
     """Match a class, then CALL the survivors in rank order -> the first answer.
 
     A source holding nothing over this domain is dropped and the next takes its turn;
     ``read`` is the slot's own reading, so an unreadable record drops out like an empty one.
     A survivor the fill may not take refuses the input, naming none of them as taken."""
     named = _pick(env, decl, data_class)
+    parent_named = _pick(env, parent, data_class) if parent is not None else ""
     choice = match(await _need(env, decl, data_class, label),
                    sources_with_coverage())
     ranked = ()
     if record_choice and env.choices is not None:
         ranked = tuple(dict.fromkeys(row.fetcher for row in choice.rows if not row.excluded))
-    while _takes(choice, named):
+    while _takes(choice, named) or bool(parent_named and choice.picked):
         ask = await _ask_for(env, choice, decl)
         if choice.picked == named and env.source_options is not None:
             ask.update(env.source_options.get(decl.name, {}))
