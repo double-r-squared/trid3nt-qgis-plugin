@@ -206,7 +206,7 @@ class Model:
 
     def _held(self, name: str) -> tuple[str, Any]:
         """The key a name is stated under and what it names: an input by its own name, a keyword by its identifier,
-        qualified by its body's module word where the body is not the carrier."""
+        qualified by its body's module word for a coupled body or an explicitly qualified carrier."""
         workflow = self._workflow
         try:
             held = workflow.input(name)
@@ -220,7 +220,7 @@ class Model:
             except Exception:  # noqa: BLE001
                 raise refused from None
         if isinstance(held, Keyword):
-            return (held.name if held.carried else f"{held.body.MODULE}: {held.name}"), held
+            return (held.name if held.carried and ":" not in name else f"{held.body.MODULE}: {held.name}"), held
         return held.name, held
 
     def __getattr__(self, name: str) -> Any:
@@ -329,6 +329,11 @@ class Model:
             return
         if value is None:
             held_in.pop(key, None)
+            if isinstance(held, Keyword) and held.carried:
+                alternate = held.name if key != held.name else f"{held.body.MODULE}: {held.name}"
+                held_in.pop(alternate, None)
+                self._statements.pop(alternate, None)
+                self._study_origins.pop(alternate, None)
             self._chains.pop(key, None)
             if getattr(held, "is_row", False) and isinstance(held.default, Link):
                 self._chains[key] = held.default
@@ -343,6 +348,11 @@ class Model:
             held.accept(value)
         elif not (isinstance(value, str) and _outside(value)):
             value = _checked_row(held, value)
+        if isinstance(held, Keyword) and held.carried:
+            alternate = held.name if key != held.name else f"{held.body.MODULE}: {held.name}"
+            held_in.pop(alternate, None)
+            self._statements.pop(alternate, None)
+            self._study_origins.pop(alternate, None)
         held_in[key] = value
         self._chains.pop(key, None)
         self._statements[key] = {"file": site.as_posix(), "line": frame.f_lineno}
@@ -367,8 +377,16 @@ class Model:
     def _value(self, key: str, held: Any) -> tuple[Any, str]:
         """The value in force for one name and its origin: the model's, else the template's, else the engine's."""
         if isinstance(held, Keyword):
+            if key not in self._keywords and held.carried:
+                alternate = held.name if key != held.name else f"{held.body.MODULE}: {held.name}"
+                if alternate in self._keywords:
+                    key = alternate
             if key in self._keywords:
                 return self._keywords[key], "study" if key in self._study_origins else "user"
+            if key not in self._file_values and held.carried:
+                alternate = held.name if key != held.name else f"{held.body.MODULE}: {held.name}"
+                if alternate in self._file_values:
+                    key = alternate
             if key in self._file_values:
                 return self._file_values[key], "file"
             if key in (coupled := getattr(self._workflow.template, "COUPLED_KEYWORDS", {})):

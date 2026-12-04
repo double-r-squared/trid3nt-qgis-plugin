@@ -391,3 +391,90 @@ def test_modflow_input_blocks_group_hydrography_aquifer_and_forcing(tmp_path):
     assert block.index("m.domain") < block.index("m.bed") < block.index("m.streams")
     assert block.index("m.river_areas") < block.index("m.saturated_thickness")
     assert block.index("m.water_table") < block.index("m.recharge")
+
+
+def test_modflow_generated_recipe_keeps_shared_periods_with_transport(tmp_path):
+    from trid3nt.assist.codegen import _statements, draft
+    from trid3nt.engines.modflow.workflow import _floor
+
+    c = case(tmp_path, strict=True)
+    model = c.model("modflow_water_table", Transport={"slots": {}},
+                    **{"gwt: IC_STRT": 0.0})
+    source = draft(c.model("modflow_water_table"), _statements(model), Form({}, ready=False))
+    assert b"m['gwf: Periods']" in source.body
+    replay = source.model("modflow_water_table")
+    own, coupled = _floor(replay._workflow.steering, replay._wire()["keywords"])
+    assert own["Periods"] == [[1.0, 1, 1.0]]
+    assert own["Transport"] == {"slots": {}}
+    assert coupled["gwt"]["IC_STRT"] == 0.0
+
+
+def test_standalone_failure_exposes_verifier_stderr(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from trid3nt.assist import codegen
+
+    monkeypatch.setattr(codegen.subprocess, "run", lambda *a, **kw: SimpleNamespace(
+        returncode=1, stdout="", stderr="SlotRefused: ambiguous Periods\n"))
+    digest, refusal = codegen._standalone(tmp_path / "case.py")
+    assert digest is None
+    assert refusal == ("CODEGEN_CHECK_FAILED", "The script's standalone plan refused.\nSlotRefused: ambiguous Periods")
+
+
+def test_carrier_keyword_qualified_and_bare_names_share_a_value(tmp_path):
+    model = case(tmp_path).model("modflow_water_table")
+    model._file_values["IMS_COMPLEXITY"] = "SIMPLE"
+    assert model.gwf.IMS_COMPLEXITY == "SIMPLE"
+    model._file_values.clear()
+    model.IMS_COMPLEXITY = "SIMPLE"
+    assert model.gwf.IMS_COMPLEXITY == "SIMPLE"
+    model.gwf.IMS_COMPLEXITY = "COMPLEX"
+    assert model.IMS_COMPLEXITY == "COMPLEX"
+    assert "IMS_COMPLEXITY" not in model._wire()["keywords"]
+    model.IMS_COMPLEXITY = None
+    assert "gwf: IMS_COMPLEXITY" not in model._wire().get("keywords", {})
+
+
+def test_coupled_modflow_generated_case_plans_again(monkeypatch, tmp_path):
+    from trid3nt.assist import codegen
+    from trid3nt.inputs.review import unattended
+    from trid3nt.runtime.fill import ACCEPTED, Fill, Verdict
+    from trid3nt.workspace.model import Model, Staged
+
+    async def filled(self, warning):
+        state = Fill(self._workflow)
+        state.inputs.update({name: Verdict(ACCEPTED, value) for name, value in self._keywords.items()})
+        with unattended():
+            state.inputs.update(self._workflow.judged(state))
+        return state, Staged("RUN", {}, "offline-deck"), None
+
+    def standalone(path):
+        replay = runpy.run_path(str(path))["m"].run(plan=True).form
+        assert replay.checked, replay.refusal
+        return replay.deck.sha256, None
+
+    monkeypatch.setattr(Model, "_filling", filled)
+    monkeypatch.setattr(codegen, "_standalone", standalone)
+    model = case(tmp_path, strict=True).model("modflow_water_table", Transport={"slots": {}},
+                                            **{"gwt: IC_STRT": 0.0})
+    result = model.run(plan=True)
+    assert result.form.checked, result.form.refusal
+    replay = runpy.run_path(str(tmp_path / "case.py"))["m"].run(plan=True)
+    assert replay.form.checked and replay.form.deck.sha256 == result.form.deck.sha256
+
+
+def test_materialize_returns_standalone_error_details(monkeypatch, tmp_path):
+    from trid3nt.assist import codegen
+    from trid3nt.runtime.fill import Fill, production
+    from trid3nt.workspace.model import Model, Staged
+
+    async def filled(self, warning):
+        state = Fill(self._workflow, model=self._named())
+        production(state).choices["bed"] = [SourceRequest("fetch_dem", 1, 1, {})]
+        return state, Staged("RUN", {}, "offline-deck"), None
+
+    monkeypatch.setattr(Model, "_filling", filled)
+    monkeypatch.setattr(codegen, "_check", lambda source: (
+        None, ("CODEGEN_CHECK_FAILED", "The script's standalone plan refused.\nSlotRefused: ambiguous Periods")))
+    result = case(tmp_path, strict=True).model("modflow_water_table", mesh_resolution_m=100).run(plan=True)
+    assert result.code == "CODEGEN_CHECK_FAILED"
+    assert "SlotRefused: ambiguous Periods" in result.sentence

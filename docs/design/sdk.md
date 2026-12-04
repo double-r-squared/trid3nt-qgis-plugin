@@ -309,7 +309,8 @@ The generated `case.py` uses jupytext percent cells and runs as
 `python case.py`. Its paths are anchored at the script, and its main guard calls
 `m.run()`. The lock pins the input bytes. When rendering changes the model
 identity, the SDK compares a standalone plan of the emitted bytes to the
-checked deck before writing the script.
+checked deck before writing the script. Generated assignments qualify carrier keywords
+that are also spelled by coupled bodies. A failed standalone check carries the verifier's stderr in its refusal.
 
 ## Scripts from chat
 

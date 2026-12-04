@@ -87,7 +87,43 @@ def _render_source(model: Model, values: Mapping[str, Any], form: Form) -> Sourc
     else:
         source = Source(path, None, recipe)
         source.body = rendered
+    _qualify_carrier_assignments(source, model)
     return source
+
+
+def _qualify_carrier_assignments(source: Source, model: Model) -> None:
+    from trid3nt.runtime.sheet import Keyword
+    from .source import _assignment
+
+    edits = []
+    bodies = {name.partition(":")[0].strip().lower() for name in model._keywords if ":" in name}
+    if not bodies:
+        return
+    for statement in source.statements():
+        assignment = _assignment(statement)
+        if assignment is None:
+            continue
+        name, _ = assignment
+        if ":" in name:
+            continue
+        try:
+            held = model._workflow.input(name)
+        except DeclarativeError:
+            continue
+        if not isinstance(held, Keyword) or not held.carried:
+            continue
+        for body in bodies:
+            if body == held.body.MODULE:
+                continue
+            try:
+                other = model._workflow.input(f"{body}: {held.name}")
+            except DeclarativeError:
+                continue
+            if isinstance(other, Keyword):
+                target = statement.targets[0] if isinstance(statement, ast.Assign) else statement.target
+                edits.append((target, f"m[{f'{held.body.MODULE}: {held.name}'!r}]"))
+                break
+    source.replace(edits)
 
 
 def served_wire(lock: Any, value: Any) -> Any:
@@ -181,9 +217,9 @@ async def materialize(model: Model, form: Form) -> None:
             return
         replay = source.model(model._template.upstream)
         if model.version != replay.version:
-            digest, code = await asyncio.to_thread(_check, source)
-            if code:
-                raise DeclarationError("The script's standalone plan refused.", error_code=code)
+            digest, refusal = await asyncio.to_thread(_check, source)
+            if refusal:
+                raise DeclarationError(refusal[1], error_code=refusal[0])
             if digest != form.deck.sha256:
                 raise DeclarationError("The script's deck differs from the checked deck.",
                                        error_code="CODEGEN_DECK_MISMATCH")
@@ -650,7 +686,7 @@ def _refused(code: str, reason: str) -> Script:
     return Script(refusal=(code, reason))
 
 
-def _check(source: Source) -> tuple[str | None, str | None]:
+def _check(source: Source) -> tuple[str | None, tuple[str, str] | None]:
     from trid3nt.workspace.case import _pinned_rows, _template_hashes
     from trid3nt.workspace.link_lock import kept_files
     from trid3nt.workspace.lock import Lock
@@ -672,18 +708,21 @@ def _check(source: Source) -> tuple[str | None, str | None]:
         return _standalone(path)
 
 
-def _standalone(path: Path) -> tuple[str | None, str | None]:
+def _standalone(path: Path) -> tuple[str | None, tuple[str, str] | None]:
     from trid3nt.settings import run_stated
 
     done = subprocess.run([sys.executable, "-c", _VERIFY, str(path)],
                           cwd=path.parent, input=json.dumps(run_stated()), capture_output=True, text=True, check=False)
-    if done.returncode or not done.stdout.strip():
-        return None, "CODEGEN_CHECK_FAILED"
-    try:
-        digest, refusal = json.loads(done.stdout.splitlines()[-1])
-    except (ValueError, TypeError):
-        return None, "CODEGEN_CHECK_FAILED"
-    return digest, refusal[0] if refusal else None
+    if not done.returncode and done.stdout.strip():
+        try:
+            digest, refusal = json.loads(done.stdout.splitlines()[-1])
+            return digest, tuple(refusal) if refusal else None
+        except (ValueError, TypeError):
+            pass
+    sentence = "The script's standalone plan refused."
+    if done.stderr.strip():
+        sentence += "\n" + done.stderr.strip()
+    return None, ("CODEGEN_CHECK_FAILED", sentence)
 
 
 def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) -> str:
