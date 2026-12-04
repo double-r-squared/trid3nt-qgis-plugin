@@ -310,7 +310,7 @@ async def _beside(env: _Env, decl: Input) -> dict[str, Any]:
             continue
         aside = dataclasses.replace(decl, name=f"{decl.name}_{name}", kind="",
                                     slot=None, observes=word, geometry=geometry)
-        _choice, value = await _probe(env, aside, decl.data_class, aside.name)
+        _choice, value = await _probe(env, aside, decl.data_class, aside.name, record_choice=False)
         if value is None:
             raise StepFailedError(
                 f"the {decl.name!r} slot needs the {word} at this place beside "
@@ -353,7 +353,7 @@ async def _kind_of_the_water_under(env: _Env, decl: Input) -> Input:
                                     observes=observes, geometry="polygon")
         water = await _handed_beside(env, "banks") if name == "water" else None
         if water is None:
-            _choice, water = await _probe(env, aside, decl.data_class, aside.name)
+            _choice, water = await _probe(env, aside, decl.data_class, aside.name, record_choice=False)
         kind = "" if water is None else await asyncio.to_thread(kind_under, water, seed)
         if kind:
             break
@@ -588,7 +588,7 @@ def _chain_feedback(env: _Env, decl: Input, stored: Mapping[str, Any]) -> None:
 
 
 async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
-                 read: Any = None) -> tuple[SourceChoice, Any]:
+                 read: Any = None, record_choice: bool = True) -> tuple[SourceChoice, Any]:
     """Match a class, then CALL the survivors in rank order -> the first answer.
 
     A source holding nothing over this domain is dropped and the next takes its turn;
@@ -598,7 +598,7 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
     choice = match(await _need(env, decl, data_class, label),
                    sources_with_coverage())
     ranked = ()
-    if env.choices is not None:
+    if record_choice and env.choices is not None:
         ranked = tuple(dict.fromkeys(row.fetcher for row in choice.rows if not row.excluded))
     while _takes(choice, named):
         ask = await _ask_for(env, choice, decl)
@@ -629,7 +629,7 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
         slot_choice(choice)
         journal_note(choice.sentence)
         env.sources[decl.name] = choice.picked
-        if env.choices is not None:
+        if record_choice and env.choices is not None:
             trace = env.choices.setdefault(decl.name, [])
             trace.append(SourceRequest(choice.picked, ranked.index(choice.picked) + 1, len(ranked), dict(ask)))
         return choice, value

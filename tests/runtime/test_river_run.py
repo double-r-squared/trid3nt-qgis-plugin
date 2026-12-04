@@ -104,6 +104,62 @@ def test_a_bare_release_in_a_river_meshes_the_reach_walked_downstream(asked):
     assert line.coords[0] == pytest.approx(tuple(_ETOWAH_RELEASE), abs=1e-3)
 
 
+def test_plan_declares_the_domain_without_its_internal_asides(asked, monkeypatch, tmp_path):
+    from trid3nt import case
+    from trid3nt.assist import codegen
+    from trid3nt.workspace.model import Model, Staged
+
+    async def filled(self, warning):
+        state = fill.Fill(self._workflow, model=self._named())
+        env = fill.production(state)
+        env.run["release"] = list(_ETOWAH_RELEASE)
+        await fill._matched(env, _domain_row(2.0))
+        return state, Staged("RUN", {}, "recorded-deck"), None
+
+    monkeypatch.setattr(Model, "_filling", filled)
+    monkeypatch.setattr(codegen, "_check", lambda source: ("recorded-deck", None))
+    model = case(tmp_path).model("telemac_dye_release", release=list(_ETOWAH_RELEASE))
+    result = model.run(plan=True)
+    assert result.code is None, result.sentence
+    script = (tmp_path / "case.py").read_text()
+    assert "m.domain " in script
+    assert "domain_water" not in script and "domain_banks" not in script
+    assert [runner for runner, _ in asked] == [
+        "fetch_nhd_water_surface", "fetch_nhd_water_surface", "fetch_nhdplus_nldi_navigate"]
+
+
+def test_internal_aside_fetch_replays_through_the_case_lock(monkeypatch, tmp_path):
+    from trid3nt import case
+    from trid3nt.sources._router import router
+    from trid3nt.workspace.lock import Lock
+
+    calls = []
+
+    def recorded(spec, params):
+        seed = tuple(float(v) for v in params.get("seed_point") or ())
+        calls.append((spec.name, seed))
+        return str(_ANSWERS[spec.name, seed])
+
+    monkeypatch.setattr(router, "_keyed", recorded)
+    token = bind_domain(None)
+    try:
+        with case(tmp_path).bound():
+            env = fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={}, choices={})
+            first = asyncio.run(fill._matched(env, _domain_row(2.0)))
+            pinned = set(Lock(tmp_path).data["fetched"])
+            calls_before = list(calls)
+            again = fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={}, choices={})
+            second = asyncio.run(fill._matched(again, _domain_row(2.0)))
+            assert first.geometry == second.geometry
+            assert calls == calls_before
+            assert len(pinned) == 2
+            assert set(env.choices) == set(again.choices) == {"domain"}
+            assert env.sources["domain_water"] == again.sources["domain_water"] == "fetch_nhd_water_surface"
+            assert env.sources["domain_banks"] == again.sources["domain_banks"] == "fetch_nhd_water_surface"
+    finally:
+        reset_domain(token)
+
+
 def test_a_bare_point_on_a_reservoir_on_a_river_is_a_lake_run(asked):
     # Allatoona Lake is the Etowah dammed, and NHD maps its pool as a LakePond, not as the river's water.
     env = fill._Env(run={"release": list(_ALLATOONA_LAKE)}, data={})
