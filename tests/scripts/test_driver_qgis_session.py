@@ -173,7 +173,7 @@ def test_every_ehydro_matched_canary_states_a_chain_that_binds():
             assert run.args["bed"] == "$soundings"
             continue
         assert [s.tool for s in run.before][:3] == [
-            "fetch_ehydro_surveys", "run_qgis_algorithm", "run_qgis_algorithm"]
+            "fetch_ehydro_surveys", "reproject_vector", "grid_soundings_idw"]
         _refuse_unread_args(run.tool, run.args)
         made: dict = {}
         for step in run.before:
@@ -183,9 +183,8 @@ def test_every_ehydro_matched_canary_states_a_chain_that_binds():
         bed = placed(run.args, made)["bed"]
         assert bed == {"layer": "id-bed"} or (isinstance(bed, list) and bed[0] == "id-bed")
         cell = float(run.args["mesh_resolution_m"])
-        extra = run.before[2].args["params"]["EXTRA"].split()
-        assert f"-tr {cell:g} {cell:g}" in " ".join(extra)
-        edges = [float(v) for v in extra[1:3] + extra[4:6]]
+        assert run.before[2].args["resolution"] == [cell, cell]
+        edges = run.before[2].args["extent"]
         assert all(edge % cell == 0 for edge in edges), (name, edges)
 
 

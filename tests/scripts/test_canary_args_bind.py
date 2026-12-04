@@ -22,6 +22,22 @@ from dev.testing import accepted_args  # noqa: E402
 from dev.testing.canaries import CANARIES  # noqa: E402
 
 
+def test_qgis_setup_canaries_use_the_case_lane():
+    from dev.testing.canaries import _residual_canary
+
+    assert not any(step.tool == 'run_qgis_algorithm' for run in CANARIES.values() for step in run.before)
+    names = '''telemac_do_sag telemac_dye_release telemac_oil_spill telemac_bed_scour
+        telemac_sediment_plume telemac_micropollutant_release telemac_eutrophication
+        telemac_water_temperature telemac_dye_release_addendum telemac_do_sag_refined
+        telemac_dye_release_refined telemac_ice_cover telemac_ice_cover_port_huron
+        telemac_calibration_reach_willamette pestpp_calibrate_telemac_check
+        telemac_dye_release_matched_series telemac_oil_spill_matched_series
+        telemac_dye_release_picked_source telemac_calibration_reach_missouri
+        pestpp_calibrate_telemac_check_glm telemac_ice_cover_port_huron_day'''.split()
+    assert len(names) == 21
+    assert all(not _residual_canary(CANARIES[name]) for name in names)
+
+
 @pytest.mark.parametrize("name", sorted(CANARIES))
 def test_every_arg_a_canary_states_is_one_its_tool_declares(name):
     declared = CANARIES[name]
@@ -75,21 +91,18 @@ def test_port_huron_hands_its_bed_an_ordered_list_in_the_order_the_last_passing_
     run = CANARIES["telemac_ice_cover_port_huron"]
     calls = {call.name: call for call in run.before}
     assert [call.tool for call in run.before] == [
-        "fetch_ehydro_surveys", "run_qgis_algorithm", "run_qgis_algorithm",
+        "fetch_ehydro_surveys", "reproject_vector", "grid_soundings_idw",
         "fetch_chs_nonna", "fetch_etopo", "fetch_dem"]
-    assert calls["projected"].args["params"]["INPUT"] == "$soundings"
+    assert calls["projected"].args == {"source": "$soundings", "crs": "EPSG:32617"}
     grid = calls["survey"].args
-    assert grid["algorithm"] == "gdal:gridinversedistancenearestneighbor"
-    assert grid["params"]["INPUT"] == "$projected"
-    assert (grid["params"]["Z_FIELD"], grid["params"]["RADIUS"]) == (
-        "depth_below_datum_m", 9.14)
-    assert "-tr 40 40" in grid["params"]["EXTRA"]
+    assert grid == {"source": "$projected", "radius": 9.14,
+                    "extent": [379535.368, 384895.368, 4747399.995, 4759519.995],
+                    "resolution": [40, 40]}
     assert run.args["bed"] == ["$survey", "$chart", "$relief", "$terrain"]
 
 
 @pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
-                                     if "check_steps" not in run.args
-                                     and not any(step.tool == "run_qgis_algorithm" for step in run.before)))
+                                     if "check_steps" not in run.args))
 def test_migratable_canaries_enter_the_case_lane(monkeypatch, name):
     from dev.testing import canaries
 
