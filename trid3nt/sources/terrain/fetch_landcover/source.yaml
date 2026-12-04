@@ -1,7 +1,7 @@
-# NLCD, opened through QGIS's OWN wcs provider in the session and exported back:
-# the coverage is asked for in EPSG:4326 at the row's resolution lever, the
-# background class collapses to the dataset's nodata on the way in, and the class
-# palette is the style the service publishes, declared here.
+# NLCD read straight from the MRLC GeoServer WCS: the coverage is asked for in
+# EPSG:4326 at the row's resolution lever, the background class collapses to the
+# dataset's nodata on the way in, and the class palette is the style the service
+# publishes, declared here.
 schema_version: v1
 name: fetch_landcover
 # Declared confirm gate: the heavy raster fetch gets the canonical
@@ -34,11 +34,13 @@ params:
 gates:
   max_bbox_km2: 5000000.0
 ingest:
-  access: qgis_provider
-  qgis_provider:
-    provider: wcs
-    uri: "crs=EPSG:4326&format=GeoTIFF&identifier={coverage}&url={url}"
-    mode: materialise
+  access: library_delegate
+  delegate:
+    library: mrlc_wcs
+    timeout_s: 180.0
+  wcs:
+    version: '1.0.0'
+    image_format: GeoTIFF
     # The MRLC GeoServer serves at most this many pixels per axis; past it the
     # row refuses naming the spacing that fits.
     max_px: 4000
@@ -59,6 +61,7 @@ ingest:
     nodata: 255
     dtype: uint8
 hooks:
+  delegate: landcover.read
   pre_resolve: landcover.pre_resolve
   envelope: landcover.envelope
 normalize:

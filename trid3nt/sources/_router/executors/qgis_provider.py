@@ -160,23 +160,6 @@ def _store_bytes(uri: str) -> bytes:
     return storage.client().get_object(Bucket=bucket, Key=key)["Body"].read()
 
 
-def _within_pixel_budget(
-    spec: SourceSpec, block: dict[str, Any], bbox: Any, resolution_m: Any
-) -> None:
-    """A service stating ``max_px`` serves at most that many pixels per axis; past it the row REFUSES, naming the spacing that fits."""
-    from ..._fetch_common import enforce_pixel_budget
-
-    budget = block.get("max_px")
-    if budget is None or bbox is None or resolution_m is None:
-        return
-    enforce_pixel_budget(
-        tuple(float(v) for v in bbox),
-        float(resolution_m),
-        budget_px=int(budget),
-        source=spec.name,
-    )
-
-
 def _exported_raster_to_cog(spec: SourceSpec, raw: bytes) -> bytes:
     """The session's GeoTIFF as the COG the publish seam reads: values at or below ``nodata_sentinel``
     are no-data, ``serialize`` sets nodata and dtype, and an all-no-data export is no-coverage."""
@@ -254,7 +237,6 @@ def execute(spec: SourceSpec, params: dict[str, Any]) -> bytes:
     uri = build_uri(spec, params)
     bbox = params.get("bbox")
     resolution_m = params.get("resolution_m")
-    _within_pixel_budget(spec, block, bbox, resolution_m)
     payload = LayerRequestPayload(
         key=row_key(spec, params),
         provider=str(block["provider"]),

@@ -1,8 +1,9 @@
-"""landcover hooks: NLCD through the session's own WCS provider.
+"""landcover hooks: NLCD read straight from the MRLC GeoServer WCS.
 
-Two irreducible per-source steps, both PURE. ``pre_resolve`` normalizes the dataset
-alias, parses the vintage year and names the coverage that vintage is published as;
-``envelope`` builds the validation sidecar the downstream builder reads."""
+``pre_resolve`` normalizes the dataset alias, parses the vintage year and names the
+coverage that vintage is published as; ``read`` is the one socketed step, a WCS
+1.0.0 GetCoverage over the quantized box at the asked spacing; ``envelope`` builds
+the validation sidecar the downstream builder reads."""
 
 # The resolution asked is the resolution served and the resolution keyed. Only the
 # 30 m native floor moves a request, and the sidecar states it; a bbox needing more
@@ -18,11 +19,14 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
-from ..._fetch_common import round_bbox_to_resolution
+from ..._fetch_common import (
+    MAX_PX_PER_AXIS, bbox_pixel_dims, enforce_pixel_budget, round_bbox_to_resolution)
 from ..._router import hooks as _hooks
-from ..._router.errors import router_input_error, router_upstream_error
+from ..._router.errors import (
+    router_empty_error, router_input_error, router_upstream_error)
+from ..._router.transport import TransportError, get_bytes, get_client
 
-__all__ = ["pre_resolve", "envelope"]
+__all__ = ["pre_resolve", "read", "envelope"]
 
 _DEFAULT_NLCD_DATASET = "nlcd_2021"
 _NATIVE_RES_M = 30
@@ -69,8 +73,8 @@ def pre_resolve(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
             isfx,
         )
 
-    block = (spec.ingest or {}).get("qgis_provider") or {}
-    published = {int(k): str(v) for k, v in (block.get("coverage_by_year") or {}).items()}
+    wcs = (spec.ingest or {}).get("wcs") or {}
+    published = {int(k): str(v) for k, v in (wcs.get("coverage_by_year") or {}).items()}
     coverage = published.get(vintage_year)
     if coverage is None:
         raise router_upstream_error(
@@ -92,6 +96,59 @@ def pre_resolve(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
         "bbox": list(quantized),
         "downsampled": effective_res > _NATIVE_RES_M,
     }
+
+
+@_hooks.register_hook("landcover.read")
+def read(spec: SourceSpec, params: dict[str, Any], *,
+         timeout_s: float) -> tuple[Any, Any, Any]:
+    """One WCS GetCoverage over the quantized box, as ``(class array, transform, crs)``.
+    A box needing more pixels per axis than the service serves refuses naming the spacing
+    that fits; class 0 (background) is the dataset's no-data and an all-no-data window is
+    no coverage."""
+    import numpy as np
+    import rasterio
+
+    wcs = spec.ingest["wcs"]
+    bbox = tuple(float(v) for v in params["bbox"])
+    resolution_m = float(params["resolution_m"])
+    budget = int(wcs.get("max_px", MAX_PX_PER_AXIS))
+    enforce_pixel_budget(bbox, resolution_m, budget_px=budget, source=spec.name)
+    width_px, height_px = bbox_pixel_dims(bbox, resolution_m, px_min=1, px_max=budget)
+
+    # WCS 1.0.0: COVERAGE names the layer, CRS states the BBOX frame and the grid is
+    # the WIDTH x HEIGHT cells over that BBOX.
+    query = {
+        "SERVICE": "WCS", "VERSION": str(wcs.get("version", "1.0.0")),
+        "REQUEST": "GetCoverage", "COVERAGE": str(params["coverage"]),
+        "CRS": spec.normalize.crs, "BBOX": ",".join(str(v) for v in bbox),
+        "WIDTH": str(width_px), "HEIGHT": str(height_px),
+        "FORMAT": str(wcs.get("image_format", "GeoTIFF")),
+    }
+    try:
+        body, content_type, _url = get_bytes(
+            get_client(), str(spec.endpoints["data"].url), params=query,
+            headers={"User-Agent": spec.auth.user_agent})
+    except TransportError as exc:
+        raise router_upstream_error(
+            spec.error_code_prefix,
+            f"MRLC WCS GetCoverage failed for bbox={bbox}: {exc}")
+    # A logical WCS error answers HTTP 200 with an XML exception body, refused verbatim.
+    if "tiff" not in (content_type or "").lower():
+        raise router_upstream_error(
+            spec.error_code_prefix,
+            f"MRLC WCS answered content-type={content_type!r} for bbox={bbox}; "
+            f"body preview: {body[:400]!r}")
+
+    with rasterio.io.MemoryFile(body) as mem, mem.open() as src:
+        array = src.read(1).astype("float32")
+        transform, crs = src.transform, src.crs
+    array[array <= float(wcs["nodata_sentinel"])] = np.nan
+    if not np.isfinite(array).any():
+        raise router_empty_error(
+            spec.error_code_prefix,
+            f"the window over bbox={bbox} is entirely the dataset's own no-data "
+            "(class 0, background); no valid pixels", spec.empty_error_suffix)
+    return array, transform, crs
 
 
 @_hooks.register_hook("landcover.envelope")
