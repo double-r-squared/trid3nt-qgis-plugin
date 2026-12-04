@@ -1,5 +1,6 @@
 import asyncio
 from pathlib import Path
+import pytest
 from trid3nt import case, find
 from trid3nt.inputs import layered_conductivity, Transmissivity, DepthBelowSurface
 from trid3nt.runtime import fill
@@ -9,7 +10,33 @@ from trid3nt.inputs.slots import CONDUCTIVITY
 from trid3nt_contracts.execution import LayerURI
 
 
+@pytest.mark.parametrize(('source', 'quantity'), [
+    ('fetch_usgs_model_k', 'aquifer_hydraulic_conductivity'),
+    ('fetch_usgs_model_layers', 'aquifer_layer_elevation'),
+])
+def test_des_moines_frame_source_can_be_pinned(monkeypatch, source, quantity):
+    from trid3nt.runtime.match import Need
+
+    async def need(env, decl, data_class, label, **kwargs):
+        return Need(label, data_class, lon=-93.65, lat=41.67, of=quantity)
+
+    async def ask(env, choice, decl, **kwargs):
+        return {'bbox': [-93.67, 41.66, -93.64, 41.69]}
+
+    monkeypatch.setattr(fill, '_need', need)
+    monkeypatch.setattr(fill, '_ask_for', ask)
+    row = Input(CONDUCTIVITY, name='conductivity').find('aquifer property', of=quantity)
+    selected = asyncio.run(fill._chain_request(None, row, source, {}, {}, unchanged=False))
+    assert selected['source'] == source
+    assert selected['request']['bbox'] == [-93.67, 41.66, -93.64, 41.69]
+    assert len(selected['source_version']) == 64
+    replay = asyncio.run(fill._chain_request(None, row, source, {}, selected, unchanged=True))
+    assert replay == selected
+
+
 def test_pair_and_form(monkeypatch, tmp_path):
+    from trid3nt.runtime.match import Need
+
     c=case(tmp_path/'case')
     scratch=c.root/'cache'/'pair-probe'
     scratch.mkdir(parents=True)
@@ -18,12 +45,15 @@ def test_pair_and_form(monkeypatch, tmp_path):
     root=layered_conductivity(a,b)
     row=Input(CONDUCTIVITY,name='conductivity').find('aquifer property',of='aquifer_hydraulic_conductivity')
     async def context(*a): return {}
-    async def request(env, head, pinned, options, old, **kwargs):
-        return {'source':pinned,'request':{},'source_version':'test','rank':1,'count':1}
+    async def need(env, head, data_class, label, **kwargs):
+        return Need(label, data_class, lon=-93.65, lat=41.67, of=head.observes)
+    async def ask(env, choice, head, **kwargs):
+        return {'bbox': [-93.67, 41.66, -93.64, 41.69]}
     async def fetch(env, head, source, request):
         return [LayerURI(layer_id=source,name=source,layer_type='raster',uri='s3://cache/'+source+'.tif',model_layer=1)]
     monkeypatch.setattr(fill,'_chain_context',context)
-    monkeypatch.setattr(fill,'_chain_request',request)
+    monkeypatch.setattr(fill,'_need',need)
+    monkeypatch.setattr(fill,'_ask_for',ask)
     monkeypatch.setattr(fill,'_chain_fetch',fetch)
     monkeypatch.setattr(fill,'_chain_feedback',lambda *a:None)
     with c.bound():

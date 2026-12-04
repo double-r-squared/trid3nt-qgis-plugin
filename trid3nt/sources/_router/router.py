@@ -223,7 +223,10 @@ def _apply_gates(spec: SourceSpec, params: dict[str, Any]) -> None:
 
 
 
-def select_executor(spec: SourceSpec) -> Callable[[SourceSpec, dict[str, Any]], bytes]:
+def select_executor(spec: SourceSpec) -> Callable[..., Any]:
+    if spec.shape == "animation_frames":
+        from .executors import animation_frames
+        return animation_frames.execute
     # A QGIS-provider row dispatches by ACCESS ahead of the shape ladder: one executor answers both modes.
     if (spec.ingest or {}).get("access") == qgis_provider.ACCESS:
         return qgis_provider.execute
@@ -439,8 +442,7 @@ def _route(
     logger.info("fetch %s ask=%s", metadata.name, str(params)[:400])
     # An animation source owns its per-frame read_through loop: there is no single LayerURI.
     if spec.shape == "animation_frames":
-        from .executors import animation_frames
-        return animation_frames.execute(spec, params, metadata)
+        return select_executor(spec)(spec, params, metadata)
     if spec.hooks is not None and spec.hooks.delegate:
         from .executors import library_delegate
         library_delegate.pre_validate(spec, params)
