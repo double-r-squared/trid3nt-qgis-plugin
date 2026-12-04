@@ -181,7 +181,7 @@ def test_every_ehydro_matched_canary_states_a_chain_that_binds():
             placed(dict(step.args), made)
             made[step.name] = f"id-{step.name}"
         bed = placed(run.args, made)["bed"]
-        assert bed == {"layer": "id-bed"} or (isinstance(bed, list) and bed[0] == "id-bed")
+        assert bed == "id-merged_bed"
         cell = float(run.args["mesh_resolution_m"])
         assert run.before[2].args["resolution"] == [cell, cell]
         edges = run.before[2].args["extent"]

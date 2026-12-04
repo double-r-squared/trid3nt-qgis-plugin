@@ -22,6 +22,22 @@ from dev.testing import accepted_args  # noqa: E402
 from dev.testing.canaries import CANARIES  # noqa: E402
 
 
+def test_canary_beds_use_an_explicit_ordered_surface_merge():
+    for name, run in CANARIES.items():
+        for label, values in [('model', run.args), *((step.name, step.args) for step in run.before)]:
+            assert not isinstance(values.get('bed'), (list, tuple)), (name, label)
+    for name, expected in {
+        'telemac_dye_release': ['$bed', '$terrain'],
+        'telemac_calibration_reach_missouri': ['$bed', '$bed_south'],
+        'telemac_ice_cover_port_huron_day': ['$survey', '$chart', '$relief', '$terrain'],
+    }.items():
+        run = CANARIES[name]
+        assert run.args['bed'] == '$merged_bed'
+        merge = next(step for step in run.before if step.name == 'merged_bed')
+        assert merge.tool == 'merge_surfaces'
+        assert merge.args['layers'] == expected
+
+
 def test_qgis_setup_canaries_use_the_case_lane():
     from dev.testing.canaries import _residual_canary
 
@@ -92,13 +108,14 @@ def test_port_huron_hands_its_bed_an_ordered_list_in_the_order_the_last_passing_
     calls = {call.name: call for call in run.before}
     assert [call.tool for call in run.before] == [
         "fetch_ehydro_surveys", "reproject_vector", "grid_soundings_idw",
-        "fetch_chs_nonna", "fetch_etopo", "fetch_dem"]
+        "fetch_chs_nonna", "fetch_etopo", "fetch_dem", "merge_surfaces"]
     assert calls["projected"].args == {"source": "$soundings", "crs": "EPSG:32617"}
     grid = calls["survey"].args
     assert grid == {"source": "$projected", "radius": 9.14,
                     "extent": [379535.368, 384895.368, 4747399.995, 4759519.995],
                     "resolution": [40, 40]}
-    assert run.args["bed"] == ["$survey", "$chart", "$relief", "$terrain"]
+    assert calls["merged_bed"].args["layers"] == ["$survey", "$chart", "$relief", "$terrain"]
+    assert run.args["bed"] == "$merged_bed"
 
 
 @pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
@@ -147,6 +164,37 @@ def test_case_prerequisites_resolve_in_order(monkeypatch):
     assert run_before(case, steps, {"bed": "$second.uri"}) == {"bed": "derive_example.gpkg"}
     assert calls == [("source_example", {"x": 1}),
                      ("derive_example", {"layer": {"uri": "source_example.gpkg"}})]
+
+
+def test_case_prerequisite_merges_surfaces_before_model_binding(monkeypatch, tmp_path):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from types import SimpleNamespace
+    from dev.testing.case_lane import run_before
+    from trid3nt import case, entries
+
+    paths = []
+    for name, value in [('survey', -4.0), ('terrain', -6.0)]:
+        path = tmp_path / (name + '.tif')
+        with rasterio.open(path, 'w', driver='GTiff', width=4, height=4, count=1, dtype='float32',
+                           crs='EPSG:32610', transform=from_origin(500000, 5000040, 10, 10)) as dst:
+            dst.write(np.full((4, 4), value, dtype='float32'), 1)
+        paths.append(str(path))
+    lookup = entries.entry_named
+    monkeypatch.setattr(entries, 'entry_named', lambda name: (
+        SimpleNamespace(fn=lambda: {'uri': paths[0 if name == 'survey_example' else 1], 'vertical_datum': 'NAVD88'})
+        if name in {'survey_example', 'terrain_example'} else lookup(name)))
+    steps = [{'name': 'survey', 'tool': 'survey_example', 'args': {}},
+             {'name': 'terrain', 'tool': 'terrain_example', 'args': {}},
+             {'name': 'merged_bed', 'tool': 'merge_surfaces',
+              'args': {'layers': ['$survey', '$terrain']}}]
+    c = case(tmp_path / 'case')
+    values = run_before(c, steps, {'bed': '$merged_bed'})
+    model = c.model('telemac_dye_release', **values)
+    assert model.bed['vertical_datum'] == 'NAVD88'
+    with rasterio.open(c.path(model.bed['uri'])) as raster:
+        assert np.all(raster.read(1) == -4.0)
 
 
 @pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
