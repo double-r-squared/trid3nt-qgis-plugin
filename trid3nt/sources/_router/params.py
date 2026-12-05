@@ -57,16 +57,24 @@ def annotation_for(pspec: Any) -> Any:
     return ann
 
 
+def _outward(bbox: tuple[float, ...], places: int) -> tuple[float, ...]:
+    # A quantized box must contain the asked one: an edge rounded inward leaves the read short of it.
+    scale = 10 ** places
+    west, south, east, north = (float(v) for v in bbox)
+    return (_math.floor(round(west * scale, 6)) / scale, _math.floor(round(south * scale, 6)) / scale,
+            _math.ceil(round(east * scale, 6)) / scale, _math.ceil(round(north * scale, 6)) / scale)
+
+
 def _quantize_bbox(bbox: tuple[float, ...], directive: str | None) -> tuple[float, ...]:
     if directive == "round_4dp":
-        return tuple(round(v, 4) for v in bbox)
+        return _outward(bbox, 4)
     if directive and directive.startswith("res_"):
         try:
             res_m = int(directive.split("_", 1)[1])
         except (ValueError, IndexError):
-            return tuple(round(v, 6) for v in bbox)
+            return _outward(bbox, 6)
         return round_bbox_to_resolution(tuple(bbox), res_m)  # type: ignore[arg-type]
-    return tuple(round(v, 6) for v in bbox)
+    return _outward(bbox, 6)
 
 
 def _range_checked(sc: str, pname: str, pspec: Any, value: float, sfx: str) -> None:
