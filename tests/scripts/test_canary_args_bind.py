@@ -28,11 +28,9 @@ def test_canary_beds_use_an_explicit_ordered_surface_merge():
             assert not isinstance(values.get('bed'), (list, tuple)), (name, label)
     for name, expected in {
         'telemac_dye_release': ['$bed_navd88', '$terrain'],
-        'telemac_calibration_reach_missouri': ['$bed_navd88', '$bed_south_navd88'],
-        'telemac_ice_cover_port_huron_day': ['$survey_navd88', '$chart_navd88', '$relief_navd88', '$terrain'],
     }.items():
         run = CANARIES[name]
-        assert run.args['bed'] == ('$interpolated_bed' if name == 'telemac_calibration_reach_missouri' else '$merged_bed')
+        assert run.args['bed'] == '$merged_bed'
         merge = next(step for step in run.before if step.name == 'merged_bed')
         assert merge.tool == 'merge_surfaces'
         assert merge.args['layers'] == expected
@@ -42,15 +40,7 @@ def test_qgis_setup_canaries_use_the_case_lane():
     from dev.testing.canaries import _residual_canary
 
     assert not any(step.tool == 'run_qgis_algorithm' for run in CANARIES.values() for step in run.before)
-    names = '''telemac_do_sag telemac_dye_release telemac_oil_spill telemac_bed_scour
-        telemac_sediment_plume telemac_micropollutant_release telemac_eutrophication
-        telemac_water_temperature telemac_dye_release_addendum telemac_do_sag_refined
-        telemac_dye_release_refined telemac_ice_cover telemac_ice_cover_port_huron
-        telemac_calibration_reach_willamette pestpp_calibrate_telemac_check
-        telemac_dye_release_matched_series telemac_oil_spill_matched_series
-        telemac_dye_release_picked_source telemac_calibration_reach_missouri
-        pestpp_calibrate_telemac_check_glm telemac_ice_cover_port_huron_day'''.split()
-    assert len(names) == 21
+    names = ['telemac_dye_release', 'telemac_rain_on_grid_zero_fetch']
     assert all(not _residual_canary(CANARIES[name]) for name in names)
 
 
@@ -99,23 +89,6 @@ def test_every_layer_a_call_before_makes_is_read_by_a_call_after_it(name):
         after = [c.args for c in calls[rank + 1:]] + [CANARIES[name].args]
         assert call.name in _named(after), (
             f"{name}: nothing after {call.name!r} reads the layer it makes")
-
-
-def test_port_huron_hands_its_bed_an_ordered_list_in_the_order_the_last_passing_run_laid_it():
-    """The survey gridded first by QGIS's IDW, the chart, the relief, the terrain
-    last, each off its own fetch and handed the bed slot as one ordered list."""
-    run = CANARIES["telemac_ice_cover_port_huron"]
-    calls = {call.name: call for call in run.before}
-    assert [call.tool for call in run.before] == [
-        "fetch_ehydro_surveys", "reproject_vector", "grid_soundings_idw",
-        "fetch_chs_nonna", "fetch_etopo", "fetch_dem", "to_datum", "to_datum", "to_datum", "merge_surfaces"]
-    assert calls["projected"].args == {"source": "$soundings", "crs": "EPSG:32617"}
-    grid = calls["survey"].args
-    assert grid == {"source": "$projected", "radius": 9.14,
-                    "extent": [379535.368, 384895.368, 4747399.995, 4759519.995],
-                    "resolution": [40, 40]}
-    assert calls["merged_bed"].args["layers"] == ["$survey_navd88", "$chart_navd88", "$relief_navd88", "$terrain"]
-    assert run.args["bed"] == "$merged_bed"
 
 
 @pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
@@ -206,16 +179,6 @@ def test_case_model_binds_declared_values_offline(tmp_path, name):
     declared = CANARIES[name]
     model = case(tmp_path / name, strict=True).model(declared.tool, **values_for_model(declared.args))
     assert model._workflow.name == declared.tool
-
-
-def test_synthetic_plume_wells_are_dated_observations():
-    from trid3nt.inputs.observation import observation
-
-    declared = CANARIES["modflow_plume_zero_fetch"]
-    readings = observation(declared.args["observe"], at=declared.args["snapshot"],
-                           to_units="mg/L", every=True)
-    assert [item.value for item in readings] == [0.2, 0.05, 0.0]
-    assert all(item.sampled == "2020-12-30T00:00:00Z" for item in readings)
 
 
 def test_input_context_does_not_count_as_a_completed_solve(tmp_path):

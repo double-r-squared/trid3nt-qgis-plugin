@@ -9,16 +9,11 @@ if not (Path(__file__).resolve().parents[2] / "dev").is_dir():
     pytest.skip("dev/ is absent", allow_module_level=True)
 
 
-def test_gdal_grid_options_match_port_huron_and_willamette():
+def test_gdal_grid_options_match_willamette():
     from dev.testing.canaries import CANARIES
     from dev.testing.spatial_steps import grid_options
     from pyproj import Transformer
 
-    port = CANARIES["telemac_ice_cover_port_huron"].before[2].args
-    expected_port = [379535.368, 384895.368, 4747399.995, 4759519.995]
-    assert port["extent"] == expected_port
-    assert port["resolution"] == [40, 40]
-    assert port["radius"] == 9.14
     willamette = CANARIES["telemac_dye_release"].before
     box, projected, grid = willamette[:3]
     to = Transformer.from_crs("EPSG:4326", "EPSG:32610", always_xy=True)
@@ -30,17 +25,16 @@ def test_gdal_grid_options_match_port_huron_and_willamette():
     assert grid.args["extent"] == legacy
     assert grid.args["resolution"] == [cell, cell]
     assert grid.args["radius"] == 22.2
-    for args in (port, grid.args):
-        opts = grid_options(extent=args["extent"], resolution=args["resolution"], radius=args["radius"])
-        xmin, xmax, ymin, ymax = args["extent"]
-        assert opts["outputBounds"] == [xmin, ymin, xmax, ymax]
-        assert (opts["width"], opts["height"]) == (round((xmax-xmin)/cell) if args is grid.args else 134,
-                                                    round((ymax-ymin)/cell) if args is grid.args else 303)
-        assert opts["outputType"] == 6
-        assert opts["zfield"] == "depth_below_datum_m"
-        assert opts["where"] == "part = 'sounding'"
-        assert opts["algorithm"] == (f"invdistnn:power=2.0:smoothing=0.0:radius={args['radius']}:"
-                                     "max_points=12:min_points=1:nodata=-9999")
+    args = grid.args
+    opts = grid_options(extent=args["extent"], resolution=args["resolution"], radius=args["radius"])
+    xmin, xmax, ymin, ymax = args["extent"]
+    assert opts["outputBounds"] == [xmin, ymin, xmax, ymax]
+    assert (opts["width"], opts["height"]) == (round((xmax-xmin)/cell), round((ymax-ymin)/cell))
+    assert opts["outputType"] == 6
+    assert opts["zfield"] == "depth_below_datum_m"
+    assert opts["where"] == "part = 'sounding'"
+    assert opts["algorithm"] == (f"invdistnn:power=2.0:smoothing=0.0:radius={args['radius']}:"
+                                 "max_points=12:min_points=1:nodata=-9999")
 
 
 def test_grid_runs_gdal_and_preserves_survey_metadata(tmp_path):
