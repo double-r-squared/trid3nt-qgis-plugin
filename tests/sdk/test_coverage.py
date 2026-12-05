@@ -253,6 +253,37 @@ def test_a_datum_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_pa
     assert planned.form.ready, planned
 
 
+def test_a_depth_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_path):
+    from trid3nt.assist.source import Source
+    from trid3nt.runtime import fill
+    from trid3nt_contracts.execution import LayerURI
+
+    _stubbed(monkeypatch)
+    c = case(tmp_path / 'datum', strict=True)
+    raster = _spotty(tmp_path / 'bed.tif', hole=(slice(0, 0), slice(0, 0)))
+    async def fetch(*args):
+        return LayerURI(layer_id='bed', name='survey', uri=raster, layer_type='raster', units='m',
+                        quantity='depth_below_datum_m', vertical_datum='NAVD88')
+    monkeypatch.setattr(fill, '_chain_fetch', fetch)
+    path = c.root / 'case.py'
+    script = ('from pathlib import Path\nfrom trid3nt import case, find\n'
+              'c = case(Path(__file__).parent, strict=True)\n'
+              f'm = c.model("telemac_dye_release", **{_DYE!r})\n'
+              'm.bed = find("terrain").fetch("fetch_dem")\n').encode()
+    path.write_bytes(script)
+    source = Source(path, script, script)
+    model = source.model('telemac_dye_release')
+    first = model.run(plan=True)
+    short = first.form.coverage['bed'].shortfall
+    assert first.code == short.code
+    assert [repair.operation for repair in short.repairs] == ['to_elevation']
+    source.apply_coverage(model, short, short.repairs[0], 1, 1)
+    source.write()
+    assert '.pipe(_trid3nt_to_elevation' in path.read_text()
+    planned = source.model('telemac_dye_release').run(plan=True)
+    assert planned.form.ready, planned
+
+
 @pytest.mark.parametrize(('bad_source', 'mode'), [('fetch_dem', 'auto'), ('fetch_copernicus_dem', 'review')])
 def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, bad_source, mode):
     from contextlib import nullcontext

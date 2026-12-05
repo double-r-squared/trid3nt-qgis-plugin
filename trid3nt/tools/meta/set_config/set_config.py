@@ -49,10 +49,7 @@ def _row(name: str, shown: Any, slot: Any, scope: str, was: tuple[Any, str],
 
 @register_tool(
     AtomicToolMetadata(name="set_config", ttl_class="live-no-cache"),
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=True,
+
 )
 async def set_config(name: str, value: float | int | str | bool | None = None,
                      scope: str = "user", reset: bool = False) -> dict[str, Any]:

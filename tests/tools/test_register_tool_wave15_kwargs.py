@@ -1,9 +1,4 @@
-"""The optional ``supports_global_query`` / estimator-name kwargs on ``@register_tool``.
-
-With no kwargs the metadata's own values are what reaches ``TOOL_REGISTRY``;
-either kwarg overrides its field, the two compose in one call, and an override
-that would break the cross-field rule fails fast. Registrations here are
-snapshot-restored so they never leak into the global registry."""
+"""Payload estimator metadata on registered tools."""
 
 from __future__ import annotations
 
@@ -45,32 +40,11 @@ def test_register_tool_no_kwargs_preserves_pre_wave15_defaults() -> None:
         return "ok"
 
     entry = TOOL_REGISTRY["dummy_tool_legacy"]
-    assert entry.metadata.supports_global_query is False
     assert entry.metadata.payload_mb_estimator_name is None
     # Decorator returns the original function unchanged.
     assert dummy_tool_legacy.__name__ == "dummy_tool_legacy"
 
 
-def test_register_tool_overrides_supports_global_query_via_kwarg() -> None:
-    """Passing supports_global_query=True at the decorator overrides the metadata."""
-    meta = AtomicToolMetadata(
-        name="dummy_tool_global",
-        ttl_class="dynamic-1h",
-        source_class="dummy_alerts",
-        # NOTE: supports_global_query defaults to False on the metadata;
-        # the decorator kwarg must override it to True.
-    )
-
-    @register_tool(meta, supports_global_query=True)
-    def dummy_tool_global(bbox: tuple[float, float, float, float] | None = None) -> str:
-        return "ok"
-
-    entry = TOOL_REGISTRY["dummy_tool_global"]
-    assert entry.metadata.supports_global_query is True
-    # Other fields are preserved.
-    assert entry.metadata.name == "dummy_tool_global"
-    assert entry.metadata.ttl_class == "dynamic-1h"
-    assert entry.metadata.source_class == "dummy_alerts"
 
 
 def test_register_tool_overrides_payload_mb_estimator_name_via_kwarg() -> None:
@@ -89,11 +63,10 @@ def test_register_tool_overrides_payload_mb_estimator_name_via_kwarg() -> None:
 
     entry = TOOL_REGISTRY["dummy_tool_estimator"]
     assert entry.metadata.payload_mb_estimator_name == "estimate_payload_mb"
-    assert entry.metadata.supports_global_query is False  # default preserved
 
 
-def test_register_tool_composes_both_wave15_kwargs() -> None:
-    """The two kwargs can be set together in one decorator call."""
+def test_register_tool_preserves_payload_estimator() -> None:
+    """The estimator kwarg is carried into the registry."""
     meta = AtomicToolMetadata(
         name="dummy_tool_mrms",
         ttl_class="dynamic-1h",
@@ -102,7 +75,6 @@ def test_register_tool_composes_both_wave15_kwargs() -> None:
 
     @register_tool(
         meta,
-        supports_global_query=True,
         payload_mb_estimator_name="estimate_payload_mb",
     )
     def dummy_tool_mrms(
@@ -111,31 +83,9 @@ def test_register_tool_composes_both_wave15_kwargs() -> None:
         return "ok"
 
     entry = TOOL_REGISTRY["dummy_tool_mrms"]
-    assert entry.metadata.supports_global_query is True
     assert entry.metadata.payload_mb_estimator_name == "estimate_payload_mb"
 
 
-def test_register_tool_kwarg_override_preserves_already_set_metadata_field() -> None:
-    """The decorator kwarg wins when the metadata also declares the field.
-
-    That is what lets a declaration move from the metadata constructor to the
-    decorator site without behavioural drift."""
-    # Construct metadata with supports_global_query=True already set on it.
-    meta = AtomicToolMetadata(
-        name="dummy_tool_both_set",
-        ttl_class="dynamic-1h",
-        source_class="dummy",
-        supports_global_query=True,  # advertised on the metadata
-    )
-
-    # Decorator kwarg overrides to False.
-    @register_tool(meta, supports_global_query=False)
-    def dummy_tool_both_set(bbox: tuple[float, float, float, float]) -> str:
-        return "ok"
-
-    entry = TOOL_REGISTRY["dummy_tool_both_set"]
-    # Decorator kwarg wins.
-    assert entry.metadata.supports_global_query is False
 
 
 def test_register_tool_kwarg_override_runs_cross_field_validator() -> None:
@@ -151,13 +101,12 @@ def test_register_tool_kwarg_override_runs_cross_field_validator() -> None:
     # Sanity: metadata constructed fine.
     assert meta.cacheable is False
 
-    # The Wave-1.5 fields don't interact with the cacheable-consistency
+    # The estimator does not interact with the cacheable-consistency
     # rule (no cross-field rule between them). This test makes the
     # non-interaction explicit so a future cross-field rule won't break
     # silently — if it is added, this test will fail loudly.
     @register_tool(
         meta,
-        supports_global_query=True,
         payload_mb_estimator_name="estimate_payload_mb",
     )
     def dummy_tool_bad_override() -> str:
@@ -166,5 +115,4 @@ def test_register_tool_kwarg_override_runs_cross_field_validator() -> None:
     entry = TOOL_REGISTRY["dummy_tool_bad_override"]
     assert entry.metadata.cacheable is False
     assert entry.metadata.ttl_class == "live-no-cache"
-    assert entry.metadata.supports_global_query is True
     assert entry.metadata.payload_mb_estimator_name == "estimate_payload_mb"

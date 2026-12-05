@@ -269,7 +269,7 @@ class Source:
                 if repair.at is not None:
                     args.append(f"at={_literal(repair.at)}")
             else:
-                args = [f"region={_literal(scope.region)}"] if repair.operation != "grid_soundings" else []
+                args = [f"region={_literal(scope.region)}"] if repair.operation not in ("grid_soundings", "to_elevation") else []
             if repair.operation == MERGE:
                 find_alias, find_import = self._binding(find, "find")
                 # Both imports may start at the first executable line.

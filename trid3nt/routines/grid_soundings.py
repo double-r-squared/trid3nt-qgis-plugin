@@ -108,8 +108,7 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
 _METADATA = AtomicToolMetadata(name="grid_soundings", ttl_class="live-no-cache")
 
 
-@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False,
-                destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA)
 def grid_soundings(layer: Any) -> LayerURI:
     """Grid survey soundings by their measured spacing, retaining datum and quantity.
 

@@ -96,7 +96,7 @@ def test_metadata_flags(spec):
     assert m.source_class == "groundwater_recharge"
     assert m.ttl_class == "static-30d"
     assert m.cacheable is True
-    assert m.supports_global_query is False
+
     assert m.payload_mb_estimator_name == "estimate_payload_mb"
 
 

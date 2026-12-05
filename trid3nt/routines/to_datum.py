@@ -7,8 +7,7 @@ from trid3nt.routines import OpsError
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 
-@register_entry('routine', AtomicToolMetadata(name='to_datum', ttl_class='live-no-cache'),
-                read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+@register_entry('routine', AtomicToolMetadata(name='to_datum', ttl_class='live-no-cache'))
 def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_extra_ignored: Any) -> Any:
     """Move a measured elevation or depth raster to a named vertical datum.
 

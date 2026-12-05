@@ -116,9 +116,9 @@ def test_synthesize_metadata_mirrors_twin():
     assert md.ttl_class == "static-30d"
     assert md.source_class == "demo_raster"
     assert md.cacheable is True
-    assert md.supports_global_query is False
+
     assert md.payload_mb_estimator_name == "estimate_payload_mb"
-    assert md.open_world_hint is True
+
 
 
 def test_payload_estimator_bbox_area():

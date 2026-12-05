@@ -31,10 +31,7 @@ _RUN_SOLVER_METADATA = AtomicToolMetadata(
 @register_tool(
     _RUN_SOLVER_METADATA,
     # Annotations: not read-only (submits a run writing to the runs bucket), closed-world, non-destructive (new runs/ prefix), non-idempotent.
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=False,
+
 )
 def run_solver(
     solver: str,
@@ -75,10 +72,7 @@ _WAIT_FOR_COMPLETION_METADATA = AtomicToolMetadata(
 @register_tool(
     _WAIT_FOR_COMPLETION_METADATA,
     # Annotations: not read-only (blocks on a live run), closed-world, non-destructive, non-idempotent.
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=False,
+
 )
 async def wait_for_completion(
     handle: ExecutionHandle,

@@ -567,7 +567,7 @@ engine's own time step.
 A run counts every elevation it ingests from ONE zero: `vertical_frame`,
 which the bed's type declares beside its row, NAVD88 by default, never a
 row a question writes; the level and every matched need read the bed's. The two ELEVATION slots - the bed under the water and the level
-over it - are read on it. A bed on another frame is moved visibly with `to_datum`
+over it - are read on it. A depth-below-datum raster is converted visibly with `to_elevation`, preserving its datum. A bed on another frame is moved visibly with `to_datum`
 before ingestion. A level on another frame reaches it through a shift somebody
 MEASURED, in one order: the shift the source
 publishes about itself (a district's project datum is stated in the

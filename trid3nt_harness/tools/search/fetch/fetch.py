@@ -200,10 +200,7 @@ def _unknown_message(name: str, parameters: Mapping[str, Any], unknown: list[str
 
 @register_tool(
     _METADATA,
-    read_only_hint=True,
-    open_world_hint=True,
-    destructive_hint=False,
-    idempotent_hint=True,
+
 )
 def fetch(
     source: str,

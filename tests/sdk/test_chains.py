@@ -178,7 +178,7 @@ def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, mo
     assert applied[0]["max_distance"] == 17
     assert "max_distance=17  # from settings: FILL_MAX_DISTANCE" in path.read_text()
     assert "# keep this note" in path.read_text()
-    assert "# rank 3 of 4:" in path.read_text()
+    assert "# rank 3 of 5:" in path.read_text()
     explicit = path.read_bytes()
     replay = {"__file__": str(path)}
     exec(compile(explicit, str(path), "exec"), replay)

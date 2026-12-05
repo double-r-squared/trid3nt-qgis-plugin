@@ -49,7 +49,7 @@ def _answer_when_asked(emitter: _FakeEmitter, **fields):
 def test_qgis_catalog_has_processing_ids_and_no_generic_executables() -> None:
     assert set(CATALOGS["qgis"]) == {"native:slope", "native:clip", "native:buffer"}
     for entry in CATALOGS["qgis"].values():
-        assert entry.metadata.cacheable is False and entry.metadata.open_world_hint is False
+        assert entry.metadata.cacheable is False
 
 
 def test_each_id_carries_a_prepared_corpus() -> None:

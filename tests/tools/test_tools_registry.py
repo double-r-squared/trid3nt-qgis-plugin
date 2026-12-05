@@ -138,6 +138,8 @@ def test_global_query_scope_audit():
     payload; everything else is bbox-required, a wrong ``True`` being a huge download."""
     from trid3nt.entries import CATALOGS
 
+    from trid3nt.sources._router.registration import get_spec
+
     registry = CATALOGS["source"]
 
     # Tools that legitimately run global/CONUS-wide with no bbox.
@@ -162,7 +164,7 @@ def test_global_query_scope_audit():
     actual_global_capable = {
         name
         for name, entry in registry.items()
-        if entry.metadata.supports_global_query
+        if get_spec(name) is not None and get_spec(name).supports_global_query
     }
     assert actual_global_capable == expected_global_capable, (
         "supports_global_query=True set drifted from the audited set; "
@@ -171,7 +173,7 @@ def test_global_query_scope_audit():
     )
 
     # Explicitly assert the headline flip.
-    assert registry["fetch_nws_alerts_conus"].metadata.supports_global_query is True
+    assert get_spec("fetch_nws_alerts_conus").supports_global_query is True
 
     # Representative bbox-required tools must remain False (a global query on
     # any of these would be an absurd / unbounded download).
@@ -184,5 +186,5 @@ def test_global_query_scope_audit():
     ):
         assert bbox_required in registry, f"{bbox_required} not registered"
         assert (
-            registry[bbox_required].metadata.supports_global_query is False
+            get_spec(bbox_required).supports_global_query is False
         ), f"{bbox_required} must require a bbox (supports_global_query=False)"

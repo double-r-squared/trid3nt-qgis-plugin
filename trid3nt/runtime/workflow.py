@@ -841,10 +841,6 @@ def workflow_tool(workflow: Workflow, document: Mapping[str, Any], **register_kw
     _run.__doc__ = render_docstring(**doc)
     _run.routing_doc = render_docstring(**doc, view="routing")  # type: ignore[attr-defined]
 
-    register_kwargs.setdefault("read_only_hint", False)
-    register_kwargs.setdefault("open_world_hint", False)
-    register_kwargs.setdefault("destructive_hint", False)
-    register_kwargs.setdefault("idempotent_hint", False)
     from trid3nt.entries import register_entry
 
     return register_entry("template", workflow.metadata, **register_kwargs)(_run)

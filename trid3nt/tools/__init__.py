@@ -118,12 +118,7 @@ TOOL_REGISTRY = ToolRegistry()
 def register_tool(
     metadata: AtomicToolMetadata,
     *,
-    supports_global_query: bool | None = None,
     payload_mb_estimator_name: str | None = None,
-    read_only_hint: bool | None = None,
-    open_world_hint: bool | None = None,
-    destructive_hint: bool | None = None,
-    idempotent_hint: bool | None = None,
     _registry: ToolRegistry | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """A decorator recording ``fn`` + ``metadata`` in ``TOOL_REGISTRY`` and giving
@@ -136,18 +131,8 @@ def register_tool(
 
     # ``model_copy`` re-runs the validators (``validate_assignment``), so a bad combination fails at import.
     overrides: dict[str, Any] = {}
-    if supports_global_query is not None:
-        overrides["supports_global_query"] = supports_global_query
     if payload_mb_estimator_name is not None:
         overrides["payload_mb_estimator_name"] = payload_mb_estimator_name
-    if read_only_hint is not None:
-        overrides["read_only_hint"] = read_only_hint
-    if open_world_hint is not None:
-        overrides["open_world_hint"] = open_world_hint
-    if destructive_hint is not None:
-        overrides["destructive_hint"] = destructive_hint
-    if idempotent_hint is not None:
-        overrides["idempotent_hint"] = idempotent_hint
     if overrides:
         metadata = metadata.model_copy(update=overrides)
 

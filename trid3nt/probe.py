@@ -299,10 +299,7 @@ _METADATA = AtomicToolMetadata(
 
 @register_tool(
     _METADATA,
-    read_only_hint=True,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=True,
+
 )
 async def probe_point(
     point: Any = None,

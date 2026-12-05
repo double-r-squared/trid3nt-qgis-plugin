@@ -55,7 +55,7 @@ def test_search_tools_registered():
     assert md.cacheable is False
     assert md.ttl_class == "live-no-cache"
     # Hot-set hook (B5 will pick this up).
-    assert md.supports_global_query is False
+
 
 
 

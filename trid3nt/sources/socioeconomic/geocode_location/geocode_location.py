@@ -116,7 +116,7 @@ def _fetch_nominatim_geocode_bytes(query: str) -> bytes:
     _GEOCODE_LOCATION_METADATA,
     # Annotations: readOnlyHint=True, openWorldHint=True (OSM Nominatim API),
     # destructiveHint=False, idempotentHint=True (cache shim deduplicates).
-    open_world_hint=True,
+
 )
 def geocode_location(query: str) -> dict[str, Any]:
     """Forward-geocode a free-text place name through OSM Nominatim (via

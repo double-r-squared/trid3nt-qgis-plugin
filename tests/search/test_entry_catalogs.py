@@ -16,7 +16,7 @@ async def test_catalog_entries_stay_out_of_all_declaration_paths(monkeypatch):
     tools = _default_declarable_registry()
     assert len(tools) == 14
     assert {kind: len(records) for kind, records in CATALOGS.items()} == {
-        "source": 121, "template": 32, "routine": 9, "qgis": 3}
+        "source": 121, "template": 32, "routine": 10, "qgis": 3}
     assert not names.intersection(decl.name for decl in build_tool_declarations(tools))
     assert CORE_FLOOR <= tools.keys()
 
@@ -36,6 +36,15 @@ async def test_to_datum_is_discoverable_for_elevation_rasters():
                                           upstream=terrain, destination=terrain, top_k=8)
     assert "to_datum" in [row["entry"] for row in result["results"]]
     assert help("routine:to_datum")["operation"]["output"]["form"] == "raster"
+
+
+@pytest.mark.asyncio
+async def test_to_elevation_is_discoverable_for_bathymetry_rasters():
+    surface = {"form": "raster", "classes": ["bathymetry"]}
+    result = await discovery.search_tools("convert depth below datum to elevation", kind="routine",
+                                          upstream=surface, destination=surface)
+    assert "to_elevation" in [row["entry"] for row in result["results"]]
+    assert help("routine:to_elevation")["operation"]["output"]["form"] == "raster"
 
 
 @pytest.mark.asyncio

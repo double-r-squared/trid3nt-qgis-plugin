@@ -5,12 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from trid3nt_contracts.execution import LayerURI, layer_seed
-
 from .coverage import Coverage, CoverageScope, GRID_REQUIRED, Shortfall, WET_HOLE, report, refuses
 from .user_input import UserInputError
 
-__all__ = ["Bed", "DEPTH", "RASTER", "bed", "elevations", "on_the_frame"]
+__all__ = ["Bed", "DEPTH", "RASTER", "bed", "elevations"]
 
 _CODE = "BED_INVALID"
 
@@ -173,18 +171,17 @@ def elevations(layer: Any, *, frame: Any,
 
     A source whose zero reaches the run's frame through nothing refuses by name:
     an invented shift would read downstream as a measurement."""
-    from .vertical_datum import Alignment, DatumError, datum_of, one_datum, record_datum
+    from .vertical_datum import DatumError, datum_of, one_datum, record_datum
 
     quantity = (layer.get("quantity") if isinstance(layer, Mapping)
                 else getattr(layer, "quantity", None))
     depths = str(quantity or "").startswith(_DEPTH_QUANTITY)
     zero = datum_of(layer)
-    if depths and not zero:
-        raise UserInputError(
-            f"the {label} is a surface of DEPTHS and states no zero they are "
-            "counted below, so nothing can read them as the elevations a bed "
-            "carries. Name a survey whose own metadata publishes its datum, or "
-            "supply a bed already measured as elevations.", code=code)
+    if depths:
+        refused = UserInputError(
+            f"the {label} is a depth below datum; apply to_elevation before using it as a bed.", code=code)
+        refused.remedies = ("to_elevation",)
+        raise refused
     if not zero:
         # A SURFACE SOMEBODY HANDED THIS RUN states no zero of its own and stands
         # on the run's frame: checking it against a datum nobody wrote down would
@@ -192,9 +189,9 @@ def elevations(layer: Any, *, frame: Any,
         return layer
     try:
         here = record_datum(layer)
-        aligned = Alignment(datum=one_datum({"name": label, "vertical_datum": here},
-                                            {"name": "the run's vertical frame", "vertical_datum": frame},
-                                            code_prefix="BED_") if frame else here, shift_m=0.0, note="")
+        if frame:
+            one_datum({"name": label, "vertical_datum": here},
+                      {"name": "the run's vertical frame", "vertical_datum": frame}, code_prefix="BED_")
     except DatumError as exc:
         name = (layer.get("name") if isinstance(layer, Mapping)
                 else getattr(layer, "name", None))
@@ -206,74 +203,4 @@ def elevations(layer: Any, *, frame: Any,
         refused.datum_source = layer
         refused.datum_frame = frame
         raise refused from exc
-    if not (depths or aligned.shift_m):
-        return layer
-    _journal(label, layer, aligned, depths)
-    return _flipped(layer, aligned.shift_m, aligned.datum or zero, label, code,
-                    depths=depths)
-
-
-def _journal(label: str, layer: Any, aligned: Any, depths: bool) -> None:
-    """Say the flip and the shift on the run's journal, where a packet reader sees them."""
-    from .run_notes import journal_note
-    from .vertical_datum import datum_of
-
-    zero = datum_of(layer) or "its own datum"
-    counted = (f"the {label} is a surface of DEPTHS below {zero}, read as "
-               f"elevations counted up from it" if depths else
-               f"the {label} is a surface of elevations on {zero}")
-    moved = (f"and it is {aligned.note}" if aligned.shift_m
-             else f"and {zero} IS this run's frame")
-    journal_note(f"{counted}, {moved}.")
-
-
-def on_the_frame(values: Any, offset_m: float, *, depths: bool) -> Any:
-    """One grid read on another zero: ``offset - depth``, or ``value + offset``.
-
-    Runs on the source's OWN grid, before anything resamples it onto another."""
-    import numpy as np
-
-    return (np.float32(offset_m) - values if depths
-            else values + np.float32(offset_m))
-
-
-def _flipped(layer: Any, offset_m: float, frame: str, label: str,
-             code: str, *, depths: bool) -> Any:
-    """The same grid on the run's frame, written once as one raster."""
-    import tempfile
-
-    import numpy as np
-    import rasterio
-    from trid3nt.inputs.geometry import source_uri
-    from trid3nt.routines._hydrology_common import (
-        _stage_uri_local, write_cog)
-    from trid3nt.routines._raster_layers import RasterLayerURI
-
-    uri = str(source_uri(layer) or "").strip()
-    if not uri:
-        raise UserInputError(
-            f"the {label} names no raster file to read ({layer!r}).", code=code)
-    seed = layer_seed()
-    sources = layer.get("sources") if isinstance(layer, Mapping) else getattr(layer, "sources", None)
-    with tempfile.TemporaryDirectory(prefix="bed-elevation-") as scratch:
-        with rasterio.open(_stage_uri_local(uri, scratch, "bed")) as src:
-            read = src.read(1, masked=True).filled(np.nan).astype("float32")
-            crs, transform = src.crs, src.transform
-            provenance = src.read(2) if sources and src.count == 2 else None
-        values = on_the_frame(read, offset_m, depths=depths)
-        if provenance is not None:
-            values = np.stack((values, provenance))
-        written = write_cog(values, crs=crs,
-                            transform=transform, prefix="bed_elevation",
-                            seed=seed, output_dir=None,
-                            code="BED_ELEVATION_WRITE_FAILED",
-                            nodata=float("nan"))
-    kind = RasterLayerURI if provenance is not None else LayerURI
-    coverage = {"sources": sources} if provenance is not None else {}
-    return kind.published(
-        "bed-elevation", seed=seed,
-        name=f"{getattr(layer, 'name', None) or 'survey'} as elevations",
-        layer_type="raster", uri=written,
-        style=getattr(layer, "style", None), role="primary", units="m",
-        quantity="bed_elevation_m", bbox=getattr(layer, "bbox", None),
-        crs_authid=getattr(layer, "crs_authid", None), vertical_datum=frame, **coverage)
+    return layer

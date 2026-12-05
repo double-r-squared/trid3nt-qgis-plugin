@@ -98,7 +98,7 @@ def test_glm_registered_and_served():
     entry = SOURCE_ENTRIES["fetch_glm_lightning"]
     assert entry.metadata.source_class == "goes_glm"
     assert entry.metadata.ttl_class == "dynamic-1h"
-    assert entry.metadata.supports_global_query is False
+
     assert _SPEC is not None and _SPEC.shape == "animation_frames"
     assert _SPEC.error_code_prefix == "GLM"
     # animation source returns a list (the new default contract).

@@ -108,7 +108,7 @@ def test_usgs_model_k_registered_and_served():
     entry = SOURCE_ENTRIES["fetch_usgs_model_k"]
     assert entry.metadata.source_class == "usgs_model_k"
     assert entry.metadata.ttl_class == "static-30d"
-    assert entry.metadata.supports_global_query is False
+
     assert _SPEC is not None and _SPEC.shape == "animation_frames"
     assert _SPEC.error_code_prefix == "USGS_MODEL_K"
     assert entry.fn.__annotations__["return"] is list

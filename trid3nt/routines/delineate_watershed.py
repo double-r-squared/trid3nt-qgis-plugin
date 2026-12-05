@@ -226,8 +226,7 @@ def delineated_watershed(dem: Any, at: Any, *, output_dir: str | None = None) ->
 _METADATA = AtomicToolMetadata(name="delineate_watershed", ttl_class="live-no-cache", source_class=None)
 
 
-@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False,
-               destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA)
 def delineate_watershed(dem: Any = None, at: Any = None,
                         **_extra_ignored: Any) -> LayerURI:
     """DELINEATE a D8 watershed from the cell containing a stated point on a conditioned DEM.

@@ -393,7 +393,7 @@ class TestRegistration:
         m = TOOL_REGISTRY["generate_chart"].metadata
         assert m.ttl_class == "dynamic-1h"
         assert m.source_class == "chart_tools"
-        assert m.read_only_hint is True
+
 
     def test_culled_chart_tools_absent(self):
         from trid3nt.tools import TOOL_REGISTRY

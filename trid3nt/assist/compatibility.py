@@ -37,6 +37,7 @@ ROUTINE_ROWS = {
                        Operation(ELEVATION, ELEVATION, (("other", ELEVATION),))),
     "interpolate_surface": ("trid3nt.routines.interpolate_surface", Operation(ELEVATION, ELEVATION)),
     "to_datum": ("trid3nt.routines.to_datum", Operation(ELEVATION, ELEVATION)),
+    "to_elevation": ("trid3nt.routines.to_elevation", Operation(ELEVATION, ELEVATION)),
     "grid_soundings": ("trid3nt.routines.grid_soundings",
                        Operation(SOUNDINGS, Kind("raster", SOUNDINGS.classes))),
     "green_ampt_parameters": ("trid3nt.routines.green_ampt_parameters", Operation(

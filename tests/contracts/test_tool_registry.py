@@ -175,21 +175,9 @@ def test_atomic_tool_metadata_rejects_unknown_ttl_class() -> None:
         )
 
 
-# Registry-schema additions:
-#   supports_global_query + payload_mb_estimator_name
+# Payload estimator metadata.
 
 
-def test_atomic_tool_metadata_supports_global_query_defaults_false() -> None:
-    """``supports_global_query`` defaults False, so a tool opts in.
-
-    A call site that never mentions the flag keeps the default meaning: a bbox is
-    required."""
-    meta = AtomicToolMetadata(
-        name="fetch_dem",
-        ttl_class="static-30d",
-        source_class="dem",
-    )
-    assert meta.supports_global_query is False
 
 
 def test_atomic_tool_metadata_payload_mb_estimator_name_defaults_none() -> None:
@@ -206,16 +194,6 @@ def test_atomic_tool_metadata_payload_mb_estimator_name_defaults_none() -> None:
     assert meta.payload_mb_estimator_name is None
 
 
-def test_atomic_tool_metadata_accepts_supports_global_query_true() -> None:
-    """A small-CONUS-payload tool opts in by passing supports_global_query=True."""
-    meta = AtomicToolMetadata(
-        name="fetch_nws_alerts_conus",
-        ttl_class="dynamic-1h",
-        source_class="nws_alerts",
-        cacheable=True,
-        supports_global_query=True,
-    )
-    assert meta.supports_global_query is True
 
 
 def test_atomic_tool_metadata_accepts_payload_mb_estimator_name() -> None:
@@ -230,32 +208,28 @@ def test_atomic_tool_metadata_accepts_payload_mb_estimator_name() -> None:
     assert meta.payload_mb_estimator_name == "estimate_payload_mb"
 
 
-def test_atomic_tool_metadata_both_wave15_fields_set() -> None:
-    """The two Wave-1.5 fields compose independently (no cross-validator)."""
+def test_atomic_tool_metadata_cacheable_with_payload_estimator() -> None:
+    """The payload estimator composes with cacheable metadata."""
     meta = AtomicToolMetadata(
         name="fetch_mrms_qpe",
         ttl_class="dynamic-1h",
         source_class="mrms",
         cacheable=True,
-        supports_global_query=True,
         payload_mb_estimator_name="estimate_payload_mb",
     )
-    assert meta.supports_global_query is True
     assert meta.payload_mb_estimator_name == "estimate_payload_mb"
 
 
 def test_atomic_tool_metadata_wave15_fields_roundtrip_through_json() -> None:
-    """The Wave-1.5 fields round-trip through serialize/deserialize idempotently."""
+    """The payload estimator round-trips through JSON."""
     meta = AtomicToolMetadata(
         name="fetch_mrms_qpe",
         ttl_class="dynamic-1h",
         source_class="mrms",
         cacheable=True,
-        supports_global_query=True,
         payload_mb_estimator_name="estimate_payload_mb",
     )
     dumped_a = meta.model_dump(mode="json")
-    assert dumped_a["supports_global_query"] is True
     assert dumped_a["payload_mb_estimator_name"] == "estimate_payload_mb"
 
     text_a = json.dumps(dumped_a, sort_keys=True)
@@ -263,36 +237,9 @@ def test_atomic_tool_metadata_wave15_fields_roundtrip_through_json() -> None:
     dumped_b = meta_b.model_dump(mode="json")
     text_b = json.dumps(dumped_b, sort_keys=True)
     assert text_a == text_b
-    assert meta_b.supports_global_query is True
     assert meta_b.payload_mb_estimator_name == "estimate_payload_mb"
 
 
-def test_atomic_tool_metadata_supports_global_query_rejects_non_bool() -> None:
-    """``supports_global_query`` is typed bool - non-coercible values are rejected.
-
-    Pydantic coerces the bool-like strings and 0/1 for the JSON wire form; a list, a
-    dict or an arbitrary string must fail, so a misregistration fails fast."""
-    with pytest.raises(ValidationError):
-        AtomicToolMetadata.model_validate(
-            {
-                "name": "fetch_x",
-                "ttl_class": "static-30d",
-                "source_class": "x",
-                "cacheable": True,
-                "supports_global_query": ["true"],  # not a bool, not coercible
-            }
-        )
-
-    with pytest.raises(ValidationError):
-        AtomicToolMetadata.model_validate(
-            {
-                "name": "fetch_x",
-                "ttl_class": "static-30d",
-                "source_class": "x",
-                "cacheable": True,
-                "supports_global_query": "maybe",  # not a recognized bool string
-            }
-        )
 
 
 def test_atomic_tool_metadata_payload_estimator_name_rejects_non_str() -> None:
@@ -311,7 +258,7 @@ def test_atomic_tool_metadata_payload_estimator_name_rejects_non_str() -> None:
 
 def test_atomic_tool_metadata_wave15_does_not_break_cacheable_validator() -> None:
     """Adding the new fields must not weaken the cross-field rule."""
-    # cacheable=True + live-no-cache + supports_global_query=True is still
+    # cacheable=True + live-no-cache is still
     # rejected — the cross-field rule still fires.
     with pytest.raises(ValidationError):
         AtomicToolMetadata(
@@ -319,46 +266,7 @@ def test_atomic_tool_metadata_wave15_does_not_break_cacheable_validator() -> Non
             ttl_class="live-no-cache",
             cacheable=True,
             source_class="x",
-            supports_global_query=True,
         )
-
-
-# Geographic-correctness / semantic policy check
-#
-# This isn't a tool emitting geometry, but the kickoff codified lesson 1
-# applies in spirit: when a tool advertises supports_global_query=False, it
-# is the catalog's declaration that "the LLM must not call with bbox=None".
-# The schema's job is to make that contract well-typed and discoverable.
-# Verify the field is reachable on a snapshot of the catalog surface (the
-# model_dump JSON that the agent serializes for the LLM).
-
-
-def test_atomic_tool_metadata_advertises_global_policy_to_llm_catalog() -> None:
-    """The catalog surface (model_dump JSON) must expose the global-policy hint
-    so the LLM can compose workflows that respect each tool's bbox policy."""
-    # Tool that requires bbox: supports_global_query=False (default).
-    meta_required = AtomicToolMetadata(
-        name="fetch_satellite_imagery",
-        ttl_class="dynamic-1h",
-        source_class="goes",
-    )
-    dumped_required = meta_required.model_dump(mode="json")
-    assert "supports_global_query" in dumped_required
-    assert dumped_required["supports_global_query"] is False
-
-    # Tool that allows bbox=None: supports_global_query=True.
-    meta_global_ok = AtomicToolMetadata(
-        name="fetch_nws_alerts_conus",
-        ttl_class="dynamic-1h",
-        source_class="nws_alerts",
-        supports_global_query=True,
-    )
-    dumped_global_ok = meta_global_ok.model_dump(mode="json")
-    assert dumped_global_ok["supports_global_query"] is True
-
-
-# The tier vocabulary and the optional engine field:
-#   engine: str | None = None + tier: Literal["general","door","template"]
 
 
 def test_engine_tier_default_none_general() -> None:
@@ -383,9 +291,9 @@ def test_engine_tier_default_none_general() -> None:
     assert meta_uncacheable.tier == "general"
 
 
-def test_tier_accepts_three_literals() -> None:
-    """tier accepts general / door / template; an unknown tier is rejected."""
-    for value in ("general", "door", "template"):
+def test_tier_accepts_general_and_template() -> None:
+    """tier accepts general / template; an unknown tier is rejected."""
+    for value in ("general", "template"):
         meta = AtomicToolMetadata(
             name="run_modflow",
             ttl_class="live-no-cache",
@@ -395,7 +303,7 @@ def test_tier_accepts_three_literals() -> None:
         )
         assert meta.tier == value
 
-    # An unknown tier is a closed 3-member Literal -> ValidationError.
+    # An unknown tier is a closed 2-member Literal -> ValidationError.
     with pytest.raises(ValidationError):
         AtomicToolMetadata.model_validate(
             {
@@ -403,7 +311,7 @@ def test_tier_accepts_three_literals() -> None:
                 "ttl_class": "live-no-cache",
                 "cacheable": False,
                 "engine": "modflow",
-                "tier": "engine",  # not one of the three
+                "tier": "engine",  # not one of the two
             }
         )
 

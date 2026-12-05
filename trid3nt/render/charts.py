@@ -282,7 +282,7 @@ _GENERATE_CHART_META = AtomicToolMetadata(
     name="generate_chart",
     ttl_class="dynamic-1h",
     source_class="chart_tools",
-    supports_global_query=False,
+
 )
 
 #: Vega-Lite spec keys that can nest sub-views carrying their own ``mark``.
@@ -373,10 +373,7 @@ def _json_safe(value: Any) -> Any:
 
 @register_tool(
     _GENERATE_CHART_META,
-    read_only_hint=True,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=True,
+
 )
 def generate_chart(
     vega_lite_spec: dict[str, Any],

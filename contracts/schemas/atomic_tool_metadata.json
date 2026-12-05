@@ -142,12 +142,6 @@
       "default": null,
       "title": "Cacheable"
     },
-    "destructive_hint": {
-      "default": false,
-      "description": "MCP annotation: destructiveHint. True when the tool can overwrite or permanently alter existing state in a way that is difficult to reverse (e.g. mutating the canonical .qgs project via publish_layer). Defaults to False. Distinguished from read_only_hint=False: a tool may be non-readonly (it writes) without being destructive (the write is additive / ephemeral). publish_layer is the only current True case because it overwrites a layer entry in the shared .qgs project.",
-      "title": "Destructive Hint",
-      "type": "boolean"
-    },
     "engine": {
       "anyOf": [
         {
@@ -158,7 +152,7 @@
         }
       ],
       "default": null,
-      "description": "Owning engine slug for an engine-door family member (e.g. 'modflow', 'sfincs'). None (default) for every non-engine tool - zero impact on existing registrations. A door lists / gate-expands over its engine's tier=template members filtered by this slug.",
+      "description": "Owning engine slug, when declared.",
       "title": "Engine"
     },
     "gate_spec": {
@@ -173,22 +167,10 @@
       "default": null,
       "description": "Declared confirm gate. Presence is the server gate engine's membership signal; names the pure estimate/pin providers + the card's levers. None (default) for every un-gated tool."
     },
-    "idempotent_hint": {
-      "default": true,
-      "description": "MCP annotation: idempotentHint. True when calling the tool multiple times with the same arguments produces the same result without additional side effects. Defaults to True - fetchers with the cache shim satisfy this property. Set to False for tools that emit pipeline state (wait_for_completion), dispatch a solver run (run_solver), write stored artifacts (publish_layer), or interact with stateful systems in non-idempotent ways.",
-      "title": "Idempotent Hint",
-      "type": "boolean"
-    },
     "name": {
       "minLength": 1,
       "title": "Name",
       "type": "string"
-    },
-    "open_world_hint": {
-      "default": false,
-      "description": "MCP annotation: openWorldHint. True when the tool reaches beyond the local deployment - external APIs or public data endpoints. Defaults to False - compute, clip, and local-substrate-only tools opt out. All fetch_* tools are True; catalog_search/catalog_fetch are True because they ultimately hit Tier-2/3 external endpoints.",
-      "title": "Open World Hint",
-      "type": "boolean"
     },
     "payload_mb_estimator_name": {
       "anyOf": [
@@ -203,12 +185,6 @@
       "description": "Optional reference (Python identifier) to a callable in the tool module's ``__init__`` that estimates expected payload MB given the tool's args. The callable signature is ``estimate_payload_mb(**args) -> float``. The chat-warning system (``tool-payload-warning`` envelope) reads this metadata to decide when to gate a large fetch behind explicit user confirmation.",
       "title": "Payload Mb Estimator Name"
     },
-    "read_only_hint": {
-      "default": true,
-      "description": "MCP annotation: readOnlyHint. True when the tool has no side effects and does not mutate any external state (object storage, the QGIS project, the persisted store). Defaults to True - the safe assumption for fetchers and compute tools. Set to False for publish_layer, run_solver, and any other tool that writes.",
-      "title": "Read Only Hint",
-      "type": "boolean"
-    },
     "source_class": {
       "anyOf": [
         {
@@ -221,21 +197,12 @@
       "default": null,
       "title": "Source Class"
     },
-    "supports_global_query": {
-      "default": false,
-      "description": "True if this tool accepts ``bbox=None`` to mean global/CONUS-wide query. Default False (safer - tools opt in). When False, calling with ``bbox=None`` must raise ``a typed refusal (code='BBOX_REQUIRED', retryable=False)`` BEFORE issuing any network call.",
-      "title": "Supports Global Query",
-      "type": "boolean"
-    },
     "tier": {
       "default": "general",
-      "description": "Retrieval tier. 'general' (default) - the ordinary per-turn retrieval pool (today's behaviour). 'door' - a read-only engine concierge; ALSO retrievable in the per-turn pool (doors compete with general). 'template' - a registered engine template EXCLUDED from the default pool, surfaced only by its door's gate expansion (select-then-call). Excluding tier=template decouples registration from retrieval visibility.",
+      "description": "A general tool or a template.",
       "enum": [
         "general",
-        "door",
-        "template",
-        "catalog",
-        "internal"
+        "template"
       ],
       "title": "Tier",
       "type": "string"

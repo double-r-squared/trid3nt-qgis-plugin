@@ -4,6 +4,12 @@ condition_dem:
   - condition this elevation raster before delineating a basin
   - remove sinks and flats from a digital elevation model
   - fill terrain depressions in the DEM without changing its grid
+to_elevation:
+  - convert depths below a datum to elevations on the same datum
+  - turn a bathymetry depth raster into bed elevations
+  - count survey depths upward as elevations before using the bed
+  - convert soundings depth below chart datum into elevation
+  - make the depth to elevation conversion visible
 to_datum:
   - transform a bathymetry raster to the NAVD88 vertical datum
   - move a terrain elevation surface to a named vertical frame

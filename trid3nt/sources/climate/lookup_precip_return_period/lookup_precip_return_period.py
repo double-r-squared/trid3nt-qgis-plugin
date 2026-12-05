@@ -377,7 +377,7 @@ def _pick_duration_label(duration_hours: float) -> str:
     _LOOKUP_PRECIP_RETURN_PERIOD_METADATA,
     # Annotations: readOnlyHint=True, openWorldHint=True (NOAA PFDS API),
     # destructiveHint=False, idempotentHint=True (cache shim deduplicates).
-    open_world_hint=True,
+
 )
 def lookup_precip_return_period(
     location: tuple[float, float],

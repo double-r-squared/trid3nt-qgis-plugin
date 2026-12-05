@@ -123,7 +123,7 @@ def marked(flowlines: Any, waterbodies: Any, *, _output_dir: str | None = None) 
 _METADATA = AtomicToolMetadata(name="mark_lake_outlets", ttl_class="live-no-cache", source_class=None)
 
 
-@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=True, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA)
 async def mark_lake_outlets(flowlines: Any = None, waterbodies: Any = None, **_extra_ignored: Any) -> LayerURI:
     """MARK which flowline each lake drains into: the line a lake's outlet runs into carries the lake's id.
 

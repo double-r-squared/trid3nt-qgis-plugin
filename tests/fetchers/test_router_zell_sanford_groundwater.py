@@ -127,7 +127,7 @@ def test_metadata_flags(spec):
     assert m.name == spec.name
     assert m.ttl_class == "static-30d"
     assert m.cacheable is True
-    assert m.supports_global_query is False
+
     assert m.payload_mb_estimator_name == "estimate_payload_mb"
 
 

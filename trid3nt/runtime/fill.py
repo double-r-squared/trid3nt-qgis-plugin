@@ -980,11 +980,13 @@ async def _ingested(env: _Env, decl: Input, value: Any,
         ingested = await asyncio.to_thread(ingest_slot, decl.slot, value,
                                            label=decl.name, **coercion)
     except UserInputError as exc:
-        if decl.slot is BED and getattr(exc, 'remedies', ()) == ('to_datum',) and 'coverage_scope' in coercion:
+        if decl.slot is BED and getattr(exc, 'remedies', ()) in (('to_datum',), ('to_elevation',)) and 'coverage_scope' in coercion:
             from trid3nt.inputs.coverage import Coverage, CoverageRepair, Shortfall, report
 
             scope = coercion['coverage_scope']
-            repair = CoverageRepair('to_datum', f'Move {decl.name} to {scope.frame}', at=await _question_seed(env))
+            operation = exc.remedies[0]
+            repair = (CoverageRepair('to_datum', f'Move {decl.name} to {scope.frame}', at=await _question_seed(env))
+                      if operation == 'to_datum' else CoverageRepair('to_elevation', f'Convert {decl.name} to elevation'))
             report(Coverage(decl.name, shortfall=Shortfall(exc.error_code, decl.name, 0, 0, 0,
                                                           scope=scope, repairs=(repair,))))
         raise

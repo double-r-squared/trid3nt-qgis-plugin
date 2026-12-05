@@ -96,17 +96,8 @@ def _tool_search_tool_names() -> frozenset[str]:
 
 
 def _default_declarable_registry() -> dict[str, Any]:
-    """The DEFAULT per-turn declarable tool set, resolved by registry lookup:
-    every tool except the ``catalog`` and ``internal`` tiers, which are
-    registry-resolvable but never declared to the model, and every data source,
-    which the model reaches through ``find`` and ``fetch``."""
-    _reg = {
-        name: entry
-        for name, entry in TOOL_REGISTRY.items()
-        if getattr(entry.metadata, "tier", "general")
-        not in ("catalog", "internal")
-    }
-    return _reg
+    """The per-turn declarable tool set, resolved by registry lookup."""
+    return dict(TOOL_REGISTRY.items())
 
 
 def _gate_expander_tool_names() -> frozenset[str]:

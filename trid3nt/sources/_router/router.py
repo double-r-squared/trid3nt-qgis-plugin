@@ -100,9 +100,9 @@ def synthesize_metadata(spec: SourceSpec) -> AtomicToolMetadata:
         name=spec.name,
         ttl_class=spec.cache.ttl_class,
         source_class=spec.source_class,          # cache prefix (NOT the error prefix)
-        supports_global_query=spec.supports_global_query,
+
         payload_mb_estimator_name="estimate_payload_mb",
-        open_world_hint=True,
+
         tier="general",
         gate_spec=_gate_spec_for_source(spec),
     )

@@ -29,10 +29,7 @@ _METADATA = AtomicToolMetadata(
 
 @register_tool(
     _METADATA,
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=False,
+
 )
 async def mesh_op(fn: str | None = None, at: int | None = None,
                   remove: bool = False, mesh: str | None = None,

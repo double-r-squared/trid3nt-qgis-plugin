@@ -78,8 +78,7 @@ def conditioned_dem(dem: Any, *, output_dir: str | None = None) -> LayerURI:
 _METADATA = AtomicToolMetadata(name="condition_dem", ttl_class="live-no-cache", source_class=None)
 
 
-@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False,
-               destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA)
 def condition_dem(dem: Any = None, **_extra_ignored: Any) -> LayerURI:
     """CONDITION a DEM by filling pits, depressions and flats before flow analysis.
 

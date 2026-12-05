@@ -460,8 +460,6 @@ def _build_index(
 
     for name in sorted(snapshot.keys()):
         entry = snapshot[name]
-        if getattr(entry.metadata, "tier", "general") in ("internal",):
-            continue
         if name in sources or any(name in CATALOGS[kind] for kind in ("template", "routine", "qgis")):
             continue
         snippet, qs, body = _document(name, entry, corpus)
@@ -702,7 +700,7 @@ def _processing_requirement(name: str) -> dict[str, Any]:
 
 @register_tool(
     _SEARCH_TOOLS_METADATA,
-    supports_global_query=False,
+
 )
 async def search_tools(
     query: str,

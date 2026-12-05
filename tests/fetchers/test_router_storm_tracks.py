@@ -175,7 +175,7 @@ def test_storm_tracks_registered_with_expected_metadata() -> None:
     assert md.ttl_class == "dynamic-1h"
     assert md.source_class == "storm_tracks"
     assert md.cacheable is True
-    assert getattr(md, "supports_global_query", None) is False
+
     assert getattr(md, "payload_mb_estimator_name", None) == "estimate_payload_mb"
 
 

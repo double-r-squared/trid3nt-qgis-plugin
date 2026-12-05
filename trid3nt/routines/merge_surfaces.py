@@ -294,7 +294,7 @@ def _region(region: Any) -> Any:
 _METADATA = AtomicToolMetadata(name="merge_surfaces", ttl_class="live-no-cache", source_class=None)
 
 
-@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA)
 def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = None, *, other: Any = None,
                    frame: str | None = None,
                    buffer_cells: int | None = None, algorithm: str | None = None, max_distance: float | None = None,

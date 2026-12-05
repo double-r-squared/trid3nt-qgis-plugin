@@ -244,11 +244,7 @@ def _full_registry_floor(floor: set[str]) -> set[str]:
         logger.warning(
             "tool_retrieval: full-registry import failed on fail-open", exc_info=True
         )
-    visible = {
-        name
-        for name, entry in TOOL_REGISTRY.items()
-        if getattr(entry.metadata, "tier", "general") != "internal"
-    }
+    visible = set(TOOL_REGISTRY)
     return visible | floor
 
 

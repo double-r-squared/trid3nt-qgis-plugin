@@ -182,8 +182,7 @@ async def linked(algorithm: str, version: str, value: Any, options: dict[str, An
 
 
 def _entry(id: str):
-    return register_entry("qgis", AtomicToolMetadata(name=id, ttl_class="live-no-cache"), read_only_hint=True,
-                          open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+    return register_entry("qgis", AtomicToolMetadata(name=id, ttl_class="live-no-cache"))
 
 
 @_entry("native:slope")

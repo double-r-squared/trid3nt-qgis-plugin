@@ -36,10 +36,7 @@ _REQUEST_SPATIAL_INPUT_METADATA = AtomicToolMetadata(
     _REQUEST_SPATIAL_INPUT_METADATA,
     # Open-world because the answer comes from outside - the user's drawing - and
     # not idempotent because each call mints its own request id.
-    read_only_hint=True,
-    open_world_hint=True,
-    destructive_hint=False,
-    idempotent_hint=False,
+
 )
 async def request_spatial_input(
     mode: str = "vector_draw",

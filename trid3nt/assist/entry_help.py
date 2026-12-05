@@ -30,8 +30,7 @@ def _parameters(fn):
             if value.kind not in (inspect.Parameter.VAR_KEYWORD, inspect.Parameter.VAR_POSITIONAL)}
 
 
-@register_tool(AtomicToolMetadata(name="help", ttl_class="live-no-cache"),
-               read_only_hint=True, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+@register_tool(AtomicToolMetadata(name="help", ttl_class="live-no-cache"))
 def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[str] = "",
          limit: int = 12) -> dict[str, Any]:
     """Describe one catalog entry, its parameters and declared kinds, or read a module's keyword dictionary.

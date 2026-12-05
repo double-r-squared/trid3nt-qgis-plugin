@@ -487,6 +487,8 @@ planning again. The SDK form exposes the same proposals in `shortfall.repairs`.
 
 - `grid_soundings` takes measured survey points and preserves their datum and quantity.
   Its output is a sparse raster, with cell means at the survey's measured spacing.
+- `to_elevation` converts a depth-below-datum raster to elevations on the same named datum.
+  The bed slot refuses such depths until this move is explicit in the source.
 - `to_datum` moves a raster onto a named datum using its published offset or an official
   offset at the measured footprint. Its result states the datum, quantity and provenance.
   A model link can name the run's frame with `target="run"`.

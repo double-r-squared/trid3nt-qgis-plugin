@@ -165,7 +165,7 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
 _METADATA = AtomicToolMetadata(name="interpolate_surface", ttl_class="live-no-cache", source_class=None)
 
 
-@register_entry("routine", _METADATA, read_only_hint=False, open_world_hint=False, destructive_hint=False, idempotent_hint=True)
+@register_entry("routine", _METADATA)
 def interpolate_surface(layer: Any = None, region: Any = None, algorithm: str | None = None,
                         max_distance: float | None = None, name: str | None = None,
                         **_extra_ignored: Any) -> Any:

@@ -71,10 +71,7 @@ _METADATA = AtomicToolMetadata(
 
 @register_tool(
     _METADATA,
-    read_only_hint=False,
-    open_world_hint=False,
-    destructive_hint=False,
-    idempotent_hint=False,
+
 )
 async def build_mesh(
     mesher: MesherName = "reg_grid",
