@@ -16,10 +16,18 @@ def _digest_error() -> DeclarationError:
 
 
 class VerifiedStore:
-    def __init__(self, client: Any, pins: dict[str, str]):
+    def __init__(self, client: Any, pins: dict[str, str], *, root: Path | None = None):
         self.client = client
         self.pins = pins
         self.written: set[str] = set()
+        self.local = objects.FileStore(root) if root is not None else None
+
+    def _source(self, bucket: str, key: str) -> Any:
+        uri = f"s3://{bucket}/{key}"
+        if (self.local is not None and bucket == "runs" and uri not in self.written
+                and self.local.path(bucket, key).is_file()):
+            return self.local
+        return self.client
 
     def _expected(self, bucket, key):
         uri = f"s3://{bucket}/{key}"
@@ -32,7 +40,7 @@ class VerifiedStore:
 
     def get_object(self, *, Bucket, Key, **kwargs):
         expected = self._expected(Bucket, Key)
-        result = self.client.get_object(Bucket=Bucket, Key=Key, **kwargs)
+        result = self._source(Bucket, Key).get_object(Bucket=Bucket, Key=Key, **kwargs)
         if expected is not None:
             body = result["Body"]
             data = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
@@ -53,14 +61,14 @@ class VerifiedStore:
 
     def download_file(self, Bucket, Key, Filename, **kwargs):
         expected = self._expected(Bucket, Key)
-        self.client.download_file(Bucket, Key, Filename, **kwargs)
+        self._source(Bucket, Key).download_file(Bucket, Key, Filename, **kwargs)
         if expected is not None and objects.sha256_of(Path(Filename)) != expected:
             Path(Filename).unlink(missing_ok=True)
             raise _digest_error()
 
     def head_object(self, *, Bucket, Key, **kwargs):
         self._expected(Bucket, Key)
-        return self.client.head_object(Bucket=Bucket, Key=Key, **kwargs)
+        return self._source(Bucket, Key).head_object(Bucket=Bucket, Key=Key, **kwargs)
 
     def put_object(self, *, Bucket, Key, **kwargs):
         result = self.client.put_object(Bucket=Bucket, Key=Key, **kwargs)
@@ -80,7 +88,7 @@ def bind_verified_store(pins: dict[str, str]) -> None:
     """Bind this child process to its pins and block replay fetches."""
     from trid3nt.sources._router.router import bind_pin
 
-    store = VerifiedStore(objects.served_client(), pins)
+    store = VerifiedStore(objects.served_client(), pins, root=Path.cwd())
     objects.set_client(store)
     objects.served_client = lambda: store
 

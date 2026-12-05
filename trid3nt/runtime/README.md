@@ -18,6 +18,7 @@ The producer a row names, the fill, the skeleton and the run's records: the mach
 | `journal.py` | The run journal's write side - one append-only JSONL line per completed run, its inputs in one map by name (value, origin, source), plus the SDK template path and pins, and the outputs and choices channels a run writes into; the note and coverage channels are `inputs/run_notes.py`, and the read side is `store/journal.py`. |
 | `match.py` | The one source ranker: a Need, the rows that survive it and the coverage they hold, returned as data to the fill and to `find_sources`. |
 | `script.py` | Plans the live case with `run(plan=True)`, presents its script diff and verifies the approved script, lock and deck before handing the snapshot to the runner. |
+| `segment.py` | Validates the duration values stated for segment and runner limits. |
 | `resolution.py` | Resolution sensitivity: which of a run's published reads a coarse mesh gets wrong, and which way. |
 | `run_output.py` | The run's persisted chart spec and metrics, written under its own prefix so the output outlives the turn that emitted them. |
 | `workflow.py` | The workflow SKELETON and the registration factory: fill, launch a READY fill in two halves - `prepare` to the written, checked deck and its card, `solve` of that `Deck` - post, publish, and the synthesized tool signature. Case declarations build through the same factory with tool registration held. |

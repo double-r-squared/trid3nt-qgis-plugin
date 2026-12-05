@@ -78,6 +78,13 @@ def test_a_checkpoint_run_stages_the_checkpoint_and_its_records(monkeypatch):
     assert dests == {"fort.chk00007", "gauge00001.txt", "fgout0001.b0001"}
 
 
+def test_state_names_the_checkpoint_at_the_actual_end(monkeypatch):
+    _run(monkeypatch)
+    monkeypatch.setattr(storage, 'runs_bucket', lambda: 'runs')
+    found = restart.final_state('run1')
+    assert found == {'uri': 's3://runs/run1/fort.chk00007', 'at_time': 300.0}
+
+
 @pytest.mark.parametrize("uri,drop,final,code", [
     ("s3://runs/run1/results.slf", (), 300.0, "GEOCLAW_RESTART_FILE"),
     ("s3://runs/run1/fort.chk00007", ("geoclaw_metrics.json",), 300.0, "GEOCLAW_RESTART_NOT_GEOCLAW"),
@@ -118,17 +125,21 @@ def test_a_set_that_disagrees_with_the_checkpoint_refuses_naming_it(monkeypatch,
         restart.check_matches(previous, _written(tmp_path, **changes), tfinal)
 
 
-def test_a_stated_checkpoint_uri_becomes_the_engines_restart_pair_and_a_stated_restart_refuses(monkeypatch):
+def test_initial_state_becomes_the_engines_restart_pair_and_native_keywords_refuse(monkeypatch):
+    from trid3nt.workspace.runs import State
+
     _run(monkeypatch)
-    me = SimpleNamespace(steering=template.STEERING)
-    keywords = {"CLAW_RESTART_FILE": "s3://runs/run1/fort.chk00007", "CLAW_TFINAL": 600.0}
-    previous = workflow.GeoclawWorkflow._restarted(me, keywords, template.STEERING)
+    me = SimpleNamespace(steering=template.STEERING, engine="geoclaw")
+    keywords = {"CLAW_TFINAL": 600.0}
+    initial = State("geoclaw", "s3://runs/run1/fort.chk00007", 300.0)
+    previous = workflow.GeoclawWorkflow._restarted(me, keywords, template.STEERING, initial)
     assert keywords == {"CLAW_TFINAL": 600.0, "CLAW_RESTART": True, "CLAW_RESTART_FILE": "fort.chk00007"}
     assert previous.name == "fort.chk00007"
     assert workflow.GeoclawWorkflow._restarted(me, {"CLAW_TFINAL": 1.0}, template.STEERING) is None
-    with pytest.raises(GeoclawError) as caught:
-        workflow.GeoclawWorkflow._restarted(me, {"CLAW_RESTART": True}, template.STEERING)
-    assert caught.value.error_code == "GEOCLAW_RESTART_STATED"
+    for named in ({"CLAW_RESTART": True}, {"CLAW_RESTART_FILE": initial.uri}):
+        with pytest.raises(GeoclawError, match="initial_state") as caught:
+            workflow.GeoclawWorkflow._restarted(me, named, template.STEERING)
+        assert caught.value.error_code == "SEGMENT_INITIAL_STATE_REQUIRED"
 
 
 def test_a_run_stating_a_checkpoint_uploads_it_with_the_set_and_one_that_states_none_uploads_neither():

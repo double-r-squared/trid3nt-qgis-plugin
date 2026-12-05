@@ -14,6 +14,7 @@ import socket
 import tempfile
 from http import HTTPStatus
 from pathlib import Path, PurePosixPath
+from typing import Any
 from urllib.parse import urlsplit
 
 from websockets.asyncio.client import connect
@@ -88,6 +89,42 @@ def _download(uri: str, digest: str, target: Path) -> None:
         raise _refuse("DIGEST_MISMATCH", "A served case file differs from its pin.")
 
 
+def _bundle_state(case_root: Path, bundle_root: Path, deck: Any, reviewed: dict) -> dict[str, str]:
+    initial = deck.state.carried.get("initial_state")
+    if initial is None:
+        return {}
+    from trid3nt.store.journal import read_records
+    from trid3nt.workspace.runs import Runs
+
+    if not initial.run_id or Runs(case_root)[initial.run_id].state() != initial:
+        raise _refuse("REMOTE_STATE_UNSUPPORTED")
+    record = next(row for row in reversed(read_records(case_root / "runs" / "run_journal.jsonl"))
+                  if row.get("run_id") == initial.run_id)
+    journal = bundle_root / "runs" / "run_journal.jsonl"
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    journal.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    local = objects.FileStore(case_root)
+    pins = {}
+    inputs = list(deck.staged.get("inputs") or ())
+    inputs.append({"gs_uri": initial.uri, "dest": ""})
+    for item in inputs:
+        uri = str(item.get("gs_uri") or "")
+        if not uri.startswith("s3://runs/"):
+            continue
+        _, bucket, key = objects.split_object_uri(uri)
+        source = local.path(bucket, key)
+        if not source.is_file():
+            raise _refuse("REMOTE_STATE_UNSUPPORTED")
+        digest = objects.sha256_of(source)
+        if item["dest"] and reviewed.get(item["dest"]) != digest:
+            raise _refuse("DIGEST_MISMATCH", "A continuation input differs from the reviewed deck.")
+        destination = objects.FileStore(bundle_root).path(bucket, key)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        pins[uri] = digest
+    return pins
+
+
 def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
     lock = Lock(path.parent)
     prefix = lock.data["served"] + "/runner"
@@ -107,6 +144,7 @@ def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
             if not uri.startswith("s3://"):
                 raise _refuse("REMOTE_INPUT_UNPINNED")
             pins[uri] = reviewed[item["dest"]]
+        pins.update(_bundle_state(path.parent, root, deck, reviewed))
         if manifest_uri := staged.get("manifest_uri"):
             _, bucket, key = objects.split_object_uri(manifest_uri)
             with objects.client().get_object(Bucket=bucket, Key=key)["Body"] as body:
@@ -171,7 +209,7 @@ def _prepare(root: Path, instruction: RunInstruction) -> tuple[Path, dict, float
     handoff = script_child._handoff(path, deck, launch["receipt"], instruction.case, cores)
     handoff.update(remote_inputs=instruction.inputs, runner=socket.gethostname(), settings=settings,
                    instruction=instruction.model_dump(mode="json"))
-    return path, handoff, float(settings["SOLVE_BUDGET_S"]) or None
+    return path, handoff, script_child._time_limit(deck)
 
 
 def _serve_study(root: Path, instruction: RunInstruction) -> dict[str, str]:

@@ -79,7 +79,8 @@ async def solve(self, deck):
                 current().event('terminal', None)
                 if mode == 'stopped':
                     await asyncio.sleep(0.3)
-                raise Stopped(RunResult(value=None, results={self.solve_step: {'run_id': deck.run_id}}), None, 'stopped by the user')
+                reason = 'time_limit' if mode == 'budget' else 'cancel'
+                raise Stopped(RunResult(value=None, results={self.solve_step: {'run_id': deck.run_id}}), None, 'stopped', reason=reason)
         current().event('terminal', SimpleNamespace(status='complete'))
 
     layer = LayerURI(layer_id='layer', name='Depth', layer_type='vector',
@@ -198,23 +199,88 @@ async def test_stop_gets_the_childs_stopped_record(prepared, monkeypatch):
         await asyncio.wait_for(task, 10)
     assert stopped.value.recorded
     record = json.loads(path.with_name("journal.jsonl").read_text())
-    assert record["stopped"] == "stopped by the user"
+    assert record["stop"]["reason"] == "cancel"
 
 
-@pytest.mark.parametrize(("mode", "budget", "code"), [
-    ("killed", 0, "SCRIPT_CHILD_DIED"),
-    ("budget", 2, "SCRIPT_TIME_BUDGET"),
-])
 @pytest.mark.asyncio
-async def test_child_death_or_time_cap_is_a_typed_refusal(prepared, monkeypatch, mode, budget, code):
+async def test_script_child_budget_comes_from_the_segment_not_the_mesh_gate(prepared, monkeypatch):
+    from trid3nt_server.server.dispatch import remote_run
+
+    path, deck, receipt, _ = prepared
+    monkeypatch.setattr(remote_run, 'runner_url', lambda: None)
+    monkeypatch.setattr(script_child, 'setting', lambda name: {'LOCAL_CORES': 1, 'SOLVE_BUDGET_S': 123}[name])
+    seen = []
+
+    async def run_child(_path, _handoff, _relay, _run_id, budget):
+        seen.append(budget)
+        return None
+
+    monkeypatch.setattr(script_child, 'run_child', run_child)
+    await script_child.run(path, deck, receipt)
+    deck.state.carried['time_limit'] = 7
+    await script_child.run(path, deck, receipt)
+    assert seen == [None, 7.0]
+
+
+@pytest.mark.asyncio
+async def test_script_time_limit_records_the_actual_stop_reason(prepared, monkeypatch):
+    emitter = Emitter()
+    monkeypatch.setattr(script_child, 'current_emitter', lambda: emitter)
+    monkeypatch.setenv('SCRIPT_TEST_MODE', 'budget')
+    path, deck, receipt, _ = prepared
+    deck.state.carried['time_limit'] = 2
+    with pytest.raises(Stopped):
+        await asyncio.wait_for(script_child.run(path, deck, receipt), 15)
+    record = json.loads(path.with_name('journal.jsonl').read_text())
+    assert record['stop']['reason'] == 'time_limit'
+
+
+def test_remote_bundle_carries_the_prior_state_and_its_record(tmp_path):
+    from types import SimpleNamespace
+    from trid3nt.workspace.runs import State
+    from trid3nt_server.server.dispatch import remote_run
+
+    original, bundle = tmp_path / 'case', tmp_path / 'bundle'
+    case(original)
+    store = objects.FileStore(original)
+    uri = 's3://runs/r/restart_domain.slf'
+    store.put_object(Bucket='runs', Key='r/restart_domain.slf', Body=b'state')
+    record = {'run_id': 'r', 'engine': 'telemac', 'stop': {'reason': 'until_step'},
+              'state': {'uri': 'runs/r/restart_domain.slf', 'at_time': 100.0}}
+    (original / 'runs' / 'run_journal.jsonl').write_text(json.dumps(record) + '\n')
+    state = State('telemac', uri, 100.0, 'r')
+    deck = SimpleNamespace(state=SimpleNamespace(carried={'initial_state': state}),
+                           staged={'inputs': [{'gs_uri': uri, 'dest': 'previous.slf'}]})
+    remote_run._bundle_state(original, bundle, deck, {'previous.slf': hashlib.sha256(b'state').hexdigest()})
+    restored = case(bundle).runs['r'].state()
+    assert restored == state
+
+
+def test_remote_verified_store_reads_the_bundled_run_input(tmp_path):
+    from trid3nt.workspace.run_store import VerifiedStore
+
+    root = tmp_path / 'bundle'
+    objects.FileStore(root).put_object(Bucket='runs', Key='r/state.slf', Body=b'state')
+    uri = 's3://runs/r/state.slf'
+    store = VerifiedStore(None, {uri: hashlib.sha256(b'state').hexdigest()}, root=root)
+    with store.get_object(Bucket='runs', Key='r/state.slf')['Body'] as body:
+        assert body.read() == b'state'
+    objects.FileStore(root).put_object(Bucket='runs', Key='r/state.slf', Body=b'changed')
+    with pytest.raises(Exception) as error:
+        store.get_object(Bucket='runs', Key='r/state.slf')
+    assert error.value.error_code == 'DIGEST_MISMATCH'
+
+
+@pytest.mark.asyncio
+async def test_child_death_is_a_typed_refusal(prepared, monkeypatch):
     emitter = Emitter()
     monkeypatch.setattr(script_child, "current_emitter", lambda: emitter)
-    monkeypatch.setattr(script_child, "setting", lambda name: 1 if name == "LOCAL_CORES" else budget)
-    monkeypatch.setenv("SCRIPT_TEST_MODE", mode)
+    monkeypatch.setattr(script_child, "setting", lambda name: 1 if name == "LOCAL_CORES" else 0)
+    monkeypatch.setenv("SCRIPT_TEST_MODE", "killed")
     path, deck, receipt, _ = prepared
     with pytest.raises(Exception, match="reviewed script") as result:
         await asyncio.wait_for(script_child.run(path, deck, receipt), 10)
-    assert result.value.error_code == code
+    assert result.value.error_code == "SCRIPT_CHILD_DIED"
 
 
 @pytest.mark.asyncio
@@ -371,7 +437,7 @@ async def test_remote_stop_writes_the_runner_record_once_locally(prepared, paire
         with pytest.raises(Stopped):
             await asyncio.wait_for(task, 15)
     [record] = local_records
-    assert record["stopped"] and record["runner"]
+    assert record["stop"]["reason"] == "cancel" and record["runner"]
 
 
 @pytest.mark.asyncio

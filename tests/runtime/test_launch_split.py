@@ -61,11 +61,18 @@ def _stubbed(monkeypatch, template: str, calls: list) -> Fill:
                                                                            "staged": kwargs["staged"]}))
     monkeypatch.setattr(module, "publish_outputs", said("outputs"))
     if module is tw:
+        from trid3nt.engines.telemac.authoring import initial_state
+
+        monkeypatch.setattr(initial_state, "saved_time", lambda _uri: 1e12)
         monkeypatch.setattr(mesh_files, "telemac_mesh_files", said("mesh_files"))
         monkeypatch.setattr(opening, "open_channel", said("channel"))
         monkeypatch.setattr(opening, "open_water", said("settled", {"mesh_inputs": [], "server_facts": {}}))
         monkeypatch.setattr(release_point, "settle_release", said("source"))
     if module is gw:
+        from trid3nt.engines.geoclaw.authoring import restart
+
+        monkeypatch.setattr(restart, "final_state", lambda run_id: {"uri": f"s3://runs/{run_id}/fort.chk00001",
+                                                                    "at_time": 1e12})
         monkeypatch.setattr(gw, "publish_grid", said("grid"))
         monkeypatch.setattr(gw, "publish_rupture", said("rupture"))
         monkeypatch.setattr(gw, "grid_keywords", lambda *_a, **_k: {})

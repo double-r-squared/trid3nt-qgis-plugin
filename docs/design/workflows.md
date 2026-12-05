@@ -265,11 +265,13 @@ judgment about this use, read in place of the slot's generic description. The
 template-grammar lint refuses a DOC name, a controls= argument and a desc= on a
 value input.
 
-The `check_steps` run control stops a solve after that many engine steps and still delivers: the engine
-declares `checkable` and honours it through its own clock (TELEMAC shortens DURATION to the steps of the
-fixed time step in force and holds the printout period to them), the outputs it wrote are read and
-published named a check run, the journal record carries `check_steps`, and an engine that does not declare it
-refuses `CHECK_STEPS_UNSUPPORTED` naming the control.
+Runs are segments. `until_step` counts steps in the current segment and
+`until_time` names an absolute model-clock time; the first limit reached or
+the model's own end stops it. Each engine declares the controls it supports.
+TELEMAC writes a restart file; GeoClaw forces a checkpoint at the selected
+end. The journal's `stop` names the reason and the measured step and time
+where known. An until-limited segment publishes its products and continuation
+state, while only a segment reaching the model's end is a finished run.
 
 The runtime declares no input of its own. A template carries, without restating
 them, the inputs whoever reads them declares (`Workflow.seated`):
@@ -747,14 +749,14 @@ the worker's own process, ends the assessment itself with `PELICUN_STOPPED`. A w
 docker, and `force=True` is `docker kill` at once; either reads `forced`, which `completion.json` carries as `cancel_strength`
 beside `cancel_reason`. A stop ends the wait as `SolveStopped` (a cancellation) once the supervisor has uploaded what the run wrote.
 The engine's `solve` hands it to `Workflow.stopped`, which publishes through the same `publish_outputs` with
-`partial=` set, so every layer, chart and the engine's record carry `(partial: stopped by the user at <step>)`
-in their name, and the run's journal record carries `stopped`. A run whose output cannot be read honestly
+`partial=` set, so every layer and chart carries the reason the run stopped,
+and the journal records that reason and its location. A run whose output cannot be read honestly
 publishes nothing and says why on the record; either way the launch ends as the stop.
 
 The wait sits in the process that solves: the chat's script child, or an SDK run's runner child (`trid3nt/workspace/runner.py`).
 A process asked to stop for a reason other than the user's names it first (`solver.ask_cancel(reason, force=)`), so the
 container its cancelled wait stops records that reason and strength: an SDK run's `c.runs.cancel`, its
-`SOLVE_BUDGET_S` (`SCRIPT_TIME_BUDGET`) and a lapsed ephemeral waiter (`ephemeral_lapsed`) all end this way. An
+`time_limit` (`SCRIPT_TIME_BUDGET`) and a lapsed ephemeral waiter (`ephemeral_lapsed`) all end this way. An
 interrupt of an SDK caller stops its waiting on the runner, never the wait on the container (`docs/design/sdk.md`, The runner).
 
 ## Green-Ampt infiltration - the soil row and the conductivity it hands

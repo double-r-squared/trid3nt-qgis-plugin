@@ -6,6 +6,7 @@ The two exceptions ARE cancellations, so everything that handles a cancel still 
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
 from typing import Any, Awaitable, Literal
 
@@ -27,28 +28,41 @@ class SolveStopped(asyncio.CancelledError):
     step (``None`` before it stated one) and ``started_at`` when the solve began, as the run's completion states it; ``solved`` is the run handle of what it wrote, which each layer
     up the stack completes in the shape its normal handle has."""
 
-    def __init__(self, run_id: str, at: str | None, started_at: str | None = None) -> None:
+    def __init__(self, run_id: str, at: str | None, started_at: str | None = None, *, reason: str = "USER_STOP") -> None:
         super().__init__()
         self.run_id = run_id
         self.at = at
         self.started_at = started_at
+        self.reason = {"USER_STOP": "cancel", "SCRIPT_TIME_BUDGET": "time_limit",
+                       "ephemeral_lapsed": "ephemeral_lapsed"}.get(reason, "cancel")
         self.solved: dict[str, Any] = {}
 
     def sentence(self) -> str:
         """How every partial product and the run's record say what stopped it."""
-        return f"stopped by the user at {self.at}" if self.at else "stopped by the user before the engine stated a step"
+        why = {"cancel": "stopped by the user", "time_limit": "stopped at the time limit",
+               "ephemeral_lapsed": "stopped because the caller lapsed"}[self.reason]
+        return f"{why} at {self.at}" if self.at else f"{why} before the engine stated a step"
+
+    def record(self) -> dict[str, Any]:
+        step = re.search(r"\bstep\s+(\d+)", self.at or "", re.IGNORECASE)
+        time = re.search(r"\bt\s*=\s*([-+\d.eE]+)\s*s\b", self.at or "", re.IGNORECASE)
+        return {"reason": self.reason, "at_step": int(step.group(1)) if step else None,
+                "at_time": float(time.group(1)) if time else None}
 
 
 class Stopped(asyncio.CancelledError):
     """A launch ended by the user's stop, after publishing what the run wrote: ``run`` carries the launch's collected record,
     ``value`` what the partial publish returned (``None`` when it published nothing), ``why`` the stop's sentence."""
 
-    def __init__(self, run: Any, value: Any, why: str, *, recorded: bool = False) -> None:
+    def __init__(self, run: Any, value: Any, why: str, *, recorded: bool = False,
+                 reason: str = "cancel", stop: dict[str, Any] | None = None) -> None:
         super().__init__()
         self.run = run
         self.value = value
         self.why = why
         self.recorded = recorded
+        self.reason = reason
+        self.stop = stop or {"reason": reason, "at_step": None, "at_time": None}
 
 
 async def finish(work: Awaitable[Any]) -> Any:

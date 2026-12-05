@@ -126,7 +126,7 @@ def test_split_template_has_no_one_piece_launch():
 async def test_a_pinned_check_run_cannot_be_a_finished_base():
     from trid3nt.inputs.run import FinishedRun, FinishedRunError, run
 
-    pinned = FinishedRun("01M849BHJS2NZ7JGQG18KCQFAM", "modflow", "gwf", {"check_steps": 1}, {}, (), ())
+    pinned = FinishedRun("01M849BHJS2NZ7JGQG18KCQFAM", "modflow", "gwf", {"stop": {"reason": "until_step"}}, {}, (), ())
     with pytest.raises(FinishedRunError) as refusal:
         await run(pinned, engines=("modflow",))
     assert refusal.value.error_code == "RUN_NOT_FINISHED"

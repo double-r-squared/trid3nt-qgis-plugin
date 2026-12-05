@@ -142,8 +142,8 @@ class Workflow:
     #: The name of the input holding the moment a run opens at; a runtime that dates nothing names none.
     moment: str = ""
 
-    #: The engine stops its solve after the engine steps check_steps states; one that does not refuses the control.
-    checkable: bool = False
+    #: Segment controls and continuation supported by this engine.
+    segment_controls: frozenset[str] = frozenset()
 
     #: The engine lays its own ladder of bed surfaces and takes the finest at each point, so its bed slot
     #: takes one surface and neither merges nor fills.
@@ -254,15 +254,32 @@ class Workflow:
 
         sentence = no_session(self.name) if self.engine else None
         refused = {} if sentence is None else {"AUTO": Verdict(REJECTED, None, reason=sentence, code="NO_SESSION")}
-        steps = state.carried.get("check_steps")
+        steps = state.carried.get("until_step")
         if steps is not None and (isinstance(steps, bool) or not isinstance(steps, int) or steps < 1):
-            refused["check_steps"] = Verdict(
-                REJECTED, steps, code="CHECK_STEPS_INVALID",
-                reason=f"check_steps takes a whole number of engine steps, 1 or more; got {steps!r}.")
-        elif steps is not None and not self.checkable:
-            refused["check_steps"] = Verdict(
-                REJECTED, steps, code="CHECK_STEPS_UNSUPPORTED",
-                reason=f"{self.name} does not honour check_steps: leave it unset to run the full length.")
+            refused["until_step"] = Verdict(
+                REJECTED, steps, code="UNTIL_STEP_INVALID",
+                reason=f"until_step takes a whole number of engine steps, 1 or more; got {steps!r}.")
+        for name in ("until_time", "time_limit"):
+            until = state.carried.get(name)
+            if until is None:
+                continue
+            from .segment import seconds
+
+            try:
+                seconds(until, name)
+            except DeclarationError as exc:
+                refused[name] = Verdict(REJECTED, until, code=exc.error_code, reason=str(exc))
+        for name in ("until_step", "until_time", "initial_state"):
+            value = state.carried.get(name)
+            if value is not None and name not in self.segment_controls:
+                refused[name] = Verdict(REJECTED, value, code="SEGMENT_UNSUPPORTED",
+                                        reason=f"{self.name} does not support {name}.")
+        if (initial := state.carried.get("initial_state")) is not None:
+            from trid3nt.workspace.runs import State
+
+            if not isinstance(initial, State):
+                refused["initial_state"] = Verdict(REJECTED, initial, code="RUN_STATE_INVALID",
+                                                   reason="initial_state needs a state from a case run.")
         return refused
 
     def unnamed(self) -> tuple[str, ...]:
@@ -571,14 +588,14 @@ class Workflow:
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s: nothing of the stopped run %s was published: %s", self.name, stop.run_id, said(exc))
             journal_note(f"{why}; nothing of what it wrote was published: {said(exc)}")
-        raise Stopped(RunResult(value=value, results=dict(run)), value, why)
+        raise Stopped(RunResult(value=value, results=dict(run)), value, why, reason=stop.reason, stop=stop.record())
 
     def _journal_stop(self, stop: Stopped, wall_seconds: float, supplied: Mapping[str, Any],
                       model: Mapping[str, str] | None = None) -> None:
         """The record of a stopped run: what it published and what it was asked, labelled partial."""
         run = stop.run
         self._journal(self._run_id(stop.value, run), run, stop.value, wall_seconds, [*run.notes, stop.why],
-                      self._inputs(run, supplied), stopped=stop.why, model=model)
+                      self._inputs(run, supplied), stop=stop.stop, model=model)
 
     def _error(self, code: str, exc: BaseException) -> dict[str, Any]:
         """The failure, plus whatever auxiliary outputs the run also lost on the way."""
@@ -672,7 +689,7 @@ class Workflow:
 
     def _journal(self, run_id: str | None, run: RunResult, result: Any,
                  wall_seconds: float, notes: Sequence[str],
-                 inputs: Mapping[str, Mapping[str, Any]], *, stopped: str | None = None,
+                 inputs: Mapping[str, Mapping[str, Any]], *, stop: Mapping[str, Any] | None = None,
                  model: Mapping[str, str] | None = None) -> None:
         """Append this run to the run journal, from publish where the inputs and wall time are both in hand.
         ``model`` is the SDK model the run was filled from, its name and version; a call carries none."""
@@ -697,8 +714,9 @@ class Workflow:
             result=result, wall_seconds=round(wall_seconds, 3),
             origin=journal.run_origin(live_session=child is not None or current_emitter() is not None),
             notes=list(notes), outputs=run.outputs,
-            mesh=run.results.get("mesh"), settings=run.settings, stopped=stopped,
-            check_steps=run.results.get("check_steps"), study=run.results.get("study"),
+            mesh=run.results.get("mesh"), settings=run.settings, stop=stop or run.results.get("stop"),
+            state=run.results.get("state") if stop is None else None,
+            study=run.results.get("study"),
         )
         if child is not None and child.handoff.get("runner"):
             record["runner"] = child.handoff["runner"]
@@ -713,7 +731,10 @@ class Workflow:
 #: and the source a caller names for a matched slot. None is a physical value, so none is an Input.
 _CONTROLS: tuple[tuple[str, Any, Any], ...] = (
     ("restart_clean", bool, False),
-    ("check_steps", int | None, None),
+    ("until_step", int | None, None),
+    ("until_time", str | float | None, None),
+    ("time_limit", str | float | None, None),
+    ("initial_state", dict | None, None),
     ("keywords", dict | None, None),
     ("picks", dict | None, None),
 )
@@ -725,11 +746,10 @@ _CONTROL_DOCS: tuple[tuple[str, str], ...] = (
      "True builds the mesh again even where one built from the same domain, "
      "bed, resolution and mesher is kept; unset, such a kept mesh is reused. "
      "Not a physical value."),
-    ("check_steps",
-     "A check run: the solve stops after this many engine steps, then the outputs "
-     "it wrote are read, rendered and delivered marked as a check run; unset, the "
-     "run is the full length. An engine that does not declare it refuses. "
-     "Not a physical value."),
+    ("until_step", "Stop after this many steps of this segment, or at the model's end if earlier."),
+    ("until_time", "Stop at this absolute model time, or at the model's end if earlier."),
+    ("time_limit", "Stop after this wall-clock duration."),
+    ("initial_state", "Continue from a state produced by a previous segment of this engine."),
     ("keywords",
      "The engine's own keyword names this run states beyond the template, as "
      "a mapping of name to value; a run's statement beats the template's. A "
@@ -743,7 +763,10 @@ _CONTROL_DOCS: tuple[tuple[str, str], ...] = (
 #: The wire's one-line description of each control, unit or shape first; the framework's, stated once for every template.
 _CONTROL_SCHEMA: dict[str, str] = {
     "restart_clean": "true/false; build the mesh again even where a kept one matches",
-    "check_steps": "integer, 1 or more engine steps; stop the solve after that many and deliver a marked check run",
+    "until_step": "integer, 1 or more; maximum steps of this segment",
+    "until_time": "text duration or number in seconds; absolute model time to stop at",
+    "time_limit": "text duration or number in seconds; wall-clock limit for the runner",
+    "initial_state": "object; state from a previous segment",
     "keywords": "object, keyword name to value; the engine keywords this run states beyond the template",
     "picks": "object, input name to source; the source this run names for a matched input",
 }

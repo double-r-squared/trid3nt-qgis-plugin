@@ -376,7 +376,8 @@ async def stage_sheet(*, sheet: TelemacSheet, run_id: str, settled: Mapping[str,
     """A complete sheet, serialized and staged with the directory checked -> the staged run.
     The handle names every variable the deck asked for; what the run wrote is decided here, where the coupled bodies and declared tracers are in hand."""
     coupled = dict(sheet.resolved()).get("COUPLING WITH")
-    outputs = [*results, *(row["dest"] for row in settled["mesh_inputs"]),
+    outputs = [*results, *(["restart_domain.slf"] if sheet.module in {"telemac2d", "telemac3d"} else []),
+               *(row["dest"] for row in settled["mesh_inputs"]),
                steering, *_ALWAYS_READABLE, *sorted(sheet.files)]
     return await stage_sheet_(
         sheet, run_id=run_id, mesh_inputs=settled["mesh_inputs"],
@@ -421,7 +422,7 @@ class TelemacWorkflow(Workflow):
 
     engine = "telemac"
     solve_step = "solve"
-    checkable = True
+    segment_controls = frozenset({"until_step", "until_time", "initial_state"})
     moment = EVENT_TIME.name
     def __init__(self, *, coerce: Sequence[Any] = (), **declared: Any) -> None:
         super().__init__(coerce=(*coerce, event_time()), **declared)
@@ -534,6 +535,13 @@ class TelemacWorkflow(Workflow):
         level, inflow = slots.get(LEVEL, ""), slots.get(DISCHARGE, "")
         keywords = dict(state.keywords)
         previous = _previous(self.steering, keywords)
+        if previous:
+            raise TelemacError("State the previous computation as initial_state.", error_code="SEGMENT_INITIAL_STATE_REQUIRED")
+        initial = state.carried.get("initial_state")
+        if initial is not None:
+            if initial.engine != self.engine:
+                raise TelemacError("initial_state belongs to a different engine.", error_code="SEGMENT_ENGINE_MISMATCH")
+            previous = initial.uri
         recipe = self._states("MESH", None)
         asks = self._declared(Measured)
         placed = self._declared(Placed)
@@ -627,10 +635,7 @@ class TelemacWorkflow(Workflow):
         # One tag for the run: every card edit re-stages into the same directory and prefix.
         run_id = new_ulid()
         prefix = self._states("PREFIX", "telemac")
-        steps = state.carried.get("check_steps")
-        if steps is not None:
-            keywords = self._checked(run, keywords, int(steps))
-            run["check_steps"] = int(steps)
+        keywords = self._segment(run, keywords, state.carried)
 
         async def write(sheet: TelemacSheet) -> None:
             # A card edit fills the sheet again, so the staged run is the one the last fill wrote.
@@ -672,8 +677,8 @@ class TelemacWorkflow(Workflow):
         run = env.run
         untaken = deck.held["untaken"]
         declared = {row.name for row in self.inputs if not row.is_row}
-        steps = deck.state.carried.get("check_steps")
-        check = None if steps is None else f"check run, stops at step {int(steps)}"
+        reason = (run.get("stop") or {}).get("reason", "end")
+        partial = None if reason == "end" else f"segment stopped at {reason}"
 
         def stage(label: str, fn: Any, /, **kwargs: Any) -> Any:
             return self._stage(run, label, fn, **kwargs)
@@ -699,45 +704,90 @@ class TelemacWorkflow(Workflow):
         except SolveStopped as stop:
             await self.stopped(stop, run, products)
         await keep_mesh(run["mesh"], solved.get("run_id"))
-        return RunResult(value=await products(solved, check), results=dict(run))
+        if tuple(self.steering.CLOCK) == ("DURATION",):
+            from trid3nt.engines.telemac.authoring.initial_state import saved_time
+            from trid3nt.store import objects as storage
 
-    def _checked(self, run: dict[str, Any], keywords: Mapping[str, Any], steps: int) -> dict[str, Any]:
-        """The keywords this check run states: the DURATION that ends the solve after ``steps`` of the fixed step in force, and the printout period held to the steps taken so the last one is written.
-        Refuses a variable step, which has no step count to stop at."""
-        from trid3nt.inputs.run_notes import journal_note
+            uri = f"s3://{storage.runs_bucket()}/{solved['run_id']}/restart_domain.slf"
+            at_time = await asyncio.to_thread(saved_time, uri)
+            target = run["segment_target"]
+            if at_time < target - 1e-9 * max(1.0, abs(target)):
+                raise TelemacError(f"The saved segment state stopped at {at_time:g} s before its {target:g} s target.",
+                                   error_code="SEGMENT_TIME_UNREACHED")
+            run["stop"]["at_time"] = at_time
+            clock = run.get("segment_clock")
+            if clock is not None:
+                count = (at_time - clock["start"]) / clock["step"]
+                if count >= 0 and math.isclose(count, round(count), rel_tol=1e-9, abs_tol=1e-7):
+                    run["stop"]["at_step"] = round(count)
+            run["state"] = {"uri": uri, "at_time": at_time}
+        return RunResult(value=await products(solved, partial), results=dict(run))
 
+    def _segment(self, run: dict[str, Any], keywords: Mapping[str, Any], controls: Mapping[str, Any]) -> dict[str, Any]:
+        """Bound the segment using the model clock and the segment's own step count."""
+        if tuple(self.steering.CLOCK) != ("DURATION",):
+            return dict(keywords)
         held = stated(steering=self.steering, keywords=keywords)
         settled = run[_SETTLED].get("keywords") or {}
-        if held.get("VARIABLE_TIME_STEP"):
+        if controls.get("initial_state") is not None and held.get("INITIAL_TIME_SET_TO_ZERO"):
+            raise TelemacError("INITIAL TIME SET TO ZERO cannot reset the absolute continuation clock.",
+                               error_code="SEGMENT_CLOCK_RESET")
+        if controls.get("initial_state") is not None and held.get("RECORD_NUMBER_FOR_RESTART", -1) != -1:
+            raise TelemacError("RECORD NUMBER FOR RESTART must select the saved state's last record.",
+                               error_code="SEGMENT_STATE_RECORD")
+        if held.get("RECORD_NUMBER_IN_RESTART_FILE", -1) != -1:
+            raise TelemacError("RECORD NUMBER IN RESTART FILE must write the last state of the segment.",
+                               error_code="SEGMENT_STATE_RECORD")
+        steps = controls.get("until_step")
+        if steps is not None and held.get("VARIABLE_TIME_STEP"):
             raise TelemacError(
-                "check_steps counts engine steps, and VARIABLE TIME-STEP leaves no step to count: state it false or leave check_steps unset.",
-                error_code="TELEMAC_CHECK_STEPS_VARIABLE_STEP")
+                "until_step needs a fixed TIME STEP; VARIABLE TIME-STEP is enabled.",
+                error_code="TELEMAC_UNTIL_STEP_VARIABLE")
         step = held.get("TIME_STEP") or settled.get("TIME_STEP")
         window = held.get("DURATION") or settled.get("DURATION")
-        if not isinstance(step, (int, float)) or step <= 0:
+        if steps is not None and (not isinstance(step, (int, float)) or step <= 0):
             raise TelemacError(
-                "check_steps needs the time step the run solves at and none is stated or settled: state TIME STEP.",
-                error_code="TELEMAC_CHECK_STEPS_NO_STEP")
-        duration = float(step) * steps
-        if isinstance(window, (int, float)) and window < duration:
-            duration = float(window)
+                "until_step needs the TIME STEP the run solves at.", error_code="TELEMAC_UNTIL_STEP_NO_STEP")
+        if not isinstance(window, (int, float)):
+            raise TelemacError("DURATION is needed to determine the model's end.", error_code="SEGMENT_END_REQUIRED")
+        start = float(run[_SETTLED].get("start_time_s") or 0)
+        if isinstance(step, (int, float)) and step > 0 and not held.get("VARIABLE_TIME_STEP"):
+            run["segment_clock"] = {"start": start, "step": float(step)}
+        candidates = [(float(window), "end")]
+        if controls.get("until_time") is not None:
+            from trid3nt.runtime.segment import seconds
+
+            candidates.append((seconds(controls["until_time"], "until_time"), "until_time"))
+        if steps is not None:
+            candidates.append((start + float(step) * steps, "until_step"))
+        target, reason = min(candidates, key=lambda item: item[0])
+        run["segment_target"] = target
+        duration = target - start
+        if duration <= 0:
+            raise TelemacError("until_time or DURATION must follow the initial_state time.", error_code="SEGMENT_TIME_INVALID")
         bounds = self.steering.MODULE_INPUT["DURATION"].whole_bounds
         if bounds and duration < bounds[0]:
             raise TelemacError(
-                f"check_steps={steps} at a time step of {float(step):g} s is {duration:g} s, under the {bounds[0]:g} s the DURATION range starts at: "
-                f"state check_steps of {math.ceil(bounds[0] / float(step))} or more.",
-                error_code="TELEMAC_CHECK_STEPS_TOO_FEW")
-        # The staged check holds the deck's clock to the fill's window, which is the settle's server fact.
+                f"The segment duration {duration:g} s is below the DURATION minimum {bounds[0]:g} s.",
+                error_code="TELEMAC_SEGMENT_TOO_SHORT")
         run[_SETTLED] = {**run[_SETTLED], "server_facts": {**run[_SETTLED]["server_facts"], "duration_s": duration}}
-        out = {**keywords, "DURATION": duration}
-        if held.get("NUMBER_OF_TIME_STEPS"):
-            out["NUMBER_OF_TIME_STEPS"] = min(int(held["NUMBER_OF_TIME_STEPS"]), steps)
+        out = dict(keywords)
+        for name in list(out):
+            body, identifier = identify_on(run_bodies(self.steering), name)
+            if body is self.steering and identifier in {"DURATION", "NUMBER_OF_TIME_STEPS"}:
+                out.pop(name)
+        count = (max(1, math.ceil(duration / float(step) - 1e-10))
+                 if isinstance(step, (int, float)) and step > 0 and not held.get("VARIABLE_TIME_STEP") else 0)
+        out.update({"DURATION": duration, "NUMBER_OF_TIME_STEPS": count,
+                    "RESTART_FILE": "restart_domain.slf", "RESTART_FILE_FORMAT": "SERAFIND",
+                    "RESTART_FILE_PRINTOUT_PERIOD": 0})
+        if controls.get("initial_state") is not None:
+            out["PREVIOUS_COMPUTATION_FILE_FORMAT"] = "SERAFIND"
         cadence = self.steering.CADENCE
         period = held.get(cadence)
-        if cadence and isinstance(period, (int, float)) and period > steps:
-            out[cadence] = steps
-        journal_note(f"check run: the solve stops after {steps} engine steps ({duration:g} s of "
-                     f"{f'the {window:g} s window' if isinstance(window, (int, float)) else 'the run'}), so these results are the opening of the run and not its full length.")
+        if cadence and count and isinstance(period, (int, float)) and period > count:
+            out[cadence] = count
+        run["stop"] = {"reason": reason, "at_step": None, "at_time": None}
         return out
 
     def _declared(self, kind: type) -> tuple[Any, ...]:
@@ -780,12 +830,15 @@ class TelemacWorkflow(Workflow):
         from trid3nt.runtime.fill import MISSING, REJECTED, Verdict
 
         refused = super().judged(state)
-        if state.carried.get("check_steps") is not None and tuple(self.steering.CLOCK) != ("DURATION",):
-            refused.setdefault("check_steps", Verdict(
-                REJECTED, state.carried["check_steps"], code="CHECK_STEPS_UNSUPPORTED",
-                reason=f"{self.steering.MODULE} spells its run length in {', '.join(self.steering.CLOCK) or 'no clock'}, "
-                "not a DURATION check_steps can shorten: leave it unset to run the full length."))
+        if tuple(self.steering.CLOCK) != ("DURATION",):
+            for name in ("until_step", "until_time", "initial_state"):
+                if state.carried.get(name) is not None:
+                    refused[name] = Verdict(REJECTED, state.carried[name], code="SEGMENT_UNSUPPORTED",
+                                            reason=f"{self.steering.MODULE} cannot apply {name} on its clock.")
         keywords = dict(state.keywords)
+        if _previous(self.steering, dict(keywords)):
+            refused["initial_state"] = Verdict(REJECTED, None, code="SEGMENT_INITIAL_STATE_REQUIRED",
+                                               reason="State the previous computation as initial_state.")
         if self._states("INTERFACE", None) is not None:
             values = stated(steering=self.steering, keywords=keywords)
             for keyword in self.steering.CLOCK:

@@ -108,6 +108,27 @@ def previous_run(uri: str) -> Previous:
                     data={item: text(item) for item in ("claw.data", "amr.data", *_WHOLE)})
 
 
+def final_state(run_id: str) -> dict[str, Any]:
+    """Find the saved checkpoint that is at the run's actual final instant."""
+    from trid3nt.store import objects as storage
+
+    bucket = storage.runs_bucket()
+    prefix = f"{run_id}/"
+    names = sorted(item["Key"][len(prefix):]
+                   for page in storage.client().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+                   for item in page.get("Contents", ()) if _CHECKPOINT.fullmatch(item["Key"][len(prefix):]))
+    for name in reversed(names):
+        uri = f"s3://{bucket}/{prefix}{name}"
+        try:
+            previous = previous_run(uri)
+        except GeoclawError as exc:
+            if exc.error_code == "GEOCLAW_RESTART_NOT_FINAL":
+                continue
+            raise
+        return {"uri": uri, "at_time": previous.time}
+    _refuse("NO_CHECKPOINT", f"run {run_id} has no checkpoint at its final time.")
+
+
 def _values(text: str) -> dict[str, str]:
     found: dict[str, str] = {}
     for line in text.splitlines():

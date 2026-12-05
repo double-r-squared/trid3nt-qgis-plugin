@@ -18,8 +18,8 @@ picks a source; the method is `docs/design/sdk.md`.
 | `pending.py` | A template choice expands the direct case.py declaration before the named model plans. |
 | `run_messages.py` | The shared reviewed-run instruction, event (with its VERBOSE level per kind) and Stop messages. |
 | `runner.py` | The runner: one process per run supervising its solve in a child interpreter (`run_child`, the child's `main`), the SDK run's detached start, its lease `runs/<run_id>/runner.json`, the wait, re-attach, cancel from outside, the ephemeral beat and the loop-safe `blocking` entry. |
-| `runs.py` | The run log: `runs/<run_id>/log.jsonl` written by whatever runs it, the printer that shows the same events as far as VERBOSE says, and `Runs.log(run_id, level)` and `Runs.cancel(run_id, force)` behind `case.runs`. |
-| `run_store.py` | Verify pinned served reads for the remote child and track its writes. |
+| `runs.py` | The run log, its printer, cancellation and indexed segment handles with checked continuation state. |
+| `run_store.py` | Verify pinned served and bundled continuation reads for the remote child and track its writes. |
 | `script_run.py` | Pickle a deck against its pinned template and rebind it, request stage-dependent reviews from the host, and hold the reviewed run a script child reports through. |
 | `study.py` | Run PEST++ stages, save and read immutable named studies, and reproduce their resolved decks on application. |
 | `template.py` | Load pinned declarations without tool registration and describe upstream drift and its fix. |

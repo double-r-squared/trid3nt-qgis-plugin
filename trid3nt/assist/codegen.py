@@ -75,11 +75,12 @@ def _render_source(model: Model, values: Mapping[str, Any], form: Form) -> Sourc
     recipe = "\n".join(["# %% Case", *_CASE_HEADER,
                          f"m = c.model({model._template.upstream!r})", _RUN]).encode()
     rendered = _render(model._template.upstream, model, values, form).encode()
+    run_section = rendered[rendered.index(b"# %% Run"):]
     _, template_source = model._case.lock.template_source(model._template.sha256)
     template_script = Source(path, None, template_source)
     if template_script.owner() is not None:
         header = "\n".join([*_CASE_HEADER, "from trid3nt import find", ""])
-        recipe = header.encode() + template_source + _RUN.encode()
+        recipe = header.encode() + template_source + b"\n" + run_section
         source = Source(path, None, recipe)
         constructor, = source.constructors()
         source.replace([(constructor, f"c.model({model._template.upstream!r})")])
@@ -154,7 +155,10 @@ def _statements(model: Model) -> dict[str, Any]:
 
     stated = {name: [value.lon, value.lat] if isinstance(value, Point) else value
               for name, value in model._stated.items()}
-    return {**stated, "keywords": dict(model._keywords)}
+    return {**stated, **model._segment,
+            **({"time_limit": model._time_limit} if model._time_limit is not None else {}),
+            **({"initial_state": model.initial_state} if model.initial_state is not None else {}),
+            "keywords": dict(model._keywords)}
 
 
 def check_owner(model: Model) -> None:
@@ -265,17 +269,43 @@ async def materialize(model: Model, form: Form) -> None:
                                        error_code="CODEGEN_DECK_MISMATCH")
         source.write()
         return
-    if not (model._chains or any(site["file"] == path.name for site in model._statements.values())):
+    if not (model._chains or model._segment or model._initial_state is not None or model._time_limit is not None
+            or any(site["file"] == path.name for site in model._statements.values())):
         return
     source = Source(path, original, original)
     if (owner := source.owner()) is not None and owner != model._template.upstream:
         _model_conflict()
+    _segment_lines(source, model)
     missing = {name: link for name, link in model._chains.items()
                if name not in source.assignments() and link is model._workflow.input(name).default}
     if missing:
         source.insert(_link_lines(model, Lock(model._case.root), slots=missing))
     _pin_links(source, model, Lock(model._case.root))
     source.write()
+
+
+def _segment_lines(source: Source, model: Model) -> None:
+    controls = {**model._segment, **({"time_limit": model._time_limit} if model._time_limit is not None else {})}
+    edits = []
+    tree = source.tree()
+    main = next((node for node in tree.body if isinstance(node, ast.If)
+                 and ast.unparse(node.test) == "__name__ == '__main__'"), None)
+    calls = [node for node in ast.walk(main) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+             and isinstance(node.func.value, ast.Name) and node.func.value.id == "m" and node.func.attr == "run"] if main else []
+    if calls:
+        args = ", ".join(f"{name}={_literal(value)}" for name, value in controls.items())
+        edits.append((calls[-1], f"m.run({args})"))
+    initial = model.initial_state
+    assignment = source.assignments().get("initial_state")
+    if initial is not None:
+        if not initial.run_id:
+            raise DeclarationError("initial_state needs its source run id for replay.", error_code="RUN_STATE_INVALID")
+        expression = f"c.runs[{initial.run_id!r}].state()"
+        if assignment is not None:
+            edits.append((assignment, expression))
+    source.replace(edits)
+    if initial is not None and assignment is None:
+        source.insert([f"m.initial_state = {expression}"])
 
 
 def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = None,
@@ -650,13 +680,18 @@ def replace_links(model: Model, answers: Mapping[tuple[int, str], Any]) -> None:
 
 
 _VERIFY = """\
-import json, runpy, sys
+import ast, json, runpy, sys
 sys.modules["trid3nt_harness"] = None
 sys.modules["trid3nt_server"] = None
 from trid3nt.settings import bind_run
 bind_run(json.load(sys.stdin))
 scope = runpy.run_path(sys.argv[1])
-form = scope["m"].run(plan=True).form
+tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+         and isinstance(n.func.value, ast.Name) and n.func.value.id == "m" and n.func.attr == "run"]
+args = {k.arg: eval(compile(ast.Expression(k.value), sys.argv[1], "eval"), scope)
+        for k in (calls[-1].keywords if calls else []) if k.arg in {"until_step", "until_time", "time_limit"}}
+form = scope["m"].run(plan=True, **args).form
 result = (form.deck.sha256 if form.ready and form.checked and form.deck else None, form.refusal)
 print(json.dumps(result))
 """
@@ -784,6 +819,8 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
     lines = ["# %% Case", *_CASE_HEADER]
     lines.append(f"m = c.model({template!r})")
     inputs = dict(values)
+    controls = {name: inputs.pop(name) for name in ("until_step", "until_time", "time_limit") if name in inputs}
+    initial = inputs.pop("initial_state", None)
     keywords = inputs.pop("keywords", {}) or {}
     picks = inputs.pop("picks", {}) or {}
     if not isinstance(keywords, Mapping):
@@ -826,7 +863,12 @@ def _render(template: str, model: Model, values: Mapping[str, Any], form: Form) 
             if rows and rows[0].startswith(target + " = "):
                 rows[0] = target.ljust(width) + rows[0][len(target):]
             lines.extend(rows)
-    return "\n".join([*lines, _RUN])
+    if initial is not None:
+        if not initial.run_id:
+            raise DeclarationError("initial_state needs its source run id for replay.", error_code="RUN_STATE_INVALID")
+        lines.extend(("", f"m.initial_state = c.runs[{initial.run_id!r}].state()"))
+    args = ", ".join(f"{name}={_literal(value)}" for name, value in controls.items())
+    return "\n".join([*lines, _RUN.replace("m.run()", f"m.run({args})")])
 
 
 def _input_lines(model: Model, name: str, inputs: Mapping[str, Any], form: Form) -> list[str]:

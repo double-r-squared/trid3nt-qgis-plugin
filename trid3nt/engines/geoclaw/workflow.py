@@ -354,6 +354,7 @@ class GeoclawWorkflow(Workflow):
 
     engine = "geoclaw"
     solve_step = "solve"
+    segment_controls = frozenset({"until_time", "initial_state"})
     lays_own_bed = True
     moment = EVENT_TIME.name
 
@@ -461,20 +462,20 @@ class GeoclawWorkflow(Workflow):
                                    f"{docker_cores()} cores in all.", error_code="GEOCLAW_THREADS_OUT_OF_RANGE")
         return steering
 
-    def _restarted(self, keywords: dict[str, Any], steering: type) -> Previous | None:
+    def _restarted(self, keywords: dict[str, Any], steering: type, initial: Any = None) -> Previous | None:
         """The checkpoint the run names, taken off the keywords and replaced by the engine's own pair: CLAW_RESTART true and
         CLAW_RESTART_FILE the staged file's bare name. A run that states CLAW_RESTART itself is refused: naming the file is the restart."""
         for raw in list(keywords):
             body, identifier = identify_on([steering], raw)
-            if body is steering and identifier == "CLAW_RESTART":
-                raise GeoclawError(f"{raw} is stated: name the checkpoint with {_RESTART} (the URI of its file in the runs "
-                                   "bucket) and the run restarts from it.", error_code="GEOCLAW_RESTART_STATED")
-        for raw in list(keywords):
-            body, identifier = identify_on([steering], raw)
-            if body is steering and identifier == _RESTART:
-                previous = previous_run(str(keywords.pop(raw)))
-                keywords.update({"CLAW_RESTART": True, _RESTART: previous.name})
-                return previous
+            if body is steering and identifier in {"CLAW_RESTART", _RESTART}:
+                raise GeoclawError(f"{raw} is stated: name the checkpoint as initial_state.",
+                                   error_code="SEGMENT_INITIAL_STATE_REQUIRED")
+        if initial is not None:
+            if initial.engine != self.engine:
+                raise GeoclawError("initial_state belongs to a different engine.", error_code="SEGMENT_ENGINE_MISMATCH")
+            previous = previous_run(initial.uri)
+            keywords.update({"CLAW_RESTART": True, _RESTART: previous.name})
+            return previous
         return None
 
     def _rise_shaped(self, keywords: dict[str, Any], steering: type) -> dict[str, Any]:
@@ -486,6 +487,24 @@ class GeoclawWorkflow(Workflow):
                     and value.get("rupture_type") == "kinematic" and value.get("rise_shape") is None:
                 keywords[raw] = {**value, "rise_shape": shape}
         return keywords
+
+    def _segment(self, keywords: dict[str, Any], carried: Mapping[str, Any], steering: type) -> tuple[dict[str, Any], dict[str, Any]]:
+        own, _ = _floor(steering, keywords)
+        end = own.get("CLAW_TFINAL", steering.ASSERTED.get("CLAW_TFINAL"))
+        until = carried.get("until_time")
+        if until is not None:
+            from trid3nt.runtime.segment import seconds
+
+            until = seconds(until, "until_time")
+        if end is None:
+            raise GeoclawError("CLAW_TFINAL is needed to determine the model's end.", error_code="SEGMENT_END_REQUIRED")
+        target = min(float(end), float(until)) if until is not None else float(end)
+        reason = "until_time" if until is not None and float(until) < float(end) else "end"
+        for key in list(keywords):
+            if identify_on([steering], key)[1] in {"CLAW_TFINAL", "CLAW_CHECKPT_STYLE", "CLAW_CHECKPT_TIMES"}:
+                keywords.pop(key)
+        keywords.update({"CLAW_TFINAL": target, "CLAW_CHECKPT_STYLE": 2, "CLAW_CHECKPT_TIMES": [target]})
+        return keywords, {"reason": reason, "at_step": None, "at_time": target}
 
     async def prepare(self, state: Fill) -> Deck:
         """The run up to its deck, in order: the grid, the rows, the data, the sheet written and staged under its review, the rupture it states."""
@@ -499,7 +518,9 @@ class GeoclawWorkflow(Workflow):
         domain = slots[DOMAIN]
         steering = self._steered(run)
         keywords = self._rise_shaped(dict(state.keywords), steering)
-        previous = await asyncio.to_thread(self._restarted, keywords, steering)
+        keywords, run["stop"] = self._segment(keywords, state.carried, steering)
+        run["segment_target"] = run["stop"]["at_time"]
+        previous = await asyncio.to_thread(self._restarted, keywords, steering, state.carried.get("initial_state"))
         regions = _stated_regions(keywords, steering)
         own, _ = _floor(steering, keywords)
         emitter = current_emitter()
@@ -578,6 +599,14 @@ class GeoclawWorkflow(Workflow):
         except SolveStopped as stop:
             await self.stopped(stop, run, products)
         await keep_mesh(run["mesh"], solved.get("run_id"))
+        from .authoring.restart import final_state
+
+        run["state"] = await asyncio.to_thread(final_state, solved["run_id"])
+        target = run["segment_target"]
+        if run["state"]["at_time"] < target - 1e-9 * max(1.0, abs(target)):
+            raise GeoclawError(f"The saved segment state stopped before its {target:g} s target.",
+                               error_code="SEGMENT_TIME_UNREACHED")
+        run["stop"]["at_time"] = run["state"]["at_time"]
         from trid3nt.inputs.run_notes import journal_note
 
         metrics = solved.get("metrics") or {}

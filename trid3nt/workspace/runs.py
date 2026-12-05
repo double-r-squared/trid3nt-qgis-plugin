@@ -10,6 +10,7 @@ import contextvars
 import logging
 import threading
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -233,11 +234,61 @@ def _said(event: RunEvent) -> str:
     return kind
 
 
+@dataclass(frozen=True)
+class State:
+    """A continuation state on its engine's absolute model clock."""
+
+    engine: str
+    uri: str
+    at_time: float
+    run_id: str = ""
+
+
+@dataclass(frozen=True)
+class Run:
+    """A recorded segment of this case."""
+
+    record: dict[str, Any]
+    root: Path
+
+    def state(self) -> State:
+        """The segment's saved continuation state, when the stop permits one."""
+        reason = (self.record.get("stop") or {}).get("reason")
+        held = self.record.get("state") or {}
+        if reason not in {"end", "until_step", "until_time"} or not held.get("uri") or held.get("at_time") is None:
+            raise DeclarationError(f"The run has no continuation state for stop reason {reason}.",
+                                   error_code="RUN_STATE_UNAVAILABLE")
+        from trid3nt.store.objects import FileStore, served_client, split_object_uri
+
+        uri = str(held["uri"])
+        if uri.startswith("runs/"):
+            uri = f"s3://{uri}"
+        try:
+            _, bucket, key = split_object_uri(uri)
+            client = FileStore(self.root) if bucket == "runs" else served_client()
+            client.head_object(Bucket=bucket, Key=key)
+        except Exception as exc:  # noqa: BLE001 - the named state is unavailable
+            raise DeclarationError(f"The saved state for run {self.record['run_id']} is no longer held.",
+                                   error_code="RUN_STATE_GONE") from exc
+        return State(str(self.record["engine"]), uri, float(held["at_time"]), str(self.record["run_id"]))
+
+
 class Runs:
     """The runs of one case directory: each read back from its log, and stopped from outside its script."""
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
+
+    def __getitem__(self, index: int | str) -> Run:
+        from trid3nt.store.journal import read_records
+
+        records = read_records(self.root / "runs" / "run_journal.jsonl")
+        if isinstance(index, str):
+            record = next((record for record in reversed(records) if record.get("run_id") == index), None)
+            if record is None:
+                raise DeclarationError(f"This case has no recorded run {index}.", error_code="RUN_UNKNOWN")
+            return Run(record, self.root)
+        return Run(records[index], self.root)
 
     def log(self, run_id: str, level: int = 2) -> list[RunEvent]:
         """The events of ``run_id`` at or below VERBOSE ``level``, in the order they happened (0 the result and

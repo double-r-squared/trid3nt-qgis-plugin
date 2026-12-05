@@ -55,6 +55,14 @@ which is `waqtel.cas` for WAQTEL. The module and any required process come from 
   reports `run_id`, the typed published `value` and the journal `record`. A runner error uses the same code and
   sentence fields. Programming faults still raise.
 - `m.run(settings={"LOCAL_CORES": 2})` states run-level settings through the existing typed settings dictionary.
+- `m.run(until_step=100, until_time="6h", time_limit="10min")` limits a
+  segment by its own step count, the absolute model clock, and runner wall time;
+  the first reached wins. Engines refuse controls they cannot apply. An
+  until-limited segment is not a finished run, but its products are published.
+  `m.initial_state = c.runs[-1].state()` continues a compatible segment at its
+  saved instant. State is available for until-limited and natural ends only;
+  a state whose file is no longer held refuses. State retention is separate
+  from run execution.
 - STALENESS. A written deck is solved only while it is current: the model's `version` is the one the fill was made
   at, the model's row of the case's lock (what each input read, the template's version, the mesh key and the deck
   hash) is the one the fill left, and every staged file still hashes to the deck's sha256. No clock is read. A set
@@ -74,9 +82,9 @@ which is `waqtel.cas` for WAQTEL. The module and any required process come from 
 An SDK solve is detached. `m.run()` plans in the caller's process, then hands the deck to a runner it starts in
 a session of its own (`trid3nt/workspace/runner.py`: `start`, `serve`), and waits on the run's lease and log. The
 runner is the chat's supervisor (`run_child`): it starts a child interpreter that solves the handed deck in the case
-(`solve`), relays the child's events, bounds the run by `SOLVE_BUDGET_S` and stops it on a cancel. The handoff -
+(`solve`), relays the child's events, bounds the run by its `time_limit` and stops it on a cancel. The handoff -
 the case root, the template the model was made over, the deck pickled against it, the settings the run states with
-the person's binding over them, `LOCAL_CORES`, `SOLVE_BUDGET_S`, `EPHEMERAL` and `EPHEMERAL_BEATS` - is held under
+the person's binding over them, `LOCAL_CORES`, `time_limit`, `EPHEMERAL` and `EPHEMERAL_BEATS` - is held under
 `cache/runner/<run_id>.handoff` until the runner reads it, and what the runner prints goes to
 `cache/runner/<run_id>.out`. The child loads the template again from the pin the case holds (`Case._pinned`), so a
 deck that does not pickle refuses `SCRIPT_HANDOFF_FAILED` before any runner starts.
@@ -96,7 +104,7 @@ deck that does not pickle refuses `SCRIPT_HANDOFF_FAILED` before any runner star
   engine stop itself and keep what it wrote, `force` kills it); the waiter's `m.run()` returns a `Result` whose code
   is the reason. A run whose runner is gone has its container stopped by name - a killed `docker run` client leaves
   its container running. A run the case never started refuses `RUN_UNKNOWN`.
-- BUDGET AND EPHEMERAL. A positive `SOLVE_BUDGET_S` stops the run gracefully once it passes, its reason
+- BUDGET AND EPHEMERAL. A stated `time_limit` stops the run gracefully once it passes, its reason
   `SCRIPT_TIME_BUDGET`. With `EPHEMERAL` on (off by default) the waiter beats the lease (`caller.beat`) and a run whose
   waiter misses `EPHEMERAL_BEATS` beats stops gracefully, its reason `ephemeral_lapsed`.
 - A RUNNING LOOP. `run()` and a study's stages run their coroutine on a private loop in a worker thread with
@@ -347,7 +355,7 @@ staged deck digest. A script publication or execution refusal reaches the
 chat turn. The child's checked run records `CODEGEN_CHECKED`.
 
 `LOCAL_CORES` bounds affinity and numeric library threads. A positive
-`SOLVE_BUDGET_S` caps wall time. The daemon relays substeps, solve progress and
+`time_limit` caps wall time; `SOLVE_BUDGET_S` bounds the mesh estimate. The daemon relays substeps, solve progress and
 recorded outputs. Stop cancels the child's solver wait and records the
 available partial products. Chat also binds its case folder as the destination
 for fetched input views under `data/views/`.

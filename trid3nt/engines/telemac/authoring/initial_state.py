@@ -26,6 +26,22 @@ _DEPTH_VARIABLE = ("WATER DEPTH", "HAUTEUR D'EAU", "HAUTEUR D EAU")
 _WET_DEPTH_M = 0.01
 
 
+def saved_time(uri: str) -> float:
+    """The actual final instant in a saved TELEMAC state."""
+    import tempfile
+
+    from trid3nt.engines.telemac.modules.outputs import read_selafin
+    from trid3nt.solver.solver import _download_object
+
+    with tempfile.TemporaryDirectory(prefix="telemac-state-") as tmp:
+        path = Path(tmp) / PREVIOUS_DEST
+        _download_object(uri, path)
+        times = read_selafin(path)["times"]
+    if len(times) == 0:
+        raise TelemacError("The saved state has no time record.", error_code="TELEMAC_CONTINUATION_UNREADABLE")
+    return float(times[-1])
+
+
 def _continuation_state(uri: str, node_count: int) -> dict[str, Any]:
     """The restart record's last instant and depth field, read off the file.
 

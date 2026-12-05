@@ -204,6 +204,9 @@ class Model:
         #: The deck the last fill wrote, held for the run until a set or another fill supersedes it.
         object.__setattr__(self, "_written", None)
         object.__setattr__(self, "_strict", None)
+        object.__setattr__(self, "_initial_state", None)
+        object.__setattr__(self, "_segment", {})
+        object.__setattr__(self, "_time_limit", None)
         from trid3nt.inputs.chain import Link
 
         object.__setattr__(self, "_chains", {row.name: row.default for row in workflow.inputs
@@ -247,6 +250,13 @@ class Model:
             raise AttributeError(str(refused)) from refused
 
     def __setattr__(self, name: str, value: Any) -> None:
+        if name == "initial_state":
+            from .runs import State
+
+            if value is not None and not isinstance(value, State):
+                raise DeclarationError("initial_state needs a state from a case run.", error_code="RUN_STATE_INVALID")
+            object.__setattr__(self, "_initial_state", value)
+            return
         if name == "strict":
             if value is not None and not isinstance(value, bool):
                 raise DeclarationError(f"strict is True or False, not {value!r}.")
@@ -262,6 +272,10 @@ class Model:
     @property
     def inputs(self) -> _Declarations:
         return _Declarations(self)
+
+    @property
+    def initial_state(self) -> Any:
+        return self._initial_state
 
     def __getitem__(self, name: str) -> Any:
         if name.upper() in self._native_study:
@@ -543,13 +557,18 @@ class Model:
             snapshot = scientific_snapshot(value, self._case.take)
             return snapshot[0] if snapshot is not None else wire(value)
 
+        initial = (vars(self._initial_state) if self._initial_state is not None else None)
         return json.loads(json.dumps({"inputs": self._stated, "keywords": keywords, "strict": self.strict,
+                                      **({"initial_state": initial} if initial else {}),
                                       "native_study": self._native_study,
                                       **({"plan": self._plan_state()} if self._plan or composites else {}),
                                       **({"chains": declaration(self._chains)} if self._chains else {})}, default=encode))
 
     def _wire(self) -> dict[str, Any]:
-        return {**self._stated, **self._chains, **({"keywords": dict(self._keywords)} if self._keywords else {})}
+        return {**self._stated, **self._chains, **self._segment,
+                **({"time_limit": self._time_limit} if self._time_limit is not None else {}),
+                **({"initial_state": self._initial_state} if self._initial_state is not None else {}),
+                **({"keywords": dict(self._keywords)} if self._keywords else {})}
 
     def _plan_state(self, *, for_handoff: bool = False) -> dict[str, Any]:
         from .deck_state import encode
@@ -572,6 +591,10 @@ class Model:
         self._refresh_interface()
 
     def _restore_configuration(self, configuration: Mapping[str, Any]) -> None:
+        if held := configuration.get("initial_state"):
+            from .runs import State
+
+            self.initial_state = State(**held)
         if configuration.get("chains"):
             from trid3nt.runtime.chains import declaration
 
@@ -622,6 +645,8 @@ class Model:
                   **({"plan": self._plan_state()} if self._plan else {}),
                   **({"chains": declaration(self._chains)} if self._chains else {}),
                   **({"strict": True} if self.strict else {})}
+        if self._initial_state is not None:
+            stated["initial_state"] = vars(self._initial_state)
         from trid3nt.inputs.link_values import scientific_identity
 
         def encode(value: Any) -> Any:
@@ -953,7 +978,8 @@ class Model:
             with self._case.bound(served=True), strictness(self.strict):
                 return await self._plan_run(warning)
 
-        settings_id = hashlib.sha256(canonical(overrides)).hexdigest() if overrides else None
+        controls = {**self._segment, **({"time_limit": self._time_limit} if self._time_limit is not None else {})}
+        settings_id = hashlib.sha256(canonical({"settings": overrides, "controls": controls})).hexdigest() if overrides or controls else None
         with _person(overrides):
             with self._case.bound(), unattended(), strictness(self.strict), \
                     runs.logging_run(printer=True) as log:
@@ -1008,7 +1034,7 @@ class Model:
         token = bind_run(written.deck.state.settings)
         try:
             settings, cores = run_stated(), int(resolve("LOCAL_CORES")[0])
-            budget = float(resolve("SOLVE_BUDGET_S")[0]) or None
+            budget = self._time_limit
             ephemeral, beats = bool(resolve("EPHEMERAL")[0]), int(resolve("EPHEMERAL_BEATS")[0])
         finally:
             reset_run(token)
@@ -1058,7 +1084,8 @@ class Model:
             object.__setattr__(self, "_base_run", row["finished"])
         return Result(run_id=record.get("run_id"), value=value, record=record, root=self._case.root)
 
-    def run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None) -> Result:
+    def run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None,
+            until_step: int | None = None, until_time: Any = None, time_limit: Any = None) -> Result:
         """Resolve the model, write its case script and check its deck.
 
         Return open inputs or a checked plan when requested. Otherwise solve
@@ -1066,7 +1093,16 @@ class Model:
         """
         from .runner import blocking
 
-        return blocking(lambda: self._run(plan=plan, settings=settings))
+        from trid3nt.runtime.segment import seconds
+
+        controls = {"until_step": until_step, "until_time": seconds(until_time, "until_time") if until_time is not None else None}
+        object.__setattr__(self, "_segment", {name: value for name, value in controls.items() if value is not None})
+        object.__setattr__(self, "_time_limit", seconds(time_limit, "time_limit") if time_limit is not None else None)
+        try:
+            return blocking(lambda: self._run(plan=plan, settings=settings))
+        finally:
+            object.__setattr__(self, "_segment", {})
+            object.__setattr__(self, "_time_limit", None)
 
     def help(self, name: str | None = None) -> str:
         """Every input and stated keyword with its value in force, origin and one-line description; a name returns
@@ -1218,7 +1254,9 @@ def _ran(case: "Case", key: str, version: str, record: Mapping[str, Any], deck: 
         row["images"] = _images(case.root, engine, run_id)
         mesh = (deck.state.env.run.get("mesh") or {}) if deck.state.env else {}
         artifact = mesh.get("artifact") if isinstance(mesh, Mapping) else None
-        if deck.staged.get("inputs") and hasattr(artifact, "to_json") and engine in {"modflow", "telemac"}:
+        from trid3nt.inputs.run import _finished
+
+        if _finished(record) and deck.staged.get("inputs") and hasattr(artifact, "to_json") and engine in {"modflow", "telemac"}:
             from trid3nt.inputs.run import FinishedRun
             from trid3nt.mesh.step import mesh_record
             from .version import hold_finished

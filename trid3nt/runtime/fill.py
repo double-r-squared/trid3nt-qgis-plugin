@@ -1375,8 +1375,8 @@ def _validate_supplied(env: _Env, decl: Input, supplied: Any) -> None:
 ACCEPTED, REJECTED, MISSING, DEFAULTED = (
     "accepted", "rejected", "missing", "defaulted")
 
-#: What rides a fill beside its inputs and is carried as stated: whether a kept mesh is rebuilt, and how many engine steps a check run takes.
-_CARRIED = ("restart_clean", "check_steps")
+#: Run controls travel beside the physical inputs.
+_CARRIED = ("restart_clean", "until_step", "until_time", "time_limit", "initial_state")
 
 #: The code of a row that was not produced because a param it stands on was refused.
 _WAITS = "FILL_NOT_READY"

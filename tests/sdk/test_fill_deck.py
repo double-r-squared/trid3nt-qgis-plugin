@@ -35,6 +35,9 @@ class _Published:
 def _stubbed(monkeypatch) -> list:
     """The launch's stages answered by stubs that say what they were asked; the deck is one file in the case's cache."""
     calls: list = []
+    from trid3nt.engines.telemac.authoring import initial_state
+
+    monkeypatch.setattr(initial_state, "saved_time", lambda _uri: 3600.0)
 
     def said(name, value=None):
         async def run(*_args, **kwargs):
@@ -62,7 +65,12 @@ def _stubbed(monkeypatch) -> list:
     monkeypatch.setattr(release_point, "settle_release", said("source"))
     monkeypatch.setattr(tw, "fill_sheet", sheet)
     monkeypatch.setattr(tw, "stage_sheet", stage_sheet)
-    monkeypatch.setattr(tw, "run_sheet", said("solve", lambda kwargs: {"run_id": kwargs["staged"]["run_id"]}))
+    def solved(kwargs):
+        run_id = kwargs["staged"]["run_id"]
+        objects.client().put_object(Bucket=objects.runs_bucket(), Key=f"{run_id}/restart_domain.slf", Body=b"state")
+        return {"run_id": run_id}
+
+    monkeypatch.setattr(tw, "run_sheet", said("solve", solved))
     monkeypatch.setattr(tw, "publish_outputs", said("outputs", lambda _kwargs: _Published()))
     return calls
 

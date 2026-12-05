@@ -29,8 +29,8 @@ _ART = MeshArtifact(mesh_id="M01", name="lattice", mode="om2d", display_uri="s3:
 
 
 def _record(**over):
-    row = {"run_id": _RUN, "engine": "modflow", "module": "gwf", "correct_end": True, "stopped": None,
-           "check_steps": None, "mesh": {"key": "K1", "built_by": None},
+    row = {"run_id": _RUN, "engine": "modflow", "module": "gwf", "correct_end": True,
+           "stop": {"reason": "end", "at_step": None, "at_time": None}, "mesh": {"key": "K1", "built_by": None},
            "outputs": [{"layer_id": f"modflow-head-over-time-{_RUN}", "uri": f"s3://runs/{_RUN}/head.nc"}],
            "inputs": {}}
     row.update(over)
@@ -101,9 +101,9 @@ def test_outside_a_case_no_run_is_one_of_its_own(case):
 
 
 @pytest.mark.parametrize("over, said", [
-    ({"stopped": "the user stopped the solve"}, "it was stopped"),
-    ({"check_steps": 10}, "check run stopped after 10 engine steps"),
-    ({"correct_end": False}, "did not reach its own correct end"),
+    ({"stop": {"reason": "cancel"}}, "cancel"),
+    ({"stop": {"reason": "until_step", "at_step": 10}}, "until_step"),
+    ({"stop": {"reason": "time_limit"}}, "time_limit"),
 ])
 def test_a_run_that_did_not_finish_refuses_saying_why(case, over, said):
     journal.append_record(_record(**over))
@@ -201,7 +201,7 @@ def test_the_run_picked_on_the_card_is_taken(case, said, card):
 
 def test_a_run_of_another_engine_or_unfinished_is_no_candidate(case, said, card):
     _hold(_NEWER, engine="telemac")
-    _hold("01M76H6GJN2RN18XTTVBSHFBZ7", check_steps=10)
+    _hold("01M76H6GJN2RN18XTTVBSHFBZ7", stop={"reason": "until_step", "at_step": 10})
     assert _unstated() == _RUN and "entries" not in card
 
 

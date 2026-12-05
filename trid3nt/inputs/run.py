@@ -73,14 +73,12 @@ def _named(value: Any, label: str) -> str:
 
 
 def _finished(record: Mapping[str, Any]) -> bool:
-    return not (record.get("stopped") or record.get("check_steps") or record.get("correct_end") is False)
+    return (record.get("stop") or {}).get("reason") == "end"
 
 
 def _require_finished(record: Mapping[str, Any], run_id: str) -> None:
     if not _finished(record):
-        why = (f"it was stopped ({record['stopped']})" if record.get("stopped") else
-               f"it is a check run stopped after {record['check_steps']} engine steps"
-               if record.get("check_steps") else "its solver did not reach its own correct end")
+        why = f"its stop reason is {(record.get('stop') or {}).get('reason', 'unstated')}"
         raise FinishedRunError("RUN_NOT_FINISHED", f"run {run_id} did not finish: {why}.")
 
 

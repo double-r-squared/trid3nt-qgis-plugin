@@ -26,6 +26,8 @@ from .test_fill_deck import _ZERO_FETCH, _stubbed
 _CHILD = r"""
 import asyncio, os
 from trid3nt.engines.telemac import workflow as tw
+from trid3nt.engines.telemac.authoring import initial_state
+initial_state.saved_time = lambda uri: 3600.0
 
 async def run_sheet(*_args, **kwargs):
     await asyncio.sleep(float(os.environ["RUNNER_TEST_SOLVE_S"]))
@@ -138,10 +140,9 @@ def test_a_cancel_from_outside_the_script_ends_the_waited_run_as_that_cancel(det
     assert unknown.value.error_code == "RUN_UNKNOWN"
 
 
-def test_a_run_past_its_budget_stops_with_the_budget_as_its_reason(detached, tmp_path, monkeypatch, user_settings):
-    user_settings(SOLVE_BUDGET_S=2)
+def test_a_run_past_its_time_limit_stops_with_the_limit_as_its_reason(detached, tmp_path, monkeypatch):
     monkeypatch.setenv("RUNNER_TEST_SOLVE_S", "60")
-    failed = case(tmp_path / "budget").model('telemac_dye_release', **_ZERO_FETCH).run()
+    failed = case(tmp_path / "budget").model('telemac_dye_release', **_ZERO_FETCH).run(time_limit=2)
     assert failed.code == "SCRIPT_TIME_BUDGET"
 
 

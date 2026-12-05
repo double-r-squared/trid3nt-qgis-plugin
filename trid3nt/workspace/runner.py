@@ -143,9 +143,9 @@ def _signal(process: Any, number: int) -> None:
 
 
 async def _end(process: Any, reader: Any, run_id: str, *,
-               cancelling: asyncio.Event | None = None) -> Any:
+               cancelling: asyncio.Event | None = None, signum: int = signal.SIGTERM) -> Any:
     """Bound the wait for native cancellation to start. Let it collect partial products once it has started."""
-    _signal(process, signal.SIGTERM)
+    _signal(process, signum)
     acknowledgment = None
     try:
         if cancelling is not None:
@@ -195,7 +195,13 @@ async def run_child(path: Path, handoff: dict, relay: Any, run_id: str, budget: 
             raise
         except TimeoutError:
             relay.cancel_review()
-            await finish(_end(process, reader, relay.run_id or run_id))
+            ended = await finish(_end(process, reader, relay.run_id or run_id, signum=signal.SIGUSR1))
+            if ended is not None and ended[0] == "stopped":
+                _, value, why, record = ended
+                if record is not None:
+                    await relay.publish(record)
+                raise Stopped(RunResult(value=value), value, why, recorded=record is not None,
+                              reason="time_limit", stop=(record or {}).get("stop")) from None
             await relay.abort("SCRIPT_TIME_BUDGET", cancelled=False)
             raise _refusal("SCRIPT_TIME_BUDGET") from None
         except Exception as exc:  # noqa: BLE001 - reap the child even when the relay fails

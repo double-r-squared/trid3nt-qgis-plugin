@@ -53,10 +53,11 @@ def test_a_stop_with_no_stated_step_says_so():
     assert SolveStopped("R", None).sentence() == "stopped by the user before the engine stated a step"
 
 
-def test_the_journal_record_states_the_stop_and_a_finished_run_states_none():
+def test_the_journal_record_states_the_stop_and_a_finished_run_states_end():
     from trid3nt.runtime import journal
 
     kept = dict(run_id="R", engine="telemac", module="telemac2d", inputs={}, result=None,
                 wall_seconds=1.0, origin="live", notes=[])
-    assert journal.build_record(**kept, stopped="stopped by the user at step 5")["stopped"] == "stopped by the user at step 5"
-    assert journal.build_record(**kept)["stopped"] is None
+    stop = {"reason": "cancel", "at_step": 5, "at_time": None}
+    assert journal.build_record(**kept, stop=stop)["stop"] == stop
+    assert journal.build_record(**kept)["stop"]["reason"] == "end"

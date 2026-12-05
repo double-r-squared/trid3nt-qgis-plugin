@@ -37,11 +37,7 @@ def test_canary_beds_use_an_explicit_ordered_surface_merge():
 
 
 def test_qgis_setup_canaries_use_the_case_lane():
-    from dev.testing.canaries import _residual_canary
-
     assert not any(step.tool == 'run_qgis_algorithm' for run in CANARIES.values() for step in run.before)
-    names = ['telemac_dye_release', 'telemac_rain_on_grid_zero_fetch']
-    assert all(not _residual_canary(CANARIES[name]) for name in names)
 
 
 @pytest.mark.parametrize("name", sorted(CANARIES))
@@ -91,8 +87,7 @@ def test_every_layer_a_call_before_makes_is_read_by_a_call_after_it(name):
             f"{name}: nothing after {call.name!r} reads the layer it makes")
 
 
-@pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
-                                     if "check_steps" not in run.args))
+@pytest.mark.parametrize("name", sorted(CANARIES))
 def test_migratable_canaries_enter_the_case_lane(monkeypatch, name):
     from dev.testing import canaries
 
@@ -114,8 +109,19 @@ def test_case_values_preserve_source_picks_and_engine_keywords():
     assert values_for_model({"wave": None, "picks": {"wave": "fetch_ndbc_buoys"},
                              "keywords": {"DURATION": 12}}) == {
         "wave": {"source": "fetch_ndbc_buoys"}, "DURATION": 12}
-    with pytest.raises(ValueError, match="check_steps"):
-        values_for_model({"check_steps": 100})
+    with pytest.raises(ValueError, match="restart_clean"):
+        values_for_model({"restart_clean": True})
+
+
+def test_dye_segment_canary_uses_the_case_lane_and_until_step(monkeypatch):
+    from dev.testing import canaries
+
+    declared = canaries.CANARIES['telemac_dye_release_check']
+    assert declared.args['until_step'] == 100
+    assert 'check_steps' not in declared.args
+    monkeypatch.setattr(canaries, '_case_canary', lambda name, **kwargs: 0)
+    monkeypatch.setattr(canaries, 'run', lambda *args, **kwargs: pytest.fail('template dispatch'))
+    assert canaries.main(['telemac_dye_release_check']) == 0
 
 
 def test_case_prerequisites_resolve_in_order(monkeypatch):
@@ -171,7 +177,7 @@ def test_case_prerequisite_merges_surfaces_before_model_binding(monkeypatch, tmp
 
 
 @pytest.mark.parametrize("name", sorted(n for n, run in CANARIES.items()
-                                     if not run.before and "check_steps" not in run.args))
+                                     if not run.before and "until_step" not in run.args))
 def test_case_model_binds_declared_values_offline(tmp_path, name):
     from trid3nt import case
     from dev.testing.case_lane import values_for_model

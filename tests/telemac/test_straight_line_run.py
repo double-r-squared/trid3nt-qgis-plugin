@@ -39,21 +39,24 @@ def _faked(monkeypatch, calls: list) -> None:
     monkeypatch.setattr(mesh_step, "keep_mesh", fake("keep"))
     monkeypatch.setattr(mesh_files, "telemac_mesh_files", fake("mesh_files"))
     monkeypatch.setattr(opening, "open_channel", fake("channel"))
-    monkeypatch.setattr(opening, "open_water", fake("settled"))
+    monkeypatch.setattr(opening, "open_water", fake("settled", {"server_facts": {"duration_s": 3600.0},
+                                                                 "keywords": {"TIME_STEP": 1.0, "DURATION": 3600.0}}))
+    from trid3nt.engines.telemac.authoring import initial_state
+    monkeypatch.setattr(initial_state, "saved_time", lambda uri: 3600.0)
     monkeypatch.setattr(release_point, "settle_release", fake("source"))
     monkeypatch.setattr(tw, "fill_sheet", fake("sheet"))
     monkeypatch.setattr(tw, "run_sheet", fake("solve", {"run_id": "RUN7"}))
     monkeypatch.setattr(tw, "publish_outputs", fake("outputs"))
 
 
-def _launched(monkeypatch, *, keywords=None, restart_clean=False):
+def _launched(monkeypatch, *, keywords=None, restart_clean=False, initial_state=None):
     workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     calls: list = []
     _faked(monkeypatch, calls)
     from trid3nt_contracts.common import Origin
     from trid3nt.runtime.fill import ACCEPTED, Verdict
 
-    state = Fill(workflow=workflow, carried={"restart_clean": restart_clean},
+    state = Fill(workflow=workflow, carried={"restart_clean": restart_clean, "initial_state": initial_state},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
     state.inputs.update({name: Verdict(ACCEPTED, value, origin=Origin.USER)
                          for name, value in (keywords or {}).items()})
@@ -115,8 +118,10 @@ def test_restart_clean_asks_the_mesh_fresh(monkeypatch):
 
 
 def test_the_previous_computation_leaves_the_floor_for_the_settle(monkeypatch):
+    from trid3nt.workspace.runs import State
+
     _run, calls = _launched(
-        monkeypatch, keywords={"PREVIOUS COMPUTATION FILE": "s3://r/prev.slf"})
+        monkeypatch, initial_state=State("telemac", "s3://r/prev.slf", 0.0))
     assert dict(calls)["settled"]["continue_from"] == "s3://r/prev.slf"
     assert dict(calls)["source"]["continue_from"] == "s3://r/prev.slf"
     assert "PREVIOUS COMPUTATION FILE" not in dict(calls)["sheet"]["keywords"]
@@ -125,7 +130,8 @@ def test_the_previous_computation_leaves_the_floor_for_the_settle(monkeypatch):
 def test_the_settle_s_keywords_go_straight_to_the_sheet(monkeypatch):
     def settled(**kwargs):
         async def run(*_args, **_kw):
-            return {"name": "settled", "keywords": {"TIME_STEP": 0.7}}
+            return {"name": "settled", "keywords": {"TIME_STEP": 0.7, "DURATION": 3600.0},
+                    "server_facts": {"duration_s": 3600.0}}
         return run
 
     workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
@@ -135,7 +141,7 @@ def test_the_settle_s_keywords_go_straight_to_the_sheet(monkeypatch):
     state = Fill(workflow=workflow, carried={},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
     asyncio.run(_whole(workflow, state))
-    assert dict(calls)["sheet"]["settled"] == {"TIME_STEP": 0.7}
+    assert dict(calls)["sheet"]["settled"] == {"TIME_STEP": 0.7, "DURATION": 3600.0}
 
 
 def test_a_launch_that_raises_carries_its_own_error_and_its_notes(monkeypatch):

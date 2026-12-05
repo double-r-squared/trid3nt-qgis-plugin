@@ -116,6 +116,13 @@ def _handoff(path: Path, deck: Any, receipt: dict, case: str, cores: int) -> dic
             "instruction": instruction.model_dump(mode="json")}
 
 
+def _time_limit(deck: Any) -> float | None:
+    from trid3nt.runtime.segment import seconds
+
+    value = deck.state.carried.get("time_limit")
+    return seconds(value, "time_limit") if value is not None else None
+
+
 async def run(path: Path, deck: Any, receipt: dict) -> Executed:
     """Start a new interpreter and its process group for the saved case script."""
     from .remote_run import runner_url, submit
@@ -125,7 +132,7 @@ async def run(path: Path, deck: Any, receipt: dict) -> Executed:
     token = bind_run(deck.state.settings)
     try:
         cores = int(setting("LOCAL_CORES"))
-        budget = float(setting("SOLVE_BUDGET_S")) or None
+        budget = _time_limit(deck)
         settings = run_stated()
     finally:
         reset_run(token)

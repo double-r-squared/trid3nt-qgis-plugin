@@ -982,7 +982,7 @@ async def dispatch_and_wait(*, solver: str, manifest_uri: str, cores: int,
         logger.info("%s %s solve cancelled awaiting solver", solver, label)
         await terminal(None)
         at, started_at = await finish(_stopped_at(handle, local, steps))
-        raise SolveStopped(run_id, at, started_at) from None
+        raise SolveStopped(run_id, at, started_at, reason=_ASKED[0]) from None
     finally:
         progress.cancel()
         try:

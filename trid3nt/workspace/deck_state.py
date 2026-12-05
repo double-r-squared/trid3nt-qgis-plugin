@@ -26,13 +26,14 @@ from trid3nt.runtime.module import UNSET
 _TYPES = {cls.__name__: cls for cls in (str, int, float, bool, dict, list, tuple, object, type(None))}
 _DECLARATIONS = ("trid3nt.inputs.", "trid3nt.engines.", "trid3nt.runtime.", "trid3nt.solver.", "trid3nt.templates.", "trid3nt.mesh.", "trid3nt_contracts.")
 _QGIS_LAYER = ("trid3nt.qgis", "QgisLayerURI")
+_RUN_STATE = ("trid3nt.workspace.runs", "State")
 
 
 def _type_name(cls: type) -> str:
     module, name = cls.__module__, cls.__qualname__
     if module == builtins.__name__ and name in _TYPES:
         return name
-    if (module, name) == _QGIS_LAYER or module.startswith(_DECLARATIONS) and name.isidentifier():
+    if (module, name) in (_QGIS_LAYER, _RUN_STATE) or module.startswith(_DECLARATIONS) and name.isidentifier():
         return f"{module}:{name}"
     raise DeclarationError("Unsupported reviewed state type.", error_code="REMOTE_STATE_UNSUPPORTED")
 
@@ -41,7 +42,7 @@ def _type(name: str) -> type:
     module, _, cls = name.partition(":")
     if not cls:
         return _TYPES[name]
-    if (module, cls) != _QGIS_LAYER and not (module.startswith(_DECLARATIONS) and cls.isidentifier()):
+    if (module, cls) not in (_QGIS_LAYER, _RUN_STATE) and not (module.startswith(_DECLARATIONS) and cls.isidentifier()):
         raise ValueError("Invalid reviewed declaration.")
     result = getattr(importlib.import_module(module), cls)
     if not isinstance(result, type) or result.__module__ != module:

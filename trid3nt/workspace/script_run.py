@@ -197,11 +197,19 @@ def interruptible():
     """Let the existing cancelled-task solver path kill the box and finish its record."""
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
+    from trid3nt.solver.solver import ask_cancel
+
+    def timed_out() -> None:
+        ask_cancel("SCRIPT_TIME_BUDGET")
+        task.cancel()
+
     loop.add_signal_handler(signal.SIGTERM, task.cancel)
+    loop.add_signal_handler(signal.SIGUSR1, timed_out)
     try:
         yield
     finally:
         loop.remove_signal_handler(signal.SIGTERM)
+        loop.remove_signal_handler(signal.SIGUSR1)
 
 
 def input_identity(lock: Any, template: str) -> str:

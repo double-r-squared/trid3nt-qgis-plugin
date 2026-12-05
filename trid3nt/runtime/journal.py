@@ -148,13 +148,12 @@ def build_record(*, run_id: str | None, engine: str | None,
                  outputs: Sequence[Mapping[str, Any]] = (),
                  mesh: Mapping[str, Any] | None = None,
                  settings: Mapping[str, Mapping[str, Any]] = {},
-                 stopped: str | None = None,
-                 check_steps: int | None = None,
+                 stop: Mapping[str, Any] | None = None,
+                 state: Mapping[str, Any] | None = None,
                  study: Mapping[str, Any] | None = None,
                  case_script: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One run record, from what the publish stage already holds.
-    ``stopped`` is the sentence of a run the user stopped, whose outputs are partial; none on a run that ended.
-    ``check_steps`` is the step count a check run stopped its solve at; none on a full-length run.
+    ``stop`` states the reason and the engine's last known step and time.
     ``study`` names the study whose best parameters the run was solved with, and keeps its last ensemble or its iterations; none on any other run.
     ``template`` is the workflow that ran, ``case`` the case it ran in; ``model`` and ``version`` name the SDK model it was
     filled from and the hash of that model's stated values, none on a call; ``strict`` whether an unresolved coverage
@@ -183,8 +182,8 @@ def build_record(*, run_id: str | None, engine: str | None,
                           **{k: dict(row[k]) for k in ("accuracy", "zero_accuracy") if row.get(k)}}
                    for name, row in inputs.items()},
         "correct_end": correct_end,
-        "stopped": stopped,
-        "check_steps": check_steps,
+        "stop": dict(stop) if stop is not None else {"reason": "end", "at_step": None, "at_time": None},
+        **({"state": dict(state)} if state is not None else {}),
         # The mesh content key, and on a reuse the run that built it.
         "mesh": {"mesh_size_m": getattr(result, "mesh_size_m", None),
                  **{k: mesh.get(k) if isinstance(mesh, Mapping) else None
