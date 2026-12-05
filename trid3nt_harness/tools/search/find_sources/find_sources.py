@@ -105,6 +105,7 @@ async def find_sources(
             f"no registered source states coverage of {data_class!r}: nothing "
             "here can say where it is measured. State the value on the call.")
     asked = Need(slot=data_class, data_class=data_class, lon=lon, lat=lat,
+                 aoi=tuple(bbox) if bbox is not None else None,
                  opens=opens, until=until, frame=str(frame or ""))
     choice = match(asked, candidates)
     rows = {(name, row.kind): row for name, row in candidates}

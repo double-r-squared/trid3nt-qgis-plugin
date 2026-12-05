@@ -10,9 +10,11 @@ def _record(root, name, rings, data_class="terrain", geometry="polygon"):
     path = root / name / "source.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump({
-        "name": name,
-        "output": {"layer_type": "vector", "style": {"geometry": geometry}},
-        "coverage": [{"data_class": data_class, "extent": {"rings": rings}}],
+        "name": name, "source_class": name, "shape": "vector-fgb",
+        "endpoints": {"data": {"url": "https://example.com"}},
+        "output": {"layer_type": "vector", "ext": "fgb", "style": {"geometry": geometry}},
+        "cache": {"ttl_class": "static-30d"}, "payload_estimate": {"model": "bbox_area", "mb_per_sq_deg": 1},
+        "coverage": [{"data_class": data_class, "kind": "measured", "extent": {"kind": "surface" if rings else "service", "rings": rings or []}, "window": {"series": False}}],
     }))
     return path
 
@@ -27,14 +29,14 @@ def test_fraction_and_filters(tmp_path):
     _record(root, "partial", _box(0, 3))
     _record(root, "miss", _box(20, 21))
     _record(root, "undisclosed", None)
-    _record(root, "other_type", _box(0, 10), "water")
+    _record(root, "other_type", _box(0, 10), "hydrography")
     _record(root, "other_geometry", _box(0, 10), geometry="line")
     table = index(root=root, cache_dir=cache)
     rows = search((0, 0, 10, 1), "terrain", "polygon", table=table)
     assert [row["id"] for row in rows] == ["full", "partial", "miss", "undisclosed"]
     assert [row["fraction"] for row in rows[:3]] == pytest.approx([1, .3, 0], abs=1e-5)
     assert rows[3]["fraction"] is None
-    assert [row["id"] for row in search((0, 0, 10, 1), "water", table=table)] == ["other_type"]
+    assert [row["id"] for row in search((0, 0, 10, 1), "hydrography", table=table)] == ["other_type"]
 
 
 def test_changed_source_rebuilds_index(tmp_path):
@@ -47,3 +49,27 @@ def test_changed_source_rebuilds_index(tmp_path):
     assert first != second
     assert path.exists()
     assert search((0, 0, 10, 1), "terrain", table=second)[0]["fraction"] == pytest.approx(1)
+
+
+def test_index_uses_declaration_loader(monkeypatch, tmp_path):
+    from trid3nt.sources import catalog
+    calls = []
+    monkeypatch.setattr(catalog, "source_rows", lambda root: {})
+    monkeypatch.setattr(catalog, "declared_specs", lambda: calls.append(True) or {})
+    catalog.index(cache_dir=tmp_path)
+    assert calls == [True]
+
+
+def test_spatial_install_failure_is_typed(monkeypatch):
+    import duckdb
+    from trid3nt.sources import catalog
+    from trid3nt.errors import DeclarativeError
+    class Connection:
+        def execute(self, statement):
+            raise duckdb.Error("unavailable")
+        def close(self):
+            pass
+    monkeypatch.setattr(catalog.duckdb, "connect", lambda: Connection())
+    with pytest.raises(DeclarativeError) as caught:
+        catalog._connection()
+    assert caught.value.error_code == "DUCKDB_SPATIAL_UNAVAILABLE"

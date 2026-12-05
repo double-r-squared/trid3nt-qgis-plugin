@@ -45,6 +45,7 @@ class Need:
     data_class: str
     lon: float | None = None
     lat: float | None = None
+    aoi: tuple[float, float, float, float] | None = None
     #: The instants the run opens and closes at, ISO. A series source that does
     #: not span them has no record for this run, and a run that states NEITHER
     #: asks no series source at all - a record has to be a record OF something.
@@ -108,7 +109,7 @@ def covered_sources() -> frozenset[str]:
 
 
 def match(need: Need,
-          candidates: Sequence[tuple[str, Coverage]]) -> SourceChoice:
+          candidates: Sequence[tuple[str, Coverage]] | None = None) -> SourceChoice:
     """The ranked list for one need, PURE over the declarations it is handed.
 
     Survivors first in rank order, then what each filter excluded and why. The
@@ -116,24 +117,39 @@ def match(need: Need,
     return ranked_choice(need, candidates)[0]
 
 
-def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]], *,
+def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None = None, *,
                   supplied: Collection[str] = ()) -> tuple[SourceChoice, tuple[str, ...]]:
     """Return the card and the complete ordered list of eligible source names."""
     kept: list[tuple[tuple[float, ...], str, Coverage]] = []
     dropped: list[SourceOption] = []
-    rows = [(name, coverage) for name, coverage in candidates
+    default_candidates = candidates is None
+    rows = [(name, coverage) for name, coverage in (sources_with_coverage() if default_candidates else candidates)
             if coverage.data_class == need.data_class]
     # ``of`` FILTERS BY QUANTITY only where some row of the class publishes that quantity; anywhere else it is a column word.
     by_quantity = bool(need.of) and need.of in {
         _quantity(name) for name, _coverage in rows}
-    for name, coverage in rows:
+    fractions = {}
+    if need.aoi is not None:
+        from trid3nt.sources.catalog import search
+        if default_candidates:
+            indexed = sorted(search(need.aoi, need.data_class), key=lambda item: item["position"])
+            by_name = {}
+            for item in indexed:
+                by_name.setdefault(item["id"], []).append(item["fraction"])
+            for position, (name, _coverage) in enumerate(rows):
+                if by_name.get(name):
+                    fractions[position] = by_name[name].pop(0)
+        else:
+            fractions = {item["position"]: item["fraction"] for item in
+                         search(need.aoi, need.data_class, candidates=rows)}
+    for position, (name, coverage) in enumerate(rows):
         reason = (_no_moment(need, coverage) or _unaskable(name, coverage, need, supplied=supplied)
                   or _wrong_shape(name, need)
-                  or _excluded(need, coverage, name, by_quantity))
+                  or _excluded(need, coverage, name, by_quantity, fractions.get(position)))
         if reason:
             dropped.append(_option(name, coverage, need, excluded=reason))
             continue
-        kept.append((_rank(need, coverage), name, coverage))
+        kept.append((_rank(need, coverage, fractions.get(position)), name, coverage))
     kept.sort(key=lambda row: row[0])
     survivors = [_option(name, coverage, need) for _key, name, coverage in kept]
     tie = len(kept) > 1 and kept[0][0] == kept[1][0]
@@ -495,19 +511,21 @@ def _quantity(name: str) -> str:
 
 
 def _excluded(need: Need, coverage: Coverage, name: str = "",
-              by_quantity: bool = False) -> str:
+              by_quantity: bool = False, fraction: float | None = None) -> str:
     """Why a filter drops this source, or "" where it survives; the window is hard for a SERIES only, the datum is never a filter."""
     unpublished = (_other_quantity(name, need) if by_quantity
                    else _unpublished(need, coverage))
     if unpublished:
         return unpublished
+    if coverage.extent.kind == "surface" and fraction == 0.0:
+        return f"does not reach this place: {coverage.extent.note or 'stated extent'}"
     if need.lon is not None and need.lat is not None:
         extent = _station_set(coverage)
         if need.data_class == _ON_THE_WATER and need.water is not None:
             off = _off_the_water(need, extent)
             if off:
                 return off
-        else:
+        elif coverage.extent.kind == "stations" or (need.aoi is None and coverage.extent.kind == "surface"):
             away = extent.distance_km(need.lon, need.lat)
             reach = coverage.reach_km or 0.0
             if away > reach:
@@ -605,13 +623,15 @@ def _outside_window(need: Need, coverage: Coverage) -> str:
     return ""
 
 
-def _rank(need: Need, coverage: Coverage) -> tuple[float, ...]:
+def _rank(need: Need, coverage: Coverage, fraction: float | None = None) -> tuple[float, ...]:
     """The sort key, on FACTS, in the order they decide: provenance kind, distance, cell against the mesh, recency, datum.
 
     A source coarser than the mesh ranks below every source that resolves it; among those the finer ranks first. Lower sorts earlier."""
     return (float(PROVENANCE_KINDS.index(coverage.kind)),
-            _distance_km(need, coverage), _cell_rank(need, coverage),
-            -_recency(coverage), 0.0 if _on_frame(need, coverage) else 1.0)
+            1.0 if fraction is None else 0.0, 0.0 if fraction is None else -fraction,
+            _distance_km(need, coverage) if coverage.extent.kind == "stations" else 0.0,
+            _cell_rank(need, coverage), -_recency(coverage),
+            0.0 if _on_frame(need, coverage) else 1.0)
 
 
 def _distance_km(need: Need, coverage: Coverage) -> float:

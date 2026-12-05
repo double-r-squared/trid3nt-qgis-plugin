@@ -477,8 +477,7 @@ async def _ranked(env: _Env, decl: Input, data_class: str,
     """What the match RANKS for this slot over one class, nothing produced.
 
     A named row is matched for the class it serves, so its ask is the one that class states."""
-    return match(await _need(env, decl, data_class, label),
-                 sources_with_coverage())
+    return match(await _need(env, decl, data_class, label))
 
 
 async def _chain_context(env: _Env, decl: Input) -> dict[str, Any]:
@@ -517,6 +516,8 @@ async def _chain_request(env: _Env, decl: Input, source: str,
         if old["source_version"] == source_version:
             return {key: old[key] for key in keys}
     need = await _need(env, decl, decl.data_class, decl.name, explicit_point=True)
+    if region is not None:
+        need = dataclasses.replace(need, aoi=tuple(region))
     if source:
         candidates = [(source, row) for row in spec.coverage]
     else:
@@ -742,7 +743,12 @@ async def _need(env: _Env, decl: Input, data_class: str,
     seed = await _seed(env, decl)
     lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
+    dom = current_domain()
+    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env))
+            if dom is not None and dom.bbox else
+            None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)))
     return Need(slot=label, data_class=data_class, lon=lon, lat=lat,
+                aoi=tuple(bbox) if bbox is not None else None,
                 geometry=decl.geometry or getattr(decl.slot, "reads", ""),
                 opens=str(opens) if opens else None,
                 until=_closes(opens, _window(env, decl)), frame=_frame(env),

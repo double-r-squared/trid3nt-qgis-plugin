@@ -8,6 +8,7 @@ The session's `fetch` tool resolves a source or held request through this catalo
 
 | file | what it is |
 | --- | --- |
+| `catalog.py` | The spatial coverage index and AOI fraction search. |
 | `declared.py` | The source rows by name, read off the tree without parsing a row or importing a fetcher. |
 | `_fetch_common.py` | The typed fetch errors and bbox helpers every fetcher shares. |
 | `_public_s3.py` | Anonymous access to public AWS S3 buckets, independent of the caller's credentials. |
