@@ -20,3 +20,4 @@ offset to `to_datum` where the source does not publish one. Every refusal is an 
 | `mark_lake_outlets.py` | `mark_lake_outlets` - the flowline each lake drains into, as a key a lake-to-stream mover pairs on. |
 | `merge_surfaces.py` | `merge_surfaces` - ranked surfaces merged, the measured one winning where it measured. |
 | `to_datum.py` | `to_datum` - move a raster to a named vertical datum using a published or official offset. |
+| `to_elevation.py` | `to_elevation` - turn a measured depth-below-datum raster into elevation on the same datum. |
