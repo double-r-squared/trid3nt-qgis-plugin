@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Mapping
@@ -83,6 +84,8 @@ async def point(value: Any, *, label: str = "point",
     and a place name refuses naming ``geocode_location``."""
     if value is None or isinstance(value, Point):
         return value
+    if isinstance(value, os.PathLike) or hasattr(value, "__geo_interface__"):
+        return await asyncio.to_thread(_from_layer, value, label, code)
     if isinstance(value, Mapping):
         return _from_mapping(value, label, code)
     if isinstance(value, str):

@@ -492,7 +492,9 @@ async def solve(handoff: dict[str, Any], tell: Any) -> None:
     template = handoff["template"]
     workflow = case._pinned(template)
     if configuration := handoff.get("configuration"):
-        model = Model(case, workflow, configuration["inputs"], template=template)
+        from trid3nt.inputs.link_values import restore_scientific
+
+        model = Model(case, workflow, restore_scientific(configuration["inputs"], case), template=template)
         model._restore_configuration(configuration)
         workflow = model._workflow
     deck = load_deck(handoff["deck"], workflow)

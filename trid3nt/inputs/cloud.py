@@ -25,6 +25,14 @@ def cloud(source: Any, *, fields: Mapping[str, Member] | None = None, producer: 
     """A fetched record -> the cloud_octas series of the nearest source that brackets the run."""
     if source is None:
         return None
+    import pandas as pd
+    from .link_values import file_series
+
+    source = file_series(source)
+    if isinstance(source, pd.Series):
+        return weather({"cloud_octas": source}, at=at, window_s=window_s, label=label, code=code)
+    if isinstance(source, Mapping) and isinstance(source.get("cloud_octas"), pd.Series):
+        return weather({"cloud_octas": source["cloud_octas"]}, at=at, window_s=window_s, label=label, code=code)
     stated = {name: member for name, member in (fields or _UNSOURCED).items() if name in _KEPT}
     if "cloud_cover" not in stated:
         raise ObservationError(code, f"{label} maps no 'cloud_cover' member, so it reports no cloud: "

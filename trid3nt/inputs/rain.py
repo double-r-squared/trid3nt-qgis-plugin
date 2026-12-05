@@ -67,6 +67,16 @@ def rain(source: Any, *, fields: Mapping[str, Member] | None = None, producer: s
         return None
     if isinstance(source, (Rain, DesignStorm)):
         return source
+    import pandas as pd
+    from .link_values import file_series
+
+    source = file_series(source)
+    if isinstance(source, pd.Series):
+        from .link_values import series_record
+
+        source = series_record(source)
+    if isinstance(source, Mapping) and "time" in source and "series" in source and not fields:
+        source = {**source, "times": source["time"], "precip_mm": source["series"]}
     if isinstance(source, Mapping) and not fields and "mm_per_day" in source:
         return DesignStorm(source["mm_per_day"], source.get("hours"))
     if isinstance(source, Mapping) and not fields and "values" in source:

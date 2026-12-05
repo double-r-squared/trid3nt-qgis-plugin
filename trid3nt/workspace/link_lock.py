@@ -139,7 +139,14 @@ class Values:
                 return f"s3://{relative}"
 
             primary = None
-            if kind in {"frame", "array", "pandas_series", "pandas_frame"}:
+            if kind == "series_map":
+                items = {}
+                for name, item in payload["items"].items():
+                    relative = self._artifact(Path(item["path"]))
+                    refs[relative] = Path(relative).stem
+                    items[name] = {**item, "path": relative}
+                payload = {"items": items}
+            elif kind in {"frame", "array", "pandas_series", "pandas_frame"}:
                 primary = self._artifact(Path(payload["path"]))
                 refs[primary] = Path(primary).stem
                 payload = {**payload, "path": primary}
@@ -147,8 +154,8 @@ class Values:
                 from trid3nt.inputs.geometry import source_uri
 
                 uri = source_uri(value)
-                if isinstance(uri, (str, Path)):
-                    preserved = object_ref(str(uri))
+                if isinstance(uri, (str, os.PathLike)):
+                    preserved = object_ref(os.fspath(uri))
                     primary = preserved[5:]
                     if isinstance(payload, Mapping):
                         payload = {**payload, "uri": preserved}

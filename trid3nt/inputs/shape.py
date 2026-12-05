@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -48,10 +49,13 @@ def shape(value: Any, *, label: str = "shape", code: str = _CODE) -> Shape | Non
     if callable(collection):
         # A typed slot value reads as the geometry it is: a domain is its polygon and the stretches of its edge.
         return Shape(collection(), getattr(value, "name", None))
+    if isinstance(value, os.PathLike) or hasattr(value, "__geo_interface__"):
+        return Shape(_collection(read_geometry_doc(value)))
     if isinstance(value, Mapping):
         return Shape(_collection(value), _named(value))
     uri = getattr(value, "uri", None) or (value if isinstance(value, str) else None)
-    if isinstance(uri, str) and uri.strip().startswith(_LAYER_SCHEMES):
+    if isinstance(uri, str) and (uri.strip().startswith(_LAYER_SCHEMES)
+                                 or uri.lower().endswith((".geojson", ".json", ".fgb", ".gpkg", ".shp", ".parquet"))):
         doc = read_geometry_doc(uri.strip())
         logger.info("%s: read from %s", label, uri)
         return Shape(_collection(doc))

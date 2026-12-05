@@ -50,6 +50,8 @@ def source_uri(source: Any) -> Any:
     A model with a ``uri``, a mapping carrying one, and a bare path all name the
     same file, so all three enter here."""
     uri = getattr(source, "uri", None)
+    if uri is not None and not isinstance(uri, (str, os.PathLike)):
+        uri = None
     if uri is None and isinstance(source, Mapping):
         uri = source.get("uri")
     return source if uri is None else uri
@@ -60,9 +62,20 @@ def read_geometry_doc(source: Any) -> dict[str, Any]:
     from trid3nt.routines._hydrology_common import _stage_uri_local
 
     resolved = source_uri(source)
+    import geopandas as gpd
+
+    if isinstance(resolved, gpd.GeoDataFrame):
+        if resolved.crs is None:
+            raise GeometryReadError("GEOMETRY_CRS_MISSING", "A vector input needs a CRS.")
+        from .link_values import _METADATA
+
+        return {**json.loads(resolved.to_crs(4326).to_json()),
+                **{key: item for key in _METADATA if (item := resolved.attrs.get(key)) is not None}}
+    if not isinstance(resolved, Mapping) and hasattr(resolved, "__geo_interface__"):
+        return dict(resolved.__geo_interface__)
     if isinstance(resolved, Mapping):
         return dict(resolved)
-    text = str(resolved).strip()
+    text = (os.fspath(resolved) if isinstance(resolved, os.PathLike) else str(resolved)).strip()
     if text.startswith("{"):
         return json.loads(text)
     if text.lower().endswith((".geojson", ".json")):
@@ -79,7 +92,10 @@ def read_geometry_doc(source: Any) -> dict[str, Any]:
 
     with tempfile.TemporaryDirectory(prefix="trid3nt_geom_") as tmpdir:
         path = _stage_uri_local(text, tmpdir, "geometry")
-        frame = gpd.read_file(path).to_crs(4326)
+        frame = (gpd.read_parquet(path) if path.lower().endswith(".parquet") else gpd.read_file(path))
+        if frame.crs is None:
+            raise GeometryReadError("GEOMETRY_CRS_MISSING", "A vector input needs a CRS.")
+        frame = frame.to_crs(4326)
         # A date-typed column is no JSON: it reads back as the ISO 8601 text of its instant, never dropped.
         for column in frame.columns[frame.dtypes.astype(str).str.startswith("datetime")]:
             frame[column] = frame[column].map(lambda t: None if t is None or t != t else t.isoformat())
@@ -229,7 +245,9 @@ def artifact_class(value: Any) -> str | None:
     """``raster`` | ``mesh`` | ``vector`` for a supplied artifact, or ``None``.
     Read off the URI SUFFIX only. ``None`` means unclassifiable and is never
     grounds for a refusal."""
-    uri = getattr(value, "uri", None) or (value if isinstance(value, str) else None)
+    uri = source_uri(value)
+    if isinstance(uri, os.PathLike):
+        uri = os.fspath(uri)
     if not isinstance(uri, str):
         return None
     stem = uri.split("?", 1)[0].rstrip("/")

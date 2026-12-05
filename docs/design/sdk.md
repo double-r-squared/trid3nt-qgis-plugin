@@ -467,6 +467,24 @@ Processing receives staged files from the graph, independent of canvas aliases. 
 Explicit PyQGIS source uses `await pyqgis(code)` from `trid3nt.qgis` in a live session. The exact source is presented
 for approval on every execution, including in AUTO. A missing session cannot approve or execute code.
 
+## Scientific values at input boundaries
+
+A pipe receives a GeoDataFrame, a georeferenced rioxarray DataArray, or a
+pandas Series indexed by time, as appropriate to the input. GeoDataFrame and
+geo-interface inputs retain their feature properties; projected geometry is
+converted to longitude/latitude at geometry slots. Extents also accept a
+georeferenced raster or raster path. Bed accepts a DataArray on its declared
+vertical frame; select one raster time or band before supplying it. Observation
+and rain accept timestamped Series with their units stated in `attrs`; the
+existing temporal gap and selected-time checks apply. Scalar, mesh and run
+values do not acquire an implicit pipe representation.
+
+Weather and wave inputs accept a mapping from quantity names to timestamped
+Series, each with its units in `attrs`. Their stated station and reference time
+must agree. Cloud also accepts a single Series. Single-series parquet files use
+the same ingestion. Stated scientific values are content-pinned with their
+metadata so a finished version can reconstruct its inputs.
+
 ## Coverage and strictness
 
 ```python

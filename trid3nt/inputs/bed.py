@@ -46,6 +46,16 @@ def bed(value: Any, *, frame: Any = None, water: Any = None,
     """Read a raster, a case layer, or a stated depth in metres."""
     if isinstance(value, Bed) or value is None:
         return value
+    import rioxarray  # noqa: F401
+    import xarray as xr
+
+    if isinstance(value, xr.DataArray):
+        from .link_values import raster_layer
+
+        spatial = {value.rio.x_dim, value.rio.y_dim}
+        if any(value.sizes[dim] != 1 for dim in value.dims if dim not in spatial):
+            raise UserInputError(f"{label} needs one selected raster band or time.", code=code)
+        value = raster_layer(value)
     if isinstance(value, Mapping) and "depth_m" in value:
         value = value["depth_m"]
     if isinstance(value, (list, tuple)):
@@ -86,7 +96,7 @@ def _is_points(value: Any) -> bool:
     from .geometry import artifact_class, source_uri
 
     return (isinstance(value, Mapping) and "type" in value) \
-        or artifact_class(source_uri(value)) == "vector"
+        or hasattr(value, "__geo_interface__") or artifact_class(source_uri(value)) == "vector"
 
 
 def _by_id(value: Any) -> Any:

@@ -412,7 +412,12 @@ class Model:
             object.__setattr__(self, "_file_values", file_values)
             object.__setattr__(self, "_native_pending", False)
         from trid3nt.inputs.aquifer import _Measure
+        from trid3nt.inputs.link_values import scientific_snapshot
+
         def take_nested(value, path):
+            if (held := scientific_snapshot(value, self._case.take)) is not None:
+                self._taken[path] = held[1]
+                return value
             if isinstance(value, _Measure):
                 return value.model_copy(update={"value": take_nested(value.value, path)})
             if hasattr(value, "model_copy") and isinstance(getattr(value, "uri", None), str):
@@ -431,6 +436,9 @@ class Model:
 
         for name, value in self._stated.items():
             _, row = self._held(name)
+            if row.is_row and (held := scientific_snapshot(value, self._case.take)) is not None:
+                self._taken[name] = held[1]
+                continue
             if row.is_row and (isinstance(value, (Mapping, list, tuple, _Measure))
                                or hasattr(value, 'model_copy') and isinstance(getattr(value, 'uri', None), str)) \
                     and name not in self._taken:
@@ -529,10 +537,16 @@ class Model:
         composites = self._assembly_keywords()
         keywords = {key: value for key, value in self._keywords.items() if key not in composites}
         from trid3nt.inputs.aquifer import wire
+        from trid3nt.inputs.link_values import scientific_snapshot
+
+        def encode(value: Any) -> Any:
+            snapshot = scientific_snapshot(value, self._case.take)
+            return snapshot[0] if snapshot is not None else wire(value)
+
         return json.loads(json.dumps({"inputs": self._stated, "keywords": keywords, "strict": self.strict,
                                       "native_study": self._native_study,
                                       **({"plan": self._plan_state()} if self._plan or composites else {}),
-                                      **({"chains": declaration(self._chains)} if self._chains else {})}, default=wire))
+                                      **({"chains": declaration(self._chains)} if self._chains else {})}, default=encode))
 
     def _wire(self) -> dict[str, Any]:
         return {**self._stated, **self._chains, **({"keywords": dict(self._keywords)} if self._keywords else {})}
@@ -608,7 +622,13 @@ class Model:
                   **({"plan": self._plan_state()} if self._plan else {}),
                   **({"chains": declaration(self._chains)} if self._chains else {}),
                   **({"strict": True} if self.strict else {})}
-        return hashlib.sha256(json.dumps(stated, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+        from trid3nt.inputs.link_values import scientific_identity
+
+        def encode(value: Any) -> Any:
+            identity = scientific_identity(value)
+            return identity if identity is not None else str(value)
+
+        return hashlib.sha256(json.dumps(stated, sort_keys=True, default=encode).encode("utf-8")).hexdigest()
 
     def _named(self) -> dict[str, str]:
         return {"name": self._template.key, "version": self.version, "template_path": self._template.path,

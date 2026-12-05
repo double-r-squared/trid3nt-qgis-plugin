@@ -101,6 +101,11 @@ def weather(source: Any, *, fields: Mapping[str, Member] | None = None, producer
     one quantity is still that station."""
     if source is None:
         return None
+    from .link_values import named_series
+
+    named = named_series(source, label)
+    if named is not None:
+        return _named_weather(*named, at=at, window_s=window_s, label=label, code=code)
     fields = dict(fields) if fields else dict(_UNSOURCED)
     for member in ("site", "time"):
         if member not in fields:
@@ -140,12 +145,37 @@ def weather(source: Any, *, fields: Mapping[str, Member] | None = None, producer
         "by: " + "; ".join(refusals))
 
 
+def _named_weather(values: Mapping[str, Any], site: str, reference: Any, *,
+                   at: Any, window_s: Any, label: str, code: str) -> Weather:
+    members = {**_MEMBER, "vapour_pressure_pa": "vapour_pressure"}
+    unknown = set(values) - set(members)
+    if unknown:
+        raise ObservationError(code, f"{label} does not recognize quantities: {', '.join(sorted(unknown))}.")
+    if "vapour_pressure_pa" in values and ({"dew_point_c", "relative_humidity_pct"} & set(values)):
+        raise ObservationError(code, f"{label} must state one humidity measure, not several.")
+    fields = {"site": Member(field="station"), "time": Member(field="time"),
+              **{members[name]: Member(field=name, unit=series.attrs["units"]) for name, series in values.items()}}
+    rows: dict[Any, dict[str, Any]] = {}
+    for name, series in values.items():
+        for stamp, value in series.items():
+            rows.setdefault(stamp, {"station": site, "time": stamp.isoformat()})[name] = value
+    read = _Reader(fields, label, label, code, members=members)
+    records = [read.record(rows[stamp]) for stamp in sorted(rows)]
+    try:
+        columns, short, opens, _untabled = _series(records, read, at if at is not None else reference, window_s)
+    except ValueError as exc:
+        raise ObservationError(code, f"{label} series cannot cover the run: {exc}") from exc
+    return Weather(columns=columns, short=short, opens=opens, site_id=site)
+
+
 class _Reader:
     """A source's map over its observations: which quantities it reports, and one observation read through it."""
 
-    def __init__(self, fields: Mapping[str, Member], producer: str, label: str, code: str) -> None:
+    def __init__(self, fields: Mapping[str, Member], producer: str, label: str, code: str,
+                 *, members: Mapping[str, str] = _MEMBER) -> None:
         self.fields, self.producer, self.label, self.code = fields, producer, label, code
-        self.reports = {name for name, member in _MEMBER.items() if member in fields}
+        self.members = members
+        self.reports = {name for name, member in members.items() if member in fields}
         if self.reports & {"dew_point_c", "relative_humidity_pct"}:
             self.reports |= set(_HUMIDITY)
 
@@ -158,7 +188,7 @@ class _Reader:
     def values(self, rec: Record, untabled: dict[str, int]) -> dict[str, float]:
         """One observation -> every quantity it carries a readable value of; a code its table lacks gives none, counted."""
         read: dict[str, float] = {}
-        for name, member in _MEMBER.items():
+        for name, member in self.members.items():
             if member not in self.fields:
                 continue
             try:
@@ -181,12 +211,13 @@ class _Reader:
             return round(convert(value, unit, "degC"), 3)
         if name == "rain_mm":
             return round(convert(max(0.0, value), unit, "mm"), 3)
-        factor = _TO_UNITS[name].get(spelling(unit))
+        unit_name = "pressure_pa" if name == "vapour_pressure_pa" else name
+        factor = _TO_UNITS[unit_name].get(spelling(unit))
         if factor is None:
             raise ObservationError(
                 self.code, f"{self.label} states {_MEMBER[name]!r} in {unit or 'no unit'!r}, "
                 f"which weather does not carry as {UNITS[name]}: its source states the unit "
-                f"on the member, one of {', '.join(sorted(_TO_UNITS[name]))}.")
+                f"on the member, one of {', '.join(sorted(_TO_UNITS[unit_name]))}.")
         read = value * factor
         if name == "wind_from_deg":
             return round(read % 360.0, 1)

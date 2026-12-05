@@ -40,8 +40,10 @@ class Version(dict):
             pending = (self["called_templates"][upstream]["module"], base.template)
         template = Template(key, declaration["path"], source_hash, upstream, upstream_hash,
                             key if declaration["path"] == "copied" else None)
+        from trid3nt.inputs.link_values import restore_scientific
+
         model = Model(self.case, load(source, path, name=upstream, upstream=pending),
-                      config["inputs"], template=template)
+                      restore_scientific(config["inputs"], self.case), template=template)
         model._restore_configuration(config)
         object.__setattr__(model, "_base_run", row.get("finished"))
         if model.version != self.version:

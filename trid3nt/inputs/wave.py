@@ -53,6 +53,11 @@ def wave(source: Any, *, near: Any = None, at: Any = None,
     when the run is about."""
     if source is None:
         return None
+    from .link_values import named_series
+
+    named = named_series(source, label)
+    if named is not None:
+        return _named_wave(*named, near=near, at=at, window_s=window_s, label=label, code=code, caption=caption)
     read = {
         name: _measured(source, dict(fields or {}), name, unit, measures, near=near, at=at,
                         window_s=window_s, label=label, code=code, producer=producer)
@@ -72,6 +77,29 @@ def wave(source: Any, *, near: Any = None, at: Any = None,
                  sampled=height.sampled, distance_km=height.distance_km)
     _journal(found, caption=caption or "the sea state")
     return found
+
+
+def _named_wave(values: Mapping[str, Any], site: str, reference: Any, *, near: Any,
+                at: Any, window_s: Any, label: str, code: str, caption: str) -> Wave:
+    required = {"height", "period", "from_direction"}
+    if set(values) != required:
+        raise ObservationError(code, f"{label} needs height, period and from_direction series.")
+    read = {name: observation(values[name], near=near, at=at, window_s=window_s,
+                              to_units=unit, label=f"{label} {name}", code=code)
+            for name, (unit, _measures) in (("height", _HEIGHT), ("period", _PERIOD),
+                                            ("from_direction", _BEARING))}
+    if len({item.sampled for item in read.values()}) != 1:
+        raise ObservationError(code, f"{label} series select different sample times.")
+    height, period, heading = read["height"], read["period"], read["from_direction"]
+    import math
+
+    if not all(math.isfinite(item.value) for item in read.values()) or period.value <= 0:
+        raise ObservationError(code, f"{label} needs finite measurements and a positive period.")
+    result = Wave(height_m=height.value, peak_period_s=period.value, from_direction_deg=heading.value,
+                  site_id=site or None, site_name=height.site_name, sampled=height.sampled,
+                  distance_km=height.distance_km)
+    _journal(result, caption=caption or "the sea state")
+    return result
 
 
 def _measured(source: Any, fields: Mapping[str, Member], name: str, unit: str,

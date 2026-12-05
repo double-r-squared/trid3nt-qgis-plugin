@@ -8,6 +8,7 @@ import asyncio
 import json
 import math
 import numbers
+import os
 import re
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
@@ -96,6 +97,16 @@ async def extent(value: Any, *, label: str = "extent",
     place name refuses naming ``geocode_location``."""
     if value is None or isinstance(value, Extent):
         return value
+    import rioxarray  # noqa: F401
+    import xarray as xr
+
+    if isinstance(value, xr.DataArray):
+        return Extent(_raster_bounds(value.rio.bounds(), value.rio.crs, label, code))
+    if isinstance(value, (str, os.PathLike)) and os.fspath(value).lower().endswith((".tif", ".tiff")):
+        return Extent(await asyncio.to_thread(_raster_file_bounds, os.fspath(value), label, code))
+    if isinstance(value, os.PathLike) or hasattr(value, "__geo_interface__"):
+        doc = await asyncio.to_thread(read_geometry_doc, value)
+        return Extent(_bounds(doc, label, code))
     if isinstance(value, Mapping):
         return _from_mapping(value, label, code)
     if isinstance(value, str):
@@ -157,3 +168,21 @@ def _bounds(doc: Any, label: str, code: str) -> tuple[float, float, float, float
             f"the geometry supplied as {label} carries no coordinates to take "
             "bounds from.", code=code)
     return lonlat_bbox((min(xs), min(ys), max(xs), max(ys)), label=label, code=code)
+
+
+def _raster_bounds(bounds: Any, crs: Any, label: str, code: str) -> tuple[float, float, float, float]:
+    from rasterio.warp import transform_bounds
+
+    if crs is None:
+        raise UserInputError(f"{label} raster needs a CRS.", code=code)
+    return lonlat_bbox(transform_bounds(crs, "EPSG:4326", *bounds), label=label, code=code)
+
+
+def _raster_file_bounds(uri: str, label: str, code: str) -> tuple[float, float, float, float]:
+    import tempfile
+    import rasterio
+    from trid3nt.routines._hydrology_common import _stage_uri_local
+
+    with tempfile.TemporaryDirectory(prefix="extent-") as scratch:
+        with rasterio.open(_stage_uri_local(uri, scratch, "extent")) as source:
+            return _raster_bounds(source.bounds, source.crs, label, code)

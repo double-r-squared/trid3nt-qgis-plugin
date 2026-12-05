@@ -49,8 +49,13 @@ of their results.
 
 The pipe reads a vector as a GeoDataFrame with its CRS, a raster as a rioxarray
 DataArray, and a temporal record as a pandas Series or a DataFrame with a
-DatetimeIndex. Scientific metadata is retained with the result. Each branch
-decodes a fresh value. The cache key includes callable identity and source,
+DatetimeIndex. Scientific metadata is retained with the result. Vector slots accept
+GeoDataFrames, geo-interface geometries and paths, with explicit CRS converted to
+longitude/latitude at ingestion. Raster slots accept georeferenced DataArrays and
+paths; a time-varying raster must have a time selected before it fills a slot.
+Observation and rain slots read timestamped Series with their stated units and
+preserve gaps and the selected observation time. Unsupported scalar, mesh and run
+pipe inputs refuse by name. Each branch decodes a fresh value. The cache key includes callable identity and source,
 effective arguments, upstream digests and library versions. Closures, functions
 that read implicit globals and callables without stable source run each fill
 and issue a note. Eager Python runs as the script executes. The lock records the

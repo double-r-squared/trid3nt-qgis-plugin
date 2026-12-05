@@ -287,6 +287,19 @@ def observation(source: Any, *, near: Any = None, fields: Mapping[str, Member] |
     A record reads by ``fields``, the map its ``producer`` states, its accuracy beside it where the map cites one."""
     if source is None:
         return None
+    import pandas as pd
+    from .link_values import file_series
+
+    source = file_series(source)
+    if isinstance(source, pd.Series):
+        from .link_values import series_record
+
+        source = series_record(source)
+    if isinstance(source, Mapping) and "time" in source and "series" in source:
+        props = {**source, "unit": source.get("units"), "time_series_csv": "\n".join(
+            f"{stamp},{value}" for stamp, value in zip(source["time"], source["series"], strict=True))}
+        source = {"type": "Feature", "geometry": None, "properties": props,
+                  "vertical_datum": source.get("vertical_datum")}
     measures, opens = caption or "this value", _opening(caption)
     stated = _stated(source)
     if stated is not None:
@@ -446,7 +459,7 @@ def _found(source: Any, feature: Mapping[str, Any], sampled: str | None, raw: fl
         series=_series(rec, rec.unit("series") or units,
                        to_units, shift + convert(zero, units, to_units)
                        if to_units is not None else shift + zero,
-                       label, at, window_s, quantity))
+                       label, at if at is not None else props.get("reference_time"), window_s, quantity))
 
 
 def sited(at: Any) -> bool:

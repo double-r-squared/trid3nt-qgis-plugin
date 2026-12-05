@@ -43,8 +43,13 @@ def soil(value: Any, *, label: str = "soil") -> _Soil | None:
         missing = ", ".join(sorted(expected.keys() - layers.keys()))
         raise UserInputError(f"{label} needs a named Green-Ampt bundle. Missing: {missing or 'valid quantities'}.",
                              code="SOIL_BUNDLE_REQUIRED")
+    import xarray as xr
+    from .link_values import raster_layer
+
     for name, units in expected.items():
         layer = layers[name]
+        if isinstance(layer, xr.DataArray):
+            layer = layers[name] = raster_layer(layer)
         fields = layer if isinstance(layer, Mapping) else {"layer_type": getattr(layer, "layer_type", None),
                                                            "units": getattr(layer, "units", None)}
         uri = source_uri(layer)
