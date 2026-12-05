@@ -161,6 +161,8 @@ class _Env:
     published_units: Mapping[str, str] = field(default_factory=dict)
     #: The engine lays its own ladder of bed surfaces, so the bed slot neither merges nor fills.
     lays_own_bed: bool = False
+    #: The CRS the consumer reads an input in, by input name; a source that takes a target CRS is asked in it.
+    read_frames: Mapping[str, str] = field(default_factory=dict)
 
 
 def _data_step_label(name: str) -> str:
@@ -854,7 +856,7 @@ async def _ask_for(env: _Env, choice: SourceChoice,
     seed = await _seed(env, decl)
     lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
-    return filled(
+    return _in_frame(env, decl, choice, filled(
         choice, decl.name.replace("_", " "),
         _around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env)) if dom is not None and dom.bbox
         else None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)),
@@ -863,7 +865,15 @@ async def _ask_for(env: _Env, choice: SourceChoice,
              until=_closes(opens, _window(env, decl))),
         {"span_km": _span_km(env, decl), "of": _asked_of(decl, seed) or None,
          "measured": _measured(env, decl) or None,
-         "seed_point": None if lon is None or lat is None else [lon, lat]})
+         "seed_point": None if lon is None or lat is None else [lon, lat]}))
+
+
+def _in_frame(env: _Env, decl: Input, choice: SourceChoice, ask: dict[str, Any]) -> dict[str, Any]:
+    """The ask with the CRS the consumer reads this input in, when the picked source takes a target CRS."""
+    frame = env.read_frames.get(decl.name)
+    if frame and "target_crs" in getattr(_spec_of(choice.picked), "params", {}):
+        ask["target_crs"] = frame
+    return ask
 
 
 async def _with_the_upstream_stem(env: _Env, decl: Input, bbox: Sequence[float]) -> Sequence[float]:
@@ -1717,7 +1727,7 @@ def production(state: Fill) -> _Env:
             workflow=wf.name,
             window_s=wf.run_window_s(state.keywords), moment=wf.moment,
             slot_units=wf.slot_units(), captions=wf.captions,
-            lays_own_bed=wf.lays_own_bed,
+            lays_own_bed=wf.lays_own_bed, read_frames=wf.read_frames(),
             source_options={} if state.model is not None else None,
             choices={} if state.model is not None or current() is not None else None)
     state.env.run.update({row.name: getattr(state.inputs.get(row.name), "value", None)

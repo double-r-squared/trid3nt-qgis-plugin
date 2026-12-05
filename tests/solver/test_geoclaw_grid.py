@@ -27,6 +27,7 @@ from trid3nt.engines.geoclaw.authoring import (
     check_topofiles,
     grid_keywords,
 )
+from trid3nt.engines.geoclaw.authoring.grid import covered_by
 from trid3nt.engines.geoclaw.authoring.rundata import serialize
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO
@@ -203,7 +204,7 @@ def test_a_centre_header_one_cell_short_refuses_naming_the_shortfall(tmp_path):
 
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     text = str(caught.value)
-    assert "short by 0.5 deg (1 cell of 0.5 deg)" in text
+    assert "short by 0.5 deg (1 cell of topofile 1's own 0.5 deg)" in text
     assert "topofile 1 spans x -12.5..12," in text and "x -12.5..12.5" in text
 
 
@@ -232,7 +233,7 @@ def test_a_sliver_inside_the_old_percent_tolerance_still_refuses(tmp_path):
         check_topofile(_box_art(tmp_path), sliver)
 
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
-    assert "short by 0.12 deg (1.2 cells of 0.1 deg)" in str(caught.value)
+    assert "short by 0.12 deg (1.2 cells of topofile 1's own 0.1 deg)" in str(caught.value)
 
 
 def test_a_coarse_file_covering_to_its_own_half_cell_passes_beside_a_fine_one(tmp_path):
@@ -368,3 +369,17 @@ def test_a_flagregion_record_the_engine_cannot_hold_refuses_by_name(records):
     with pytest.raises(GeoclawError) as caught:
         _stated_regions({"FLAGREGION_FLAGREGIONS": records}, GEO)
     assert caught.value.error_code == "GEOCLAW_FLAGREGION_RECORD"
+
+
+def test_the_refusal_names_the_short_file_and_its_own_cell_not_the_finest():
+    # SYNTHETIC: a 0.5 degree file one cell short of the box, and a 0.01 degree inset file nearer the corner.
+    box = ([0.0, 0.0], [10.0, 10.0])
+    coarse = {"xll": 0.0, "yll": 0.0, "cellsize": 0.5, "ncols": 20, "nrows": 21, "registration": "centre"}
+    inset = {"xll": 9.0, "yll": 9.0, "cellsize": 0.01, "ncols": 100, "nrows": 100, "registration": "centre"}
+
+    with pytest.raises(GeoclawError) as caught:
+        covered_by(*box, [coarse, inset])
+
+    text = str(caught.value)
+    assert "short by 0.5 deg (1 cell of topofile 1's own 0.5 deg)" in text
+    assert "0.01 deg)" not in text.split("Fetch")[0].split("short by")[1].split("topofile 1 spans")[0]

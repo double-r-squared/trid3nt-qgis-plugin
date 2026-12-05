@@ -410,13 +410,20 @@ class GeoclawWorkflow(Workflow):
         """Every declared row: each is read without the grid recipe."""
         return tuple(row.name for row in self.inputs if row.is_row)
 
+    def _surfaces(self) -> tuple[Any, ...]:
+        return tuple(self.steering.ASSERTED.get('Topography') or ())
+
     def source_region(self, name: str, region: tuple[float, ...], run: Mapping[str, Any]) -> tuple[float, ...]:
         from .authoring.grid import topography_region
 
-        surfaces = self.steering.ASSERTED.get('Topography') or ()
-        if any(isinstance(item, Mapping) and item.get('surface') == name for item in surfaces):
+        if any(isinstance(item, Mapping) and item.get('surface') == name for item in self._surfaces()):
             return topography_region(region, run.get('level1_cell_m'))
         return region
+
+    def read_frames(self) -> Mapping[str, str]:
+        """A topofile is lon/lat, so each surface is read in EPSG:4326: a read in another frame loses its edges to the reprojection."""
+        return {item['surface']: "EPSG:4326" for item in self._surfaces()
+                if isinstance(item, Mapping) and isinstance(item.get('surface'), str)}
 
     async def _recipe(self, env: Any, recipe: Any, untaken: set[str]) -> dict[str, Any]:
         """The grid ask with every input it names read off the run; a rectangle or a domain stands as its box."""

@@ -277,6 +277,10 @@ class Workflow:
     def source_region(self, name: str, region: tuple[float, ...], run: Mapping[str, Any]) -> tuple[float, ...]:
         return region
 
+    def read_frames(self) -> Mapping[str, str]:
+        """The CRS each input is read in, by input name, where the consumer reads it in no other; none by default."""
+        return {}
+
     def sheet_doc(self) -> str | None:
         """The ENGINE SURFACE line of this template's docstring, or nothing.
 

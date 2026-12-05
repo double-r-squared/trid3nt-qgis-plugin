@@ -128,7 +128,7 @@ def test_a_fine_surface_inside_a_coarse_one_passes_and_a_gap_refuses(tmp_path):
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     text = str(caught.value)
     assert "topofile 1 spans x -120..-82" in text and "topofile 2" in text
-    assert "short by 24 deg (24 cells of 1 deg)" in text
+    assert "short by 24 deg (12 cells of topofile 1's own 2 deg)" in text
 
 
 def test_a_surface_alone_inside_the_box_refuses(tmp_path):
@@ -375,3 +375,90 @@ def test_a_utm_surface_loses_only_the_corner_wedges_its_reprojection_leaves(tmp_
     assert all(380_000.0 <= cx <= 680_000.0 and 5_000_000.0 <= cy <= 5_300_000.0
                for cx, cy in corners)
     assert not np.isnan(topo.Z).any()
+
+
+# SYNTHETIC lon/lat tile standing in for an ETOPO tile (15 arcsecond cells, a smooth ramp): verification only.
+_ETOPO_CELL = 15.0 / 3600.0
+
+
+def _etopo_like_tile(path: Path) -> str:
+    rows = cols = 3600
+    values = (np.add.outer(np.linspace(0.0, 1000.0, rows), np.linspace(0.0, 500.0, cols)) - 800.0).astype("float32")
+    with rasterio.open(path, "w", driver="GTiff", height=rows, width=cols, count=1, dtype="float32",
+                       crs="EPSG:4326", transform=from_origin(-135.0, 50.0, _ETOPO_CELL, _ETOPO_CELL)) as dst:
+        dst.write(values, 1)
+    return str(path)
+
+
+@pytest.mark.parametrize("box", [
+    (-128.632, 44.8667, -123.368, 49.1333),
+    (-124.6113, 46.3041, -123.9187, 47.2029),
+    (-127.0, 45.0, -125.0, 47.0),
+])
+def test_a_surface_read_in_lon_lat_for_a_box_writes_a_topofile_whose_nodes_cover_it(tmp_path, box):
+    from trid3nt.engines.geoclaw.authoring.grid import covered_by
+    from trid3nt.engines.geoclaw.authoring.topo import _written as write_topofile
+    from trid3nt.sources._tile_mosaic import mosaic
+
+    tile = _etopo_like_tile(tmp_path / "tile.tif")
+    grid, transform, crs, _ = mosaic([tile], "EPSG:4326", box, source="synthetic")
+    read = tmp_path / "read.tif"
+    with rasterio.open(read, "w", driver="GTiff", height=grid.shape[0], width=grid.shape[1], count=1,
+                       dtype="float32", crs=crs, transform=transform, nodata=float("nan")) as dst:
+        dst.write(grid, 1)
+
+    header = write_topofile(str(read), tmp_path / "topo.tt3", "synthetic")
+
+    covered_by(box[:2], box[2:], [header])
+
+
+def test_a_projected_read_of_the_same_box_is_what_loses_its_edges(tmp_path):
+    """The control: the same tile read onto its UTM zone and written back in lon/lat stops short of the box."""
+    from trid3nt.engines.geoclaw.authoring.grid import covered_by
+    from trid3nt.engines.geoclaw.authoring.topo import _written as write_topofile
+    from trid3nt.sources._tile_mosaic import mosaic, own_utm
+
+    box = (-128.632, 44.8667, -123.368, 49.1333)
+    tile = _etopo_like_tile(tmp_path / "tile.tif")
+    grid, transform, crs, _ = mosaic([tile], own_utm(box), box, source="synthetic")
+    read = tmp_path / "read.tif"
+    with rasterio.open(read, "w", driver="GTiff", height=grid.shape[0], width=grid.shape[1], count=1,
+                       dtype="float32", crs=crs, transform=transform, nodata=float("nan")) as dst:
+        dst.write(grid, 1)
+
+    header = write_topofile(str(read), tmp_path / "topo.tt3", "synthetic")
+
+    with pytest.raises(GeoclawError) as caught:
+        covered_by(box[:2], box[2:], [header])
+    assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
+
+
+@pytest.mark.parametrize('template_name', ['geoclaw_tsunami_inundation', 'geoclaw_storm_surge'])
+def test_the_topography_surfaces_are_read_in_lon_lat(template_name, tmp_path):
+    from trid3nt import case
+
+    workflow = case(tmp_path).model(template_name)._workflow
+
+    assert dict(workflow.read_frames()) == {"deep_bed": "EPSG:4326", "bed": "EPSG:4326"}
+
+
+def test_a_workflow_stating_no_ladder_states_no_frame(tmp_path):
+    from trid3nt import case
+
+    assert not dict(case(tmp_path).model('modflow_water_table')._workflow.read_frames())
+
+
+def test_a_row_taking_a_crs_is_asked_in_the_frame_its_consumer_reads():
+    from trid3nt.inputs.input import Input
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.match import SourceChoice
+
+    env = fill._Env(data={}, read_frames={"deep_bed": "EPSG:4326"})
+    deep = Input(geometry="raster", name="deep_bed")
+    other = Input(geometry="raster", name="other")
+
+    etopo = SourceChoice(slot="deep_bed", data_class="bathymetry", picked="fetch_etopo")
+    assert fill._in_frame(env, deep, etopo, {"bbox": [0, 0, 1, 1]}) == {"bbox": [0, 0, 1, 1], "target_crs": "EPSG:4326"}
+    assert "target_crs" not in fill._in_frame(env, other, etopo, {"bbox": [0, 0, 1, 1]})
+    dem = SourceChoice(slot="deep_bed", data_class="terrain", picked="fetch_dem")
+    assert "target_crs" not in fill._in_frame(env, deep, dem, {"bbox": [0, 0, 1, 1]})

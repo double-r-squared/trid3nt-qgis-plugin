@@ -135,9 +135,10 @@ def covered_by(lower: Iterable[float], upper: Iterable[float],
     missing = domain.difference(unary_union([box(x0, y0, x1, y1) for x0, y0, x1, y1, _dx, _ in spans]))
     corners = [corner for part in getattr(missing, "geoms", [missing])
                for ring in (part.exterior, *part.interiors) for corner in ring.coords]
-    short = max(min(max(x0 - px, px - x1, 0.0, y0 - py, py - y1) for x0, y0, x1, y1, _dx, _ in spans)
-                for px, py in corners)
-    cell = min(dx for *_, dx, _how in spans)
+    # The file named is the one nearest the corner the set reaches worst: the file that fell short there.
+    worst = max(((min((_gap(span, corner), number) for number, span in enumerate(spans, 1)), corner) for corner in corners))
+    (short, nearest), _corner = worst
+    cell = spans[nearest - 1][4]
     count = short / cell
     listed = "; ".join(
         f"topofile {n} spans x {x0:g}..{x1:g}, y {y0:g}..{y1:g} ({how})"
@@ -145,7 +146,12 @@ def covered_by(lower: Iterable[float], upper: Iterable[float],
     _refuse("TOPO_COVERAGE",
             f"the topofiles' nodes fall short of the level-1 grid (x {lx:g}..{ux:g}, y {ly:g}..{uy:g}) "
             f"by more than half a topofile cell: short by {short:g} deg ({count:g} cell{'' if count == 1 else 's'} "
-            f"of {cell:g} deg). {listed}. Fetch the surface over the whole grid, or add a coarser surface under it.")
+            f"of topofile {nearest}'s own {cell:g} deg). {listed}. Fetch the surface over the whole grid, or add a coarser surface under it.")
+
+
+def _gap(span: tuple[float, float, float, float, float, str], corner: tuple[float, float]) -> float:
+    x0, y0, x1, y1, _dx, _how = span
+    return max(x0 - corner[0], corner[0] - x1, 0.0, y0 - corner[1], corner[1] - y1)
 
 
 def _span(header: Mapping[str, Any]) -> tuple[float, float, float, float, float, str]:

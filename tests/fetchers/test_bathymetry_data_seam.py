@@ -93,9 +93,9 @@ def test_an_aoi_named_no_crs_is_gridded_in_its_own_utm_zone() -> None:
     assert _tile_mosaic.own_utm((-75.80, -36.25, -75.70, -36.10)) == "EPSG:32718"
 
 
-def test_a_tile_window_reaches_the_far_edge_of_the_box() -> None:
-    """The box spans columns 0.5 to 7.5, so the window holds columns 0-7: an
-    offset floored and a length ceiled apart stop at column 6 and leave the edge unread."""
+def test_a_tile_window_holds_the_grid_and_one_source_cell_beyond_it() -> None:
+    """The grid spans columns 0.5 to 7.5 and rows 2.5 to 9.5: each edge rounds outward to 8 and 10 and takes one
+    source cell more (the tile's own edge stops the rows), so an edge node of the grid stands on measured cells."""
     pytest.importorskip("rasterio")
     numpy = pytest.importorskip("numpy")
     from rasterio.io import MemoryFile
@@ -108,9 +108,10 @@ def test_a_tile_window_reaches_the_far_edge_of_the_box() -> None:
             ds.write(numpy.ones((1, 10, 10), dtype="float32"))
         with memory.open() as ds:
             values, transform = _tile_mosaic._windowed(
-                ds, 0.0, (0.05, 0.05, 0.75, 0.75))
-    assert values.shape == (8, 8)
-    assert transform.c + values.shape[1] * transform.a >= 0.75
+                ds, 0.0, "EPSG:4326", (0.05, 0.05, 0.75, 0.75))
+    assert values.shape == (9, 9)
+    assert transform.c == pytest.approx(0.0) and transform.f == pytest.approx(0.9)
+    assert transform.c + values.shape[1] * transform.a >= 0.75 + 0.1 - 1e-9
 
 
 def test_a_half_nan_tile_grades_the_gap_gate_on_what_it_painted(

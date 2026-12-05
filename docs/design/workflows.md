@@ -924,8 +924,13 @@ composite on the wrapper takes the surfaces in that order, each a bed (a raster 
 a case layer on the run's `vertical_frame`; use `to_datum` where its zero differs), and states one
 `TOPO_TOPOFILES` row per surface. Authoring (`engines/geoclaw/authoring/topo.py`)
 writes each as topotype 3, centre-registered, in EPSG:4326 with Clawpack's own
-`Topography.write`; a projected surface is reprojected and trimmed of the corner
-wedges the reprojection leaves unmeasured, and a node nothing measured refuses.
+`Topography.write`. The surfaces the data links fetch (`deep_bed`, `bed`) are read in
+EPSG:4326: the workflow's `read_frames()` states it and the fill asks every source that
+takes a `target_crs` in it, because a read in a projected frame written back in lon/lat
+loses its edges to the two resamplings. The tile mosaic's grid then covers the asked box
+and its read window covers the grid plus one source cell. A surface handed in projected is
+reprojected and trimmed of the corner wedges the reprojection leaves unmeasured, and a
+node nothing measured refuses.
 Nothing is merged or filled: GeoClaw takes the finest file at each point, and the
 coverage rule above is applied to the UNION of the files. `TOPO_TOPOFILES` stated
 beside the composite refuses by name.

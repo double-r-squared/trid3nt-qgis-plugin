@@ -147,26 +147,25 @@ def _cell_m(ds: Any) -> float:
     return cell
 
 
-def _windowed(ds: Any, target_cell_m: float,
-              bbox: tuple[float, float, float, float]) -> tuple[Any, Any]:
+def _windowed(ds: Any, target_cell_m: float, target_crs: str,
+              bounds: tuple[float, float, float, float]) -> tuple[Any, Any]:
 
-    # These COGs have no overviews but ARE internally tiled, so a bbox WINDOW read pulls only the AOI
-    # blocks; it is oversampled ~2x so bilinear reprojection stays clean, and a coarser source is read natively.
+    # These COGs have no overviews but ARE internally tiled, so a window read pulls only the grid's blocks; it is
+    # oversampled ~2x so bilinear reprojection stays clean, and a coarser source is read natively.
     import numpy as np
     import rasterio
     from rasterio.warp import transform_bounds
     from rasterio.windows import Window, from_bounds
 
-    west, south, east, north = bbox
     full = Window(0, 0, ds.width, ds.height)
     try:
-        sw, ss, se, sn = transform_bounds("EPSG:4326", ds.crs, west, south,
-                                          east, north, densify_pts=21)
+        sw, ss, se, sn = transform_bounds(target_crs, ds.crs, *bounds, densify_pts=21)
         win = from_bounds(sw, ss, se, sn, ds.transform)
-        # Each EDGE rounds outward: rounding the offset and the length apart leaves the far edge up to a pixel short of the box.
-        col0, row0 = math.floor(win.col_off), math.floor(win.row_off)
-        win = Window(col0, row0, math.ceil(win.col_off + win.width) - col0,
-                     math.ceil(win.row_off + win.height) - row0).intersection(full)
+        # The window is the GRID's, each edge rounded outward and then one source cell more: the bilinear read of an
+        # edge node of the grid stands on the source cells either side of it, so a window cut at the edge leaves it unmeasured.
+        col0, row0 = math.floor(win.col_off) - 1, math.floor(win.row_off) - 1
+        win = Window(col0, row0, math.ceil(win.col_off + win.width) + 1 - col0,
+                     math.ceil(win.row_off + win.height) + 1 - row0).intersection(full)
     except Exception:  # noqa: BLE001 - fall back to the whole tile
         win = full
     if win.width < 1 or win.height < 1:
@@ -202,12 +201,14 @@ def mosaic(sources: list[str], target_crs: str,
     grid = np.full((height, width), np.nan, dtype="float32")
     painted = [False] * len(sources)
     target_cell_m = abs(dst_transform.a) * _metres_per_unit(target_crs)
+    grid_bounds = (dst_transform.c, dst_transform.f + dst_transform.e * height,
+                   dst_transform.c + dst_transform.a * width, dst_transform.f)
 
     with rasterio.Env(**VSICURL_ENV):
         for index, src in enumerate(sources):
             try:
                 with rasterio.open(src) as ds:
-                    values, src_transform = _windowed(ds, target_cell_m, bbox)
+                    values, src_transform = _windowed(ds, target_cell_m, target_crs, grid_bounds)
                     if values is None:
                         continue
                     values = np.where(
