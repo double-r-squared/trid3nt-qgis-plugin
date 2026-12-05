@@ -89,6 +89,49 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     assert case(root).lock.data["models"][_DYE]["deck"]["sha256"] == plan.form.deck.sha256
 
 
+@pytest.mark.parametrize('kind', ['to_datum', 'merge_surfaces'])
+@pytest.mark.parametrize('form', ['uri', 'layer'])
+def test_case_plan_reads_an_earlier_routine_output(monkeypatch, tmp_path, kind, form):
+    """SYNTHETIC rasters exercise case-owned routine products across a plan."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_bounds
+    from trid3nt.routines.to_datum import to_datum
+    from trid3nt.routines.merge_surfaces import merge_surfaces
+
+    _SUPPORT['_stubbed'](monkeypatch)
+    bootstrap = tmp_path / 'support'
+    bootstrap.mkdir()
+    (bootstrap / 'sitecustomize.py').write_text(
+        "import runpy, sys, pytest\n"
+        "sys.modules['trid3nt_harness'] = None\n"
+        "sys.modules['trid3nt_server'] = None\n"
+        f"runpy.run_path({str(_HELPER)!r})['_stubbed'](pytest.MonkeyPatch())\n")
+    monkeypatch.setenv('PYTHONPATH', os.pathsep.join([str(bootstrap), str(_ROOT)]))
+    raster = tmp_path / 'source.tif'
+    with rasterio.open(raster, 'w', driver='GTiff', width=16, height=16, count=1,
+                       dtype='float32', crs='EPSG:4326',
+                       transform=from_bounds(-122.68, 45.51, -122.66, 45.53, 16, 16)) as dst:
+        dst.write(np.full((16, 16), -4, dtype='float32'), 1)
+    layer = {'uri': str(raster), 'name': 'synthetic', 'units': 'm',
+             'quantity': 'elevation', 'vertical_datum': 'NAVD88'}
+    c = case(tmp_path / 'case', strict=True)
+    with c.bound():
+        output = (to_datum(layer, 'NAVD88') if kind == 'to_datum'
+                  else merge_surfaces(layer, other=layer))
+    stated = output.uri if form == 'uri' else output.model_dump(mode='json')
+    values = {**_SUPPORT['_ZERO_FETCH'], 'bed': stated}
+    planned = c.model('telemac_dye_release', **values).run(plan=True)
+    assert planned.form.ready and planned.form.checked, planned.form.refusal
+    from trid3nt.assist import codegen
+    from trid3nt.assist.source import Source
+
+    path = c.root / 'case.py'
+    digest, refusal = codegen._check(Source(path, path.read_bytes(), path.read_bytes()))
+    assert refusal is None, refusal
+    assert digest == planned.form.deck.sha256
+
+
 @pytest.mark.parametrize(("values", "code"), [
     ({"spill_duration_s": -1}, "GATE_INPUT_REQUIRED"),
     ({"bed": {"source": "fetch_unregistered"}}, "DATA_NEED_UNMATCHED"),

@@ -185,6 +185,8 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   by the cache key: the lock pins what was read.
 - OUTSIDE DATA. A row stated as a local file, an http(s) URL or an s3 URI is copied into `data/` at the set,
   and the slot gets its case uri (`s3://data/<sha256>.<ext>`). A shapefile, several files, refuses.
+  A case-owned routine output is pinned the same way, including a URI carried inside a stated layer record;
+  a standalone script check and the solve runner read the same pinned bytes as the plan.
 - `trid3nt.lock` holds `fetched` (each pin by request key: source, request, uri, sha256, files) and, per
   model identity, the model's row: `template` (name, the sha256 of its template module), `model` (the version), `inputs`
   (per input read off a pinned object: source, request, uri, sha256), and after a run `mesh` (the content key),

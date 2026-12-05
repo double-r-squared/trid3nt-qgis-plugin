@@ -412,8 +412,6 @@ class Model:
             object.__setattr__(self, "_file_values", file_values)
             object.__setattr__(self, "_native_pending", False)
         from trid3nt.inputs.aquifer import _Measure
-        from trid3nt.inputs.slots import CONDUCTIVITY, THICKNESS, WATER_TABLE
-
         def take_nested(value, path):
             if isinstance(value, _Measure):
                 return value.model_copy(update={"value": take_nested(value.value, path)})
@@ -433,7 +431,9 @@ class Model:
 
         for name, value in self._stated.items():
             _, row = self._held(name)
-            if row.is_row and row.slot in (CONDUCTIVITY, THICKNESS, WATER_TABLE) and name not in self._taken:
+            if row.is_row and (isinstance(value, (Mapping, list, tuple, _Measure))
+                               or hasattr(value, 'model_copy') and isinstance(getattr(value, 'uri', None), str)) \
+                    and name not in self._taken:
                 self._stated[name] = take_nested(value, name)
                 continue
             item = value.value if isinstance(value, _Measure) else value

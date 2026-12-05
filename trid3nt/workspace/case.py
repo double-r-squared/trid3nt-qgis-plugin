@@ -294,7 +294,7 @@ class Case:
         its lock entry. A case uri or a path under this case's ``data/`` is taken as it is, checked."""
         parsed = urllib.parse.urlparse(value)
         held = self.root / value if not parsed.scheme else None
-        if parsed.scheme == "s3" and parsed.netloc in storage.CASE_BUCKETS or (
+        if parsed.scheme == "s3" and parsed.netloc == "data" or (
                 held is not None and held.is_file() and held.parent == self.root / "data"):
             target = self.path(value)
             if not target.is_file():
@@ -312,6 +312,12 @@ class Case:
                 with urllib.request.urlopen(value) as answer, part.open("wb") as handle:  # noqa: S310 - caller URL
                     shutil.copyfileobj(answer, handle)
                 source, suffix = "url", Path(parsed.path).suffix
+            elif parsed.scheme == "s3" and parsed.netloc in storage.CASE_BUCKETS:
+                target = self.path(value)
+                if not target.is_file():
+                    raise StorageError(f"{value} names no file of this case.")
+                shutil.copyfile(target, part)
+                source, suffix = "case", target.suffix
             elif parsed.scheme == "s3":
                 storage.served_client().download_file(parsed.netloc, parsed.path.lstrip("/"), str(part))
                 source, suffix = "s3", Path(parsed.path).suffix

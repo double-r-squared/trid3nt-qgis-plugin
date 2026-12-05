@@ -82,6 +82,45 @@ def test_run_plan_writes_the_deck_and_solves_nothing(monkeypatch, tmp_path):
     assert row["deck"] == {"sha256": form.deck.sha256, "files": files} and row["mesh"] == "K1"
 
 
+def test_a_case_routine_output_is_read_by_the_solve_runner(monkeypatch, tmp_path):
+    """SYNTHETIC raster checks a case-owned routine result through the SDK runner."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_bounds
+    from trid3nt.routines.to_datum import to_datum
+
+    _stubbed(monkeypatch)
+    path = tmp_path / 'surface.tif'
+    with rasterio.open(path, 'w', driver='GTiff', width=16, height=16, count=1,
+                       dtype='float32', crs='EPSG:4326',
+                       transform=from_bounds(-122.68, 45.51, -122.66, 45.53, 16, 16)) as out:
+        out.write(np.full((16, 16), -4, dtype='float32'), 1)
+    c = case(tmp_path / 'case', strict=True)
+    with c.bound():
+        result = to_datum({'uri': str(path), 'name': 'synthetic', 'units': 'm',
+                           'quantity': 'elevation', 'vertical_datum': 'NAVD88'}, 'NAVD88')
+    model = c.model('telemac_dye_release', **{**_ZERO_FETCH, 'bed': result.model_dump(mode='json')})
+    plan = model.run(plan=True)
+    assert plan.form.checked, plan.form.refusal
+    pinned = model._stated['bed']['uri']
+    assert pinned.startswith('s3://data/')
+    read = []
+
+    async def solve(**kwargs):
+        from trid3nt.routines._hydrology_common import _stage_uri_local
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as scratch:
+            with rasterio.open(_stage_uri_local(pinned, scratch, 'bed')) as src:
+                read.append(float(src.read(1)[0, 0]))
+        return {'run_id': kwargs['staged']['run_id']}
+
+    monkeypatch.setattr(tw, 'run_sheet', solve)
+    solved = model.run()
+    assert solved.code is None and solved.run_id
+    assert read == [-4.0]
+
+
 def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monkeypatch, tmp_path, capsys):
     calls = _stubbed(monkeypatch)
     c = case(tmp_path / "deck")
