@@ -787,6 +787,35 @@ def test_a_row_stating_its_cell_ranks_before_one_stating_none_all_else_tied(mesh
         assert match(need, order).picked == "z_stated"
 
 
+def test_with_no_mesh_stated_the_finer_cell_ranks_first_whatever_the_names():
+    """Resolution orders the rows when the run states no mesh; a name is never a fact."""
+    coarse = surface(res=30.0, datum=None)
+    fine = surface(res=10.0, datum=None)
+    need = bed_need(mesh_m=None, frame=None)
+    for order in ([("fetch_a_coarse", coarse), ("fetch_z_fine", fine)],
+                  [("fetch_z_fine", fine), ("fetch_a_coarse", coarse)]):
+        choice = match(need, order)
+        assert choice.picked == "fetch_z_fine"
+        assert not choice.tie
+
+
+def test_rows_equal_on_every_fact_keep_the_order_they_were_declared_in():
+    """An exact tie is reported as one and the order handed in decides, not the names."""
+    for order in (["fetch_z", "fetch_a"], ["fetch_a", "fetch_z"]):
+        choice = match(bed_need(), [(name, surface()) for name in order])
+        assert choice.tie
+        assert choice.picked == order[0]
+
+
+def test_the_copalis_terrain_ask_with_no_mesh_picks_the_finer_dem():
+    from trid3nt.runtime.match import sources_with_coverage
+
+    choice = match(Need("topography", "terrain", lon=-124.17, lat=47.12),
+                   sources_with_coverage())
+    assert choice.picked == "fetch_dem", choice.sentence
+    assert not choice.tie
+
+
 def test_a_span_asks_a_series_for_its_record_and_a_moment_does_not(monkeypatch):
     """The row names the param that switches its series on; a span sets it, a moment leaves the source's latest reading."""
     from types import SimpleNamespace

@@ -254,13 +254,14 @@ def get_spec(name: str) -> SourceSpec | None:
 
 
 def declared_specs() -> dict[str, SourceSpec]:
-    """Every declared row's spec, read from the tree on first call; a failing row is logged and skipped."""
+    """Every declared row's spec in the order of declaration (the tree's path order, then any registered otherwise), read on first call; a failing row is logged and skipped."""
     for name in tuple(_rows()):
         try:
             get_spec(name)
         except Exception:  # noqa: BLE001 -- one bad row must not brick the match
             logger.error("router.registration: failed to read row %r", name, exc_info=True)
-    return dict(_SPEC_REGISTRY)
+    declared = {name: _SPEC_REGISTRY[name] for name in _rows() if name in _SPEC_REGISTRY}
+    return {**declared, **{name: spec for name, spec in _SPEC_REGISTRY.items() if name not in declared}}
 
 
 def register_source(name: str) -> str:

@@ -212,10 +212,10 @@ def _bilinear(src: Any, xs: Any, ys: Any, nodata: Any) -> Any:
     valid = np.isfinite(band)
     value = map_coordinates(np.where(valid, band, 0.0), at, order=1,
                             mode="nearest")
-    weight = map_coordinates(valid.astype(float), at, order=1, mode="nearest")
-    # A stencil that touched a hole reports the hole rather than three quarters
-    # of a value: the caller fills it once, honestly, with the rest.
-    return np.where(weight > setting("SAMPLE_MIN_COVERAGE"), value, np.nan)
+    unmeasured = map_coordinates((~valid).astype(float), at, order=1, mode="nearest")
+    # A footprint that touched a hole at all reports the hole rather than a value
+    # blended from the rest: the caller fills it once, honestly.
+    return np.where(unmeasured > 0.0, np.nan, value)
 
 
 def read_accepted_mesh_nodes(display_uri: str, *, utm_epsg: int | None = None

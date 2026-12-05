@@ -94,13 +94,12 @@ def sources_with_coverage() -> list[tuple[str, Coverage]]:
     """Every row every declared fetcher states, by source name.
 
     ONE PAIR PER ROW: a source serving two classes is two candidates, filtered on the class each serves.
+    The order is the order of declaration, which breaks a tie the rank facts leave.
     A source with no row is never matched. The rows are read off the tree on first call, so a caller
     that imported no fetcher still sees them."""
     from trid3nt.sources._router.registration import declared_specs
 
-    return sorted(((name, row) for name, spec in declared_specs().items()
-                   for row in spec.coverage),
-                  key=lambda pair: (pair[0], pair[1].data_class))
+    return [(name, row) for name, spec in declared_specs().items() for row in spec.coverage]
 
 
 def covered_sources() -> frozenset[str]:
@@ -135,7 +134,7 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]], *,
             dropped.append(_option(name, coverage, need, excluded=reason))
             continue
         kept.append((_rank(need, coverage), name, coverage))
-    kept.sort(key=lambda row: (row[0], row[1]))
+    kept.sort(key=lambda row: row[0])
     survivors = [_option(name, coverage, need) for _key, name, coverage in kept]
     tie = len(kept) > 1 and kept[0][0] == kept[1][0]
     if need.pick:
@@ -623,13 +622,13 @@ def _distance_km(need: Need, coverage: Coverage) -> float:
 
 
 def _cell_rank(need: Need, coverage: Coverage) -> float:
-    """Where this source's cell stands against the mesh the run resolves; a source stating no cell ranks after every one that does."""
+    """Where this source's cell stands against the mesh the run resolves, finest first; with no mesh stated every cell resolves it.
+
+    A source stating no cell ranks after every one that does."""
     cell = coverage.resolution_m
     if cell is None:
         return float("inf")
-    if need.mesh_m is None:
-        return 0.0
-    if cell <= float(need.mesh_m):
+    if need.mesh_m is None or cell <= float(need.mesh_m):
         return -1.0 / cell
     return cell
 

@@ -84,13 +84,6 @@
         1
       ]
     },
-    "SAMPLE_MIN_COVERAGE": {
-      "unit": "fraction",
-      "bounds": [
-        0,
-        1
-      ]
-    },
     "RAIN_HOLE_INTERVALS": {
       "unit": "intervals",
       "bounds": [

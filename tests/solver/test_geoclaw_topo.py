@@ -128,7 +128,7 @@ def test_a_fine_surface_inside_a_coarse_one_passes_and_a_gap_refuses(tmp_path):
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     text = str(caught.value)
     assert "topofile 1 spans x -120..-82" in text and "topofile 2" in text
-    assert "uncovered part lies within (-122.0, -62.0, -58.0, 2.0)" in text
+    assert "short by 24 deg (24 cells of 1 deg)" in text
 
 
 def test_a_surface_alone_inside_the_box_refuses(tmp_path):

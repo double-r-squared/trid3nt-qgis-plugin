@@ -9,10 +9,9 @@ carry the DEM behaviour the declarative surface cannot express."""
 # resolution asked is the resolution fetched and the resolution keyed: a request past
 # the pixel budget refuses naming the spacing that fits, never coarsens itself.
 #
-# ``read`` runs the library call under a hard wall-clock watchdog, gates partial
-# coverage on the reprojected bounds, and gates its errors on the SOURCE: an automatic
-# request raises the fallback gate, while a pinned one raises a plain suggesting
-# upstream error.
+# ``read`` runs the library call under a hard wall-clock watchdog and gates its errors on
+# the SOURCE: an automatic request raises the fallback gate, while a pinned one raises a
+# plain suggesting upstream error.
 #
 # ``envelope`` is the only naming override seam, because the router's own layer builder
 # hardcodes ``{source_class}-{variable}``.
@@ -42,7 +41,6 @@ from ..._router.hooks import register_hook
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "DemPartialCoverageError",
     "DemPrimaryTimeoutError",
     "DemAutoFallbackGateError",
     "DemOutOfCoverageError",
@@ -52,20 +50,6 @@ __all__ = [
 ]
 
 
-
-
-class DemPartialCoverageError(UpstreamAPIError):
-    """3DEP returned a DEM that materially UNDER-COVERS the requested bbox. A DATA
-    signal, not a service-health one: it PROPAGATES and does NOT drive the
-    cross-dataset fallback gate."""
-
-    # Coverage gaps and edge clipping leave the returned raster smaller than the
-    # requested extent, and without this check a partial DEM would silently be meshed or
-    # hillshaded. It stays an ``UpstreamAPIError`` subclass so a caller's coarse-retry
-    # fallback still fires, while the distinct code lets the surface narrate the gap.
-
-    error_code = "DEM_PARTIAL_COVERAGE"
-    retryable = True
 
 
 class DemPrimaryTimeoutError(UpstreamAPIError):
@@ -100,9 +84,6 @@ class DemOutOfCoverageError(UpstreamAPIError):
     retryable = True
 
 
-
-#: Coverage shortfall (deg) tolerated before a DEM is flagged partial (~90 m).
-_DEM_COVERAGE_TOL_DEG = 0.0008
 
 #: Continent ceiling (mirrors fetch_landcover); above this a bbox hard-fails.
 _DEM_CONTINENT_CEILING_KM2 = 5_000_000.0
@@ -182,51 +163,11 @@ def _bbox_in_us_coverage(bbox: tuple[float, float, float, float]) -> bool:
     return any(_bbox_intersects(bbox, env) for env in _US_3DEP_COVERAGE_ENVELOPES)
 
 
-def _dem_wgs84_bounds(dem: Any) -> tuple[float, float, float, float] | None:
-    """A rioxarray DEM's bounds reprojected to WGS84, else ``None`` (skip the gate)."""
-    rio = getattr(dem, "rio", None)
-    if rio is None:
-        return None
-    left, bottom, right, top = (float(v) for v in rio.bounds())
-    crs = rio.crs
-    if crs is None:
-        return None
-    try:
-        from pyproj import CRS as _CRS  # type: ignore[import-not-found]
-
-        if _CRS.from_user_input(crs).to_epsg() == 4326:
-            return (left, bottom, right, top)
-        from pyproj import Transformer  # type: ignore[import-not-found]
-
-        tf = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
-        xs, ys = tf.transform([left, right, left, right], [bottom, top, top, bottom])
-        return (min(xs), min(ys), max(xs), max(ys))
-    except Exception:  # noqa: BLE001 -- pyproj/CRS slip -> skip the gate
-        return None
-
-
-def _bbox_covers(
-    coverage: tuple[float, float, float, float],
-    requested: tuple[float, float, float, float],
-    tol: float = _DEM_COVERAGE_TOL_DEG,
-) -> bool:
-    """True iff ``coverage`` spans ``requested`` on all four edges within ``tol``."""
-    return (
-        coverage[0] <= requested[0] + tol
-        and coverage[1] <= requested[1] + tol
-        and coverage[2] >= requested[2] - tol
-        and coverage[3] >= requested[3] - tol
-    )
-
-
-
-
 def _fetch_3dep_dem_array(
     bbox: tuple[float, float, float, float], resolution_m: int
 ) -> tuple[Any, Any, Any]:
-    """Call the library, run the coverage gate, and return ``(array, transform, crs)``
-    with nodata masked to NaN for the shared COG writer. A service failure raises
-    upstream; a raster that materially under-covers the bbox raises partial coverage."""
+    """Call the library and return ``(array, transform, crs)`` with nodata masked to NaN
+    for the shared COG writer. A service failure raises upstream."""
     try:
         import py3dep  # type: ignore[import-not-found]
         import rioxarray  # noqa: F401 -- registers the .rio accessor
@@ -256,20 +197,6 @@ def _fetch_3dep_dem_array(
         raise UpstreamAPIError(
             f"py3dep.get_dem failed for bbox={bbox} resolution={resolution_m}: {exc}"
         ) from exc
-
-    # Coverage gate: 3DEP can return a DEM SHORT on an edge. Reproject the returned
-    # bounds back to WGS84 and assert they span the request; a material shortfall
-    # raises the typed partial-coverage signal (never silently mesh a clipped DEM).
-    try:
-        cov = _dem_wgs84_bounds(dem)
-    except Exception:  # noqa: BLE001 -- never block a DEM on an introspection slip
-        cov = None
-    if cov is not None and not _bbox_covers(cov, bbox):
-        raise DemPartialCoverageError(
-            f"3DEP DEM for bbox={bbox} resolution={resolution_m}m under-covers the "
-            f"requested extent (got coverage {cov}); the returned raster is "
-            "materially short on at least one edge."
-        )
 
     import numpy as np
 
@@ -373,8 +300,7 @@ def read_dem(spec: SourceSpec, params: dict[str, Any], *, timeout_s: float) -> t
     """Read a 3DEP DEM and return ``(array, transform, crs)``. The DEM watchdog owns its
     own env-tunable budget; the row's delegate timeout is a nominal outer bound."""
 
-    # Gating on a SERVICE failure is SOURCE-CONDITIONAL: partial coverage propagates, a
-    # data signal rather than a fallback trigger; a pinned source raises a plain
+    # Gating on a SERVICE failure is SOURCE-CONDITIONAL: a pinned source raises a plain
     # suggesting upstream error with no fallback; the auto path raises the loud
     # user-gated cross-dataset swap. Every raise is a FetchError, so the delegate
     # wrapper passes its pinned code through unchanged.
@@ -384,10 +310,6 @@ def read_dem(spec: SourceSpec, params: dict[str, Any], *, timeout_s: float) -> t
     budget = _dem_primary_timeout_s()
     try:
         return _fetch_3dep_dem_array_bounded(bbox, resolution_m, budget)
-    except DemPartialCoverageError:
-        # DATA-coverage signal (3DEP responded but under-covers) -- propagate
-        # unchanged; existing typed consumers act on it, never the service ladder.
-        raise
     except UpstreamAPIError as primary_exc:
         # SERVICE failure (unavailable / 5xx / DemPrimaryTimeoutError budget blow).
         if pinned:

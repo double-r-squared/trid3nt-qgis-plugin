@@ -2,8 +2,8 @@
 
 An artifact built by the ``claw_grid`` mesher carries its grid facts in its
 probes; ``grid_keywords`` lands them on the dictionary's grid keywords and
-refuses a template that states one itself. ``check_topofile`` applies the
-engine's own topo-covers-domain stop to a topofile header before the run.
+refuses a template that states one itself. ``check_topofile`` refuses a topofile header whose node
+extent leaves the grid, plus its one level-1 cell margin, uncovered by more than half a cell.
 """
 
 from __future__ import annotations
@@ -20,11 +20,6 @@ GRID_KEYWORDS = (
     "CLAW_LOWER", "CLAW_UPPER", "CLAW_NUM_CELLS", "AMR_AMR_LEVELS_MAX",
     "AMR_REFINEMENT_RATIOS_X", "AMR_REFINEMENT_RATIOS_Y",
     "AMR_REFINEMENT_RATIOS_T", "FLAGREGION_FLAGREGIONS")
-
-#: The engine stops when a topo file set's overlap with the domain differs from
-#: the domain's area by more than this fraction (topo_module.f90, "topo arrays do
-#: not cover domain").
-_COVER_TOLERANCE = 1e-2
 
 #: A topofile header's registration word -> the offset of its first node from
 #: the stated lower-left, in cells (the reader shifts a corner by half a cell).
@@ -83,7 +78,7 @@ def grid_keywords(artifact: Any, stated: Iterable[str] = (), rupture_end: float 
 
 
 def check_topofile(artifact: Any, header: Mapping[str, Any]) -> None:
-    """Refuse a topofile the engine would stop on for not covering the level-1 box.
+    """Refuse a topofile whose nodes do not cover the level-1 box and its one-cell margin.
 
     ``header`` carries ncols, nrows, cellsize, xll, yll and registration
     ('corner' or 'centre'). The topo's reach is its NODE extent: a corner
@@ -92,10 +87,9 @@ def check_topofile(artifact: Any, header: Mapping[str, Any]) -> None:
 
 
 def check_topofiles(artifact: Any, headers: Iterable[Mapping[str, Any]]) -> None:
-    """Refuse a topofile set the engine would stop on for not covering the level-1 box.
+    """Refuse a topofile set whose UNION of node extents leaves the level-1 box and its margin uncovered.
 
-    The engine measures the area of the domain the UNION of the files' node extents
-    covers, so a fine file inside a coarse one adds nothing and leaves nothing out."""
+    A fine file inside a coarse one adds nothing and leaves nothing out."""
     facts = _facts(artifact)
     lower, upper = padded_box(facts['lower'], facts['upper'], facts['level1_cell_deg'])
     covered_by(lower, upper, headers)
@@ -119,7 +113,11 @@ def topography_region(region: Iterable[float], resolution_m: float) -> tuple[flo
 
 def covered_by(lower: Iterable[float], upper: Iterable[float],
                headers: Iterable[Mapping[str, Any]]) -> None:
-    """Refuse the topofile headers whose union leaves more than the engine's tolerance of the box [lower, upper] uncovered."""
+    """Refuse topofile headers whose node extents leave the box [lower, upper] uncovered.
+
+    Each file reaches half its own cell past its outermost nodes (the cell its node stands for);
+    no other allowance is made, so a set one cell short refuses naming the shortfall."""
+    import numpy as np
     from shapely.geometry import box
     from shapely.ops import unary_union
 
@@ -128,25 +126,30 @@ def covered_by(lower: Iterable[float], upper: Iterable[float],
     if not spans:
         _refuse("TOPO_HEADER", "no topofile header was given, so nothing covers the level-1 grid.")
     domain = box(lx, ly, ux, uy)
-    union = unary_union([box(x0, y0, x1, y1) for x0, y0, x1, y1, _ in spans])
-    reach = union.intersection(domain).area
-    if abs(reach - domain.area) <= _COVER_TOLERANCE * domain.area:
+    # Float rounding of the registration arithmetic: the reach is exact up to the spacing of the coordinates.
+    slack = 4 * float(np.spacing(max(abs(v) for v in (lx, ly, ux, uy))))
+    reach = unary_union([box(x0 - dx / 2 - slack, y0 - dx / 2 - slack, x1 + dx / 2 + slack, y1 + dx / 2 + slack)
+                         for x0, y0, x1, y1, dx, _ in spans])
+    if domain.difference(reach).is_empty:
         return
+    missing = domain.difference(unary_union([box(x0, y0, x1, y1) for x0, y0, x1, y1, _dx, _ in spans]))
+    corners = [corner for part in getattr(missing, "geoms", [missing])
+               for ring in (part.exterior, *part.interiors) for corner in ring.coords]
+    short = max(min(max(x0 - px, px - x1, 0.0, y0 - py, py - y1) for x0, y0, x1, y1, _dx, _ in spans)
+                for px, py in corners)
+    cell = min(dx for *_, dx, _how in spans)
+    count = short / cell
     listed = "; ".join(
         f"topofile {n} spans x {x0:g}..{x1:g}, y {y0:g}..{y1:g} ({how})"
-        for n, (x0, y0, x1, y1, how) in enumerate(spans, 1))
-    nearest = tuple(union.intersection(domain).bounds)
-    missing = tuple(domain.difference(union).bounds)
+        for n, (x0, y0, x1, y1, _dx, how) in enumerate(spans, 1))
     _refuse("TOPO_COVERAGE",
-            f"the topofiles' nodes cover {reach:g} of the level-1 grid's "
-            f"{domain.area:g} square degrees (x {lx:g}..{ux:g}, y {ly:g}..{uy:g}); "
-            f"the coverage tolerance is {_COVER_TOLERANCE:g} of the area. {listed}. "
-            f"The nearest covered extent is {nearest}; the uncovered part lies "
-            f"within {missing}.")
+            f"the topofiles' nodes fall short of the level-1 grid (x {lx:g}..{ux:g}, y {ly:g}..{uy:g}) "
+            f"by more than half a topofile cell: short by {short:g} deg ({count:g} cell{'' if count == 1 else 's'} "
+            f"of {cell:g} deg). {listed}. Fetch the surface over the whole grid, or add a coarser surface under it.")
 
 
-def _span(header: Mapping[str, Any]) -> tuple[float, float, float, float, str]:
-    """A topofile header's node extent (x0, y0, x1, y1) and how it was stated."""
+def _span(header: Mapping[str, Any]) -> tuple[float, float, float, float, float, str]:
+    """A topofile header's node extent (x0, y0, x1, y1), its cellsize and how it was stated."""
     try:
         offset = _REGISTRATION[str(header["registration"])]
         dx = float(header["cellsize"])
@@ -158,4 +161,4 @@ def _span(header: Mapping[str, Any]) -> tuple[float, float, float, float, str]:
         _refuse("TOPO_HEADER",
                 f"a topofile header states ncols, nrows, cellsize, xll, yll and "
                 f"a registration in {sorted(_REGISTRATION)}; got {dict(header)!r}.")
-    return x0, y0, x1, y1, f"{header['registration']} registration, cell {dx:g}"
+    return x0, y0, x1, y1, dx, f"{header['registration']} registration, cell {dx:g}"

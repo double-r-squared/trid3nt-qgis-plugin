@@ -24,6 +24,7 @@ from trid3nt.mesh.session import MeshSession
 from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.engines.geoclaw.authoring import (
     check_topofile,
+    check_topofiles,
     grid_keywords,
 )
 from trid3nt.engines.geoclaw.authoring.rundata import serialize
@@ -180,17 +181,15 @@ def _copalis_ops():
     return ops
 
 
-# GeoClaw's reach rule (topo_module.f90: the overlap of the topo NODE extent
-# with the domain must be within 1e-2 of the domain's area, else "topo arrays do
-# not cover domain"). A corner header's first node is half a cell in from xll; a
-# centre header's first node IS xll. Domain (-12,12)^2; cell 0.5; the 49-node
-# centre header at xll -12.25 is the engine's own measured stop (overlap area
-# 564.0625 of 576).
+# The topofile set's NODE extent must cover the level-1 box plus its one-cell
+# margin, to within half a topofile cell (a corner header's first node is half a
+# cell in from xll; a centre header's first node IS xll) and no further. Domain
+# (-12,12)^2; cell 0.5, so the padded box is (-12.5,12.5)^2.
 _BOX = (-12.0, -12.0, 12.0, 12.0)
 
 
-def _header(registration, ncols, xll=-12.25):
-    return {"ncols": ncols, "nrows": ncols, "cellsize": 0.5, "xll": xll,
+def _header(registration, ncols, xll=-12.25, cellsize=0.5):
+    return {"ncols": ncols, "nrows": ncols, "cellsize": cellsize, "xll": xll,
             "yll": xll, "registration": registration}
 
 
@@ -198,19 +197,24 @@ def _box_art(tmp_path):
     return _accepted(tmp_path, box=_BOX, edge=0.5 * 111_320.0, ratios=(2,))
 
 
-def test_a_centre_header_short_of_the_box_refuses_naming_both_grids(tmp_path):
+def test_a_centre_header_one_cell_short_refuses_naming_the_shortfall(tmp_path):
     with pytest.raises(GeoclawError) as caught:
-        check_topofile(_box_art(tmp_path), _header("centre", 49))
+        check_topofile(_box_art(tmp_path), _header("centre", 50, xll=-12.5))
 
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     text = str(caught.value)
-    assert "576" in text and "x -12.25..11.75" in text
-    assert "x -12.5..12.5" in text and "(-12.25, -12.25, 11.75, 11.75)" in text
+    assert "short by 0.5 deg (1 cell of 0.5 deg)" in text
+    assert "topofile 1 spans x -12.5..12," in text and "x -12.5..12.5" in text
+
+
+def test_a_centre_header_within_half_a_cell_covers_the_box(tmp_path):
+    check_topofile(_box_art(tmp_path), _header("centre", 50, xll=-12.25))
 
 
 def test_the_same_numbers_under_a_corner_header_cover_the_box(tmp_path):
     check_topofile(_box_art(tmp_path), _header("corner", 51, xll=-12.75))
     check_topofile(_box_art(tmp_path), _header("centre", 51, xll=-12.5))
+    check_topofile(_box_art(tmp_path), _header("corner", 50, xll=-12.5))
 
 
 def test_a_corner_header_short_of_the_box_refuses(tmp_path):
@@ -219,6 +223,22 @@ def test_a_corner_header_short_of_the_box_refuses(tmp_path):
 
     assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
     assert "corner registration" in str(caught.value)
+
+
+def test_a_sliver_inside_the_old_percent_tolerance_still_refuses(tmp_path):
+    sliver = _header("centre", 250, xll=-12.38, cellsize=0.1)
+
+    with pytest.raises(GeoclawError) as caught:
+        check_topofile(_box_art(tmp_path), sliver)
+
+    assert caught.value.error_code == "GEOCLAW_TOPO_COVERAGE"
+    assert "short by 0.12 deg (1.2 cells of 0.1 deg)" in str(caught.value)
+
+
+def test_a_coarse_file_covering_to_its_own_half_cell_passes_beside_a_fine_one(tmp_path):
+    coarse = _header("centre", 26, xll=-12.0, cellsize=1.0)
+    fine = _header("centre", 20, xll=-4.75, cellsize=0.5)
+    check_topofiles(_box_art(tmp_path), [coarse, fine])
 
 
 def test_a_flagregion_above_the_levels_refuses_by_name(tmp_path):

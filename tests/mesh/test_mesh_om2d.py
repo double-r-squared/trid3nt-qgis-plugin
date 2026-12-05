@@ -542,6 +542,30 @@ def test_a_node_on_the_rasters_rim_reads_a_whole_cell_not_its_edge(tmp_path):
         str(path), corners, interp="bilinear") == pytest.approx([-18.0] * 4)
 
 
+def test_a_bilinear_node_on_a_partly_measured_footprint_is_a_hole(tmp_path):
+    """A node takes a value only where its whole footprint is measured: a nodata cell with a sliver of weight is a hole."""
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from trid3nt.mesh.shared.nodes import sample_raster_at_nodes
+
+    band = np.full((10, 10), -18.0, dtype="float32")
+    band[4, 5] = -9999.0
+    path = tmp_path / "bed.tif"
+    with rasterio.open(path, "w", driver="GTiff", height=10, width=10, count=1,
+                       dtype="float32", crs="EPSG:4326", nodata=-9999.0,
+                       transform=from_origin(-75.80, 36.20, 0.01, 0.01)) as dst:
+        dst.write(band, 1)
+
+    row_centre = 36.20 - 4.5 * 0.01
+    nodes = np.array([[-75.80 + 4.5 * 0.01 + 0.0005 * 0.01, row_centre],
+                      [-75.80 + 2.5 * 0.01 + 0.3 * 0.01, row_centre]])
+    values = sample_raster_at_nodes(str(path), nodes, interp="bilinear", fill_holes=False)
+
+    assert np.isnan(values[0])
+    assert values[1] == pytest.approx(-18.0)
+
+
 def _driver():
     from trid3nt.mesh.meshers import om2d_build
 

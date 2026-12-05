@@ -307,20 +307,6 @@ def test_fetch_dem_healthy_3dep_path_unchanged_no_notes(monkeypatch, fake_s3):
     assert layer.notes == []
 
 
-def test_fetch_dem_partial_coverage_propagates_not_ladder(monkeypatch, fake_s3):
-    """DemPartialCoverageError is a DATA signal: no cross-source ladder."""
-    def clipped(_bbox, _res):
-        raise dem_mod.DemPartialCoverageError("south edge short")
-
-    _install_fake_array(monkeypatch, clipped)
-    spy = _patch_copernicus_seam(monkeypatch)
-    with pytest.raises(dem_mod.DemPartialCoverageError):
-        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
-    spy.assert_not_called()
-
-
-
-
 @pytest.mark.parametrize(
     "alias",
     ["copernicus", "COPERNICUS", "cop-dem-glo-30", "glo-30", "glo30", "copernicus_glo30"],
@@ -348,10 +334,8 @@ def test_fetch_dem_copernicus_dispatch_verbatim(monkeypatch, fake_s3, alias):
     assert not any("/static-30d/dem/" in k for k in fake_s3.store), fake_s3.store
 
 
-
-
-def test_fetch_3dep_full_coverage_passes(monkeypatch):
-    """A DEM that fully spans the requested bbox serializes (no raise)."""
+def test_fetch_3dep_returns_the_raster_the_library_gave(monkeypatch):
+    """The raster is returned as the library gave it; coverage is checked where it is used."""
     req = (-97.755, 30.26, -97.725, 30.285)
     full = (-97.76, 30.255, -97.72, 30.29)
     import py3dep
@@ -359,27 +343,3 @@ def test_fetch_3dep_full_coverage_passes(monkeypatch):
     monkeypatch.setattr(py3dep, "get_dem", lambda bbox, resolution: _fake_dem_dataarray(full))
     arr, transform, crs = dem_mod._fetch_3dep_dem_array(req, 10)
     assert arr.shape == (8, 8)
-
-
-def test_fetch_3dep_south_edge_short_raises_partial_coverage(monkeypatch):
-    """A DEM short on the SOUTH edge raises DemPartialCoverageError."""
-    req = (-97.755, 30.26, -97.725, 30.285)
-    short_south = (-97.755, 30.265, -97.725, 30.285)
-    import py3dep
-
-    monkeypatch.setattr(py3dep, "get_dem", lambda bbox, resolution: _fake_dem_dataarray(short_south))
-    with pytest.raises(dem_mod.DemPartialCoverageError) as exc:
-        dem_mod._fetch_3dep_dem_array(req, 10)
-    assert exc.value.error_code == "DEM_PARTIAL_COVERAGE"
-
-
-def test_dem_partial_coverage_is_upstream_subclass():
-    assert issubclass(dem_mod.DemPartialCoverageError, UpstreamAPIError)
-
-
-def test_bbox_covers_flags_material_shortfall():
-    req = (-97.755, 30.26, -97.725, 30.285)
-    tol = dem_mod._DEM_COVERAGE_TOL_DEG
-    assert dem_mod._bbox_covers((-97.76, 30.25, -97.72, 30.29), req) is True
-    assert dem_mod._bbox_covers((-97.755, 30.27, -97.725, 30.285), req) is False
-    assert dem_mod._bbox_covers((-97.755, 30.26 + tol * 0.4, -97.725, 30.285), req) is True

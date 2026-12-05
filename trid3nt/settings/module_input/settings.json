@@ -255,22 +255,6 @@
       ]
     },
     {
-      "keyword": "SAMPLE_MIN_COVERAGE",
-      "identifier": "SAMPLE_MIN_COVERAGE",
-      "type": "REAL",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "The share of a node's bilinear footprint that must be measured for the node to take a value; below it the node is a hole.",
-      "rubrique": [
-        "bed"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 0.999,
-      "source": "TRID3NT engineering default."
-    },
-    {
       "keyword": "RAIN_HOLE_INTERVALS",
       "identifier": "RAIN_HOLE_INTERVALS",
       "type": "REAL",
