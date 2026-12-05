@@ -84,6 +84,7 @@ dependencies = [
     # pyarrow backend. The country files run 4-5 GB, so pruning rather than
     # whole-file download is the only viable read.
     "pyarrow>=16",
+    "duckdb>=1.5,<2",
     # openai is the client for ANY OpenAI-compatible chat.completions endpoint
     # (Ollama, vLLM, llama.cpp, LM Studio, OpenAI, Groq, DeepSeek, OpenRouter)
     # and is the live default provider. AsyncOpenAI with streaming tool calls
