@@ -18,6 +18,7 @@ How much RUNOFF a storm produces from the catchment a point drains, as an outlet
 | `bed` | matched on a need for terrain | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of terrain. | - |
 | `rivers` | matched on a need for hydrography | the hydrography this run reads, as a uri or a layer name; unfilled, the run matches a source of hydrography. | - |
 | `landcover` | matched on a need for land cover | the land cover this run reads, as a uri or a layer name; unfilled, the run matches a source of land cover. | - |
+| `curve_numbers` | matched on a need for soil | the soil this run reads, as a uri or a layer name; unfilled, the run matches a source of soil. | - |
 | `rain` | matched on a need for precipitation series | a precipitation record, a clocked Series or Rain.every(step_s, depths_mm), or DesignStorm(mm_per_day, hours=None); unfilled, the run matches a source of precipitation series. | - |
 | `mesh` | supplied by the caller | a mesh this case already built, as its uri or its layer name, solved on in place of the one the run would build; the user may state one; unstated, the run builds its own. | - |
 | `banks` | supplied by the caller | Leave unset unless the user hands the water surface of the reach: a polygon layer the reach is cut square from, used as it is in place of the mapped water surface the run would fetch | - |

@@ -15,6 +15,7 @@ from trid3nt.inputs.series import align
 from trid3nt.inputs.temporal import RATE, STATE, Series
 
 from ..authoring.landcover import landcover_rows
+from ..errors import TelemacError
 from ..authoring.atmosphere import (ATMOSPHERE_READS, Atmosphere,
                                      expand_atmosphere)
 from ..helpers.solve_cost import solve_wall_seconds
@@ -405,62 +406,63 @@ _AMC_CONDITIONS: Mapping[str, int] = MappingProxyType({
 })
 
 
-# Curve number and Manning n by land-cover classification (the layer's units stamp), then class code.
-# CN: every curve number is uncited and stays so until a cited mechanism replaces the column.
+# Manning n and a label by land-cover classification (the layer's units stamp), then class code.
 # n: Kalyanapu, Burian and McPherson (2009, J. Spatial Hydrology 9(2):51-71), the shallow-overland-flow value per NLCD class, read through the
 # GRASS r.manning NLCD_KALYANAPU table (the paper itself was not opened). Where that table has no value for the class: HEC-RAS 2D User's Manual
 # v6.6 (RAS Mapper, Land Classification Layers) NLCD range read at the GRASS NLCD_HECRAS "medium" value, for appreciable depth of flow and "not meant
 # for shallow overland flow". A class neither states has no row, so a node on it refuses unless the run states a row.
-LANDCOVER_CN_MANNING: dict[str, dict[int, tuple[float, float, str]]] = {
+# The curve number is not in this table: it is read per node off a GCN250 layer.
+LANDCOVER_MANNING: dict[str, dict[int, tuple[float, str]]] = {
     "nlcd_class_code": {
-        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 11); CN uncited
-        11: (100.0, 0.035, "river/open-water"),
-        # n: Kalyanapu 0.040; CN uncited
-        21: (75.0, 0.040, "open-land"),
-        # n: Kalyanapu 0.068; CN uncited
-        22: (89.0, 0.068, "urban"),
-        # n: Kalyanapu 0.068; CN uncited
-        23: (89.0, 0.068, "urban"),
-        # n: Kalyanapu 0.040 as the GRASS table reads it; CN uncited
-        24: (89.0, 0.040, "urban"),
-        # n: Kalyanapu 0.011; CN uncited
-        31: (85.0, 0.011, "bare-rock/scarce-veg"),
-        # n: Kalyanapu 0.360; CN uncited
-        41: (80.0, 0.360, "forest"),
-        # n: Kalyanapu 0.320; CN uncited
-        42: (80.0, 0.320, "forest"),
-        # n: Kalyanapu 0.400; CN uncited
-        43: (80.0, 0.400, "forest"),
-        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 51); CN uncited
-        51: (75.0, 0.035, "open-land"),
-        # n: Kalyanapu 0.400; CN uncited
-        52: (75.0, 0.400, "open-land"),
-        # n: Kalyanapu 0.368; CN uncited
-        71: (75.0, 0.368, "open-land"),
-        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 72); CN uncited
-        72: (75.0, 0.035, "open-land"),
-        # n: Kalyanapu 0.325; CN uncited
-        81: (80.0, 0.325, "open-land"),
-        # n: HEC-RAS 0.020-0.05, medium 0.030 (Kalyanapu states none; GRASS fills it from McCuen 2005, not used); CN uncited
-        82: (80.0, 0.030, "open-land"),
-        # n: Kalyanapu 0.086; CN uncited
-        90: (90.0, 0.086, "marsh"),
-        # n: Kalyanapu 0.183; CN uncited
-        95: (90.0, 0.183, "marsh"),
+        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 11)
+        11: (0.035, "river/open-water"),
+        # n: Kalyanapu 0.040
+        21: (0.040, "open-land"),
+        # n: Kalyanapu 0.068
+        22: (0.068, "urban"),
+        # n: Kalyanapu 0.068
+        23: (0.068, "urban"),
+        # n: Kalyanapu 0.040 as the GRASS table reads it
+        24: (0.040, "urban"),
+        # n: Kalyanapu 0.011
+        31: (0.011, "bare-rock/scarce-veg"),
+        # n: Kalyanapu 0.360
+        41: (0.360, "forest"),
+        # n: Kalyanapu 0.320
+        42: (0.320, "forest"),
+        # n: Kalyanapu 0.400
+        43: (0.400, "forest"),
+        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 51)
+        51: (0.035, "open-land"),
+        # n: Kalyanapu 0.400
+        52: (0.400, "open-land"),
+        # n: Kalyanapu 0.368
+        71: (0.368, "open-land"),
+        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 72)
+        72: (0.035, "open-land"),
+        # n: Kalyanapu 0.325
+        81: (0.325, "open-land"),
+        # n: HEC-RAS 0.020-0.05, medium 0.030 (Kalyanapu states none; GRASS fills it from McCuen 2005, not used)
+        82: (0.030, "open-land"),
+        # n: Kalyanapu 0.086
+        90: (0.086, "marsh"),
+        # n: Kalyanapu 0.183
+        95: (0.183, "marsh"),
     },
 }
 
 
-def Infiltration(*, landcover: Any, table: Any, unmapped: Any = None,  # noqa: N802
+def Infiltration(*, landcover: Any, curve_numbers: Any, table: Any, unmapped: Any = None,  # noqa: N802
                  uniform_cn: Any, steep_slope_correction: Any,
                  antecedent_moisture: Any, initial_abstraction: Any
                  ) -> Mapping[str, Any]:
-    """The infiltration surface: a curve number and a roughness at every node, read off the land cover at the mesh's nodes at fill time.
+    """The infiltration surface: a curve number and a roughness at every node, read at the mesh's nodes at fill time.
 
-    ``table`` maps a land-cover classification to its classes, each ``(CN2, Manning n, label)``, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row, ``(CN2, Manning n, label)``, the run takes for it; ``uniform_cn`` overrides curve numbers only.
+    ``curve_numbers`` is a GCN250 'average' (ARC II) layer read as CN2 at each node, a node it has no value under refusing by count unless ``uniform_cn`` states one for all; ``table`` maps a land-cover classification to its classes, each ``(Manning n, label)``, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row, ``(Manning n, label)``, the run takes for it.
     """
     return MappingProxyType({
-        "mesh": "mesh", "landcover": landcover, "table": table, "unmapped": unmapped,
+        "mesh": "mesh", "landcover": landcover, "curve_numbers": curve_numbers,
+        "table": table, "unmapped": unmapped,
         "uniform_cn": uniform_cn, "steep_slope_correction": steep_slope_correction,
         "antecedent_moisture": antecedent_moisture,
         "initial_abstraction": initial_abstraction})
@@ -487,7 +489,8 @@ def _infiltration(value: Mapping[str, Any]) -> tuple[Mapping[str, Any],
     points_utm, cells, bed, lonlat = accepted_mesh_nodes(value["mesh"])
     rows = _landcover_rows(value, lonlat)
     uniform = value.get("uniform_cn")
-    cn2 = [float(uniform) if uniform is not None else float(row[0]) for row in rows]
+    cn2 = ([float(uniform)] * len(rows) if uniform is not None
+           else _gcn250_curve_numbers(value.get("curve_numbers"), lonlat))
     if value.get("steep_slope_correction"):
         slopes = node_slopes_from_mesh(points_utm, cells, bed)
         cn2 = [_huang(cn, slope) for cn, slope in zip(cn2, slopes)]
@@ -502,8 +505,42 @@ def _infiltration(value: Mapping[str, Any]) -> tuple[Mapping[str, Any],
         "antecedent_moisture": _AMC_CONDITIONS[word],
         "initial_abstraction": value["initial_abstraction"]})
     friction, friction_files = _friction({
-        "manning_per_node": [float(row[1]) for row in rows]})
+        "manning_per_node": [float(row[0]) for row in rows]})
     return ({**runoff, **friction}, {**runoff_files, **friction_files})
+
+
+# The units stamp fetch_gcn250_curve_numbers puts on its antecedent_moisture='average' layer (ARC II, the design CN2 the engine converts from).
+_GCN250_CN2 = "curve_number_arc_ii"
+
+
+def _gcn250_curve_numbers(layer: Any, lonlat: Any) -> list[float]:
+    """The GCN250 ARC II curve number at each node; a dry or wet layer, or a node it has no value under, refuses."""
+    import numpy as np
+
+    from trid3nt.inputs.layer_fields import layer_field
+    from trid3nt.mesh.shared.nodes import sample_layer_at_nodes
+
+    if layer is None:
+        raise SlotRefused(
+            "the infiltration reads no curve-number layer: fetch GCN250 (fetch_gcn250_curve_numbers, "
+            "antecedent_moisture='average') or state uniform_cn.")
+    product = layer_field(layer, "units")
+    if product != _GCN250_CN2:
+        raise SlotRefused(
+            f"the curve-number layer states {product or 'no product'}, not the GCN250 'average' (ARC II) layer: the "
+            "engine converts CN2 to the dry or wet condition itself from ANTECEDENT_MOISTURE_CONDITIONS, so a dry "
+            "(ARC I) or wet (ARC III) layer would be converted twice. Fetch antecedent_moisture='average' and state "
+            "the condition on the infiltration.")
+    cn = np.asarray(sample_layer_at_nodes(layer, lonlat, interp="nearest", fill_holes=False), dtype=float)
+    holes = ~np.isfinite(cn) | (cn == 255.0)
+    if holes.any():
+        lon, lat = lonlat[int(np.flatnonzero(holes)[0])][:2]
+        raise TelemacError(
+            f"the GCN250 curve number has no value under {int(holes.sum())} of {holes.size} mesh nodes ({lon:.5f}, "
+            f"{lat:.5f} among them): the raster is nodata there. No source states one, so none is assumed: state "
+            "uniform_cn to give every node the same curve number.",
+            error_code="TELEMAC_CURVE_NUMBER_UNSTATED")
+    return [float(c) for c in cn]
 
 
 def _landcover_rows(value: Mapping[str, Any], lonlat: Any) -> list[tuple[Any, ...]]:
@@ -514,7 +551,7 @@ def GreenAmpt(*, soil: Any, landcover: Any, table: Any, unmapped: Any = None  # 
               ) -> Mapping[str, Any]:
     """The Green-Ampt surface: the soil's conductivity and the land cover's roughness at every node, read at the mesh's nodes at fill time.
 
-    ``table`` maps a land-cover classification to its classes, each a row whose second column is Manning n, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row the run takes for it.
+    ``table`` maps a land-cover classification to its classes, each ``(Manning n, label)``, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row the run takes for it.
     """
     return MappingProxyType({"mesh": "mesh", "soil": soil, "landcover": landcover,
                              "table": table, "unmapped": unmapped})
@@ -567,7 +604,7 @@ def _green_ampt(value: Mapping[str, Any], *, run: Mapping[str, Any]
         f"Green-Ampt: K at {ks.size} nodes, {ks.min():.3g}-{ks.max():.3g} mm/h; SUCTION {float(run['SUCTION']):.4g} m, "
         f"SATURATED WATER CONTENT {theta_s:.4g}, INITIAL WATER CONTENT {theta_i:.4g}.")
     friction, friction_files = _friction({
-        "manning_per_node": [float(row[1]) for row in _landcover_rows(value, lonlat)]})
+        "manning_per_node": [float(row[0]) for row in _landcover_rows(value, lonlat)]})
     return ({"FORMATTED_DATA_FILE_2": GREEN_AMPT_MAP_FILENAME, **friction},
             {GREEN_AMPT_MAP_FILENAME: "\n".join(rows) + "\n", **friction_files})
 
@@ -801,7 +838,7 @@ T2D.composites(reads={
     "breach": ("line",),
     "runoff": ("node_xy", "cn2", "initial_abstraction"),
     "friction": ("manning_per_node",),
-    "infiltration": ("mesh", "landcover", "uniform_cn", "steep_slope_correction",
+    "infiltration": ("mesh", "landcover", "curve_numbers", "uniform_cn", "steep_slope_correction",
                      "initial_abstraction"),
     "green_ampt": ("mesh", "soil", "landcover"),
     "rating": ("measured",),

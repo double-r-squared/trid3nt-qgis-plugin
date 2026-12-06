@@ -108,6 +108,55 @@ def test_registered_with_the_soil_row_and_green_ampt_on_the_deck():
     assert not {"SUCTION", "SATURATED_WATER_CONTENT", "INITIAL_WATER_CONTENT"} & set(STEERING.ASSERTED)
 
 
+def _stated_template(monkeypatch):
+    """The template's own source with its green_ampt statement stating the row, loaded as a module of its own."""
+    import types
+
+    import trid3nt.templates.telemac.rain_on_soil.rain_on_soil as template
+
+    source = pathlib.Path(template.__file__).read_text().replace(
+        "table=LANDCOVER_MANNING)", 'table=LANDCOVER_MANNING, unmapped=(0.045, "open-land"))')
+    assert "unmapped=(0.045" in source
+    monkeypatch.setattr("trid3nt.runtime.register_workflow", lambda *args, **kwargs: None)
+    module = types.ModuleType("_stated_rain_on_soil")
+    module.__file__ = template.__file__
+    sys_modules = __import__("sys").modules
+    sys_modules[module.__name__] = module
+    try:
+        exec(compile(source, template.__file__, "exec"), vars(module))  # noqa: S102 - the template's own text with one literal
+    finally:
+        del sys_modules[module.__name__]
+    return module
+
+
+def test_a_row_stated_on_the_green_ampt_surface_reaches_the_outlet_rating_the_same_way(monkeypatch):
+    """One statement serves the deck and the outlet: the stated n rates a node on an unlisted class, and without the row it refuses."""
+    from trid3nt.engines.telemac.authoring.rating_curve import _outlet_manning
+    from trid3nt.engines.telemac.errors import TelemacError
+
+    import trid3nt.mesh.shared.nodes as nodes_mod
+
+    monkeypatch.setattr(nodes_mod, "sample_layer_at_nodes",
+                        lambda layer, lonlat, interp="nearest", fill_holes=True: np.array([41.0, 73.0]))
+    stated = _stated_template(monkeypatch)
+    asked = stated._OUTLET.asked
+    assert asked["unmapped"] == stated.STEERING.ASSERTED["green_ampt"]["unmapped"] == (0.045, "open-land")
+    lonlat = np.array([[-83.4, 35.0], [-83.39, 35.0]])
+    landcover = {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"}
+    assert _outlet_manning(landcover, lonlat, asked["roughness"], asked["unmapped"]) == [0.36, 0.045]
+    with pytest.raises(TelemacError) as refused:
+        _outlet_manning(landcover, lonlat, asked["roughness"], None)
+    assert refused.value.error_code == "TELEMAC_LANDCOVER_CLASS_UNSTATED"
+
+
+def test_the_shipped_outlet_states_no_row_the_deck_does_not():
+    from trid3nt.templates.telemac.rain_on_soil import rain_on_soil as template
+
+    assert template._OUTLET.asked["unmapped"] is None
+    assert template.STEERING.ASSERTED["green_ampt"]["unmapped"] is None
+    assert template._OUTLET.asked["roughness"] is template.STEERING.ASSERTED["green_ampt"]["table"]
+
+
 def test_the_soil_row_declares_the_four_texture_branches():
     from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import INPUTS
 

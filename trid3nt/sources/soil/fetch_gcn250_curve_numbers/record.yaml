@@ -67,6 +67,12 @@ access:
   normalize:
     crs: EPSG:4326
     orientation: north_up
+    units_by_param:
+      param: antecedent_moisture
+      map:
+        dry: curve_number_arc_i
+        average: curve_number_arc_ii
+        wet: curve_number_arc_iii
   output:
     layer_type: raster
     ext: tif

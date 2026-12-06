@@ -752,7 +752,8 @@ def test_every_declared_of_matches_as_it_did_unless_it_names_a_published_quantit
         ("aquifer property", "aquifer_hydraulic_conductivity"),
         ("aquifer property", "aquifer_saturated_thickness"),
         ("aquifer property", "groundwater_recharge"),
-        ("groundwater level", "water_table_elevation")}
+        ("groundwater level", "water_table_elevation"),
+        ("soil", "scs_curve_number")}
 
 
 @pytest.mark.parametrize(("fetcher", "data_class", "param", "asked"), [

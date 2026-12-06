@@ -97,6 +97,7 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(BED, name="bed"),
             Input(name="rivers", geometry="polyline"),
             Input(name="landcover", geometry="raster"),
+            Input(name="curve_numbers", geometry="raster"),
             Input(RAIN, name="rain"),
             EVENT_TIME, _SUPPLIED_MESH,
         ), _measurements, attachments=frozenset({"coupling", "COUPLING_WITH"}))

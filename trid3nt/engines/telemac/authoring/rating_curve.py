@@ -84,7 +84,7 @@ def _outlet_nodes(topology: Mapping[str, Any]) -> list[int]:
 
 def _outlet_manning(landcover: Any, lonlat: Any, roughness: Mapping[Any, Any],
                     unmapped: Any = None) -> list[float]:
-    return [float(row[1]) for row in landcover_rows(landcover, lonlat, roughness, unmapped)]
+    return [float(row[0]) for row in landcover_rows(landcover, lonlat, roughness, unmapped)]
 
 
 def _measured_outlet(topology: Mapping[str, Any], node_xy: Any, node_bed: Any,

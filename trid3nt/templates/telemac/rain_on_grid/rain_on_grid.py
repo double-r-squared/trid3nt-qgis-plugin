@@ -1,7 +1,7 @@
 from trid3nt.engines.telemac.bare import CHANNEL_MESH
 from trid3nt.engines.telemac.modules import series
 from trid3nt.engines.telemac.modules.telemac2d import (
-    Infiltration, LANDCOVER_CN_MANNING, Rating, Storm,
+    Infiltration, LANDCOVER_MANNING, Rating, Storm,
 )
 
 
@@ -12,6 +12,7 @@ if "c" in globals():
     m.bed       = find(data_class="terrain")
     m.rivers    = find(data_class="hydrography", geometry="polyline")
     m.landcover = find(data_class="land cover")
+    m.curve_numbers = find("soil", of="scs_curve_number")
 
     m.rain = find(data_class="precipitation series")
     m.steep_slope_correction = False
@@ -47,7 +48,8 @@ if "c" in globals():
     m.storm = Storm(rain="rain", tracers=0)
     m.infiltration = Infiltration(
         landcover="landcover",
-        table=LANDCOVER_CN_MANNING,
+        curve_numbers="curve_numbers",
+        table=LANDCOVER_MANNING,
         uniform_cn="curve_number",
         steep_slope_correction="steep_slope_correction",
         antecedent_moisture=2,

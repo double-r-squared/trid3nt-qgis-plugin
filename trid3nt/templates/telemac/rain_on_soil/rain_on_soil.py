@@ -20,7 +20,7 @@ from trid3nt.engines.telemac.modules.telemac2d import (
     GreenAmpt, Rating, Storm,
 )
 from trid3nt.engines.telemac.bare import CHANNEL_MESH as MESH
-from trid3nt.engines.telemac.modules.telemac2d import LANDCOVER_CN_MANNING
+from trid3nt.engines.telemac.modules.telemac2d import LANDCOVER_MANNING
 from trid3nt.engines.telemac.workflow import Measured, TelemacWorkflow
 
 __all__ = ["CAPTIONS", "MESH", "OUTPUTS", "INPUTS", "STEERING", "telemac_rain_on_soil"]
@@ -58,12 +58,6 @@ class INPUTS:
     rain = Input(RAIN).find("precipitation series")
 
 
-_OUTLET = Measured(
-    "outlet", kind="rating",
-    reads={"landcover": "landcover", "rain": "rain"},
-    asked={"roughness": LANDCOVER_CN_MANNING})
-
-
 class STEERING(T2D):
     GEOMETRY_FILE = _GEOMETRY
     BOUNDARY_CONDITIONS_FILE = _BOUNDARY
@@ -93,10 +87,16 @@ class STEERING(T2D):
 
     storm = Storm(rain="rain", tracers=0)
     green_ampt = GreenAmpt(soil="soil", landcover="landcover",
-                           table=LANDCOVER_CN_MANNING)
+                           table=LANDCOVER_MANNING)
 
     rating = Rating(measured="outlet")
 
+
+# The outlet rates at the roughness the deck writes: the green_ampt statement's own table and stated row.
+_OUTLET = Measured(
+    "outlet", kind="rating",
+    reads={"landcover": "landcover", "rain": "rain"},
+    asked={"roughness": STEERING.green_ampt["table"], "unmapped": STEERING.green_ampt["unmapped"]})
 
 OUTPUTS = [
     series("FLUX", at="pour_point").chart(),

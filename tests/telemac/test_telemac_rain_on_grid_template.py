@@ -203,6 +203,9 @@ _NODES = (np.array([[0.0, 0.0], [20.0, 0.0], [0.0, 10.0], [20.0, 10.0]]),
 _CLASSES = {(-83.4, 35.0): 42, (-83.39, 35.0): 24, (-83.4, 35.01): 11,
             (-83.39, 35.01): 71}
 
+#: The GCN250 ARC II curve number under the same four nodes.
+_GCN = {(-83.4, 35.0): 70.0, (-83.39, 35.0): 80.0, (-83.4, 35.01): 98.0, (-83.39, 35.01): 60.0}
+
 #: What the outlet's own step hands the deck: the boundary that holds the curve,
 #: how many the solver walks, and the Z(Q) rows themselves.
 _OUTLET = {"at_boundary": 1, "of_boundaries": 1,
@@ -247,10 +250,10 @@ def rog_run(monkeypatch, tmp_path):
     monkeypatch.setattr(mesh_mod, "read_accepted_mesh_nodes",
                         lambda _uri, utm_epsg=None: _NODES)
     monkeypatch.setattr(
-        nodes_mod, "sample_raster_at_nodes",
-        lambda _path, lonlat, interp="nearest", fill_holes=True: np.array(
-            [_CLASSES[(round(float(a), 2), round(float(b), 2))] for a, b in lonlat],
-            dtype=float))
+        nodes_mod, "sample_layer_at_nodes",
+        lambda layer, lonlat, interp="nearest", fill_holes=True: np.array(
+            [(_GCN if "gcn" in layer["uri"] else _CLASSES)[(round(float(a), 2), round(float(b), 2))]
+             for a, b in lonlat], dtype=float))
     monkeypatch.setattr("trid3nt.sources.cache.read_object_bytes_s3",
                         lambda _uri: b"")
 
@@ -278,6 +281,7 @@ def rog_run(monkeypatch, tmp_path):
         sheet = fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                      produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
                                "landcover": {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"},
+                               "curve_numbers": {"uri": "s3://cache/gcn.tif", "units": "curve_number_arc_ii"},
                                # The record row is CONTEXT: where the analysis
                                # published nothing over this catchment the row
                                # is absent, and a tail off it reads as nothing.
@@ -334,12 +338,12 @@ async def test_a_constant_storm_states_a_deck_and_names_no_fortran(rog_run):
 
 @pytest.mark.asyncio
 async def test_the_infiltration_surface_is_read_off_the_land_cover_at_the_fill(rog_run):
-    """The curve number and the roughness at every node come off ONE table for
-    the class under it, and the sheet records the surface as the composite's own."""
+    """The curve number at every node is the GCN250 layer's and the roughness is the NLCD table's for the class under it;
+    the sheet records the surface as the composite's own."""
     _settled, sheet = await rog_run()
     cn_rows = sheet.files["rog_cn_map.dat"].splitlines()[1:]
-    assert [row.split()[2] for row in cn_rows] == ["80.000", "89.000", "100.000",
-                                                   "75.000"]
+    assert [row.split()[2] for row in cn_rows] == ["70.000", "80.000", "98.000",
+                                                   "60.000"]
     zones = dict(line.split() for line in sheet.files["rog_zones.dat"].splitlines())
     laws = {line.split()[0]: line.split()[2]
             for line in sheet.files["rog_friction.tbl"].splitlines()
@@ -368,6 +372,31 @@ async def test_a_catchment_with_a_node_on_an_unlisted_class_refuses_at_the_fill(
         await rog_run()
     assert refused.value.error_code == "TELEMAC_LANDCOVER_CLASS_UNSTATED"
     assert "73 under 1 node" in str(refused.value)
+
+
+@pytest.mark.asyncio
+async def test_a_gcn250_hole_under_a_node_refuses_at_the_fill(rog_run, monkeypatch):
+    from trid3nt.engines.telemac.errors import TelemacError
+
+    monkeypatch.setitem(_GCN, (-83.39, 35.01), 255.0)
+    with pytest.raises(TelemacError) as refused:
+        await rog_run()
+    assert refused.value.error_code == "TELEMAC_CURVE_NUMBER_UNSTATED"
+    assert "under 1 of 4 mesh nodes" in str(refused.value)
+
+
+def test_the_curve_number_row_asks_for_the_scs_curve_number_and_only_gcn250_publishes_it():
+    """The row asks the soil class for its curve number; the quantity filter leaves GCN250 alone, whose default product is the average (ARC II)."""
+    from trid3nt.runtime.match import Need, ranked_choice
+    from trid3nt.sources._router.spec import compose_specs_from_tree
+
+    row = get("telemac_rain_on_grid").fn.workflow.input("curve_numbers")
+    assert (row.data_class, row.observes) == ("soil", "scs_curve_number")
+    choice, eligible = ranked_choice(Need(slot="curve_numbers", data_class="soil", of=row.observes,
+                                          aoi=(-83.5, 35.0, -83.4, 35.1)))
+    assert eligible == ("fetch_gcn250_curve_numbers",)
+    spec = compose_specs_from_tree()["fetch_gcn250_curve_numbers"]
+    assert spec.params["antecedent_moisture"].default == "average"
 
 
 @pytest.mark.asyncio
