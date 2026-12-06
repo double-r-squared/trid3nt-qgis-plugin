@@ -11,3 +11,9 @@ def test_item_spec_restricts_kind_and_fields():
         ItemSpec(kind='other', endpoint='data')
     with pytest.raises(ValidationError):
         ItemSpec(kind='query', endpoint='data', unknown=True)
+
+
+def test_tnm_query_requires_a_dataset():
+    with pytest.raises(ValidationError):
+        ItemSpec(kind='query', endpoint='data', format='tnm')
+    assert ItemSpec(kind='query', endpoint='data', format='tnm', dataset='3DEP').dataset == '3DEP'

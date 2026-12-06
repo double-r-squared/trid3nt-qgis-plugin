@@ -342,10 +342,17 @@ class ItemSpec(ContractModel):
 
     kind: Literal["query", "manifest"]
     endpoint: str
-    format: Literal["arcgis", "stac"] = "arcgis"
+    format: Literal["arcgis", "stac", "tnm"] = "arcgis"
     collections: list[str] = Field(default_factory=list)
+    dataset: str = ""
     where: str = "1=1"
     datetime_field: str = ""
+
+    @model_validator(mode="after")
+    def _validate_tnm_dataset(self) -> "ItemSpec":
+        if self.kind == "query" and self.format == "tnm" and not self.dataset:
+            raise ValueError("TNM item query requires a dataset")
+        return self
 
 
 class SourceSpec(ContractModel):

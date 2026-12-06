@@ -146,6 +146,8 @@ def _query_items(spec, bounds):
     url = str(spec.endpoints[spec.items.endpoint].url)
     if spec.items.format == "stac":
         return _query_stac(spec, bounds, url)
+    if spec.items.format == "tnm":
+        return _query_tnm(spec, bounds, url)
     params = {"f": "geojson", "where": spec.items.where,
               "geometry": ",".join(str(x) for x in bounds),
               "geometryType": "esriGeometryEnvelope", "inSR": "4326", "outSR": "4326",
@@ -239,7 +241,9 @@ def _date_order(value):
         return datetime.fromtimestamp(value / 1000, tz=timezone.utc).timestamp()
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
-        raise ValueError(f"item datetime has no timezone: {value}")
+        if len(value) != 10:
+            raise ValueError(f"item datetime has no timezone: {value}")
+        parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.timestamp()
 
 
@@ -256,3 +260,40 @@ def _manifest_items(directory, name):
     if rows.empty:
         raise ValueError(f"item manifest has no rows for {name}")
     return list(rows.geometry), []
+
+
+def _query_tnm(spec, bounds, url):
+    from urllib.parse import urljoin
+    import math
+    import requests
+
+    if not spec.items.dataset:
+        raise ValueError("TNM item query has no dataset")
+    endpoint = urljoin(url, "/api/v1/products")
+    params = {"datasets": spec.items.dataset, "bbox": ",".join(str(x) for x in bounds), "max": 500, "outputFormat": "JSON"}
+    geometries, dates = [], []
+    offset = 0
+    while offset < 100000:
+        response = requests.get(endpoint, params={**params, "offset": offset}, timeout=60)
+        response.raise_for_status()
+        payload = response.json()
+        items, total = payload.get("items"), payload.get("total")
+        if not isinstance(items, list) or not isinstance(total, int) or total < 0:
+            raise ValueError(str(payload))
+        for item in items:
+            bounds = item["boundingBox"]
+            west, south, east, north = (float(bounds[key]) for key in ("minX", "minY", "maxX", "maxY"))
+            if not (all(math.isfinite(value) for value in (west, south, east, north))
+                    and -180 <= west < east <= 180 and -90 <= south < north <= 90):
+                raise ValueError(f"TNM item has invalid bounding box: {bounds}")
+            footprint = box(west, south, east, north)
+            geometries.append(footprint)
+            date = item.get(spec.items.datetime_field)
+            if date is not None:
+                dates.append((footprint, date))
+        offset += len(items)
+        if offset >= total:
+            return geometries, dates
+        if not items:
+            raise ValueError(f"TNM item query stopped at {offset} of {total}")
+    raise ValueError("TNM item query exceeded pagination limit")

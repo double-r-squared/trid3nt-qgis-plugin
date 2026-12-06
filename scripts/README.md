@@ -17,6 +17,7 @@ a dev tool and lives under `dev/`, which git does not carry.
 | `extract_swmm_dictionary.py` | Regenerate the committed SWMM option dictionary from the EPA SWMM 5.2.4 solver's own C source (its keyword tables, option reader and defaults) at the release the worker carries. |
 | `extract_geoclaw_dictionary.py` | Regenerate the committed GeoClaw module dictionaries (`geoclaw` and `geoclaw_bouss`) from Clawpack's own Data classes (run with the spike venv interpreter; clawpack never enters `venvs/agent`). |
 | `extract_pestpp_dictionary.py` | Regenerate the committed PEST++ option dictionary from the 5.2.27 users manual at the release tag (`--manual` for a local copy, held to the tag's blob) read against the binary's own parse-only records in `tests/fixtures/pestpp/defaults` and its `da` and `mou` subdirectories (`--tool-names <tool>` prints the names study of one tool). |
+| `harvest_cudem_items.py` | Harvest CUDEM tile footprints into the catalog item index. |
 | `generate_us_state_envelopes.py` | Regenerate the committed US state envelope table (`trid3nt/sources/us_state_envelopes.py`) and the conterminous land envelope from the Census cartographic boundary file. |
 | `fetch_binaries.sh` | Idempotent downloader for `mf6`, `minio` and `mc`. |
 | `init_minio.sh` | Create the runs and cache buckets in the local MinIO. |

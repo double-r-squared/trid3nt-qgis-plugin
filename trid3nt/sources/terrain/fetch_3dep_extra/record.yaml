@@ -1,4 +1,10 @@
 id: fetch_3dep_extra
+items:
+  kind: query
+  endpoint: data
+  format: tnm
+  dataset: National Elevation Dataset (NED) 1 arc-second Current
+  datetime_field: publicationDate
 types:
 - data_class: terrain
   ask:

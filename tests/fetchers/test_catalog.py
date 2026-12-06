@@ -241,3 +241,62 @@ def test_missing_manifest_is_undisclosed(tmp_path):
     row = search((0, 0, 10, 1), 'terrain', table=table)[0]
     assert row['fraction'] is None
     assert 'item manifest missing' in row['coverage_error']
+
+
+def test_tnm_query_pages_bbox_items_and_dates(tmp_path, monkeypatch):
+    import requests
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'tnm_items', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data', 'format': 'tnm', 'dataset': 'example', 'datetime_field': 'publicationDate'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    pages = [
+        {'total': 2, 'items': [{'boundingBox': {'minX': 0, 'minY': 0, 'maxX': 2, 'maxY': 1}, 'publicationDate': '2021-01-01'}]},
+        {'total': 2, 'items': [{'boundingBox': {'minX': 1, 'minY': 0, 'maxX': 3, 'maxY': 1}, 'publicationDate': '2022-01-01'}]},
+    ]
+    calls = []
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return pages.pop(0)
+    def get(url, *, params, timeout):
+        calls.append((url, params))
+        return Response()
+    monkeypatch.setattr(requests, 'get', get)
+    catalog._item_cache.clear()
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] == pytest.approx(.3, abs=1e-5)
+    assert row['latest'] == '2022-01-01'
+    assert [params['offset'] for _, params in calls] == [0, 1]
+    assert calls[0][1]['datasets'] == 'example'
+
+
+def test_tnm_bad_bbox_is_undisclosed(tmp_path, monkeypatch):
+    import requests
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'bad_tnm', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data', 'format': 'tnm', 'dataset': 'example'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {'total': 1, 'items': [{'boundingBox': {'minX': 3, 'minY': 0, 'maxX': 1, 'maxY': 1}}]}
+    monkeypatch.setattr(requests, 'get', lambda *args, **kwargs: Response())
+    catalog._item_cache.clear()
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] is None
+    assert 'invalid bounding box' in row['coverage_error']
+
+
+def test_3dep_item_query_matches_reader_dataset():
+    from trid3nt.sources._router.spec import load_spec_from_path
+    from pathlib import Path
+    spec = load_spec_from_path(Path('trid3nt/sources/terrain/fetch_3dep_extra/record.yaml'))
+    assert spec.items.dataset == 'National Elevation Dataset (NED) 1 arc-second Current'
