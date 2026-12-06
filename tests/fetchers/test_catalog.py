@@ -37,9 +37,11 @@ def test_fraction_and_filters(tmp_path):
     _record(root, "other_geometry", _box(0, 10), geometry="line")
     table = index(root=root, cache_dir=cache)
     rows = search((0, 0, 10, 1), "terrain", "polygon", table=table)
-    assert [row["id"] for row in rows] == ["full", "partial", "miss", "undisclosed"]
-    assert [row["fraction"] for row in rows[:3]] == pytest.approx([1, .3, 0], abs=1e-5)
-    assert rows[3]["fraction"] is None
+    by_id = {row["id"]: row for row in rows}
+    assert by_id["full"]["fraction"] is None
+    assert by_id["partial"]["fraction"] is None
+    assert by_id["miss"]["fraction"] == 0
+    assert by_id["undisclosed"]["fraction"] is None
     assert [row["id"] for row in search((0, 0, 10, 1), "hydrography", table=table)] == ["other_type"]
 
 
@@ -47,12 +49,12 @@ def test_changed_source_rebuilds_index(tmp_path):
     root, cache = tmp_path / "rows", tmp_path / "cache"
     path = _record(root, "changing", _box(0, 3))
     first = index(root=root, cache_dir=cache)
-    assert search((0, 0, 10, 1), "terrain", table=first)[0]["fraction"] == pytest.approx(.3, abs=1e-5)
+    assert search((0, 0, 10, 1), "terrain", table=first)[0]["fraction"] is None
     _record(root, "changing", _box(0, 10))
     second = index(root=root, cache_dir=cache)
     assert first != second
     assert path.exists()
-    assert search((0, 0, 10, 1), "terrain", table=second)[0]["fraction"] == pytest.approx(1)
+    assert search((0, 0, 10, 1), "terrain", table=second)[0]["fraction"] is None
 
 
 def test_index_uses_declaration_loader(monkeypatch, tmp_path):
@@ -93,7 +95,7 @@ def test_default_index_rebuilds_when_loaded_record_changes(monkeypatch, tmp_path
     loaded["source"] = spec(10)
     second = catalog.index(cache_dir=tmp_path)
     assert first != second
-    assert catalog.search((0, 0, 10, 1), "terrain", table=second)[0]["fraction"] == pytest.approx(1)
+    assert catalog.search((0, 0, 10, 1), "terrain", table=second)[0]["fraction"] is None
 
 
 def test_item_query_union_and_failure(tmp_path, monkeypatch):
@@ -300,3 +302,48 @@ def test_3dep_item_query_matches_reader_dataset():
     from pathlib import Path
     spec = load_spec_from_path(Path('trid3nt/sources/terrain/fetch_3dep_extra/record.yaml'))
     assert spec.items.dataset == 'National Elevation Dataset (NED) 1 arc-second Current'
+
+
+def test_nhd_feature_records_have_no_item_query():
+    from pathlib import Path
+    from trid3nt.sources._router.spec import load_spec_from_path
+    for name in ('fetch_nhd_hr_river_areas', 'fetch_nhd_hr_waterbodies'):
+        spec = load_spec_from_path(Path('trid3nt/sources/hydrology') / name / 'record.yaml')
+        assert spec.items is None
+
+
+def test_imageserver_item_footprints_use_export_filter_and_preserve_holes(tmp_path, monkeypatch):
+    import requests
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'image_items', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data', 'format': 'arcgis-image'}
+    record['access']['ingest'] = {'access': 'imageserver_export', 'imageserver': {'service': 'DEM_all', 'export_query': {'mosaicRule': '{"where":"Name=\'published\'"}'}}}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    calls = []
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {'features': [{'geometry': {'rings': [
+                [[0, 0], [0, 1], [3, 1], [3, 0], [0, 0]],
+                [[1, .25], [2, .25], [2, .75], [1, .75], [1, .25]]]}, 'attributes': {}}]}
+    def get(url, *, params, timeout):
+        calls.append((url, params))
+        return Response()
+    monkeypatch.setattr(requests, 'get', get)
+    catalog._item_cache.clear()
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] == pytest.approx(.25, abs=1e-4)
+    assert calls[0][0].endswith('/DEM_all/ImageServer/query')
+    assert calls[0][1]['where'] == "Name='published'"
+
+
+def test_published_bathymetry_items_are_declared():
+    from pathlib import Path
+    from trid3nt.sources._router.spec import load_spec_from_path
+    for name in ('fetch_ncei_tsunami_dem', 'fetch_greatlakes_bathymetry', 'fetch_regional_coastal_dem'):
+        spec = load_spec_from_path(Path('trid3nt/sources/ocean') / name / 'record.yaml')
+        assert spec.items is not None and spec.items.kind == 'query'

@@ -337,3 +337,10 @@ async def test_item_query_error_is_shown_as_undisclosed(world, monkeypatch, case
          'fraction': None, 'coverage_error': 'upstream timeout'}])
     found = await find_sources('bathymetry', PORTLAND_BOX)
     assert found['results'][0]['coverage'] == 'undisclosed: upstream timeout'
+
+
+@pytest.mark.asyncio
+async def test_collection_only_coverage_reason_is_shown(world, case):
+    world([('fetch_survey', surface())])
+    found = await find_sources('bathymetry', PORTLAND_BOX)
+    assert found['results'][0]['coverage'] == 'undisclosed: no item footprint'

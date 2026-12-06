@@ -1,4 +1,9 @@
 id: fetch_greatlakes_bathymetry
+items:
+  kind: query
+  endpoint: data
+  format: arcgis-image
+  datetime_field: DateCompleted
 types:
 - data_class: bathymetry
   extent:

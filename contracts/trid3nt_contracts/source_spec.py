@@ -342,10 +342,9 @@ class ItemSpec(ContractModel):
 
     kind: Literal["query", "manifest"]
     endpoint: str
-    format: Literal["arcgis", "stac", "tnm"] = "arcgis"
+    format: Literal["arcgis", "arcgis-image", "stac", "tnm"] = "arcgis"
     collections: list[str] = Field(default_factory=list)
     dataset: str = ""
-    where: str = "1=1"
     datetime_field: str = ""
 
     @model_validator(mode="after")

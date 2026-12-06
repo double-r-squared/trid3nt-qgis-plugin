@@ -116,7 +116,12 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
         rows = [dict(zip(names, row)) for row in result.fetchall()]
         for row in rows:
             raw = row.pop("item_spec")
-            if not raw or row["fraction"] == 0:
+            if not raw:
+                if row["fraction"] != 0:
+                    row["fraction"] = None
+                    row["coverage_reason"] = "no item footprint"
+                continue
+            if row["fraction"] == 0:
                 continue
             from trid3nt_contracts.source_spec import SourceSpec
             spec = SourceSpec.model_validate_json(raw)
@@ -144,11 +149,13 @@ def _query_items(spec, bounds):
     import requests
 
     url = str(spec.endpoints[spec.items.endpoint].url)
+    if spec.items.format == "arcgis-image":
+        return _query_image_items(spec, bounds, url)
     if spec.items.format == "stac":
         return _query_stac(spec, bounds, url)
     if spec.items.format == "tnm":
         return _query_tnm(spec, bounds, url)
-    params = {"f": "geojson", "where": spec.items.where,
+    params = {"f": "geojson", "where": "1=1",
               "geometry": ",".join(str(x) for x in bounds),
               "geometryType": "esriGeometryEnvelope", "inSR": "4326", "outSR": "4326",
               "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "true",
@@ -297,3 +304,59 @@ def _query_tnm(spec, bounds, url):
         if not items:
             raise ValueError(f"TNM item query stopped at {offset} of {total}")
     raise ValueError("TNM item query exceeded pagination limit")
+
+
+def _esri_polygon(rings):
+    from shapely.geometry import LinearRing
+
+    shells, holes = [], []
+    for ring in rings:
+        line = LinearRing(ring)
+        polygon = Polygon(line)
+        if not polygon.is_valid or polygon.is_empty:
+            raise ValueError("ImageServer item has an invalid ring")
+        (holes if line.is_ccw else shells).append(polygon)
+    if not shells:
+        raise ValueError("ImageServer item has no exterior ring")
+    assigned = [[] for _ in shells]
+    for hole in holes:
+        containers = [index for index, shell in enumerate(shells) if shell.covers(hole)]
+        if not containers:
+            raise ValueError("ImageServer item has an uncontained interior ring")
+        parent = min(containers, key=lambda index: shells[index].area)
+        assigned[parent].append(list(hole.exterior.coords))
+    polygons = [Polygon(shell.exterior.coords, inner) for shell, inner in zip(shells, assigned)]
+    if any(not polygon.is_valid for polygon in polygons):
+        raise ValueError("ImageServer item has invalid polygon topology")
+    return unary_union(polygons)
+
+
+def _query_image_items(spec, bounds, url):
+    import requests
+
+    image = spec.ingest["imageserver"]
+    mosaic = image.get("export_query", {}).get("mosaicRule")
+    rule = json.loads(mosaic) if isinstance(mosaic, str) else (mosaic or {})
+    endpoint = f"{url.rstrip('/')}/{image['service']}/ImageServer/query"
+    params = {"f": "json", "where": rule.get("where", "1=1"),
+              "geometry": ",".join(str(value) for value in bounds),
+              "geometryType": "esriGeometryEnvelope", "inSR": "4326", "outSR": "4326",
+              "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "true",
+              "outFields": "*", "resultRecordCount": 2000}
+    geometries, dates = [], []
+    for offset in range(0, 100000, 2000):
+        response = requests.get(endpoint, params={**params, "resultOffset": offset}, timeout=60)
+        response.raise_for_status()
+        payload = response.json()
+        features = payload.get("features")
+        if not isinstance(features, list):
+            raise ValueError(str(payload))
+        for feature in features:
+            geometry = _esri_polygon(feature["geometry"]["rings"])
+            geometries.append(geometry)
+            date = (feature.get("attributes") or {}).get(spec.items.datetime_field)
+            if date is not None:
+                dates.append((geometry, date))
+        if not payload.get("exceededTransferLimit") and len(features) < 2000:
+            return geometries, dates
+    raise ValueError("ImageServer item query exceeded pagination limit")

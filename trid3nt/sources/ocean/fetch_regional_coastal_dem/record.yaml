@@ -1,4 +1,8 @@
 id: fetch_regional_coastal_dem
+items:
+  kind: query
+  endpoint: item_index
+  format: stac
 types:
 - data_class: bathymetry
   extent:
@@ -37,6 +41,8 @@ access:
   endpoints:
     data:
       url: https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/
+    item_index:
+      url: https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/CA_north_coned_DEM_2020_9181/stac/noaa_item_collection_m9181.json
   auth:
     mode: none
   params:

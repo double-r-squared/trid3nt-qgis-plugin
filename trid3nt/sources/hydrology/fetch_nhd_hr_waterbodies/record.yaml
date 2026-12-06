@@ -1,8 +1,4 @@
 id: fetch_nhd_hr_waterbodies
-items:
-  kind: query
-  endpoint: data
-  where: ftype IN (390, 436)
 types:
 - data_class: hydrography
   vocabulary:

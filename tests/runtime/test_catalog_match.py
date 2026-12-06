@@ -13,8 +13,8 @@ def test_fraction_precedes_resolution_and_misses_are_excluded():
     need = Need(slot="ground", data_class="terrain", aoi=(0, 0, 10, 1), lon=5, lat=.5)
     rows = [("miss", _surface(20, 21, 1)), ("partial", _surface(0, 3, 1)), ("full", _surface(0, 10, 100))]
     choice, names = ranked_choice(need, rows)
-    assert names == ("full", "partial")
-    assert choice.picked == "full"
+    assert names == ("partial", "full")
+    assert choice.picked == "partial"
     assert next(row for row in choice.rows if row.fetcher == "miss").excluded.startswith("does not reach this place")
 
 
@@ -79,3 +79,45 @@ def test_empty_item_result_is_excluded(monkeypatch):
     choice, names = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), [('empty', coverage)])
     assert not names
     assert choice.rows[0].excluded.startswith('does not reach this place')
+
+
+def test_measured_partial_ranks_above_collection_and_disjoint_is_excluded(monkeypatch):
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    from shapely.geometry import box
+    spec = get_spec('fetch_3dep_extra')
+    monkeypatch.setattr(catalog, 'declared_specs', lambda: {'fetch_3dep_extra': spec})
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([box(0, 0, 3, 1)], []))
+    catalog._item_cache.clear()
+    rows = [('collection', _surface(0, 10, 1)), ('fetch_3dep_extra', _surface(0, 10, 100)),
+            ('miss', _surface(20, 21, 1))]
+    choice, names = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)
+    assert names == ('fetch_3dep_extra', 'collection')
+    assert next(row for row in choice.rows if row.fetcher == 'miss').excluded.startswith('does not reach this place')
+
+
+def test_station_rows_rank_by_distance_when_both_rings_overlap():
+    from trid3nt_contracts.coverage import CoveragePoint
+    def station(name, lon, east):
+        return Coverage(data_class='discharge series', kind='measured', reach_km=500,
+                        extent=CoverageExtent(kind='stations', rings=[[(-1, -1), (east, -1), (east, 2), (-1, 2)]],
+                                              points=[CoveragePoint(id=name, lon=lon, lat=0)]),
+                        window=CoverageWindow(series=False))
+    need = Need(slot='flow', data_class='discharge series', aoi=(0, 0, 1, 1), lon=0, lat=0)
+    _, names = ranked_choice(need, [('far', station('far', .8, 2)), ('near', station('near', .1, .3))])
+    assert names == ('near', 'far')
+
+
+def test_published_image_item_ranks_above_small_survey_item(monkeypatch):
+    from shapely.geometry import box
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    names = ('fetch_ncei_tsunami_dem', 'fetch_ehydro_surveys')
+    specs = {name: get_spec(name) for name in names}
+    monkeypatch.setattr(catalog, 'declared_specs', lambda: specs)
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: (
+        [box(0, 0, 10 if spec.name == names[0] else .012, 1)], []))
+    catalog._item_cache.clear()
+    rows = [(names[1], _surface(0, 10, 1)), (names[0], _surface(0, 10, 10))]
+    _, order = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)
+    assert order == names

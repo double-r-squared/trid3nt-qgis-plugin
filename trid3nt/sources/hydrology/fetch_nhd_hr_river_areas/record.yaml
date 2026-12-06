@@ -1,8 +1,4 @@
 id: fetch_nhd_hr_river_areas
-items:
-  kind: query
-  endpoint: data
-  where: ftype IN (460, 537)
 types:
 - data_class: hydrography
   vocabulary:

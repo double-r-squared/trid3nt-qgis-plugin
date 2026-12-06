@@ -114,19 +114,21 @@ async def find_sources(
     shown = [option for option in choice.rows if not option.excluded or (
         needed(option.fetcher, rows[(option.fetcher, option.kind)], asked)
         and not excluded(asked, rows[(option.fetcher, option.kind)], option.fetcher))]
-    errors = {}
+    coverage_status = {}
     if asked.aoi is not None:
-        from trid3nt.sources.catalog import search
-        errors = {row["id"]: row.get("coverage_error") for row in search(asked.aoi, data_class, candidates=candidates)
-                  if row.get("coverage_error")}
+        from trid3nt.sources.catalog import entry_key, search
+        coverage_status = {(row["id"], row["entry_key"]): row.get("coverage_error") or row.get("coverage_reason")
+                           for row in search(asked.aoi, data_class, candidates=candidates)
+                           if row.get("coverage_error") or row.get("coverage_reason")}
     found: dict[str, Any] = {
         "results": [_row(choice, option, bbox, asked) for option in shown],
         "sentence": choice.sentence,
         "tie": choice.tie,
     }
-    for row in found["results"]:
-        if row["source"] in errors:
-            row["coverage"] = f"undisclosed: {errors[row['source']]}"
+    for row, option in zip(found["results"], shown):
+        key = (option.fetcher, entry_key(rows[(option.fetcher, option.kind)])) if asked.aoi is not None else None
+        if key in coverage_status:
+            row["coverage"] = f"undisclosed: {coverage_status[key]}"
     away = [f"{option.fetcher}: {option.excluded}; edit: "
             + remedy(rows[(option.fetcher, option.kind)], asked)
             for option in choice.rows if option not in shown]
