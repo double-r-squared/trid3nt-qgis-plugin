@@ -28,7 +28,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 POP_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_population/source.yaml"
+    / "trid3nt/sources/socioeconomic/fetch_population/record.yaml"
 )
 
 FORT_MYERS_BBOX = (-81.92, 26.55, -81.80, 26.68)  # small in-USA AOI

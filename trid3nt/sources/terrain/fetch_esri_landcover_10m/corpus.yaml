@@ -1,0 +1,36 @@
+id: fetch_esri_landcover_10m
+docstring: "Global 10 m land cover (Esri / Impact Observatory land-use land-cover) for a bbox -- trees, crops, built\
+  \ area, water, worldwide.\n\nUse this (not ``fetch_landcover``, which returns a dict) when you want a\nconsistent\
+  \ 10 m land-cover schema across borders. Returns a bare\n``LayerURI`` (NOT the ``fetch_landcover`` dict).\n\n\
+  **What it does:** Searches the Microsoft Planetary Computer for the Impact\nObservatory ``io-lulc-annual-v02``\
+  \ 10 m annual Land-Use Land-Cover items\ncovering ``bbox`` in ``year``, warps+window-reads each intersecting UTM-zone\n\
+  tile to EPSG:4326 at 10 m (nearest, categorical), mosaics them, and returns a\nsingle-band categorical COG with\
+  \ the official 9-class color table baked in.\nIt renders on the map directly from the embedded palette (no\nrescale/colormap\
+  \ override), the same path NLCD ``fetch_landcover`` uses.\n\nFor bboxes larger than ~0.5 deg^2 the tool automatically\
+  \ tiles the bbox into\nsub-requests and mosaicks the results, so single-county to multi-county AOIs\nwork without\
+  \ narrowing the bbox. The practical ceiling is 8 deg^2 (~a few\ncounties / small state chunk); above that use\
+  \ ``fetch_landcover`` (NLCD,\n~30 m, no area ceiling).\n\nClasses: 1=Water, 2=Trees, 4=Flooded vegetation, 5=Crops,\
+  \ 7=Built area,\n8=Bare ground, 9=Snow/Ice, 10=Clouds, 11=Rangeland (0=No Data).\n\nThis is the worldwide complement\
+  \ to ``fetch_landcover``. Use it when you\nwant a consistent 10 m schema across borders.\n\n**When to use:**\n\
+  - User asks \"what land cover is here?\" / \"show forest vs crops vs urban\" for\n  any area up to multi-county\
+  \ scale (<=8 deg^2).\n- You want 10 m global resolution.\n- A consistent 10 m global land-cover layer for exposure\
+  \ / context anywhere.\n- Compare two years (call twice with different ``year``) to see change.\n\n**When NOT to\
+  \ use:**\n- AOI > 8 deg^2 (state-wide or larger) -- use ``fetch_landcover`` (NLCD,\n  ~30 m, no area ceiling).\n\
+  - Analysis that must match the NLCD class schema / Manning's roughness\n  mapping -- use ``fetch_landcover`` (NLCD).\n\
+  - A natural-color picture of the area -- use ``fetch_sentinel2_truecolor``.\n- Continuous greenness -- band math\
+  \ over optical imagery in the session.\n- A single-point class lookup -- this returns a raster.\n\n**Parameters:**\n\
+  - ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. Up to 8 deg^2; larger areas\
+  \ should use ``fetch_landcover``.\n- ``year`` (int, optional): vintage in ``[2017, 2023]``. Default: the latest\n\
+  \  available (2023). An out-of-range year is an honest typed error.\n\n**Returns:** A ``LayerURI`` (``layer_type=\"\
+  raster\"``, ``role=\"input\"``)\npointing at a single-band categorical COG in the ``static-30d`` /\n``esri_landcover_10m``\
+  \ cache prefix.(embedded-palette passthrough -- no single-band rescale),\n``units=\"esri_io_lulc_class_code\"\
+  ``.\n\n**Data source:** Esri / Impact Observatory 10m Annual LULC (9-class) V2 via\nthe Microsoft Planetary Computer\
+  \ STAC (``io-lulc-annual-v02``).\n\nHonesty: no covering item (or an all-nodata mosaic) raises a typed\n``EsriLandcoverNoCoverageError``\
+  \ -- never a fabricated layer."
+caveats:
+- global 10m (worldwide complement to NLCD); no covering item or all-nodata mosaic -> ESRI_LANDCOVER_NO_COVERAGE
+  (never a fabricated layer)
+- hard ceiling 8 deg^2; larger extents -> fetch_landcover (NLCD, ~30m, no ceiling)
+- 9-class categorical (1=Water 2=Trees 4=Flooded 5=Crops 7=Built 8=Bare 9=Snow/Ice 11=Rangeland; 0=NoData)
+intents: []
+search_intents: []

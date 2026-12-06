@@ -6,7 +6,7 @@ whole rule and property shape. ``roads`` is a network measured INSIDE the bbox a
 clips; ``coastline`` and ``breakwaters`` are edges/objects that clipping would
 falsify and are kept WHOLE; ``pois`` reduces any tagged element to its
 representative point and refuses a zero-match query by name. Waterways
-(``fetch_river_geometry``) is a separate source -- see the source.yaml comment."""
+(``fetch_river_geometry``) is a separate source -- see the record.yaml comment."""
 
 from __future__ import annotations
 

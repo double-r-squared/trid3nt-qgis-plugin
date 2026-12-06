@@ -1,0 +1,80 @@
+id: fetch_aquifer_transmissivity
+types:
+- data_class: aquifer property
+  extent:
+    kind: surface
+    note: the staged Zell & Sanford (2020) CONUS transmissivity grid; the same envelope as gates.conus_bbox
+geometry: raster
+units: m2/day
+quantity: aquifer_transmissivity
+area_independent: null
+resolution_m: 247.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2020-01-01'
+reach_km: null
+footprint:
+- - - -127.873333
+    - 23.235556
+  - - -65.362222
+    - 23.235556
+  - - -65.362222
+    - 51.546667
+  - - -127.873333
+    - 51.546667
+access:
+  schema_version: v1
+  source_class: aquifer_transmissivity
+  error_prefix: AQUIFER_TRANSMISSIVITY
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: s3://trid3nt-cache/staged/zell_sanford_groundwater/zellsanford2020-v1/transmissivity_m2_day.tif
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  gates:
+    conus_only: true
+    conus_bbox:
+    - -127.873333
+    - 23.235556
+    - -65.362222
+    - 51.546667
+  ingest:
+    access: direct_window
+    round_pixel_window: true
+    nodata_gate: true
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    emit_bbox: true
+    style:
+      kind: continuous
+      units: m^2/day
+      scale:
+        policy: fixed
+        range:
+        - 1
+        - 1000
+        transform: linear
+    display_name: Surficial aquifer transmissivity (modelled)
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.81
+    floor_mb: 0.01

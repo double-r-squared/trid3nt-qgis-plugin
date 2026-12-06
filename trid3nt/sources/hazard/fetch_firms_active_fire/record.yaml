@@ -1,0 +1,100 @@
+id: fetch_firms_active_fire
+types:
+- data_class: ignition
+  extent:
+    kind: surface
+    note: global VIIRS/MODIS overpass coverage, per NASA FIRMS
+geometry: point
+units: null
+quantity: null
+area_independent: null
+resolution_m: 375.0
+vertical_datum: null
+provenance: measured
+window:
+  series: true
+  max_span_days: 10.0
+reach_km: null
+footprint:
+- - - -180.0
+    - -90.0
+  - - 180.0
+    - -90.0
+  - - 180.0
+    - 90.0
+  - - -180.0
+    - 90.0
+access:
+  schema_version: v1
+  source_class: firms_active_fire
+  error_prefix: FIRMS
+  input_error_suffix: ARG_INVALID
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://firms.modaps.eosdis.nasa.gov/api/area/csv
+  auth:
+    mode: none
+    credential:
+      name: firms
+      label: NASA FIRMS
+      env_var: TRID3NT_FIRMS_MAP_KEY
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_4dp
+    days_back:
+      type: int
+      default: 1
+      min: 1
+      max: 10
+    source:
+      type: enum
+      values:
+      - VIIRS_SNPP_NRT
+      - VIIRS_NOAA20_NRT
+      - MODIS_NRT
+      default: VIIRS_SNPP_NRT
+    date:
+      type: iso_date
+      schema_optional: true
+  hooks:
+    build_request: firms_active_fire.build_request
+  ingest:
+    access: http_json
+    body:
+      format: csv
+      geometry:
+        kind: point
+        lon: longitude
+        lat: latitude
+      refuse:
+      - contains: invalid map_key
+        code: AUTH_ERROR
+        message: FIRMS rejected the MAP_KEY.
+      - contains: exceeded your transaction
+        code: RATE_LIMITED
+        message: FIRMS reports rate-limit exhaustion for the MAP_KEY; the 10-minute transaction window has to clear.
+    geometry_filter:
+      geom_types:
+      - Point
+      require_finite: true
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    emit_bbox: true
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 50.0
+    kb_per_feature: 0.3
+    floor_mb: 0.001

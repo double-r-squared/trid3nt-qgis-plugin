@@ -1,4 +1,28 @@
-fetch_nhd_area_water:
+id: fetch_nhd_area_water
+docstring: "NHD water-surface polygons (the two BANKS of a wide river, an estuary, a canal), added to the map.\n\
+  \nOpens the USGS NHDPlus HR NHDArea layer as a live map overlay served by\nQGIS's own ArcGIS FeatureServer provider.\
+  \ Unlike a flowline - which is a\none-dimensional centreline - an NHDArea polygon carries the river's actual\n\
+  WIDTH.\n\n**When to use:**\n- Visual context for how WIDE a river is at a place, or where its mid-river\n  islands\
+  \ are.\n- Masking context for open water over a big river or estuary.\n\n**When NOT to use:**\n- To COMPUTE with\
+  \ the polygon geometry - a per-station bank offset, an area\n  figure. The overlay is drawn from the service and\
+  \ its features never\n  reach the store; nothing downstream can read them.\n- The river CENTRELINE or stream network\
+  \ -> ``fetch_nhdplus_hr_flowlines``\n  (bbox) or ``fetch_nhdplus_nldi_navigate`` (traversal).\n- Lakes, ponds\
+  \ and reservoirs -> ``fetch_nhd_waterbodies``.\n- Outside the US - NHDPlus HR is US-only.\n\n**Parameters:**\n\
+  \    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n\n**Returns:**\n    A record naming\
+  \ what was opened: the provider, the service uri behind\n    the layer, the layer name and the bbox the map was\
+  \ taken to.\n**Error types:**\n    - ``NHD_AREA_WATERInputError``: bad bbox (retryable=False).\n    - ``NHD_AREA_WATERUpstreamError``:\
+  \ the provider's own text when it\n      cannot open the service (retryable=True).\n\nRequires a live QGIS session:\
+  \ the layer is opened in the user's QGIS, so a\nheadless or direct call refuses by name rather than returning\
+  \ nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- 'model-callable, not matched: a many-feature network layer is not the one domain a hydrography row returns, so
+  it carries no coverage row'
+- NHDArea maps water surfaces WIDE enough to have two banks - a big river, an estuary, a canal; a narrow creek is
+  a flowline only and draws nothing here
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them - a bank offset for meshing is read off it in QGIS, not fetched through this tool
+- US only (NHDPlus HR)
+intents:
 - how wide is the river here
 - give me the water surface polygons for this stretch of river
 - I need the river banks not just the centerline
@@ -6,3 +30,4 @@ fetch_nhd_area_water:
 - where are the islands in this river
 - outline of the open water for this reach
 - polygon of the river channel so I can mesh between the banks
+search_intents: []

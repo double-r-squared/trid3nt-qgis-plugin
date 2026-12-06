@@ -1,0 +1,31 @@
+id: fetch_ncei_tsunami_dem
+docstring: "Fetch an NCEI tsunami inundation DEM of an Alaskan community over a bbox as a float32 GeoTIFF on Mean\
+  \ High Water.\n\n**What it does:**\n    Exports the NOAA NCEI tsunami inundation digital elevation models\n  \
+  \  built for the Alaskan communities (Sand Point, Chignik, Kodiak, Seward,\n    Sitka, Cordova and others) onto\
+  \ the requested lattice, as a single-band\n    float32 GeoTIFF (EPSG:4326, metres, POSITIVE UP: the sea floor\
+  \ is\n    NEGATIVE). The vertical datum is MEAN HIGH WATER, the datum the grids\n    were built on.\n\n**When\
+  \ to use:**\n    - A tsunami or surge model of an Alaskan harbour that wants its bed and\n      its shore on MHW\
+  \ with no tidal conversion.\n    - User asks for \"the tsunami inundation DEM\", \"the 1/3 arc-second DEM for\n\
+  \      Sand Point\", \"topography and bathymetry for this Alaskan town\".\n\n**When NOT to use:**\n    - A coast\
+  \ outside the listed communities: the grid is not there and the\n      export comes back empty. ``fetch_etopo``\
+  \ reaches everywhere at 15\n      arc-seconds on EGM2008.\n    - The lower 48 coast: use ``fetch_cudem`` (NAVD88).\n\
+  \n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326, inside one\n        community's\
+  \ grid. Sand Point: ``(-160.62, 55.30, -160.38, 55.42)``.\n    px_per_deg: the sample lattice in pixels per DEGREE\
+  \ on both axes (default\n        10800, the grids' own 1/3 arc-second).\n    max_px_per_side: per-axis pixel ceiling\
+  \ (default 4000).\n\n**Returns:**\n    A ``LayerURI`` pointing at the cached GeoTIFF. ``layer_type=\"raster\"\
+  ``,\n    ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``NCEI_TSUNAMI_DEM_INPUT_INVALID``: bad\
+  \ bbox, or a lattice past the\n      pixel ceiling (retryable=False).\n    - ``NCEI_TSUNAMI_DEM_UPSTREAM``: the\
+  \ ImageServer failed or returned a\n      non-TIFF body (retryable=True).\n\n**Vertical datum:**\n    Mean High\
+  \ Water. It is not NAVD88 and not EGM2008: a water level on\n    another reference needs a stated offset before\
+  \ they are read together."
+caveats:
+- The communities are Chignik, Cordova, Craig, Dutch Harbor, Elfin Cove, Kachemak Bay, King Cove, Kodiak, Port Alexander,
+  Sand Point, Seward, Shemya and Sitka.
+- Topography AND bathymetry in one grid, referenced to MEAN HIGH WATER (the shoreline datum NCEI built the tsunami
+  inundation models on), metres positive up, the sea floor NEGATIVE. The grids stop at each community's own outline;
+  a bbox reaching past one gets nodata beyond it.
+- Where two grids overlap the finest cell wins; a grid built on a coarser cell (3 or 8 arc-second) is not served,
+  only the 1/3 and 1 arc-second ones.
+- The grids were built between 2006 and 2012 and do not follow the shore since.
+intents: []
+search_intents: []

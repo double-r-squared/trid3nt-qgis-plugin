@@ -1,4 +1,34 @@
-fetch_administrative_boundaries:
+id: fetch_administrative_boundaries
+docstring: "US administrative-boundary polygons by level, for a map or a run's extent.\n\nMaterialises the Census\
+  \ TIGERweb polygons for one administrative level -\n``state``, ``county``, ``place`` (incorporated cities/towns),\
+  \ ``cdp``\n(census designated places) or ``zcta`` (ZIP Code Tabulation Areas) - over\nthe requested bbox, optionally\
+  \ narrowed to one region by ``name``. The\npolygons land in the case store as a FlatGeobuf layer, so they can\
+  \ be drawn,\nclipped against, aggregated by, or taken as the extent a run is solved over.\nCached ``static-30d``.\n\
+  \n**When to use:**\n- User asks for a state, county, city or ZIP-code boundary, outline or\n  polygon.\n- A run\
+  \ needs a jurisdiction as its extent rather than a rectangle\n  (\"model the flood over Lee County\").\n- Results\
+  \ must be labelled or aggregated by jurisdiction.\n- Administrative context alongside a hazard layer.\n\n**When\
+  \ NOT to use:**\n- Parcel or cadastral boundaries (county assessor data; not in scope).\n- Congressional or voting\
+  \ districts (different TIGERweb services).\n- Non-US boundaries (TIGERweb is US + territories only).\n- A place\
+  \ name to bbox with no polygon needed (``geocode_location``).\n\n**Parameters:**\n- ``level`` (str): ``\"state\"\
+  ``, ``\"county\"``, ``\"place\"``, ``\"cdp\"`` or\n  ``\"zcta\"``.\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon,\
+  \ max_lat)`` in EPSG:4326,\n  the window the layer is taken over. Example ``(-82.2, 26.3, -81.5, 26.8)``\n  for\
+  \ Lee County FL.\n- ``name`` (str, optional): the region's TIGERweb ``NAME``, applied as the\n  layer's subset\
+  \ - ``\"Florida\"``, ``\"Lee County\"``, ``\"Fort Myers\"``.\n\n**Returns:**\n``LayerURI(layer_type=\"vector\"\
+  , role=\"context\")`` over a FlatGeobuf carrying\nevery field TIGERweb returns for the level under its name, among\
+  \ them\n``GEOID``, ``NAME``, ``BASENAME``, ``STATE``, ``AREALAND``, ``AREAWATER``,\n``INTPTLAT`` and ``INTPTLON``\
+  \ per polygon.\n\n**Error types:**\n- ``ADMIN_BOUNDARYError``: bad level, bbox or name (retryable=False).\n- ``ADMIN_BOUNDARYUpstreamError``:\
+  \ the provider's own text when it cannot\n  open the service (retryable=True).\n\nRequires a live QGIS session:\
+  \ the layer is opened through the session's own\nprovider, so a headless or direct call refuses by name."
+caveats:
+- 'model-callable, not matched: an administrative boundary is not one of the classes a slot asks for, so it carries
+  no coverage row'
+- US Census TIGERweb polygons by admin level (state, county, place, cdp, zcta), windowed to the bbox and stored
+  as a vector layer that can stand as a run's extent
+- 'TIGERweb splits what the TIGER PLACE file merged: level=place is incorporated places, level=cdp is census designated
+  places'
+- a name carrying an apostrophe is not expressible as the provider's subset clause; ask that region by bbox
+- US + territories only; the QGIS session opens the provider, so a headless or direct call refuses by name
+intents:
 - show me county boundaries for South Florida
 - I need state outline polygons for this regional overview
 - give me Census TIGER county lines for the Houston area
@@ -6,3 +36,4 @@ fetch_administrative_boundaries:
 - I want ZIP code tabulation area polygons for demographic aggregation
 - fetch the state boundary so I can clip this flood layer to Florida
 - use the Lee County polygon as the extent for this run
+search_intents: []

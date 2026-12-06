@@ -1,4 +1,42 @@
-fetch_glm_lightning:
+id: fetch_glm_lightning
+docstring: "Fetch GOES GLM optical-lightning GROUP-ENERGY-DENSITY as transparent purple raster frames.\n\n**What\
+  \ it does:** Reads the GOES **GLM** (Geostationary Lightning Mapper)\n``GLM-L2-LCFA`` product from the public\
+  \ ``noaa-goesNN`` S3 archive (anonymous / no\nkey), bins the optical-lightning GROUP energy (Joules) onto a ~2\
+  \ km EPSG:4326 grid\n-- the SAME grid the GOES ABI products use, so it co-registers pixel-for-pixel with\na GOES\
+  \ satellite / fire base -- and returns the group-energy-density (GED) as an\nORDERED ``list`` of TRANSPARENT purple\
+  \ RGBA raster ``LayerURI`` frames. Only cells\nwith detected lightning are opaque (deep-violet -> magenta -> white-pink\
+  \ with\nenergy); everything else is transparent so it overlays a basemap directly.\n\n**Why GED (not raw strike\
+  \ counts):** GLM reports discrete ``group`` detections,\neach carrying a real ``group_energy``. Summing that energy\
+  \ per cell over an\naccumulation window is the stable, physically meaningful \"how electrically active\nis this\
+  \ cell\" field shown in CIRA GLM density imagery -- bright over the convective\ncores, faint at the edges.\n\n\
+  **When to use:**\n- \"Show me the lightning / lightning activity over this storm right now.\"\n- \"Animate the\
+  \ GLM lightning activity over this storm minute by minute.\"\n- Where is the most electrically active part of\
+  \ this convective cluster.\n- As a lightning-intensity overlay on top of a GOES true-color / IR base.\n\n**When\
+  \ NOT to use:**\n- Ground-based cloud-to-ground strike points (use a CG-network tool, not GLM).\n- A scrubbable\
+  \ ABI imagery loop (use ``fetch_satellite_imagery``).\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat,\
+  \ max_lon, max_lat)`` EPSG:4326. Required.\n  Example (Florida convective cluster): ``(-83.5, 25.5, -79.5, 31.5)``.\n\
+  - ``satellite`` (str, default ``\"goes-19\"``): ``\"goes-19\"`` (East, current),\n  ``\"goes-18\"`` (West, current),\
+  \ ``\"goes-16\"`` / ``\"goes-17\"`` (historical).\n- ``start_utc`` / ``end_utc`` (str): ISO-8601 UTC window bounds.\
+  \ When omitted, the\n  most-recent ~5 min ending now is accumulated.\n- ``accumulation_window_s`` (int, optional):\
+  \ when set (e.g. ``60``), the window is\n  split into per-bucket frames and an ORDERED animation is returned (``step\
+  \ <N>``\n  names the web scrubber animates); when omitted (default), the ENTIRE window is\n  accumulated into\
+  \ a SINGLE frame -- returned as a one-frame list.\n\n**Returns:** an ORDERED ``list[LayerURI]`` of 4-band transparent\
+  \ RGBA GED COG\nframes (``layer_type=\"raster\"``, ``role=\"context\"``\nidentical preset + bbox across frames,\
+  \ ascending UTC, ``step <N>`` scrubber names).\nThe single-accumulation case is a one-frame list. A window where\
+  \ no bucket has any\nlightning group inside the AOI raises a typed EMPTY error (honesty floor) -- it\nnever emits\
+  \ a blank overlay."
+caveats:
+- Reads GLM-L2-LCFA optical-lightning groups from the anonymous public noaa-goesNN S3 archive and bins GROUP energy
+  onto a ~2 km EPSG:4326 grid (GLM lat/lon carry parallax -> binned directly, never warped); baked transparent purple
+  RGBA (only lit cells opaque).
+- Default output is a frames list (single accumulation = a one-frame list); accumulation_window_s fans the window
+  into scrubber-steppable step-N frames. A bucket with no granules OR no in-AOI groups is skipped; a window where
+  EVERY bucket is empty raises a typed GLM_EMPTY error (honesty floor, never a blank overlay).
+- bbox is required (a GLM full-disk bin is enormous); the single-frame window is capped at 20 min (use accumulation_window_s
+  for longer spans).
+- 'model-callable, not matched: an optical-lightning detection is not one of the seventeen data classes, so it carries
+  no coverage row'
+intents:
 - show me the lightning over this storm from GOES GLM
 - map the GOES lightning group energy density over this convective cluster
 - where is the most electrically active part of this thunderstorm
@@ -10,3 +48,4 @@ fetch_glm_lightning:
 - make a one-minute GLM group energy density animation over this bbox and time window
 - scrubbable purple lightning loop over the storm from GOES-East GLM group energy density
 - where is the most electrically active part of this Gulf storm over this hour, animated
+search_intents: []

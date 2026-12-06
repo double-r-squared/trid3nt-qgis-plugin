@@ -1,0 +1,104 @@
+id: fetch_esri_landcover_10m
+types:
+- data_class: land cover
+  extent:
+    kind: surface
+    note: Esri / Impact Observatory 10 m annual LULC, global
+geometry: raster
+units: esri_io_lulc_class_code
+quantity: land_cover_class
+area_independent: null
+resolution_m: 10.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2023-01-01'
+  cadence: annual
+reach_km: null
+footprint:
+- - - -180.0
+    - -90.0
+  - - 180.0
+    - -90.0
+  - - 180.0
+    - 90.0
+  - - -180.0
+    - 90.0
+access:
+  schema_version: v1
+  source_class: esri_landcover_10m
+  error_prefix: ESRI_LANDCOVER
+  empty_error_suffix: NO_COVERAGE
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://planetarycomputer.microsoft.com/api/stac/v1
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    year:
+      type: int
+      default: 2023
+      min: 2017
+      max: 2023
+      error_suffix: YEAR_INVALID
+  gates:
+    max_bbox_deg2: 8.0
+  ingest:
+    access: stac
+    render: mosaic
+    stac:
+      root: https://planetarycomputer.microsoft.com/api/stac/v1
+      collection: io-lulc-annual-v02
+      data_asset: data
+      sign: planetary_computer
+      resampling: nearest
+      year_param: year
+      select:
+        mode: mosaic
+    year:
+      min: 2017
+      max: 2023
+      default: 2023
+    native_cell_m: 10
+    tile_deg2: 0.5
+    mosaic:
+      method: first
+      resampling: nearest
+      nodata: 0
+    dtype: uint8
+    palette: passthrough
+    class_labels:
+      0: No Data
+      1: Water
+      2: Trees
+      4: Flooded vegetation
+      5: Crops
+      7: Built area
+      8: Bare ground
+      9: Snow/Ice
+      10: Clouds
+      11: Rangeland
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    style:
+      kind: classed
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 5.0
+    floor_mb: 0.2

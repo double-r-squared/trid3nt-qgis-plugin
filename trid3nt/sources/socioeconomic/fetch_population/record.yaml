@@ -1,0 +1,83 @@
+id: fetch_population
+types:
+- data_class: exposure
+  extent:
+    kind: surface
+    note: the WorldPop Global_2000_2020 country mosaics, every inhabited landmass; Antarctica and the far Arctic
+      are outside them
+geometry: raster
+units: people
+quantity: population
+area_independent: null
+resolution_m: 1000.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2020-01-01'
+reach_km: null
+footprint:
+- - - -180.0
+    - -56.0
+  - - 180.0
+    - -56.0
+  - - 180.0
+    - 84.0
+  - - -180.0
+    - 84.0
+access:
+  schema_version: v1
+  source_class: population
+  error_prefix: POPULATION
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://data.worldpop.org/GIS/Population/
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: res_100
+    dataset:
+      type: str
+      default: worldpop_2020
+    target_resolution_m:
+      type: int
+      default: 1000
+  ingest:
+    access: library_delegate
+    delegate:
+      library: worldpop
+      timeout_s: 180.0
+  hooks:
+    delegate: worldpop.read
+    delegate_validate: worldpop.validate
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    style:
+      kind: continuous
+      ramp: magma
+      units: people/km^2
+      scale:
+        policy: fixed
+        range:
+        - 0
+        - 250
+        transform: linear
+    emit_bbox: true
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    floor_mb: 0.05
+    mb_per_sq_deg: 4.0

@@ -1,0 +1,30 @@
+id: fetch_landfire_fuels
+docstring: "Fetch LANDFIRE fuels and vegetation raster for a bounding box.\n\n**What it does:** Downloads a 30 m\
+  \ raster from the LANDFIRE LF2022 CONUS\nImageServer (USDA Forest Service + USGS), clips it server-side to the\n\
+  requested bbox, and returns a CRS-tagged GeoTIFF via the 30-day cache.\nSix layers are available: Scott and Burgan\
+  \ 40 surface fuel models\n(``fbfm40``), Anderson 13 fuel models (``fbfm13``), canopy base height\n(``cbh``), canopy\
+  \ bulk density (``cbd``), canopy cover (``cc``), and\ncanopy height (``ch``) -- together the full canopy-fuels\
+  \ stack for a\nwildfire fuels analysis.\n\n**When to use:**\n- User asks for wildfire fuel conditions, fuel maps,\
+  \ or fire-behavior\n  inputs for a specific area (\"show me the fuel models near Flagstaff\").\n- Building a wildfire\
+  \ spread model run with FlamMap, FARSITE, or FSim --\n  those engines require LANDFIRE fuel rasters as primary\
+  \ inputs.\n- Displaying ground-fuel context or canopy structure as a visualization\n  layer in a wildfire-risk\
+  \ narrative.\n- Any workflow step that needs the USDA / USGS canonical nationwide\n  wildfire-modelling substrate\
+  \ at 30 m resolution.\n\n**When NOT to use:**\n- DO NOT use for live fire perimeters -- LANDFIRE is a static fuels\
+  \ grid;\n  use ``fetch_nifc_fire_perimeters`` or ``fetch_firms_active_fire`` for\n  active and recent burn extents.\n\
+  - DO NOT use for burn-severity products -- LANDFIRE Disturbance services\n  carry post-fire severity rasters;\
+  \ they are a separate tool surface not\n  covered here.\n- DO NOT use for weather / climate forcing -- LANDFIRE\
+  \ is fuels-only;\n  use ``fetch_mrms_qpe``, ``fetch_hrrr_forecast``, or\n  ``fetch_raws_weather`` for meteorological\
+  \ inputs.\n**Parameters:**\n- ``bbox`` (tuple[float, float, float, float]): ``(min_lon, min_lat,\n  max_lon, max_lat)``\
+  \ in EPSG:4326. Required (see the row).\n  Example: ``(-112.0, 34.5, -111.0, 35.5)`` (north-central Arizona).\n\
+  - ``layer`` (str, default ``\"fbfm40\"``): one of ``\"fbfm40\"`` (Scott and\n  Burgan 40; integer codes 101-204\
+  \ + 91/92/93/98/99 special classes),\n  ``\"fbfm13\"`` (Anderson 13; codes 1-13 + specials), ``\"cbh\"`` (canopy\n\
+  \  base height, m x 10 scaled int), ``\"cbd\"`` (canopy bulk density,\n  kg/m^3 x 100 scaled int), ``\"cc\"``\
+  \ (canopy cover, percent int),\n  ``\"ch\"`` (canopy height, m x 10 scaled int).\n\n**Returns:** A ``LayerURI``\
+  \ pointing at a GeoTIFF in the cache bucket\n(``s3://trid3nt-cache/cache/static-30d/landfire_fuels/<key>.tif``).\n\
+  ``layer_type=\"raster\"``, ``role=\"primary\"``. ``units`` is populated for\ncontinuous canopy layers (``\"m *\
+  \ 10\"`` / ``\"kg/m^3 * 100\"``), ``None``\nfor categorical fuel-model layers. EPSG:4326, 30 m native resolution."
+caveats:
+- 30 m LANDFIRE LF2022 fuels/vegetation via ImageServer exportImage; an all-nodata raster (outside the covered extent,
+  see the coverage row) -> LANDFIRE_FUELS_EMPTY (never a fabricated layer)
+intents: []
+search_intents: []

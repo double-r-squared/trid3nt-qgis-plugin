@@ -1,0 +1,140 @@
+id: fetch_ehydro_surveys
+types:
+- data_class: bathymetry
+  extent:
+    kind: surface
+    note: USACE navigation channels only - the dredged prism, not the whole water surface, so a domain is always
+      partly covered and a reach with no federal navigation project has none at all
+- data_class: channel survey
+  extent:
+    kind: surface
+    note: the dredged prism of a federal navigation project - which is exactly what a channel survey IS, so a domain
+      with no project has none
+geometry: point
+units: m
+quantity: depth_below_datum
+area_independent: null
+resolution_m: 1.0
+vertical_datum: record
+provenance: measured
+window:
+  series: false
+reach_km: null
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+- - - -172.0
+    - 51.0
+  - - -129.0
+    - 51.0
+  - - -129.0
+    - 72.0
+  - - -172.0
+    - 72.0
+- - - -161.0
+    - 18.0
+  - - -154.0
+    - 18.0
+  - - -154.0
+    - 23.0
+  - - -161.0
+    - 23.0
+- - - -68.5
+    - 17.0
+  - - -64.0
+    - 17.0
+  - - -64.0
+    - 19.0
+  - - -68.5
+    - 19.0
+- - - 144.0
+    - 13.0
+  - - 146.5
+    - 13.0
+  - - 146.5
+    - 21.0
+  - - 144.0
+    - 21.0
+- - - -171.5
+    - -15.0
+  - - -169.0
+    - -15.0
+  - - -169.0
+    - -13.0
+  - - -171.5
+    - -13.0
+access:
+  schema_version: v1
+  source_class: ehydro_surveys
+  error_prefix: EHYDRO
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_SURVEY
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    index:
+      url: https://services7.arcgis.com/n1YM8pTrFmm7L4hs/arcgis/rest/services/eHydro_Survey_Data/FeatureServer/0/query
+    surveys:
+      url: https://ehydroprod.blob.core.usgovcloudapi.net/ehydro-surveys
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    since:
+      type: iso_date
+      schema_optional: true
+  gates:
+    max_bbox_deg2: 1.0
+  ingest:
+    access: library_delegate
+    delegate:
+      library: ehydro_survey_zip
+      timeout_s: 60.0
+    properties:
+    - part
+    - survey_id
+    - survey_date
+    - vertical_datum
+    - depth_below_datum_m
+    - sounding_count
+    - datum_offset_m
+    - datum_offset_frame
+  hooks:
+    delegate: ehydro.read
+    delegate_validate: ehydro.validate
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    display_name: USACE eHydro channel survey
+    bbox_from_features:
+      pad: 0.002
+    style:
+      kind: continuous
+      ramp: ylgnbu
+      units: m
+      label: Depth below survey datum
+  cache:
+    ttl_class: semi-static-7d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 200.0
+    floor_mb: 0.2
+    ceil_mb: 50.0
+  fields:
+    value:
+      field: depth_below_datum_m
+      unit: m

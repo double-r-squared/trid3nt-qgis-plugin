@@ -1,0 +1,46 @@
+id: fetch_soilgrids
+docstring: "ISRIC SoilGrids 2.0 global soil-property raster (every property the service serves: clay, sand, silt,\
+  \ soc, bdod, pH, CEC, coarse fragments, nitrogen, carbon density and stock).\n\n**What it does:** Fetches the\
+  \ ISRIC SoilGrids 2.0 global ~250 m prediction of\na soil property at a standard depth for the requested bbox.\
+  \ Opens the global\nSoilGrids VRT mosaic via GDAL ``/vsicurl/`` byte-range HTTP, window-reads only\nthe overlapping\
+  \ native (Interrupted Goode Homolosine) pixels, reprojects them\nto EPSG:4326 at ~250 m, applies the property\
+  \ scaling to recover physical\nunits, and writes a single-band float32 COG to the 30-day cache.\n\nThis is the\
+  \ complement to the STATSGO/SSURGO chain\n(``fetch_statsgo_soils``). Use it for soil texture, organic carbon,\n\
+  bulk density, or pH at a consistent 250 m schema.\n\n**Properties (``soil_property``):**\n- ``\"clay\"`` / ``\"\
+  sand\"`` / ``\"silt\"`` -- texture fraction, percent.\n- ``\"soc\"`` -- soil organic carbon, g/kg.\n- ``\"bdod\"\
+  `` -- bulk density of the fine earth fraction, kg/dm3.\n- ``\"phh2o\"`` -- pH measured in water.\n- ``\"cec\"\
+  `` -- cation exchange capacity at pH 7, cmol(c)/kg.\n- ``\"cfvo\"`` -- coarse fragments, volumetric, cm3/100cm3.\n\
+  - ``\"nitrogen\"`` -- total nitrogen, g/kg.\n- ``\"ocd\"`` -- organic carbon density, kg/m3.\n- ``\"ocs\"`` --\
+  \ organic carbon stock, kg/m2, published for ``\"0-30cm\"`` only.\n\n**Statistics (``statistic``):** ``\"mean\"\
+  `` (default), the median ``\"Q0.5\"``,\nthe 90 percent prediction interval's ``\"Q0.05\"`` and ``\"Q0.95\"``,\
+  \ and\n``\"uncertainty\"`` -- the ratio (Q0.95 - Q0.05) / Q0.5, unitless.\n\n**Depths (``depth``):** GlobalSoilMap\
+  \ standard intervals\n``\"0-5cm\"``, ``\"5-15cm\"``, ``\"15-30cm\"``, ``\"30-60cm\"``, ``\"60-100cm\"``,\n``\"\
+  100-200cm\"`` (default ``\"0-5cm\"`` -- the surface layer that drives\ninfiltration and ag rooting); ``ocs`` exists\
+  \ only at ``\"0-30cm\"`` and no\nother property does.\n\n**When to use:**\n- Soil texture / organic carbon / pH\
+  \ / bulk density -- agriculture,\n  hydrology, infiltration substrate.\n- A consistent 250 m soil layer where\
+  \ STATSGO/SSURGO does not reach.\n- Pair with ``fetch_gcn250_curve_numbers`` (infiltration CN) and\n  ``fetch_dem``\
+  \ (terrain) for a global hydrologic forcing stack.\n\n**When NOT to use:**\n- US work needing the NRCS map-unit\
+  \ soil survey (SSURGO ~30 m or STATSGO) --\n  use ``fetch_statsgo_soils``; SoilGrids is a 250 m machine-learned\n\
+  \  prediction, not a surveyed map unit.\n- SCS curve numbers for runoff -- use ``fetch_gcn250_curve_numbers``.\n\
+  \n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required (``supports_global_query=False``\
+  \ -- each global mosaic is ~5 GB).\n  AOI-scoped (<= 0.5 deg^2).\n- ``soil_property`` (str, default ``\"clay\"\
+  ``): one of bdod/cec/cfvo/clay/\n  nitrogen/ocd/ocs/phh2o/sand/silt/soc (synonyms like ``\"ph\"``,\n  ``\"organic_carbon\"\
+  ``, ``\"bulk_density\"`` are accepted).\n- ``depth`` (str, default ``\"0-5cm\"``): one of the six standard depths,\
+  \ or\n  ``\"0-30cm\"`` for ``ocs``.\n- ``statistic`` (str, default ``\"mean\"``): mean, Q0.05, Q0.5, Q0.95 or\n\
+  \  uncertainty.\n\n**Returns:** A ``LayerURI`` (``layer_type=\"raster\"``, ``role=\"input\"``)\npointing at a\
+  \ single-band float32 COG in the ``static-30d`` / ``soilgrids``\ncache prefix. ``units`` is the physical unit\
+  \ (percent / g/kg / kg/dm3 / pH /\ncmol(c)/kg / cm3/100cm3 / kg/m3 / kg/m2; ``ratio`` for an uncertainty),\nNoData\
+  \ ``-9999``, ~250 m, EPSG:4326.\n\n**Data source:** ISRIC SoilGrids 2.0 (CC-BY 4.0, no API key) --\n``https://files.isric.org/soilgrids/latest/data``.\n\
+  \nHonesty: an all-NoData window (ocean / off the soil surface) raises a typed\n``SoilGridsEmptyError``; an unknown\
+  \ property/depth raises\n``SoilGridsInputError`` -- never a fabricated layer."
+caveats:
+- 'the properties, depth intervals, statistics and conversion factors are those ISRIC publishes: the WebDAV listing
+  of files.isric.org/soilgrids/latest/data (bdod, cec, cfvo, clay, nitrogen, ocd, ocs, phh2o, sand, silt, soc; mean,
+  Q0.05, Q0.5, Q0.95, uncertainty) and the SoilGrids FAQ table of mapped units and conversion factors (docs.isric.org/globaldata/soilgrids/SoilGrids_faqs_01.html);
+  the water-content layers that table lists (wv0010, wv003, wv1500) are not in the listing; ocs is served for 0-30cm
+  only; the uncertainty layer is (Q0.95-Q0.05)/Q0.50 multiplied by 10'
+- ISRIC SoilGrids 2.0 global 250 m ML soil-property prediction; an all-NoData window (ocean / off the soil land
+  surface) -> SOILGRIDS_EMPTY (never a fabricated layer)
+- AOI-scoped (<= 0.5 deg^2); a 250 m ML prediction, NOT a surveyed NRCS map unit -- for US work use fetch_statsgo_soils
+intents: []
+search_intents: []

@@ -1,4 +1,55 @@
-fetch_openfema_disasters:
+id: fetch_openfema_disasters
+docstring: "Fetch FEMA disaster declarations as a table of declarations, one row each.\n\nRetrieves real US federal\
+  \ disaster declarations (Major Disaster ``DR``,\nEmergency ``EM``, Fire-Management ``FM``) from the FEMA OpenFEMA\
+  \ API and\nreturns every declaration whole, one row per declaration and designated\narea, under OpenFEMA's own\
+  \ field names. The rows carry no geometry: this is\nthe **historical hazard-declaration record**, not a map overlay.\n\
+  \nWhen to use:\n    - The user asks where or how often disasters have been federally declared\n      (\"which\
+  \ counties in Florida have had a disaster declared\", \"show me\n      the FEMA hurricane declarations in Texas\
+  \ since 2017\", \"where have\n      flood disasters been declared near here\").\n    - You want the historical\
+  \ record of FEMA declarations to frame a hazard\n      study, or to count how many times a county has been declared\
+  \ (count\n      the rows of one ``fipsStateCode`` + ``fipsCountyCode``).\n\nWhen NOT to use:\n    - LIVE / active\
+  \ hazards right now -- use the live feeds: NWS active\n      warnings, FIRMS / GOES active fire, MRMS precip.\
+  \ Declarations are the\n      AFTER-THE-FACT federal record, not a real-time hazard.\n    - MODELED hazard footprints\
+  \ (flood depth, plume, surge) -- use the\n      modeling tools (``build_mesh``, ``run_solver``). This is a\n \
+  \     declaration record, not a physical hazard extent.\n    - Flood-zone regulatory boundaries -- use ``fetch_fema_nfhl_zones``\
+  \ (the\n      NFHL flood-insurance-rate-map zones). That is a different FEMA product.\n    - Non-US disasters\
+  \ -- this tool is US states + territories only\n      (supports_global_query=False).\n\nSpatial selector (pass\
+  \ EXACTLY ONE):\n    state_code: Optional 2-letter USPS state/territory code (e.g. ``\"FL\"``,\n        ``\"TX\"\
+  ``). PREFERRED for state-level asks -- one OpenFEMA query for\n        that state.\n    bbox: Optional ``(west,\
+  \ south, east, north)`` in EPSG:4326. The tool\n        derives every state whose envelope intersects the bbox\
+  \ and queries\n        OpenFEMA per state; a declaration is a row of a state and county\n        code, so the\
+  \ bbox selects states and clips nothing. When both are\n        given, ``state_code`` wins; when neither, ``OpenFemaInputError``\
+  \ is\n        raised.\n\nOptional filters:\n    incident_type: Optional OpenFEMA incident type (e.g. ``\"Hurricane\"\
+  ``,\n        ``\"Flood\"``, ``\"Severe Storm\"``, ``\"Tornado\"``, ``\"Fire\"``,\n        ``\"Tropical Storm\"\
+  ``, ``\"Earthquake\"``, ``\"Drought\"``). Validated\n        against the documented OpenFEMA enumeration; an unrecognized\
+  \ value\n        raises ``OpenFemaInputError`` rather than silently returning empty.\n    start_year: Optional\
+  \ lower-bound federal fiscal year (``fyDeclared``).\n        E.g. ``start_year=2017`` restricts to declarations\
+  \ from FY2017 on.\n        Omit for the full declaration history (FEMA records begin 1953).\n\nReturns:\n    ``LayerURI``\
+  \ pointing at a FlatGeobuf in the cache bucket\n    (``s3://.../cache/semi-static-7d/openfema_disasters/<key>.fgb``):\n\
+  \    - ``layer_type=\"vector\"``, ``role=\"primary\"``, rows with no geometry.\n    - Properties per declaration:\
+  \ every field OpenFEMA returns, under its\n      own name (``femaDeclarationString``, ``disasterNumber``, ``state``,\n\
+  \      ``declarationType`` DR/EM/FM, ``declarationDate``, ``fyDeclared``,\n      ``incidentType``, ``declarationTitle``,\
+  \ ``ihProgramDeclared`` /\n      ``iaProgramDeclared`` / ``paProgramDeclared`` / ``hmProgramDeclared``,\n    \
+  \  ``incidentBeginDate``, ``incidentEndDate``, ``fipsStateCode``,\n      ``fipsCountyCode`` (\"000\" is state-wide),\
+  \ ``placeCode``,\n      ``designatedArea``, ``region``, ``lastRefresh``, ``id``, ...).\n\nFallback behaviour (data-source\
+  \ fallback norm): OpenFEMA is the sole\ndeclaration source. If no declaration is found in scope,\n``OpenFemaNoDeclarationsError``\
+  \ is raised -- never an empty success-shaped\nlayer.\n\nCache: ``ttl_class=\"semi-static-7d\"``, ``source_class=\"\
+  openfema_disasters\"``.\nCache key is SHA-256 of the resolved selector (states + incident_type +\nstart_year),\
+  \ so identical-scope calls within the week reuse it.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
+  \      (place name -> bbox / state before this call),\n      ``fetch_administrative_boundaries`` (county framing).\n\
+  \    - Distinct from: ``fetch_fema_nfhl_zones`` (NFHL flood zones -- a\n      regulatory boundary, not a declaration\
+  \ record); the live-hazard feeds\n      (NWS warnings, FIRMS / GOES fire, MRMS) -- declarations are historical.\n\
+  \    - Upstream source: FEMA OpenFEMA DisasterDeclarationsSummaries.\n\nErrors:\n    - ``OpenFemaInputError``:\
+  \ no selector / bad bbox / bad state code / bad\n      incident type / bad year (retryable=False).\n    - ``OpenFemaUpstreamError``:\
+  \ OpenFEMA network / HTTP 5xx / bad body\n      (retryable=True).\n    - ``OpenFemaNoDeclarationsError``: no declaration\
+  \ in scope\n      (retryable=False).\n\n\nTier-1 free. No API key. ``supports_global_query=False`` (US + territories)."
+caveats:
+- FEMA OpenFEMA DisasterDeclarationsSummaries, every declaration whole as a row with no geometry (one row per declaration
+  and designated area, state-wide rows with fipsCountyCode 000 included); DR/EM/FM declarations 1953-present. A
+  county overlay is an operation over the table's fipsStateCode and fipsCountyCode. No declaration in scope -> OPENFEMA_NO_DECLARATIONS,
+  never an empty success layer. US states + territories only.
+- 'model-callable, not matched: disaster-declaration records, not one of the seventeen matched data classes'
+intents:
 - which counties in Florida have had a federally declared disaster
 - show me FEMA hurricane disaster declarations in Texas since 2017
 - where have flood disasters been declared near here
@@ -7,3 +58,4 @@ fetch_openfema_disasters:
 - FEMA major disaster declarations DR EM for Louisiana
 - historical hurricane declaration counties in the Gulf coast
 - FEMA tornado disaster declarations by county in Oklahoma
+search_intents: []

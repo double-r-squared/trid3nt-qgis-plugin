@@ -1,4 +1,69 @@
-fetch_storm_tracks:
+id: fetch_storm_tracks
+docstring: "Fetch REAL hurricane / tropical-cyclone tracks as a vector FlatGeobuf.\n\nHISTORICAL mode (default):\
+  \ subsets the IBTrACS v04r01 best-track archive\n(NOAA NCEI - every tropical cyclone since 1842, all basins) by\
+  \ bbox +\nseason (year) range + optional storm name. Selection is storm-wise: any\nstorm whose track touches the\
+  \ bbox is returned with its FULL track, so a\nlandfalling hurricane keeps its open-ocean history. Emits one LineString\n\
+  per storm (default) or one Point per 3/6-hourly fix, with wind speed (kt),\ncentral pressure (mb), and Saffir-Simpson\
+  \ category attributes.\n\nACTIVE mode (``active_only=True``): the NHC CurrentStorms.json feed - the\nstorms under\
+  \ advisory RIGHT NOW - each enriched best-effort with its\nofficial 5-day forecast-track points (``TAU`` = forecast\
+  \ hour,\n``MAXWIND`` per position). Always emits Points. If the forecast-track\nGIS product cannot be fetched,\
+  \ the layer degrades to current-position\npoints only (logged, never fabricated).\n\nWhen to use:\n    - \"show\
+  \ hurricane tracks near Florida since 2004\", \"storms that hit\n      Puerto Rico\", \"Hurricane Michael's track\"\
+  , \"typhoon tracks in the\n      West Pacific 2015-2020\".\n    - \"is there a hurricane right now / where is\
+  \ it heading\" ->\n      ``active_only=True``.\n    - Providing storm-track context for a coastal-flood / surge\
+  \ / wind\n      discussion (composes with coastal-flood model scenarios).\n\nWhen NOT to use:\n    - Severe LOCAL\
+  \ storm reports (tornado / hail / wind damage points) ->\n      ``fetch_storm_events_db``.\n    - Active WATCHES\
+  \ / WARNINGS polygons -> ``fetch_nws_event`` /\n      ``fetch_nws_alerts_conus``.\n    - Modeled surge / inundation\
+  \ -> the flood-scenario tools; this is the\n      track record, not a hazard footprint.\n\nParameters:\n    bbox:\
+  \ ``(west, south, east, north)`` EPSG:4326. REQUIRED for\n        historical mode (it bounds the archive subset).\
+  \ Optional in active\n        mode (filters storms by CURRENT position).\n    start_year / end_year: Season (calendar-year)\
+  \ range, inclusive.\n        Default = the most recent 3 seasons. Southern-hemisphere seasons\n        follow\
+  \ the IBTrACS SEASON convention. Ranges reaching further back\n        than the last 3 seasons trigger a per-basin\
+  \ archive download\n        (~5-60 MB, slower); a bbox spanning more than 2 basins is\n        rejected with guidance\
+  \ rather than pulling the 330 MB global file.\n    storm_name: Optional exact name filter, case-insensitive (e.g.\n\
+  \        ``\"MICHAEL\"``, ``\"KATRINA\"``). Note: names are reused across\n        years - combine with a year\
+  \ range for a specific storm. Unnamed\n        systems carry the IBTrACS name ``NOT_NAMED``.\n    active_only:\
+  \ When True, use the live NHC feed (see ACTIVE mode above).\n        ``start_year`` / ``end_year`` are ignored.\n\
+  \    geometry: ``\"lines\"`` (default; one LineString per storm with\n        per-storm peak intensity attrs)\
+  \ or ``\"points\"`` (one Point per\n        best-track fix with per-fix wind/pressure/category). Active mode\n\
+  \        is always points.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket.\n    ``layer_type=\"\
+  vector\"``, ``role=\"primary\"`` ``units=\"kt / mb\"``. ``bbox`` is the\n    extent of the returned tracks (which\
+  \ can exceed the query bbox because\n    full tracks are kept).\n    Line props: the storm's own IBTrACS fields\
+  \ ``SID``, ``NAME``, ``SEASON``,\n    ``BASIN`` and ``max_wind_kt``, ``min_pres_mb``, ``max_category`` (-5..5\n\
+  \    USA_SSHS), ``max_category_label``, ``start_time``, ``end_time``,\n    ``n_fixes`` (every fix's fields are\
+  \ in points mode).\n    Historical point props: every IBTrACS column of the fix under IBTrACS's\n    own name\
+  \ (``SID``, ``NAME``, ``SEASON``, ``BASIN``, ``ISO_TIME``,\n    ``NATURE``, ``USA_WIND``, ``USA_PRES``, ``USA_SSHS``,\
+  \ ``USA_STATUS``,\n    ``USA_RECORD`` (``L`` at a landfall fix), ``USA_RMW``, ``USA_POCI``,\n    ``USA_ROCI``,\
+  \ ``USA_R34_NE`` / ``_SE`` / ``_SW`` / ``_NW``, the other\n    agencies' columns, ...; a blank cell null, a column\
+  \ a number where every\n    cell is one) -- the wind-structure columns are consumed by the GeoClaw\n    Storm\
+  \ composite -- and beside them ``wind_kt`` and ``pres_mb`` (the USA\n    agency's value, the WMO one where it\
+  \ states none) and ``category_label``.\n    Active point props: the NHC record of the storm under NHC's own names\n\
+  \    (``id``, ``name``, ``classification``, ``intensity``, ``pressure``,\n    ``movementDir``, ``movementSpeed``,\
+  \ ``lastUpdate``, ``forecastTrack.zipFile``,\n    ...) at its current position, and the advisory's forecast-track\
+  \ shapefile\n    row under the shapefile's own names at each forecast position, with\n    ``tau_h`` (0 = current\
+  \ position) and ``is_forecast`` (0/1) beside them.\n\nHonest-empty paths (data-source fallback norm):\n    - ``StormTracksNoStormsError``:\
+  \ no archived track matches the scope.\n    - ``StormTracksNoActiveStormsError``: NHC is advising on zero storms\n\
+  \      (the common out-of-season state) or none match the filter.\n    Never an empty success-shaped layer.\n\n\
+  Errors:\n    - ``StormTracksInputError``: bad bbox / years / geometry, bbox spans\n      too many basins, or a\
+  \ points-mode result over the 50000-fix cap\n      (retryable=False).\n    - ``StormTracksUpstreamError``: NCEI\
+  \ / NHC network failure, HTTP 5xx,\n      or malformed body (retryable=True).\n\nCache: ``ttl_class=\"dynamic-1h\"\
+  ``, ``source_class=\"storm_tracks\"``. The\nhourly bucket keeps active storms fresh; identical historical queries\n\
+  within the hour reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n      (derive\
+  \ a bbox from a place name first),\n      ``fetch_nws_event`` (live warnings for an approaching storm),\n    \
+  \  ``fetch_noaa_coops_tides`` (observed surge at landfall).\n    - Upstream sources: NOAA NCEI IBTrACS v04r01\
+  \ (historical), NOAA NHC\n      CurrentStorms.json + forecast-track GIS (active)."
+caveats:
+- IBTrACS v04r01 best tracks (historical, NOAA NCEI, every TC since 1842) OR the NHC CurrentStorms.json live feed
+  (active_only=True). Selection is storm-wise (a storm whose track touches the bbox is returned with its FULL track).
+  Lines = one LineString per storm; points = one Point per fix. Active mode is always points, each storm best-effort
+  enriched with its 5-day forecast-track GIS product (a binary zip-shapefile).
+- 'Honest empty (never a fabricated layer): STORM_TRACKS_NO_STORMS (no archived track matches the scope) / STORM_TRACKS_NO_ACTIVE_STORMS
+  (NHC is advising on zero storms -- the common out-of-season state).'
+- A bbox spanning more than 2 tropical-cyclone basins is rejected with guidance rather than pulling the 330 MB global
+  IBTrACS file (STORM_TRACKS_INPUT_ERROR).
+- 'model-callable, not matched: a tropical-cyclone track is not one of the seventeen data classes, so it carries
+  no coverage row'
+intents:
 - show me the track of Hurricane Michael
 - where did Hurricane Katrina travel
 - fetch all historical hurricane paths that crossed Florida
@@ -6,3 +71,4 @@ fetch_storm_tracks:
 - what cyclones have passed within 100 km of Tampa Bay
 - get tropical cyclone tracks in the Gulf of Mexico from 2005
 - show me Category 5 hurricane tracks in the Atlantic
+search_intents: []

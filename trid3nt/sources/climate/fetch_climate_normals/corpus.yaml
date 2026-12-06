@@ -1,4 +1,47 @@
-fetch_climate_normals:
+id: fetch_climate_normals
+docstring: "Fetch NOAA NCEI 1991-2020 U.S. Climate Normals as a point FlatGeobuf.\n\nRetrieves the official 30-year\
+  \ (1991-2020) Climate Normals from the NOAA\nNational Centers for Environmental Information (NCEI) for every Normals\n\
+  station inside the requested bbox. The Climate Normals are the canonical\nU.S. climate baseline: long-term average\
+  \ annual temperature (deg F) and\nannual total precipitation (inches), computed from GHCN-Daily station\nrecords.\
+  \ They answer \"what is climatologically normal here?\" and are the\nreference against which an observed event\
+  \ is judged anomalous.\n\nWhen to use:\n  - User asks for the climate baseline / normal / average conditions of\
+  \ a\n    place (\"what's the average annual temperature in Tampa?\", \"normal\n    yearly rainfall around Phoenix\"\
+  , \"climate normals for this county\").\n  - Anomaly framing: establishing the long-term baseline so an observed\n\
+  \    heat wave, cold snap, drought, or wet year can be compared against\n    \"normal\" (pair with fetch_asos_metar\
+  \ / fetch_era5_reanalysis for the\n    observed side).\n  - Multi-station spatial overlay of average temperature\
+  \ or precipitation\n    across a region.\n\nWhen NOT to use:\n  - Current or historical *observed* weather --\
+  \ use fetch_asos_metar (ASOS\n    station observations) or fetch_era5_reanalysis (gridded reanalysis).\n  - Forecasts\
+  \ -- use fetch_nws_alerts_conus / fetch_hrrr_forecast.\n  - Gridded precipitation climatology over large or non-US\
+  \ areas -- use\n    fetch_chirps_precipitation (global CHIRPS).\n  - Non-US regions -- the NCEI Normals footprint\
+  \ is the U.S. + territories\n    only (supports_global_query=False).\n\nParameters:\n    bbox: ``(min_lon, min_lat,\
+  \ max_lon, max_lat)`` in EPSG:4326. Required.\n        Every NCEI Normals station whose coordinates fall inside\
+  \ this bbox\n        is selected (capped at 120 stations). Example for the Tampa Bay\n        area: ``(-82.7,\
+  \ 27.7, -82.2, 28.2)``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket:\n    ``s3://<cache-bucket>/cache/static-30d/climate_normals/<key>.fgb``\n\
+  \    - ``layer_type=\"vector\"``, ``role=\"context\"``, ``units=\"mixed\"``\n      (temperature in deg F, precipitation\
+  \ in inches).\n    - Geometry: Point at each station's coordinates, EPSG:4326.\n    - Properties per station:\
+  \ every column of the station's annual access\n      row under NCEI's own name (about 700): ``STATION`` (GHCN\
+  \ id), ``NAME``,\n      ``LATITUDE``, ``LONGITUDE``, ``ELEVATION`` (m), then per normal its\n      value and its\
+  \ flags, e.g. ``ANN-TAVG-NORMAL`` (annual average\n      temperature, deg F) with ``meas_flag_ANN-TAVG-NORMAL``,\n\
+  \      ``comp_flag_ANN-TAVG-NORMAL`` and ``years_ANN-TAVG-NORMAL``,\n      ``ANN-TMIN-NORMAL`` and ``ANN-TMAX-NORMAL``\
+  \ (annual average daily\n      minimum and maximum, deg F), ``ANN-PRCP-NORMAL`` (annual total\n      precipitation,\
+  \ inches), and the threshold, probability and growing\n      season normals (``ANN-TMIN-AVGNDS-LSTH032``, ``ANN-TMIN-PRBFST-T32FP50``,\n\
+  \      ...). A station that is precipitation-only (e.g. CoCoRaHS) reports\n      ``ANN-TAVG-NORMAL`` null; NCEI's\
+  \ -9999 gap is null.\n\nCache: ``static-30d`` -- the 1991-2020 Normals are a fixed published\nproduct; identical\
+  \ ``bbox`` (rounded to 4 dp) reuses the cached FlatGeobuf.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
+  \      (bbox derivation from a place name),\n      an approved PyQGIS snippet (baseline-vs-observed framing).\n\
+  \    - Complements: ``fetch_asos_metar`` (observed surface weather),\n      ``fetch_era5_reanalysis`` (gridded\
+  \ reanalysis),\n      ``fetch_chirps_precipitation`` (global precipitation climatology).\n    - Upstream: NCEI\
+  \ Climate Normals annual/seasonal access files +\n      inventory (www.ncei.noaa.gov/data/normals-annualseasonal/1991-2020).\n\
+  \nErrors:\n    - ``ClimateNormalsInputError``: invalid bbox (retryable=False).\n    - ``ClimateNormalsUpstreamError``:\
+  \ NCEI network failure or malformed\n      inventory/CSV (retryable=True).\n    - ``ClimateNormalsEmptyError``:\
+  \ no Normals stations in bbox / none with\n      usable annual normals (retryable=False).\n\nsupports_global_query=False\
+  \ -- NCEI Normals cover the U.S. + territories."
+caveats:
+- NOAA NCEI 1991-2020 U.S. Climate Normals (annual avg temperature deg F + total precipitation inches) as station
+  points; U.S. + territories only. No station in the bbox / none with a usable annual normal -> a typed CLIMATE_NORMALS_EMPTY
+  error, never a fabricated layer.
+- 'model-callable, not matched: a 1991-2020 normal answers no run window, so it carries no coverage row'
+intents:
 - average annual temperature climate normal for a place
 - normal yearly rainfall precipitation baseline near me
 - 30-year climate normals 1991-2020 stations
@@ -6,3 +49,4 @@ fetch_climate_normals:
 - climate baseline to compare a heat wave or drought against
 - NOAA NCEI station climate normals annual temperature and precipitation
 - long-term average temperature and precipitation by station in a bounding box
+search_intents: []

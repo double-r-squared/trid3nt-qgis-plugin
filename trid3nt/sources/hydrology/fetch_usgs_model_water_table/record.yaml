@@ -1,0 +1,80 @@
+id: fetch_usgs_model_water_table
+types:
+- data_class: groundwater level
+  extent:
+    kind: surface
+    note: the Cape Cod JBCC (32 layers, ~400 ft cells) and Des Moines MF6 (6 layers, 60 m cells) USGS MODFLOW model
+      grids, their union
+geometry: raster
+units: m
+quantity: water_table_elevation
+area_independent: null
+resolution_m: 121.92
+vertical_datum: NAVD88
+provenance: modelled
+window:
+  series: false
+  latest: '2019-01-01'
+reach_km: null
+footprint:
+- - - -70.720992
+    - 41.805502
+  - - -70.13421
+    - 41.799982
+  - - -70.140988
+    - 41.481685
+  - - -70.724858
+    - 41.487178
+- - - -93.854022
+    - 41.817624
+  - - -93.577352
+    - 41.819348
+  - - -93.575291
+    - 41.588597
+  - - -93.850975
+    - 41.586887
+access:
+  schema_version: v1
+  source_class: usgs_model_water_table
+  error_prefix: USGS_MODEL_WATER_TABLE
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    jbcc_model:
+      url: https://www.sciencebase.gov/catalog/file/get/631405ded34e36012efa3476?f=__disk__0f%2F7e%2F50%2F0f7e50aa9965d7d1ebb3261e6070e35b6857bd89
+    des_moines_model:
+      url: https://www.sciencebase.gov/catalog/file/get/6601d849d34e64ff1548e2ad?f=__disk__be%2F60%2F44%2Fbe6044364e5897bfd556958e27867f28ee124f64
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  ingest:
+    access: library_delegate
+    delegate:
+      library: usgs_model_archive
+      timeout_s: 120.0
+  hooks:
+    delegate: usgs_model_water_table.read
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    emit_bbox: true
+    style:
+      kind: continuous
+      ramp: rdylbu_r
+      units: m
+    display_name: Water table elevation (USGS model)
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 2.5

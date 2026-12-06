@@ -1,4 +1,30 @@
-fetch_noaa_slr_scenarios:
+id: fetch_noaa_slr_scenarios
+docstring: "NOAA Sea Level Rise scenario inundation polygons for one level, added to the map.\n\nOpens NOAA's Office\
+  \ for Coastal Management (OCM) SLR Viewer dissolved\ninundation-area polygons for one ``scenario_ft`` level as\
+  \ a live layer\nserved by QGIS's own ArcGIS FeatureServer provider.\n\n**When to use:**\n- User asks for the NOAA\
+  \ sea-level-rise map, or \"what areas flood if sea\n  level rises by 2 feet?\"\n- Visual planning-level context\
+  \ beside a building or roads layer.\n\n**When NOT to use:**\n- To COMPUTE with the polygon - intersect with fields,\
+  \ an area figure.\n  The overlay is drawn from the service and its features never reach the\n  store; nothing\
+  \ downstream can read them.\n- Several scenario levels at once - call this once per level; there is no\n  combined\
+  \ multi-level overlay.\n- Real-time / event-driven storm surge -> ``fetch_gtsm_tide_surge``.\n- Inland / non-coastal\
+  \ flooding -> ``fetch_fema_nfhl_zones``.\n- Outside CONUS. Marsh migration -> ``fetch_noaa_slr_marsh``.\n\n**Parameters:**\n\
+  \    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n    scenario_ft: One SLR level in\
+  \ feet, ``0`` to ``10`` in 0.5-ft steps.\n        Defaults to ``1.0``.\n\n**Returns:**\n    A record naming what\
+  \ was opened: the provider, the service uri behind\n    the layer, the layer name and the bbox the map was taken\
+  \ to.\n**Error types:**\n    - ``NOAA_SLR_SCENARIOSInputError``: bad bbox or scenario_ft\n      (retryable=False).\n\
+  \    - ``NOAA_SLR_SCENARIOSUpstreamError``: the provider's own text when it\n      cannot open the service (retryable=True).\n\
+  \nRequires a live QGIS session: the layer is opened in the user's QGIS, so a\nheadless or direct call refuses\
+  \ by name rather than returning nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- NOAA OCM SLR Viewer dissolved bathtub-inundation polygons above MHHW via a public ArcGIS MapServer, opened as
+  a live map overlay; ONE scenario_ft level per call - the twin's multi-level fan_out-and-merge has no single-uri
+  equivalent
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- 0-10 ft in 0.5-ft steps, CONUS-only
+- 'model-callable, not matched: a sea-level-rise scenario surface answers no run window, so it carries no coverage
+  row'
+intents:
 - show me areas that will flood if sea level rises 2 feet
 - I want the NOAA sea-level-rise inundation map for this coastal city
 - give me the 1m and 3m SLR scenario polygons for South Florida
@@ -6,3 +32,4 @@ fetch_noaa_slr_scenarios:
 - show me coastal inundation at 1, 2, 4, and 6 feet of SLR near Miami
 - I need the NOAA SLR viewer data for planning-level analysis in Charleston
 - compare 0.5-foot and 3-foot sea-level-rise footprints for this coastline
+search_intents: []

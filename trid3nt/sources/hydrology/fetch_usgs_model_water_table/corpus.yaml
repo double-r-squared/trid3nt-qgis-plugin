@@ -1,0 +1,32 @@
+id: fetch_usgs_model_water_table
+docstring: "Fetch the water table inside a published USGS MODFLOW model's grid, as the\nmodel itself holds it: an\
+  \ elevation on NAVD 88.\n\n**What it does:** Reads the starting head out of two published USGS\ngroundwater-flow\
+  \ model archives - the Joint Base Cape Cod (JBCC)\nMODFLOW-2005 model (~400 ft cells; heads in feet on NGVD 29,\
+  \ put onto NAVD 88\nwith the VERTCON 2 grid) and the Des Moines River alluvial-aquifer MODFLOW-6 model\n(60 m\
+  \ cells; metres on NAVD 88) - and returns the head of each cell's topmost\nactive layer in metres as one EPSG:4326\
+  \ float32 COG over the bbox. It answers\nonly where the model measures every cell of the box.\n\n**When to use:**\n\
+  - The water table of a run whose domain lies inside the Cape Cod or Des\n  Moines model grid, so it agrees with\
+  \ the model's hydraulic conductivity\n  (fetch_usgs_model_k), layer elevations (fetch_usgs_model_layers) and\n\
+  \  saturated thickness (fetch_usgs_model_thickness).\n- \"What is the water table elevation in the Cape Cod /\
+  \ Des Moines model?\"\n\n**When NOT to use:**\n- Anywhere outside the two grids, or where the grid holds the box\
+  \ only in\n  part - the call refuses or is empty; fetch_water_table_depth covers CONUS.\n- A measured water level\
+  \ at a well - these are the models' starting heads.\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat,\
+  \ max_lon, max_lat)`` EPSG:4326; must\n  lie ENTIRELY inside ONE of the two model grids. Required. Example (Cape\n\
+  \  Cod canary): ``(-70.62, 41.59, -70.50, 41.68)``.\n\n**Returns:** a ``LayerURI`` for a one-band float32 COG\
+  \ (``layer_type=\"raster\"``,\n``role=\"primary\"``, ``units=\"m\"``, ``quantity=\"water_table_elevation\"``,\n\
+  vertical datum NAVD88)."
+caveats:
+- 'Two published calibrated USGS MODFLOW model grids, nothing more: Cape Cod JBCC (2019 release) and Des Moines
+  MF6 (2024 release). A bbox outside both raises USGS_MODEL_WATER_TABLE_INPUT_INVALID naming them; a bbox a grid
+  holds only in part, or a box with a cell the model leaves unmeasured, raises USGS_MODEL_WATER_TABLE_EMPTY so the
+  next source answers the whole run; nothing is interpolated between grids.'
+- 'The value is the model''s starting head of the cell''s topmost active layer, an elevation: Cape Cod start_heads
+  (equal to the model top, the water table the model was built on; SIR 2018-5139; one array for every layer) in
+  feet on NGVD 29, put onto NAVD88 with NOAA VDatum''s offset at the AOI''s four corners, bilinear between them;
+  Des Moines dmww_strt.hds (one record per layer, times the FACTOR 1.001 its initial-condition input states) in
+  metres on NAVD88 as published. Where VDatum has no offset the call refuses by name rather than assuming zero.'
+- A cell is kept where a layer is active, the head stands above the bottom of its deepest active layer, and so the
+  thickness row measures it; a Des Moines cell whose layer 1 is inactive takes the head of the topmost layer that
+  is active.
+intents: []
+search_intents: []

@@ -1,0 +1,70 @@
+id: fetch_usace_dams
+types: []
+geometry: null
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: usace_nid_dams
+  error_prefix: USACE_DAMS
+  input_error_suffix: INPUT_INVALID
+  shape: record
+  supports_global_query: true
+  endpoints:
+    data:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NID_v1/FeatureServer/0
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    hazard_potential:
+      type: enum
+      required: false
+      default: null
+      schema_optional: true
+      values:
+      - High
+      - Significant
+      - Low
+      - Undetermined
+    state:
+      type: str
+      required: false
+      schema_optional: true
+    min_height_ft:
+      type: float
+      required: false
+      schema_optional: true
+      min: 0.0
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    where_clauses:
+    - template: HAZARD_POTENTIAL='{hazard_potential}'
+      require:
+      - hazard_potential
+    - template: STATE='{state}'
+      require:
+      - state
+    - template: DAM_HEIGHT >= {min_height_ft:g}
+      require:
+      - min_height_ft
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

@@ -24,7 +24,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 LTER_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/hydrology/fetch_lter_records/source.yaml"
+    / "trid3nt/sources/hydrology/fetch_lter_records/record.yaml"
 )
 
 # A minimal EML with one dataTable (tab-delimited, 1 header line) carrying a Date,

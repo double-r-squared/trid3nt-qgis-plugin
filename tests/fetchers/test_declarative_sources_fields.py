@@ -53,7 +53,7 @@ def _walked(spec, body):
 
 
 def _ingests():
-    return {p.parent.name: yaml.safe_load(p.read_text()).get("ingest") or {} for p in _ROOT.rglob("source.yaml")}
+    return {p.parent.name: (yaml.safe_load(p.read_text()).get("access") or {}).get("ingest") or {} for p in _ROOT.rglob("record.yaml")}
 
 
 def test_no_source_states_a_column_map_and_the_projection_is_gone():

@@ -1,0 +1,54 @@
+id: fetch_us_drought_monitor
+types: []
+geometry: null
+units: dm_class
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: us_drought_monitor
+  input_error_suffix: INPUT_INVALID
+  shape: record
+  supports_global_query: false
+  endpoints:
+    current:
+      url: https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/US_Drought_Intensity_v1/FeatureServer/3
+    archive:
+      url: https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/US_Drought_Intensity_v1/FeatureServer/2
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    date:
+      type: date_compact
+      required: false
+      default: null
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    endpoint_select:
+      param: date
+      absent: current
+      present: archive
+    where_clauses:
+    - template: period='{date}'
+      require:
+      - date
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

@@ -1,0 +1,55 @@
+id: fetch_snotel_snow
+types: []
+geometry: point
+units: in (SWE / snow depth)
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: snotel_snow
+  error_prefix: SNOTEL
+  empty_error_suffix: NO_STATIONS
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  hooks:
+    build_request: snotel_snow.build_request
+    parse_response: snotel_snow.parse_response
+    enrich_plan: snotel_snow.enrich_plan
+    enrich_merge: snotel_snow.enrich_merge
+  ingest:
+    chained:
+      max_detail_fetches: 4
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    emit_bbox: true
+    bbox_from_features:
+      pad: 0.05
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 10.0
+    kb_per_feature: 1.0
+    floor_mb: 0.001
+  fields:
+    site:
+      field: stationTriplet
+    site_name:
+      field: name

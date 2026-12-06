@@ -1,0 +1,26 @@
+id: fetch_hrsl_population
+docstring: "Fetch Meta + CIESIN HRSL gridded population clipped to a bbox.\n\n**What it does:** Opens the global\
+  \ Meta High-Resolution Settlement Layer\n(HRSL) VRT mosaic on AWS Open Data via GDAL ``/vsicurl/`` HTTP byte-range,\n\
+  reads only the window covering the requested bbox, and writes a\nCloud-Optimized GeoTIFF of persons-per-cell values.\
+  \ Resolution ~1 arcsecond\n(~30 m at the equator); float32, NaN nodata, EPSG:4326. Cached ``static-30d``.\nNo\
+  \ API key required.\n\n**When to use:**\n- Exposure modeling: \"how many people live inside the flood inundation\
+  \ zone?\"\n- Population-at-risk summaries for storm surge, wildfire evacuation zones,\n  or any hazard footprint\
+  \ overlay.\n- Structural damage/loss assessment: HRSL provides the population-density\n  input for the exposure\
+  \ term.\n- Highest-resolution open population raster available globally; preferable\n  to WorldPop for sub-city-block\
+  \ analyses.\n\n**When NOT to use:**\n- Per-building occupancy counts (HRSL is gridded, not parcel-level; combine\n\
+  \  ``fetch_buildings`` footprints with HRSL for building-level occupancy).\n- Authoritative US census tabulation\
+  \ for reporting (use US Census API).\n- Real-time or near-real-time population counts (HRSL is an annual model\n\
+  \  output, not a live measurement).\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)``\
+  \ in EPSG:4326.\n  **Required** (``supports_global_query=False`` -- the full mosaic is\n  hundreds of GB). Example:\
+  \ ``(-81.95, 26.3, -81.7, 26.7)`` for Fort Myers FL.\n- ``year`` (int): HRSL release year; default 2020. v0.1\
+  \ ignores this\n  (bucket exposes a single \"latest\" VRT); accepted for forward compatibility.\n- ``source``\
+  \ (str): currently only ``\"meta_hrsl\"`` supported.\n\n**Returns:**\n``LayerURI(layer_type=\"raster\", role=\"\
+  primary\", units=\"persons_per_cell\")``\npointing at a COG (.tif). EPSG:4326, float32, NaN nodata, ~30 m pixels.\n\
+  Tagged with ``units=persons_per_cell`` and ``source=Meta_HRSL_v1.5_latest``."
+caveats:
+- global ~30 m (1 arcsec) Meta HRSL persons/cell; an all-nodata window (open water / off coverage) -> HRSL_EMPTY
+  (never a fabricated layer)
+- gridded population, NOT per-building occupancy; combine fetch_buildings footprints with HRSL for building-level
+  counts
+intents: []
+search_intents: []

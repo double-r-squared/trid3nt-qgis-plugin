@@ -24,7 +24,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_buildings/source.yaml"
+    / "trid3nt/sources/socioeconomic/fetch_buildings/record.yaml"
 )
 
 # An AOI wide enough to contain the synthetic footprints (~26.60-26.63, -81.87..-81.84).

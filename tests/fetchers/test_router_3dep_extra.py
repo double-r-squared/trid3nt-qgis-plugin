@@ -27,7 +27,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/terrain/fetch_3dep_extra/source.yaml"
+    / "trid3nt/sources/terrain/fetch_3dep_extra/record.yaml"
 )
 
 _FORT_MYERS = (-82.0, 26.4, -81.7, 26.7)  # small in-US AOI

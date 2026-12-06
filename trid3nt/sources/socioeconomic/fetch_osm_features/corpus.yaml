@@ -1,4 +1,51 @@
-fetch_osm_features:
+id: fetch_osm_features
+docstring: "OpenStreetMap features via Overpass -- one interpreter, four feature classes.\n\n**What it does:** Queries\
+  \ the OpenStreetMap Overpass API (3-mirror fallback)\nfor the class named by ``feature`` inside the requested\
+  \ bbox and returns it\nas a FlatGeobuf, cached 30 days. Global, keyless. The vector renders inline\non the map\
+  \ automatically.\n\n- ``feature=\"roads\"``: ``highway``-tagged ways CLIPPED to the exact bbox, one\n  LineString\
+  \ per in-AOI road segment. Properties: every OSM tag the way\n  carries, under its OSM name (``highway``, ``name``,\
+  \ ``lanes``,\n  ``maxspeed``, ``surface``, ``tiger:*``, ...), and ``osm_id``.\n- ``feature=\"pois\"``: any ``key=value``-tagged\
+  \ node/way/relation reduced to a\n  Point (way/relation at their bbox centre). Properties: every OSM tag the\n\
+  \  element carries, under its OSM name, and ``osm_id``, ``osm_type``,\n  ``key``, ``value`` (the tag asked for).\
+  \ Zero matches raises a typed refusal, never an empty-success layer.\n- ``feature=\"coastline\"``: ``natural=coastline``\
+  \ ways returned WHOLE\n  (unclipped) so the land-water edge's side is never cut away. Properties:\n  every OSM\
+  \ tag the way carries, and ``osm_id``. An inland bbox is a valid 0-feature\n  answer -- a lake shore is ``natural=water``,\
+  \ not a coastline.\n- ``feature=\"breakwaters\"``: ``man_made=breakwater``/``groyne`` ways returned\n  WHOLE (a\
+  \ barrier clipped at the AOI edge would open a gap it does not have).\n  Properties: every OSM tag the way carries,\
+  \ and ``osm_id``. ``man_made=pier`` is\n  excluded by design -- a pier is the dock being sheltered, not a barrier.\n\
+  \n**When to use:**\n- \"show the roads\" / evacuation or accessibility context -> ``feature=\"roads\"``.\n- \"\
+  show the hospitals / schools / fire hydrants / any OSM tag\" ->\n  ``feature=\"pois\"`` with ``amenity=``/``tag=``/``category=``/``value=``.\n\
+  - the mesh seam cutting a domain from the real land-water edge, or \"where\n  does the shore run\" -> ``feature=\"\
+  coastline\"``.\n- feeding ``artemis_harbor_agitation``'s ``structure`` slot, or \"what\n  protects this harbour\"\
+  \ -> ``feature=\"breakwaters\"``.\n\n**When NOT to use:**\n- DO NOT use ``roads`` for parcel/lot boundaries --\
+  \ use\n  ``fetch_administrative_boundaries``.\n- DO NOT use ``pois`` for US critical-infrastructure categories\
+  \ where\n  ``fetch_hifld_critical_infrastructure`` is the curated federal source, or\n  for building footprint\
+  \ polygons -- use ``fetch_buildings``.\n- DO NOT use ``coastline`` for a lake/reservoir edge (``natural=water``\n\
+  \  polygons carry no coastline way) or as bathymetry/a tidal datum.\n- DO NOT use ``breakwaters`` for piers/docks\
+  \ (excluded by design) or for\n  engineering-grade cross-section geometry -- OSM ways are surveyed\n  centrelines\
+  \ with no crest elevation.\n- DO NOT use for river/stream/canal geometry -- ``fetch_river_geometry`` is\n  the\
+  \ waterway family (its own Overpass source, a channel network needs its\n  own bbox-area cap this source does\
+  \ not carry).\n\n**Parameters:**\n- ``bbox`` (tuple[float, float, float, float]): ``(min_lon, min_lat,\n  max_lon,\
+  \ max_lat)`` in EPSG:4326. Required.\n- ``feature`` (str): one of ``\"roads\"``, ``\"pois\"``, ``\"coastline\"\
+  ``,\n  ``\"breakwaters\"``. Required.\n- ``road_classes`` (list[str] | None, ``roads`` only): OSM ``highway``\
+  \ tag\n  values. ``None`` returns the default major-plus-arterial set.\n- ``amenity`` / ``tag`` / ``category``\
+  \ / ``value`` (str, ``pois`` only): the\n  tag selector, checked in that priority order. Exactly one selector\
+  \ must\n  resolve to a ``key=value`` pair.\n- ``structure_type`` (list[str] | None, ``breakwaters`` only): ``man_made``\n\
+  \  barrier values. ``None`` returns both ``breakwater`` and ``groyne``.\n\n**Returns:** A ``LayerURI`` pointing\
+  \ at a FlatGeobuf in the cache bucket\n(``.../cache/static-30d/osm_features/<key>.fgb``). ``layer_type=\"vector\"\
+  ``,\n``role=\"context\"``. Properties per feature vary by ``feature`` (listed\nabove); an honest-empty header-only\
+  \ FGB still carries the declared columns.\n\n**Errors:**\n- ``OSM_FEATURES_INPUT_INVALID``: bad bbox, unknown\
+  \ ``feature``, unresolved\n  POI tag, or an unknown class token (retryable=False).\n- ``OSM_FEATURES_UPSTREAM_ERROR``:\
+  \ every Overpass mirror failed\n  (retryable=True).\n- ``OSM_FEATURES_NO_FEATURES``: a ``pois`` ask matched zero\
+  \ elements\n  (retryable=False)."
+caveats:
+- OpenStreetMap features via the Overpass API (3-mirror fallback), one class per call under feature. Global, keyless.
+  roads clips to the exact bbox (a network is measured inside an area); coastline and breakwaters are returned WHOLE,
+  uncut (an edge or a solid barrier clipped at the AOI edge would misstate what it is); pois reduces any element
+  to its representative point and refuses a zero-match ask by name rather than an empty-success layer.
+- 'model-callable, not matched: roads/pois/breakwaters are not classes a slot asks for, so they carry no row (coastline
+  does and is the row above)'
+intents:
 - show me the roads in this flood impact area
 - give me road network for evacuation routing context
 - I need carriageway centerlines for this county
@@ -16,3 +63,4 @@ fetch_osm_features:
 - what structure shelters the marina here
 - overlay the coastal wave barriers on the map
 - get the harbor breakwater so the agitation run can mesh it
+search_intents: []

@@ -1,0 +1,60 @@
+id: fetch_raws_weather
+docstring: "Fetch RAWS fire-weather station observations as a point FlatGeobuf.\n\n**What it does:** Retrieves sub-hourly\
+  \ observations from Remote Automated\nWeather Stations (RAWS) -- fire-weather monitoring stations operated by\
+  \ the\nUS Forest Service, BLM, NPS, BIA, and state forestry agencies -- sourced\nfrom the Iowa State University\
+  \ Iowa Environmental Mesonet (IEM) DCP network\narchive. RAWS are sited specifically at fire-prone ridges, canyons,\
+  \ and\nforest margins and report the fire-weather parameters most relevant to\nfire behavior: temperature, relative\
+  \ humidity, wind speed/direction, fuel\nmoisture and precipitation accumulation. Returns a FlatGeobuf point layer\
+  \ with one\nfeature per observation per station. Tier-1 free, no API key.\n\n**When to use:**\n  - User asks about\
+  \ fire-weather conditions at or near a wildfire, fire\n    perimeter, or fire-prone area (e.g., \"what were the\
+  \ wind and RH\n    conditions near the Caldor Fire on Aug 18?\", \"show me fire-weather\n    stations in the Angeles\
+  \ National Forest\").\n  - Providing fire-weather forcing (wind, RH, temp) for fire-behavior\n    model inputs\
+  \ (FARSITE, BEHAVE+, WindNinja wind fields).\n  - Wildfire risk context: overlaying current or historical RAWS\n\
+  \    observations on active fire perimeters or MTBS burn severity maps.\n  - Computing fire-weather indices (FFMC,\
+  \ DMC, DC, ISI, FWI, BUI) from\n    observed temp, RH, wind, and rain inputs.\n  - User asks for fire-weather\
+  \ station data, RAWS observations, or\n    NFDRS/NWS fire-weather products at a specific location.\n\n**When NOT\
+  \ to use:**\n  - Surface weather at airports -- use ``fetch_asos_metar`` (ASOS/METAR\n    network, broader coverage,\
+  \ available for non-fire-weather use cases).\n  - Gridded weather analysis or reanalysis -- use ``fetch_era5_reanalysis``\n\
+  \    (global) or ``fetch_gridmet`` (CONUS daily 4 km; includes fire-weather\n    variables like ERC and BI derived\
+  \ from NFDRS).\n  - Active fire detections / fire radiative power -- use\n    ``fetch_firms_active_fire`` (NASA\
+  \ VIIRS/MODIS thermal anomalies).\n  - Fire perimeter polygons -- use ``fetch_nifc_fire_perimeters`` (NIFC\n \
+  \   current perimeters) or ``fetch_mtbs_burn_severity`` (historical).\n\n**Parameters:**\n\n    bbox: ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n        All IEM-archived RAWS stations within this bbox\
+  \ are queried.\n        Maximum ``_MAX_STATIONS`` (50) stations; tool warns and truncates\n        if the bbox\
+  \ contains more.\n        Example for the Caldor Fire area (Sierra Nevada, CA):\n        ``(-121.0, 38.5, -119.5,\
+  \ 39.5)``.\n    start_time: Start date as ISO-8601 string (``\"YYYY-MM-DD\"`` or\n        ``\"YYYY-MM-DDTHH:MM:SSZ\"\
+  `` -- time component is ignored; the tool\n        requests full calendar days). Defaults to 1 day before ``end_time``\n\
+  \        (or 1 day before today when both are omitted). RAWS data at IEM\n        extends back to the early 2000s\
+  \ for most western US stations.\n    search_radius_km: How far OUTSIDE ``bbox`` a station may stand and still\n\
+  \        describe this sky, in km. Default ``60.0`` -- RAWS sit on ridges and in\n        clearings for fire weather,\
+  \ tens of kilometres from the water or the\n        town the question is about, so a box the size of the area\
+  \ asked about\n        usually holds no station. ``0.0`` restricts discovery to inside the\n        bbox itself.\
+  \ Stations are ordered by distance from ``bbox`` before the\n        50-station cap, so widening this never displaces\
+  \ a nearer station.\n    end_time: End date as ISO-8601 string. Defaults to today (UTC).\n        Maximum window\
+  \ is ``_MAX_DATE_RANGE_DAYS`` (14 days) per call.\n        Wider historical windows should be requested in separate\
+  \ calls\n        to avoid large per-station fan-out.\n\n**Returns:**\n\n    ``LayerURI`` pointing at a FlatGeobuf\
+  \ in the cache bucket:\n    ``s3://trid3nt-cache/cache/dynamic-1h/raws_weather/<key>.fgb``\n    - ``layer_type=\"\
+  vector\"``, ``role=\"context\"``, ``units=\"mixed\"``.\n    - Geometry: Point at each RAWS station's coordinates,\
+  \ EPSG:4326.\n    - Properties per observation: every field the IEM network record of\n      the station states\
+  \ (``sid``, ``sname``, ``state``, ``network``,\n      ``elevation`` (m), ``archive_begin``, ``wfo``, ``county``,\
+  \ ...,\n      nested ones as dotted names) and every field of the station-day\n      observation row under IEM's\
+  \ own names: ``utc_valid`` and\n      ``local_valid``, ``tmpf`` (degF), ``dwpf`` (degF), ``sknt`` (wind\n    \
+  \  speed, kt), ``drct`` (wind direction, deg), and the station's SHEF\n      elements as served: ``TAIRGZZ`` air\
+  \ temperature, ``XRIRGZZ``\n      relative humidity (%), ``USIRGZZ`` / ``UDIRGZZ`` wind speed (mph) and\n    \
+  \  direction, ``UPHRGZZ`` / ``URHRGZZ`` peak wind speed and its\n      direction, ``VBIRGZZ`` battery volts, ``PCIRGZZ``\
+  \ precipitation\n      accumulator (in), ``MMIRGZZ`` / ``MTIRGZZ`` fuel moisture and fuel\n      temperature.\
+  \ Which elements a station reports varies; a missing\n      value is ``null``. A reading with a relative humidity\
+  \ over 100 or a\n      dew point above the air temperature is dropped as a sensor fault.\n\nCache: ``dynamic-1h``\
+  \ -- identical ``(bbox-4dp, search_radius_km, start_date,\nend_date)`` calls within the same UTC hour reuse the\
+  \ cached FlatGeobuf."
+caveats:
+- 'The station-discovery box is the request bbox GROWN by search_radius_km (default 60 km): RAWS are sited on ridges
+  and in clearings for fire weather, routinely tens of kilometres from the water or the town the question is about,
+  so a box the size of the area asked about holds no station at all. Stations are ordered by distance from the REQUESTED
+  bbox before the 50-station cap, so the nearest ones are always the ones fetched. The box is a BOX, so a station
+  off one of its corners can stand up to 1.4 x the radius from the bbox.'
+- Iowa Mesonet RAWS fire-weather stations; multi-state per-state DCP-GeoJSON RAWS discovery (states overlapping
+  the bbox) then per-station-per-day obhistory (best-effort); one point per observation row. No RAWS in bbox / no
+  obs -> RAWS_WEATHER_EMPTY.
+intents: []
+search_intents: []

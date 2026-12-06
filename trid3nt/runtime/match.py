@@ -130,26 +130,18 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
         _quantity(name) for name, _coverage in rows}
     fractions = {}
     if need.aoi is not None:
-        from trid3nt.sources.catalog import search
-        if default_candidates:
-            indexed = sorted(search(need.aoi, need.data_class), key=lambda item: item["position"])
-            by_name = {}
-            for item in indexed:
-                by_name.setdefault(item["id"], []).append(item["fraction"])
-            for position, (name, _coverage) in enumerate(rows):
-                if by_name.get(name):
-                    fractions[position] = by_name[name].pop(0)
-        else:
-            fractions = {item["position"]: item["fraction"] for item in
-                         search(need.aoi, need.data_class, candidates=rows)}
+        from trid3nt.sources.catalog import entry_key, search
+        found = search(need.aoi, need.data_class, **({} if default_candidates else {"candidates": rows}))
+        fractions = {(item["id"], item["entry_key"]): item["fraction"] for item in found}
+    from trid3nt.sources.catalog import entry_key
     for position, (name, coverage) in enumerate(rows):
         reason = (_no_moment(need, coverage) or _unaskable(name, coverage, need, supplied=supplied)
                   or _wrong_shape(name, need)
-                  or _excluded(need, coverage, name, by_quantity, fractions.get(position)))
+                  or _excluded(need, coverage, name, by_quantity, fractions.get((name, entry_key(coverage)))))
         if reason:
             dropped.append(_option(name, coverage, need, excluded=reason))
             continue
-        kept.append((_rank(need, coverage, fractions.get(position)), name, coverage))
+        kept.append((_rank(need, coverage, fractions.get((name, entry_key(coverage)))), name, coverage))
     kept.sort(key=lambda row: row[0])
     survivors = [_option(name, coverage, need) for _key, name, coverage in kept]
     tie = len(kept) > 1 and kept[0][0] == kept[1][0]
@@ -624,7 +616,7 @@ def _outside_window(need: Need, coverage: Coverage) -> str:
 
 
 def _rank(need: Need, coverage: Coverage, fraction: float | None = None) -> tuple[float, ...]:
-    """The sort key, on FACTS, in the order they decide: provenance kind, distance, cell against the mesh, recency, datum.
+    """The sort key: provenance, coverage fraction, station distance, cell, recency and frame.
 
     A source coarser than the mesh ranks below every source that resolves it; among those the finer ranks first. Lower sorts earlier."""
     return (float(PROVENANCE_KINDS.index(coverage.kind)),

@@ -19,8 +19,8 @@ from trid3nt.sources._router.hooks import hrrr as H
 from trid3nt.sources._router.spec import load_spec_from_path
 
 _ROOT = Path(__file__).resolve().parents[2] / "trid3nt/sources/weather"
-SPEC_FC = load_spec_from_path(_ROOT / "fetch_hrrr_forecast/source.yaml")
-SPEC_SM = load_spec_from_path(_ROOT / "fetch_hrrr_smoke/source.yaml")
+SPEC_FC = load_spec_from_path(_ROOT / "fetch_hrrr_forecast/record.yaml")
+SPEC_SM = load_spec_from_path(_ROOT / "fetch_hrrr_smoke/record.yaml")
 
 _FL = (-82.4, 26.3, -81.6, 26.9)  # Fort Myers / Lee County (in-CONUS)
 

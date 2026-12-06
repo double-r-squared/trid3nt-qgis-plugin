@@ -1,4 +1,37 @@
-fetch_lter_records:
+id: fetch_lter_records
+docstring: "Read a US-LTER / EDI long-term environmental data record (a station time series) by package id.\n\n\
+  **What it does:** Fetches one data entity (a CSV/TSV table) of an Environmental\nData Initiative (EDI) data package\
+  \ from the LTER network and parses it into a\ntime series with per-column units. Resolves the package's EML metadata,\
+  \ picks the\nrequested entity, then reads its data object -- all through the PUBLIC DataONE\nmirror (``cn.dataone.org``),\
+  \ because EDI's native PASTA API is 403 for anonymous\naccess; the bytes are identical to a credentialed EDI pull.\n\
+  \n**When to use:**\n- You need a LONG-TERM ecological / hydrologic station record the LTER network\n  publishes:\
+  \ outlet discharge, water level, stream chemistry, met-station series,\n  soil/vegetation plots, etc., addressed\
+  \ by its EDI package id.\n- Observed OUTLET-DISCHARGE to grade a rain-on-grid / rainfall-runoff replication\n\
+  \  (computed-vs-observed): e.g. the Coweeta Ball Creek weir hourly discharge\n  (m3/s) is ``package_id=\"knb-lter-cwt.3037/19\"\
+  ``, the proven case.\n- Any published EDI package where you know (or can look up) the package id and\n  want one\
+  \ entity's tabular series parsed with units.\n\n**When NOT to use:**\n- Real-time / operational USGS gauge discharge\
+  \ -- use\n  ``fetch_usgs_nwis_gauges`` (NWIS instantaneous values).\n- A map layer / raster -- this returns a\
+  \ parsed TABLE (a record dict), not a\n  renderable layer.\n- Discovery by keyword when you do not have a package\
+  \ id -- this reader needs the\n  EDI ``scope.identifier.revision`` id (the package is not searched here).\n\n\
+  **Parameters:**\n- ``package_id`` (str, required): the EDI/PASTA package id\n  ``scope.identifier.revision``,\
+  \ e.g. ``\"knb-lter-cwt.3037/19\"`` or\n  ``\"knb-lter-cwt.3037.19\"`` (revision joined by ``/`` or ``.``).\n\
+  - ``entity`` (str, optional): which data entity -- a 1-based index or an\n  entity-name substring. Default: the\
+  \ first tabular (``dataTable``) entity.\n- ``date_col`` (str, optional): override the auto-detected date/time\
+  \ column.\n- ``value_cols`` (list[str], optional): the observation columns to return.\n  Default: the unit-carrying,\
+  \ non-flag/non-id columns (capped at 8).\n- ``start_date`` / ``end_date`` (str, optional): ISO ``YYYY-MM-DD``\
+  \ inclusive\n  window filter on the date column.\n\n**Returns:** a JSON dict with ``package_id``, ``entity``,\
+  \ ``date_col``,\n``numeric_columns``, ``units`` (per column), ``n_rows``, ``first_ts`` / ``last_ts``,\n``window``,\
+  \ ``times`` (raw timestamps), ``series`` (per-column value lists;\n``null`` for unparseable cells), and ``summary``\
+  \ (per-column ``peak`` / ``min`` /\n``mean`` + units). Cached ``static-30d``."
+caveats:
+- 'model-callable, not matched: a research-station record set is not one of the classes a slot asks for, so it carries
+  no coverage row'
+- US-LTER / EDI records via the public DataONE mirror (native PASTA API is 403 anonymously; identical bytes).
+- 'Generic package + entity reader: pass an EDI package_id (e.g. ''knb-lter-cwt.3037/19''); returns one data entity''s
+  parsed time series with per-column units.'
+- Coverage is whatever the package published; many LTER series predate the MRMS precip archive (align the forcing
+  window before grading a replication).
+intents:
 - get the long-term LTER stream discharge record for this watershed
 - read the EDI data package time series for this station
 - I need observed outlet discharge to grade a rainfall-runoff replication
@@ -7,3 +40,4 @@ fetch_lter_records:
 - historical water level and discharge from the LTER hydrologic lab
 - give me the observed streamflow series to compare against my simulated hydrograph
 - environmental data initiative package entity as a parsed time series
+search_intents: []

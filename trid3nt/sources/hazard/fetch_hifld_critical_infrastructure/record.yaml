@@ -1,0 +1,74 @@
+id: fetch_hifld_critical_infrastructure
+types: []
+geometry: null
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: hifld_critical_infrastructure
+  error_prefix: HIFLD_INFRA
+  input_error_suffix: INPUT_INVALID
+  shape: record
+  supports_global_query: false
+  endpoints:
+    hospitals:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Hospitals/FeatureServer/0
+    schools:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Public_Schools/FeatureServer/0
+    fire_stations:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Fire_Stations/FeatureServer/0
+    police:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Local_Law_Enforcement_Locations/FeatureServer/0
+    power_plants:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Power_Plants/FeatureServer/0
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    facility_type:
+      type: enum
+      required: true
+      lowercase: true
+      values:
+      - hospitals
+      - schools
+      - fire_stations
+      - police
+      - power_plants
+      aliases:
+        hospital: hospitals
+        public_schools: schools
+        fire: fire_stations
+        ems: fire_stations
+        law_enforcement: police
+        power_plant: power_plants
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    endpoint_by_param:
+      param: facility_type
+      map:
+        hospitals: hospitals
+        schools: schools
+        fire_stations: fire_stations
+        police: police
+        power_plants: power_plants
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

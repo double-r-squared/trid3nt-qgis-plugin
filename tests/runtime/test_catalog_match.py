@@ -26,10 +26,24 @@ def test_default_candidates_use_the_index(monkeypatch):
     seen = []
     def search(aoi, data_type, **kwargs):
         seen.append((aoi, data_type, kwargs))
-        return [{"id": "full", "position": 1, "fraction": 1.0},
-                {"id": "partial", "position": 0, "fraction": .3}]
+        return [{"id": "full", "entry_key": catalog.entry_key(rows[1][1]), "fraction": 1.0},
+                {"id": "partial", "entry_key": catalog.entry_key(rows[0][1]), "fraction": .3}]
     monkeypatch.setattr(catalog, "search", search)
     choice, names = matching.ranked_choice(Need(slot="ground", data_class="terrain", aoi=(0, 0, 10, 1)))
     assert names == ("full", "partial")
     assert choice.picked == "full"
     assert seen == [((0, 0, 10, 1), "terrain", {})]
+
+
+def test_index_rows_join_by_entry_not_position(monkeypatch):
+    import trid3nt.runtime.match as matching
+    from trid3nt.sources import catalog
+    partial, full = _surface(0, 3, 1), _surface(0, 10, 100)
+    rows = [("same", partial), ("same", full)]
+    monkeypatch.setattr(matching, "sources_with_coverage", lambda: rows)
+    def search(aoi, data_type, **kwargs):
+        return [{"id": "same", "entry_key": catalog.entry_key(full), "fraction": 1.0},
+                {"id": "same", "entry_key": catalog.entry_key(partial), "fraction": .3}]
+    monkeypatch.setattr(catalog, "search", search)
+    choice, _ = matching.ranked_choice(Need(slot="ground", data_class="terrain", aoi=(0, 0, 10, 1)))
+    assert choice.rows[0].resolution == "100 m"

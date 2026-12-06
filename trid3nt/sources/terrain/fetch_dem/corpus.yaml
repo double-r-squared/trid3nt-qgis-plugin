@@ -1,0 +1,50 @@
+id: fetch_dem
+docstring: "Fetch a digital elevation model (DEM) / terrain elevation for a bounding box (USGS 3DEP US lidar; on\
+  \ a 3DEP outage the default path STOPS and asks before any Copernicus GLO-30 swap; either source pinnable).\n\n\
+  Use this (not ``fetch_cudem``, which is coastal land+seafloor) for a plain\nground-elevation DEM. The default\
+  \ ``source=\"auto\"`` tries USGS 3DEP (1-10 m\nlidar). If the 3DEP SERVICE is unavailable / times out it does\
+  \ NOT silently\nsubstitute a different dataset: it raises a typed error that names\n``source=\"copernicus\"``\
+  \ (keyless GLOBAL 30 m radar) as the retry and states the\ntradeoff, so YOU relay it and the USER approves the\
+  \ coarser cross-dataset swap\nbefore it happens (a silent swap would degrade map integrity while looking like\n\
+  success). Pass ``source=\"copernicus\"`` DIRECTLY for terrain where 3DEP has no\ncoverage -- the keyless global\
+  \ GLO-30 30 m model is a built-in mode of this\ntool; a bbox outside 3DEP coverage on the auto path returns a\
+  \ distinct\nout-of-coverage error naming copernicus. Pass ``source=\"3dep\"`` ONLY to\npin 3DEP: a pinned source\
+  \ never switches (a 3DEP outage then surfaces a typed\nerror suggesting Copernicus).\n\n**What it does:** Downloads\
+  \ a Cloud-Optimized GeoTIFF of ground elevation\nfrom the USGS 3D Elevation Program (3DEP) via the ``py3dep``\
+  \ library and\nwrites it to the 30-day cache. Returns a ``LayerURI`` pointing at the\ncached COG so a downstream\
+  \ hydraulic model setup and terrain analysis tools\ncan consume it without re-fetching. With ``source=\"copernicus\"\
+  `` it instead\nmosaics the global Copernicus GLO-30 30 m DEM (same ``continuous_dem`` ramp,\nsame ``LayerURI``\
+  \ raster contract).\n\n**When to use:**\n- Any flood workflow step that needs terrain elevation: hydraulic model\n\
+  \  domain setup, watershed delineation, slope/hillshade computation.\n- User asks \"show me the terrain elevation\
+  \ for [area]\" or \"what does the\n  ground look like here?\" -- render with the ``continuous_dem`` QML preset.\n\
+  - A hydraulic model setup requires a\n  DEM for the model grid; this tool supplies it.\n- Feed the DEM to the\
+  \ ``native:slope`` Processing link to calculate terrain slope in degrees.\n\n**When NOT to use:**\n- Bathymetry\
+  \ (below-water elevation) -- 3DEP/GLO-30 are land/surface models;\n  use ``fetch_cudem`` or ``fetch_bluetopo``\
+  \ for coastal seafloor depth.\n- Single-point elevation lookups -- the tool fetches a raster window;\n  for a\
+  \ point query use a future ``point_elevation`` tool.\n- Continent-scale bboxes (> 5,000,000 km2) -- rejected with\n\
+  \  ``BboxInvalidError``. A state/multi-state bbox at a fine spacing is refused\n  with the pixel-budget error\
+  \ naming the spacing that fits; re-ask at that\n  spacing (not a dead end).\n\n**Parameters:**\n- ``bbox`` (tuple[float,float,float,float]):\
+  \ ``(min_lon, min_lat, max_lon,\n  max_lat)`` in EPSG:4326. Max area 5,000,000 km2.\n- ``resolution_m`` (int,\
+  \ default 10): DEM grid spacing in meters (3DEP only).\n  10 m or 30 m are fastest on 3DEP's tile tree. This spacing\
+  \ is what is\n  fetched: a bbox needing more than 4000 px/axis at it is REFUSED with the\n  coarser spacing that\
+  \ fits named, never quietly coarsened.\n- ``source`` (str, default ``\"auto\"``): ``\"auto\"`` (USGS 3DEP first;\
+  \ on a 3DEP\n  service failure/timeout it raises a GATED typed error naming\n  ``source=\"copernicus\"`` for the\
+  \ user to approve -- NO silent cross-dataset\n  swap; a bbox outside 3DEP coverage raises a distinct out-of-coverage\
+  \ error);\n  ``\"3dep\"`` (PIN USGS 3DEP, honors ``resolution_m``, no fallback); or\n  ``\"copernicus\"`` (PIN\
+  \ Copernicus GLO-30, global 30 m radar, keyless -- the\n  built-in global mode, the user-approved retry target).\n\
+  \n**Returns:**\nA ``LayerURI`` pointing at a Cloud-Optimized GeoTIFF in the cache bucket\n(``s3://trid3nt-cache/cache/static-30d/dem/<key>.tif``).\n\
+  CRS: EPSG:5070 (py3dep default); units: meters above NAVD88.\nFields consumed downstream: ``uri`` -> by hydraulic\
+  \ model setup and\nthe QGIS plugin's native rendering;-> map rendering. ``name`` and\n``layer_id`` carry the spacing\
+  \ asked for, which is the spacing delivered."
+caveats:
+- 'USGS 3DEP US lidar (1-10 m) via the py3dep library-delegate (the library owns discovery + the socket). Default
+  source="auto": on a 3DEP service outage/timeout it STOPS and asks (a typed DEM_FALLBACK_GATE naming source="copernicus")
+  rather than silently substituting a coarser cross-dataset radar DEM.'
+- source="copernicus" is served verbatim by fetch_copernicus_dem (global GLO-30 30 m) via the pre-flight dispatch
+  seam -- no re-cache under the dem prefix. A bbox outside 3DEP coverage on the auto path returns a distinct DEM_OUT_OF_COVERAGE
+  error naming copernicus.
+- The resolution asked is the resolution fetched and the resolution keyed; a bbox needing more than 4000 px/axis
+  at that spacing REFUSES (PIXEL_BUDGET_EXCEEDED naming the budget, the asked spacing and the spacing that fits)
+  so the caller chooses; continent-scale (> 5,000,000 km^2) hard-fails.
+intents: []
+search_intents: []

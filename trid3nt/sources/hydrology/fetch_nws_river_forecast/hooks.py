@@ -1,7 +1,7 @@
 """nws_river_forecast hooks: the selector, the one-gauge body, and the detail families.
 
 The request template, the row walk and the geometry are declared
-in source.yaml. Three steps are not a plain row walk and stay here: the bbox-or-lid
+in record.yaml. Three steps are not a plain row walk and stay here: the bbox-or-lid
 selector, the detail endpoint answering with ONE gauge where the list endpoint answers
 with many, and the two conditional detail families whose merge reduces a forecast crest
 and packs the series beside the whole gauge record. A detail failure keeps its gauge with null detail."""

@@ -18,7 +18,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_field_boundaries/source.yaml"
+    / "trid3nt/sources/socioeconomic/fetch_field_boundaries/record.yaml"
 )
 
 _AMES = (-93.70, 42.00, -93.60, 42.08)  # US cropland (USDA CSB)

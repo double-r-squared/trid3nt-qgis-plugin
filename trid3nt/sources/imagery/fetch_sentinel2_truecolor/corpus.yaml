@@ -1,4 +1,34 @@
-fetch_sentinel2_truecolor:
+id: fetch_sentinel2_truecolor
+docstring: "Fetch a recent Sentinel-2 true-color (natural-color) RGB image for a bbox.\n\n**What it does:** Searches\
+  \ the Microsoft Planetary Computer for the\nleast-cloudy Sentinel-2 L2A scene intersecting ``bbox`` inside the\
+  \ time\nwindow, reads the visible bands (B04 Red / B03 Green / B02 Blue) plus the\nSCL scene-classification band\
+  \ clipped to the bbox at 10 m, masks cloud /\nshadow / nodata pixels via SCL, joint-percentile-stretches the uint16\n\
+  reflectance to uint8, and returns a 3-band RGB COG that paints directly as a\nrecent satellite basemap (no rescale\
+  \ / colormap -- the baked natural colors\nrender as-is via multiband passthrough).\n\nSentinel-2 is GLOBAL and\
+  \ refreshes every ~5 days, so this is the go-to\n\"what does this area look like right now from space\" layer\
+  \ anywhere on\nEarth -- the worldwide complement to the US-only ``fetch_naip``.\n\n**When to use:**\n- User wants\
+  \ a recent true-color / natural-color satellite image of an area\n  (\"show me what X looks like from space\"\
+  , a post-event before/after look,\n  a current basemap for context).\n- Anywhere outside the US, or where NAIP\
+  \ is stale, or where a specific\n  recent date matters (call twice with different windows to compare).\n\n**When\
+  \ NOT to use:**\n- US sub-meter aerial detail -- use ``fetch_naip`` (~1 m vs 10 m).\n- Vegetation vigor index\
+  \ -- band math over a fetched multiband layer in the\n  session (continuous greenness, not a picture).\n- Land-cover\
+  \ CLASSES (forest / crop / urban) -- use ``fetch_landcover``.\n- Areas with persistent cloud cover in the window\
+  \ (raise the window or the\n  ``max_cloud_cover`` ceiling); a no-imagery result is an honest typed error.\n\n\
+  **Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. AOI-scoped\
+  \ (<= 0.5 deg^2).\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"`` window\n  bounds. Default:\
+  \ a trailing ~90-day recent window ending today.\n- ``max_cloud_cover`` (float, default 30.0): only scenes below\
+  \ this\n  ``eo:cloud_cover`` percent are considered; the least-cloudy is chosen.\n\n**Returns:** A ``LayerURI``\
+  \ (``layer_type=\"raster\"``, ``role=\"context\"``  --\nit is a basemap, not the analytical primary) pointing\
+  \ at a 3-band RGB COG in\nthe ``static-30d``/``s2_truecolor`` cache prefix.\n\n**Data source:** Sentinel-2 Level-2A\
+  \ via the Microsoft Planetary Computer\nSTAC (``sentinel-2-l2a`` collection; bands B04/B03/B02 + SCL)."
+caveats:
+- 'model-callable, not matched: an imagery scene is not one of the classes a slot asks for, so it carries no coverage
+  row'
+- Sentinel-2 Level-2A true-color RGB via the Microsoft Planetary Computer STAC (sentinel-2-l2a; B04/B03/B02 + SCL).
+  The least-cloudy intersecting scene is chosen; cloud/shadow/nodata is masked via the SCL scene-classification
+  band; a 3-band RGB COG paints directly (multiband passthrough, no rescale). GLOBAL, ~5-day revisit, 10 m. AOI-scoped
+  (<= 0.5 deg^2). A fully-clouded window -> an honest S2_TRUECOLOR_NO_IMAGERY, never a fabricated layer.
+intents:
 - recent satellite image of this area
 - show me what this place looks like from space
 - Sentinel-2 true color natural color imagery
@@ -7,3 +37,4 @@ fetch_sentinel2_truecolor:
 - cloud-free true color image global
 - what does this area look like now aerial satellite
 - Sentinel-2 visible RGB image for a bbox
+search_intents: []

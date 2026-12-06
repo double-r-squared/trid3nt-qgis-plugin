@@ -1,0 +1,50 @@
+id: fetch_nwi_wetlands
+types: []
+geometry: polygon
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: nwi_wetlands
+  error_prefix: NWI_WETLANDS
+  input_error_suffix: INPUT_INVALID
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0/query
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  ingest:
+    access: ogr
+    ogr:
+      driver: ESRIJSON
+      headers:
+        User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36
+          trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+        Accept: application/json, text/plain, */*
+        Referer: https://www.fws.gov/program/national-wetlands-inventory
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: context
+    style:
+      kind: reference
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 1024.0
+    kb_per_feature: 1.0
+    floor_mb: 0.05
+    ceil_mb: 50.0

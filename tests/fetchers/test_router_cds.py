@@ -23,12 +23,12 @@ _BASE = Path(__file__).resolve().parents[2] / "trid3nt/sources"
 
 @pytest.fixture(scope="module")
 def era5_spec():
-    return load_spec_from_path(_BASE / "climate/fetch_era5_reanalysis/source.yaml")
+    return load_spec_from_path(_BASE / "climate/fetch_era5_reanalysis/record.yaml")
 
 
 @pytest.fixture(scope="module")
 def gtsm_spec():
-    return load_spec_from_path(_BASE / "ocean/fetch_gtsm_tide_surge/source.yaml")
+    return load_spec_from_path(_BASE / "ocean/fetch_gtsm_tide_surge/record.yaml")
 
 
 def _install_fake_cdsapi(monkeypatch, *, on_construct=None, on_retrieve=None):

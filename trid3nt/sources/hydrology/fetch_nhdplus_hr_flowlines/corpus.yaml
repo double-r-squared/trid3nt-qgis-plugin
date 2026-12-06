@@ -1,4 +1,31 @@
-fetch_nhdplus_hr_flowlines:
+id: fetch_nhdplus_hr_flowlines
+docstring: "NHDPlus High Resolution stream flowlines, added to the map.\n\nOpens the USGS NHDPlus HR NetworkNHDFlowline\
+  \ layer as a live map overlay\nserved by QGIS's own ArcGIS FeatureServer provider, optionally filtered to\none\
+  \ GNIS watercourse name.\n\n**When to use:**\n- Visual context for \"the Snake River near Twin Falls\" -> pass\n\
+  \  ``gnis_name=\"Snake River\"`` to draw only that watercourse.\n- Deciding which channel a point near a confluence\
+  \ belongs to, by reading\n  ``streamorde`` / ``totdasqkm`` off the opened layer in QGIS.\n\n**When NOT to use:**\n\
+  - To COMPUTE with the flowline attributes - rank channels, feed a model.\n  The overlay is drawn from the service\
+  \ and its features never reach the\n  store; nothing downstream can read them.\n- Walking the network upstream\
+  \ or downstream from a point ->\n  ``fetch_nhdplus_nldi_navigate``.\n- Wide-river water-surface polygons -> ``fetch_nhd_area_water``.\
+  \ Lakes /\n  ponds / reservoirs -> ``fetch_nhd_waterbodies``. Outside the US.\n\n**Parameters:**\n    bbox: ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n    gnis_name: optional exact (case-insensitive) GNIS\
+  \ watercourse name,\n        e.g. ``\"Eel River\"``. Omit to draw every flowline in the envelope.\n\n**Returns:**\n\
+  \    A record naming what was opened: the provider, the service uri behind\n    the layer, the layer name and\
+  \ the bbox the map was taken to.\n**Error types:**\n    - ``NHDPLUS_HR_FLOWLINESInputError``: bad bbox or gnis_name\n\
+  \      (retryable=False).\n    - ``NHDPLUS_HR_FLOWLINESUpstreamError``: the provider's own text when\n      it\
+  \ cannot open the service (retryable=True).\n\nRequires a live QGIS session: the layer is opened in the user's\
+  \ QGIS, so a\nheadless or direct call refuses by name rather than returning nothing.\n\n``supports_global_query=False``.\
+  \ No API key required."
+caveats:
+- 'model-callable, not matched: a many-feature network layer is not the one domain a hydrography row returns, so
+  it carries no coverage row'
+- NHDPlus HR covers the US (CONUS + AK + HI + territories)
+- gnis_name matches EXACTLY (case-insensitively) - an unnamed headwater reach carries no gnis_name and is unreachable
+  by name
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them - stream order / drainage area for ranking a channel is read off it in QGIS, not fetched through this
+  tool
+intents:
 - which river channel is this point actually on
 - show me every stream in this box with its stream order
 - find the Eel River flowlines near Scotia
@@ -6,3 +33,4 @@ fetch_nhdplus_hr_flowlines:
 - get me the named river geometry for this reach
 - which of these channels is the main stem and which is a tributary
 - stream order and upstream drainage for the creeks in this window
+search_intents: []

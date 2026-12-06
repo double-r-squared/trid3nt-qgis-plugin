@@ -1,0 +1,192 @@
+id: fetch_nws_river_forecast
+types:
+- data_class: water level series
+  fields:
+    value:
+      field: fcst_stage_ft
+      unit: ft
+    series:
+      field: fcst_series
+      time_key: validTime
+      value_key: primary
+      unit: ft
+    above:
+      field: gauge_datum_ft
+      unit: ft
+  extent:
+    kind: stations
+    note: NWS/NWPS (AHPS) river-forecast gauges over the US and its territories
+    discover: bbox
+- data_class: discharge series
+  fields:
+    value:
+      field: fcst_flow_kcfs
+      unit: kcfs
+    series:
+      field: fcst_series
+      time_key: validTime
+      value_key: secondary
+      unit: kcfs
+  extent:
+    kind: stations
+    note: NWS/NWPS (AHPS) river-forecast gauges over the US and its territories
+    discover: bbox
+geometry: point
+units: ft (river stage) + flood category
+quantity: null
+area_independent: null
+resolution_m: null
+vertical_datum: null
+provenance: predicted
+window:
+  series: true
+  cadence: 15-min observed samples, 6-hour forecast cycles
+  series_param: include_series
+reach_km: 25
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+- - - -172.0
+    - 51.0
+  - - -129.0
+    - 51.0
+  - - -129.0
+    - 72.0
+  - - -172.0
+    - 72.0
+- - - -161.0
+    - 18.0
+  - - -154.0
+    - 18.0
+  - - -154.0
+    - 23.0
+  - - -161.0
+    - 23.0
+- - - -68.5
+    - 17.0
+  - - -64.0
+    - 17.0
+  - - -64.0
+    - 19.0
+  - - -68.5
+    - 19.0
+- - - 144.0
+    - 13.0
+  - - 146.5
+    - 13.0
+  - - 146.5
+    - 21.0
+  - - 144.0
+    - 21.0
+- - - -171.5
+    - -15.0
+  - - -169.0
+    - -15.0
+  - - -169.0
+    - -13.0
+  - - -171.5
+    - -13.0
+access:
+  schema_version: v1
+  source_class: nws_nwps_river_forecast
+  shape: vector-fgb
+  supports_global_query: false
+  error_prefix: NWS_RIVER_FORECAST
+  input_error_suffix: INPUT_ERROR
+  endpoints:
+    data:
+      url: https://api.water.noaa.gov/nwps/v1/gauges
+      query:
+        srid: EPSG_4326
+    detail:
+      url_template: https://api.water.noaa.gov/nwps/v1/gauges/{gauge_id}
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: false
+      schema_optional: true
+      quantize: round_6dp
+      error_suffix: BBOX_TOO_LARGE
+    include_thresholds:
+      type: bool
+      required: false
+      default: false
+    gauge_id:
+      type: str
+      required: false
+      schema_optional: true
+    include_series:
+      type: bool
+      required: false
+      default: false
+  gates:
+    max_bbox_deg2: 2000.0
+  hooks:
+    build_request: nws_river_forecast.build_request
+    parse_response: nws_river_forecast.parse_response
+    enrich_plan: nws_river_forecast.enrich_plan
+    enrich_merge: nws_river_forecast.enrich_merge
+  ingest:
+    chained:
+      max_detail_fetches: 100
+    endpoint_select:
+      param: gauge_id
+      present: detail
+      absent: data
+    request:
+      params:
+        bbox.xmin: '{bbox[0]}'
+        bbox.ymin: '{bbox[1]}'
+        bbox.xmax: '{bbox[2]}'
+        bbox.ymax: '{bbox[3]}'
+    body:
+      format: json
+      rows_path: gauges
+      geometry:
+        kind: point
+        lon: longitude
+        lat: latitude
+    geometry_filter:
+      geom_types:
+      - Point
+      require_finite: true
+    empty:
+      code: NO_GAUGES
+      message: 'No NWS river/forecast gauges (AHPS/NWPS) found in scope. The NWPS gauges service returned zero forecast
+        points: this area is not on a forecast river reach.'
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    emit_bbox: true
+    bbox_from_features:
+      pad: 0.05
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 15.0
+    kb_per_feature: 1.0
+    floor_mb: 0.001
+  fields:
+    site:
+      field: lid
+    site_name:
+      field: name
+    datum:
+      field: vertical_datum
+    time:
+      field: status.forecast.validTime

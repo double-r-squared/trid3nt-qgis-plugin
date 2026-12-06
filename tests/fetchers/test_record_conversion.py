@@ -1,0 +1,16 @@
+"""Source records are the single declaration consumed by the router."""
+import yaml
+from trid3nt.sources._router.spec import load_spec_from_path
+
+
+def test_record_loads_access_types_and_separate_corpus(tmp_path):
+    record = {"id": "fetch_sample", "types": [{"data_class": "terrain", "provenance": "measured", "extent": {"kind": "surface"}, "footprint": [[[0, 0], [1, 0], [1, 1], [0, 1]]], "window": {"series": False}}], "geometry": "raster", "units": "m", "quantity": "elevation", "access": {"source_class": "sample", "shape": "raster-cog", "endpoints": {"data": {"url": "https://example.com"}}, "output": {"layer_type": "raster", "ext": "tif"}, "normalize": {"crs": "EPSG:4326"}, "cache": {"ttl_class": "static-30d"}, "payload_estimate": {"model": "bbox_area", "mb_per_sq_deg": 1}}}
+    path = tmp_path / "record.yaml"
+    path.write_text(yaml.safe_dump(record))
+    (tmp_path / "corpus.yaml").write_text(yaml.safe_dump({"id": "fetch_sample", "intents": ["find terrain"], "docstring": "Terrain source", "caveats": ["Coverage varies"]}))
+    spec = load_spec_from_path(path)
+    assert spec.name == "fetch_sample"
+    assert spec.coverage[0].data_class == "terrain"
+    assert spec.normalize.units == "m" and spec.normalize.quantity == "elevation"
+    assert spec.docstring == "Terrain source" and spec.caveats == ["Coverage varies"]
+    assert spec.corpus == ["find terrain"]

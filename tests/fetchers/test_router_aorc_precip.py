@@ -26,7 +26,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 AORC_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/weather/fetch_aorc_precip/source.yaml"
+    / "trid3nt/sources/weather/fetch_aorc_precip/record.yaml"
 )
 
 # Coweeta fork bbox (the proof AOI).

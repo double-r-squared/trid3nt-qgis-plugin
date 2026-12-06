@@ -1,0 +1,85 @@
+id: fetch_copernicus_dem
+types:
+- data_class: terrain
+  extent:
+    kind: surface
+    note: Copernicus GLO-30, global land; a SURFACE model, so canopy and roofs are in it and the ocean reads about
+      zero
+geometry: raster
+units: meters
+quantity: elevation
+area_independent: null
+resolution_m: 30.0
+vertical_datum: EGM2008
+provenance: measured
+window:
+  series: false
+  latest: '2021-01-01'
+reach_km: null
+footprint:
+- - - -180.0
+    - -90.0
+  - - 180.0
+    - -90.0
+  - - 180.0
+    - 90.0
+  - - -180.0
+    - 90.0
+access:
+  schema_version: v1
+  source_class: copernicus_dem
+  error_prefix: COPERNICUS_DEM
+  input_error_suffix: BBOX_INVALID
+  empty_error_suffix: NO_COVERAGE
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://planetarycomputer.microsoft.com/api/stac/v1
+  auth:
+    mode: none
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    px_per_deg:
+      type: float
+      schema_optional: true
+      min: 60.0
+      max: 12000.0
+  gates:
+    max_bbox_deg2: 4.0
+  ingest:
+    access: stac
+    render: float
+    native_cell_m: 30.0
+    stac:
+      root: https://planetarycomputer.microsoft.com/api/stac/v1
+      collection: cop-dem-glo-30
+      data_asset: data
+      sign: planetary_computer
+      select:
+        mode: mosaic
+    serialize:
+      nodata: -9999.0
+      dtype: float32
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    emit_bbox: true
+    style:
+      kind: continuous
+      ramp: gray
+      units: m
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 8.0
+    floor_mb: 0.1

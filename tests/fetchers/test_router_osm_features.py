@@ -30,7 +30,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_osm_features/source.yaml"
+    / "trid3nt/sources/socioeconomic/fetch_osm_features/record.yaml"
 )
 
 _FORT_MYERS = (-82.0, 26.5, -81.8, 26.7)

@@ -1,7 +1,68 @@
-fetch_usgs_model_head_targets:
+id: fetch_usgs_model_head_targets
+docstring: 'Fetch the published water-level targets a USGS MODFLOW model was calibrated against, as points.
+
+
+  **What it does:** Reads the 120 water-level ELEVATION calibration targets of the Des Moines River
+
+  alluvial aquifer MODFLOW 6 model (Davis and Bristow 2024, doi 10.5066/P13ZDDVY; SIR 2024-5059) out
+
+  of its data release: per target the well (``site_id``), the target name, the database it came from
+
+  (GeoSam, wetland or USGS), the value in metres above NAVD 88, the reading date, the whole row of the
+
+  table the target was written from under its own names (``layer`` the model layer it was matched
+
+  in, ``obsval``, ``wl_m``, ``bore_id``, ...), the control file''s row as ``control.obsnme`` /
+
+  ``control.obsval`` / ``control.weight`` (the authors'' balancing weight, not an accuracy) /
+
+  ``control.obgnme``, and the stress period it belongs to (``steady`` before 1980, ``transient`` after).
+
+
+  **When to use:**
+
+  - Holding a groundwater model of the Des Moines alluvium to the published model''s own targets.
+
+  - "Which wells was the Des Moines model calibrated against, and in which layer?"
+
+  - Pre-development (pre-1980) levels for a steady water table: ``period="steady"``.
+
+
+  **When NOT to use:**
+
+  - Current or dated well readings anywhere else - ``fetch_usgs_groundwater_levels``.
+
+  - Outside the Des Moines model grid - the call refuses.
+
+
+  **Parameters:**
+
+  - ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326 inside the model grid. Required.
+
+  - ``period`` (str, optional): ``"steady"`` or ``"transient"``; unstated, every target.
+
+
+  **Returns:** a point ``LayerURI`` (FlatGeobuf), one feature per target, ``quantity`` ``groundwater_head``,
+
+  ``unit`` ``m``, ``vertical_datum`` ``NAVD88``.'
+caveats:
+- 'model-callable, not matched: a calibration target set is one study''s selection of readings, not a measurement
+  source, so it carries no coverage row and a run names this tool directly'
+- 'One published target set: the 120 water-level elevation targets (observation group wl_alt_obs) of the Des Moines
+  River alluvial aquifer MODFLOW 6 model, Davis and Bristow 2024, https://doi.org/10.5066/P13ZDDVY, CC0-1.0 (report
+  SIR 2024-5059). A bbox outside that model''s grid raises USGS_MODEL_TARGETS_INPUT_INVALID; one holding none of
+  its targets raises USGS_MODEL_TARGETS_EMPTY.'
+- Each value is the target exactly as the control file states it (metres above NAVD 88), with its published weight
+  and group; where the table a target was written from states another value, the control file's stands.
+- 'period names the model stress period a target was matched to: ''steady'' for a reading before 1980-01-01 (the
+  model''s first stress period is steady, representative of pre-1980 conditions, and its transient periods start
+  January 1, 1980 - SIR 2024-5059 p. 26; the archive''s mod2obs reference date is 12/31/1979), ''transient'' otherwise.
+  Asked with period, only that period''s targets are returned.'
+intents:
 - the calibration targets of the published Des Moines groundwater model
 - which wells was the Des Moines River alluvial aquifer model calibrated against
 - pre-1980 water levels the USGS Des Moines MODFLOW model was fitted to
 - published water level targets to hold my groundwater model to near Des Moines
 - the head observations and weights from the Des Moines MF6 model's PEST files
 - steady-state water level targets of the USGS model in this area
+search_intents: []

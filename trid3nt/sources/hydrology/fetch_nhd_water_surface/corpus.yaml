@@ -1,0 +1,32 @@
+id: fetch_nhd_water_surface
+docstring: "Fetch the mapped WATER SURFACE around a seed -> the polygons a wide channel has two banks in.\n\nWhat\
+  \ it does:\n    Queries USGS NHDPlus HR NHDArea over an envelope the seed and\n    ``radius_km`` make and returns\
+  \ every StreamRiver or CanalDitch polygon\n    that intersects it, whole. This is the river's WIDTH: unlike a\
+  \ flowline,\n    which is a one-dimensional centreline, these polygons are the two banks\n    the water runs between.\n\
+  \nWhen to use:\n    - A river question needs the water its domain is cut out of: the domain\n      slot asks for\
+  \ this beside the flowline and cuts the two together.\n    - You want to see or measure how WIDE a river, estuary\
+  \ or canal is at a\n      place.\n\nWhen NOT to use:\n    - DO NOT use for a lake, pond or reservoir - that is\
+  \ a closed body,\n      ``fetch_nhd_waterbody_at_point``.\n    - DO NOT use for the centreline or the stream NETWORK\
+  \ - that is\n      ``fetch_nhdplus_nldi_navigate``.\n    - DO NOT use for the river BED: this is geometry only.\
+  \ The bed comes from\n      ``fetch_ehydro_surveys``, a bathymetry fetcher, or a DEM.\n\nParameters:\n    seed_point:\
+  \ ``(lon, lat)`` in EPSG:4326, on or near the channel. Example,\n        the Willamette at Portland: ``(-122.6735,\
+  \ 45.5175)``.\n    radius_km: how far around the seed the envelope reaches, default ``3.0``,\n        range ``[0.1,\
+  \ 50]``.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326 whose rows carry every\n    NHDArea field\
+  \ under NHD's own name, among them ``ftype`` (460\n    StreamRiver, 537 CanalDitch), ``fcode``, ``permanent_identifier``,\n\
+  \    ``nhdplusid``, ``gnis_name`` and ``areasqkm``. ``layer_type=\"vector\"``,\n    ``role=\"primary\"``.\n\n\
+  Rendering: a VECTOR layer renders INLINE on the map automatically.\n\nCross-tool dependencies:\n    - Upstream:\
+  \ ``geocode_location`` for the seed from a place name.\n    - Composes WITH: ``fetch_nhdplus_nldi_navigate`` (the\
+  \ centreline through\n      these banks), ``build_mesh`` (a polygon is its extent).\n    - Upstream data source:\
+  \ USGS NHDPlus HR NHDArea.\n\nCache: ``ttl_class=\"static-30d\"``, keyed on the seed and the radius; the\nmapped\
+  \ banks are multi-year stable.\n\nErrors:\n    - ``NHD_WATER_SURFACE_INPUT_INVALID``: a malformed seed point.\n\
+  \    - ``NHD_WATER_SURFACE_EMPTY``: NHD maps no water surface in the envelope.\n    - ``NHD_WATER_SURFACE_UPSTREAM_ERROR``:\
+  \ the NHD service failed.\n\nTier-1 free. No API key."
+caveats:
+- a channel too narrow for NHD to map a water SURFACE has no polygon here, and the row REFUSES with NHD_WATER_SURFACE_EMPTY
+  rather than publishing an empty file - that is a fact about the channel, not a fetch failure
+- every surface intersecting the envelope comes back WHOLE, so a polygon reaches well past the radius asked for
+- 'StreamRiver and CanalDitch only: the dams, locks and bridges NHDArea also maps are structures on the water rather
+  than the water'
+- CONUS only (NHDPlus HR)
+intents: []
+search_intents: []

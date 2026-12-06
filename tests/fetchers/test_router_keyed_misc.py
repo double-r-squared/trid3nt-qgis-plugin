@@ -24,8 +24,8 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 _F = Path("trid3nt/sources")
 _SPECS = {
-    "fetch_climate_normals": _F / "climate/fetch_climate_normals/source.yaml",
-    "fetch_usgs_groundwater_levels": _F / "hydrology/fetch_usgs_groundwater_levels/source.yaml",
+    "fetch_climate_normals": _F / "climate/fetch_climate_normals/record.yaml",
+    "fetch_usgs_groundwater_levels": _F / "hydrology/fetch_usgs_groundwater_levels/record.yaml",
 }
 
 

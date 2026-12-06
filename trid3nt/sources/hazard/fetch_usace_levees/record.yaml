@@ -1,0 +1,59 @@
+id: fetch_usace_levees
+types: []
+geometry: null
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: usace_nld
+  error_prefix: USACE_LEVEES
+  input_error_suffix: INPUT_INVALID
+  shape: record
+  supports_global_query: true
+  endpoints:
+    leveed_areas:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/16
+    system_routes:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/14
+    embankments:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/10
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    layer:
+      type: enum
+      required: false
+      default: leveed_areas
+      values:
+      - leveed_areas
+      - system_routes
+      - embankments
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    endpoint_by_param:
+      param: layer
+      map:
+        leveed_areas: leveed_areas
+        system_routes: system_routes
+        embankments: embankments
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

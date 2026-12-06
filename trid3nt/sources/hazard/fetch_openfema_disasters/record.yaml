@@ -1,0 +1,69 @@
+id: fetch_openfema_disasters
+types: []
+geometry: polygon
+units: declaration count
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: openfema_disasters
+  shape: vector-fgb
+  supports_global_query: false
+  error_prefix: OPENFEMA
+  input_error_suffix: INPUT_ERROR
+  empty_error_suffix: NO_DECLARATIONS
+  endpoints:
+    data:
+      url: https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    state_code:
+      type: str
+      required: false
+      schema_optional: true
+    bbox:
+      type: bbox
+      required: false
+      schema_optional: true
+      quantize: round_6dp
+    incident_type:
+      type: str
+      required: false
+      schema_optional: true
+    start_year:
+      type: int
+      required: false
+      schema_optional: true
+  hooks:
+    build_request: openfema_disasters.build_request
+    parse_response: openfema_disasters.parse_response
+  ingest:
+    pagination:
+      style: offset
+      page_size: 1000
+      stop_on_short_page: true
+      row_cap: 12000
+      max_pages: 25
+    body:
+      format: json
+      rows_path: DisasterDeclarationsSummaries
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    emit_bbox: false
+    keep_null_geometry: true
+  cache:
+    ttl_class: semi-static-7d
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 30.0
+    kb_per_feature: 1.0
+    floor_mb: 0.01
+    ceil_mb: 10.0

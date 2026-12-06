@@ -1,0 +1,55 @@
+id: fetch_glm_lightning
+types: []
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: goes_glm
+  error_prefix: GLM
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: animation_frames
+  supports_global_query: false
+  endpoints:
+    archive_s3:
+      url: https://noaa-goes19.s3.amazonaws.com/
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    satellite:
+      type: str
+      default: goes-19
+    start_utc:
+      type: str
+      schema_optional: true
+    end_utc:
+      type: str
+      schema_optional: true
+    accumulation_window_s:
+      type: int
+      schema_optional: true
+  hooks:
+    frames_plan: glm.frames_plan
+    frame_bytes: glm.frame_bytes
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: context
+    style:
+      kind: continuous
+    emit_bbox: true
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: bbox_area
+    floor_mb: 0.5
+    mb_per_sq_deg: 0.02

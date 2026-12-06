@@ -1,0 +1,205 @@
+id: fetch_gridmet
+types:
+- data_class: weather forcing
+  extent:
+    kind: surface
+    note: gridMET CONUS domain (the conus_only gate's own bounds)
+geometry: raster
+units: Percent
+quantity: dead_fuel_moisture
+area_independent: null
+resolution_m: 4000.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: true
+  earliest: '1979-01-01'
+  max_span_days: 366.0
+  cadence: daily (lags ~3 days from real time)
+reach_km: null
+footprint:
+- - - -124.77
+    - 25.05
+  - - -67.06
+    - 25.05
+  - - -67.06
+    - 49.4
+  - - -124.77
+    - 49.4
+access:
+  schema_version: v1
+  source_class: gridmet
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: http://thredds.northwestknowledge.net:8080/thredds/dodsC
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    variable:
+      type: enum
+      required: true
+      values:
+      - fm100
+      - fm1000
+      - pet
+      - pdsi
+      - tmmn
+      - tmmx
+      - vpd
+      - vs
+      - rmin
+      - rmax
+      - pr
+      - srad
+    start_date:
+      type: iso_date
+      required: true
+      min_date: '1979-01-01'
+    end_date:
+      type: iso_date
+      required: true
+      max_range_days: 366
+      max_future_days: 1
+  gates:
+    conus_only: true
+    conus_bbox:
+    - -124.77
+    - 25.05
+    - -67.06
+    - 49.4
+  ingest:
+    access: opendap
+    dap_url_template: agg_met_{variable}_1979_CurrentYear_CONUS.nc
+    time_reduce: mean
+    variables:
+      fm100:
+        long_name: dead_fuel_moisture_100hr
+        units: Percent
+      fm1000:
+        long_name: dead_fuel_moisture_1000hr
+        units: Percent
+      pet:
+        long_name: potential_evapotranspiration
+        units: mm
+      pdsi:
+        long_name: palmer_drought_severity_index
+        units: unitless
+      tmmn:
+        long_name: air_temperature
+        units: K
+      tmmx:
+        long_name: air_temperature
+        units: K
+      vpd:
+        long_name: mean_vapor_pressure_deficit
+        units: kPa
+      vs:
+        long_name: wind_speed
+        units: m s-1
+      rmin:
+        long_name: relative_humidity
+        units: Percent
+      rmax:
+        long_name: relative_humidity
+        units: Percent
+      pr:
+        long_name: precipitation_amount
+        units: mm
+      srad:
+        long_name: surface_downwelling_shortwave_flux_in_air
+        units: W m-2
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    style:
+      kind: continuous
+      by_param:
+        param: variable
+        map:
+          fm100:
+            kind: continuous
+            ramp: ylgn
+            units: '%'
+            scale:
+              policy: fixed
+              range:
+              - 0
+              - 40
+              transform: linear
+          fm1000:
+            kind: continuous
+            ramp: ylgn
+            units: '%'
+            scale:
+              policy: fixed
+              range:
+              - 0
+              - 40
+              transform: linear
+          pdsi:
+            kind: continuous
+            ramp: rdbu
+            units: index
+            scale:
+              policy: fixed
+              range:
+              - -6
+              - 6
+              transform: linear
+          pr:
+            kind: continuous
+            ramp: blues
+            units: mm
+            scale:
+              policy: fixed
+              range:
+              - 0
+              - 100
+              transform: linear
+          tmmn:
+            kind: continuous
+            ramp: rdylbu_r
+            units: K
+            scale:
+              policy: fixed
+              range:
+              - 250
+              - 320
+              transform: linear
+          tmmx:
+            kind: continuous
+            ramp: rdylbu_r
+            units: K
+            scale:
+              policy: fixed
+              range:
+              - 250
+              - 320
+              transform: linear
+          vs:
+            kind: continuous
+            units: m s-1
+            scale:
+              policy: fixed
+              range:
+              - 0
+              - 25
+              transform: linear
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.01
+    floor_mb: 0.01

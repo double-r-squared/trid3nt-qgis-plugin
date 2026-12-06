@@ -64,8 +64,8 @@ def _readers(module: str) -> set[str]:
 
 def _package_of(spec_name: str) -> str:
     root = _fetchers_root()
-    (path,) = [p for p in root.rglob("source.yaml")
-               if f"name: {spec_name}\n" in p.read_text()]
+    (path,) = [p for p in root.rglob("record.yaml")
+               if f"id: {spec_name}\n" in p.read_text()]
     return f"{_FETCHERS_PKG}." + ".".join(path.parent.relative_to(root).parts)
 
 

@@ -215,7 +215,7 @@ def test_the_bed_resolution_lever_is_resolution_m_from_the_spec_to_the_merge(
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_bluetopo/source.yaml"))
+        "trid3nt/sources/ocean/fetch_bluetopo/record.yaml"))
     assert "resolution_m" in spec.params
 
     passed: dict = {}
@@ -244,7 +244,7 @@ def test_the_bluetopo_spec_declares_the_delegate_hooks_and_the_result_model() ->
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_bluetopo/source.yaml"))
+        "trid3nt/sources/ocean/fetch_bluetopo/record.yaml"))
     assert spec.hooks is not None
     assert spec.hooks.delegate == "bluetopo.read"
     assert spec.hooks.delegate_validate == "bluetopo.validate"
@@ -282,7 +282,7 @@ def test_the_lake_row_pins_one_product_of_the_mixed_mosaic() -> None:
 
     spec = load_spec_from_path(Path(
         "trid3nt/sources/ocean/fetch_greatlakes_bathymetry/"
-        "source.yaml"))
+        "record.yaml"))
     rule = spec.ingest["imageserver"]["export_query"]["mosaicRule"]
     assert "Name='greatlakes_lakedatum'" in rule
     assert spec.vertical_datum == "LWD_IGLD85"
@@ -307,7 +307,7 @@ def _lake_spec():
 
     return load_spec_from_path(Path(
         "trid3nt/sources/ocean/fetch_greatlakes_bathymetry/"
-        "source.yaml"))
+        "record.yaml"))
 
 
 def test_the_lake_rings_stop_at_the_lakes_and_not_the_rivers_between_them() -> None:
@@ -456,7 +456,7 @@ def test_every_bed_row_states_a_cell_and_a_frame_the_offset_service_names() -> N
     frames = {"navd88", "egm2008", "lwd_igld85"}
     for row in ("fetch_cudem", "fetch_etopo", "fetch_regional_coastal_dem"):
         spec = load_spec_from_path(Path(
-            f"trid3nt/sources/ocean/{row}/source.yaml"))
+            f"trid3nt/sources/ocean/{row}/record.yaml"))
         coverage = next(c for c in spec.coverage if c.data_class == "bathymetry")
         assert coverage.resolution_m and coverage.resolution_m > 0
         assert (coverage.datum or "").lower() in frames
@@ -517,7 +517,7 @@ def test_the_alaskan_tsunami_dem_is_the_finest_bed_at_sand_point_on_mhw() -> Non
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_ncei_tsunami_dem/source.yaml"))
+        "trid3nt/sources/ocean/fetch_ncei_tsunami_dem/record.yaml"))
     rule = spec.ingest["imageserver"]["export_query"]["mosaicRule"]
     assert "VerticalDatum='MHW'" in rule
     assert '"sortField":"ZOrder","ascending":true' in rule

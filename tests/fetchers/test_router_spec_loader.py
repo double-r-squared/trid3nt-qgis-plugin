@@ -180,22 +180,27 @@ def test_a_declared_row_survives_the_load_as_the_spec_wrote_it():
 
 
 
-def _write_source_yaml(dir_path: Path, spec_dict: dict) -> Path:
+def _write_record(dir_path: Path, spec_dict: dict) -> Path:
     import yaml
 
     dir_path.mkdir(parents=True, exist_ok=True)
-    p = dir_path / "source.yaml"
-    p.write_text(yaml.safe_dump(spec_dict))
+    p = dir_path / "record.yaml"
+    data = dict(spec_dict)
+    name = data.pop("name")
+    intents = data.pop("corpus", [])
+    p.write_text(yaml.safe_dump({"id": name, "types": [], "access": data}))
+    (dir_path / "corpus.yaml").write_text(yaml.safe_dump({"id": name, "intents": intents}))
     return p
 
 
 def test_load_from_path_picks_up_sibling_corpus(tmp_path):
     src_dir = tmp_path / "fetch_demo_vector"
-    sy = _write_source_yaml(src_dir, vector_spec())  # no inline corpus
+    sy = _write_record(src_dir, vector_spec())  # no inline corpus
     (src_dir / "corpus.yaml").write_text(
         textwrap.dedent(
             """
-            fetch_demo_vector:
+            id: fetch_demo_vector
+            intents:
               - "where are the demo vectors near me"
               - "list demo point features in this bbox"
             """
@@ -208,29 +213,26 @@ def test_load_from_path_picks_up_sibling_corpus(tmp_path):
     ]
 
 
-def test_inline_corpus_not_overridden_by_sibling(tmp_path):
+def test_corpus_phrasings_come_from_the_separate_file(tmp_path):
     src_dir = tmp_path / "fetch_demo_vector"
-    sd = vector_spec()
-    sd["corpus"] = ["inline phrasing wins"]
-    sy = _write_source_yaml(src_dir, sd)
-    (src_dir / "corpus.yaml").write_text('fetch_demo_vector:\n  - "sibling phrasing"\n')
-    spec = load_spec_from_path(sy)
-    assert spec.corpus == ["inline phrasing wins"]
+    sy = _write_record(src_dir, vector_spec())
+    (src_dir / "corpus.yaml").write_text('id: fetch_demo_vector\nintents:\n  - "sibling phrasing"\n')
+    assert load_spec_from_path(sy).corpus == ["sibling phrasing"]
 
 
 def test_compose_specs_from_tree_walks_and_keys_by_name(tmp_path):
-    _write_source_yaml(tmp_path / "a" / "fetch_demo_raster", raster_spec())
-    _write_source_yaml(tmp_path / "b" / "fetch_demo_vector", vector_spec())
+    _write_record(tmp_path / "a" / "fetch_demo_raster", raster_spec())
+    _write_record(tmp_path / "b" / "fetch_demo_vector", vector_spec())
     composed = compose_specs_from_tree(tmp_path)
     assert set(composed) == {"fetch_demo_raster", "fetch_demo_vector"}
     assert all(isinstance(s, SourceSpec) for s in composed.values())
 
 
 def test_compose_specs_from_tree_skips_malformed(tmp_path):
-    _write_source_yaml(tmp_path / "good" / "fetch_demo_vector", vector_spec())
+    _write_record(tmp_path / "good" / "fetch_demo_vector", vector_spec())
     bad_dir = tmp_path / "bad" / "fetch_broken"
     bad_dir.mkdir(parents=True)
-    (bad_dir / "source.yaml").write_text("name: broken\nshape: not-a-shape\n")
+    (bad_dir / "record.yaml").write_text("name: broken\nshape: not-a-shape\n")
     composed = compose_specs_from_tree(tmp_path)
     # The malformed row is skipped; the good one survives.
     assert "fetch_demo_vector" in composed

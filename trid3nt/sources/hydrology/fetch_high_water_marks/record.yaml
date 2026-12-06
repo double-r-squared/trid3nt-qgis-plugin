@@ -1,0 +1,85 @@
+id: fetch_high_water_marks
+types: []
+geometry: point
+units: ft (peak elevation; see vertical_datum)
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: usgs_stn_hwm
+  error_prefix: HWM
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    events:
+      url: https://stn.wim.usgs.gov/STNServices/Events.json
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    event:
+      type: str
+      required: false
+      schema_optional: true
+  hooks:
+    resolve_build: usgs_stn_hwm.resolve_build
+    resolve_parse: usgs_stn_hwm.resolve_parse
+    delegate: usgs_stn_hwm.delegate
+    envelope: usgs_stn_hwm.envelope
+  ingest:
+    delegate:
+      library: pygeohydro
+      timeout_s: 120
+  fields:
+    site:
+      field: hwm_id
+    site_name:
+      field: hwm_label
+    datum:
+      field: verticalDatumName
+    quantity:
+      field: quantity
+    value:
+      field: elev_ft
+      unit: ft
+    accuracy:
+      field: hwmQualityName
+      table:
+        Excellent:
+          absolute: 0.05
+          unit: ft
+        Good:
+          absolute: 0.1
+          unit: ft
+        Fair:
+          absolute: 0.2
+          unit: ft
+        Poor:
+          absolute: 0.4
+          unit: ft
+      cite: 'Koenig and others 2016, USGS TM 3-A24 (Identifying and Preserving High-Water Mark Data), Table 2 p.29:
+        Excellent within +/-0.05 ft, Good +/-0.10 ft, Fair +/-0.20 ft, Poor +/-0.40 ft; Very poor (more than +/-0.40
+        ft) and Unknown/Historical state no number, so have no row. The hwmQualityName spellings are the manual''s
+        names; the STN service answers 403 from this host, so they are not verified against a live answer.'
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    bbox_from_features:
+      pad: 0.02
+    result_model: HighWaterMarksLayerURI
+  cache:
+    ttl_class: semi-static-7d
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 200.0
+    kb_per_feature: 0.6
+    floor_mb: 0.001

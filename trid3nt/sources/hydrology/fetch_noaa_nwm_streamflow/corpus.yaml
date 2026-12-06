@@ -1,0 +1,59 @@
+id: fetch_noaa_nwm_streamflow
+docstring: "Fetch NOAA National Water Model streamflow as a point FlatGeobuf.\n\nUse this when: the agent needs\
+  \ gridded river discharge as fluvial-boundary\nforcing for a compound-flood model run (composes with hydraulic\
+  \ models\nthat ask for upstream hydrographs), as a real-time\ndischarge overlay for a hazard-event narrative\n\
+  (\"how high is the Caloosahatchee flowing right now?\"), or as a contextual\nriver-network display for a CONUS\
+  \ hydrology query. NWM is the NOAA\noperational hydrologic forecast and the canonical CONUS streamflow source\n\
+  (~2.7M NHDPlus reaches at ~hourly cadence).\n\nDo NOT use this for: gauge-based observed point streamflow at a\
+  \ USGS\nstation (use ``fetch_usgs_nwis_gauges`` -- NWIS, the actual instrument\nrecord); river-reach polylines\
+  \ without flow values (use\n``fetch_nhdplus_hr_flowline_network`` -- NHDPlus HR); precipitation forcing (use ``fetch_mrms_qpe``\
+  \ for\nradar/gauge QPE or ``lookup_precip_return_period`` for Atlas 14 design\nstorms); flood-extent rasters (NWM\
+  \ does not publish inundation directly -- that requires a hydraulic model run with NWM forcing).\n\nParams:\n\
+  \    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n        A bbox the NWM domain cannot\
+  \ reach raises\n        ``NWMStreamflowInputError``. Typical scales:\n        - Watershed (~1 deg x 1 deg): ~50-200\
+  \ reaches returned\n        - Regional (~5 deg x 5 deg): up to _MAX_REACHES=500 (hard cap)\n        Example for\
+  \ Fort Myers / Caloosahatchee:\n        ``(-82.0, 26.4, -81.7, 26.7)``.\n    product: One of:\n        - ``\"\
+  analysis_assim\"`` (default): real-time analysis cycle,\n          streamflow at the cycle hour (no forecast).\
+  \ Best for \"what is\n          the river doing right now\" queries and historical reconstructions.\n        -\
+  \ ``\"short_range\"``: 18-hour deterministic forecast initialized\n          from the named cycle; pair with ``forecast_hour``\
+  \ 1-18 to pick\n          the forecast lead time.\n    valid_time: Optional ISO-8601 UTC timestamp\n        (e.g.\
+  \ ``\"2025-01-01T12:00:00Z\"``). When None, fetches the latest\n        available cycle in the bucket (~30-day\
+  \ retention). For\n        ``short_range``, valid_time = cycle + forecast_hour, so the cycle\n        file is\
+  \ computed as ``valid_time - forecast_hour``.\n    forecast_hour: Forecast lead in hours, 1-18 for ``short_range``;\n\
+  \        ignored for ``analysis_assim`` (always 0). Default 0.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf\
+  \ in the cache bucket:\n    ``s3://trid3nt-cache/cache/dynamic-1h/nwm_streamflow/<key>.fgb``\n    - ``layer_type=\"\
+  vector\"``, ``role=\"primary\"`` ``units=\"m^3/s\"``.\n    - Geometry: Point at each NHDPlus reach centroid (LineString\
+  \ midpoint\n      from NLDI), EPSG:4326.\n    - Properties per feature: ``feature_id`` (int, NHDPlus v2.1 COMID),\n\
+  \      ``streamflow_cms`` (float, m^3/s), ``valid_time`` (ISO-8601 UTC),\n      ``product``. The ``feature_id``\
+  \ is the join key downstream composers\n      use to map to NHDPlus reach polylines (via\n      ``fetch_nhdplus_hr_flowline_network``)\
+  \ -- this tool emits point centroids so the\n      layer renders standalone as a discharge map.\n\nCache: ``ttl_class=\"\
+  dynamic-1h\"``, ``source_class=\"nwm_streamflow\"``.\nCache key is SHA-256 of\n``(bbox-rounded-6dp, product, valid_time-iso-or-LATEST,\
+  \ forecast_hour)``\nso identical-bbox/hour calls hit the same FlatGeobuf.\n\nCross-tool dependencies:\n    - Composes\
+  \ WITH: ``fetch_nhdplus_hr_flowline_network`` (downstream NHDPlus polyline join via\n      ``feature_id``).\n\
+  \    - Composes ALONGSIDE: ``fetch_mrms_qpe`` (precip forcing),\n      ``fetch_usgs_nwis_gauges`` (NWIS point\
+  \ gauge cross-check),\n      ``fetch_administrative_boundaries`` (watershed framing).\n    - Upstream data sources:\
+  \ NOAA NWM (s3://noaa-nwm-pds) + USGS NLDI\n      (api.water.usgs.gov/nldi) for the geometry join.\n\nErrors:\n\
+  \    - ``NWMStreamflowInputError``: bad bbox / product / valid_time /\n      forecast_hour (retryable=False).\n\
+  \    - ``NWMStreamflowUpstreamError``: S3 / NLDI network failure or\n      netCDF parse error (retryable=True).\n\
+  \    - ``NWMStreamflowNotAvailableError``: requested cycle not published\n      (gap, future, outside ~30-day\
+  \ retention) (retryable=False).\n    - ``NWMStreamflowEmptyError``: NLDI returned no COMIDs in the bbox\n    \
+  \  (offshore or no rivers in the 5x5 grid) (retryable=False).\n\nTier-1 free. No API key. ``supports_global_query=False``.\n\
+  OQ-A3-NWM-GEOMETRY-JOIN: v0.1 uses an NLDI 5x5-grid bbox sample for\ngeometry discovery; a future iteration could\
+  \ ship the NWM RouteLink table\nas a static-30d-cached lookup to avoid the per-call NLDI round-trips."
+caveats:
+- NOAA National Water Model channel_rt streamflow (the operational CONUS hydrologic forecast, ~2.7M NHDPlus reaches
+  at hourly cadence) joined to NHDPlus reach geometry via a USGS NLDI 5x5-grid bbox sample. Emits one Point per
+  matched reach centroid carrying feature_id + streamflow_cms (m^3/s) + valid_time + product.
+- 'Honest-empty (never a fabricated layer): NWM_STREAMFLOW_EMPTY (no NHDPlus COMID snapped inside the bbox 5x5 grid
+  -- offshore / ungauged) / NWM_STREAMFLOW_NOT_AVAILABLE (the requested cycle is not published -- a gap, a future
+  date, or outside the ~30-day bucket retention window).'
+intents:
+- what are current river discharge rates along the Mississippi?
+- show me NWM streamflow for the Caloosahatchee right now
+- how high is the river flowing in this watershed?
+- I need real-time discharge for a fluvial flood boundary condition
+- fetch streamflow forecast for all rivers in this bbox
+- show me the National Water Model output for this flood event
+- what is the current streamflow in cubic meters per second for this basin?
+- I need upstream hydrograph for the compound flood model
+search_intents: []

@@ -1,4 +1,47 @@
-fetch_noaa_coops_datums:
+id: fetch_noaa_coops_datums
+docstring: "Nearest NOAA CO-OPS tide station publishing BOTH MHW and NAVD88, with the tie between them.\n\nWhat\
+  \ it does:\n    Reads CO-OPS's water-level station catalog, keeps the stations within\n    500 km of ``point``,\
+  \ and reads their datum pages nearest-first until one\n    publishes both MHW and NAVD88. That station's heights\
+  \ above its own\n    Station Datum come back as a record, with ``mhw_above_navd88_m`` (MHW\n    minus NAVD88,\
+  \ the tie), the station's id, name, position and its\n    great-circle distance from the ask point. A station\
+  \ that publishes only\n    one of the two is passed over, never substituted.\n\nWhen to use:\n    - Put a tidal\
+  \ zero (MHW) on NAVD88 where NOAA VDatum refuses the pair -\n      its Alaska tidal grids leave the conversion\
+  \ unserved - so a run can\n      state a frame whose offset is measured rather than guessed.\n    - \"how far\
+  \ above NAVD88 is mean high water at the nearest gauge\",\n      \"the station tie between MHW and NAVD88 near\
+  \ this point\".\n    - Provenance for a datum composition: which station measured the tie and\n      how far away\
+  \ it stands.\n\nWhen NOT to use:\n    - DO NOT use to CONVERT a height between frames - that is\n      ``fetch_vertical_datum_offset``,\
+  \ which composes this tie with the\n      local geoid grids into the offset the conversion needs.\n    - DO NOT\
+  \ use for a water-level TIME SERIES - that is\n      ``fetch_noaa_coops_tides``.\n    - DO NOT use for the Great\
+  \ Lakes datums (IGLD85, LWD) or outside the US\n      CO-OPS network; no station there publishes this pair.\n\n\
+  Parameters:\n    point: ``[lon, lat]`` in EPSG:4326, the place the tie is asked about.\n        The nearest carrying\
+  \ station within 500 km answers; its distance\n        from this point rides the record.\n\nReturns:\n    a JSON-compatible\
+  \ dict with ``station_id``, ``station_name``, ``lon``\n    and ``lat`` (the station's own position), ``distance_km``,\
+  \ ``datums``\n    (every height the station publishes, metres above its STND),\n    ``mhw_above_navd88_m`` (the\
+  \ tie), ``epoch``, ``units`` and ``source``.\n\nCross-tool dependencies:\n    - Composes WITH: ``fetch_vertical_datum_offset``\
+  \ (the offset row reads\n      the same tie as its VDatum fallback).\n    - Upstream data sources: NOAA CO-OPS\
+  \ metadata API\n      (https://api.tidesandcurrents.noaa.gov/mdapi/).\n\nCache: ``ttl_class=\"semi-static-7d\"\
+  ``.\n\nErrors:\n    - ``COOPS_DATUMS_INPUT_INVALID``: no CO-OPS water-level station stands\n      within 500 km\
+  \ of the point, so no tie is published for it.\n    - ``COOPS_DATUMS_NO_TIE``: stations stand in reach but none\
+  \ publishes\n      MHW and NAVD88 together; the message names the stations checked and\n      the MSL-for-geoid\
+  \ approximation this row refuses to answer with.\n    - ``COOPS_DATUMS_UPSTREAM_ERROR``: the catalog or a station's\
+  \ datums\n      page failed to read (retryable).\n\nTier-1 free. No API key."
+caveats:
+- 'model-callable, not matched: a station tie reconciles two zeros and is never one a slot matches, so it carries
+  no coverage row'
+- the station's own datums are heights above its STND (Station Datum); NAVD88 and MHW are both read off that one
+  page, and mhw_above_navd88_m is MHW minus NAVD88 there
+- the nearest station within 500 km of the ask point that publishes BOTH MHW and NAVD88 answers; a nearer station
+  publishing only one is passed over and the stations checked are named in the refusal, and at most the 10 nearest
+  in-reach stations are read
+- distance_km is the great-circle distance from the ask point to the station (mean Earth radius 6371.0088 km); the
+  station's own lon and lat ride the record
+- CO-OPS states no uncertainty for a published datum height, so the record carries none; the station's datum epoch
+  rides it instead
+- a NO_TIE refusal names the stations checked and the approximation it will not answer with - MSL standing in for
+  the geoid with a station's MHW above MSL - because that stand-in is a user-gated choice a fetch never makes silently
+- the station catalog is read whole on every ask before the cache is consulted, so a tie that changed under a cached
+  answer is the one a reader gets
+intents:
 - what is MHW above NAVD88 at the nearest tide station
 - station datum tie between MHW and NAVD88 near this point
 - NOAA CO-OPS station datums for a point on the coast
@@ -7,3 +50,4 @@ fetch_noaa_coops_datums:
 - find a station publishing both NAVD88 and MHW close to here
 - the water level datum offset published on the CO-OPS station metadata
 - mean high water minus NAVD88 at the nearest station
+search_intents: []

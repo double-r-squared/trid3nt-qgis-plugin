@@ -1,0 +1,34 @@
+id: fetch_etopo
+docstring: "Fetch NOAA NCEI ETOPO 2022 15 arc-second global relief for a bbox.\n\n**What it does:**\n    Resolves\
+  \ the AOI onto the model's complete global grid of 15-degree COG\n    tiles, reads the ones it touches, and reprojects\
+  \ them onto one shared grid.\n    Output is a single-band float32 Cloud-Optimized GeoTIFF in metres,\n    **positive-up**\
+  \ (the sea floor is NEGATIVE), referenced to the EGM2008\n    geoid - byte-format identical to ``fetch_dem`` so\
+  \ a terrain ingestion\n    consumes it unchanged.\n\n    ETOPO 2022 is one continuous topo-bathymetric surface\
+  \ over the whole globe:\n    land, continental shelf and deep ocean, with no coastline seam in it.\n\n**When to\
+  \ use:**\n    - The DEEP bed a basin-scale question needs - a far-field tsunami, an\n      offshore wave transformation,\
+  \ an ocean-scale domain - where no survey\n      reaches and a coarse real bed beats no bed.\n    - Anywhere outside\
+  \ the US, where the national surveys do not publish.\n    - User asks for \"ETOPO\", \"global bathymetry\", \"\
+  ocean depth\", or \"the sea\n      floor offshore\".\n\n**When NOT to use:**\n    - The nearshore or a harbour\
+  \ - 450 m averages the surf zone and the channel\n      away. Use ``fetch_cudem``, ``fetch_regional_coastal_dem``\
+  \ or\n      ``fetch_bluetopo``.\n    - Land terrain for a hydraulic model - use ``fetch_dem``.\n\n**Parameters:**\n\
+  \    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326, anywhere.\n    target_crs: output CRS (default:\
+  \ the UTM zone the AOI's centre falls in). The EGM2008 vertical is\n        preserved; only the horizontal grid\
+  \ is reprojected.\n    resolution_m: OPTIONAL output cell in metres, floored at the model's own\n        15 arc-second\
+  \ cell. It never invents a finer cell than the tile read.\n    timeout_s: tile read budget in seconds (default\
+  \ 120).\n    surface: ``relief`` (default) - land and sea floor; ``sea_floor`` - only the\n        cells at or\
+  \ below the relief's zero, land left empty: what a river,\n        lake or sea run reads as its bed, since land\
+  \ is never a bed.\n\n**Returns:**\n    A ``LayerURI`` pointing at the merged COG in the cache bucket.\n    ``layer_type=\"\
+  raster\"``, ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``ETOPO_INPUT_INVALID``: bad bbox,\
+  \ out of lon/lat range, or spanning\n      more tiles than one request merges (retryable=False).\n    - ``ETOPO_COVERAGE_GAP``:\
+  \ the tiles painted no cell of the AOI, or a\n      ``sea_floor`` ask over an AOI that is all land (retryable=False).\n\
+  \    - ``ETOPO_UPSTREAM_ERROR``: tile read or merge failure (retryable=True)."
+caveats:
+- ETOPO 2022 is a global relief MODEL built by integrating regional and global datasets, not a survey. It is the
+  bed where nothing measured reaches - the deep column offshore - and it is about 450 m, two orders coarser than
+  a nearshore survey.
+- The surface-elevation product is referenced to the EGM2008 geoid, NOT to NAVD88, so a run solved on NAVD88 reads
+  it through a measured offset or it drops off the bed ladder. It is never silently merged onto another zero.
+- The values are positive-up - land positive, the sea floor NEGATIVE - and the surface variant carries the top of
+  ice over Greenland and Antarctica rather than the bedrock.
+intents: []
+search_intents: []

@@ -1,4 +1,4 @@
-"""Promotion registration: a ``source.yaml`` row becomes THE tool under its name.
+"""Promotion registration: a ``record.yaml`` row becomes THE tool under its name.
 
 Every consumer surface is built from the declaration: the docstring carried verbatim,
 the signature synthesized from ``spec.params``, the callable seam a router closure,
@@ -36,7 +36,7 @@ __all__ = [
 #: The rows read so far, by name; every row in ``_SPEC_ROWS`` is read on first use.
 _SPEC_REGISTRY: dict[str, SourceSpec] = {}
 
-#: Every declared row's ``source.yaml``, by tool name; ``None`` until the tree is first read.
+#: Every declared row's ``record.yaml``, by tool name; ``None`` until the tree is first read.
 _SPEC_ROWS: dict[str, Path] | None = None
 
 _REGISTER_LOCK = threading.Lock()
@@ -218,7 +218,7 @@ def _promote(spec: SourceSpec, sig: inspect.Signature, annotations: dict[str, An
 
 
 def register_specs_from_tree(root: Path | None = None) -> list[str]:
-    """Walk ``fetchers/**/source.yaml``, promote each row and return the names; a failing row is logged and skipped."""
+    """Walk ``fetchers/**/record.yaml``, promote each row and return the names; a failing row is logged and skipped."""
     registered: list[str] = []
     for spec in compose_specs_from_tree(root).values():
         try:
@@ -241,7 +241,7 @@ def registered_spec_names() -> set[str]:
 
 
 def get_spec(name: str) -> SourceSpec | None:
-    """The promoted ``SourceSpec`` for ``name`` - read from its ``source.yaml`` on first use - or None when it is not row-served."""
+    """The promoted ``SourceSpec`` for ``name`` - read from its ``record.yaml`` on first use - or None when it is not row-served."""
     found = _SPEC_REGISTRY.get(name)
     if found is not None or name not in _rows():
         return found

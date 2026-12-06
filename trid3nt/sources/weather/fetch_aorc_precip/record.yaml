@@ -1,0 +1,78 @@
+id: fetch_aorc_precip
+types:
+- data_class: precipitation series
+  extent:
+    kind: surface
+    note: NOAA AORC v1.1 CONUS gauge-and-analysis-blended hourly precipitation
+geometry: null
+units: mm
+quantity: precipitation
+area_independent: null
+resolution_m: 800.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: true
+  earliest: '1979-02-01'
+  max_span_days: 92.0
+  cadence: hourly, ~10-day publication lag; NOT real-time
+reach_km: null
+footprint:
+- - - -124.77
+    - 25.05
+  - - -67.06
+    - 25.05
+  - - -67.06
+    - 49.4
+  - - -124.77
+    - 49.4
+access:
+  schema_version: v1
+  source_class: aorc_precip
+  error_prefix: AORC_PRECIP
+  shape: record
+  endpoints:
+    data:
+      url: s3://noaa-nws-aorc-v1-1-1km
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    start_date:
+      type: iso_date
+      required: true
+      min_date: '1979-02-01'
+    end_date:
+      type: iso_date
+      required: true
+      max_range_days: 92
+  gates:
+    conus_only: true
+    max_bbox_deg2: 2.0
+  hooks:
+    record: aorc_precip.build_record
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_station
+    stations_per_sq_deg: 1.0
+    kb_per_station_per_day: 1.0
+    overhead_kb: 4.0
+    floor_mb: 0.02
+    ceil_mb: 2.0
+  fields:
+    series:
+      field: precip_mm
+      unit: mm
+    time:
+      field: times

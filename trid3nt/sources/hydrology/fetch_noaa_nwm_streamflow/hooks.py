@@ -125,7 +125,7 @@ _MAX_REACHES = 500
 
 
 # Payload estimator (kept importable for tests; the router synthesizes its own
-# from source.yaml's payload_estimate block for the promoted tool).
+# from record.yaml's payload_estimate block for the promoted tool).
 
 
 def estimate_payload_mb(

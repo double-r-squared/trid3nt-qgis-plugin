@@ -27,7 +27,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 STATSGO_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/soil/fetch_statsgo_soils/source.yaml"
+    / "trid3nt/sources/soil/fetch_statsgo_soils/record.yaml"
 )
 
 _KANSAS = (-95.30, 39.00, -95.20, 39.10)  # small in-CONUS AOI

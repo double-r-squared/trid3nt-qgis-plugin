@@ -1,0 +1,65 @@
+id: fetch_naip
+types: []
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: naip
+  error_prefix: NAIP
+  shape: raster-cog
+  supports_global_query: false
+  empty_error_suffix: NO_COVERAGE
+  endpoints:
+    data:
+      url: https://planetarycomputer.microsoft.com/api/stac/v1
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+  gates:
+    max_bbox_deg2: 0.06
+  ingest:
+    access: stac
+    render: rgb
+    native_cell_m: 1.0
+    stac:
+      root: https://planetarycomputer.microsoft.com/api/stac/v1
+      collection: naip
+      sign: planetary_computer
+      select:
+        mode: best
+    composite:
+      px_max: 8192
+      default_combo: default
+      combos:
+        default:
+          assets:
+          - image
+          bands:
+          - 1
+          - 2
+          - 3
+          render:
+            kind: passthrough
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: context
+    style:
+      kind: continuous
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 250.0
+    floor_mb: 1.0

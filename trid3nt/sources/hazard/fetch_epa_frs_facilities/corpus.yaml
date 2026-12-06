@@ -1,4 +1,32 @@
-fetch_epa_frs_facilities:
+id: fetch_epa_frs_facilities
+docstring: "EPA regulated-facility points for one program, added to the map.\n\nOpens EPA Facility Registry Service\
+  \ (FRS) program-interest point facilities\nfor one ``facility_program`` as a live layer served by QGIS's own ArcGIS\n\
+  FeatureServer provider, from the public, unauthenticated EPA NEPAssist\nMapServer.\n\n**When to use:**\n- \"Show\
+  \ EPA regulated facilities / TRI sites / Superfund sites near [place]\".\n- Visual context for a chemical-source\
+  \ or exposure question inside a flood\n  / fire / surge / plume footprint.\n\n**When NOT to use:**\n- To COMPUTE\
+  \ with the facility attributes - intersect them with fields,\n  count by program, feed a model. The overlay is\
+  \ drawn from the service and\n  its features never reach the store; nothing downstream can read them.\n- Every\
+  \ program layer at once - call this once per ``facility_program``\n  of interest; there is no combined \"all programs\"\
+  \ overlay.\n- Life-safety facilities (hospitals / schools / fire / police / power) ->\n  ``fetch_hifld_critical_infrastructure``.\
+  \ Dams -> ``fetch_usace_dams``.\n- Non-US facilities (FRS is US-only).\n\n**Parameters:**\n    bbox: ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n    facility_program: One of ``\"tri\"``, ``\"water\"\
+  ``, ``\"hazwaste\"``,\n        ``\"air\"``, ``\"brownfields\"``, ``\"superfund\"`` (aliases accepted:\n      \
+  \  ``\"toxic_release\"``, ``\"npl\"``, ``\"npdes\"``, ``\"rcra\"``, etc.).\n        Required -- there is no default\
+  \ union layer.\n\n**Returns:**\n    A record naming what was opened: the provider, the service uri behind\n  \
+  \  the layer, the layer name and the bbox the map was taken to.\n**Error types:**\n    - ``EPA_FRSInputError``:\
+  \ unknown facility_program or bad bbox\n      (retryable=False).\n    - ``EPA_FRSUpstreamError``: the provider's\
+  \ own text when it cannot\n      open the service (retryable=True).\n\nRequires a live QGIS session: the layer\
+  \ is opened in the user's QGIS, so a\nheadless or direct call refuses by name rather than returning nothing.\n\
+  \n``supports_global_query=False``. No API key required."
+caveats:
+- EPA Facility Registry Service program-interest points via the public NEPAssist MapServer, opened as a live map
+  overlay; facility_program selects ONE program layer (tri/water/hazwaste/air/brownfields/superfund) - the prior
+  'frs' union of five layers into one output has no single-uri equivalent, so a caller wanting all five opens each
+  program in turn
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- 'model-callable, not matched: exposure-facility points, not one of the seventeen matched data classes'
+intents:
 - show EPA regulated facilities near this area
 - where are the TRI toxic release sites in this bbox
 - find Superfund NPL sites near my area of interest
@@ -7,3 +35,4 @@ fetch_epa_frs_facilities:
 - industrial dischargers in the Houston ship channel
 - regulated facilities exposed to the groundwater plume
 - brownfield and Superfund sites for the flood footprint
+search_intents: []

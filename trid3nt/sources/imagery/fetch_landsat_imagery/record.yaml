@@ -1,0 +1,188 @@
+id: fetch_landsat_imagery
+types: []
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: landsat_imagery
+  error_prefix: LANDSAT
+  shape: raster-cog
+  supports_global_query: false
+  empty_error_suffix: NO_IMAGERY
+  endpoints:
+    data:
+      url: https://planetarycomputer.microsoft.com/api/stac/v1
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    start_date:
+      type: iso_date
+      schema_optional: true
+    end_date:
+      type: iso_date
+      schema_optional: true
+    band_combo:
+      type: enum
+      values:
+      - true_color
+      - false_color_nir
+      - thermal
+      default: true_color
+      lowercase: true
+      error_suffix: BAND_COMBO_INVALID
+      aliases:
+        rgb: true_color
+        natural: true_color
+        natural_color: true_color
+        truecolor: true_color
+        color_infrared: false_color_nir
+        cir: false_color_nir
+        false_color: false_color_nir
+        nir: false_color_nir
+        lst: thermal
+        temperature: thermal
+        thermal_lst: thermal
+        thermal-lst: thermal
+        surface_temperature: thermal
+    max_cloud_cover:
+      type: float
+      default: 30.0
+    include_legacy_landsat:
+      type: bool
+      default: false
+  gates:
+    max_bbox_deg2: 0.5
+  ingest:
+    access: stac
+    render: rgb
+    native_cell_m: 30.0
+    stac:
+      root: https://planetarycomputer.microsoft.com/api/stac/v1
+      collection: landsat-c2-l2
+      sign: planetary_computer
+      datetime_window: true
+      default_window_days: 425
+      select:
+        mode: best
+        cloud_query: true
+        platform_query:
+          param: include_legacy_landsat
+          base:
+          - landsat-8
+          - landsat-9
+          extra:
+          - landsat-4
+          - landsat-5
+          - landsat-7
+        rank:
+        - by: coverage_bucket
+          min_frac: 0.99
+        - by: cloud_cover
+        - by: coverage
+    composite:
+      combo_param: band_combo
+      default_combo: true_color
+      combos:
+        true_color:
+          assets:
+          - red
+          - green
+          - blue
+          mask_asset: qa_pixel
+          mask:
+            kind: bitmask
+            bad_bits:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+          transform:
+            kind: reflectance
+            scale: 2.75e-05
+            offset: -0.2
+            fill_dn: 0
+          render:
+            kind: joint_stretch
+            lo_pct: 2.0
+            hi_pct: 98.0
+            span_floor: 1.0e-06
+        false_color_nir:
+          assets:
+          - nir08
+          - red
+          - green
+          mask_asset: qa_pixel
+          mask:
+            kind: bitmask
+            bad_bits:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+          transform:
+            kind: reflectance
+            scale: 2.75e-05
+            offset: -0.2
+            fill_dn: 0
+          render:
+            kind: joint_stretch
+            lo_pct: 2.0
+            hi_pct: 98.0
+            span_floor: 1.0e-06
+        thermal:
+          assets:
+          - lwir11
+          mask_asset: qa_pixel
+          mask:
+            kind: bitmask
+            bad_bits:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+          transform:
+            kind: lst_celsius
+            scale: 0.00341802
+            offset: 149.0
+            kelvin_offset: 273.15
+            fill_dn: 0
+          render:
+            kind: colormap
+            cmap: inferno
+            lo_pct: 2.0
+            hi_pct: 98.0
+            span_floor: 1.0e-06
+  normalize:
+    crs: EPSG:4326
+    units_by_param:
+      param: band_combo
+      map:
+        thermal: Land-surface temperature (deg C)
+  output:
+    layer_type: raster
+    ext: tif
+    role: context
+    role_by_param:
+      param: band_combo
+      map:
+        thermal: primary
+    style:
+      kind: continuous
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 14.0
+    floor_mb: 0.25

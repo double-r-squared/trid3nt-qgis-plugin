@@ -1,7 +1,7 @@
 """The hook contract: the named, registered, PURE extension points.
 
 A source whose bespoke-ness is one irreducible step the declarative surface cannot
-express names a registered pure function in its ``source.yaml``. A hook is PURE --
+express names a registered pure function in its ``record.yaml``. A hook is PURE --
 no transport, cache or gate -- MINIMAL, REGISTERED under a validated name, TESTED."""
 
 # Hook points: ``build_request`` (1..N plans, plus input validation) and ``parse_response``
@@ -144,12 +144,12 @@ def _import_shared() -> None:
             importlib.import_module(f"{__name__}.{path.stem}")
 
 
-def import_row_hooks(source_yaml: Any) -> None:
-    """Import the ``hooks.py`` beside one row's ``source.yaml``, which registers that row's hooks."""
+def import_row_hooks(record_path: Any) -> None:
+    """Import the ``hooks.py`` beside one row's ``record.yaml``, which registers that row's hooks."""
     import importlib
     from pathlib import Path
 
-    hooks_file = Path(source_yaml).parent / "hooks.py"
+    hooks_file = Path(record_path).parent / "hooks.py"
     root = Path(__file__).resolve().parents[2]
     if hooks_file.is_file() and hooks_file.is_relative_to(root):
         importlib.import_module(

@@ -40,7 +40,7 @@ def _fmt_mm(mm: float) -> str:
     return text.replace(".", "p")
 
 
-#: Column names are stated once here and mirrored in ``source.yaml``'s
+#: Column names are stated once here and mirrored in ``record.yaml``'s
 #: ``ingest.properties`` / ``coverage.units`` - the test pins the two lists together.
 _MM_TO_COLUMN = {mm: f"pct_finer_{_fmt_mm(mm)}mm" for mm in _STANDARD_MM}
 

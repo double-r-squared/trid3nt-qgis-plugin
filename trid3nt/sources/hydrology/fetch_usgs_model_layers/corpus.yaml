@@ -1,0 +1,39 @@
+id: fetch_usgs_model_layers
+docstring: "Fetch each published USGS MODFLOW model layer's top and bottom elevation as one\nraster frame per surface,\
+  \ in metres on NAVD88.\n\n**What it does:** Reads the layer geometry out of two published USGS\ngroundwater-flow\
+  \ model archives - the Joint Base Cape Cod (JBCC)\nMODFLOW-2005 model (32 layers, ~400 ft cells; surfaces published\
+  \ in feet on\nNGVD 29, converted to metres and put onto NAVD88 with the VERTCON 2 grid) and the\nDes Moines River\
+  \ alluvial-aquifer MODFLOW-6 model (6 layers, 60 m cells;\nsurfaces published in metres on NAVD88) - for the requested\
+  \ bbox, keeps each\nsurface wherever a layer it bounds is ACTIVE (the bottom of layer n where n or n + 1 is),\
+  \ warps NEAREST-neighbour onto an\nEPSG:4326 grid cropped to cells whose centers fall inside the bbox, and\nreturns\
+  \ an ORDERED list of float32 COG frames: the top of layer 1, then the\nbottom of layer 1, 2, ... n (n layers give\
+  \ n + 1 frames).\n\n**When to use:**\n- \"How deep is each model layer here?\" - layer thickness, or the depth\
+  \ range a\n  layer's hydraulic conductivity applies over, in the Cape Cod or Des Moines\n  model.\n- Putting the\
+  \ layers of fetch_usgs_model_k on a common vertical axis: frame\n  i + 1 here is the bottom of the layer frame\
+  \ i of fetch_usgs_model_k describes.\n\n**When NOT to use:**\n- A land surface or DEM - these are the models'\
+  \ own layer surfaces.\n- Anywhere outside the Cape Cod (JBCC) and Des Moines grids - the call\n  refuses, naming\
+  \ the grids and how much of the AOI each covers.\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat,\
+  \ max_lon, max_lat)`` EPSG:4326; must\n  lie ENTIRELY inside ONE of the two model grids. Required. Example (Cape\n\
+  \  Cod canary): ``(-70.62, 41.59, -70.50, 41.68)``.\n\n**Returns:** an ORDERED ``list[LayerURI]`` of one-band\
+  \ float32 COG frames\n(``layer_type=\"raster\"``, ``role=\"primary\"``, ``units=\"m\"``), the top of layer\n1\
+  \ first, then each layer's bottom, one ``layer_id`` per model + surface +\nbbox, no temporal windows. A surface\
+  \ whose layer has no active cells over the\nAOI is skipped and recorded; a bbox where NO surface is active raises\
+  \ the\ntyped ``USGS_MODEL_LAYERS_EMPTY``."
+caveats:
+- 'Two published calibrated USGS MODFLOW model grids, nothing more: Cape Cod JBCC (2019 release, 32 layers) and
+  Des Moines MF6 (2024 release, 6 layers). A bbox outside both raises USGS_MODEL_LAYERS_INPUT_INVALID naming them;
+  there is no third grid and nothing is interpolated between grids.'
+- 'Frames are the model''s own surfaces, top of layer 1 first and then the bottom of each layer in order (n layers
+  give n + 1 frames); a layer''s top is the previous frame. A surface is kept wherever any layer it bounds is active:
+  the top of layer 1 by layer 1, the bottom of layer n by layer n or layer n + 1 (it is also n + 1''s top), the
+  last bottom by the last layer. An inactive layer stays unmeasured in fetch_usgs_model_k while the layers around
+  it keep both their surfaces.'
+- 'Datum: the Des Moines surfaces are metres above NAVD88 as published. The Cape Cod surfaces are feet above NGVD
+  29 as published (data release metadata sir2018-5139.xml) and are put onto NAVD88 here with the NGS VERTCON 2 NGVD29
+  to NAVD88 offset read per cell centre from PROJ''s local grid (no network call once the grid file is cached).
+  A measured cell the grid does not cover refuses by name rather than assuming zero.'
+- 'A model layer''s top and bottom, not a land surface or a measured contact: layer tops and bottoms are the calibrated
+  models'' own discretisation. Nearest-neighbour onto EPSG:4326; a layer with no active cell over the AOI is skipped
+  and recorded, and if no surface covers the call raises USGS_MODEL_LAYERS_EMPTY.'
+intents: []
+search_intents: []

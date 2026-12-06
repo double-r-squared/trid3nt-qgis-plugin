@@ -1,0 +1,40 @@
+id: fetch_usseabed
+docstring: "Fetch USGS usSEABED sediment texture samples for a bbox -> the measured bed\nmaterial.\n\nWhat it does:\n\
+  \    POSTs the bbox to the usSEABED bbox packager (the same call the map UI\n    makes; the service's WFS is disabled\
+  \ and its WMS serves pictures only),\n    reads the returned ZIP's ``ext`` (lab-analysed) table, and returns one\n\
+  \    Point feature per sample carrying the record's own texture columns.\n\nWhen to use:\n    - A sediment-transport,\
+  \ dredging or benthic-habitat question over a US\n      coast, estuary or continental shelf needs MEASURED grain\
+  \ size / texture,\n      not a modelled or interpolated surface.\n    - \"grain size here\", \"is this seabed\
+  \ sand or mud\", \"sediment texture\n      samples for this reach\".\n\nWhen NOT to use:\n    - DO NOT use for\
+  \ depth/bathymetry - use ``fetch_bluetopo`` or\n      ``fetch_cudem``; this is texture, not elevation.\n    -\
+  \ DO NOT use for river bed material inland - use\n      ``fetch_nwis_bed_material``.\n    - DO NOT expect uniform\
+  \ coverage: usSEABED is compiled from wherever a\n      cruise or survey took a sample, so a bbox inside the EEZ\
+  \ ring can still\n      return zero.\n\nParameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326,\
+  \ capped at\n        2 deg^2 (the packager's own response grows with the area asked for).\n\nReturns:\n    ``LayerURI``\
+  \ for a FlatGeobuf in EPSG:4326, one Point per sample with\n    every column of the ``ext`` table under the service's\
+  \ own names, its\n    no-value sentinels (-99, -99.0, -99.00 and ``-``) null: ``key`` (the\n    record's own id),\
+  \ ``locnname``, ``obsvndate`` (collection date as\n    published: ``YYYYMMDD``, or ``YYYYMM`` / ``YYYY`` where\
+  \ the survey\n    stated no finer), ``waterdepth`` (m), ``gravel`` / ``sand`` / ``mud`` /\n    ``clay`` (weight\
+  \ percent, 0-100), ``grainsze`` (characteristic grain\n    size, phi scale), ``sorting`` (phi), ``device``, ``datatypes``\
+  \ and the\n    rest of the ext table.\n    ``layer_type=\"vector\"``, ``units=\"mixed (pct / phi / m)\"``.\n\n\
+  Rendering: a VECTOR layer renders INLINE on the map automatically.\n\nCross-tool dependencies:\n    - Composes\
+  \ WITH: ``fetch_ehydro_surveys`` / ``fetch_bluetopo`` (the bed\n      elevation these texture samples sit on).\n\
+  \    - Upstream data source: USGS usSEABED\n      (https://www.usgs.gov/programs/cmhrp/science/accessing-usseabed).\n\
+  \nCache: ``ttl_class=\"static-30d\"``; the underlying survey compilation changes\non a multi-year cadence.\n\n\
+  Errors:\n    - ``USSEABED_BBOX_INVALID`` / ``USSEABED_INPUT_INVALID``: a malformed\n      bbox or one over the\
+  \ area gate.\n    - ``USSEABED_NO_SAMPLES``: no ``ext`` record intersects the bbox.\n    - ``USSEABED_UPSTREAM_ERROR``:\
+  \ the packager failed or returned an\n      unreadable ZIP.\n\nTier-1 free. No API key."
+caveats:
+- the ``ext`` (lab-analysed) table only; ``prs`` (values mined from written descriptions) is a different provenance
+  and is not carried
+- SILT is not published (only ``mud`` = silt+clay, and ``clay``) and D50 is not published (``grainsze`` is phi,
+  D50_mm = 2**-grainsze); both are derivations a question asks for, never fetched rows
+- the service's own sentinels (-99, -99.00, -99.0, the literal string -) are read as no value, never as a measurement
+  of -99
+- static historical survey data (collection dates back to the 1950s); no vertical datum is published for ``waterdepth``
+- the bbox packager (``package.php``) is the undocumented path the map UI itself uses; if it goes stale the whole-EEZ
+  bulk download at DOI 10.5066/P9H3LGWM is the documented alternative, not built here
+- the stated envelope is the W -180/E -66 CONUS band plus the Puerto Rico, Hawaii and Guam boxes the coarse mainland
+  ring excludes
+intents: []
+search_intents: []

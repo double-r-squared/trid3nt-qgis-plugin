@@ -1,0 +1,62 @@
+id: fetch_satellite_imagery
+types: []
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: satellite_imagery
+  shape: animation_frames
+  error_prefix: SATELLITE_IMAGERY
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  endpoints:
+    slider:
+      url: https://rammb-slider.cira.colostate.edu/data/imagery/
+    product_index:
+      url: https://rammb-slider.cira.colostate.edu/js/define-products.js
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    satellite:
+      type: str
+      default: goes-19
+    sector:
+      type: str
+      default: conus
+    product:
+      type: str
+      schema_optional: true
+    start_utc:
+      type: str
+      schema_optional: true
+    end_utc:
+      type: str
+      schema_optional: true
+    step_minutes:
+      type: int
+      schema_optional: true
+    day_only:
+      type: bool
+      schema_optional: true
+  hooks:
+    frames_plan: satellite_imagery.frames_plan
+    frame_bytes: satellite_imagery.frame_bytes
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: context
+    style:
+      kind: continuous
+    emit_bbox: true
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: bbox_area
+    floor_mb: 0.05
+    mb_per_sq_deg: 2.0

@@ -24,15 +24,15 @@ The session's `fetch` tool resolves a source or held request through this catalo
 
 | folder | what it is |
 | --- | --- |
-| `climate/` | Sources of the `climate` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `hazard/` | Sources of the `hazard` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `hydrology/` | Sources of the `hydrology` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `imagery/` | Sources of the `imagery` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `ocean/` | Sources of the `ocean` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `socioeconomic/` | Sources of the `socioeconomic` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `soil/` | Sources of the `soil` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `terrain/` | Sources of the `terrain` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
-| `weather/` | Sources of the `weather` phenomenon group: one folder per source, its row (`source.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `climate/` | Sources of the `climate` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `hazard/` | Sources of the `hazard` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `hydrology/` | Sources of the `hydrology` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `imagery/` | Sources of the `imagery` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `ocean/` | Sources of the `ocean` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `socioeconomic/` | Sources of the `socioeconomic` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `soil/` | Sources of the `soil` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `terrain/` | Sources of the `terrain` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
+| `weather/` | Sources of the `weather` phenomenon group: one folder per source, its row (`record.yaml`), its phrasings (`corpus.yaml`) and optionally its hooks. |
 | `_router/` | The router engine and everything it runs a row through. See below. |
 
 ## The router and its shared root

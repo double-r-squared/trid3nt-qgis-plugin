@@ -162,9 +162,7 @@ def test_the_layer_is_stamped_in_the_unit_the_row_publishes(spec):
 def test_a_row_stating_its_zero_as_prose_never_loads(spec, tmp_path):
     """The loader's rowed rule, seeded on this row: a datum no offset can be
     asked in is a surface nothing can bring another onto."""
-    raw = yaml.safe_load(
-        (_spec._fetchers_root() / "ocean" / "fetch_chs_nonna"
-         / "source.yaml").read_text())
+    raw = spec.model_dump(mode="json")
     raw["coverage"][0]["datum"] = "CHS chart datum"
     with pytest.raises(SpecLoadError, match="names no frame"):
         load_spec(raw, source_hint="seeded")

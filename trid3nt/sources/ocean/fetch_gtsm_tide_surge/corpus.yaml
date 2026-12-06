@@ -1,0 +1,34 @@
+id: fetch_gtsm_tide_surge
+docstring: "Global Tide and Surge Model v3.0 Tier-2 coastal water-level fetcher.\n\n**What it does:** Retrieves\
+  \ hourly tide + storm-surge time series from\nthe Deltares GTSM v3.0 reanalysis via the Copernicus Climate Data\
+  \ Store\n(CDS) ``sis-water-level-change-timeseries-cmip6`` dataset. Downloads the\nCDS-returned ZIP archive containing\
+  \ monthly NetCDF files, subsets to the\nrequested bbox and date range, and serialises one Point feature per gauge\n\
+  to a FlatGeobuf with the per-station time series embedded inline as a\n``series`` attribute (JSON of time, value\
+  \ readings). Requires a free Copernicus CDS API key.\n\n**When to use:**\n\n- Compound-flood coastal boundary\
+  \ forcing for a non-CONUS basin\n  where NOAA CO-OPS has no tide gauge (e.g. Bay of Bengal, West Africa,\n  Caribbean\
+  \ island arcs). Example: bbox ``(-70.0, 10.0, -60.0, 20.0)``\n  for a Lesser Antilles hurricane scenario, ``start_date=\"\
+  2017-09-05\"``,\n  ``end_date=\"2017-09-11\"``.\n- Post-event surge attribution along arbitrary coastlines to\
+  \ separate\n  tide and meteorological surge components (use ``output=\"surge_only\"``).\n- Globally-consistent\
+  \ storm-surge climatology for multi-hazard compound\n  flood studies (Eilander et al. 2023; Muis et al. 2020/2023).\n\
+  \n**When NOT to use:**\n\n- CONUS with operating CO-OPS tide gauges -- use ``fetch_noaa_coops_tides``\n  for real\
+  \ observational records; GTSM is a model, not a gauge measurement.\n- Forecasted tide/surge -- GTSM v3.0 is a\
+  \ historical reanalysis, not a\n  forecast; use ECMWF/NHC tools for future surge forecasts.\n- Sub-hourly boundary\
+  \ timesteps -- output is pinned to hourly; the GTSM CDS\n  dataset supports 10-min aggregation but a hydraulic\
+  \ model rarely needs finer steps.\n- Gridded water-level fields -- output is a sparse gauge network; composers\n\
+  \  interpolate it to the hydraulic model grid.\n\n**Parameters:**\n\n- ``bbox``: ``(west, south, east, north)``\
+  \ in EPSG:4326. Required;\n  ``supports_global_query=False`` -- global time-series is GB-scale.\n- ``start_date``:\
+  \ ISO YYYY-MM-DD inclusive (see the coverage row for the window).\n- ``end_date``: ISO YYYY-MM-DD inclusive. Hard\
+  \ cap 366 days from start.\n- ``output``: ``\"water_level\"`` (default, tide + surge; canonical\n  hydraulic model\
+  \ input) or ``\"surge_only\"`` (meteorological residual only).\n\n**Returns:**\n\n``LayerURI`` pointing at ``s3://trid3nt-cache/cache/static-30d/gtsm/<key>.fgb``.\n\
+  FlatGeobuf, Point geometry (EPSG:4326), one feature per GTSM gauge.\nFeature attributes: ``gauge_id``, ``lon``,\
+  \ ``lat``, ``time_start``,\n``time_end``, ``n_timesteps``, ``wl_min_m`` / ``wl_max_m`` / ``wl_mean_m``\n(m), ``output``,\
+  \ ``series`` (JSON of ``{time, value}`` readings).\n``layer_type=\"vector\"``, ``role=\"primary\"``, ``units=\"\
+  m\"``.\n\nRaises: ``GTSMMissingKeyError`` (no key), ``GTSMAuthError`` (bad key),\n``GTSMInputError`` (bad params),\
+  \ ``GTSMEmptyError`` (no gauges in bbox),\n``GTSMUpstreamError`` (CDS queue timeout / network failure, retryable)."
+caveats:
+- GTSM v3.0 is a reanalysis, a MODEL, not a gauge -- for CONUS use fetch_noaa_coops_tides
+- 'keyed: the person''s Copernicus CDS key, asked for on a card when none is stored (KEY_REQUIRED, or KEY_REJECTED
+  when CDS refuses it); empty bbox -> GTSM_EMPTY (no gauges)'
+- sparse global gauge network; composers interpolate to the hydraulic model grid
+intents: []
+search_intents: []

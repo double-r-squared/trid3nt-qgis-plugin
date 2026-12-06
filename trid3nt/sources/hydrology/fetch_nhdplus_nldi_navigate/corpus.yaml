@@ -1,4 +1,63 @@
-fetch_nhdplus_nldi_navigate:
+id: fetch_nhdplus_nldi_navigate
+docstring: "Walk the NHDPlus stream network from a seed in the requested direction.\n\nWhat it does:\n    Snaps\
+  \ the seed (a point lon/lat, a known NHDPlus COMID, or a USGS\n    gauge by its site number) to the NHDPlus v2.1\
+  \ channel network, then asks USGS NLDI to enumerate\n    the connected flowlines in one of four directions --\
+  \ upstream\n    main stem, upstream tributaries, downstream main stem, or\n    downstream with diversions -- out\
+  \ to the requested distance.\n    Returns the connected flowlines as a FlatGeobuf of LineString\n    geometries\
+  \ tagged with ``nhdplus_comid``.\n\nWhen to use:\n    - User asks to \"trace water downstream from here\" / \"\
+  find every\n      tributary above this gauge\" / \"show me the river network from\n      this confluence to the\
+  \ sea\".\n    - Post-fire debris-flow / contaminant-plume / dam-break workflow\n      needs the downstream reach\
+  \ catalog from a seed point so it can\n      score each reach for impact.\n    - Watershed scoping: pair this\
+  \ tool's downstream-main-stem (DM)\n      output with ``fetch_administrative_boundaries`` /\n      ``fetch_noaa_nwm_streamflow``\
+  \ to bound a reach-level routing\n      model.\n    - Visualization-only: emit the upstream tributary network\
+  \ (UT)\n      as a context layer for narrative answers about a watershed.\n\nWhen NOT to use:\n    - DO NOT use\
+  \ for raw, unfiltered NHDPlus reach geometry by\n      HUC4 -- use ``fetch_nhdplus_hr_flowline_network`` (the\
+  \ bulk NHDPlus HR\n      fetcher) instead; NLDI navigate is a *traversal* primitive,\n      not a bbox-scoped\
+  \ reach dump.\n    - DO NOT use for streamflow / discharge values -- pair with\n      ``fetch_noaa_nwm_streamflow``\
+  \ (NWM model output keyed on the\n      same COMID) or ``fetch_usgs_nwis_gauges`` (NWIS gauge observations).\n\
+  \    - DO NOT use for global / non-CONUS hydrography -- NLDI / NHDPlus\n      v2.1 covers CONUS only. For OUS\
+  \ use a future\n      ``fetch_hydrosheds_rivers`` or similar.\n    - DO NOT use for catchment / basin polygons\
+  \ -- that is the\n      NLDI ``/basin`` endpoint, surfaced separately when needed.\n\nParameters:\n    seed_point:\
+  \ optional ``(lon, lat)`` in EPSG:4326 to snap to the\n        nearest NHDPlus COMID via NLDI's ``/comid/position``\
+  \ endpoint.\n        Mutually exclusive with ``comid``. Must fall inside the CONUS\n        envelope ``(-130,\
+  \ 20, -60, 55)``. Example for Caloosahatchee\n        at Fort Myers: ``(-81.85, 26.55)``.\n    comid: optional\
+  \ NHDPlus v2.1 COMID (positive integer) to start\n        navigation from directly, skipping the snap step. Use\
+  \ this\n        when chaining off another tool that already produced a\n        ``nhdplus_comid`` (``fetch_noaa_nwm_streamflow``,\
+  \ NWIS gauge\n        resolution, etc.). Example: ``15334434``.\n    nwis_site: optional USGS site number to start\
+  \ from the reach NLDI's\n        NWIS index lists that gauge on (feature ``USGS-<site>``), never a\n        snap\
+  \ of its point; ``distance_km=0`` returns the gauge's own\n        reach. Example, Etowah River near Kingston\
+  \ GA: ``\"02395000\"``.\n    direction: One of:\n        - ``\"UM\"`` -- upstream main stem (trunk only, single\
+  \ branch)\n        - ``\"UT\"`` -- upstream tributaries (full upstream subnetwork)\n        - ``\"DM\"`` (default)\
+  \ -- downstream main stem (trunk only)\n        - ``\"DD\"`` -- downstream including diversions (anastomosing\n\
+  \          splits, distributaries).\n    distance_km: traversal cutoff in km along the network from the\n    \
+  \    seed. Range ``[0, 1000]``; default ``50.0``. Larger values\n        risk hitting the ``_MAX_FLOWLINES=5000``\
+  \ cap on the response\n        (especially with UT) -- the payload estimator gates this via\n        the chat\
+  \ warning.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket\n    ``s3://trid3nt-cache/cache/static-30d/nhdplus_nldi/<key>.fgb``.\n\
+  \    ``layer_type=\"vector\"``, ``role=\"context\"`` ``units=None``. Geometry\n    is LineString in EPSG:4326.\
+  \ Single property per feature:\n    ``nhdplus_comid`` (int) -- the join key downstream tools (NWM,\n    NWIS,\
+  \ NHDPlus VAA tables) consume.\n\nRendering: the returned flowlines are a VECTOR layer that renders\nINLINE on\
+  \ the map automatically (the agent surface streams the FlatGeobuf\nas GeoJSON). Simply return / surface the ``LayerURI``\
+  \ and it paints on its own.\n\nCross-tool dependencies:\n    - Composes WITH: ``fetch_noaa_nwm_streamflow`` (join\
+  \ NWM discharge\n      values to navigated reaches by COMID); ``fetch_usgs_nwis_gauges``\n      (point NWIS gauges\
+  \ along the traversal).\n    - Composes ALONGSIDE: ``fetch_nhdplus_hr_flowline_network`` (bulk NHDPlus\n     \
+  \ HR fetch when bbox scope is wanted rather than network\n      traversal); ``fetch_fema_nfhl_zones`` (intersect\
+  \ downstream\n      flowlines with regulatory flood zones for impact analysis).\n    - Upstream data source: USGS\
+  \ NLDI\n      (https://api.water.usgs.gov/nldi).\n\nCache: ``ttl_class=\"static-30d\"``, ``source_class=\"nhdplus_nldi\"\
+  ``.\nThe NHDPlus topology is multi-year-stable, so a static-30d bucket is\nwell amortized.\n\nErrors:\n    - ``NHDPlusNLDIInputError``:\
+  \ missing/both seeds, unknown direction,\n      out-of-range distance, seed outside CONUS (retryable=False).\n\
+  \    - ``NHDPlusNLDIUpstreamError``: NLDI 5xx / network error / malformed\n      response (retryable=True).\n\
+  \    - ``NHDPlusNLDIEmptyError``: seed valid but no flowlines returned\n      (network terminus, stub reach, distance\
+  \ too short) (retryable=False).\n\nTier-1 free. No API key. ``supports_global_query=False``."
+caveats:
+- 'a line, never a polygon: a domain cut from these is the water surface cut at the two ends of the walk, which
+  the domain slot does'
+- CONUS only (NHDPlus v2.1); a seed outside (-130,20,-60,55) -> NHDPLUS_NLDI_INPUT_INVALID
+- exactly one of seed_point / comid / nwis_site (mutual exclusion) -> NHDPLUS_NLDI_INPUT_INVALID
+- nwis_site starts at the reach NLDI's own NWIS index (feature source nwissite) lists the gauge on, never a snap
+  of its point; a site the index does not hold -> NHDPLUS_NLDI_EMPTY
+- a seed at a network terminus / stub reach -> zero flowlines -> NHDPLUS_NLDI_EMPTY (retryable=false)
+- flowline count capped at 5000 (UT traversals truncate)
+intents:
 - trace the river network upstream from this gauge
 - show me all tributaries feeding into this confluence
 - navigate downstream from this dam to the coast
@@ -6,3 +65,4 @@ fetch_nhdplus_nldi_navigate:
 - trace water flow downstream from this point for 50 kilometers
 - give me the full upstream tributary network from this location
 - find every river segment between this gauge and the bay
+search_intents: []

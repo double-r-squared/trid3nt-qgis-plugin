@@ -27,11 +27,11 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 _FETCHERS = Path("trid3nt/sources")
 _SPECS = {
-    "fetch_asos_metar": _FETCHERS / "weather/fetch_asos_metar/source.yaml",
-    "fetch_raws_weather": _FETCHERS / "weather/fetch_raws_weather/source.yaml",
-    "fetch_snotel_snow": _FETCHERS / "soil/fetch_snotel_snow/source.yaml",
-    "fetch_airnow_air_quality": _FETCHERS / "weather/fetch_airnow_air_quality/source.yaml",
-    "fetch_openaq_measurements": _FETCHERS / "weather/fetch_openaq_measurements/source.yaml",
+    "fetch_asos_metar": _FETCHERS / "weather/fetch_asos_metar/record.yaml",
+    "fetch_raws_weather": _FETCHERS / "weather/fetch_raws_weather/record.yaml",
+    "fetch_snotel_snow": _FETCHERS / "soil/fetch_snotel_snow/record.yaml",
+    "fetch_airnow_air_quality": _FETCHERS / "weather/fetch_airnow_air_quality/record.yaml",
+    "fetch_openaq_measurements": _FETCHERS / "weather/fetch_openaq_measurements/record.yaml",
 }
 
 
@@ -275,7 +275,7 @@ def test_keyed_bad_bbox_input_error(name, code):
 
 def _coops_spec():
     return load_spec_from_path(
-        _FETCHERS / "ocean/fetch_noaa_coops_tides/source.yaml")
+        _FETCHERS / "ocean/fetch_noaa_coops_tides/record.yaml")
 
 
 def test_the_water_temperature_row_is_counted_from_nothing_and_asks_its_own_product():
@@ -342,7 +342,7 @@ def _station_client(monkeypatch, statuses: list[int], calls: list[int]):
 def test_a_station_catalog_503_is_retried_by_the_transport(monkeypatch):
     calls: list[int] = []
     st = _station_client(monkeypatch, [503], calls)
-    spec = load_spec_from_path(_FETCHERS / "ocean/fetch_greatlakes_water_level/source.yaml")
+    spec = load_spec_from_path(_FETCHERS / "ocean/fetch_greatlakes_water_level/record.yaml")
     st._discover_stations(spec, (-83.0, 41.0, -81.0, 43.0))
     assert len(calls) == 2
 
@@ -352,7 +352,7 @@ def test_a_lasting_station_catalog_failure_is_upstream_with_the_provider_message
     from trid3nt.sources._router.errors import RouterUpstreamError
     calls: list[int] = []
     st = _station_client(monkeypatch, [503] * 99, calls)
-    spec = load_spec_from_path(_FETCHERS / "ocean/fetch_greatlakes_water_level/source.yaml")
+    spec = load_spec_from_path(_FETCHERS / "ocean/fetch_greatlakes_water_level/record.yaml")
     with pytest.raises(RouterUpstreamError) as ei:
         st._discover_stations(spec, (-83.0, 41.0, -81.0, 43.0))
     code, message = PipelineEmitter._classify_exception(None, ei.value)

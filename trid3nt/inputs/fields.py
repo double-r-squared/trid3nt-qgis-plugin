@@ -1,7 +1,7 @@
 """A fetched RECORD read by its source's field map: ``rec.value``, ``rec.accuracy``, ``rec.raw["x"]``.
 
 Every field the source returned stays on ``raw`` under its own name; a member is read
-through the map the source states in its ``source.yaml``. A member the source does not
+through the map the source states in its ``record.yaml``. A member the source does not
 map, a mapped field empty on this record, and a code its table does not hold each refuse
 by name - never a default.
 """

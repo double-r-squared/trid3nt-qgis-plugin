@@ -1,0 +1,82 @@
+id: fetch_goes_abi
+types: []
+geometry: raster
+units: mixed
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: goes_abi
+  shape: animation_frames
+  error_prefix: GOES_ABI
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  endpoints:
+    archive_s3:
+      url: https://noaa-goes18.s3.amazonaws.com/
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    bands:
+      type: float_list
+      required: true
+      values:
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      - 11
+      - 12
+      - 13
+      - 14
+      - 15
+      - 16
+    satellite:
+      type: enum
+      values:
+      - goes-16
+      - goes-18
+      - goes-19
+      default: goes-18
+      lowercase: true
+    start_utc:
+      type: str
+      schema_optional: true
+    end_utc:
+      type: str
+      schema_optional: true
+    step_minutes:
+      type: int
+      default: 10
+      min: 1
+      max: 1440
+  ingest:
+    abi:
+      max_frames: 144
+      default_window_minutes: 60
+  hooks:
+    frames_plan: goes_abi.frames_plan
+    frame_bytes: goes_abi.frame_bytes
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: context
+    style:
+      kind: continuous
+    emit_bbox: true
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: bbox_area
+    floor_mb: 0.05
+    mb_per_sq_deg: 2.0

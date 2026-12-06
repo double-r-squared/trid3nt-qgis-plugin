@@ -819,7 +819,7 @@ def test_a_wqp_well_carries_its_published_depth_through_to_the_layer(monkeypatch
          "LongitudeMeasure": -70.53, "LatitudeMeasure": 41.61}])
     answers = iter([(sites, None), (pd.DataFrame(), None)])
     monkeypatch.setattr(hooks, "retrieve", lambda *a, **k: next(answers))
-    spec = load_spec_from_path(Path(hooks.__file__).with_name("source.yaml"))
+    spec = load_spec_from_path(Path(hooks.__file__).with_name("record.yaml"))
     found = hooks.features(spec, {"bbox": [-70.6, 41.6, -70.5, 41.7],
                                   "characteristic": "Boron"}, timeout_s=5.0)
     depths = [(f["produced"]["depth"], f["produced"]["depth_unit"]) for f in found]

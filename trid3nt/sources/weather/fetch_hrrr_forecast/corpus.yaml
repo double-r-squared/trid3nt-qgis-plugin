@@ -1,0 +1,48 @@
+id: fetch_hrrr_forecast
+docstring: "NOAA HRRR 3 km short-term weather forecast -- Tier-1 fetcher.\n\nWhat it does: returns a CRS-tagged\
+  \ GeoTIFF (EPSG:4326) of a single HRRR\nforecast field at a single forecast lead time, reprojected from the\n\
+  native Lambert Conformal Conic grid and clipped to the requested\nbbox. Wraps the University of Utah CHPC HRRR-Zarr\
+  \ mirror on AWS S3\n(anonymous, Tier-1 free, no API key). Resolves the most-recently\npublished HRRR cycle whose\
+  \ forecast at the requested lead time is on\nS3, walking up to 6 h backward if the in-progress cycle has not yet\n\
+  posted (the NOAA Big Data Program mirror lags the cycle hour by\n~1.0 - 1.5 h).\n\nWhen to use:\n- User asks for\
+  \ \"the forecast for the next few hours\"\n  (\"what's the wind looking like in Tampa tomorrow morning?\", \"\
+  is rain\n  coming through Denver this afternoon?\", \"show me HRRR temperature\n  forecast for Chicago\").\n-\
+  \ A GENERIC wind request (\"wind forecast\", \"how windy will it be\",\n  \"show me the wind\", \"wind speed over\
+  \ Houston\") -> use\n  ``variable=\"10m_wind_speed\"``. This returns a SINGLE positive wind-speed\n  magnitude\
+  \ field (``sqrt(u^2 + v^2)``, m s-1) -- the natural answer to \"how\n  windy\". Only reach for the lone signed\
+  \ ``10m_u_wind`` / ``10m_v_wind``\n  components when the user explicitly needs wind DIRECTION or a vector\n  component\
+  \ (e.g. onshore/offshore decomposition).\n- Driving a hazard model with near-real-time meteorological forcing:\n\
+  \  precip input to a pluvial rainfall-runoff model (``telemac_rain_on_grid``), wind for surface forcing, temperature\
+  \ for snow/fire-weather context.\n- \"Observed vs forecast\" comparisons against ASOS/METAR (or RAWS for\n  fire\
+  \ weather).\n- Short-term weather decision-support overlays.\n\nWhen NOT to use:\n- Historical / reanalysis weather\
+  \ -- use ``fetch_era5_reanalysis``\n  instead. HRRR-Zarr carries an archive, but this tool exposes only the\n\
+  \  current operational forecast.\n- Observed precipitation accumulation -- use ``fetch_mrms_qpe``\n  (1 km gauge-corrected).\
+  \ HRRR's APCP is model-predicted; MRMS is the\n  observation.\n- Watches / warnings -- use ``fetch_nws_alerts_conus``\
+  \ or\n  ``fetch_nws_event`` instead. Those carry the official advisory text;\n  HRRR carries raw model output.\n\
+  - A lead time past the forecast window the coverage row states -- those\n  leads are not in HRRR.\n\nParameters:\n\
+  \    bbox: ``(west, south, east, north)`` in EPSG:4326 (WGS84 decimal\n        degrees). Example: ``(-82.4, 26.3,\
+  \ -81.6, 26.9)`` for the\n        Fort Myers / Lee County area.\n    variable: one of ``\"2m_temperature\"`` (K),\
+  \ ``\"10m_wind_speed\"``\n        (m s-1, DERIVED wind-speed magnitude ``sqrt(u^2 + v^2)`` -- the\n        answer\
+  \ to a generic \"wind\" request), ``\"10m_u_wind\"`` (m s-1,\n        east component), ``\"10m_v_wind\"`` (m s-1,\
+  \ north component),\n        ``\"surface_precip_1hr\"`` (kg m-2 = mm liquid-water equivalent,\n        1-h accumulation).\
+  \ Default ``\"2m_temperature\"``. For any\n        non-directional wind question pass ``\"10m_wind_speed\"``.\n\
+  \    forecast_hour: integer forecast lead time in hours (1 = +1 h from\n        cycle start). Range 1 - 18 for\
+  \ standard cycles, 1 - 48 for the\n        extended 00/06/12/18z cycles. ``0`` is accepted and aliased to\n  \
+  \      the +1 h slice (HRRR analysis-time slices live in a separate\n        ``_anl.zarr`` not exposed here).\
+  \ Default ``1``.\n    cycle: optional ISO-8601 cycle timestamp like ``\"2026-06-09T00:00:00Z\"``\n        to pin\
+  \ a specific cycle. Default ``None`` -> use the most recent\n        published cycle (walks backward up to 6 h\
+  \ from current UTC).\n\nReturns:\n    A ``LayerURI`` pointing at a COG in the cache bucket\n    ``s3://trid3nt-cache/cache/dynamic-1h/hrrr/<key>.tif``\n\
+  \    carrying the requested variable's forecast slice, EPSG:4326,\n    float32, NaN nodata. ``layer_type=\"raster\"\
+  ``, ``role=\"primary\"``,\n    ``units`` per the variable (``\"K\"``, ``\"m s-1\"``, ``\"kg m-2\"``).\n    Downstream\
+  \ consumers (a session snippet or algorithm,\n    rainfall-runoff forcing composers) read the COG and treat it\
+  \ as a single-band\n    scalar field.\n\nCross-tool dependencies:\n    - Consumes nothing (Tier-1 substrate fetcher;\
+  \ no upstream tool).\n    - Feeds: AOI zonal stats in the session (aggregate to admin\n      boundaries), ``telemac_rain_on_grid``\
+  \ (precip forcing), a further\n      sub-clip in the session, and an approved PyQGIS snippet (combine with MRMS,\n\
+  \      ERA5, NWS alerts for compound claims).\n\nRaises:\n    ``HRRRForecastInputError``: bad bbox / variable\
+  \ / forecast_hour\n        (retryable=False).\n    ``HRRRForecastEmptyError``: bbox falls outside HRRR coverage\
+  \ or\n        yields all-NaN after clip (retryable=False).\n    ``HRRRForecastNotAvailableError``: requested cycle\
+  \ is not yet on\n        S3 within the 6 h backstop (retryable=True).\n    ``HRRRForecastUpstreamError``: S3 /\
+  \ zarr / reprojection failure\n        (retryable=True)."
+caveats: []
+intents: []
+search_intents: []

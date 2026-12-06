@@ -1,0 +1,47 @@
+id: fetch_noaa_coops_datums
+types: []
+geometry: null
+units: m
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: noaa_coops_datums
+  error_prefix: COOPS_DATUMS
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_TIE
+  shape: record
+  supports_global_query: false
+  endpoints:
+    stations_catalog:
+      url: https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json
+      query:
+        type: waterlevels
+        units: metric
+    station_datums:
+      url_template: https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/{station}/datums.json
+      query:
+        units: metric
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    point:
+      type: point
+      required: true
+  hooks:
+    pre_resolve: station_tie.tie_at
+    record: noaa_coops_datums.record
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+    emit_bbox: false
+  cache:
+    ttl_class: semi-static-7d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.001
+    floor_mb: 0.001
+    ceil_mb: 0.01

@@ -18,7 +18,7 @@ _ROOT = Path(__file__).resolve().parents[2] / "trid3nt" / "sources"
 
 #: Every fetcher row in the tree - the sweep reads what each one declares
 #: rather than a hand-kept list that goes stale the moment a source lands.
-SPECS = sorted(_ROOT.glob("*/*/source.yaml"))
+SPECS = sorted(_ROOT.glob("*/*/record.yaml"))
 
 
 @pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
@@ -114,7 +114,7 @@ def test_every_record_row_maps_the_reading_its_slot_reads(path):
 
 def test_the_gauge_network_states_each_member_on_its_own_row():
     rows = {row.data_class: row for row in load_spec_from_path(
-        _ROOT / "hydrology/fetch_usgs_nwis_gauges/source.yaml").coverage}
+        _ROOT / "hydrology/fetch_usgs_nwis_gauges/record.yaml").coverage}
     flow = rows["discharge series"].fields
     assert (flow["series"].field, flow["series"].unit) == ("discharge_series", "ft3/s")
     stage = rows["water level series"].fields
@@ -126,7 +126,7 @@ def test_the_gauge_network_states_each_member_on_its_own_row():
 
 def test_a_lake_row_covers_its_lake_and_not_the_open_coast():
     row = load_spec_from_path(
-        _ROOT / "ocean/fetch_greatlakes_bathymetry/source.yaml").coverage[0]
+        _ROOT / "ocean/fetch_greatlakes_bathymetry/record.yaml").coverage[0]
     assert row.extent.covers(-87.0, 43.0)
     assert not row.extent.covers(-82.5, 27.8)
 
@@ -135,7 +135,7 @@ def test_the_tide_gauge_states_the_record_and_the_prediction_apart():
     """One source serving a measured and a predicted series of one class states
     a row for each, and each names what it is fetched under."""
     rows = load_spec_from_path(
-        _ROOT / "ocean/fetch_noaa_coops_tides/source.yaml").coverage
+        _ROOT / "ocean/fetch_noaa_coops_tides/record.yaml").coverage
     by_kind = {row.kind: row for row in rows
                if row.data_class == "water level series"}
     assert set(by_kind) == {"measured", "predicted"}
@@ -146,7 +146,7 @@ def test_the_tide_gauge_states_the_record_and_the_prediction_apart():
 
 def test_the_nearest_station_is_what_a_listed_set_is_measured_from():
     row = load_spec_from_path(
-        _ROOT / "ocean/fetch_noaa_coops_tides/source.yaml").coverage[0]
+        _ROOT / "ocean/fetch_noaa_coops_tides/record.yaml").coverage[0]
     listed = row.extent.model_copy(update={"points": [
         CoveragePoint(id="8452660", lon=-71.32614, lat=41.504333),
         CoveragePoint(id="8461490", lon=-72.0900, lat=41.3614)]})
@@ -190,7 +190,7 @@ def test_the_channel_network_is_asked_for_in_the_sources_own_word():
     """The feature travels onto the param this source states it in, so a
     question names the network once and the tag set follows."""
     spec = load_spec_from_path(_ROOT / "hydrology" / "fetch_river_geometry"
-                               / "source.yaml")
+                               / "record.yaml")
     row, = spec.coverage
     assert row.ask["waterway_type"] == "need:of"
     assert row.word_for("channel network") == "default"

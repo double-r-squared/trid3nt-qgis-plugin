@@ -1,0 +1,52 @@
+id: fetch_mtbs_burn_severity
+types: []
+geometry: null
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: mtbs_burn_severity
+  error_prefix: MTBS
+  shape: record
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/EDW_MTBS_v1/FeatureServer/0
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    year_range:
+      type: int_range
+      required: false
+      default: null
+      min: 1984
+      max: 2100
+      error_suffix: YEAR_RANGE_INVALID
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    where_clauses:
+    - template: YEAR >= {year_range[0]} AND YEAR <= {year_range[1]}
+      require:
+      - year_range
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

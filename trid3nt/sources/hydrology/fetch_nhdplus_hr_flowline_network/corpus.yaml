@@ -1,0 +1,28 @@
+id: fetch_nhdplus_hr_flowline_network
+docstring: "Fetch the NHDPlus HR stream network in a box -> flowlines with topology and drainage area.\n\nWhat it\
+  \ does:\n    Queries USGS NHDPlus HR NetworkNHDFlowline (layer 3) over the box and pages\n    past the service's\
+  \ 2000-record cap. Each line carries ``nhdplusid``,\n    ``gnis_name``, ``ftype``, ``fcode``, ``hydroseq``, ``dnhydroseq``,\n\
+  \    ``levelpathi``, ``fromnode``, ``tonode``, ``wbarea_permanent_identifier``,\n    ``streamorde``, ``streamcalc``,\
+  \ ``totdasqkm`` (km2), ``slope`` (unitless), ``lengthkm``\n    (km), ``minelevsmo`` and ``maxelevsmo`` (cm).\n\
+  \nWhen to use:\n    - A model needs the streams in an area as lines with drainage area,\n      slope and downstream\
+  \ links.\n    - You need the network of a box, not the navigation from one point.\n\nWhen NOT to use:\n    - DO\
+  \ NOT use for navigation from one point - ``fetch_nhdplus_nldi_navigate``.\n    - DO NOT use for stream width,\
+  \ depth or roughness: NHD publishes none.\n    - DO NOT use for the polygon a wide river fills - ``fetch_nhd_water_surface``.\n\
+  \nParameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n\nReturns:\n    ``LayerURI``\
+  \ for a FlatGeobuf in EPSG:4326 of lines.\n    ``layer_type=\"vector\"``, ``role=\"primary\"``.\n\nCache: ``ttl_class=\"\
+  static-30d\"``, keyed on the box.\n\nErrors:\n    - ``NHDPLUS_HR_FLOWLINE_NETWORK_INPUT_INVALID``: a malformed\
+  \ box.\n    - ``NHDPLUS_HR_FLOWLINE_NETWORK_EMPTY``: no flowline in the box.\n    - ``NHDPLUS_HR_FLOWLINE_NETWORK_UPSTREAM_ERROR``:\
+  \ the NHD service failed.\n\nTier-1 free. No API key."
+caveats:
+- every flowline intersecting the box comes back WHOLE; ftype 558 ArtificialPath lines are the centrelines through
+  wide rivers and name the polygon they run through in wbarea_permanent_identifier
+- minelevsmo and maxelevsmo are CENTIMETERS and slope is unitless (USGS SIR 2025-5031, NHDPlusFlowlineVAA table);
+  totdasqkm is km2, lengthkm km
+- 'NHD publishes no stream width, depth, bed material or roughness: a line carries identity, topology and drainage
+  area only'
+- streamcalc differs from streamorde on a minor divergence path (the side branch where a river splits, down to where
+  it rejoins); drop_minor_divergences keeps the lines where they agree
+- more than 100000 lines in the box refuses by name rather than truncating
+- CONUS, Alaska, Hawaii and Puerto Rico (NHDPlus HR)
+intents: []
+search_intents: []

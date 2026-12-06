@@ -1,0 +1,88 @@
+id: fetch_goes_cloud_cover
+types:
+- data_class: cloud cover
+  extent:
+    kind: surface
+    note: the CONUS sector of GOES-19 east of 106 W and of GOES-18 west of it, where the point falls inside the
+      sector's grid
+geometry: point
+units: octa
+quantity: null
+area_independent: null
+resolution_m: 10000.0
+vertical_datum: null
+provenance: measured
+window:
+  series: true
+  earliest: '2022-05-11'
+  cadence: hourly scans chosen from 5-minute CONUS scans
+reach_km: null
+footprint:
+- - - -125.0
+    - 31.5
+  - - -106.0
+    - 31.5
+  - - -106.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+access:
+  schema_version: v1
+  source_class: goes_cloud
+  error_prefix: GOES_CLOUD
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    archive_s3:
+      url: https://noaa-goes19.s3.amazonaws.com/
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  params:
+    seed_point:
+      type: point
+      required: true
+    start_time:
+      type: str
+      required: false
+      schema_optional: true
+    end_time:
+      type: str
+      required: false
+      schema_optional: true
+  ingest:
+    delegate:
+      library: boto3
+      timeout_s: 900.0
+  hooks:
+    delegate: goes_cloud.read
+    delegate_validate: goes_cloud.validate
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: context
+    style:
+      kind: reference
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    kb_per_feature: 1.0
+    features_per_sq_deg: 200.0
+    floor_mb: 0.001
+  fields:
+    site:
+      field: site
+    time:
+      field: scan_start
+    cloud_cover:
+      field: cloud_octas
+      unit: octa

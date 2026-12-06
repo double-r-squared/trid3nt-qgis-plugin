@@ -1,6 +1,6 @@
 """Source-spec loader: schema validation, co-located corpus pickup, tree walk.
 
-``fetchers/**/source.yaml`` validates into a :class:`SourceSpec` keyed by name; a row without
+``fetchers/**/record.yaml`` validates into a :class:`SourceSpec` keyed by name; a row without
 inline ``corpus`` phrasings has them lifted from the sibling ``corpus.yaml``."""
 
 from __future__ import annotations
@@ -34,37 +34,32 @@ _OFFSET_FETCH = "fetch_vertical_datum_offset"
 
 
 class SpecLoadError(ValueError):
-    """A ``source.yaml`` failed to parse or validate against ``SourceSpec``."""
+    """A ``record.yaml`` failed to parse or validate against ``SourceSpec``."""
 
 
 def _fetchers_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def _read_sibling_corpus(source_yaml: Path, name: str) -> list[str]:
-    corpus_path = source_yaml.parent / "corpus.yaml"
-    if not corpus_path.exists():
-        return []
+def _read_sibling_corpus(record_path: Path) -> dict:
+    corpus_path = record_path.parent / "corpus.yaml"
     try:
-        with corpus_path.open() as fh:
-            data = yaml.safe_load(fh) or {}
-    except Exception:  # noqa: BLE001 -- best-effort corpus read (matches search_tools)
-        logger.warning("router.spec: failed to parse sibling corpus %s", corpus_path)
-        return []
+        data = yaml.safe_load(corpus_path.read_text()) or {}
+    except FileNotFoundError:
+        return {}
     if not isinstance(data, dict):
-        return []
-    phrasings = data.get(name) or []
-    return [str(q) for q in phrasings if isinstance(q, str)]
+        raise SpecLoadError(f"{corpus_path}: corpus must be a mapping")
+    return data
 
 
 @lru_cache(maxsize=1)
 def served_frames() -> frozenset[str]:
     """The vertical frames the offset fetch converts between, lower-cased, read off that row's own params."""
-    for path in sorted(_fetchers_root().rglob("source.yaml")):
+    for path in sorted(_fetchers_root().rglob("record.yaml")):
         with path.open() as fh:
             raw = yaml.safe_load(fh) or {}
-        if isinstance(raw, dict) and raw.get("name") == _OFFSET_FETCH:
-            stated = ((raw.get("params") or {}).get("from_frame") or {})
+        if isinstance(raw, dict) and raw.get("id") == _OFFSET_FETCH:
+            stated = (((raw.get("access") or {}).get("params") or {}).get("from_frame") or {})
             return frozenset(str(v).lower() for v in (stated.get("values") or ()))
     return frozenset()
 
@@ -150,7 +145,7 @@ def load_spec(data: dict, *, source_hint: str = "<dict>") -> SourceSpec:
 
 
 def load_spec_from_path(path: Path) -> SourceSpec:
-    """Load and validate one ``source.yaml``; an omitted or empty ``corpus`` is lifted from the sibling ``corpus.yaml``."""
+    """Load and validate one ``record.yaml``; an omitted or empty ``corpus`` is lifted from the sibling ``corpus.yaml``."""
     path = Path(path)
     try:
         with path.open() as fh:
@@ -163,23 +158,52 @@ def load_spec_from_path(path: Path) -> SourceSpec:
     if not isinstance(raw, dict):
         raise SpecLoadError(f"{path}: top-level YAML must be a mapping")
 
-    spec = load_spec(raw, source_hint=str(path))
-    if not spec.corpus:
-        sibling = _read_sibling_corpus(path, spec.name)
-        if sibling:
-            spec = spec.model_copy(update={"corpus": sibling})
-    return spec
+    access = dict(raw.get("access") or {})
+    access["name"] = raw.get("id")
+    normalize = dict(access.get("normalize") or {})
+    for field in ("units", "quantity"):
+        if raw.get(field) is not None:
+            normalize[field] = raw[field]
+    access["normalize"] = normalize
+    output = dict(access.get("output") or {})
+    if output.get("layer_type") == "vector" and raw.get("geometry") is not None:
+        style = dict(output.get("style") or {})
+        style["geometry"] = raw["geometry"]
+        output["style"] = style
+    access["output"] = output
+    coverage = []
+    for entry in raw.get("types") or []:
+        item = dict(entry)
+        for field in ("resolution_m", "vertical_datum", "provenance", "window", "reach_km", "footprint"):
+            if field not in item and field in raw:
+                item[field] = raw[field]
+        if "provenance" in item:
+            item["kind"] = item.pop("provenance")
+        if "vertical_datum" in item:
+            item["datum"] = item.pop("vertical_datum")
+        extent = dict(item.pop("extent", {}) or {})
+        rings = item.pop("footprint", None)
+        if rings is not None:
+            extent["rings"] = rings
+        item["extent"] = extent
+        coverage.append(item)
+    access["coverage"] = coverage
+    corpus = _read_sibling_corpus(path)
+    access["docstring"] = corpus.get("docstring")
+    access["caveats"] = corpus.get("caveats") or []
+    access["corpus"] = corpus.get("intents") or []
+    return load_spec(access, source_hint=str(path))
 
 
 def compose_specs_from_tree(root: Path | None = None) -> dict[str, SourceSpec]:
-    """Walk ``fetchers/**/source.yaml`` and return ``{name: SourceSpec}``; a malformed row is logged and skipped, a duplicate ``name`` is last-wins."""
+    """Walk ``fetchers/**/record.yaml`` and return ``{name: SourceSpec}``; a malformed row is logged and skipped, a duplicate ``name`` is last-wins."""
     base = Path(root) if root is not None else _fetchers_root()
     composed: dict[str, SourceSpec] = {}
-    for spath in sorted(base.rglob("source.yaml")):
+    for spath in sorted(base.rglob("record.yaml")):
         try:
             spec = load_spec_from_path(spath)
         except SpecLoadError:
-            logger.warning("router.spec: skipping invalid source.yaml at %s", spath, exc_info=True)
+            logger.warning("router.spec: skipping invalid record.yaml at %s", spath, exc_info=True)
             continue
         if spec.name in composed:
             logger.warning(

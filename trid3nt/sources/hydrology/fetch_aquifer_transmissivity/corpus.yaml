@@ -1,0 +1,47 @@
+id: fetch_aquifer_transmissivity
+docstring: "Effective transmissivity of the shallow (surficial, unconfined) groundwater\nsystem.\n\n**What it does:**\
+  \ Windowed read of a staged CONUS transmissivity raster to a\nCRS-tagged GeoTIFF over the requested bbox. Pixel\
+  \ values are M2/DAY --\ntransmissivity, the product of hydraulic conductivity and saturated\nthickness (T = K\
+  \ x b), which governs how readily groundwater moves\nhorizontally through the shallow system. This is the USGS\
+  \ Zell & Sanford\n(2020) release's headline PEST-calibrated field: 75 steady-state\ngroundwater-flow models of\
+  \ the shallow groundwater system at 250 m,\ncalibrated against\nlong-term average water levels in observation\
+  \ wells, perennial streams and\nmapped wetlands.\n\n**When to use:**\n- Answering \"how transmissive is the shallow\
+  \ aquifer here\", \"how easily does\n  groundwater move through this area\", \"what is the shallow-system\n  transmissivity\
+  \ for this county\".\n- Comparing regional groundwater flow capacity: the release's own headline\n  finding is\
+  \ that transmissivity runs far LOWER in the western CONUS than\n  the eastern CONUS on the median (a handful of\
+  \ high-transmissivity western\n  alluvial basins invert this on the mean, so compare medians).\n- Setting up or\
+  \ sanity-checking a regional groundwater model: T = K x b, so\n  this is a consistency check against ``fetch_aquifer_thickness``\
+  \ and a\n  hydraulic-conductivity estimate, or a direct NPF/LPF input.\n- Screening for groundwater contaminant\
+  \ transport or well-yield potential at\n  a regional (not site) scale -- higher transmissivity means faster lateral\n\
+  \  spread and higher sustainable yield, all else equal.\n\n**When NOT to use:**\n- DO NOT use for a NAMED or CONFINED\
+  \ aquifer (Ogallala/High Plains, Floridan,\n  Gulf Coast, any deep unit). This is the surficial system only.\n\
+  - DO NOT read the west-vs-east claim off a MEAN -- read it off the median;\n  the western tail is heavy.\n- DO\
+  \ NOT use for a date, season, drought, or pumping response -- one\n  long-term-average steady state.\n- DO NOT\
+  \ treat a single pixel as a pumping-test transmissivity for a specific\n  well. It is a regional model value at\
+  \ 250 m resolution.\n\n**Parameters:**\n- ``bbox`` (tuple[float, float, float, float]): ``(min_lon, min_lat,\n\
+  \  max_lon, max_lat)`` in EPSG:4326. Required. Example for Story County, Iowa:\n  ``(-93.70, 41.86, -93.20, 42.21)``.\n\
+  \n**Returns:** A ``LayerURI`` pointing at a GeoTIFF in the cache bucket.\n``layer_type=\"raster\"``, ``role=\"\
+  primary\"``, ``units=\"m2/day\"``,\n``quantity=\"aquifer_transmissivity\"``. EPSG:4326, float32, NaN nodata,\n\
+  1/450 degree cells (about 247 m) from the native 250 m Albers model grid."
+caveats:
+- An AOI outside the staged envelope raises AQUIFER_TRANSMISSIVITY_INPUT_INVALID naming it.
+- 'This is the release''s HEADLINE PEST-calibrated field: the 75 subdomain groundwater-flow models were calibrated
+  against long-term average water levels, and the published transmissivity is the converged solution''s post-processed
+  output, not an input the models were handed. It is not an independent measurement of any single well or borehole.'
+- LONG-TERM AVERAGE steady state driven by 1985-2015 mean recharge -- it resolves no season, drought, or pumping
+  response.
+- 'TRANSMISSIVITY IS LOWER IN THE WEST THAN THE EAST, on the MEDIAN: CONUS-wide, the median west of 100W is far
+  below the median east of 100W (the paper''s own headline regional finding). Do not read this off the MEAN -- a
+  handful of western alluvial basins run past 100,000 m2/day and pull the western mean above the eastern one; the
+  median is where the paper''s claim actually shows.'
+- 'SURFICIAL/UNCONFINED system only: this is the shallow model''s transmissivity, not the transmissivity of any
+  deep or confined unit. It says nothing about the Ogallala, the Floridan, or any named confined aquifer.'
+- 'T = K x b: this is the numerator fetch_aquifer_thickness divides by the model''s own hydraulic-conductivity mosaic
+  to recover saturated thickness. A cell where this reads near zero is a near-dry or very-low-conductivity model
+  cell, not a data gap.'
+- 'Off the model''s active domain the raster is NODATA and the read raises AQUIFER_TRANSMISSIVITY_EMPTY -- the same
+  masking as fetch_water_table_depth and fetch_aquifer_thickness (they share one cleaning rule): a cell whose published
+  transmissivity is negative is masked in every product built from this release, since T = K * b with K > 0 and
+  b >= 0 makes a negative T impossible.'
+intents: []
+search_intents: []

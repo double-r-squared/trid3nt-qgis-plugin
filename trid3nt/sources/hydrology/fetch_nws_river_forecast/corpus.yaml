@@ -1,0 +1,37 @@
+id: fetch_nws_river_forecast
+docstring: "Fetch NWS river-forecast gauges + flood categories as a Point FlatGeobuf.\n\nRetrieves the NWS / National\
+  \ Water Prediction Service (AHPS/NWPS) river\nforecast points inside ``bbox`` and returns one Point feature per\
+  \ gauge,\neach carrying:\n\n  - the OBSERVED river stage (``obs_stage_ft``) and flow (``obs_flow_kcfs``),\n  -\
+  \ the FORECAST river stage (``fcst_stage_ft``) and flow (``fcst_flow_kcfs``),\n  - the whole NWPS gauge record\
+  \ under its own names (nested names dotted: ``lid``,\n    ``usgsId``, ``name``, ``status.observed.floodCategory``,\
+  \ ``status.forecast.floodCategory``\n    (``no_flooding`` / ``action`` / ``minor`` / ``moderate`` / ``major``\
+  \ or an operational state),\n    ``rfc.abbreviation``, ``wfo.abbreviation``, ``state.abbreviation``, the valid\
+  \ times).\n\nThis is the flood-warning surface: USGS NWIS (``fetch_usgs_nwis_gauges``) is\nthe raw instrument\
+  \ record and NWM (``fetch_noaa_nwm_streamflow``) is modeled\nreach flow; this tool is the NWS forecast + flood-category\
+  \ source.\n\nArgs:\n    bbox: ``(west, south, east, north)`` in EPSG:4326. REQUIRED unless\n        ``gauge_id``\
+  \ is given.\n    include_thresholds: when True, fetch each gauge's flood-category\n        threshold stages (``flood.categories.action.stage``\
+  \ /\n        ``minor`` / ``moderate`` / ``major``, ft) via a per-gauge\n        detail call (bounded to the first\
+  \ ~60 gauges). OFF by default to\n        keep the tool a single HTTP request. Always ON in ``gauge_id``\n   \
+  \     mode (the detail body carries the thresholds for free).\n    gauge_id: Optional NWS location id (lid, e.g.\
+  \ ``\"CIDI4\"`` - NOT a\n        USGS site number) selecting a SINGLE gauge via the NWPS detail\n        endpoint;\
+  \ ``bbox`` is then optional/ignored. Use a bbox query\n        first to discover lids.\n    include_series: when\
+  \ True, fetch each gauge's ``/stageflow`` observed\n        + forecast time series (bounded to the first ~12 gauges)\
+  \ and add:\n        ``fcst_crest_stage_ft`` / ``fcst_crest_time`` (the forecast CREST\n        - the max forecast\
+  \ stage and when it occurs) plus\n        ``obs_series`` (most-recent ~96 observed points) and ``fcst_series``\
+  \ (full forecast),\n        JSON of NWPS's own readings (``validTime``, ``primary`` stage ft, ``secondary`` flow\
+  \ kcfs), plus the gauge zero\n        ``gauge_datum_ft`` (ft) and its frame ``vertical_datum``. OFF by default.\n\
+  \nReturns:\n    A vector ``LayerURI`` (FlatGeobuf, Point, EPSG:4326).\n\nRaises:\n    NwsRiverForecastInputError:\
+  \ bbox and gauge_id both missing / malformed.\n    NwsRiverForecastBboxTooLargeError: bbox implausibly large.\n\
+  \    NwsRiverForecastNoGaugesError: zero forecast gauges in the bbox, or\n        an unknown gauge_id.\n    NwsRiverForecastUpstreamError:\
+  \ NWPS API / network failure.\n\nTier-1 free. No API key."
+caveats:
+- 'a stage is a height above the gauge''s own zero: ``gauge_datum_ft`` is that zero''s elevation and ``vertical_datum``
+  the frame it is counted from (NGVD29 or NAVD88), both off the gauge''s NWPS detail record and stated only when
+  the record lists one frame; the NWPS API schema gives the value no unit, and the NWPS Product and Users Guide
+  v2.1 (weather.gov/media/owp/operations/nwps_user_guide.pdf, p.8) gives absolute elevation on NAVD 88 or NGVD 29
+  in feet, which is the unit stated here'
+- NWS/NWPS (AHPS) river-forecast gauges with observed + forecast stage and flood category. Optional per-gauge threshold
+  + stageflow-series enrichment (bounded, best-effort). A bbox with no forecast gauge -> a typed NO_GAUGES empty
+  answer; a named lid that does not exist -> a typed input error. No API key.
+intents: []
+search_intents: []

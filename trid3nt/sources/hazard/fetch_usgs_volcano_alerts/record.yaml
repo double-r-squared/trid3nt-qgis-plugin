@@ -1,0 +1,54 @@
+id: fetch_usgs_volcano_alerts
+types: []
+geometry: point
+units: alert level
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: usgs_volcano_alerts
+  shape: vector-fgb
+  supports_global_query: true
+  empty_error_suffix: NO_VOLCANOES
+  endpoints:
+    monitored:
+      url: https://volcanoes.usgs.gov/hans-public/api/volcano/getMonitoredVolcanoes
+    us_volcanoes:
+      url: https://volcanoes.usgs.gov/hans-public/api/volcano/getUSVolcanoes
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: false
+      schema_optional: true
+      quantize: round_6dp
+  hooks:
+    parse_response: usgs_volcano.parse_response
+  ingest:
+    access: http_json
+    request:
+      endpoint:
+      - monitored
+      - us_volcanoes
+    properties:
+    - alert_rank
+    - color_rank
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    bbox_from_features:
+      pad: 0.25
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.002
+    floor_mb: 0.001
+    ceil_mb: 5.0

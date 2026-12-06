@@ -149,7 +149,7 @@ def test_pilot_docstring_is_twin_verbatim(name: str) -> None:
     """The promoted tool carries the row docstring (== twin, drives the index)."""
     entry = SOURCE_ENTRIES[name]
     spec = _SPECS[name]
-    assert spec.docstring, f"{name} source.yaml lost its docstring"
+    assert spec.docstring, f"{name} record.yaml lost its docstring"
     # The promoted callable's __doc__ IS the row docstring verbatim (the sole
     # source of the declaration description + the retrieval-index document).
     assert entry.fn.__doc__ == spec.docstring

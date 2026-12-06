@@ -1,0 +1,81 @@
+id: fetch_administrative_boundaries
+types: []
+geometry: polygon
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: admin_boundaries
+  error_prefix: ADMIN_BOUNDARY
+  input_error_suffix: ERROR
+  empty_error_suffix: EMPTY
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    state:
+      url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0
+    county:
+      url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1
+    place:
+      url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4
+    cdp:
+      url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/5
+    zcta:
+      url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    level:
+      type: enum
+      required: true
+      values:
+      - state
+      - county
+      - place
+      - cdp
+      - zcta
+      error_suffix: LEVEL_INVALID
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    name:
+      type: str
+      required: false
+      default: null
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: materialise
+    endpoint_by_param:
+      param: level
+      map:
+        state: state
+        county: county
+        place: place
+        cdp: cdp
+        zcta: zcta
+    where_clauses:
+    - template: NAME='{name}'
+      require:
+      - name
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: context
+    style:
+      kind: reference
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 2.0
+    floor_mb: 0.05
+    ceil_mb: 20.0
