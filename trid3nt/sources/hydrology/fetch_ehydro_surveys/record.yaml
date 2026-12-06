@@ -1,4 +1,8 @@
 id: fetch_ehydro_surveys
+items:
+  kind: query
+  endpoint: index
+  datetime_field: surveydateend
 types:
 - data_class: bathymetry
   extent:

@@ -47,3 +47,35 @@ def test_index_rows_join_by_entry_not_position(monkeypatch):
     monkeypatch.setattr(catalog, "search", search)
     choice, _ = matching.ranked_choice(Need(slot="ground", data_class="terrain", aoi=(0, 0, 10, 1)))
     assert choice.rows[0].resolution == "100 m"
+
+
+def test_item_failure_ranks_undisclosed_after_measured_fraction(monkeypatch):
+    from trid3nt.sources import catalog
+    measured, unknown = _surface(0, 10, 100), _surface(0, 10, 1)
+    rows = [('unknown', unknown), ('measured', measured)]
+    monkeypatch.setattr(catalog, 'search', lambda *args, **kwargs: [
+        {'id': 'unknown', 'entry_key': catalog.entry_key(unknown), 'fraction': None, 'coverage_error': 'upstream timeout'},
+        {'id': 'measured', 'entry_key': catalog.entry_key(measured), 'fraction': .2}])
+    _, names = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)
+    assert names == ('measured', 'unknown')
+
+
+def test_item_recency_breaks_otherwise_equal_rank(monkeypatch):
+    from trid3nt.sources import catalog
+    older, newer = _surface(0, 10, 10), _surface(0, 10, 10)
+    rows = [('older', older), ('newer', newer)]
+    monkeypatch.setattr(catalog, 'search', lambda *args, **kwargs: [
+        {'id': 'older', 'entry_key': catalog.entry_key(older), 'fraction': 1, 'latest': '2021-01-01T00:00:00Z'},
+        {'id': 'newer', 'entry_key': catalog.entry_key(newer), 'fraction': 1, 'latest': '2022-01-01T00:00:00Z'}])
+    _, names = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)
+    assert names == ('newer', 'older')
+
+
+def test_empty_item_result_is_excluded(monkeypatch):
+    from trid3nt.sources import catalog
+    coverage = _surface(0, 10, 1)
+    monkeypatch.setattr(catalog, 'search', lambda *args, **kwargs: [
+        {'id': 'empty', 'entry_key': catalog.entry_key(coverage), 'fraction': 0}])
+    choice, names = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), [('empty', coverage)])
+    assert not names
+    assert choice.rows[0].excluded.startswith('does not reach this place')

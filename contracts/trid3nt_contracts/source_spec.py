@@ -337,6 +337,17 @@ class DispatchSpec(ContractModel):
 
 
 
+class ItemSpec(ContractModel):
+    """How the catalog obtains a source's item footprints."""
+
+    kind: Literal["query", "manifest"]
+    endpoint: str
+    format: Literal["arcgis", "stac"] = "arcgis"
+    collections: list[str] = Field(default_factory=list)
+    where: str = "1=1"
+    datetime_field: str = ""
+
+
 class SourceSpec(ContractModel):
     """A single data source's router specification; ``name`` IS its registry key.
     ``ingest`` and ``join`` stay flexible dicts because they vary per shape;
@@ -389,6 +400,7 @@ class SourceSpec(ContractModel):
     # What this source covers, as the match reads it: one row per data class served (class, where, time, cell,
     # zero, value units). The only statement of coverage; a source with no row is never matched but stays model-callable.
     coverage: list[Coverage] = Field(default_factory=list)
+    items: ItemSpec | None = None
 
     #: The members every record of this source reads by: canonical name -> its own field or a cited number.
     fields: FieldMap = Field(default_factory=dict)
@@ -407,6 +419,12 @@ class SourceSpec(ContractModel):
         """The token ``error_code`` is stamped from: ``error_prefix`` when the
         row pins one, else ``source_class`` upper-cased."""
         return self.error_prefix or self.source_class.upper()
+
+    @model_validator(mode="after")
+    def _validate_item_endpoint(self) -> "SourceSpec":
+        if self.items is not None and self.items.endpoint not in self.endpoints:
+            raise ValueError("items.endpoint must name a declared endpoint")
+        return self
 
     @model_validator(mode="after")
     def _validate_one_row_per_class(self) -> "SourceSpec":

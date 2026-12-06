@@ -188,6 +188,7 @@ def load_spec_from_path(path: Path) -> SourceSpec:
         item["extent"] = extent
         coverage.append(item)
     access["coverage"] = coverage
+    access["items"] = raw.get("items")
     corpus = _read_sibling_corpus(path)
     access["docstring"] = corpus.get("docstring")
     access["caveats"] = corpus.get("caveats") or []

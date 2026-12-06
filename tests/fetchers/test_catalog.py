@@ -94,3 +94,107 @@ def test_default_index_rebuilds_when_loaded_record_changes(monkeypatch, tmp_path
     second = catalog.index(cache_dir=tmp_path)
     assert first != second
     assert catalog.search((0, 0, 10, 1), "terrain", table=second)[0]["fraction"] == pytest.approx(1)
+
+
+def test_item_query_union_and_failure(tmp_path, monkeypatch):
+    from trid3nt.sources import catalog
+    root, cache = tmp_path / 'rows', tmp_path / 'cache'
+    path = _record(root, 'items', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=cache)
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, aoi: (
+        [__import__('shapely').geometry.box(0, 0, 2, 1),
+         __import__('shapely').geometry.box(1, 0, 3, 1)], None))
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] == pytest.approx(.3, abs=1e-5)
+    catalog._item_cache.clear()
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, aoi: (_ for _ in ()).throw(RuntimeError('upstream broke')))
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] is None
+    assert 'upstream broke' in row['coverage_error']
+
+
+def test_arcgis_query_uses_published_polygons_and_reports_errors(tmp_path, monkeypatch):
+    import requests
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'query_row', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {'type': 'FeatureCollection', 'features': [
+                {'geometry': {'type': 'Polygon', 'coordinates': [[[0, 0], [3, 0], [3, 1], [0, 1], [0, 0]]]}, 'properties': {}}]}
+    monkeypatch.setattr(requests, 'get', lambda *args, **kwargs: Response())
+    catalog._item_cache.clear()
+    assert search((0, 0, 10, 1), 'terrain', table=table)[0]['fraction'] == pytest.approx(.3, abs=1e-5)
+    catalog._item_cache.clear()
+    monkeypatch.setattr(requests, 'get', lambda *args, **kwargs: (_ for _ in ()).throw(requests.Timeout('upstream timeout')))
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] is None
+    assert row['coverage_error'] == 'upstream timeout'
+
+
+def test_item_query_empty_is_zero(tmp_path, monkeypatch):
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'empty', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    catalog._item_cache.clear()
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([], []))
+    assert search((0, 0, 10, 1), 'terrain', table=table)[0]['fraction'] == 0
+
+
+def test_stac_query_paginates_and_keeps_item_dates(tmp_path, monkeypatch):
+    import requests
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'stac_items', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data', 'format': 'stac', 'collections': ['terrain']}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    pages = [
+        {'type': 'FeatureCollection', 'features': [{'geometry': {'type': 'Polygon', 'coordinates': [[[0, 0], [2, 0], [2, 1], [0, 1], [0, 0]]]}, 'properties': {'datetime': '2021-01-01T00:00:00Z'}}], 'links': [{'rel': 'next', 'href': 'https://example.com/next'}]},
+        {'type': 'FeatureCollection', 'features': [{'geometry': {'type': 'Polygon', 'coordinates': [[[1, 0], [3, 0], [3, 1], [1, 1], [1, 0]]]}, 'properties': {'datetime': '2022-01-01T00:00:00Z'}}], 'links': []},
+    ]
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return pages.pop(0)
+    monkeypatch.setattr(requests, 'get', lambda *args, **kwargs: Response())
+    catalog._item_cache.clear()
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] == pytest.approx(.3, abs=1e-5)
+    assert row['latest'] == '2022-01-01T00:00:00Z'
+
+
+def test_item_results_are_cached_by_source_and_bbox(tmp_path, monkeypatch):
+    from shapely.geometry import box
+    from trid3nt.sources import catalog
+    root = tmp_path / 'rows'
+    path = _record(root, 'cached_items', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'query', 'endpoint': 'data'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    calls = []
+    def query(spec, bounds):
+        calls.append(bounds)
+        return [box(0, 0, 3, 1)], []
+    catalog._item_cache.clear()
+    monkeypatch.setattr(catalog, '_query_items', query)
+    search((0, 0, 10, 1), 'terrain', table=table)
+    search((0, 0, 10, 1), 'terrain', table=table)
+    search((0, 0, 9, 1), 'terrain', table=table)
+    assert len(calls) == 2

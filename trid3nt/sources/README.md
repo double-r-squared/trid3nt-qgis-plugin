@@ -51,3 +51,7 @@ The session's `fetch` tool resolves a source or held request through this catalo
 | `<group>/<spec>/hooks.py` | One row's own `build_request` / `parse_response` overrides - what the row cannot declare, beside the row, registered by the tree walk. |
 | `_router/transforms/` | Post-fetch shaping: the tiled mosaic - a bbox split over the tile size, each tile through the executor, merged first-non-nodata. |
 | `_router/transport/` | The one retry authority: the pooled HTTP client, the GDAL read policy every remote raster opens under, staged-object resolution, zip-object reads, and their typed errors. |
+
+A source may declare `items` to refine its collection footprint using the
+polygons its own endpoint publishes. The catalog unions intersecting items;
+when the endpoint fails, coverage is undisclosed and the error is shown.

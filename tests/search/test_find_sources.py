@@ -325,3 +325,15 @@ async def test_an_unknown_handle_refuses_and_the_declarative_form_still_calls_by
         resolve_fetch({"source": "S9"}, case)
     assert resolve_fetch({"source": "survey", "args": {"bbox": [0, 0, 1, 1]}}) == (
         "fetch_survey", {"bbox": [0, 0, 1, 1]})
+
+
+@pytest.mark.asyncio
+async def test_item_query_error_is_shown_as_undisclosed(world, monkeypatch, case):
+    from trid3nt.sources import catalog
+    coverage = surface()
+    world([('fetch_survey', coverage)])
+    monkeypatch.setattr(catalog, 'search', lambda *args, **kwargs: [
+        {'id': 'fetch_survey', 'entry_key': catalog.entry_key(coverage),
+         'fraction': None, 'coverage_error': 'upstream timeout'}])
+    found = await find_sources('bathymetry', PORTLAND_BOX)
+    assert found['results'][0]['coverage'] == 'undisclosed: upstream timeout'

@@ -129,10 +129,12 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
     by_quantity = bool(need.of) and need.of in {
         _quantity(name) for name, _coverage in rows}
     fractions = {}
+    item_dates = {}
     if need.aoi is not None:
         from trid3nt.sources.catalog import entry_key, search
         found = search(need.aoi, need.data_class, **({} if default_candidates else {"candidates": rows}))
         fractions = {(item["id"], item["entry_key"]): item["fraction"] for item in found}
+        item_dates = {(item["id"], item["entry_key"]): item.get("latest") for item in found}
     from trid3nt.sources.catalog import entry_key
     for position, (name, coverage) in enumerate(rows):
         reason = (_no_moment(need, coverage) or _unaskable(name, coverage, need, supplied=supplied)
@@ -141,7 +143,14 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
         if reason:
             dropped.append(_option(name, coverage, need, excluded=reason))
             continue
-        kept.append((_rank(need, coverage, fractions.get((name, entry_key(coverage)))), name, coverage))
+        latest = item_dates.get((name, entry_key(coverage)))
+        rank_coverage = coverage
+        if latest is not None:
+            from datetime import datetime, timezone
+            instant = (datetime.fromtimestamp(float(latest) / 1000, tz=timezone.utc).isoformat()
+                       if isinstance(latest, (int, float)) else str(latest))
+            rank_coverage = coverage.model_copy(update={"window": coverage.window.model_copy(update={"latest": instant})})
+        kept.append((_rank(need, rank_coverage, fractions.get((name, entry_key(coverage)))), name, coverage))
     kept.sort(key=lambda row: row[0])
     survivors = [_option(name, coverage, need) for _key, name, coverage in kept]
     tie = len(kept) > 1 and kept[0][0] == kept[1][0]

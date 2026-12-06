@@ -114,11 +114,19 @@ async def find_sources(
     shown = [option for option in choice.rows if not option.excluded or (
         needed(option.fetcher, rows[(option.fetcher, option.kind)], asked)
         and not excluded(asked, rows[(option.fetcher, option.kind)], option.fetcher))]
+    errors = {}
+    if asked.aoi is not None:
+        from trid3nt.sources.catalog import search
+        errors = {row["id"]: row.get("coverage_error") for row in search(asked.aoi, data_class, candidates=candidates)
+                  if row.get("coverage_error")}
     found: dict[str, Any] = {
         "results": [_row(choice, option, bbox, asked) for option in shown],
         "sentence": choice.sentence,
         "tie": choice.tie,
     }
+    for row in found["results"]:
+        if row["source"] in errors:
+            row["coverage"] = f"undisclosed: {errors[row['source']]}"
     away = [f"{option.fetcher}: {option.excluded}; edit: "
             + remedy(rows[(option.fetcher, option.kind)], asked)
             for option in choice.rows if option not in shown]

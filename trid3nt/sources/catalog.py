@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 
 import duckdb
 import geopandas as gpd
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon, box, shape
 from shapely.ops import unary_union
 
 from trid3nt.sources._router.registration import declared_specs
 from trid3nt.sources._router.spec import compose_specs_from_tree
 from trid3nt.errors import DeclarativeError
+
+
+logger = logging.getLogger(__name__)
 
 
 class SpatialExtensionError(DeclarativeError):
@@ -60,13 +64,14 @@ def index(*, root: Path | None = None, cache_dir: Path | None = None) -> Path:
             rings = row.extent.rings
             footprint = unary_union([Polygon(ring) for ring in rings]) if rings else None
             rows.append({"id": name, "entry_key": key, "data_type": row.data_class, "shape": shape,
-                         "resolution_m": row.resolution_m, "footprint": footprint})
+                         "resolution_m": row.resolution_m, "footprint": footprint,
+                         "item_spec": spec.model_dump_json() if getattr(spec, "items", None) else None})
     digest = hashlib.sha256(json.dumps(key_rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     cache = Path(cache_dir) if cache_dir is not None else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "trid3nt" / "catalog"
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / f"{digest}.parquet"
     if not target.exists():
-        frame = gpd.GeoDataFrame(rows, columns=["id", "entry_key", "data_type", "shape", "resolution_m", "footprint"], geometry="footprint", crs="EPSG:4326")
+        frame = gpd.GeoDataFrame(rows, columns=["id", "entry_key", "data_type", "shape", "resolution_m", "footprint", "item_spec"], geometry="footprint", crs="EPSG:4326")
         frame.to_parquet(target, index=False)
     return target
 
@@ -81,7 +86,7 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
     sql = """
         WITH a AS (SELECT ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true) AS g),
         matches AS (
-            SELECT id, entry_key, data_type, shape, resolution_m,
+            SELECT id, entry_key, data_type, shape, resolution_m, item_spec,
                 CASE WHEN footprint IS NULL THEN NULL ELSE
                   ST_Area(ST_Intersection(ST_Transform(footprint, 'EPSG:4326', 'EPSG:6933', always_xy := true), a.g)) / ST_Area(a.g)
                 END AS fraction
@@ -94,16 +99,141 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
             sql = sql.replace("FROM source CROSS JOIN a", "FROM read_parquet(?) source CROSS JOIN a")
         else:
             values = []
+            specs = declared_specs()
             for name, coverage in candidates:
                 rings = coverage.extent.rings
                 footprint = unary_union([Polygon(ring) for ring in rings]) if rings else None
                 values.append((name, entry_key(coverage), coverage.data_class, "", coverage.resolution_m,
-                               None if footprint is None else footprint.wkb))
-            connection.execute("CREATE TEMP TABLE candidate_rows (id VARCHAR, entry_key VARCHAR, data_type VARCHAR, shape VARCHAR, resolution_m DOUBLE, wkb BLOB)")
+                               None if footprint is None else footprint.wkb,
+                               specs[name].model_dump_json() if name in specs and getattr(specs[name], "items", None) else None))
+            connection.execute("CREATE TEMP TABLE candidate_rows (id VARCHAR, entry_key VARCHAR, data_type VARCHAR, shape VARCHAR, resolution_m DOUBLE, wkb BLOB, item_spec VARCHAR)")
             if values:
-                connection.executemany("INSERT INTO candidate_rows VALUES (?, ?, ?, ?, ?, ?)", values)
-            connection.execute("CREATE TEMP VIEW source AS SELECT id, entry_key, data_type, shape, resolution_m, ST_GeomFromWKB(wkb) AS footprint FROM candidate_rows")
+                connection.executemany("INSERT INTO candidate_rows VALUES (?, ?, ?, ?, ?, ?, ?)", values)
+            connection.execute("CREATE TEMP VIEW source AS SELECT id, entry_key, data_type, shape, resolution_m, ST_GeomFromWKB(wkb) AS footprint, item_spec FROM candidate_rows")
         args = [area.wkt] + ([str(path)] if candidates is None else []) + [data_type, geometry, geometry]
         result = connection.execute(sql, args)
         names = [column[0] for column in result.description]
-        return [dict(zip(names, row)) for row in result.fetchall()]
+        rows = [dict(zip(names, row)) for row in result.fetchall()]
+        for row in rows:
+            raw = row.pop("item_spec")
+            if not raw or row["fraction"] == 0:
+                continue
+            from trid3nt_contracts.source_spec import SourceSpec
+            spec = SourceSpec.model_validate_json(raw)
+            try:
+                geometries, dates = _cached_items(spec, area.bounds)
+                latest = max((date for geometry, date in (dates or []) if geometry.intersects(area)),
+                             key=_date_order, default=None)
+                footprint = unary_union(geometries)
+                row["fraction"] = connection.execute(
+                    "SELECT ST_Area(ST_Intersection(ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true), ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true))) / ST_Area(ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true))",
+                    [footprint.wkt, area.wkt, area.wkt]).fetchone()[0]
+                row["latest"] = latest
+            except Exception as exc:
+                logger.warning("%s item query failed: %s", spec.name, exc)
+                row["fraction"] = None
+                row["coverage_error"] = str(exc)
+        return sorted(rows, key=lambda r: (r["fraction"] is None, -(r["fraction"] or 0)))
+
+
+def _query_items(spec, bounds):
+    import requests
+
+    url = str(spec.endpoints[spec.items.endpoint].url)
+    if spec.items.format == "stac":
+        return _query_stac(spec, bounds, url)
+    params = {"f": "geojson", "where": spec.items.where,
+              "geometry": ",".join(str(x) for x in bounds),
+              "geometryType": "esriGeometryEnvelope", "inSR": "4326", "outSR": "4326",
+              "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "true",
+              "outFields": "*", "resultRecordCount": 2000}
+    geometries, dates = [], []
+    for offset in range(0, 100000, 2000):
+        response = requests.get(url, params={**params, "resultOffset": offset}, timeout=60)
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("type") != "FeatureCollection" or not isinstance(payload.get("features"), list):
+            raise ValueError(str(payload))
+        features = payload["features"]
+        for feature in features:
+            geometry = shape(feature["geometry"])
+            if geometry.geom_type not in ("Polygon", "MultiPolygon"):
+                raise ValueError(f"item has {geometry.geom_type} geometry")
+            geometries.append(geometry)
+            date = feature.get("properties", {}).get(spec.items.datetime_field)
+            if date is not None:
+                dates.append((geometry, date))
+        if not payload.get("exceededTransferLimit") and len(features) < 2000:
+            return geometries, dates
+    raise ValueError("item query exceeded pagination limit")
+
+
+_item_cache = {}
+
+def _cached_items(spec, bounds):
+    from trid3nt.sources.cache import ttl_bucket_vintage
+
+    ttl = spec.cache.ttl_class
+    key = (spec.name, spec.model_dump_json(), tuple(bounds), ttl_bucket_vintage(ttl))
+    if ttl != "live-no-cache" and key in _item_cache:
+        value = _item_cache[key]
+    else:
+        try:
+            value = _query_items(spec, bounds)
+        except Exception as exc:
+            value = exc
+        if ttl != "live-no-cache":
+            _item_cache[key] = value
+    if isinstance(value, Exception):
+        raise value
+    return value
+
+
+def _query_stac(spec, bounds, url):
+    from urllib.parse import urljoin, urlsplit
+    import requests
+
+    params = {"bbox": ",".join(str(x) for x in bounds), "limit": 100}
+    if spec.items.collections:
+        params["collections"] = ",".join(spec.items.collections)
+    geometries, dates = [], []
+    origin = urlsplit(url).netloc
+    method, body = "GET", None
+    for _ in range(1000):
+        response = (requests.get(url, params=params, timeout=60) if method == "GET"
+                    else requests.post(url, json=body, timeout=60))
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("type") != "FeatureCollection" or not isinstance(payload.get("features"), list):
+            raise ValueError(str(payload))
+        for feature in payload["features"]:
+            geometry = shape(feature["geometry"])
+            if geometry.geom_type not in ("Polygon", "MultiPolygon"):
+                raise ValueError(f"item has {geometry.geom_type} geometry")
+            geometries.append(geometry)
+            date = feature.get("properties", {}).get(spec.items.datetime_field or "datetime")
+            if date is not None:
+                dates.append((geometry, date))
+        next_link = next((link for link in payload.get("links", []) if link.get("rel") == "next"), None)
+        if next_link is None:
+            return geometries, dates
+        method = next_link.get("method", "GET").upper()
+        if method not in ("GET", "POST"):
+            raise ValueError(f"unsupported STAC next method: {method}")
+        body = next_link.get("body")
+        url = urljoin(url, next_link["href"])
+        if urlsplit(url).netloc != origin:
+            raise ValueError("STAC next link changes upstream")
+        params = None
+    raise ValueError("STAC item query exceeded pagination limit")
+
+
+def _date_order(value):
+    from datetime import datetime, timezone
+
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value / 1000, tz=timezone.utc).timestamp()
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError(f"item datetime has no timezone: {value}")
+    return parsed.timestamp()
