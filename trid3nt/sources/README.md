@@ -55,3 +55,6 @@ The session's `fetch` tool resolves a source or held request through this catalo
 A source may declare `items` to refine its collection footprint using the
 polygons its own endpoint publishes. The catalog unions intersecting items;
 when the endpoint fails, coverage is undisclosed and the error is shown.
+CUDEM's item index is built with `venvs/agent/bin/python scripts/harvest_cudem_items.py`;
+without that index its item coverage is undisclosed. The output is stored beside
+the catalog index and can be rebuilt from the source manifest.

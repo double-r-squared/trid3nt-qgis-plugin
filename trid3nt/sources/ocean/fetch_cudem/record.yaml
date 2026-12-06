@@ -1,4 +1,7 @@
 id: fetch_cudem
+items:
+  kind: manifest
+  endpoint: data
 types:
 - data_class: bathymetry
   extent:

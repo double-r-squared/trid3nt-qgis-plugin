@@ -198,3 +198,46 @@ def test_item_results_are_cached_by_source_and_bbox(tmp_path, monkeypatch):
     search((0, 0, 10, 1), 'terrain', table=table)
     search((0, 0, 9, 1), 'terrain', table=table)
     assert len(calls) == 2
+
+
+def test_manifest_items_join_by_record_id(tmp_path, monkeypatch):
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("unexpected network")))
+    import geopandas as gpd
+    from shapely.geometry import box
+    root, cache = tmp_path / 'rows', tmp_path / 'index'
+    for name in ('tiles_a', 'tiles_b'):
+        path = _record(root, name, _box(0, 10))
+        record = yaml.safe_load(path.read_text())
+        record['items'] = {'kind': 'manifest', 'endpoint': 'data'}
+        path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=cache)
+    gpd.GeoDataFrame({'id': ['tiles_a', 'tiles_b'], 'footprint': [box(0, 0, 3, 1), box(0, 0, 8, 1)]}, geometry='footprint', crs='EPSG:4326').to_parquet(cache / 'items.parquet', index=False)
+    rows = {row['id']: row for row in search((0, 0, 10, 1), 'terrain', table=table)}
+    assert rows['tiles_a']['fraction'] == pytest.approx(.3, abs=1e-5)
+    assert rows['tiles_b']['fraction'] == pytest.approx(.8, abs=1e-5)
+
+
+def test_cudem_harvest_writes_published_tiles_and_preserves_other_sources(tmp_path, monkeypatch):
+    import geopandas as gpd
+    from shapely.geometry import box
+    from scripts import harvest_cudem_items as harvest
+    gpd.GeoDataFrame({'id': ['other'], 'footprint': [box(0, 0, 1, 1)]}, geometry='footprint', crs='EPSG:4326').to_parquet(tmp_path / 'items.parquet', index=False)
+    monkeypatch.setattr(harvest, '_manifest_urls', lambda timeout: ['https://example.com/ncei19_n39x00_w075x25_2014v1.tif'])
+    path, count = harvest.harvest(tmp_path)
+    frame = gpd.read_parquet(path)
+    assert count == 1
+    assert set(frame['id']) == {'other', 'fetch_cudem'}
+    assert frame[frame['id'] == 'fetch_cudem'].geometry.iloc[0].bounds == (-75.25, 38.75, -75.0, 39.0)
+
+
+def test_missing_manifest_is_undisclosed(tmp_path):
+    root = tmp_path / 'rows'
+    path = _record(root, 'manifest_missing', _box(0, 10))
+    record = yaml.safe_load(path.read_text())
+    record['items'] = {'kind': 'manifest', 'endpoint': 'data'}
+    path.write_text(yaml.safe_dump(record))
+    table = index(root=root, cache_dir=tmp_path / 'index')
+    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
+    assert row['fraction'] is None
+    assert 'item manifest missing' in row['coverage_error']

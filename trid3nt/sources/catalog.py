@@ -121,10 +121,14 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
             from trid3nt_contracts.source_spec import SourceSpec
             spec = SourceSpec.model_validate_json(raw)
             try:
-                geometries, dates = _cached_items(spec, area.bounds)
+                if spec.items.kind == "manifest":
+                    directory = path.parent if path is not None else _catalog_dir()
+                    geometries, dates = _manifest_items(directory, spec.name)
+                else:
+                    geometries, dates = _cached_items(spec, area.bounds)
                 latest = max((date for geometry, date in (dates or []) if geometry.intersects(area)),
                              key=_date_order, default=None)
-                footprint = unary_union(geometries)
+                footprint = unary_union([geometry for geometry in geometries if geometry.intersects(area)])
                 row["fraction"] = connection.execute(
                     "SELECT ST_Area(ST_Intersection(ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true), ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true))) / ST_Area(ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true))",
                     [footprint.wkt, area.wkt, area.wkt]).fetchone()[0]
@@ -237,3 +241,18 @@ def _date_order(value):
     if parsed.tzinfo is None:
         raise ValueError(f"item datetime has no timezone: {value}")
     return parsed.timestamp()
+
+
+def _catalog_dir():
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "trid3nt" / "catalog"
+
+
+def _manifest_items(directory, name):
+    path = directory / "items.parquet"
+    if not path.exists():
+        raise FileNotFoundError(f"item manifest missing: {path}; run the source harvest")
+    frame = gpd.read_parquet(path)
+    rows = frame[frame["id"] == name]
+    if rows.empty:
+        raise ValueError(f"item manifest has no rows for {name}")
+    return list(rows.geometry), []
