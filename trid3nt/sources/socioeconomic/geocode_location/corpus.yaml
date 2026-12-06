@@ -6,4 +6,3 @@ geocode_location:
 - find the extent of Harris County, Texas
 - geocode Tampa Bay area so I can fetch data there
 - I need the bbox for the Everglades National Park
-search_intents: []

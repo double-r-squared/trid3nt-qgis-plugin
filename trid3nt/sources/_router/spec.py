@@ -191,7 +191,7 @@ def load_spec_from_path(path: Path) -> SourceSpec:
     corpus = _read_sibling_corpus(path)
     access["docstring"] = corpus.get("docstring")
     access["caveats"] = corpus.get("caveats") or []
-    access["corpus"] = corpus.get("intents") or []
+    access["corpus"] = corpus.get("spec_intents") or corpus.get("intents") or []
     return load_spec(access, source_hint=str(path))
 
 

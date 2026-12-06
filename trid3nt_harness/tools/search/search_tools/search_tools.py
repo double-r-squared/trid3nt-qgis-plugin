@@ -250,9 +250,11 @@ def _compose_corpus_from_tree() -> dict[str, list[str]]:
             if sub == "sources":
                 data = yaml.safe_load(cpath.read_text()) or {}
                 if data.get("id"):
-                    text = [*(data.get("caveats") or []), *(data.get("intents") or []),
-                            *(data.get("search_intents") or [])]
-                    composed[str(data["id"])] = [part for part in text if part]
+                    text = [*(data.get("intents") or []), *(data.get("search_intents") or [])]
+                    if text:
+                        composed[str(data["id"])] = text
+                else:
+                    composed.update(_read_corpus_yaml(cpath))
                 continue
             composed.update(_read_corpus_yaml(cpath))
     composed.update(_read_corpus_yaml(roots[0] / "qgis_corpus.yaml"))

@@ -28,7 +28,8 @@ docstring: "Fetch landcover classification raster (NLCD or ESA WorldCover) for a
   \ (equals\n  ``resolution_m`` when at native 30 m; coarser when the bbox was large).\n- ``native_resolution_m``\
   \ (int): NLCD native resolution (30 m).\n- ``downsampled`` (bool): True when ``effective_resolution_m > native_resolution_m``."
 caveats: []
-intents:
+search_intents: []
+spec_intents:
 - show me land use data for South Florida
 - I need NLCD landcover for the Houston area
 - fetch land classification raster for this watershed before a hydraulic model setup
@@ -37,4 +38,3 @@ intents:
 - I want a landcover map for the wildland-urban interface near Chico, CA
 - show me the vegetation map for this Texas coastal plain
 - I need landcover to compute Manning's roughness for a hydraulic model
-search_intents: []

@@ -455,7 +455,7 @@ neither.
 
 `of=` is WHAT of the class a row asks for, and it is read one of two ways. Where
 some row of the class states that word as the quantity its source publishes
-(`normalize.quantity` in the fetcher's `source.yaml`, read where the row is
+(`quantity` in the fetcher's `record.yaml`, read where the row is
 loaded), the match keeps only the rows publishing it: the three CONUS aquifer
 rasters share "aquifer property", so `find(data_class="aquifer property",
 of="aquifer_transmissivity")` takes the transmissivity grid and drops the
@@ -473,7 +473,7 @@ adds only what it produces. The vector writer (`_router/executors/vector_fgb.py`
 a list to JSON text - and writes the hook's `produced` dict beside it; a produced
 name the record already carries refuses `<PREFIX>_FIELD_COLLISION`, the source's
 field keeping its name. A source whose request and body are declared in its
-`source.yaml` (no hook) keeps the service's record the same way: a GeoJSON
+`record.yaml` under `access` (no hook) keeps the service's record the same way: a GeoJSON
 feature's own properties, a CSV row as sent, an ArcGIS record whole, and
 `ingest.body.produced` names the few values the feature states outside its
 properties (USGS's `id`, `depth_km`, the origin and update instants as ISO text); a
@@ -492,7 +492,7 @@ reads IBTrACS's `ISO_TIME`, `USA_RMW`, `USA_ROCI`; the domain reads NHD's `ftype
 that field raw.
 
 Code reads a record by MEMBERS, never by a literal field name. A source states its
-`fields:` in its `source.yaml` (`Member`, `contracts/trid3nt_contracts/coverage.py`):
+`fields:` under `access` in its `record.yaml` (`Member`, `contracts/trid3nt_contracts/coverage.py`):
 each member is the record's own `field` (a dotted name reads a nested one), a
 `field` read through a `table` of its codes, a `constant`, or an accuracy rule
 (`absolute`, `relative`: the larger of the two, the relative one a fraction of the
@@ -657,7 +657,7 @@ costs.
 
 **A producer declares a QUANTITY, and presentation is declared where the DATA
 is.** A step that computed a depth field says `flood_depth`; a fetcher carries a
-`style:` row in its own `source.yaml`; a solved output derives its row from the
+`output.style` under `access` in its own `record.yaml`; a solved output derives its row from the
 manifest entry's kind, quantity and units. There are no preset NAMES, so there
 is no table a quantity can be missing from and nothing to drift between.
 

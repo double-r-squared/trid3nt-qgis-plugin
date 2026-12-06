@@ -14,3 +14,13 @@ def test_record_loads_access_types_and_separate_corpus(tmp_path):
     assert spec.normalize.units == "m" and spec.normalize.quantity == "elevation"
     assert spec.docstring == "Terrain source" and spec.caveats == ["Coverage varies"]
     assert spec.corpus == ["find terrain"]
+
+
+def test_spec_only_intents_are_not_discarded():
+    from trid3nt.sources._router.spec import compose_specs_from_tree
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[2] / "trid3nt/sources"
+    specs = compose_specs_from_tree(source)
+    assert specs["fetch_landcover"].corpus
+    assert specs["fetch_noaa_nwm_streamflow"].corpus

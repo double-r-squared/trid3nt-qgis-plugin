@@ -304,11 +304,9 @@ def test_no_dead_corpus_keys():
     )
 
 
-def test_tool_and_class_corpus_entries_meet_query_floor():
-    from trid3nt.entries import CATALOGS
-
+def test_every_corpus_entry_meets_query_floor():
     corpus = _load_corpus()
-    thin = {t: len(q) for t, q in corpus.items() if t not in CATALOGS["source"] and len(q) < 5}
+    thin = {t: len(q) for t, q in corpus.items() if len(q) < 5}
     assert not thin, f"corpus entries below the 5-query recall floor: {thin}"
 
 

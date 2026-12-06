@@ -420,3 +420,11 @@ def test_missing_corpus_file_still_yields_empty_dict(tmp_path):
     Only malformed (non-string) entries are refused."""
     missing = tmp_path / "does_not_exist.yaml"
     assert _read_corpus_yaml(missing) == {}
+
+
+def test_source_corpus_preserves_routing_query_scope():
+    corpus = _load_corpus()
+    assert "geocode_location" in corpus
+    assert "lookup_precip_return_period" in corpus
+    assert "fetch_landcover" not in corpus
+    assert "fetch_noaa_nwm_streamflow" not in corpus
