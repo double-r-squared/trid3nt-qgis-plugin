@@ -83,7 +83,7 @@ def _outlet_nodes(topology: Mapping[str, Any]) -> list[int]:
 
 
 def _outlet_manning(landcover: Any, lonlat: Any, roughness: Mapping[Any, Any],
-                    unmapped: Any) -> list[float]:
+                    unmapped: Any = None) -> list[float]:
     return [float(row[1]) for row in landcover_rows(landcover, lonlat, roughness, unmapped)]
 
 
@@ -140,9 +140,9 @@ async def settle_outlet_rating(
     files: dict[str, Any],
     landcover: Any,
     roughness: Mapping[Any, Any],
-    unmapped: Any,
     friction_law: int,
     rain: Rain | DesignStorm,
+    unmapped: Any = None,
 ) -> dict[str, Any]:
     """The stage-discharge curve the catchment's outlet holds, and which boundary reads it.
 

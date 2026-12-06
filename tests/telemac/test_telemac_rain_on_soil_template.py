@@ -29,13 +29,13 @@ _NODES = (np.array([[0.0, 0.0], [20.0, 0.0], [0.0, 10.0], [20.0, 10.0]]),
           np.array([1.0, 0.8, 1.2, 1.0]),
           np.array([[-83.4, 35.0], [-83.39, 35.0], [-83.4, 35.01], [-83.39, 35.01]]))
 #: What each raster holds under the four nodes: Table 2 rows for loam, sandy loam, silt loam and clay (K cm/h,
-#: suction cm, effective porosity), and the land cover forest, urban, water and a class the table does not carry.
+#: suction cm, effective porosity), and the land cover forest, urban, water and grassland.
 _UNDER = {
     "s3://soil/k.tif": [0.34, 1.09, 0.65, 0.03],
     "s3://soil/suction.tif": [8.89, 11.01, 16.68, 31.63],
     "s3://soil/porosity.tif": [0.463, 0.453, 0.501, 0.475],
     "s3://soil/effective.tif": [0.434, 0.412, 0.486, 0.385],
-    "s3://cache/lc.tif": [42.0, 24.0, 11.0, 999.0],
+    "s3://cache/lc.tif": [42.0, 24.0, 11.0, 71.0],
 }
 _SOIL_LAYERS = {
     "green_ampt_hydraulic_conductivity": {"uri": "s3://soil/k.tif"},
@@ -221,7 +221,7 @@ async def test_the_conductivity_is_written_per_node_in_mm_per_hour(ros_run):
     zones = dict(line.split() for line in sheet.files["rog_zones.dat"].splitlines())
     laws = {line.split()[0]: line.split()[2] for line in sheet.files["rog_friction.tbl"].splitlines()
             if line[:1].isdigit()}
-    assert [laws[zones[str(i)]] for i in range(1, 5)] == ["0.200", "0.100", "0.040", "0.050"]
+    assert [laws[zones[str(i)]] for i in range(1, 5)] == ["0.320", "0.040", "0.035", "0.368"]
     assert "rog_cn_map.dat" not in sheet.files and "ANTECEDENT MOISTURE CONDITIONS" not in deck
 
 

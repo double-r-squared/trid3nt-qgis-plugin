@@ -790,7 +790,7 @@ CONTENT unstated refuses by name in AUTO and when the card leaves it unanswered.
 A measured storm compiles the routine OF THE DECK'S MODEL with the block-hyetograph branch
 (`authoring/storm.py`: `runoff_greenampt.f` under model 3, `runoff_scs_cn.f` otherwise, each the
 engine's v9.0.0 source with RAINDEF=3 and no other change). Roughness is Manning n off the same
-land-cover table `telemac_rain_on_grid` reads. The table is keyed by the classification the land-cover layer states (its units stamp, set by its source): an NLCD layer maps, any other classification or none refuses by name.
+land-cover table `telemac_rain_on_grid` reads. The table is keyed by the classification the land-cover layer states (its units stamp, set by its source): an NLCD layer maps, any other classification or none refuses by name. A node on an NLCD class the table has no row for (nodata, 12, 32, 73, 74) refuses by code and node count, `TELEMAC_LANDCOVER_CLASS_UNSTATED`, unless the run states the row as `unmapped=(CN, n, label)`, which the run notes carry as the run's own. Each row's Manning n is a cited value, in the comment on the row.
 
 Rain is one input: a precipitation find, a clocked `Series`, `Rain.every` with its
 step in seconds, or `DesignStorm` with a required rate in mm/day and optional duration

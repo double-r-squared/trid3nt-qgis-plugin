@@ -20,7 +20,7 @@ from trid3nt.engines.telemac.modules.telemac2d import (
     GreenAmpt, Rating, Storm,
 )
 from trid3nt.engines.telemac.bare import CHANNEL_MESH as MESH
-from trid3nt.engines.telemac.modules.telemac2d import (LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED)
+from trid3nt.engines.telemac.modules.telemac2d import LANDCOVER_CN_MANNING
 from trid3nt.engines.telemac.workflow import Measured, TelemacWorkflow
 
 __all__ = ["CAPTIONS", "MESH", "OUTPUTS", "INPUTS", "STEERING", "telemac_rain_on_soil"]
@@ -61,7 +61,7 @@ class INPUTS:
 _OUTLET = Measured(
     "outlet", kind="rating",
     reads={"landcover": "landcover", "rain": "rain"},
-    asked={"roughness": LANDCOVER_CN_MANNING, "unmapped": LANDCOVER_UNMAPPED})
+    asked={"roughness": LANDCOVER_CN_MANNING})
 
 
 class STEERING(T2D):
@@ -93,7 +93,7 @@ class STEERING(T2D):
 
     storm = Storm(rain="rain", tracers=0)
     green_ampt = GreenAmpt(soil="soil", landcover="landcover",
-                           table=LANDCOVER_CN_MANNING, unmapped=LANDCOVER_UNMAPPED)
+                           table=LANDCOVER_CN_MANNING)
 
     rating = Rating(measured="outlet")
 

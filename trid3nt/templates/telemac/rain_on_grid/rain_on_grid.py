@@ -1,7 +1,7 @@
 from trid3nt.engines.telemac.bare import CHANNEL_MESH
 from trid3nt.engines.telemac.modules import series
 from trid3nt.engines.telemac.modules.telemac2d import (
-    Infiltration, LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED, Rating, Storm,
+    Infiltration, LANDCOVER_CN_MANNING, Rating, Storm,
 )
 
 
@@ -47,7 +47,7 @@ if "c" in globals():
     m.storm = Storm(rain="rain", tracers=0)
     m.infiltration = Infiltration(
         landcover="landcover",
-        table=LANDCOVER_CN_MANNING, unmapped=LANDCOVER_UNMAPPED,
+        table=LANDCOVER_CN_MANNING,
         uniform_cn="curve_number",
         steep_slope_correction="steep_slope_correction",
         antecedent_moisture=2,

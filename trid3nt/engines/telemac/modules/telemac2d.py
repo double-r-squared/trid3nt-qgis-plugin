@@ -406,39 +406,58 @@ _AMC_CONDITIONS: Mapping[str, int] = MappingProxyType({
 
 
 # Curve number and Manning n by land-cover classification (the layer's units stamp), then class code.
+# CN: every curve number is uncited and stays so until a cited mechanism replaces the column.
+# n: Kalyanapu, Burian and McPherson (2009, J. Spatial Hydrology 9(2):51-71), the shallow-overland-flow value per NLCD class, read through the
+# GRASS r.manning NLCD_KALYANAPU table (the paper itself was not opened). Where that table has no value for the class: HEC-RAS 2D User's Manual
+# v6.6 (RAS Mapper, Land Classification Layers) NLCD range read at the GRASS NLCD_HECRAS "medium" value, for appreciable depth of flow and "not meant
+# for shallow overland flow". A class neither states has no row, so a node on it refuses unless the run states a row.
 LANDCOVER_CN_MANNING: dict[str, dict[int, tuple[float, float, str]]] = {
     "nlcd_class_code": {
-        11: (100.0, 0.040, "river/open-water"),
-        12: (100.0, 0.040, "river/open-water"),
-        21: (75.0, 0.050, "open-land"),
-        22: (89.0, 0.100, "urban"),
-        23: (89.0, 0.100, "urban"),
-        24: (89.0, 0.100, "urban"),
-        31: (85.0, 0.020, "bare-rock/scarce-veg"),
-        41: (80.0, 0.200, "forest"),
-        42: (80.0, 0.200, "forest"),
-        43: (80.0, 0.200, "forest"),
-        51: (75.0, 0.050, "open-land"),
-        52: (75.0, 0.050, "open-land"),
-        71: (75.0, 0.050, "open-land"),
-        72: (75.0, 0.050, "open-land"),
-        81: (80.0, 0.050, "open-land"),
-        82: (80.0, 0.050, "open-land"),
-        90: (90.0, 0.200, "marsh"),
-        95: (90.0, 0.200, "marsh"),
+        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 11); CN uncited
+        11: (100.0, 0.035, "river/open-water"),
+        # n: Kalyanapu 0.040; CN uncited
+        21: (75.0, 0.040, "open-land"),
+        # n: Kalyanapu 0.068; CN uncited
+        22: (89.0, 0.068, "urban"),
+        # n: Kalyanapu 0.068; CN uncited
+        23: (89.0, 0.068, "urban"),
+        # n: Kalyanapu 0.040 as the GRASS table reads it; CN uncited
+        24: (89.0, 0.040, "urban"),
+        # n: Kalyanapu 0.011; CN uncited
+        31: (85.0, 0.011, "bare-rock/scarce-veg"),
+        # n: Kalyanapu 0.360; CN uncited
+        41: (80.0, 0.360, "forest"),
+        # n: Kalyanapu 0.320; CN uncited
+        42: (80.0, 0.320, "forest"),
+        # n: Kalyanapu 0.400; CN uncited
+        43: (80.0, 0.400, "forest"),
+        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 51); CN uncited
+        51: (75.0, 0.035, "open-land"),
+        # n: Kalyanapu 0.400; CN uncited
+        52: (75.0, 0.400, "open-land"),
+        # n: Kalyanapu 0.368; CN uncited
+        71: (75.0, 0.368, "open-land"),
+        # n: HEC-RAS 0.025-0.05, medium 0.035 (Kalyanapu has no class 72); CN uncited
+        72: (75.0, 0.035, "open-land"),
+        # n: Kalyanapu 0.325; CN uncited
+        81: (80.0, 0.325, "open-land"),
+        # n: HEC-RAS 0.020-0.05, medium 0.030 (Kalyanapu states none; GRASS fills it from McCuen 2005, not used); CN uncited
+        82: (80.0, 0.030, "open-land"),
+        # n: Kalyanapu 0.086; CN uncited
+        90: (90.0, 0.086, "marsh"),
+        # n: Kalyanapu 0.183; CN uncited
+        95: (90.0, 0.183, "marsh"),
     },
 }
 
-LANDCOVER_UNMAPPED: tuple[float, float, str] = (75.0, 0.050, "open-land")
 
-
-def Infiltration(*, landcover: Any, table: Any, unmapped: Any,  # noqa: N802
+def Infiltration(*, landcover: Any, table: Any, unmapped: Any = None,  # noqa: N802
                  uniform_cn: Any, steep_slope_correction: Any,
                  antecedent_moisture: Any, initial_abstraction: Any
                  ) -> Mapping[str, Any]:
     """The infiltration surface: a curve number and a roughness at every node, read off the land cover at the mesh's nodes at fill time.
 
-    ``table`` maps a land-cover classification to its classes, each ``(CN2, Manning n, label)``, and the land cover's own classification picks the table or refuses; ``unmapped`` is the row for a class outside it; ``uniform_cn`` overrides curve numbers only.
+    ``table`` maps a land-cover classification to its classes, each ``(CN2, Manning n, label)``, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row, ``(CN2, Manning n, label)``, the run takes for it; ``uniform_cn`` overrides curve numbers only.
     """
     return MappingProxyType({
         "mesh": "mesh", "landcover": landcover, "table": table, "unmapped": unmapped,
@@ -488,14 +507,14 @@ def _infiltration(value: Mapping[str, Any]) -> tuple[Mapping[str, Any],
 
 
 def _landcover_rows(value: Mapping[str, Any], lonlat: Any) -> list[tuple[Any, ...]]:
-    return landcover_rows(value["landcover"], lonlat, value["table"], value["unmapped"])
+    return landcover_rows(value["landcover"], lonlat, value["table"], value.get("unmapped"))
 
 
-def GreenAmpt(*, soil: Any, landcover: Any, table: Any, unmapped: Any  # noqa: N802
+def GreenAmpt(*, soil: Any, landcover: Any, table: Any, unmapped: Any = None  # noqa: N802
               ) -> Mapping[str, Any]:
     """The Green-Ampt surface: the soil's conductivity and the land cover's roughness at every node, read at the mesh's nodes at fill time.
 
-    ``table`` maps a land-cover classification to its classes, each a row whose second column is Manning n, and the land cover's own classification picks the table or refuses; ``unmapped`` is the row for a class outside it.
+    ``table`` maps a land-cover classification to its classes, each a row whose second column is Manning n, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row the run takes for it.
     """
     return MappingProxyType({"mesh": "mesh", "soil": soil, "landcover": landcover,
                              "table": table, "unmapped": unmapped})

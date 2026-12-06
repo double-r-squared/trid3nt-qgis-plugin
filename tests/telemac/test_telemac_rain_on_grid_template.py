@@ -199,10 +199,9 @@ _NODES = (np.array([[0.0, 0.0], [20.0, 0.0], [0.0, 10.0], [20.0, 10.0]]),
           np.array([[0, 1, 2], [1, 3, 2]]),
           np.array([1.0, 0.8, 1.2, 1.0]),
           np.array([[-83.4, 35.0], [-83.39, 35.0], [-83.4, 35.01], [-83.39, 35.01]]))
-#: The land cover under those four nodes: forest, urban, water, and a class the
-#: table does not carry.
+#: The land cover under those four nodes: forest, urban, water and grassland.
 _CLASSES = {(-83.4, 35.0): 42, (-83.39, 35.0): 24, (-83.4, 35.01): 11,
-            (-83.39, 35.01): 999}
+            (-83.39, 35.01): 71}
 
 #: What the outlet's own step hands the deck: the boundary that holds the curve,
 #: how many the solver walks, and the Z(Q) rows themselves.
@@ -336,8 +335,7 @@ async def test_a_constant_storm_states_a_deck_and_names_no_fortran(rog_run):
 @pytest.mark.asyncio
 async def test_the_infiltration_surface_is_read_off_the_land_cover_at_the_fill(rog_run):
     """The curve number and the roughness at every node come off ONE table for
-    the class under it, an unmapped class takes the open-land row, and the sheet
-    records the surface as the composite's own."""
+    the class under it, and the sheet records the surface as the composite's own."""
     _settled, sheet = await rog_run()
     cn_rows = sheet.files["rog_cn_map.dat"].splitlines()[1:]
     assert [row.split()[2] for row in cn_rows] == ["80.000", "89.000", "100.000",
@@ -346,8 +344,8 @@ async def test_the_infiltration_surface_is_read_off_the_land_cover_at_the_fill(r
     laws = {line.split()[0]: line.split()[2]
             for line in sheet.files["rog_friction.tbl"].splitlines()
             if line[:1].isdigit()}
-    assert [laws[zones[str(i)]] for i in range(1, 5)] == ["0.200", "0.100", "0.040",
-                                                          "0.050"]
+    assert [laws[zones[str(i)]] for i in range(1, 5)] == ["0.320", "0.040", "0.035",
+                                                          "0.368"]
     deck = dict(sheet.resolved())
     # The LAW the zones are read under is the DECK's own statement - the
     # composite writes the roughness column and the zones that index it, and a
@@ -361,12 +359,24 @@ async def test_the_infiltration_surface_is_read_off_the_land_cover_at_the_fill(r
 
 
 @pytest.mark.asyncio
+async def test_a_catchment_with_a_node_on_an_unlisted_class_refuses_at_the_fill(rog_run, monkeypatch):
+    """The template ships no row for a class outside the table, so a node on one refuses by code."""
+    from trid3nt.engines.telemac.errors import TelemacError
+
+    monkeypatch.setitem(_CLASSES, (-83.39, 35.01), 73)
+    with pytest.raises(TelemacError) as refused:
+        await rog_run()
+    assert refused.value.error_code == "TELEMAC_LANDCOVER_CLASS_UNSTATED"
+    assert "73 under 1 node" in str(refused.value)
+
+
+@pytest.mark.asyncio
 async def test_a_uniform_curve_number_overrides_the_field_and_keeps_the_roughness(
         rog_run):
     _settled, sheet = await rog_run(curve_number=70.0)
     cn_rows = sheet.files["rog_cn_map.dat"].splitlines()[1:]
     assert {row.split()[2] for row in cn_rows} == {"70.000"}
-    assert "0.200" in sheet.files["rog_friction.tbl"]
+    assert "0.320" in sheet.files["rog_friction.tbl"]
     assert dict(sheet.resolved())["ANTECEDENT MOISTURE CONDITIONS"] == 2
 
 

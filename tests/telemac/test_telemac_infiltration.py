@@ -12,9 +12,10 @@ import pytest
 
 from trid3nt.mesh.shared.nodes import reproject_nodes_to_utm
 from trid3nt.engines.telemac.modules import T2D
+from trid3nt.engines.telemac.errors import TelemacError
 from trid3nt.runtime.module import SlotRefused
 from trid3nt.engines.telemac.modules.telemac2d import (
-    Infiltration, LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED, _huang,
+    Infiltration, LANDCOVER_CN_MANNING, _huang,
 )
 
 
@@ -36,15 +37,27 @@ def test_huang_clamps_above_14_and_caps_at_100():
     assert _huang(99.0, 1.0) <= 100.0
 
 
-def test_landcover_table_forest_and_urban_and_the_unmapped_row():
+#: Manning n by NLCD class as the cited tables state it: Kalyanapu, Burian and McPherson (2009) for shallow
+#: overland flow where it has the class, else the HEC-RAS RAS Mapper range for the class (read at its mid).
+_CITED_N = {11: 0.035, 21: 0.040, 22: 0.068, 23: 0.068, 24: 0.040, 31: 0.011, 41: 0.360, 42: 0.320,
+            43: 0.400, 51: 0.035, 52: 0.400, 71: 0.368, 72: 0.035, 81: 0.325, 82: 0.030, 90: 0.086,
+            95: 0.183}
+
+
+def test_the_landcover_table_carries_the_cited_roughness_and_no_row_a_source_cannot_state():
     nlcd = LANDCOVER_CN_MANNING["nlcd_class_code"]
-    cn, n, label = nlcd[42]  # Evergreen Forest
-    assert (cn, n, label) == (80.0, 0.200, "forest")
-    cn, n, label = nlcd[24]  # Developed High Intensity
-    assert (cn, n, label) == (89.0, 0.100, "urban")
-    cn, n, label = nlcd[11]  # Open Water
-    assert (cn, n, label) == (100.0, 0.040, "river/open-water")
-    assert LANDCOVER_UNMAPPED == (75.0, 0.050, "open-land")
+    assert {code: row[1] for code, row in nlcd.items()} == _CITED_N
+    assert nlcd[42][::2] == (80.0, "forest")
+    assert nlcd[24][::2] == (89.0, "urban")
+    assert nlcd[11][::2] == (100.0, "river/open-water")
+    # perennial ice/snow, unconsolidated shore, lichens and moss: no source states a roughness for them
+    assert not {12, 32, 73, 74} & set(nlcd)
+
+
+def test_no_shipped_row_stands_for_a_class_outside_the_table():
+    import trid3nt.engines.telemac.modules.telemac2d as module
+
+    assert not [name for name in vars(module) if "UNMAPPED" in name.upper()]
 
 
 def test_reproject_to_utm_coweeta():
@@ -63,6 +76,8 @@ _POINTS = np.array([[0.0, 0.0], [10.0, 0.0], [0.0, 10.0]])
 _CELLS = np.array([[0, 1, 2]])
 _BED = np.array([0.0, 5.0, 0.0])
 _LONLAT = np.array([[-83.40, 35.05], [-83.399, 35.05], [-83.40, 35.051]])
+#: The land cover under the three nodes: deciduous forest, developed low intensity and grassland.
+_CODES = [41.0, 22.0, 71.0]
 
 
 @pytest.fixture()
@@ -70,11 +85,12 @@ def surface(monkeypatch):
     """The composite's reads stood in for: the accepted mesh and the raster."""
     import trid3nt.mesh.shared.nodes as nodes_mod
 
+    codes = list(_CODES)
     monkeypatch.setattr(nodes_mod, "read_accepted_mesh_nodes",
                         lambda _uri, utm_epsg=None: (_POINTS, _CELLS, _BED, _LONLAT))
     monkeypatch.setattr(nodes_mod, "sample_raster_at_nodes",
                         lambda _path, lonlat, interp="nearest", fill_holes=True:
-                        np.array([41.0, 22.0, 7.0]))
+                        np.array(codes))
     monkeypatch.setattr("trid3nt.sources.cache.read_object_bytes_s3",
                         lambda _uri: b"")
     from types import SimpleNamespace
@@ -82,12 +98,13 @@ def surface(monkeypatch):
     def _expand(**over):
         return T2D.COMPOSITES["infiltration"].apply(Infiltration(**{
             "landcover": {"uri": "s3://lc/nlcd.tif", "units": "nlcd_class_code"},
-            "table": LANDCOVER_CN_MANNING, "unmapped": LANDCOVER_UNMAPPED,
+            "table": LANDCOVER_CN_MANNING, "unmapped": None,
             "uniform_cn": None, "steep_slope_correction": False,
             "antecedent_moisture": "normal", "initial_abstraction": 1, **over}),
             {"mesh": {"artifact": SimpleNamespace(utm_epsg=32617),
                       "display_uri": "s3://m/mesh.2dm"}})
 
+    _expand.codes = codes
     return _expand
 
 
@@ -102,12 +119,12 @@ def _manning_per_node(files) -> list[float]:
     return [coef[zones[str(i)]] for i in range(1, len(zones) + 1)]
 
 
-def test_the_surface_is_distributed_from_the_land_cover_and_the_unmapped_row(surface):
-    """41 = deciduous forest -> CN 80 / n 0.20; 22 = developed low -> CN 89 /
-    n 0.10; 7 is no NLCD class and takes the open-land row."""
+def test_the_surface_is_distributed_from_the_land_cover_by_the_table(surface):
+    """41 = deciduous forest -> CN 80 / n 0.36; 22 = developed low -> CN 89 /
+    n 0.068; 71 = grassland -> CN 75 / n 0.368."""
     slots, files = surface()
     assert _cn_column(files) == [80.0, 89.0, 75.0]
-    assert _manning_per_node(files) == [0.20, 0.10, 0.05]
+    assert _manning_per_node(files) == [0.36, 0.068, 0.368]
     # The LAW the zones are read under is the DECK's own statement, not this
     # composite's: it writes the roughness file and the zones that index it.
     assert "LAW_OF_BOTTOM_FRICTION" not in slots
@@ -119,10 +136,47 @@ def test_the_surface_is_distributed_from_the_land_cover_and_the_unmapped_row(sur
     assert files["rog_cn_map.dat"].splitlines()[1] == "0.000 0.000 80.000"
 
 
+def test_a_node_on_a_class_the_table_has_no_row_for_refuses_naming_each_code_and_its_nodes(surface):
+    """Nodata (0) under two nodes and Alaska lichens (73) under one: nothing ships a row for either."""
+    surface.codes[:] = [0.0, 73.0, 0.0]
+    with pytest.raises(TelemacError) as refused:
+        surface()
+    assert refused.value.error_code == "TELEMAC_LANDCOVER_CLASS_UNSTATED"
+    message = str(refused.value)
+    assert "0 under 2 nodes" in message and "73 under 1 node" in message
+    assert "unmapped" in message
+
+
+def test_a_hole_in_the_raster_is_never_filled_with_a_mean_class(surface, monkeypatch):
+    """A node the raster has no class under reads as nodata (0) and refuses; a filled hole would be a class nobody observed."""
+    import trid3nt.mesh.shared.nodes as nodes_mod
+
+    monkeypatch.setattr(nodes_mod, "sample_raster_at_nodes",
+                        lambda _path, lonlat, interp="nearest", fill_holes=True:
+                        np.array([41.0, 22.0, 41.5 if fill_holes else np.nan]))
+    with pytest.raises(TelemacError) as refused:
+        surface()
+    assert refused.value.error_code == "TELEMAC_LANDCOVER_CLASS_UNSTATED"
+    assert "class 0 under 1 node" in str(refused.value)
+
+
+def test_a_row_the_run_states_serves_those_nodes_and_is_said_to_be_the_runs_own(surface, monkeypatch):
+    import trid3nt.engines.telemac.modules.telemac2d as module
+
+    said: list[str] = []
+    monkeypatch.setattr("trid3nt.inputs.run_notes.journal_note", said.append)
+    surface.codes[:] = [41.0, 0.0, 73.0]
+    _slots, files = surface(unmapped=(70.0, 0.045, "open-land"))
+    assert _cn_column(files) == [80.0, 70.0, 70.0]
+    assert _manning_per_node(files) == [0.36, 0.045, 0.045]
+    assert any("stated by the run" in note and "0, 73" in note for note in said)
+    assert module.LANDCOVER_CN_MANNING["nlcd_class_code"].keys().isdisjoint({0, 73})
+
+
 def test_a_uniform_curve_number_overrides_the_field_and_keeps_the_roughness(surface):
     _slots, files = surface(uniform_cn=75.0)
     assert _cn_column(files) == [75.0, 75.0, 75.0]
-    assert _manning_per_node(files) == [0.20, 0.10, 0.05]
+    assert _manning_per_node(files) == [0.36, 0.068, 0.368]
 
 
 def test_the_steep_slope_correction_reads_the_meshs_own_gradient(surface):
@@ -165,7 +219,7 @@ def test_the_land_cover_is_read_as_class_codes_never_blended(surface, monkeypatc
     kernels: list[str] = []
     monkeypatch.setattr(nodes_mod, "sample_raster_at_nodes",
                         lambda _path, lonlat, interp="nearest", fill_holes=True:
-                        kernels.append(interp) or np.array([41.0, 22.0, 7.0]))
+                        kernels.append(interp) or np.array(_CODES))
     surface()
     assert kernels == ["nearest"]
 
@@ -189,7 +243,7 @@ def test_the_nlcd_path_is_unchanged_by_the_classification_key(surface):
     """The classification picks the table; the NLCD rows and their deck values are the ones that ran before."""
     _slots, files = surface(landcover={"uri": "s3://lc/nlcd.tif", "units": "nlcd_class_code"})
     assert _cn_column(files) == [80.0, 89.0, 75.0]
-    assert _manning_per_node(files) == [0.20, 0.10, 0.05]
+    assert _manning_per_node(files) == [0.36, 0.068, 0.368]
 
 
 def test_the_outlet_rating_reads_the_same_classification_key():
@@ -198,4 +252,4 @@ def test_the_outlet_rating_reads_the_same_classification_key():
 
     with pytest.raises(SlotRefused, match="no curve-number table for esri_io_lulc_class_code"):
         _outlet_manning({"uri": "s3://lc/esri.tif", "units": "esri_io_lulc_class_code"}, _LONLAT,
-                        LANDCOVER_CN_MANNING, LANDCOVER_UNMAPPED)
+                        LANDCOVER_CN_MANNING, None)
