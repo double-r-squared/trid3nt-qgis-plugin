@@ -347,3 +347,33 @@ def test_published_bathymetry_items_are_declared():
     for name in ('fetch_ncei_tsunami_dem', 'fetch_greatlakes_bathymetry', 'fetch_regional_coastal_dem'):
         spec = load_spec_from_path(Path('trid3nt/sources/ocean') / name / 'record.yaml')
         assert spec.items is not None and spec.items.kind == 'query'
+
+
+def test_fetch_dem_items_are_the_third_arc_second_product():
+    from pathlib import Path
+    from trid3nt.sources._router.spec import load_spec_from_path
+    spec = load_spec_from_path(Path('trid3nt/sources/terrain/fetch_dem/record.yaml'))
+    assert spec.items.format == 'tnm'
+    assert spec.items.dataset == 'National Elevation Dataset (NED) 1/3 arc-second Current'
+    assert spec.endpoints[spec.items.endpoint].url == 'https://tnmaccess.nationalmap.gov/'
+
+
+def test_fetch_dem_ranks_above_fetch_3dep_extra_when_both_items_cover(monkeypatch):
+    import requests
+    from trid3nt.runtime.match import Need, ranked_choice
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    specs = {name: get_spec(name) for name in ('fetch_dem', 'fetch_3dep_extra')}
+    monkeypatch.setattr(catalog, 'declared_specs', lambda: specs)
+    class Response:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {'total': 1, 'items': [{'boundingBox': {'minX': -95, 'minY': 41, 'maxX': -93, 'maxY': 43}}]}
+    monkeypatch.setattr(requests, 'get', lambda url, *, params, timeout: Response())
+    catalog._item_cache.clear()
+    rows = [(name, row) for name, spec in specs.items() for row in spec.coverage]
+    need = Need(slot='ground', data_class='terrain', aoi=(-93.6729, 41.6625, -93.6369, 41.6895), mesh_m=20)
+    choice, names = ranked_choice(need, rows)
+    assert names[0] == 'fetch_dem'
+    assert choice.picked == 'fetch_dem'

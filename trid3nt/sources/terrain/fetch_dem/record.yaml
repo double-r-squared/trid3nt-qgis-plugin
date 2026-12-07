@@ -1,4 +1,10 @@
 id: fetch_dem
+items:
+  kind: query
+  endpoint: tnm
+  format: tnm
+  dataset: National Elevation Dataset (NED) 1/3 arc-second Current
+  datetime_field: publicationDate
 types:
 - data_class: terrain
   extent:
@@ -73,6 +79,8 @@ access:
   endpoints:
     data:
       url: https://elevation.nationalmap.gov/
+    tnm:
+      url: https://tnmaccess.nationalmap.gov/
   auth:
     mode: none
   params:
