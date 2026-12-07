@@ -1,7 +1,7 @@
 # USGS MODFLOW model archive excerpts
 
 Offline excerpts of the two published ScienceBase MODFLOW model archives the
-`fetch_usgs_model_k`, `fetch_usgs_model_layers`, `fetch_usgs_model_water_table` and `fetch_usgs_model_thickness` rows read, built from the
+the model-specific conductivity, layers, water table and thickness rows read, built from the
 real downloads so the rows' parsers and pipeline see the same member paths, text formats and grid shapes
 they see in production:
 

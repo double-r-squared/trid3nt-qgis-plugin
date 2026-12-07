@@ -220,10 +220,10 @@ def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path
     }
     sources = {
         "bed": ("fetch_dem", {"uri": "synthetic/bed.tif", "units": "m"}),
-        "thickness": ("fetch_usgs_model_thickness", 10.0),
-        "conductivity": ("fetch_usgs_model_k", {"layers": [{"model_layer": 1}],
+        "thickness": ("fetch_usgs_model_thickness_des_moines", 10.0),
+        "conductivity": ("fetch_usgs_model_k_des_moines", {"layers": [{"model_layer": 1}],
                                                   "surfaces": [{"model_layer": 0}, {"model_layer": 1}]}),
-        "water_table": ("fetch_usgs_model_water_table", 10.0),
+        "water_table": ("fetch_usgs_model_water_table_des_moines", 10.0),
         "recharge": ("fetch_groundwater_recharge", 0.1),
         "streams": ("fetch_nhdplus_hr_flowline_network", {"uri": "synthetic/streams.fgb"}),
         "waterbodies": ("fetch_nhd_hr_waterbodies", {"uri": "synthetic/lakes.fgb"}),

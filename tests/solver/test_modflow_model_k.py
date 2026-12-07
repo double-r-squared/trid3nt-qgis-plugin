@@ -109,8 +109,8 @@ def _ring_frames(monkeypatch):
     """The Des Moines fetchers' own frames over the ring excerpt, offline, with each frame's COG bytes by uri."""
     import trid3nt.sources.cache as cache_mod
     from trid3nt.sources._router.executors import animation_frames as EX
-    from trid3nt.sources.hydrology.fetch_usgs_model_k import hooks as MK
-    from trid3nt.sources.hydrology.fetch_usgs_model_layers import hooks as ML
+    from trid3nt.sources._router.hooks import usgs_model_k as MK
+    from trid3nt.sources._router.hooks import usgs_model_layers as ML
 
     archive = (_FIXTURES / "dm_ring_excerpt.zip").read_bytes()
     inner, held = {}, {}
@@ -132,8 +132,8 @@ def _ring_frames(monkeypatch):
     monkeypatch.setattr(ML, "get_bytes", get_bytes)
     monkeypatch.setattr(cache_mod, "read_through", inner_rt)
     monkeypatch.setattr(EX, "read_through", outer_rt)
-    return (CATALOGS["source"]["fetch_usgs_model_k"].fn(bbox=_DM_BBOX),
-            CATALOGS["source"]["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX), held)
+    return (CATALOGS["source"]["fetch_usgs_model_k_des_moines"].fn(bbox=_DM_BBOX),
+            CATALOGS["source"]["fetch_usgs_model_layers_des_moines"].fn(bbox=_DM_BBOX), held)
 
 
 def test_des_moines_pairs_by_stated_layer_across_its_gap_and_places_the_layers_around_it(monkeypatch, tmp_path):

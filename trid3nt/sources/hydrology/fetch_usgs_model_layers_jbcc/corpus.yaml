@@ -1,0 +1,10 @@
+id: fetch_usgs_model_layers_jbcc
+docstring: USGS Cape Cod JBCC model layers. Supply a bounding box covered by the published
+  model grid.
+intents:
+- Cape Cod JBCC USGS MODFLOW layers model grid aquifer
+- find usgs model layers jbcc for my study area
+- map usgs model layers jbcc in the selected region
+- get the published usgs model layers jbcc data
+- where can I find usgs model layers jbcc records
+- search for usgs model layers jbcc in this area

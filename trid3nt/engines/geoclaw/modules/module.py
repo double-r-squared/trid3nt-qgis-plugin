@@ -388,7 +388,7 @@ def moment_tensor_fault(value: Any, *, run: Mapping[str, Any]
     return keywords, _pointed(files, {"kind": "centroid", "subfault": 1})
 
 
-#: What one Storm statement carries: the points fetch_storm_tracks returns, and the name and season of the storm the workflow fetches them for.
+#: What one Storm statement carries: the points fetch_storm_tracks_ibtracs returns, and the name and season of the storm the workflow fetches them for.
 _STORM = ("storm_tracks", "storm_name", "season")
 
 
@@ -396,7 +396,7 @@ def storm(value: Any, *, run: Mapping[str, Any]
           ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """One real storm's track as the surge storm file: Storm({storm_tracks, storm_name, season}).
 
-    ``storm_tracks`` is the points document ``fetch_storm_tracks`` returns for one storm; ``storm_name`` and ``season``
+    ``storm_tracks`` is the points document ``fetch_storm_tracks_ibtracs`` returns for one storm; ``storm_name`` and ``season``
     name that storm for the workflow's fetch. The fixes spanning CLAW_T0 to CLAW_TFINAL are written in GeoClaw's storm
     format in SI units, counted from the run's event_time (unstated, the storm's last landfall); Clawpack's writer omits
     a fix with no radius of maximum wind and gives one with no outer radius 500 km, both said on the review card. The wind model is SURGE_STORM_SPECIFICATION_TYPE's, by its name."""
@@ -407,7 +407,7 @@ def storm(value: Any, *, run: Mapping[str, Any]
         _refuse("STORM_UNSTATED", f"Storm states {', '.join(extra)}; it takes {', '.join(_STORM)}.")
     if value.get("storm_tracks") is None:
         _refuse("STORM_UNSTATED", "Storm states no storm_tracks: state the name and season of the storm, or hand it the "
-                "points fetch_storm_tracks returns.")
+                "points fetch_storm_tracks_ibtracs returns.")
     if run.get("SURGE_STORM_FILE") is not None:
         _refuse("STORM_FILE_STATED", "SURGE_STORM_FILE is stated beside Storm: Storm states the storm file, so remove "
                 "the keyword or the composite.")

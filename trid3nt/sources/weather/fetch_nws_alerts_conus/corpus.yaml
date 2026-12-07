@@ -18,7 +18,7 @@ docstring: "Fetch active National Weather Service alerts -- nationwide, or preci
   \ highest-severity warning polygon as the AOI, pull the observed precip\n  (``fetch_mrms_qpe``), and run ``telemac_rain_on_grid``\
   \ (observed-precip rainfall-runoff, not a\n  design storm).\n\n**When NOT to use:**\n- County- or bbox-scoped\
   \ queries -- use ``fetch_nws_event`` with a 5-digit\n  county FIPS or a bbox; for sub-state areas of interest,\
-  \ clip the result\n  to the admin polygon from ``fetch_administrative_boundaries`` rather than\n  trusting a rectangle.\n\
+  \ clip the result\n  to the admin polygon from ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` rather than\n  trusting a rectangle.\n\
   - Historical weather events -- NWS active-alerts is current-only (0-7 day\n  horizon); use ``fetch_storm_events_db``\
   \ for historical data.\n- International alerts -- NWS covers US states, territories, and marine\n  zones only.\n\
   \n**Parameters:**\n- ``event_types`` (list[str] | None, default None): Optional NWS event-type\n  filter. Examples:\

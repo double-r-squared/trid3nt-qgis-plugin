@@ -389,7 +389,7 @@ class GeoclawWorkflow(Workflow):
         from trid3nt.inputs.vertical_datum import OFFSET_FETCH
 
         return {"sea_level_offset": OFFSET_FETCH, "sift_unit_sources_fetch": "fetch_sift_unit_sources",
-                "finite_fault_fetch": "fetch_finite_fault", "storm_tracks_fetch": "fetch_storm_tracks",
+                "finite_fault_fetch": "fetch_finite_fault", "storm_tracks_fetch": "fetch_storm_tracks_ibtracs",
                 "catalogue_epicentre_fetch": "fetch_earthquake_epicentre"}
 
     def check(self) -> None:
@@ -691,7 +691,7 @@ class GeoclawWorkflow(Workflow):
                                "track the run is driven by.", error_code="GEOCLAW_STORM_UNSTATED")
         facts = run["mesh"]["artifact"].probes["claw_grid"]
         (west, south), (east, north) = facts["lower"], facts["upper"]
-        layer = await _fetch(env, "storm_tracks_fetch", "fetch_storm_tracks", bbox=[west, south, east, north], storm_name=name,
+        layer = await _fetch(env, "storm_tracks_fetch", "fetch_storm_tracks_ibtracs", bbox=[west, south, east, north], storm_name=name,
                              start_year=int(season), end_year=int(season), geometry="points", purpose="storm track")
         run[statement["storm_tracks"]] = layer
         if run.get(EVENT_TIME.name) is None:

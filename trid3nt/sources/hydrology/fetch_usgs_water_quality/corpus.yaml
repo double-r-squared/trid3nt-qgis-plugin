@@ -14,7 +14,7 @@ docstring: "Fetch REAL, OBSERVED water-quality sample sites as a point FlatGeobu
   \ plume raster is not\n      currently modeled here. This tool is the OBSERVED\n      point-sample companion.\n\
   \    - Stream DISCHARGE / gage height (flow, not chemistry) -- use\n      ``fetch_usgs_nwis_gauges`` (observed)\
   \ or ``fetch_noaa_nwm_streamflow``\n      (modeled).\n    - Drinking-water-system violations / regulated facilities\
-  \ -- use\n      ``fetch_epa_frs_facilities`` (EPA Facility Registry).\n\nArgs:\n    bbox: REQUIRED ``(west, south,\
+  \ -- use\n      ``fetch_epa_frs_facilities_tri, fetch_epa_frs_facilities_water, fetch_epa_frs_facilities_hazwaste, fetch_epa_frs_facilities_air, fetch_epa_frs_facilities_brownfields, fetch_epa_frs_facilities_superfund`` (EPA Facility Registry).\n\nArgs:\n    bbox: REQUIRED ``(west, south,\
   \ east, north)`` in EPSG:4326 for the\n        area of interest (a watershed, county, or sub-basin). The bbox\
   \ area\n        is capped at ~100 deg^2; above that ``WqpInputError`` is raised so\n        you narrow the scope\
   \ (a contamination question is always local).\n    valid_time: ISO-8601 instant the reading is asked AT\n    \
@@ -44,8 +44,8 @@ docstring: "Fetch REAL, OBSERVED water-quality sample sites as a point FlatGeobu
   \ (the monitoring network is real). Never an empty success layer.\n\nCache: ``ttl_class=\"semi-static-7d\"``,\
   \ ``source_class=\"usgs_water_quality\"``.\nCache key is SHA-256 of the resolved characteristic + bbox-rounded-6dp,\
   \ so\nidentical-scope calls within the day reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
-  \      (derive a bbox from a place name BEFORE this call),\n      ``fetch_field_boundaries`` / ``fetch_administrative_boundaries``\n\
-  \      (watershed/field framing).\n    - Cross-checks: ``fetch_epa_frs_facilities`` (potential contamination sources).\n\
+  \      (derive a bbox from a place name BEFORE this call),\n      ``fetch_field_boundaries`` / ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\n\
+  \      (watershed/field framing).\n    - Cross-checks: ``fetch_epa_frs_facilities_tri, fetch_epa_frs_facilities_water, fetch_epa_frs_facilities_hazwaste, fetch_epa_frs_facilities_air, fetch_epa_frs_facilities_brownfields, fetch_epa_frs_facilities_superfund`` (potential contamination sources).\n\
   \    - Upstream data source: USGS / EPA Water Quality Portal\n      (waterqualitydata.us/data/Station + /data/Result).\n\
   \nErrors:\n    - ``WqpInputError``: missing/bad bbox, bbox too large, bad/empty\n      characteristic, or a WQP\
   \ HTTP 400 (unrecognized characteristicName)\n      (retryable=False).\n    - ``WqpUpstreamError``: WQP network\

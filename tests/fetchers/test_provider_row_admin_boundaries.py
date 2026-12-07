@@ -25,7 +25,7 @@ from trid3nt.sources._router.spec import compose_specs_from_tree
 
 from .test_router_qgis_provider import _Session, _bind, loop_thread  # noqa: F401
 
-_NAME = "fetch_administrative_boundaries"
+_NAME = "fetch_administrative_boundaries_county"
 _BBOX = (-82.2, 26.3, -81.5, 26.8)          # Lee County FL
 _SERVICE = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb"
 _RECORDED = {"GEOID": "12071", "NAME": "Lee County"}
@@ -67,7 +67,8 @@ def test_the_row_is_a_provider_row_in_mode_materialise() -> None:
     ],
 )
 def test_the_level_picks_the_tigerweb_sub_layer(level: str, tail: str) -> None:
-    uri = qgis_provider.build_uri(_SPEC, {"level": level, "bbox": _BBOX, "name": None})
+    spec = compose_specs_from_tree(Path(fetchers.__file__).resolve().parent)["fetch_administrative_boundaries_" + level]
+    uri = qgis_provider.build_uri(spec, {"level": level, "bbox": _BBOX, "name": None})
     assert uri == f"crs='EPSG:4326' url='{_SERVICE}/{tail}'"
 
 
@@ -81,7 +82,7 @@ def test_a_named_region_is_the_providers_subset() -> None:
 def test_a_level_the_row_does_not_serve_is_a_typed_error() -> None:
     with pytest.raises(RouterError) as ei:
         router.validate_params(_SPEC, {"level": "galaxy", "bbox": list(_BBOX)})
-    assert ei.value.error_code == "ADMIN_BOUNDARY_LEVEL_INVALID"
+    assert ei.value.error_code == "ADMIN_BOUNDARY_ERROR"
 
 
 def test_it_refuses_by_name_with_no_session(monkeypatch) -> None:

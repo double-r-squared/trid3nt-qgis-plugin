@@ -18,8 +18,8 @@ docstring: "OpenStreetMap features via Overpass -- one interpreter, four feature
   - the mesh seam cutting a domain from the real land-water edge, or \"where\n  does the shore run\" -> ``feature=\"\
   coastline\"``.\n- feeding ``artemis_harbor_agitation``'s ``structure`` slot, or \"what\n  protects this harbour\"\
   \ -> ``feature=\"breakwaters\"``.\n\n**When NOT to use:**\n- DO NOT use ``roads`` for parcel/lot boundaries --\
-  \ use\n  ``fetch_administrative_boundaries``.\n- DO NOT use ``pois`` for US critical-infrastructure categories\
-  \ where\n  ``fetch_hifld_critical_infrastructure`` is the curated federal source, or\n  for building footprint\
+  \ use\n  ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``.\n- DO NOT use ``pois`` for US critical-infrastructure categories\
+  \ where\n  ``fetch_hifld_critical_infrastructure_hospitals, fetch_hifld_critical_infrastructure_schools, fetch_hifld_critical_infrastructure_fire_stations, fetch_hifld_critical_infrastructure_police, fetch_hifld_critical_infrastructure_power_plants`` is the curated federal source, or\n  for building footprint\
   \ polygons -- use ``fetch_buildings``.\n- DO NOT use ``coastline`` for a lake/reservoir edge (``natural=water``\n\
   \  polygons carry no coastline way) or as bathymetry/a tidal datum.\n- DO NOT use ``breakwaters`` for piers/docks\
   \ (excluded by design) or for\n  engineering-grade cross-section geometry -- OSM ways are surveyed\n  centrelines\

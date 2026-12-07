@@ -25,7 +25,7 @@ docstring: "Fetch a STATSGO soils raster (KFFACT or THICK) for a bbox.\n\nWhat i
   \ single-band COG in the cache bucket\n    ``s3://trid3nt-cache/cache/static-30d/statsgo_soils/<key>.tif``.\n\
   \    ``layer_type=\"raster\"``, ``role=\"input\"``,\nor ``\"statsgo_thick\"``,\n    ``units=\"inches\"`` for THICK\
   \ and ``\"inches per hour\"`` for KFFACT.\n    Downstream tools consume the COG as a catchment-aggregation input\n\
-  \    against a watershed polygon from ``fetch_administrative_boundaries`` /\n    ``fetch_nhdplus_nldi_navigate``\
+  \    against a watershed polygon from ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` /\n    ``fetch_nhdplus_nldi_navigate``\
   \ basin.\n\nCross-tool dependencies:\n    - Composes WITH: ``model_debris_flow`` (its KF-factor layer); a clip\
   \ to a\n      burn perimeter or watershed in the session.\n    - Sibling: ``fetch_gcn250_curve_numbers`` (global\
   \ SCS CN raster -- overlaps semantically with KFFACT-as-HSG-proxy but is global +\n      AMC-tiered; prefer GCN250\

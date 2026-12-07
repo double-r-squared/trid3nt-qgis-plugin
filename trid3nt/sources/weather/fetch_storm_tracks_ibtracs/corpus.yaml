@@ -1,0 +1,25 @@
+id: fetch_storm_tracks_ibtracs
+docstring: IBTrACS historical tropical cyclone best tracks from NOAA NCEI. Supply
+  bbox in longitude and latitude, and optionally a season range and storm name. Returns
+  full tracks for storms intersecting the area as lines or points, including the source
+  wind and pressure fields. Use for past storms and GeoClaw storm forcing.
+caveats:
+- IBTrACS v04r01 best tracks (historical, NOAA NCEI, every TC since 1842) OR the NHC
+  CurrentStorms.json live feed (active_only=True). Selection is storm-wise (a storm
+  whose track touches the bbox is returned with its FULL track). Lines = one LineString
+  per storm; points = one Point per fix. Active mode is always points, each storm
+  best-effort enriched with its 5-day forecast-track GIS product (a binary zip-shapefile).
+- 'Honest empty (never a fabricated layer): STORM_TRACKS_NO_STORMS (no archived track
+  matches the scope) / STORM_TRACKS_NO_ACTIVE_STORMS (NHC is advising on zero storms
+  -- the common out-of-season state).'
+- A bbox spanning more than 2 tropical-cyclone basins is rejected with guidance rather
+  than pulling the 330 MB global IBTrACS file (STORM_TRACKS_INPUT_ERROR).
+- 'model-callable, not matched: a tropical-cyclone track is not one of the seventeen
+  data classes, so it carries no coverage row'
+intents:
+- historical IBTrACS hurricane best track by storm name and season
+- find storm tracks ibtracs for my study area
+- map storm tracks ibtracs in the selected region
+- get the published storm tracks ibtracs data
+- where can I find storm tracks ibtracs records
+- search for storm tracks ibtracs in this area

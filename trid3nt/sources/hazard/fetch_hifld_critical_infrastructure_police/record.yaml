@@ -1,0 +1,63 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: live-no-cache
+  endpoints:
+    police:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Local_Law_Enforcement_Locations/FeatureServer/0
+  error_prefix: HIFLD_INFRA
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        police: police
+      param: facility_type
+    qgis_provider:
+      mode: open
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    ext: json
+    layer_type: record
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    facility_type:
+      type: enum
+      required: false
+      default: police
+      values:
+      - police
+  payload_estimate:
+    floor_mb: 0.0
+    mb_per_sq_deg: 0.0
+    model: bbox_area
+  schema_version: v1
+  shape: record
+  source_class: hifld_critical_infrastructure
+  supports_global_query: false
+area_independent: null
+geometry: null
+id: fetch_hifld_critical_infrastructure_police
+quantity: null
+types: []
+units: null
+service_description:
+  id: 0
+  name: Local_Law_Enforcement_Locations
+  geometryType: esriGeometryPoint
+  extent:
+    xmin: -18992898.998403218
+    ymin: -1605022.4105016314
+    xmax: 16223438.928024989
+    ymax: 11503285.512445783
+    spatialReference:
+      wkid: 102100
+      latestWkid: 3857

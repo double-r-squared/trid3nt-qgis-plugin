@@ -45,7 +45,7 @@ docstring: "NOAA HRRR-Smoke 3 km smoke / aerosol forecast -- Tier-1 CONUS fetche
   \ wildfire\n      polygons -- overlay smoke plume on the burning area),\n      ``fetch_firms_active_fire`` (VIIRS/MODIS\
   \ hot spots -- overlay\n      ignition sources), ``fetch_mtbs_burn_severity`` (historical\n      burn footprints\
   \ for context), ``fetch_asos_metar`` (surface\n      visibility for validation), ``fetch_gridmet`` (RH / wind\
-  \ speed\n      context for fire-weather), ``fetch_administrative_boundaries``\n      (clip to a county or state\
+  \ speed\n      context for fire-weather), ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\n      (clip to a county or state\
   \ for air-quality reporting).\n\nRaises:\n    ``HRRRSmokeInputError``: bad bbox / variable / forecast_hour\n \
   \       (retryable=False).\n    ``HRRRSmokeEmptyError``: bbox falls outside HRRR coverage or\n        yields all-NaN\
   \ after clip (retryable=False).\n    ``HRRRSmokeNotAvailableError``: requested cycle is not yet on S3\n      \

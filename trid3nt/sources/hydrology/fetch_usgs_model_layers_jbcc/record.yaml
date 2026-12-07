@@ -1,0 +1,64 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  cache:
+    ttl_class: static-30d
+  empty_error_suffix: EMPTY
+  endpoints:
+    jbcc_model:
+      url: https://www.sciencebase.gov/catalog/file/get/631405ded34e36012efa3476?f=__disk__0f%2F7e%2F50%2F0f7e50aa9965d7d1ebb3261e6070e35b6857bd89
+  error_prefix: USGS_MODEL_LAYERS
+  hooks:
+    frame_bytes: usgs_model_layers.frame_bytes
+    frames_plan: usgs_model_layers.frames_plan
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    display_name: Aquifer model layer elevations (modelled)
+    emit_bbox: true
+    ext: tif
+    layer_type: raster
+    role: primary
+    style:
+      kind: continuous
+      units: m
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+  payload_estimate:
+    mb_per_sq_deg: 85.0
+    model: bbox_area
+  schema_version: v1
+  shape: animation_frames
+  source_class: usgs_model_layers
+  supports_global_query: false
+area_independent: null
+footprint:
+- - - -70.720992
+    - 41.805502
+  - - -70.13421
+    - 41.799982
+  - - -70.140988
+    - 41.481685
+  - - -70.724858
+    - 41.487178
+geometry: raster
+id: fetch_usgs_model_layers_jbcc
+provenance: modelled
+quantity: aquifer_layer_elevation
+reach_km: null
+resolution_m: 121.92
+types:
+- data_class: aquifer property
+  extent:
+    kind: surface
+    note: USGS Cape Cod JBCC model grid
+units: m
+vertical_datum: NAVD88
+window:
+  latest: '2019-01-01'
+  series: false

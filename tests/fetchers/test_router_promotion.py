@@ -27,10 +27,10 @@ PROMOTED = {
         "properties": ["bbox", "end_date", "start_date", "variable"],
         "required": ["bbox", "end_date", "start_date", "variable"],
     },
-    "fetch_hifld_critical_infrastructure": {
+    "fetch_hifld_critical_infrastructure_hospitals": {
         "source_class": "hifld_critical_infrastructure",
         "properties": ["bbox", "facility_type"],
-        "required": ["bbox", "facility_type"],
+        "required": ["bbox"],
         # An overlay QGIS draws from its own service: nothing is stored, so the
         # row declares live-no-cache and the tool is not cacheable.
         "cacheable": False,

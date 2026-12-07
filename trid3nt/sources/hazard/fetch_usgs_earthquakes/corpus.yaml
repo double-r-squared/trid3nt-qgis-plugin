@@ -19,7 +19,7 @@ docstring: "Fetch REAL, RECORDED USGS earthquakes as a point FlatGeobuf.\n\nRetr
   \ the\n      fault geometry.\n\nParameters:\n    bbox: Optional ``(west, south, east, north)`` in EPSG:4326 to\
   \ restrict\n        to an area of interest (a region, state, or metro). When omitted the\n        query is GLOBAL\
   \ (``supports_global_query=True``) -- bounded by the\n        magnitude floor, the time window, and the 20000-event\
-  \ response cap.\n        Derive a bbox from a place name with ``geocode_location`` or\n        ``fetch_administrative_boundaries``\
+  \ response cap.\n        Derive a bbox from a place name with ``geocode_location`` or\n        ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\
   \ first for area-scoped asks.\n    start_date / end_date: Optional ISO ``YYYY-MM-DD`` (or full\n        ``YYYY-MM-DDTHH:MM:SS``)\
   \ window bounds, UTC. When BOTH are omitted\n        the tool defaults to the most-recent ~30 days. When only\
   \ one is\n        given the other is derived (a 30-day span anchored to the supplied\n        bound). The window\
@@ -45,7 +45,7 @@ docstring: "Fetch REAL, RECORDED USGS earthquakes as a point FlatGeobuf.\n\nRetr
   \ (never an empty success-shaped layer).\n\nCache: ``ttl_class=\"dynamic-1h\"``, ``source_class=\"usgs_earthquakes\"\
   ``.\nCache key is SHA-256 of ``(bbox-rounded-6dp, starttime, endtime,\nmin_magnitude)``, so identical-scope calls\
   \ within the hour reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n    \
-  \  (derive a bbox from a place name BEFORE this call),\n      ``fetch_administrative_boundaries`` (state/county\
+  \  (derive a bbox from a place name BEFORE this call),\n      ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` (state/county\
   \ framing).\n    - Upstream data source: USGS FDSN Event Web Service\n      (earthquake.usgs.gov/fdsnws/event/1/query).\n\
   \nErrors:\n    - ``EarthquakesInputError``: bad bbox / bad date / reversed window /\n      out-of-range magnitude\
   \ (retryable=False).\n    - ``EarthquakesResultTooLargeError``: the query exceeds the FDSN\n      20000-event\

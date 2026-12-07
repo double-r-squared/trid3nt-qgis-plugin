@@ -1,4 +1,4 @@
-"""``fetch_storm_tracks`` as a library-delegate vector row.
+"""storm track records as a library-delegate vector row.
 
 Offline hook tests plus end-to-end drives through the promoted registry closure
 with the network seam monkeypatched and the cache faked. Proves the mode gates and
@@ -17,8 +17,9 @@ from trid3nt_contracts.execution import StormTracksLayerURI
 from trid3nt.entries import CATALOGS
 SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._fetch_common import FetchError
-from trid3nt.sources.weather.fetch_storm_tracks import hooks as st
-from trid3nt.sources.weather.fetch_storm_tracks.hooks import (
+from trid3nt.sources._router.hooks import storm_tracks as st
+from trid3nt.sources._router.registration import get_spec
+from trid3nt.sources._router.hooks.storm_tracks import (
     IBTRACS_CSV_BASE,
     NHC_CURRENT_STORMS_URL,
     StormTracksError,
@@ -36,7 +37,8 @@ _FL_BBOX = (-83.5, 25.5, -81.0, 27.5)
 
 
 def _fetch_storm_tracks(**kw: Any) -> Any:
-    return SOURCE_ENTRIES["fetch_storm_tracks"].fn(**kw)
+    name = "fetch_storm_tracks_nhc_current" if kw.pop("active_only", False) else "fetch_storm_tracks_ibtracs"
+    return SOURCE_ENTRIES[name].fn(**kw)
 
 
 
@@ -170,8 +172,8 @@ def _historical_selection() -> dict[str, list[dict[str, Any]]]:
 
 
 def test_storm_tracks_registered_with_expected_metadata() -> None:
-    assert "fetch_storm_tracks" in SOURCE_ENTRIES
-    md = SOURCE_ENTRIES["fetch_storm_tracks"].metadata
+    assert "fetch_storm_tracks_ibtracs" in SOURCE_ENTRIES
+    md = SOURCE_ENTRIES["fetch_storm_tracks_ibtracs"].metadata
     assert md.ttl_class == "dynamic-1h"
     assert md.source_class == "storm_tracks"
     assert md.cacheable is True
@@ -229,11 +231,11 @@ def test_validate_bbox_rejects(bad: tuple[float, ...]) -> None:
 
 def test_validate_hook_historical_requires_bbox() -> None:
     with pytest.raises(StormTracksInputError, match="requires"):
-        st.validate_storm_tracks(None, {"active_only": False})
+        st.validate_storm_tracks(get_spec("fetch_storm_tracks_ibtracs"), {})
 
 
 def test_validate_hook_active_bbox_optional() -> None:
-    st.validate_storm_tracks(None, {"active_only": True})  # no raise
+    st.validate_storm_tracks(get_spec("fetch_storm_tracks_nhc_current"), {})  # no raise
 
 
 def test_validate_hook_bad_geometry_mode() -> None:
@@ -411,7 +413,7 @@ def test_envelope_hook_historical_layer_id_and_name() -> None:
         "active_only": False,
     }
     out = st.envelope_storm_tracks(
-        None, params, None, None,
+        get_spec("fetch_storm_tracks_ibtracs"), params, None, None,
         provenance={"mode": "historical", "storm_count": 2, "storm_names": ["IAN", "NINE"]},
     )
     assert out["layer_id"].startswith("storm-tracks-")
@@ -424,7 +426,7 @@ def test_envelope_hook_historical_layer_id_and_name() -> None:
 def test_envelope_hook_active_layer_id_and_name() -> None:
     params = {"bbox": None, "storm_name": None, "active_only": True}
     out = st.envelope_storm_tracks(
-        None, params, None, None,
+        get_spec("fetch_storm_tracks_nhc_current"), params, None, None,
         provenance={"mode": "active", "storm_count": 1, "storm_names": ["ERNESTO"]},
     )
     assert out["layer_id"].startswith("storm-tracks-")
@@ -434,7 +436,7 @@ def test_envelope_hook_active_layer_id_and_name() -> None:
 def test_envelope_hook_pre_channel_defaults() -> None:
     """No provenance sidecar (pre-channel cache object) -> declared defaults hold."""
     params = {"bbox": None, "storm_name": None, "active_only": True}
-    out = st.envelope_storm_tracks(None, params, None, None, provenance=None)
+    out = st.envelope_storm_tracks(get_spec("fetch_storm_tracks_nhc_current"), params, None, None, provenance=None)
     assert out["mode"] == "active"
     assert out["storm_count"] == 0
     assert out["storm_names"] == []

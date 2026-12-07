@@ -1,0 +1,63 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: live-no-cache
+  endpoints:
+    leveed_areas:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/17
+  error_prefix: USACE_LEVEES
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        leveed_areas: leveed_areas
+      param: layer
+    qgis_provider:
+      mode: open
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    ext: json
+    layer_type: record
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    layer:
+      type: enum
+      required: false
+      default: leveed_areas
+      values:
+      - leveed_areas
+  payload_estimate:
+    floor_mb: 0.0
+    mb_per_sq_deg: 0.0
+    model: bbox_area
+  schema_version: v1
+  shape: record
+  source_class: usace_nld
+  supports_global_query: true
+area_independent: null
+geometry: null
+id: fetch_usace_levees_leveed_areas
+quantity: null
+types: []
+units: null
+service_description:
+  id: 17
+  name: Leveed_Areas
+  geometryType: esriGeometryPolygon
+  extent:
+    xmin: -159.67325681599996
+    ymin: -43.36309445699993
+    xmax: 172.73535539800002
+    ymax: 70.19693096400005
+    spatialReference:
+      wkid: 4269
+      latestWkid: 4269

@@ -1,0 +1,25 @@
+id: fetch_epa_frs_facilities_tri
+docstring: 'Toxic releases: the publisher''s Toxic releases dataset for the requested
+  area. Use this source when the user asks for tri features or context. Give bbox
+  as (west, south, east, north) in longitude and latitude (EPSG:4326). The QGIS session
+  opens a live provider layer for map context; it does not materialise features for
+  analysis. The service is authoritative for its own coverage and attributes; the
+  request needs a live QGIS session.'
+caveats:
+- EPA Facility Registry Service program-interest points via the public NEPAssist MapServer,
+  opened as a live map overlay; facility_program selects ONE program layer (tri/water/hazwaste/air/brownfields/superfund)
+  - the prior 'frs' union of five layers into one output has no single-uri equivalent,
+  so a caller wanting all five opens each program in turn
+- the layer is drawn by QGIS from the service, so its features are on the map but
+  not in the case store and no analysis reads them
+- 'model-callable, not matched: exposure-facility points, not one of the seventeen
+  matched data classes'
+intents:
+- tri epa frs facilities
+- show tri in the area
+- find tri near the region
+- find Toxic releases for my study area
+- map Toxic releases in the selected region
+- get the published Toxic releases data
+- where can I find Toxic releases records
+- search for Toxic releases in this area

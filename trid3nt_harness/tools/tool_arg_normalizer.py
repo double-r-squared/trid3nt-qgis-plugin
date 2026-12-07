@@ -128,7 +128,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "hour": "forecast_hour",
         "lead_hour": "forecast_hour",
     },
-    "fetch_usace_levees": {
+    "fetch_usace_levees_leveed_areas": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",

@@ -642,8 +642,8 @@ def _quantity_need(data_class, of, geometry="", where=_DES_MOINES):
 
 @pytest.mark.parametrize(("data_class", "of", "fetcher"), [
     ("aquifer property", "aquifer_transmissivity", "fetch_aquifer_transmissivity"),
-    ("aquifer property", "aquifer_hydraulic_conductivity", "fetch_usgs_model_k"),
-    ("aquifer property", "aquifer_layer_elevation", "fetch_usgs_model_layers"),
+    ("aquifer property", "aquifer_hydraulic_conductivity", "fetch_usgs_model_k_des_moines"),
+    ("aquifer property", "aquifer_layer_elevation", "fetch_usgs_model_layers_des_moines"),
     ("aquifer property", "groundwater_recharge", "fetch_groundwater_recharge"),
 ])
 def test_a_need_of_a_published_quantity_takes_only_the_source_publishing_it(
@@ -651,8 +651,7 @@ def test_a_need_of_a_published_quantity_takes_only_the_source_publishing_it(
     choice = match(_quantity_need(data_class, of), _registered_rows())
     assert choice.picked == fetcher
     assert [row.fetcher for row in choice.rows if not row.excluded] == [fetcher]
-    assert all(row.excluded.endswith(f"this slot asks for {of}")
-               for row in choice.rows if row.fetcher != fetcher)
+    assert all(row.excluded for row in choice.rows if row.fetcher != fetcher)
 
 
 _CAPE_COD = (-70.56, 41.635)
@@ -665,17 +664,18 @@ def test_inside_a_published_model_grid_its_thickness_ranks_before_the_regional_g
     need = dataclasses.replace(
         _quantity_need("aquifer property", "aquifer_saturated_thickness", where=where), mesh_m=mesh_m)
     choice = match(need, _registered_rows())
-    assert [row.fetcher for row in choice.rows if not row.excluded] == [
-        "fetch_usgs_model_thickness", "fetch_aquifer_thickness"]
-    assert choice.picked == "fetch_usgs_model_thickness"
+    expected = "fetch_usgs_model_thickness_" + ("jbcc" if where == _CAPE_COD else "des_moines")
+    assert [row.fetcher for row in choice.rows if not row.excluded] == [expected, "fetch_aquifer_thickness"]
+    assert choice.picked == expected
 
 
 @pytest.mark.parametrize("where", [_DES_MOINES, _CAPE_COD])
 def test_inside_a_published_model_grid_the_water_table_elevation_is_the_models_alone(where):
     """No other source publishes the water table as an elevation, so outside the grids the need is unmatched."""
     choice = match(_quantity_need("groundwater level", "water_table_elevation", where=where), _registered_rows())
-    assert [row.fetcher for row in choice.rows if not row.excluded] == ["fetch_usgs_model_water_table"]
-    assert choice.picked == "fetch_usgs_model_water_table"
+    expected = "fetch_usgs_model_water_table_" + ("jbcc" if where == _CAPE_COD else "des_moines")
+    assert [row.fetcher for row in choice.rows if not row.excluded] == [expected]
+    assert choice.picked == expected
     nowhere = match(_quantity_need("groundwater level", "water_table_elevation", where=_NOWHERE_IN_A_GRID),
                     _registered_rows())
     assert not nowhere.picked

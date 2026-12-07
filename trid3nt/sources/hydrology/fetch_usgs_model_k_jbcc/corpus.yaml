@@ -1,0 +1,10 @@
+id: fetch_usgs_model_k_jbcc
+docstring: USGS Cape Cod JBCC model k. Supply a bounding box covered by the published
+  model grid.
+intents:
+- Cape Cod JBCC USGS MODFLOW k model grid aquifer
+- find usgs model k jbcc for my study area
+- map usgs model k jbcc in the selected region
+- get the published usgs model k jbcc data
+- where can I find usgs model k jbcc records
+- search for usgs model k jbcc in this area

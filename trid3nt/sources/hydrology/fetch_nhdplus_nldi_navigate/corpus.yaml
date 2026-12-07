@@ -8,7 +8,7 @@ docstring: "Walk the NHDPlus stream network from a seed in the requested directi
   find every\n      tributary above this gauge\" / \"show me the river network from\n      this confluence to the\
   \ sea\".\n    - Post-fire debris-flow / contaminant-plume / dam-break workflow\n      needs the downstream reach\
   \ catalog from a seed point so it can\n      score each reach for impact.\n    - Watershed scoping: pair this\
-  \ tool's downstream-main-stem (DM)\n      output with ``fetch_administrative_boundaries`` /\n      ``fetch_noaa_nwm_streamflow``\
+  \ tool's downstream-main-stem (DM)\n      output with ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` /\n      ``fetch_noaa_nwm_streamflow``\
   \ to bound a reach-level routing\n      model.\n    - Visualization-only: emit the upstream tributary network\
   \ (UT)\n      as a context layer for narrative answers about a watershed.\n\nWhen NOT to use:\n    - DO NOT use\
   \ for raw, unfiltered NHDPlus reach geometry by\n      HUC4 -- use ``fetch_nhdplus_hr_flowline_network`` (the\

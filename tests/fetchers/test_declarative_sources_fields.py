@@ -151,7 +151,7 @@ def test_the_wetlands_keep_every_field_the_map_service_returns():
 def test_the_administrative_boundaries_keep_every_tigerweb_field(name):
     body = _json(name)
     feats = [{"type": "Feature", "geometry": f["geometry"], "properties": f["properties"]} for f in body["features"]]
-    frame = _written(_spec("fetch_administrative_boundaries"), feats)
+    frame = _written(_spec("fetch_administrative_boundaries_state"), feats)
     assert set(body["features"][0]["properties"]) <= set(frame.columns)
     assert {"GEOID", "NAME", "INTPTLAT", "AREALAND"} <= set(frame.columns)
     _no_case_twins(frame)

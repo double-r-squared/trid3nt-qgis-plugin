@@ -1,0 +1,63 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: live-no-cache
+  endpoints:
+    schools:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Public_Schools/FeatureServer/0
+  error_prefix: HIFLD_INFRA
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        schools: schools
+      param: facility_type
+    qgis_provider:
+      mode: open
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    ext: json
+    layer_type: record
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    facility_type:
+      type: enum
+      required: false
+      default: schools
+      values:
+      - schools
+  payload_estimate:
+    floor_mb: 0.0
+    mb_per_sq_deg: 0.0
+    model: bbox_area
+  schema_version: v1
+  shape: record
+  source_class: hifld_critical_infrastructure
+  supports_global_query: false
+area_independent: null
+geometry: null
+id: fetch_hifld_critical_infrastructure_schools
+quantity: null
+types: []
+units: null
+service_description:
+  id: 0
+  name: Public_Schools
+  geometryType: esriGeometryPoint
+  extent:
+    xmin: -19663458.480407856
+    ymin: -1613690.9940230567
+    xmax: 16132203.831869643
+    ymax: 11505754.778301803
+    spatialReference:
+      wkid: 102100
+      latestWkid: 3857

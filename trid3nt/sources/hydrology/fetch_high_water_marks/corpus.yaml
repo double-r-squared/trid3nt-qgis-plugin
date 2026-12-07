@@ -23,7 +23,7 @@ docstring: "Fetch surveyed USGS STN flood high-water marks (observed PEAK stage)
   \ ``HwmInputError`` (missing/bad bbox, AOI outside the\nUS); ``HwmEventNotFoundError`` (named event unresolvable/ambiguous);\n\
   ``HwmUpstreamError`` (STN network/HTTP/parse failure);\n``HwmNoMarksError`` (no marks in the AOI).\n\nCross-tool\
   \ dependencies:\n    - Downstream: the calibration subsystem pairs these marks with a model\n      field and scores\
-  \ the pairs.\n    - Upstream: ``geocode_location`` / ``fetch_administrative_boundaries``\n      (derive the AOI\
+  \ the pairs.\n    - Upstream: ``geocode_location`` / ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\n      (derive the AOI\
   \ bbox).\n    - Source: USGS STN (stn.wim.usgs.gov/STNServices)."
 caveats:
 - 'model-callable, not matched: a peak mark is one instant''s height and not a water level series, so it carries

@@ -35,7 +35,7 @@ docstring: "OpenAQ global air-quality latest measurements as a FlatGeobuf point 
   \ BEFORE any network call; the person is asked on a card (OpenAQ has no public\n        mirror, so this honest\
   \ typed error IS the degrade).\n    ``KEY_REJECTED``: OpenAQ refused the stored key (401/403).\n    ``OpenAQInputError``:\
   \ bad bbox or unknown parameter name.\n    ``OpenAQUpstreamError``: OpenAQ 5xx / 422 / non-JSON / network failure\n\
-  \        (retryable).\n\nCross-tool dependencies:\n    Consumes optional bbox from ``fetch_administrative_boundaries``\
+  \        (retryable).\n\nCross-tool dependencies:\n    Consumes optional bbox from ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\
   \ /\n    ``geocode_location`` (geocode \"Delhi\" -> derive bbox -> call this tool).\n    Pairs with ``fetch_hrrr_smoke``\
   \ / satellite aerosol layers for\n    observed-vs-modeled air-quality comparison.\n\nCache: ``dynamic-1h`` (OpenAQ\
   \ latest values refresh as new readings land;\nan hourly window balances freshness against the API rate budget).\

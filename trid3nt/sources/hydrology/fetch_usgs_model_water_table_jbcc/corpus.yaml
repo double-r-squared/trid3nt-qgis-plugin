@@ -1,0 +1,10 @@
+id: fetch_usgs_model_water_table_jbcc
+docstring: USGS Cape Cod JBCC model water table. Supply a bounding box covered by
+  the published model grid.
+intents:
+- Cape Cod JBCC USGS MODFLOW water table model grid aquifer
+- find usgs model water table jbcc for my study area
+- map usgs model water table jbcc in the selected region
+- get the published usgs model water table jbcc data
+- where can I find usgs model water table jbcc records
+- search for usgs model water table jbcc in this area

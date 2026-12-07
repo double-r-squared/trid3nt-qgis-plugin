@@ -2,12 +2,12 @@ id: fetch_hifld_transmission_lines
 docstring: "HIFLD electric power transmission lines, added to the map.\n\nOpens national Homeland Infrastructure\
   \ Foundation-Level Data (HIFLD)\n``Electric Power Transmission Lines`` as a live layer served by QGIS's own\n\
   ArcGIS FeatureServer provider, from a public, unauthenticated service.\n\nThis is the LINE (power-grid backbone)\
-  \ complement to the POINT lifeline\ninventory in ``fetch_hifld_critical_infrastructure``.\n\n**When to use:**\n\
+  \ complement to the POINT lifeline\ninventory in ``fetch_hifld_critical_infrastructure_hospitals, fetch_hifld_critical_infrastructure_schools, fetch_hifld_critical_infrastructure_fire_stations, fetch_hifld_critical_infrastructure_police, fetch_hifld_critical_infrastructure_power_plants``.\n\n**When to use:**\n\
   - \"Where are the power transmission lines near [place]?\"; \"show the\n  electric grid in this area\"; \"what\
   \ high-voltage lines cross this\n  footprint?\".\n- Lifeline resilience context for a flood / fire / surge / earthquake\n\
   \  footprint.\n\n**When NOT to use:**\n- To COMPUTE with the line attributes - intersect them with fields, feed\n\
   \  a model. The overlay is drawn from the service and its features never\n  reach the store; nothing downstream\
-  \ can read them.\n- Power PLANTS / hospitals / schools / fire / police POINTS ->\n  ``fetch_hifld_critical_infrastructure``.\
+  \ can read them.\n- Power PLANTS / hospitals / schools / fire / police POINTS ->\n  ``fetch_hifld_critical_infrastructure_hospitals, fetch_hifld_critical_infrastructure_schools, fetch_hifld_critical_infrastructure_fire_stations, fetch_hifld_critical_infrastructure_police, fetch_hifld_critical_infrastructure_power_plants``.\
   \ Dams -> ``fetch_usace_dams``.\n- Non-US areas (HIFLD is US-only). Last-mile distribution lines (HIFLD is\n \
   \ bulk transmission).\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n\
   \    min_voltage_kv: Optional nominal-voltage floor in kV. When set, only\n        segments with ``VOLTAGE >=\

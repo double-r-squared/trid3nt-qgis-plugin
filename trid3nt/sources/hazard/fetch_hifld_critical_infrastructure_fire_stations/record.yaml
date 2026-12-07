@@ -1,0 +1,63 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: live-no-cache
+  endpoints:
+    fire_stations:
+      url: https://services2.arcgis.com/C8EMgrsFcRFL6LrL/arcgis/rest/services/Fire_Stations/FeatureServer/0
+  error_prefix: HIFLD_INFRA
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        fire_stations: fire_stations
+      param: facility_type
+    qgis_provider:
+      mode: open
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    ext: json
+    layer_type: record
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    facility_type:
+      type: enum
+      required: false
+      default: fire_stations
+      values:
+      - fire_stations
+  payload_estimate:
+    floor_mb: 0.0
+    mb_per_sq_deg: 0.0
+    model: bbox_area
+  schema_version: v1
+  shape: record
+  source_class: hifld_critical_infrastructure
+  supports_global_query: false
+area_independent: null
+geometry: null
+id: fetch_hifld_critical_infrastructure_fire_stations
+quantity: null
+types: []
+units: null
+service_description:
+  id: 0
+  name: Fire_Stations
+  geometryType: esriGeometryPoint
+  extent:
+    xmin: -19663485.74342762
+    ymin: -1606084.9275143093
+    xmax: 16228369.5255217
+    ymax: 11505246.988930313
+    spatialReference:
+      wkid: 102100
+      latestWkid: 3857

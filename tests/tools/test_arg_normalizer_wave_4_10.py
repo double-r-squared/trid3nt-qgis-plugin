@@ -249,7 +249,7 @@ def test_nwm_streamflow_forecast_hour_alias(alias: str) -> None:
 
 
 
-_LEVEES = "fetch_usace_levees"
+_LEVEES = "fetch_usace_levees_leveed_areas"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])

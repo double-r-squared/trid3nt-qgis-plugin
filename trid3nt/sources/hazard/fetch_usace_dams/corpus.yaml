@@ -6,7 +6,7 @@ docstring: "USACE National Inventory of Dams (NID), added to the map.\n\nOpens N
   \ upstream of X?\", \"show\n  every high-hazard dam in California\").\n- Visual context for a flood-modeling or\
   \ dam-break workflow.\n\n**When NOT to use:**\n- To COMPUTE with dam attributes - intersect them with fields,\
   \ rank by\n  storage, feed a model. The overlay is drawn from the service and its\n  features never reach the\
-  \ store; nothing downstream can read them.\n- For levees -> ``fetch_usace_levees``. For buildings -> a structure\n\
+  \ store; nothing downstream can read them.\n- For levees -> ``fetch_usace_levees_leveed_areas, fetch_usace_levees_system_routes, fetch_usace_levees_embankments``. For buildings -> a structure\n\
   \  inventory fetcher. For non-US dams -> NID is US-only.\n- For live reservoir operations -> NID is a static inventory.\n\
   \n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n    hazard_potential:\
   \ Optional exact NID hazard-potential match, one of\n        ``\"High\"``, ``\"Significant\"``, ``\"Low\"``, ``\"\

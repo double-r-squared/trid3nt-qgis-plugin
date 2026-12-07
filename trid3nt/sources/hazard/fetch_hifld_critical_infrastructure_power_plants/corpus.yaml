@@ -1,0 +1,24 @@
+id: fetch_hifld_critical_infrastructure_power_plants
+docstring: 'Power_Plants: the publisher''s Power_Plants dataset for the requested
+  area. Use this source when the user asks for plants features or context. Give bbox
+  as (west, south, east, north) in longitude and latitude (EPSG:4326). The QGIS session
+  opens a live provider layer for map context; it does not materialise features for
+  analysis. The service is authoritative for its own coverage and attributes; the
+  request needs a live QGIS session.'
+caveats:
+- HIFLD critical-infrastructure points via a public ArcGIS FeatureServer per facility_type,
+  opened as a live map overlay; one facility_type per call, no cross-type union
+- the layer is drawn by QGIS from the service, so its features are on the map but
+  not in the case store and no analysis reads them
+- US-only HIFLD
+- 'model-callable, not matched: critical-infrastructure points, not one of the seventeen
+  matched data classes'
+intents:
+- power plants hifld critical infrastructure
+- show power plants in the area
+- find power plants near the region
+- find Power Plants for my study area
+- map Power Plants in the selected region
+- get the published Power Plants data
+- where can I find Power Plants records
+- search for Power Plants in this area

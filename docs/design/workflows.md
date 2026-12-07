@@ -1022,7 +1022,7 @@ and synthetic, against its analytic solution; `geoclaw_tsunami_continued` runs i
 ### The GeoClaw storm-surge template: `geoclaw_storm_surge`
 
 The second GeoClaw template (`templates/geoclaw/storm_surge/`) takes Clawpack's `storm-surge/ike` setrun for its
-values and a real storm for its forcing. `Storm` is a composite beside the faults: it reads the points `fetch_storm_tracks`
+values and a real storm for its forcing. `Storm` is a composite beside the faults: it reads the points `fetch_storm_tracks_ibtracs`
 returns for ONE storm (several refuse naming them) and writes the fixes spanning CLAW_T0 to CLAW_TFINAL as GeoClaw's storm
 file through Clawpack's `Storm` writer, in SI units (`engines/geoclaw/authoring/storm.py`), setting `SURGE_STORM_FILE`. The
 wind model, drag law and refinement are the body's own keywords (`SURGE_STORM_SPECIFICATION_TYPE` takes any model the engine

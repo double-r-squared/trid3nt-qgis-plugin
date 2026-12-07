@@ -11,8 +11,8 @@ from trid3nt_contracts.execution import LayerURI
 
 
 @pytest.mark.parametrize(('source', 'quantity'), [
-    ('fetch_usgs_model_k', 'aquifer_hydraulic_conductivity'),
-    ('fetch_usgs_model_layers', 'aquifer_layer_elevation'),
+    ('fetch_usgs_model_k_des_moines', 'aquifer_hydraulic_conductivity'),
+    ('fetch_usgs_model_layers_des_moines', 'aquifer_layer_elevation'),
 ])
 def test_des_moines_frame_source_can_be_pinned(monkeypatch, source, quantity):
     from trid3nt.runtime.match import Need
@@ -40,8 +40,8 @@ def test_pair_and_form(monkeypatch, tmp_path):
     c=case(tmp_path/'case')
     scratch=c.root/'cache'/'pair-probe'
     scratch.mkdir(parents=True)
-    a=find('aquifer property',of='aquifer_hydraulic_conductivity').fetch('fetch_usgs_model_k')
-    b=find('aquifer property',of='aquifer_layer_elevation').fetch('fetch_usgs_model_layers')
+    a=find('aquifer property',of='aquifer_hydraulic_conductivity').fetch('fetch_usgs_model_k_des_moines')
+    b=find('aquifer property',of='aquifer_layer_elevation').fetch('fetch_usgs_model_layers_des_moines')
     root=layered_conductivity(a,b)
     row=Input(CONDUCTIVITY,name='conductivity').find('aquifer property',of='aquifer_hydraulic_conductivity')
     async def context(*a): return {}
@@ -58,7 +58,7 @@ def test_pair_and_form(monkeypatch, tmp_path):
     monkeypatch.setattr(fill,'_chain_feedback',lambda *a:None)
     with c.bound():
         from trid3nt.store import objects
-        for name in ('fetch_usgs_model_k','fetch_usgs_model_layers'):
+        for name in ('fetch_usgs_model_k_des_moines','fetch_usgs_model_layers_des_moines'):
             objects.client().put_object(Bucket='cache',Key=name+'.tif',Body=b'synthetic raster bytes')
         graph=Chains(c.lock,'model',{'conductivity':root},{},scratch)
         result=asyncio.run(graph.resolve(None,row,root))
@@ -77,7 +77,7 @@ def test_pair_and_form(monkeypatch, tmp_path):
         assert again['surfaces'][0].model_layer == result['surfaces'][0].model_layer
     assert result['layers'][0].model_layer == 1
     assert result['surfaces'][0].model_layer == 1
-    assert result['layers'][0].uri != 's3://cache/fetch_usgs_model_k.tif'
+    assert result['layers'][0].uri != 's3://cache/fetch_usgs_model_k_des_moines.tif'
 
 
 def test_alternative_form_becomes_one_link(tmp_path):

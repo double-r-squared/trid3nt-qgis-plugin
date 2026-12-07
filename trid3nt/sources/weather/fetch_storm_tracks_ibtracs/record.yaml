@@ -1,0 +1,69 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin;
+      agent@trid3nt.dev)
+  cache:
+    ttl_class: dynamic-1h
+  endpoints:
+    ibtracs:
+      url: https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/
+  error_prefix: STORM_TRACKS
+  hooks:
+    delegate: storm_tracks.read
+    delegate_validate: storm_tracks.validate
+    envelope: storm_tracks.envelope
+    pre_resolve: storm_tracks.resolve
+  ingest:
+    access: library_delegate
+    delegate:
+      library: storm_tracks_composite
+      timeout_s: 600.0
+  normalize:
+    crs: EPSG:4326
+  output:
+    bbox_from_features:
+      pad: 0.5
+    emit_bbox: true
+    ext: fgb
+    layer_type: vector
+    provenance: true
+    result_model: StormTracksLayerURI
+    role: primary
+    style:
+      kind: reference
+  params:
+    bbox:
+      quantize: round_6dp
+      schema_optional: true
+      type: bbox
+    end_year:
+      schema_optional: true
+      type: int
+    geometry:
+      default: lines
+      type: enum
+      values:
+      - lines
+      - points
+    start_year:
+      schema_optional: true
+      type: int
+    storm_name:
+      schema_optional: true
+      type: str
+  payload_estimate:
+    features_per_sq_deg: 2.0
+    floor_mb: 0.01
+    kb_per_feature: 0.5
+    model: per_feature
+  schema_version: v1
+  shape: vector-fgb
+  source_class: storm_tracks
+  supports_global_query: false
+area_independent: null
+geometry: line
+id: fetch_storm_tracks_ibtracs
+quantity: null
+types: []
+units: kt / mb

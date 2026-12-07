@@ -19,7 +19,7 @@ docstring: "Fetch REAL historical tsunamis as a point FlatGeobuf.\n\nRetrieves r
   \    - Coastal sea-level-rise scenarios (use the NOAA SLR tools).\n\nParameters:\n    bbox: Optional ``(west,\
   \ south, east, north)`` in EPSG:4326 to restrict\n        to a coastline / region / ocean basin. When omitted\
   \ the query is\n        GLOBAL (``supports_global_query=True``) - bounded by the year window\n        and the\
-  \ page cap. Derive a bbox from a place name with\n        ``geocode_location`` or ``fetch_administrative_boundaries``\
+  \ page cap. Derive a bbox from a place name with\n        ``geocode_location`` or ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\
   \ first for\n        area-scoped asks.\n    min_year / max_year: Optional integer year bounds (inclusive). When\
   \ both\n        omitted the window is ``1900`` .. the current year. Pass an older\n        ``min_year`` (the catalog\
   \ reaches 2100 BC) for the ancient record.\n        Example: ``min_year=2011, max_year=2011`` for the Tohoku year.\n\
@@ -41,7 +41,7 @@ docstring: "Fetch REAL historical tsunamis as a point FlatGeobuf.\n\nRetrieves r
   \ success-shaped layer).\n\nCache: ``ttl_class=\"semi-static-7d\"``, ``source_class=\"ncei_tsunami\"``.\nCache\
   \ key is SHA-256 of ``(mode, bbox-rounded-6dp, min_year, max_year)``, so\nidentical-scope calls within the week\
   \ reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n      (derive a bbox\
-  \ from a place name BEFORE this call),\n      ``fetch_administrative_boundaries`` (country/region framing),\n\
+  \ from a place name BEFORE this call),\n      ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` (country/region framing),\n\
   \      ``fetch_usgs_earthquakes`` (the quakes that generated these tsunamis),\n      ``fetch_noaa_slr_scenarios``\
   \ (coastal-hazard context).\n    - Upstream data source: NOAA NCEI Hazel hazard-service\n      (ngdc.noaa.gov/hazel/hazard-service/api/v1/tsunamis).\n\
   \nErrors:\n    - ``TsunamiInputError``: bad bbox / bad year / reversed window / bad\n      observation_type (retryable=False).\n\

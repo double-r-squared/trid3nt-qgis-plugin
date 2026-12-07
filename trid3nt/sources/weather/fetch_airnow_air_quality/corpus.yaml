@@ -30,7 +30,7 @@ docstring: "EPA AirNow current-hour air-quality / AQI / PM2.5 monitor observatio
   \ ``RawConcentration``, ``AQI``, ``Category``,\n    ``SiteName``, ``AgencyName``, ``FullAQSCode``, ``IntlAQSCode``,\
   \ and\n    beside them ``ParameterName`` and ``AQICategoryName`` (the names of\n    ``Parameter`` and ``Category``).\
   \ AirNow states no per-reading\n    accuracy. ``layer_type=\"vector\"``,\n    ``role=\"primary\"``, ``units=\"\
-  AQI\"``.\n\nCross-tool dependencies:\n    Consumes a bbox typically derived from ``geocode_location`` /\n    ``fetch_administrative_boundaries``\
+  AQI\"``.\n\nCross-tool dependencies:\n    Consumes a bbox typically derived from ``geocode_location`` /\n    ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\
   \ or a fire footprint\n    (``fetch_firms_active_fire``). Pairs with\n    those fire layers for the smoke-exposure\
   \ overlay.\n\nCache: ``dynamic-1h`` (AQI is a current-hour observation; the AirNow feed\nupdates hourly). Cache\
   \ key includes the bbox (6dp), the parameter set, and\nthe current-hour window, so the next hour misses and re-fetches."

@@ -130,7 +130,7 @@ _NA_BBOX = (-90.0, 16.0, -80.0, 30.0)
 
 
 def _ibtracs(monkeypatch):
-    from trid3nt.sources.weather.fetch_storm_tracks import hooks as storms
+    from trid3nt.sources._router.hooks import storm_tracks as storms
 
     monkeypatch.setattr(storms, "_http_get", lambda url, timeout=0.0: _bytes("ibtracs_idalia_2023_excerpt.csv"))
     return storms
@@ -138,7 +138,7 @@ def _ibtracs(monkeypatch):
 
 def test_a_best_track_fix_keeps_every_ibtracs_column(monkeypatch):
     storms = _ibtracs(monkeypatch)
-    found, names = storms._fetch_historical(bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="points")
+    found, names = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="points")
     assert names == ["IDALIA"] and len(found) == 9
     first, landing = found[0], found[5]
     assert first["properties"]["ISO_TIME"] == "2023-08-26 15:00:00" and first["properties"]["USA_RMW"] == 80.0
@@ -147,13 +147,13 @@ def test_a_best_track_fix_keeps_every_ibtracs_column(monkeypatch):
     assert {"DIST2LAND", "WMO_AGENCY", "TOKYO_LAT", "USA_R34_NE"} <= set(first["properties"])
     assert first["produced"]["wind_kt"] == 25.0 and first["produced"]["category_label"]
     assert "iso_time" not in first["properties"] and "rmw_nmi" not in first["properties"]
-    _data, frame = _written(_spec("fetch_storm_tracks"), found)
+    _data, frame = _written(_spec("fetch_storm_tracks_ibtracs"), found)
     assert {"USA_ROCI", "NATURE", "wind_kt", "pres_mb", "category_label"} <= set(frame.columns)
 
 
 def test_a_storm_line_carries_the_storms_own_fields_and_its_summary(monkeypatch):
     storms = _ibtracs(monkeypatch)
-    (line,), _names = storms._fetch_historical(bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="lines")
+    (line,), _names = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="lines")
     assert (line["properties"]["SID"], line["properties"]["NAME"], line["properties"]["BASIN"]) == (
         "2023239N21274", "IDALIA", "NA")
     assert line["properties"]["SEASON"] == 2023
@@ -162,7 +162,7 @@ def test_a_storm_line_carries_the_storms_own_fields_and_its_summary(monkeypatch)
 
 
 def test_the_active_storm_record_and_its_forecast_points_keep_what_nhc_serves():
-    from trid3nt.sources.weather.fetch_storm_tracks import hooks as storms
+    from trid3nt.sources._router.hooks import storm_tracks as storms
 
     body = json.dumps({"activeStorms": [{
         "id": "al092026", "binNumber": "AT4", "name": "Ida", "classification": "HU", "intensity": "85",

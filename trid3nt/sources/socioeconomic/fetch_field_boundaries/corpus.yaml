@@ -15,7 +15,7 @@ docstring: "Agricultural FIELD BOUNDARIES (Fields of The World / fiboa) for an A
   \ / NLCD) -- this\n  returns vector PARCEL boundaries, not a per-pixel crop-type raster.\n- Cadastral / legal\
   \ property parcels -- these are agricultural FIELD units,\n  not legal land-ownership parcels (use a county assessor\
   \ source for those).\n- Areas outside the covered regions -- the tool will honestly report no\n  coverage rather\
-  \ than guess; do not retry the same out-of-coverage bbox.\n- Administrative boundaries (use ``fetch_administrative_boundaries``).\n\
+  \ than guess; do not retry the same out-of-coverage bbox.\n- Administrative boundaries (use ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``).\n\
   \n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n  Keep it small\
   \ (a county or smaller); a continent-sized bbox returns far\n  too many parcels. Example (Ames, Iowa cropland):\n\
   \  ``(-93.70, 42.00, -93.60, 42.08)``.\n- ``dataset`` (str | None): force a specific source key\n  (``\"us_usda_cropland\"\

@@ -131,6 +131,9 @@ def covering_archive(spec: SourceSpec, bbox: tuple[float, ...]) -> str:
     grid holds only in part is the row's EMPTY, so the next source takes it."""
     sc, sfx = spec.error_code_prefix, spec.input_error_suffix
     fracs = _covered_fractions(bbox)
+    available = {key for key, arch in ARCHIVES.items() if arch["endpoint"] in spec.endpoints}
+    if available:
+        fracs = {key: value for key, value in fracs.items() if key in available}
     covering = next(
         (key for key, frac in fracs.items() if frac >= 1.0 - _COVER_EPS), None
     )
@@ -162,7 +165,7 @@ def archive_bytes(
 ) -> bytes:
     """The archive through an INNER constant-key read-through: every frame of
     a call shares ONE live download, keyed by the archive alone. The cache
-    identity and the endpoints are ``fetch_usgs_model_k``'s, so every row
+    identity and endpoints come from the model-specific conductivity row, so every row
     reading an archive shares its one cached download; a failure raises under
     the calling row's ``spec`` error prefix."""
     from ..cache import read_through
@@ -170,7 +173,7 @@ def archive_bytes(
     from .._router.router import synthesize_metadata
     from .._router.spec import record_shape
 
-    owner = get_spec("fetch_usgs_model_k")
+    owner = get_spec("fetch_usgs_model_k_" + key)
     arch = ARCHIVES[key]
     endpoint = owner.endpoints[arch["endpoint"]]
 

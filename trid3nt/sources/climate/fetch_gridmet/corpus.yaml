@@ -22,7 +22,7 @@ docstring: "gridMET daily gridded meteorology.\n\nFetches a daily gridded meteor
   \ inclusive. Must be <= today. Hard cap\n    366 days from start_date.\n\nReturns:\n  ``LayerURI`` pointing at\
   \ a COG in the cache bucket\n  (``s3://trid3nt-cache/cache/static-30d/gridmet/<key>.tif``).\n  Single-band float32\
   \ EPSG:4326 raster, time-mean across the date\n  window, clipped to bbox. ``layer_type=\"raster\"``, ``role=\"\
-  primary\"``,\n  ``units`` per variable.\n\nCross-tool dependencies:\n  Consumes admin polygons from ``fetch_administrative_boundaries``.\
+  primary\"``,\n  ``units`` per variable.\n\nCross-tool dependencies:\n  Consumes admin polygons from ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``.\
   \ Feeds raster outputs to AOI\n  zonal stats and clips in the session, and fire-danger composers. Sibling\n  fetchers:\
   \ ``fetch_era5_reanalysis``\n  (global, hourly), ``fetch_landfire_fuels`` (static\n  fuel-model class -- pair\
   \ with gridMET for full moisture state),\n  ``fetch_mrms_qpe`` (1 km gauge-corrected radar precip).\n\nRaises:\n\

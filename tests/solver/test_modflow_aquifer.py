@@ -606,8 +606,8 @@ def _ring_frames(monkeypatch):
     from trid3nt.entries import CATALOGS
     from trid3nt.tools import TOOL_REGISTRY
     from trid3nt.sources._router.executors import animation_frames as EX
-    from trid3nt.sources.hydrology.fetch_usgs_model_k import hooks as MK
-    from trid3nt.sources.hydrology.fetch_usgs_model_layers import hooks as ML
+    from trid3nt.sources._router.hooks import usgs_model_k as MK
+    from trid3nt.sources._router.hooks import usgs_model_layers as ML
 
     archive = (_FIXTURES / "dm_ring_excerpt.zip").read_bytes()
     inner, held = {}, {}
@@ -630,8 +630,8 @@ def _ring_frames(monkeypatch):
     monkeypatch.setattr(ML, "get_bytes", get_bytes)
     monkeypatch.setattr(cache_mod, "read_through", inner_rt)
     monkeypatch.setattr(EX, "read_through", outer_rt)
-    k = CATALOGS["source"]["fetch_usgs_model_k"].fn(bbox=_DM_BBOX)
-    surfaces = CATALOGS["source"]["fetch_usgs_model_layers"].fn(bbox=_DM_BBOX)
+    k = CATALOGS["source"]["fetch_usgs_model_k_des_moines"].fn(bbox=_DM_BBOX)
+    surfaces = CATALOGS["source"]["fetch_usgs_model_layers_des_moines"].fn(bbox=_DM_BBOX)
     return k, surfaces, held
 
 
@@ -646,7 +646,7 @@ def test_a_fetched_layered_model_is_read_by_depth_at_a_cell(monkeypatch, tmp_pat
     from trid3nt.engines.modflow.authoring.griddata import frame_of, place
 
     k_layers, surface_layers, held = _ring_frames(monkeypatch)
-    datum = reg.get_spec("fetch_usgs_model_layers").vertical_datum
+    datum = reg.get_spec("fetch_usgs_model_layers_des_moines").vertical_datum
     assert datum == "NAVD88"
 
     def artifact(layer, number, units):

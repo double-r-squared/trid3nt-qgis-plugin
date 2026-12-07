@@ -14,7 +14,7 @@ docstring: "Fetch active National Weather Service alerts scoped to a US state, c
   \ or tuple): 2-letter state code (``\"FL\"``) or full state\n  name (``\"Florida\"``, case-insensitive), 5-digit\
   \ county FIPS\n  (``\"12071\"`` for Lee County FL), or bbox tuple\n  ``(min_lon, min_lat, max_lon, max_lat)``\
   \ in EPSG:4326 (converted to\n  point center for NWS zone lookup -- use state/FIPS when the user names\n  one;\
-  \ for sub-state areas prefer clipping to the admin polygon from\n  ``fetch_administrative_boundaries`` instead\
+  \ for sub-state areas prefer clipping to the admin polygon from\n  ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` instead\
   \ of trusting a rectangle).\n- ``event_types`` (list[str] or None): NWS event-type filter strings, e.g.\n  ``[\"\
   Hurricane Warning\", \"Flood Warning\"]``. ``None`` returns all types.\n- ``status`` (str): one of ``\"actual\"\
   `` (default), ``\"exercise\"``,\n  ``\"system\"``, ``\"test\"``, ``\"draft\"``.\n- ``message_type`` (str): one\

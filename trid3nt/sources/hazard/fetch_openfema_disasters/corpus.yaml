@@ -36,7 +36,7 @@ docstring: "Fetch FEMA disaster declarations as a table of declarations, one row
   \ is raised -- never an empty success-shaped\nlayer.\n\nCache: ``ttl_class=\"semi-static-7d\"``, ``source_class=\"\
   openfema_disasters\"``.\nCache key is SHA-256 of the resolved selector (states + incident_type +\nstart_year),\
   \ so identical-scope calls within the week reuse it.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
-  \      (place name -> bbox / state before this call),\n      ``fetch_administrative_boundaries`` (county framing).\n\
+  \      (place name -> bbox / state before this call),\n      ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` (county framing).\n\
   \    - Distinct from: ``fetch_fema_nfhl_zones`` (NFHL flood zones -- a\n      regulatory boundary, not a declaration\
   \ record); the live-hazard feeds\n      (NWS warnings, FIRMS / GOES fire, MRMS) -- declarations are historical.\n\
   \    - Upstream source: FEMA OpenFEMA DisasterDeclarationsSummaries.\n\nErrors:\n    - ``OpenFemaInputError``:\

@@ -31,7 +31,7 @@ docstring: "Fetch NOAA National Water Model streamflow as a point FlatGeobuf.\n\
   \ forecast_hour)``\nso identical-bbox/hour calls hit the same FlatGeobuf.\n\nCross-tool dependencies:\n    - Composes\
   \ WITH: ``fetch_nhdplus_hr_flowline_network`` (downstream NHDPlus polyline join via\n      ``feature_id``).\n\
   \    - Composes ALONGSIDE: ``fetch_mrms_qpe`` (precip forcing),\n      ``fetch_usgs_nwis_gauges`` (NWIS point\
-  \ gauge cross-check),\n      ``fetch_administrative_boundaries`` (watershed framing).\n    - Upstream data sources:\
+  \ gauge cross-check),\n      ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta`` (watershed framing).\n    - Upstream data sources:\
   \ NOAA NWM (s3://noaa-nwm-pds) + USGS NLDI\n      (api.water.usgs.gov/nldi) for the geometry join.\n\nErrors:\n\
   \    - ``NWMStreamflowInputError``: bad bbox / product / valid_time /\n      forecast_hour (retryable=False).\n\
   \    - ``NWMStreamflowUpstreamError``: S3 / NLDI network failure or\n      netCDF parse error (retryable=True).\n\

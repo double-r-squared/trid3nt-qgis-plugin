@@ -1,0 +1,10 @@
+id: fetch_usgs_model_layers_des_moines
+docstring: USGS Des Moines MF6 model layers. Supply a bounding box covered by the
+  published model grid.
+intents:
+- Des Moines MF6 USGS MODFLOW layers model grid aquifer
+- find usgs model layers des moines for my study area
+- map usgs model layers des moines in the selected region
+- get the published usgs model layers des moines data
+- where can I find usgs model layers des moines records
+- search for usgs model layers des moines in this area

@@ -149,7 +149,9 @@ def test_global_query_scope_audit():
         "fetch_mrms_qpe",               # CONUS radar QPE mosaic
         "fetch_nifc_fire_perimeters",   # active national fire perimeters
         "fetch_usace_dams",             # NID CONUS sweep (ArcGIS query)
-        "fetch_usace_levees",           # NLD CONUS sweep (ArcGIS query)
+        "fetch_usace_levees_leveed_areas",
+        "fetch_usace_levees_system_routes",
+        "fetch_usace_levees_embankments",
         "fetch_usgs_earthquakes",       # FDSN is global; "recent major quakes worldwide" is bounded (limit=20000, <=366d window)
         "fetch_usgs_volcano_alerts",    # HANS alert list is ~70 volcanoes, tiny/bounded
         "fetch_chirps_precipitation",   # quasi-global 0.05deg rainfall grid (~14MB), bounded like ERA5

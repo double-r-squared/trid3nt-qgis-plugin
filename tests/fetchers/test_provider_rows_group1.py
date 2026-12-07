@@ -75,29 +75,29 @@ def test_fema_nfhl_zones_refuses_by_name_with_no_session() -> None:
 
 
 def test_epa_frs_facilities_is_a_provider_row_per_program() -> None:
-    _assert_open_row("fetch_epa_frs_facilities")
-    spec = _spec("fetch_epa_frs_facilities")
+    _assert_open_row("fetch_epa_frs_facilities_tri")
+    spec = _spec("fetch_epa_frs_facilities_tri")
     tri = qgis_provider.build_uri(spec, {"bbox": _BBOX, "facility_program": "tri"})
     assert tri.endswith("MapServer/15'")
     superfund = qgis_provider.build_uri(
-        spec, {"bbox": _BBOX, "facility_program": "superfund"}
+        _spec("fetch_epa_frs_facilities_superfund"), {"bbox": _BBOX, "facility_program": "superfund"}
     )
     assert superfund.endswith("MapServer/14'")
 
 
 def test_epa_frs_facilities_refuses_by_name_with_no_session() -> None:
-    _assert_refuses_with_no_session("fetch_epa_frs_facilities", facility_program="tri")
+    _assert_refuses_with_no_session("fetch_epa_frs_facilities_tri", facility_program="tri")
 
 
 def test_hifld_critical_infrastructure_is_a_provider_row_per_type() -> None:
-    _assert_open_row("fetch_hifld_critical_infrastructure")
-    spec = _spec("fetch_hifld_critical_infrastructure")
+    _assert_open_row("fetch_hifld_critical_infrastructure_hospitals")
+    spec = _spec("fetch_hifld_critical_infrastructure_hospitals")
     hospitals = qgis_provider.build_uri(
         spec, {"bbox": _BBOX, "facility_type": "hospitals"}
     )
     assert hospitals.endswith("Hospitals/FeatureServer/0'")
     power = qgis_provider.build_uri(
-        spec, {"bbox": _BBOX, "facility_type": "power_plants"}
+        _spec("fetch_hifld_critical_infrastructure_power_plants"), {"bbox": _BBOX, "facility_type": "power_plants"}
     )
     assert power.endswith("Power_Plants/FeatureServer/0'")
 
@@ -128,11 +128,11 @@ def test_nifc_fire_perimeters_is_a_provider_row_in_mode_open() -> None:
 
 
 def test_usace_levees_is_a_provider_row_per_layer() -> None:
-    _assert_open_row("fetch_usace_levees")
-    spec = _spec("fetch_usace_levees")
+    _assert_open_row("fetch_usace_levees_leveed_areas")
+    spec = _spec("fetch_usace_levees_leveed_areas")
     default = qgis_provider.build_uri(spec, {"bbox": _BBOX, "layer": "leveed_areas"})
-    assert default.endswith("FeatureServer/16'")
-    routes = qgis_provider.build_uri(spec, {"bbox": _BBOX, "layer": "system_routes"})
+    assert default.endswith("FeatureServer/17'")
+    routes = qgis_provider.build_uri(_spec("fetch_usace_levees_system_routes"), {"bbox": _BBOX, "layer": "system_routes"})
     assert routes.endswith("FeatureServer/14'")
 
 
@@ -197,11 +197,11 @@ def test_noaa_sst_is_a_provider_row_wms() -> None:
 
 
 @pytest.mark.parametrize("name, extra", [
-    ("fetch_hifld_critical_infrastructure", {"facility_type": "hospitals"}),
+    ("fetch_hifld_critical_infrastructure_hospitals", {"facility_type": "hospitals"}),
     ("fetch_hifld_transmission_lines", {}),
     ("fetch_mtbs_burn_severity", {}),
     ("fetch_nifc_fire_perimeters", {}),
-    ("fetch_usace_levees", {}),
+    ("fetch_usace_levees_leveed_areas", {}),
     ("fetch_nhd_area_water", {}),
     ("fetch_nhd_waterbodies", {}),
     ("fetch_nhdplus_hr_flowlines", {}),

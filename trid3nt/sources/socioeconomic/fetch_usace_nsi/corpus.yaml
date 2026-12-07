@@ -41,7 +41,7 @@ docstring: "USACE National Structure Inventory as a point FlatGeobuf -- building
   \nCross-tool dependencies:\n    - Every NSI feature carries ``occtype`` and ``val_struct`` for real\n      HAZUS\
   \ occupancy + structure values rather than a class-default\n      fallback. This is the **preferred** structure-exposure\
   \ substrate --\n      prefer NSI where the row reaches and fall back to\n      ``fetch_buildings`` elsewhere.\n\
-  \    - Complementary to ``fetch_hrsl_population`` (population grid),\n      ``fetch_administrative_boundaries``\
+  \    - Complementary to ``fetch_hrsl_population`` (population grid),\n      ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``\
   \ (admin polygons for zonal\n      aggregation), and ``fetch_osm_features`` (feature=\"roads\") for full\n   \
   \   exposure-context layers.\n\nCache: ``static-30d`` (the NSI is rebuilt by USACE on a ~quarterly\ncadence; a\
   \ 30-day TTL matches the update rhythm). Cache key:\nSHA-256 of (bbox-rounded-6dp, \"static-30d\" vintage)."

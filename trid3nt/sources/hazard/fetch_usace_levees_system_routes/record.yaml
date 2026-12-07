@@ -1,0 +1,63 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: live-no-cache
+  endpoints:
+    system_routes:
+      url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/14
+  error_prefix: USACE_LEVEES
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        system_routes: system_routes
+      param: layer
+    qgis_provider:
+      mode: open
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    ext: json
+    layer_type: record
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    layer:
+      type: enum
+      required: false
+      default: system_routes
+      values:
+      - system_routes
+  payload_estimate:
+    floor_mb: 0.0
+    mb_per_sq_deg: 0.0
+    model: bbox_area
+  schema_version: v1
+  shape: record
+  source_class: usace_nld
+  supports_global_query: true
+area_independent: null
+geometry: null
+id: fetch_usace_levees_system_routes
+quantity: null
+types: []
+units: null
+service_description:
+  id: 14
+  name: System_Routes
+  geometryType: esriGeometryPolyline
+  extent:
+    xmin: -159.66659435499997
+    ymin: -43.289660710999954
+    xmax: 172.71999117400003
+    ymax: 70.19657324800005
+    spatialReference:
+      wkid: 4269
+      latestWkid: 4269
