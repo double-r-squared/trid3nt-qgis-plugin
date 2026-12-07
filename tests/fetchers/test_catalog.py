@@ -108,7 +108,7 @@ def test_item_query_union_and_failure(tmp_path, monkeypatch):
     table = index(root=root, cache_dir=cache)
     monkeypatch.setattr(catalog, '_query_items', lambda spec, aoi: (
         [__import__('shapely').geometry.box(0, 0, 2, 1),
-         __import__('shapely').geometry.box(1, 0, 3, 1)], None))
+         __import__('shapely').geometry.box(1, 0, 3, 1)], None, []))
     row = search((0, 0, 10, 1), 'terrain', table=table)[0]
     assert row['fraction'] == pytest.approx(.3, abs=1e-5)
     catalog._item_cache.clear()
@@ -152,7 +152,7 @@ def test_item_query_empty_is_zero(tmp_path, monkeypatch):
     path.write_text(yaml.safe_dump(record))
     table = index(root=root, cache_dir=tmp_path / 'index')
     catalog._item_cache.clear()
-    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([], []))
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([], [], []))
     assert search((0, 0, 10, 1), 'terrain', table=table)[0]['fraction'] == 0
 
 
@@ -193,7 +193,7 @@ def test_item_results_are_cached_by_source_and_bbox(tmp_path, monkeypatch):
     calls = []
     def query(spec, bounds):
         calls.append(bounds)
-        return [box(0, 0, 3, 1)], []
+        return [box(0, 0, 3, 1)], [], []
     catalog._item_cache.clear()
     monkeypatch.setattr(catalog, '_query_items', query)
     search((0, 0, 10, 1), 'terrain', table=table)

@@ -16,10 +16,6 @@ import pytest
 from trid3nt.sources import _tile_mosaic
 from trid3nt.sources.ocean.fetch_bluetopo import hooks as bt
 from trid3nt.sources.ocean.fetch_cudem import hooks as cu
-from trid3nt.sources.ocean.fetch_etopo import hooks as et
-from trid3nt.sources.ocean.fetch_regional_coastal_dem import (
-    hooks as rc,
-)
 
 COASTAL_AOI = (-85.75, 29.55, -85.25, 30.20)
 
@@ -415,39 +411,6 @@ def test_a_cudem_tile_stating_no_vertical_cs_carries_the_collections_navd88(
     assert cu.assert_navd88("/vsicurl/whatever.tif") is None
 
 
-def test_the_etopo_tile_grid_is_arithmetic_not_an_index() -> None:
-    assert et.tile_url(30.0, -90.0).endswith("ETOPO_2022_v1_15s_N30W090_surface.tif")
-    urls = et.select_tiles((-85.75, 29.55, -85.25, 30.20))
-    assert urls == [et.tile_url(30.0, -90.0), et.tile_url(45.0, -90.0)]
-
-
-def test_an_etopo_ask_spanning_the_globe_refuses_rather_than_merging_it() -> None:
-    with pytest.raises(et.EtopoInputError) as excinfo:
-        et.validate_etopo(None, {"bbox": (-180.0, -60.0, 180.0, 60.0)})
-    assert excinfo.value.error_code == "ETOPO_INPUT_INVALID"
-
-
-def test_a_coast_with_no_published_regional_collection_refuses_by_name() -> None:
-    with pytest.raises(rc.RegionalCoastalDemCoverageGapError) as excinfo:
-        rc.validate_regional_coastal_dem(None, {"bbox": COASTAL_AOI})
-    assert excinfo.value.error_code == "REGIONAL_COASTAL_DEM_COVERAGE_GAP"
-    assert "funded" in str(excinfo.value)
-
-
-def test_a_regional_collection_that_cannot_be_listed_refuses_rather_than_skipping(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A fine bed silently skipped is a coarser answer nobody was told about."""
-    import requests
-
-    def _boom(*_a: object, **_kw: object) -> None:
-        raise OSError("no route to host")
-
-    monkeypatch.setattr(requests, "get", _boom)
-    with pytest.raises(rc.RegionalCoastalDemUpstreamError):
-        rc.select_tiles((-124.0, 41.5, -123.9, 41.6))
-
-
 def test_every_bed_row_states_a_cell_and_a_frame_the_offset_service_names() -> None:
     """R8 and R17 on one line: a row states the cell its ask fetches and the zero
     it counts from, as a frame name an offset can be asked in."""
@@ -527,41 +490,6 @@ def test_the_alaskan_tsunami_dem_is_the_finest_bed_at_sand_point_on_mhw() -> Non
     row = spec.coverage[0]
     assert row.extent.covers(-160.5, 55.35)
     assert not row.extent.covers(-82.5, 27.8)
-
-
-_ETOPO_RECORDED = Path(__file__).resolve().parents[1] / "fixtures" / "etopo"
-
-
-def _recorded_mosaic(monkeypatch, name: str):
-    import rasterio
-
-    with rasterio.open(_ETOPO_RECORDED / name) as src:
-        grid, transform, crs = src.read(1), src.transform, src.crs
-    monkeypatch.setattr(et, "mosaic", lambda *_a, **_kw: (grid.copy(), transform, crs, [True]))
-    return grid
-
-
-def test_etopo_asked_for_the_sea_floor_keeps_the_cells_below_its_zero(monkeypatch) -> None:
-    """On the recorded Washington-shore answer the sea floor is the 25 cells at or
-    below ETOPO's zero; the 227 land cells are not a bed and are left empty."""
-    import numpy as np
-
-    whole = _recorded_mosaic(monkeypatch, "washington_coast_bbox.tif")
-    grid, _t, _c = et.read_etopo(None, {"bbox": (-124.192, 47.092, -124.149, 47.16),
-                                        "surface": "sea_floor"}, timeout_s=10.0)
-    assert int(np.isfinite(grid).sum()) == 25
-    assert np.array_equal(grid[np.isfinite(grid)], whole[whole <= 0.0])
-    relief, _t, _c = et.read_etopo(None, {"bbox": (-124.192, 47.092, -124.149, 47.16)},
-                                   timeout_s=10.0)
-    assert int(np.isfinite(relief).sum()) == 252
-
-
-def test_etopo_asked_for_the_sea_floor_inland_holds_nothing(monkeypatch) -> None:
-    """The recorded Etowah box is all land: asked for a sea floor, ETOPO refuses by name."""
-    _recorded_mosaic(monkeypatch, "etowah_bbox.tif")
-    with pytest.raises(et.EtopoCoverageGapError, match="sea floor"):
-        et.read_etopo(None, {"bbox": (-85.240008, 33.991712, -84.727005, 34.423822),
-                             "surface": "sea_floor"}, timeout_s=10.0)
 
 
 def test_etopo_s_bathymetry_row_asks_for_the_sea_floor() -> None:

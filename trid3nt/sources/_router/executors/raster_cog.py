@@ -51,6 +51,10 @@ def fetch_source_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, A
         return _fixed_tile_grid_to_array(spec, params)
     if access == "categorical_tile_grid":
         return _categorical_tile_grid_to_array(spec, params)
+    if access == "tile_mosaic":
+        from . import tile_mosaic
+
+        return tile_mosaic.read(spec, params)
     if access == "library_delegate":
         from . import library_delegate
 

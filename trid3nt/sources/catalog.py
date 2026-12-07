@@ -128,9 +128,9 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
             try:
                 if spec.items.kind == "manifest":
                     directory = path.parent if path is not None else _catalog_dir()
-                    geometries, dates = _manifest_items(directory, spec.name)
+                    geometries, dates, _ = _manifest_items(directory, spec.name)
                 else:
-                    geometries, dates = _cached_items(spec, area.bounds)
+                    geometries, dates, _ = cached_items(spec, area.bounds)
                 latest = max((date for geometry, date in (dates or []) if geometry.intersects(area)),
                              key=_date_order, default=None)
                 footprint = unary_union([geometry for geometry in geometries if geometry.intersects(area)])
@@ -177,13 +177,13 @@ def _query_items(spec, bounds):
             if date is not None:
                 dates.append((geometry, date))
         if not payload.get("exceededTransferLimit") and len(features) < 2000:
-            return geometries, dates
+            return geometries, dates, []
     raise ValueError("item query exceeded pagination limit")
 
 
 _item_cache = {}
 
-def _cached_items(spec, bounds):
+def cached_items(spec, bounds):
     from trid3nt.sources.cache import ttl_bucket_vintage
 
     ttl = spec.cache.ttl_class
@@ -209,7 +209,7 @@ def _query_stac(spec, bounds, url):
     params = {"bbox": ",".join(str(x) for x in bounds), "limit": 100}
     if spec.items.collections:
         params["collections"] = ",".join(spec.items.collections)
-    geometries, dates = [], []
+    geometries, dates, links = [], [], []
     origin = urlsplit(url).netloc
     method, body = "GET", None
     for _ in range(1000):
@@ -224,12 +224,14 @@ def _query_stac(spec, bounds, url):
             if geometry.geom_type not in ("Polygon", "MultiPolygon"):
                 raise ValueError(f"item has {geometry.geom_type} geometry")
             geometries.append(geometry)
+            links.append(next((asset["href"] for asset in (feature.get("assets") or {}).values()
+                               if isinstance(asset, dict) and str(asset.get("href", "")).lower().endswith((".tif", ".tiff"))), None))
             date = feature.get("properties", {}).get(spec.items.datetime_field or "datetime")
             if date is not None:
                 dates.append((geometry, date))
         next_link = next((link for link in payload.get("links", []) if link.get("rel") == "next"), None)
         if next_link is None:
-            return geometries, dates
+            return geometries, dates, links
         method = next_link.get("method", "GET").upper()
         if method not in ("GET", "POST"):
             raise ValueError(f"unsupported STAC next method: {method}")
@@ -266,7 +268,7 @@ def _manifest_items(directory, name):
     rows = frame[frame["id"] == name]
     if rows.empty:
         raise ValueError(f"item manifest has no rows for {name}")
-    return list(rows.geometry), []
+    return list(rows.geometry), [], []
 
 
 def _query_tnm(spec, bounds, url):
@@ -278,7 +280,7 @@ def _query_tnm(spec, bounds, url):
         raise ValueError("TNM item query has no dataset")
     endpoint = urljoin(url, "/api/v1/products")
     params = {"datasets": spec.items.dataset, "bbox": ",".join(str(x) for x in bounds), "max": 500, "outputFormat": "JSON"}
-    geometries, dates = [], []
+    geometries, dates, links = [], [], []
     offset = 0
     while offset < 100000:
         response = requests.get(endpoint, params={**params, "offset": offset}, timeout=60)
@@ -295,12 +297,13 @@ def _query_tnm(spec, bounds, url):
                 raise ValueError(f"TNM item has invalid bounding box: {bounds}")
             footprint = box(west, south, east, north)
             geometries.append(footprint)
+            links.append(item.get("downloadURL"))
             date = item.get(spec.items.datetime_field)
             if date is not None:
                 dates.append((footprint, date))
         offset += len(items)
         if offset >= total:
-            return geometries, dates
+            return geometries, dates, links
         if not items:
             raise ValueError(f"TNM item query stopped at {offset} of {total}")
     raise ValueError("TNM item query exceeded pagination limit")
@@ -358,5 +361,5 @@ def _query_image_items(spec, bounds, url):
             if date is not None:
                 dates.append((geometry, date))
         if not payload.get("exceededTransferLimit") and len(features) < 2000:
-            return geometries, dates
+            return geometries, dates, []
     raise ValueError("ImageServer item query exceeded pagination limit")

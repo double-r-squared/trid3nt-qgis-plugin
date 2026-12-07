@@ -51,9 +51,6 @@ access:
     resolution_m:
       type: float
       schema_optional: true
-    timeout_s:
-      type: float
-      default: 120.0
     surface:
       type: enum
       values:
@@ -61,13 +58,17 @@ access:
       - sea_floor
       default: relief
   ingest:
-    access: library_delegate
-    delegate:
-      library: etopo_tile_grid
-      timeout_s: 600.0
-  hooks:
-    delegate: etopo.read
-    delegate_validate: etopo.validate
+    access: tile_mosaic
+    tile_mosaic:
+      max_tiles: 24
+      grid:
+        tile_deg: 15.0
+        url_template: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_{ns}{lat:02d}{ew}{lon:03d}_surface.tif
+      mask:
+        param: surface
+        equals: sea_floor
+        keep_at_or_below: 0.0
+        empty_message: 'ETOPO 2022 holds no sea floor over {bbox}: every cell it painted stands above its zero, which is land. A land surface is not the bed of the water over it: a river or lake inland needs a channel survey or a bed handed to the run.'
   normalize:
     datum: egm2008
   output:

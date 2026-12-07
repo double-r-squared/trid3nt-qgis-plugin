@@ -87,7 +87,7 @@ def test_measured_partial_ranks_above_collection_and_disjoint_is_excluded(monkey
     from shapely.geometry import box
     spec = get_spec('fetch_3dep_extra')
     monkeypatch.setattr(catalog, 'declared_specs', lambda: {'fetch_3dep_extra': spec})
-    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([box(0, 0, 3, 1)], []))
+    monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([box(0, 0, 3, 1)], [], []))
     catalog._item_cache.clear()
     rows = [('collection', _surface(0, 10, 1)), ('fetch_3dep_extra', _surface(0, 10, 100)),
             ('miss', _surface(20, 21, 1))]
@@ -116,7 +116,7 @@ def test_published_image_item_ranks_above_small_survey_item(monkeypatch):
     specs = {name: get_spec(name) for name in names}
     monkeypatch.setattr(catalog, 'declared_specs', lambda: specs)
     monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: (
-        [box(0, 0, 10 if spec.name == names[0] else .012, 1)], []))
+        [box(0, 0, 10 if spec.name == names[0] else .012, 1)], [], []))
     catalog._item_cache.clear()
     rows = [(names[1], _surface(0, 10, 1)), (names[0], _surface(0, 10, 10))]
     _, order = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)

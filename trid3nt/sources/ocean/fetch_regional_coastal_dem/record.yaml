@@ -56,17 +56,10 @@ access:
     resolution_m:
       type: float
       schema_optional: true
-    timeout_s:
-      type: float
-      default: 120.0
   ingest:
-    access: library_delegate
-    delegate:
-      library: regional_coastal_dem_items
-      timeout_s: 600.0
-  hooks:
-    delegate: regional_coastal_dem.read
-    delegate_validate: regional_coastal_dem.validate
+    access: tile_mosaic
+    tile_mosaic:
+      max_tiles: 64
   normalize:
     datum: NAVD88
   output:
