@@ -48,7 +48,7 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   `credentials/` (the connect handshake and the key resolver),
   `settings/`, and
   `store/` (`objects.py` the object store's one client and the bucket
-  names, `cases.py` the chat and session documents, `sweep.py` the cache sweep).
+  names, `cases.py` the chat and session documents).
 - `trid3nt_harness/` - the control plane: `model/` (`adapters/` the LLM
   providers - the ONLY place provider nouns appear - and the turn
   `guards/`), `inputs/gate/` (the input review, draw, confirm, cards
