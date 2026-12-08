@@ -24,6 +24,7 @@ from trid3nt.credentials.auth_handshake import configured_access_token
 from trid3nt.credentials.resolver import remote_runner_credential
 from trid3nt.errors import DeclarationError
 from trid3nt.workspace.case import case, pinned_files
+from trid3nt.workspace.cases import cases_root
 from trid3nt.workspace.deck_state import decode, encode
 from trid3nt.workspace.lock import Lock, canonical, object_digest
 from trid3nt.workspace.run_store import bundled_path
@@ -360,8 +361,7 @@ async def serve(websocket) -> None:
         instruction = RunInstruction.model_validate_json(await asyncio.wait_for(websocket.recv(), 10))
         if instruction.case is None:
             raise _refuse("REMOTE_INSTRUCTION_INVALID")
-        home = Path(os.environ.get("TRID3NT_HOME") or Path.home() / ".trid3nt")
-        root = home / "cases" / str(instruction.case) / "runs" / str(instruction.run_id)
+        root = cases_root() / str(instruction.case) / "runs" / str(instruction.run_id)
         root.mkdir(parents=True, exist_ok=False)
 
         async def run():
