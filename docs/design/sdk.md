@@ -194,8 +194,11 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   `coverage_fraction` (the share of the asked area whose cells hold a value; the grid's own where no area was asked),
   `resolution_m` (the cell's north-south length), `bbox` and `crs_authid` (`routines/_raster_layers.measures`). An
   operation declares only what no grid states: `vertical_datum`, `units`.
-- `trid3nt/sources/metadata.py` reads it: `sidecar(layer)` returns the JSON, `item_at(layer, lon, lat)` the items whose
-  footprint holds a point. A source states layer fields over the router's own only through its envelope hook
+- Where the used tiles of a mosaic overlap inside the AOI, the sidecar's `item_index` names `<key>.items.tif`, written
+  beside it on the data's grid: each cell is the index into `items` of the tile that painted it (65535 where none did).
+  Tiles that do not overlap write none and the footprints answer.
+- `trid3nt/sources/metadata.py` reads it: `sidecar(layer)` returns the JSON, `item_at(layer, lon, lat)` the item the
+  index raster says painted the point, else the items whose footprint holds it. A source states layer fields over the router's own only through its envelope hook
   (`name`, `layer_id`, `legend`, `notes`, `units`, `reference_time`), never through a result model.
 
 ## The lock

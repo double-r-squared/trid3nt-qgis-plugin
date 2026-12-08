@@ -34,7 +34,7 @@ def _recorded_mosaic(monkeypatch, name: str):
 
     with rasterio.open(_RECORDED / name) as src:
         grid, transform, crs = src.read(1), src.transform, src.crs
-    monkeypatch.setattr(tile_mosaic, "mosaic", lambda *_a, **_kw: (grid.copy(), transform, crs, [True]))
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", lambda *_a, **_kw: (grid.copy(), transform, crs, [True], np.zeros(grid.shape, dtype="int32")))
     return grid
 
 
@@ -92,9 +92,9 @@ def test_stac_items_are_the_tiles_the_row_mosaics(monkeypatch):
 
     def merged(sources, target_crs, bbox, resolution_m=None, *, source=""):
         seen.update(sources=sources, resolution_m=resolution_m, target_crs=target_crs)
-        return np.ones((2, 2), dtype="float32"), "T", target_crs, [True]
+        return np.ones((2, 2), dtype="float32"), "T", target_crs, [True], np.zeros((2, 2), dtype="int32")
 
-    monkeypatch.setattr(tile_mosaic, "mosaic", merged)
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", merged)
     monkeypatch.setattr(tile_mosaic, "record_item_metadata", lambda items, footprints: seen.update(
         items=items, footprints=footprints))
     spec, params = _params("fetch_regional_coastal_dem", bbox=[-124.20, 40.74, -124.15, 40.78], resolution_m=5.0)
@@ -104,6 +104,61 @@ def test_stac_items_are_the_tiles_the_row_mosaics(monkeypatch):
     # The sidecar names the item that painted, exactly as the catalog returned it, and the footprint it painted from.
     assert seen["items"] == [{"id": "item-0", "vendor": {"kept": [0]}}]
     assert [f.bounds for f in seen["footprints"]] == [(-124.2, 40.7, -124.1, 40.8)]
+
+
+def _read_cached(monkeypatch, footprints, winner):
+    """One fetch of the regional DEM through the cache: tiles at ``footprints``, the mosaic naming ``winner`` per cell."""
+    from types import SimpleNamespace
+
+    from rasterio.transform import from_origin
+
+    from trid3nt.sources import cache
+
+    _stac_items(monkeypatch, [(f, f"https://x/dem/{n}.tif") for n, f in enumerate(footprints)])
+    calls = []
+
+    def merged(sources, target_crs, bbox, resolution_m=None, *, source=""):
+        calls.append(1)
+        return (np.ones(winner.shape, dtype="float32"), from_origin(0.0, 1.0, 0.5, 0.5), "EPSG:4326",
+                [True] * len(sources), winner)
+
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", merged)
+    spec, params = _params("fetch_regional_coastal_dem", bbox=[0.0, 0.0, 1.0, 1.0])
+    meta = SimpleNamespace(name="m", ttl_class="static-30d", source_class="demo", cacheable=True)
+    result = cache.read_through(meta, {"a": len(footprints)}, "tif", lambda: (tile_mosaic.read(spec, params), b"x")[1],
+                                provenance=cache.ProvenanceRecorder())
+    return result, calls
+
+
+def test_overlapping_used_tiles_write_an_index_of_which_painted_each_cell_and_it_survives_a_hit(fake_s3, monkeypatch):
+    from types import SimpleNamespace
+
+    from trid3nt.sources import metadata
+
+    footprints = [box(0.0, 0.0, 1.0, 1.0), box(0.0, 0.0, 0.5, 1.0)]
+    winner = np.array([[1, 0], [1, 0]], dtype="int32")
+    first, calls = _read_cached(monkeypatch, footprints, winner)
+    again, calls2 = _read_cached(monkeypatch, footprints, winner)
+    assert first.hit is False and again.hit is True and calls == [1] and calls2 == []
+    held = metadata.sidecar(SimpleNamespace(metadata_uri=again.metadata_uri))
+    assert held["item_index"].endswith(".items.tif") and held["item_index"].split("/", 3)[3] in fake_s3.store
+    layer = SimpleNamespace(metadata_uri=again.metadata_uri)
+    # Both footprints hold the left column; the index says the second tile painted it, the first the right.
+    assert [i["id"] for i in metadata.item_at(layer, 0.25, 0.5)] == ["item-1"]
+    assert [i["id"] for i in metadata.item_at(layer, 0.75, 0.5)] == ["item-0"]
+    assert metadata.item_at(layer, 5.0, 5.0) == []
+
+
+def test_tiles_that_do_not_overlap_write_no_index(fake_s3, monkeypatch):
+    from types import SimpleNamespace
+
+    from trid3nt.sources import metadata
+
+    footprints = [box(0.0, 0.0, 0.5, 1.0), box(0.5, 0.0, 1.0, 1.0)]
+    result, _ = _read_cached(monkeypatch, footprints, np.array([[0, 1], [0, 1]], dtype="int32"))
+    assert "item_index" not in metadata.sidecar(SimpleNamespace(metadata_uri=result.metadata_uri))
+    assert not [k for k in fake_s3.store if k.endswith(".items.tif")]
+    assert [i["id"] for i in metadata.item_at(SimpleNamespace(metadata_uri=result.metadata_uri), 0.75, 0.5)] == ["item-1"]
 
 
 def test_an_aoi_no_item_reaches_refuses_as_a_coverage_gap(monkeypatch):

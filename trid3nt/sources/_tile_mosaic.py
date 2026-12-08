@@ -28,6 +28,7 @@ __all__ = [
     "MAX_GRID_PX",
     "target_grid",
     "mosaic",
+    "painted_mosaic",
     "own_utm",
 ]
 
@@ -188,6 +189,14 @@ def mosaic(sources: list[str], target_crs: str,
            resolution_m: float | None = None, *, source: str = ""
            ) -> tuple[Any, Any, str, list[bool]]:
     """Warp every source onto one grid, last-wins -> ``(array, transform, crs, painted)``; ``painted`` flags the contributing inputs."""
+    return painted_mosaic(sources, target_crs, bbox, resolution_m, source=source)[:4]
+
+
+def painted_mosaic(sources: list[str], target_crs: str,
+                   bbox: tuple[float, float, float, float],
+                   resolution_m: float | None = None, *, source: str = ""
+                   ) -> tuple[Any, Any, str, list[bool], Any]:
+    """:func:`mosaic` plus ``winner``, an int32 grid of the index in ``sources`` that painted each cell (-1 where none did)."""
     import numpy as np
     import rasterio
     from rasterio.warp import Resampling, reproject
@@ -199,6 +208,7 @@ def mosaic(sources: list[str], target_crs: str,
         sources, target_crs, bbox, resolution_m=resolution_m, source=source)
     grid = np.full((height, width), np.nan, dtype="float32")
     painted = [False] * len(sources)
+    winner = np.full((height, width), -1, dtype="int32")
     target_cell_m = abs(dst_transform.a) * _metres_per_unit(target_crs)
     grid_bounds = (dst_transform.c, dst_transform.f + dst_transform.e * height,
                    dst_transform.c + dst_transform.a * width, dst_transform.f)
@@ -228,10 +238,11 @@ def mosaic(sources: list[str], target_crs: str,
             valid = ~np.isnan(warped)
             if valid.any():
                 grid[valid] = warped[valid]
+                winner[valid] = index
                 painted[index] = True
 
     if not any(painted):
         raise MosaicEmpty(
             f"{source or 'this source'}: every one of {len(sources)} tiles was "
             f"empty, unreadable or outside {bbox!r}")
-    return grid, dst_transform, target_crs, painted
+    return grid, dst_transform, target_crs, painted, winner

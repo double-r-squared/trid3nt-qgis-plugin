@@ -18,14 +18,17 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
-from trid3nt.sources.cache import record_item_metadata
+from trid3nt.sources.cache import record_item_index, record_item_metadata
 
 from ..errors import router_empty_error, router_input_error, router_upstream_error
-from ..._tile_mosaic import MosaicEmpty, mosaic, own_utm
+from ..._tile_mosaic import MosaicEmpty, own_utm, painted_mosaic
 
 logger = logging.getLogger("trid3nt.sources._router.executors.tile_mosaic")
 
 __all__ = ["read", "grid_urls"]
+
+#: The index raster's nodata: no used tile painted the cell.
+_NO_ITEM = 65535
 
 
 def grid_urls(grid: dict[str, Any], bbox: tuple[float, float, float, float]) -> list[str]:
@@ -75,6 +78,23 @@ def _blank_above(spec: SourceSpec, rule: dict[str, Any], params: dict[str, Any],
     return grid
 
 
+def _record_overlap(items: list[tuple[str, Any, Any]], painted: list[bool], winner: Any, transform: Any, crs: str,
+                    bbox: tuple[float, ...]) -> None:
+    """Where the used tiles overlap inside the AOI, record the raster of which one painted each cell; tiles that never overlap record none."""
+    import numpy as np
+    from shapely.geometry import box
+
+    from trid3nt.cog import array_to_cog_bytes
+
+    area = box(*bbox)
+    used = [geometry for (_, geometry, _), ok in zip(items, painted) if ok]
+    if not any(a.intersection(b).intersection(area).area > 0 for i, a in enumerate(used) for b in used[i + 1:]):
+        return
+    position = np.cumsum(painted) - 1
+    index = np.where(winner >= 0, position[np.maximum(winner, 0)], _NO_ITEM)
+    record_item_index(array_to_cog_bytes(index, transform, crs, nodata=_NO_ITEM, dtype="uint16"))
+
+
 def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     """AOI -> the declared tiles -> one merged grid as ``(array, transform, crs)``."""
     cfg = (spec.ingest or {})["tile_mosaic"]
@@ -94,7 +114,7 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
             f"AOI {bbox!r} intersects {len(urls)} {spec.name} tiles, past the {cfg['max_tiles']}-tile "
             "ceiling this row serves; narrow the bbox", spec.input_error_suffix)
     try:
-        grid, transform, crs, painted = mosaic(
+        grid, transform, crs, painted, winner = painted_mosaic(
             [f"/vsicurl/{url}" for url in urls], target_crs, bbox,
             resolution_m=(float(asked) if asked is not None else None), source=spec.name)
     except MosaicEmpty as exc:
@@ -106,6 +126,7 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     if items:
         used = [item for item, ok in zip(items, painted) if ok]
         record_item_metadata([raw for _, _, raw in used], [geometry for _, geometry, _ in used])
+        _record_overlap(items, painted, winner, transform, crs, bbox)
     if "mask" in cfg:
         grid = _blank_above(spec, cfg["mask"], params, grid, bbox)
     return grid, transform, crs

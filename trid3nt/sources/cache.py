@@ -30,6 +30,7 @@ __all__ = [
     "read_through",
     "ReadThroughResult",
     "ProvenanceRecorder",
+    "record_item_index",
     "record_provenance",
     "record_item_metadata",
     "record_response",
@@ -158,12 +159,13 @@ def is_cacheable(metadata: AtomicToolMetadata) -> bool:
 class ProvenanceRecorder:
     """Single-slot sink for fetch-time provenance. ``data`` stays ``None`` until
     :func:`record_provenance` fills it during a fresh fetch, or ``read_through``
-    replays it from the persisted sidecar on a cache hit."""
+    replays it from the persisted sidecar on a cache hit. ``index`` holds the item-index raster a fresh fetch recorded."""
 
-    __slots__ = ("data",)
+    __slots__ = ("data", "index")
 
     def __init__(self) -> None:
         self.data: dict[str, Any] | None = None
+        self.index: bytes | None = None
 
 
 #: The recorder bound for the current fetch; a contextvar so nested delegates reach it without changing ``fetch_fn``'s signature.
@@ -193,6 +195,13 @@ def record_item_metadata(items: list[Any], footprints: list[Any]) -> None:
     from shapely.geometry import mapping
 
     record_provenance({"items": list(items), "footprints": [mapping(f) for f in footprints]})
+
+
+def record_item_index(raster: bytes) -> None:
+    """Record the raster of which item painted each cell; ``read_through`` writes it beside the sidecar and the sidecar's ``item_index`` names it."""
+    rec = _ACTIVE_RECORDER.get()
+    if rec is not None:
+        rec.index = raster
 
 
 def record_response(url: str, content_type: str | None) -> None:
@@ -299,6 +308,11 @@ def _read_sidecar_s3(s3: Any, bucket: str, obj_key: str) -> dict[str, Any] | Non
         return None
 
 
+def _index_key(obj_key: str) -> str:
+    """The item-index raster object key sitting next to ``<key>.<ext>``."""
+    return f"{obj_key.rsplit('.', 1)[0]}.items.tif"
+
+
 def _write_sidecar_s3(s3: Any, bucket: str, obj_key: str, provenance: dict[str, Any]) -> None:
     """Best-effort write of the provenance sidecar next to ``obj_key``."""
     try:
@@ -369,6 +383,9 @@ def _read_through_s3(
     try:
         s3.put_object(Bucket=bucket, Key=obj_key, Body=data, ContentType=content_type)
         logger.info("read_through miss-write (s3) tool=%s key=%s bytes=%d", metadata.name, key, len(data))
+        if provenance is not None and provenance.index is not None:
+            s3.put_object(Bucket=bucket, Key=_index_key(obj_key), Body=provenance.index, ContentType="image/tiff")
+            provenance.data = {**(provenance.data or {}), "item_index": _obj_uri(bucket, _index_key(obj_key))}
         if provenance is not None and provenance.data is not None:
             _write_sidecar_s3(s3, bucket, obj_key, provenance.data)
     except Exception as exc:  # noqa: BLE001 - write is best-effort
