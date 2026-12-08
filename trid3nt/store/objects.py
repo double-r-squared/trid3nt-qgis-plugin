@@ -19,7 +19,7 @@ from typing import Any, Iterator, Mapping
 
 __all__ = ["CASE_BUCKETS", "DigestMismatchError", "FileStore", "ObjectMissingError", "StorageError",
            "bind_store", "bound_store", "cache_bucket", "case_relative", "client", "delete_prefix",
-           "local_runs_bucket", "object_size", "reset_store", "runs_bucket", "served_client",
+           "local_runs_bucket", "object_size", "reset_store", "runs_bucket", "served_bucket", "served_client",
            "set_client", "set_runs_bucket", "sha256_of", "split_object_uri", "work_dir"]
 
 
@@ -275,13 +275,17 @@ def served_client() -> Any:
                         region_name=stated["AWS_REGION"] or "us-east-1")
 
 
-def runs_bucket() -> str:
-    """The bound case's ``runs``, the overridden runs bucket, or ``TRID3NT_RUNS_BUCKET``, or the default name."""
-    if bound_store() is not None:
-        return "runs"
+def served_bucket() -> str:
+    """The bucket of the shared object store a case is linked to and a remote runner reads, whatever case directory
+    is bound: the overridden runs bucket, or ``TRID3NT_RUNS_BUCKET``, or the default name."""
     if _RUNS_BUCKET is not None:
         return _RUNS_BUCKET
     return os.environ.get("TRID3NT_RUNS_BUCKET", "trid3nt-runs")
+
+
+def runs_bucket() -> str:
+    """The bound case's ``runs``, else the shared store's bucket."""
+    return "runs" if bound_store() is not None else served_bucket()
 
 
 def local_runs_bucket() -> str:

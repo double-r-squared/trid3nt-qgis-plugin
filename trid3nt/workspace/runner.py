@@ -52,6 +52,10 @@ def main() -> None:
             from trid3nt.workspace.run_store import bind_verified_store
 
             bind_verified_store(active.handoff["remote_inputs"])
+        if store := handoff.get("store"):
+            from trid3nt.store import objects
+
+            objects.bind_store(objects.FileStore(store))
         _ACTIVE.set(active)
         from trid3nt.mesh.session import _limit_to_cores
 

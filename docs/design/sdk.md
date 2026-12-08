@@ -185,13 +185,20 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   run of a model binds it for its task (`bind_store`, a context variable): `client()` answers with it,
   `runs_bucket()` is `runs`, `cache_bucket()` is `cache`, `work_dir()` is `cache/work`, and the journal is
   `runs/run_journal.jsonl`. The binding crosses into the mesh build's child with the other bound variables, and
-  the solve's supervisor thread runs in the launch's context. The daemon binds none and keeps its store.
+  the solve's supervisor thread runs in the launch's context. The daemon binds the case folder of each turn, tool dispatch and door request that names a case (`bind_case_store`), and
+  the chat run's child binds the same folder before the reviewed script runs, so a daemon run writes its products where an SDK
+  run does; a task with no case folder bound has no store but the optional linked one.
 - THE SOLVE. A local-docker solve already reaches the store only from this process: the launch reads the staged
   manifest and copies each staged input into the run directory, the container sees only that directory
   (`--network none`), and the supervisor writes the outputs and `completion.json` back through the store. So
   under a case the box reads `cache/` and writes `runs/<run_id>/`, and no worker changes.
 - A read under `data/` checks the file's sha256 against its name on every read (`DIGEST_MISMATCH`).
 - Each record names what it read and wrote by its path relative to the case (`runs/<run_id>/<file>`).
+
+- THE SERVE SEAM. A layer's `s3://<data|runs|cache>/<key>` names a file of the case folder. The daemon's case door answers
+  `GET /api/case-file?case_id=&path=<bucket>/<key>` with that file and its byte ranges; the plugin reads every layer through
+  it with `/vsicurl`, so a client needs no store endpoint or credentials. The case folder is the only store of a daemon run;
+  an object store serves a case only when it is linked.
 
 ## What a layer keeps of its source
 
@@ -389,13 +396,12 @@ chat turn. The child's checked run records `CODEGEN_CHECKED`.
 `LOCAL_CORES` bounds affinity and numeric library threads. A positive
 `time_limit` caps wall time; `SOLVE_BUDGET_S` bounds the mesh estimate. The daemon relays substeps, solve progress and
 recorded outputs. Stop cancels the child's solver wait and records the
-available partial products. Chat also binds its case folder as the destination
-for fetched input views under `data/views/`.
+available partial products. Chat binds its case folder as the object store of the turn: fetched objects land in
+`cache/`, input views under `data/views/`, and the run's products under `runs/<run_id>/`.
 
 The editable pair lives in the case folder, `<case root>/<case title>/`. Each approved run
-keeps its own pair under `runs/<run_id>/` in the case and at the same run prefix
-in the runs bucket. Running the downloaded script packs the verified pins
-before a local fill. The deployment runner uses the validated staged handoff.
+keeps its own pair under `runs/<run_id>/` in the case, with its pinned data hard-linked beside it. The run's
+`served` prefix is that folder (`s3://runs/<run_id>`). Running the script packs the verified pins before a local fill. The deployment runner uses the validated staged handoff.
 
 For a point-seeded domain the script keeps the point and records the resolved
 river or waterbody type as `place_type`. Handed banks use the `banks` input.
@@ -410,8 +416,8 @@ runner. With the URL unset the daemon uses its local child. An explicit remote
 submission that cannot run returns a typed refusal. Standalone Python
 starts its own runner on this machine.
 
-The submitting daemon links a copy of the reviewed case into the shared store
-at relative case paths. The run instruction carries its served URI and
+The submitting daemon links a copy of the reviewed case into the shared store (the
+`TRID3NT_RUNS_BUCKET` bucket, the one object store left) at relative case paths. The run instruction carries its served URI and
 SHA-256 pins. The paired daemon verifies marked files and input objects before
 using them. Unpinned reads refuse and a changed file returns
 `DIGEST_MISMATCH`. The runner starts the same reviewed child and uses its own

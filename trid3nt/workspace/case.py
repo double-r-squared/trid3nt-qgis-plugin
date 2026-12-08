@@ -265,13 +265,13 @@ class Case:
     @contextmanager
     def bound(self, *, served: bool = False) -> Iterator["Case"]:
         """Inside, the case directory is the object store, the journal and the work directory, and every fetch
-        and every engine image is read through the lock; outside, the deployment's own."""
+        (but a ``served`` host's own) and every engine image is read through the lock."""
         from trid3nt.solver.images import bind_lock, reset_lock
         from trid3nt.sources._router.router import bind_pin, reset_pin
 
         lock = Lock(self.root)
         bound = _BOUND.set((self, lock))
-        store = storage.bind_store(None if served else storage.FileStore(self.root))
+        store = storage.bind_store(storage.FileStore(self.root))
         pin = None if served else bind_pin(lock.pin)
         images = bind_lock(lock)
         try:

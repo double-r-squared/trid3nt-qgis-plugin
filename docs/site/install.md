@@ -49,7 +49,7 @@ and one file.
      keeps it in `~/.trid3nt/access_token`; paste that value here.
 
    See [Remote daemon access (tailnet)](configuration.md#remote-daemon-access-tailnet)
-   for how the plugin learns the MinIO / HTTP endpoints from that one URL.
+   for how the plugin learns the HTTP endpoint from that one URL.
 
 **Updates.** The in-dock Update button is gone -- the daemon now serves a real
 QGIS custom plugin repository, so QGIS's own Plugin Manager handles it: **Plugin

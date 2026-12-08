@@ -26,12 +26,9 @@ __all__ = [
 
 
 class AdvertisedEndpoints(ContractModel):
-    """Base URLs for the daemon's sibling services, ridden on the ``auth-ack``.
+    """The daemon's HTTP base, ridden on the ``auth-ack``.
     Best-effort and wholly optional: a client that reads ``None`` falls back to
     its own configured defaults rather than failing the connect."""
-
-    #: Object-store (MinIO) http base, e.g. ``http://<host>:9000``; None when not derivable and no env override.
-    data_base: str | None = Field(default=None, max_length=2048)
 
     #: Agent read-only HTTP base, e.g. ``http://<host>:8766``; None when not derivable and no env override.
     http_base: str | None = Field(default=None, max_length=2048)

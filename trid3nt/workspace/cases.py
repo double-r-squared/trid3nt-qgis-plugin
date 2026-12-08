@@ -20,7 +20,7 @@ from trid3nt_contracts.case import CaseSummary
 
 from trid3nt.errors import DeclarationError
 
-__all__ = ["CASE_FILE", "case_overview", "cases_root", "create_case", "delete_case", "ensure_identity", "export_case",
+__all__ = ["CASE_FILE", "case_layers", "case_overview", "cases_root", "create_case", "delete_case", "ensure_identity", "export_case",
            "find_case", "get_case", "list_cases", "rename_case", "set_case_bbox"]
 
 CASE_FILE = "case.json"
@@ -208,6 +208,27 @@ def case_overview(case_id: str) -> dict[str, Any]:
             "script": script.read_text(encoding="utf-8") if script.is_file() else ""}
 
 
+def case_layers(case_id: str) -> list[dict[str, Any]]:
+    """The layers the case's runs published, off the outputs of their journal records (the case's own and each run
+    folder's), as the rows a client maps; the last record of a layer stands."""
+    from trid3nt_contracts.execution import LayerURI
+
+    from trid3nt.render.layer_uri_emit import summary_of
+    from trid3nt.store.journal import read_records
+
+    root = _require(case_id)
+    found: dict[str, dict[str, Any]] = {}
+    for journal in [root / "runs" / "run_journal.jsonl", *sorted(root.glob("runs/*/runs/run_journal.jsonl"))]:
+        for record in read_records(journal):
+            for row in record.get("outputs") or ():
+                try:
+                    layer = LayerURI.model_validate(row)
+                except ValueError:
+                    continue
+                found[layer.layer_id] = summary_of(layer).model_dump(mode="json")
+    return list(found.values())
+
+
 def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[str] | None = None) -> Path:
     """Package a case folder as one zip -> its path: every kept file at its path under the folder's name, never the
     cache. A case linked to a store is packed first, so the zip holds every pinned object; unzipped anywhere,
@@ -219,7 +240,8 @@ def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[
         raise DeclarationError(f"{case_id} is not a case folder.", error_code="CASE_NOT_FOUND")
     held = Case(root)
     if held.lock.data.get("served"):
-        held.pack()
+        with held.bound():
+            held.pack()
     target = Path(destination) if destination is not None else Path.cwd() / f"{root.name}.zip"
     part = target.with_name(f".{target.name}.part")
     with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:

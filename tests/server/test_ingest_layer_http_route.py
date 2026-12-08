@@ -54,6 +54,13 @@ def _body_json(out) -> dict:
     return out.json()
 
 
+@pytest.fixture
+def case_id():
+    from trid3nt.workspace.cases import create_case
+
+    return create_case("Door case").case_id
+
+
 @pytest.fixture(autouse=True)
 def _local_mode(monkeypatch):
     monkeypatch.setenv("TRID3NT_SOLVER_BACKEND", "local-docker")
@@ -73,7 +80,7 @@ def test_ingest_layer_route_served_without_env_arming(monkeypatch):
     assert "case_id" in _body_json(out)["error"]
 
 
-def test_ingest_layer_file_route_served_without_env_arming(monkeypatch):
+def test_ingest_layer_file_route_served_without_env_arming(monkeypatch, case_id):
     """The upload route is served (200 + {"s3_uri": ...}) without env arming."""
 
     def _fake_upload(filename: str, data: bytes) -> str:
@@ -83,14 +90,14 @@ def test_ingest_layer_file_route_served_without_env_arming(monkeypatch):
         layers, "_upload_layer_file_fn", lambda: _fake_upload
     )
     monkeypatch.delenv("TRID3NT_SOLVER_BACKEND", raising=False)
-    out = _drive(_post("/api/ingest-layer-file?filename=x.tif", b"data"))
+    out = _drive(_post(f"/api/ingest-layer-file?case_id={case_id}&filename=x.tif", b"data"))
     assert _status(out) == 200
     assert _body_json(out) == {"s3_uri": "s3://cache/user-uploads/01ULID/x.tif"}
 
 
 
 
-def test_ingest_layer_post_happy_path(monkeypatch):
+def test_ingest_layer_post_happy_path(monkeypatch, case_id):
     calls: list[dict] = []
     result = {
         "status": "ok",
@@ -111,7 +118,7 @@ def test_ingest_layer_post_happy_path(monkeypatch):
 
     body = json.dumps(
         {
-            "case_id": "01CASE",
+            "case_id": case_id,
             "name": "AOI",
             "kind": "vector",
             "s3_uri": "s3://cache/user-uploads/x/aoi.geojson",
@@ -123,7 +130,7 @@ def test_ingest_layer_post_happy_path(monkeypatch):
     assert _body_json(out) == result
     assert calls == [
         {
-            "case_id": "01CASE",
+            "case_id": case_id,
             "name": "AOI",
             "kind": "vector",
             "s3_uri": "s3://cache/user-uploads/x/aoi.geojson",
@@ -144,25 +151,25 @@ def test_ingest_layer_post_missing_case_id_400(monkeypatch):
     assert "case_id" in _body_json(out)["error"]
 
 
-def test_ingest_layer_post_bad_kind_400(monkeypatch):
+def test_ingest_layer_post_bad_kind_400(monkeypatch, case_id):
     def _never():  # pragma: no cover
         raise AssertionError("ingest fn must not be resolved on a bad request")
 
     monkeypatch.setattr(layers, "_ingest_layer_fn", _never)
     body = json.dumps(
-        {"case_id": "01CASE", "name": "x", "kind": "mesh", "s3_uri": "s3://b/k"}
+        {"case_id": case_id, "name": "x", "kind": "mesh", "s3_uri": "s3://b/k"}
     ).encode()
     out = _drive(_post("/api/ingest-layer", body))
     assert _status(out) == 400
     assert "kind" in _body_json(out)["error"]
 
 
-def test_ingest_layer_post_missing_s3_uri_400(monkeypatch):
+def test_ingest_layer_post_missing_s3_uri_400(monkeypatch, case_id):
     def _never():  # pragma: no cover
         raise AssertionError("ingest fn must not be resolved on a bad request")
 
     monkeypatch.setattr(layers, "_ingest_layer_fn", _never)
-    body = json.dumps({"case_id": "01CASE", "name": "x", "kind": "vector"}).encode()
+    body = json.dumps({"case_id": case_id, "name": "x", "kind": "vector"}).encode()
     out = _drive(_post("/api/ingest-layer", body))
     assert _status(out) == 400
     assert "s3_uri" in _body_json(out)["error"]
@@ -187,25 +194,25 @@ def test_ingest_layer_post_case_not_found_404(monkeypatch):
     assert _body_json(out)["error"] == "case '01GONE' not found"
 
 
-def test_ingest_layer_post_object_not_found_404(monkeypatch):
+def test_ingest_layer_post_object_not_found_404(monkeypatch, case_id):
     async def _fake_ingest(**kwargs):
         raise ObjectNotFoundError("no such object: s3://b/k")
 
     monkeypatch.setattr(layers, "_ingest_layer_fn", lambda: _fake_ingest)
     body = json.dumps(
-        {"case_id": "01CASE", "name": "x", "kind": "vector", "s3_uri": "s3://b/k"}
+        {"case_id": case_id, "name": "x", "kind": "vector", "s3_uri": "s3://b/k"}
     ).encode()
     out = _drive(_post("/api/ingest-layer", body))
     assert _status(out) == 404
 
 
-def test_ingest_layer_post_object_too_large_400(monkeypatch):
+def test_ingest_layer_post_object_too_large_400(monkeypatch, case_id):
     async def _fake_ingest(**kwargs):
         raise ObjectTooLargeError("too large")
 
     monkeypatch.setattr(layers, "_ingest_layer_fn", lambda: _fake_ingest)
     body = json.dumps(
-        {"case_id": "01CASE", "name": "x", "kind": "raster", "s3_uri": "s3://b/k"}
+        {"case_id": case_id, "name": "x", "kind": "raster", "s3_uri": "s3://b/k"}
     ).encode()
     out = _drive(_post("/api/ingest-layer", body))
     assert _status(out) == 400
@@ -213,13 +220,13 @@ def test_ingest_layer_post_object_too_large_400(monkeypatch):
     assert b"Traceback" not in out.body
 
 
-def test_ingest_layer_post_typed_input_error_400(monkeypatch):
+def test_ingest_layer_post_typed_input_error_400(monkeypatch, case_id):
     async def _fake_ingest(**kwargs):
         raise ImportLayerInputError("bad input")
 
     monkeypatch.setattr(layers, "_ingest_layer_fn", lambda: _fake_ingest)
     body = json.dumps(
-        {"case_id": "01CASE", "name": "x", "kind": "vector", "s3_uri": "s3://b/k"}
+        {"case_id": case_id, "name": "x", "kind": "vector", "s3_uri": "s3://b/k"}
     ).encode()
     out = _drive(_post("/api/ingest-layer", body))
     assert _status(out) == 400
@@ -227,7 +234,7 @@ def test_ingest_layer_post_typed_input_error_400(monkeypatch):
 
 
 
-def test_ingest_layer_file_happy_path(monkeypatch):
+def test_ingest_layer_file_happy_path(monkeypatch, case_id):
     calls: list[tuple[str, bytes]] = []
 
     def _fake_upload(filename: str, data: bytes) -> str:
@@ -239,32 +246,32 @@ def test_ingest_layer_file_happy_path(monkeypatch):
     )
 
     body = b"PK\x03\x04fakebytes"
-    out = _drive(_post("/api/ingest-layer-file?filename=aoi.gpkg", body))
+    out = _drive(_post(f"/api/ingest-layer-file?case_id={case_id}&filename=aoi.gpkg", body))
     assert _status(out) == 200
     assert _body_json(out) == {"s3_uri": "s3://cache/user-uploads/01ULID/aoi.gpkg"}
     assert calls == [("aoi.gpkg", body)]
 
 
-def test_ingest_layer_file_missing_filename_400(monkeypatch):
+def test_ingest_layer_file_missing_filename_400(monkeypatch, case_id):
     def _never(filename, data):  # pragma: no cover
         raise AssertionError("upload fn must not run without a filename")
 
     monkeypatch.setattr(layers, "_upload_layer_file_fn", lambda: _never)
-    out = _drive(_post("/api/ingest-layer-file", b"data"))
+    out = _drive(_post(f"/api/ingest-layer-file?case_id={case_id}", b"data"))
     assert _status(out) == 400
     assert "filename" in _body_json(out)["error"]
 
 
-def test_ingest_layer_file_empty_body_400(monkeypatch):
+def test_ingest_layer_file_empty_body_400(monkeypatch, case_id):
     def _never(filename, data):  # pragma: no cover
         raise AssertionError("upload fn must not run on an empty body")
 
     monkeypatch.setattr(layers, "_upload_layer_file_fn", lambda: _never)
-    out = _drive(_post("/api/ingest-layer-file?filename=x.tif", b""))
+    out = _drive(_post(f"/api/ingest-layer-file?case_id={case_id}&filename=x.tif", b""))
     assert _status(out) == 400
 
 
-def test_ingest_layer_file_oversized_413_before_read(monkeypatch):
+def test_ingest_layer_file_oversized_413_before_read(monkeypatch, case_id):
     """A Content-Length beyond the cap is rejected BEFORE the (absent) body
     is read -- ``_post_declaring`` sends NO body bytes at all, so a bug that
     tried to read first would raise/hang instead of cleanly 413ing."""
@@ -277,7 +284,7 @@ def test_ingest_layer_file_oversized_413_before_read(monkeypatch):
 
     out = drive_raw(
         _post_declaring(
-            "/api/ingest-layer-file?filename=huge.tif", MAX_INGEST_BYTES + 1
+            f"/api/ingest-layer-file?case_id={case_id}&filename=huge.tif", MAX_INGEST_BYTES + 1
         )
     )
     assert _status(out) == 413
@@ -288,3 +295,19 @@ def test_ingest_layer_file_oversized_413_before_read(monkeypatch):
 def test_ingest_layer_routes_do_not_perturb_catalog():
     out = _drive(_get("/api/library"))
     assert _status(out) == 200
+
+
+def test_ingest_layer_file_is_staged_in_the_case_folder(case_id):
+    """The upload lands in the case's own cache directory, which the door bound as the request's store."""
+    from trid3nt.workspace.cases import find_case
+
+    out = _drive(_post(f"/api/ingest-layer-file?case_id={case_id}&filename=aoi.geojson", b"{}"))
+    assert _status(out) == 200
+    uri = _body_json(out)["s3_uri"]
+    assert uri.startswith("s3://cache/user-uploads/")
+    assert (find_case(case_id) / uri[len("s3://"):]).read_bytes() == b"{}"
+
+
+def test_ingest_layer_file_for_a_case_no_folder_holds_404():
+    out = _drive(_post("/api/ingest-layer-file?case_id=01GONE&filename=x.tif", b"data"))
+    assert _status(out) == 404

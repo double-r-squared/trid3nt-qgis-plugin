@@ -3,36 +3,22 @@
 A backend is any object with some of ``show``, ``chart``, ``fetched`` and ``image``; the matplotlib backend
 (``trid3nt.workspace.view``) is registered by default and a host registers its own, the plugin's map, at start-up.
 A display given a ``run_id`` belongs to that run: its PNG is written under the run, replaced on a repeat of the
-name, and no figure is returned. A display with no run - a fetched input, a Result.show, a notebook show - writes its PNG into the bound case (a case
-store, else the case a host bound for its views) as ``data/views/<name>.png`` and, with no case bound, no image.
+name, and no figure is returned. A display with no run - a fetched input, a Result.show, a notebook show - writes its PNG into the bound case store as
+``data/views/<name>.png`` and, with no case bound, no image.
 """
 
 from __future__ import annotations
 
-import contextvars
 import logging
 import re
 from pathlib import Path
 from typing import Any, Mapping
 
-__all__ = ["backends", "bind_views", "chart", "fetched", "register_backend", "reset_views", "show",
-           "write_input_view", "write_view"]
+__all__ = ["backends", "chart", "fetched", "register_backend", "show", "write_input_view", "write_view"]
 
 logger = logging.getLogger("trid3nt.render.display")
 
 _BACKENDS: dict[str, Any] = {}
-
-#: The case directory a display with no run writes into where no case store is bound: a host's own case.
-_VIEWS: contextvars.ContextVar[Path | None] = contextvars.ContextVar("trid3nt_views_case", default=None)
-
-
-def bind_views(root: str | Path | None) -> contextvars.Token:
-    """Make ``root`` the case a display with no run writes its image into, where no case store is bound."""
-    return _VIEWS.set(Path(root) if root is not None else None)
-
-
-def reset_views(token: contextvars.Token) -> None:
-    _VIEWS.reset(token)
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -89,7 +75,7 @@ def fetched(spec: Any, params: dict[str, Any], layer: Any, *, visualize: Any, pu
         from trid3nt.store import objects as storage
 
         holders = [backend for backend in backends().values() if hasattr(backend, "fetched")]
-        if not holders and storage.bound_store() is None and _VIEWS.get() is None:
+        if not holders and storage.bound_store() is None:
             return
         from trid3nt.settings.reader import setting
 
@@ -127,17 +113,14 @@ def write_view(run_id: str, source: Any, *, name: str | None = None, root: str |
 
 
 def write_input_view(source: Any, *, name: str | None = None, root: str | Path | None = None) -> str | None:
-    """Draw a display that has no run as a PNG into ``data/views/<name>.png`` of ``root``, else the bound case store,
-    else the host's bound views case -> its uri, or ``None`` when none is bound or it did not land. The same name
-    replaces the last.
+    """Draw a display that has no run as a PNG into ``data/views/<name>.png`` of ``root``, else the bound case store
+    -> its uri, or ``None`` when none is bound or it did not land. The same name replaces the last.
 
     BEST-EFFORT: a view that cannot be drawn or written never fails what it shows."""
     try:
         from trid3nt.store import objects as storage
 
         store = storage.FileStore(root) if root is not None else storage.bound_store()
-        if store is None and _VIEWS.get() is not None:
-            store = storage.FileStore(_VIEWS.get())
         if store is None:
             return None
         row = source.model_dump(mode="json") if hasattr(source, "model_dump") else dict(source)

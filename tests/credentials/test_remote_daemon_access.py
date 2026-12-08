@@ -1,7 +1,7 @@
 """Remote-daemon access: endpoint advertisement over the always-on token gate.
 
 The ``auth-ack`` carries an optional ``endpoints`` object, so a client holding
-only the WS URL learns ``data_base`` and ``http_base`` - from the advertised env
+only the WS URL learns ``http_base`` - from the advertised env
 values, else derived from the connection's own address. Every handshake here
 presents the token first: a wrong or absent one closes AUTH_FAILED. Offline."""
 
@@ -15,7 +15,6 @@ from trid3nt_contracts.auth import AdvertisedEndpoints, AuthAckEnvelope
 from trid3nt_contracts.common import new_ulid
 
 from trid3nt.credentials.auth_handshake import (
-    ADVERTISED_DATA_PORT,
     ADVERTISED_HTTP_PORT_DEFAULT,
     LOCAL_SINGLE_USER_ID,
     build_auth_ack,
@@ -31,7 +30,6 @@ GATE_TOKEN = "s3cr3t"
 # Env keys the tests toggle -- cleared before each test so a stray export on
 # the dev box can never leak into (or out of) a case.
 _REMOTE_ENV_KEYS = (
-    "TRID3NT_ADVERTISED_DATA_BASE",
     "TRID3NT_ADVERTISED_HTTP_BASE",
     "TRID3NT_ACCESS_TOKEN",
     "TRID3NT_AGENT_HTTP_PORT",
@@ -51,24 +49,21 @@ def _clean_remote_env(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
 
 
 def test_derive_endpoints_from_connection_host() -> None:
-    """No env override: both bases derive from the connected-TO host + ports.
+    """No env override: the base derives from the connected-TO host + port.
 
     A laptop dialing 100.64.0.1:8765 over the tailnet connected TO 100.64.0.1
     on the server side, so the server hands back that exact host.
     """
     ep = derive_advertised_endpoints("100.64.0.1")
     assert ep is not None
-    assert ep.data_base == f"http://100.64.0.1:{ADVERTISED_DATA_PORT}"
     assert ep.http_base == f"http://100.64.0.1:{ADVERTISED_HTTP_PORT_DEFAULT}"
 
 
-def test_derive_endpoints_default_ports_are_9000_and_8766() -> None:
-    """The known ports are MinIO 9000 (data) + agent 8766 (http)."""
-    assert ADVERTISED_DATA_PORT == 9000
+def test_derive_endpoints_default_port_is_8766() -> None:
+    """The known port is the agent's 8766 (http)."""
     assert ADVERTISED_HTTP_PORT_DEFAULT == 8766
     ep = derive_advertised_endpoints("10.0.0.5")
     assert ep is not None
-    assert ep.data_base.endswith(":9000")
     assert ep.http_base.endswith(":8766")
 
 
@@ -76,7 +71,6 @@ def test_derive_endpoints_ipv6_host_is_bracketed() -> None:
     """A bare IPv6 literal is bracketed so the :port suffix is unambiguous."""
     ep = derive_advertised_endpoints("fd7a:115c:a1e0::1")
     assert ep is not None
-    assert ep.data_base == "http://[fd7a:115c:a1e0::1]:9000"
     assert ep.http_base == "http://[fd7a:115c:a1e0::1]:8766"
 
 
@@ -87,8 +81,6 @@ def test_derive_endpoints_http_port_follows_agent_http_port_env(
     monkeypatch.setenv("TRID3NT_AGENT_HTTP_PORT", "9999")
     ep = derive_advertised_endpoints("192.168.1.10")
     assert ep is not None
-    # data port is fixed to MinIO's 9000; only http tracks the env.
-    assert ep.data_base == "http://192.168.1.10:9000"
     assert ep.http_base == "http://192.168.1.10:9999"
 
 
@@ -104,27 +96,14 @@ def test_derive_endpoints_bad_http_port_env_falls_back(
 
 
 
-def test_derive_endpoints_env_override_both(
+def test_derive_endpoints_env_override(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Env overrides win unconditionally (reverse-proxy / custom hostname)."""
-    monkeypatch.setenv("TRID3NT_ADVERTISED_DATA_BASE", "https://data.example.com")
+    """The env override wins unconditionally (reverse-proxy / custom hostname)."""
     monkeypatch.setenv("TRID3NT_ADVERTISED_HTTP_BASE", "https://api.example.com")
     ep = derive_advertised_endpoints("100.64.0.1")
     assert ep is not None
-    assert ep.data_base == "https://data.example.com"
     assert ep.http_base == "https://api.example.com"
-
-
-def test_derive_endpoints_env_override_one_field_derives_other(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only data overridden -> http still derives from the connection host."""
-    monkeypatch.setenv("TRID3NT_ADVERTISED_DATA_BASE", "https://data.example.com")
-    ep = derive_advertised_endpoints("100.64.0.1")
-    assert ep is not None
-    assert ep.data_base == "https://data.example.com"
-    assert ep.http_base == "http://100.64.0.1:8766"
 
 
 def test_derive_endpoints_env_override_with_no_host(
@@ -135,10 +114,6 @@ def test_derive_endpoints_env_override_with_no_host(
     ep = derive_advertised_endpoints(None)
     assert ep is not None
     assert ep.http_base == "https://api.example.com"
-    # data has neither env nor host -> stays None (partial object is valid).
-    assert ep.data_base is None
-
-
 
 
 def test_derive_endpoints_absent_without_host_or_env() -> None:
@@ -150,13 +125,9 @@ def test_derive_endpoints_absent_without_host_or_env() -> None:
 
 
 def test_build_auth_ack_carries_endpoints() -> None:
-    ep = AdvertisedEndpoints(
-        data_base="http://100.64.0.1:9000",
-        http_base="http://100.64.0.1:8766",
-    )
+    ep = AdvertisedEndpoints(http_base="http://100.64.0.1:8766")
     ack = build_auth_ack(endpoints=ep)
     assert ack.endpoints is not None
-    assert ack.endpoints.data_base == "http://100.64.0.1:9000"
     assert ack.endpoints.http_base == "http://100.64.0.1:8766"
 
 
@@ -173,7 +144,7 @@ def test_build_auth_ack_endpoints_default_none() -> None:
 
 def test_auth_ack_round_trip_with_endpoints() -> None:
     """AuthAckEnvelope with endpoints survives a JSON round-trip (extra=forbid)."""
-    ep = AdvertisedEndpoints(data_base="http://h:9000", http_base="http://h:8766")
+    ep = AdvertisedEndpoints(http_base="http://h:8766")
     ack = build_auth_ack(endpoints=ep)
     raw = ack.model_dump_json()
     back = AuthAckEnvelope.model_validate_json(raw)
@@ -265,10 +236,7 @@ async def test_handle_auth_token_advertises_derived_endpoints(
 
     assert _sent_types(ws) == ["auth-ack"]
     payload = ws.sent[0]["payload"]
-    assert payload["endpoints"] == {
-        "data_base": "http://100.64.0.1:9000",
-        "http_base": "http://100.64.0.1:8766",
-    }
+    assert payload["endpoints"] == {"http_base": "http://100.64.0.1:8766"}
     assert ws.closed_with is None
 
 

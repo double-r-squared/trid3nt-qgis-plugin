@@ -125,9 +125,9 @@ class Emitter:
 
 @pytest.fixture
 def prepared(tmp_path, monkeypatch):
-    store = objects.FileStore(tmp_path / "store")
-    monkeypatch.setattr(objects, "client", lambda: store)
-    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
+    store = objects.FileStore(tmp_path / "chat")
+    bound = objects.bind_store(store)
+    monkeypatch.setattr(objects, "served_bucket", lambda: "runs")
     monkeypatch.setattr(runner, "_BOOT", _BOOT)
     monkeypatch.setattr(runner, "cancel", lambda run_id, **_: None)
     monkeypatch.setenv("SCRIPT_TEST_STORE", str(store.root))
@@ -147,7 +147,8 @@ def prepared(tmp_path, monkeypatch):
     receipt.update(script_sha256=hashlib.sha256(capture.path.read_bytes()).hexdigest(),
                    inputs_sha256=input_identity(lock, state.workflow.name),
                    model_version=lock.data["models"][state.workflow.name]["model"])
-    return capture.path, deck, receipt, store
+    yield capture.path, deck, receipt, store
+    objects.reset_store(bound)
 
 
 @pytest.mark.asyncio

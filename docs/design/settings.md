@@ -106,7 +106,7 @@ dedicated `TRID3NT_REMOTE_RUNNER_TOKEN` in the two daemon environments through
 the credentials resolver. The runner credential authorizes execution from its
 paired peer. Keep it separate from the plugin's daemon token.
 
-The two daemons use the same served object store settings. The receiving
+The two daemons use the same shared object store settings (the one a case is linked to). The receiving
 daemon sets its own `LOCAL_CORES`, `CONTAINER_CORES` and
 `SOLVE_BUDGET_S` and holds the engine images it runs.
 

@@ -22,16 +22,18 @@ plugin's Settings (the user's `~/.trid3nt/settings.json`); no environment variab
 | `TRID3NT_OPENAI_API_KEY` | `not-needed` | Bearer token for the endpoint. Ollama ignores it, but the OpenAI client requires a non-empty value; set a real key when pointing at a cloud API. |
 | `TRID3NT_OPENAI_EXTRA_SYSTEM` | `/no_think` | Optional text appended to the system prompt (generic seam, dormant unless set). Primary use: `/no_think` for Qwen3-family models, whose default thinking mode routes all tokens to the reasoning channel so content deltas arrive empty and the turn renders no text. **Required** while running Qwen3. |
 
-## Object storage (MinIO)
+## Object storage (MinIO, optional)
+
+A daemon run reads and writes its case folder; the object store below is only the shared store a case is linked to
+(`Case.link`) and a remote runner reads. `TRID3NT_RUNS_BUCKET` names that shared bucket.
 
 | Variable | Shipped value | What it does |
 |----------|---------------|--------------|
-| `AWS_ENDPOINT_URL` | `http://127.0.0.1:9000` | Redirects boto3's ENTIRE S3 surface (runs bucket, cache bucket, COG uploads, completion polling, publish path) to local MinIO -- full S3 parity with zero code change. |
+| `AWS_ENDPOINT_URL` | `http://127.0.0.1:9000` | Redirects boto3's S3 surface (the linked store a remote runner reads) to local MinIO. |
 | `AWS_ACCESS_KEY_ID` | `trid3nt` | MinIO root user (matches `scripts/start_minio.sh`). |
 | `AWS_SECRET_ACCESS_KEY` | `trid3nt-local-dev` | MinIO root password. Local dev only -- there is nothing sensitive behind it. |
 | `AWS_REGION` | `us-east-1` | Nominal region for boto3 client construction; MinIO does not care. |
-| `TRID3NT_RUNS_BUCKET` | `trid3nt-runs` | Bucket for solver run prefixes (`s3://trid3nt-runs/<run_id>/...`: decks, outputs, COGs, `completion.json`). Created by `scripts/init_minio.sh`. Has **no default** under the local-docker backend -- a missing value fails fast. |
-| `TRID3NT_CACHE_BUCKET` | `trid3nt-cache` | Bucket for the fetch-tool cache (`cache/...` keys) and staged model decks. Created by `scripts/init_minio.sh`. |
+| `TRID3NT_RUNS_BUCKET` | `trid3nt-runs` | Bucket of the shared store a remote runner is bundled through (`s3://trid3nt-runs/<run_id>/runner/...`). Created by `scripts/init_minio.sh`. |
 
 !!! warning "The public-bucket endpoint-pin caveat"
     `AWS_ENDPOINT_URL` is honored **globally** by boto3 (>= 1.28) and s3fs/aiobotocore -- including
@@ -80,41 +82,28 @@ no auth on the wire by default. Only put the daemon on a trusted tailnet.
 The remote client needs exactly **one setting -- the WS server URL**
 (e.g. `ws://100.x.x.x:8765`). Everything else is advertised by the server on the
 connect handshake: the `auth-ack` (the first envelope the client parses) carries
-an optional `endpoints` object with `data_base` (MinIO, `:9000`) and `http_base`
-(agent HTTP, `:8766`). The server derives both from the address the client
-connected TO -- a laptop dialing `100.x.x.x:8765` gets `http://100.x.x.x:9000`
-and `http://100.x.x.x:8766` back automatically -- so the sibling services follow
-the daemon's host with zero extra config. Old clients that never read the field,
+an optional `endpoints` object with `http_base` (agent HTTP, `:8766`). The server
+derives it from the address the client connected TO -- a laptop dialing
+`100.x.x.x:8765` gets `http://100.x.x.x:8766` back automatically -- so the HTTP
+listener follows the daemon's host with zero extra config. Old clients that never read the field,
 and the offline stub that never sets it, are unaffected (it defaults absent).
 
-`data_base` is not part of any layer's uri -- a layer reference is always
-`s3://bucket/key`. The plugin feeds the advertised endpoint (plus its own store
-credentials) to GDAL once per session, and GDAL reads the SAME uri from
-whichever host is configured. That is the whole of remote parity: an endpoint
-value, never a second code path.
+A layer's reference is always `s3://<data|runs|cache>/<key>`, the file of that name in the
+case's own folder. The plugin reads it through the agent HTTP listener's
+`/api/case-file?case_id=&path=` route (byte ranges, GDAL `/vsicurl`), so a remote
+client needs no store endpoint and no store credentials: the one URL reaches the
+case folder.
 
-**Binding.** All three listeners must bind `0.0.0.0`, not loopback, to be
+**Binding.** Both listeners must bind `0.0.0.0`, not loopback, to be
 reachable off-box:
 
 - **Agent WS (`:8765`) + HTTP (`:8766`)** -- the `AGENT_HOST` setting defaults to
   `0.0.0.0` (the WS port is the `AGENT_PORT` setting, the HTTP port `TRID3NT_AGENT_HTTP_PORT`,
   default 8766), and the HTTP catalog listener inherits that host. Already remote-ready.
-- **MinIO (`:9000`)** -- `scripts/start_minio.sh` starts it with
-  `--address :9000` (empty host = all interfaces), so MinIO is already reachable
-  off-box. If you ever pin it to `127.0.0.1:9000`, remote layer reads (signed
-  `/vsis3` against `data_base`) will fail from other devices; keep the address
-  host empty (or `0.0.0.0`).
-
-**Store credentials.** The buckets are PRIVATE and every read is signed, so a
-remote client also needs the store's access key and secret. They are plugin
-settings (`trid3nt/store_access_key`, `trid3nt/store_secret_key`) defaulting to
-the bundled local stack's `trid3nt` / `trid3nt-local-dev`; override them in the
-QGIS profile when the daemon's MinIO uses different ones.
 
 | Variable | Default | What it does |
 |----------|---------|--------------|
 | `TRID3NT_ACCESS_TOKEN` | _(the minted token)_ | Override the daemon's access token. The gate is ALWAYS on: the WS handshake requires the client's `auth-token` to match (constant-time compare), and a missing or wrong token is refused with a typed `AUTH_FAILED` close (WS code 1008) the client stops retrying on. Unset, the daemon mints a token into `~/.trid3nt/access_token` (0600) at first start and prints it once; paste that value into the plugin's **Server token**. |
-| `TRID3NT_ADVERTISED_DATA_BASE` | _(derived)_ | Override the advertised MinIO base URL (e.g. behind a reverse proxy / different hostname). When unset, derived as `http://<connected-host>:9000`. |
 | `TRID3NT_ADVERTISED_HTTP_BASE` | _(derived)_ | Override the advertised agent HTTP base URL. When unset, derived as `http://<connected-host>:<TRID3NT_AGENT_HTTP_PORT>` (default `:8766`). |
 
 ### QGIS plugin: pointing at the remote daemon
@@ -129,8 +118,8 @@ QGIS profile when the daemon's MinIO uses different ones.
    - **Server token** -- required. The daemon printed it at first start and
      keeps it in `~/.trid3nt/access_token`; paste that value here.
 3. That is the whole setup. There is **no second field to configure** for
-   MinIO or the agent's HTTP API -- the plugin learns both automatically
-   from the connect handshake's advertised `data_base` / `http_base` (see
+   case files or the agent's HTTP API -- the plugin learns the HTTP base
+   from the connect handshake's advertised `http_base` (see
    above), or derives a `:8766` HTTP fallback from the Server URL's host if
    the daemon predates advertisement. Raster/vector layer loads, map-click
    probing, layer push, case export, and the provider/model pickers all

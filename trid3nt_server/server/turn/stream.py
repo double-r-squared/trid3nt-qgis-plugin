@@ -1282,9 +1282,9 @@ async def _dispatch_model_turn_and_persist(
     # even if Cases switch mid-stream. The bind makes every emitted envelope carry its case_id.
     turn_case_id = _turn_case_id(state)
     bind_turn_case(turn_case_id)
-    from trid3nt_server.server.dispatch.case_script import bind_case_views
+    from trid3nt_server.server.dispatch.case_script import bind_case_store
 
-    bind_case_views(turn_case_id)
+    bind_case_store(turn_case_id)
     # A concurrent turn re-points SessionState fields mid-stream, so completion is gauged
     # against THIS turn's history list and the narration list registered under the running task.
     turn_history = state.chat_history

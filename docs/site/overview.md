@@ -23,9 +23,9 @@ an environment value rather than a code path.
 | Concern | Local substrate | Seam |
 |---------|-----------------|------|
 | LLM | Ollama `qwen3:8b-16k`, or any OpenAI-compatible endpoint | `MODEL_PROVIDER=openai` + `openai_adapter.py` |
-| Object storage | MinIO on `:9000` (S3-compatible) | `AWS_ENDPOINT_URL` |
+| Case storage | the case folder, served over HTTP by the daemon; MinIO on `:9000` only when a case is linked | `CASES_ROOT`, `Case.link` |
 | Persistence | FilePersistence -- JSON store on disk | `TRID3NT_DEV_PERSISTENCE_DIR` |
-| Rendering | the QGIS plugin opens what the store holds natively - a COG through GDAL `/vsis3`, a mesh staged for MDAL - and styles it client-side from the declared row | `render/` emits the `s3://` uri and the `.qml` |
+| Rendering | the QGIS plugin opens what the case folder holds natively - a COG through GDAL `/vsicurl` over the daemon's case-file route, a mesh staged for MDAL - and styles it client-side from the declared row | `render/` emits the `s3://` uri and the `.qml` |
 | Solvers | local docker per engine | `TRID3NT_SOLVER_BACKEND`, per-engine gates |
 
 Data fetchers need internet (USGS/NOAA/OSM/etc. are public HTTPS or anonymous public S3) but
@@ -53,8 +53,8 @@ graph TD
         CloudAPI["...or any OpenAI-compatible\ncloud endpoint"]
     end
 
-    subgraph Storage["Local object storage"]
-        MinIO["MinIO :9000 (console :9001)\ntrid3nt-runs + trid3nt-cache"]
+    subgraph Storage["Case folders"]
+        Cases["CASES_ROOT/<case>/\ndata, runs, cache"]
     end
 
     subgraph Solvers["Local solvers"]
@@ -63,22 +63,23 @@ graph TD
 
     Dock -- "ws://localhost:8765" --> WS
     Dock -- "http://localhost:8766" --> HTTP
-    Dock -- "signed COG reads (/vsis3)" --> MinIO
+    Dock -- "COG reads (/vsicurl /api/case-file)" --> HTTP
+    HTTP --> Cases
     WS --> Tools
     Tools -- "chat/completions (streaming tools)" --> Ollama
     Tools -.-> CloudAPI
     Tools --> FP
-    Tools -- "COGs, meshes, completion.json" --> MinIO
+    Tools -- "COGs, meshes, completion.json" --> Cases
     Tools --> TELEMAC
-    Solvers -- "outputs" --> MinIO
+    Solvers -- "outputs" --> Cases
 ```
 
 The flow: prompt -> LLM tool selection -> fetch/compute tools ->
-solver dispatch -> the run's outputs in the runs bucket -> `render/` emits the `s3://` uri in the
+solver dispatch -> the run's outputs under the case's `runs/` -> `render/` emits the `s3://` uri in the
 format QGIS opens it in - a COG, a GeoJSON, the solver's own mesh with the dataset files written
 beside it - and the plugin loads it and applies the envelope's legend/style client-side.
-One store, one scheme: the buckets are private, the read is signed, and the store's endpoint is
-GDAL configuration the plugin sets once - so a remote store is an endpoint value, not a code path.
+One folder, one scheme: a layer is the file of the case folder its `s3://<data|runs|cache>/<key>` names, read
+through the daemon's case-file route - so a remote client is a base URL, not a code path.
 Only the substrate under each seam changes.
 
 ---

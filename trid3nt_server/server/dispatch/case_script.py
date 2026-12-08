@@ -42,11 +42,11 @@ def case_root(case_id: str | None) -> Path | None:
     return find_case(case_id)
 
 
-def bind_case_views(case_id: str | None) -> Any:
-    """Bind the turn's case as where a fetched input's image lands -> the token."""
-    from trid3nt.render.display import bind_views
-
-    return bind_views(case_root(case_id))
+def bind_case_store(case_id: str | None) -> Any:
+    """Bind the case folder of ``case_id`` as the object store of this task and every one it starts -> the token, or
+    ``None`` for an id that is no case's, which leaves the deployment's store."""
+    root = case_root(case_id)
+    return None if root is None else objects.bind_store(objects.FileStore(root))
 
 
 def host():
@@ -151,7 +151,7 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         lock.save()
         (draft / filename).write_text(script.text, encoding="utf-8")
         destination = root / "runs" / run_id
-        _publish(draft, destination, bucket, run_id, script_name=filename)
+        _publish(draft, destination)
         if filename == "case.py":
             _save_version(root, draft, script.model_version)
         capture.path = destination / filename
@@ -178,7 +178,7 @@ def _publish_reviewed(root: Path, capture: Capture, deck: Deck) -> dict[str, Any
             if sha256_of(target) != checksum:
                 raise DeclarationError("A reviewed input changed.", error_code="SCRIPT_DECK_STALE")
         destination = root / "runs" / run_id
-        _publish(snapshot, destination, bucket, run_id)
+        _publish(snapshot, destination)
         (root / "versions" / f"{reviewed.model}.lock").write_bytes(reviewed.lock)
         capture.path = destination / "case.py"
     return {"code": "CODEGEN_LINE_CHECKED", "checked": False,
@@ -253,7 +253,7 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         lock.save()
         (draft / "calibrate.py").write_text(script.text, encoding="utf-8")
         destination = root / "runs" / run_id
-        _publish(draft, destination, bucket, run_id, script_name="calibrate.py")
+        _publish(draft, destination)
         capture.path = destination / "calibrate.py"
     return {"code": script.check_code, "checked": script.checked, "deck_sha256": digest,
             "uri": f"s3://{bucket}/{run_id}/calibrate.py", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
@@ -317,21 +317,20 @@ def _point(value: Point, kind: str | None = None) -> dict[str, Any]:
     return {"lon": value.lon, "lat": value.lat, "name": value.name, "place_type": kind or value.kind}
 
 
-def _publish(draft: Path, destination: Path, bucket: str, run_id: str, *, script_name: str = "case.py") -> None:
-    client = objects.client()
-    paths = sorted(path for path in draft.rglob("*") if path.is_file() and path.name != ".trid3nt.lock.hold")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    local = draft / "run"
-    local.mkdir()
-    for path in paths:
-        relative = path.relative_to(draft)
-        if path.parent.name != "data":
-            target = local / relative
+def _publish(draft: Path, destination: Path) -> None:
+    """Make the draft the run's own folder, every file in it (pinned data hard-linked, not copied)."""
+    held = draft.parent / f".{destination.name}.publish"
+    shutil.rmtree(held, ignore_errors=True)
+    for path in sorted(draft.rglob("*")):
+        if path.is_file() and path.name != ".trid3nt.lock.hold":
+            target = held / path.relative_to(draft)
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target)
-        with path.open("rb") as body:
-            client.put_object(Bucket=bucket, Key=f"{run_id}/{relative.as_posix()}", Body=body)
-    local.rename(destination)
+            try:
+                os.link(path, target)
+            except OSError:
+                shutil.copyfile(path, target)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    held.rename(destination)
 
 
 def _save_version(root: Path, draft: Path, version: str | None) -> None:

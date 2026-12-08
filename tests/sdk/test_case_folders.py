@@ -139,6 +139,23 @@ def test_the_overview_of_a_chat_case_reads_the_version_snapshots_and_each_run_fo
     assert [(row["run_id"], row["model"]) for row in seen["runs"]] == [("01RUN", "telemac_dye_release")]
 
 
+def test_a_notebook_runs_layers_are_the_cases_layers_read_off_its_journals():
+    made = cases.create_case("Notebook ran")
+    folder = cases.find_case(made.case_id)
+    depth = {"layer_id": "depth-1", "name": "Depth", "layer_type": "raster", "uri": "s3://runs/01RUN/depth.tif"}
+    (folder / "runs" / "run_journal.jsonl").write_text(json.dumps({"run_id": "01RUN", "outputs": [depth]}) + "\n")
+    (folder / "runs" / "01CHAT" / "runs").mkdir(parents=True)
+    (folder / "runs" / "01CHAT" / "runs" / "run_journal.jsonl").write_text(json.dumps({"run_id": "01CHAT", "outputs": [
+        {**depth, "name": "Depth again"}, {**depth, "layer_id": "mesh-1", "layer_type": "mesh", "uri": "s3://runs/01CHAT/m.slf"},
+        {"uri": "malformed"}]}) + "\n")
+
+    seen = cases.case_layers(made.case_id)
+
+    assert [(row["layer_id"], row["name"], row["uri"]) for row in seen] == [
+        ("depth-1", "Depth again", "s3://runs/01RUN/depth.tif"), ("mesh-1", "Depth", "s3://runs/01CHAT/m.slf")]
+    assert cases.case_layers(cases.create_case("Empty").case_id) == []
+
+
 def test_an_export_unzipped_anywhere_opens_as_the_same_case_byte_for_byte(tmp_path):
     held = case("shared")
     uri, row = held.take(str(_pinned_file(tmp_path)))

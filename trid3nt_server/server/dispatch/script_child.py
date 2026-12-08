@@ -18,6 +18,7 @@ from trid3nt.workspace.lock import Lock
 from trid3nt.workspace.run_messages import RunInstruction
 from trid3nt.workspace.runner import _refusal, run_child
 from trid3nt.workspace.script_run import ReviewRequest, save_deck
+from trid3nt.store import objects
 from trid3nt.settings import bind_run, clear_session_run, reset_run, run_stated, setting
 from trid3nt.runtime.script import Executed
 from trid3nt.solver.solve_progress import mint_dispatch_and_sim_cards, route_sim_terminal
@@ -139,6 +140,8 @@ async def run(path: Path, deck: Any, receipt: dict) -> Executed:
     try:
         handoff = await asyncio.to_thread(_handoff, path, deck, receipt, current_turn_case(), cores)
         handoff["settings"] = settings
+        if (held := objects.bound_store()) is not None:
+            handoff["store"] = str(held.root)
     except (AttributeError, KeyError, OSError, pickle.PickleError, TypeError, ValueError) as exc:
         raise _refusal("SCRIPT_HANDOFF_FAILED") from exc
     return await run_child(path, handoff, _Relay(current_emitter(), len(deck.said.outputs)),

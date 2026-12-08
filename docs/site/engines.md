@@ -4,7 +4,7 @@ ONE solver engine ships in this repo: **TELEMAC**, in a locally built container,
 GPL-isolated **OceanMesh2D** meshing environment beside it. Both run through the same
 `run_solver` / `wait_for_completion` seam (`trid3nt/solver/solver.py`): the
 supervisor stages deck inputs into `$TRID3NT_RUNS_DIR/<run_id>/`, launches the container over
-that bind-mounted rundir, uploads the outputs to MinIO and writes `completion.json`. The worker
+that bind-mounted rundir, writes the outputs under the case's `runs/<run_id>/` and `completion.json`. The worker
 is the engine room -- a staged run directory in, results out, no network and no opinions of its
 own.
 

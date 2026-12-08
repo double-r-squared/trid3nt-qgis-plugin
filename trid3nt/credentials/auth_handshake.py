@@ -21,11 +21,6 @@ from trid3nt_contracts.auth import (
 logger = logging.getLogger("trid3nt.credentials.auth_handshake")
 
 
-#: Object-store (MinIO) port the daemon co-hosts. Fixed on the local stack;
-#: a non-standard MinIO port is handled by the ``TRID3NT_ADVERTISED_DATA_BASE``
-#: full-URL override rather than a second port env.
-ADVERTISED_DATA_PORT: int = 9000
-
 #: Default agent read-only HTTP port. The real listener binds
 #: ``TRID3NT_AGENT_HTTP_PORT`` (default 8766); ``_advertised_http_port`` reads
 #: that same env so the advertised base always matches the bound port.
@@ -57,20 +52,14 @@ def derive_advertised_endpoints(
     """Build the ``endpoints`` object advertised on the ``auth-ack``.
     ``None`` when neither an env override nor a usable ``local_host`` yields any
     base; the ack then carries ``endpoints=None``."""
-    # Precedence per field, independently: an env override wins unconditionally so an operator can
-    # front the daemon behind a reverse proxy or a different hostname; otherwise each base is
-    # derived from THIS connection's own local address plus the known ports.
-    data_base = os.environ.get("TRID3NT_ADVERTISED_DATA_BASE") or None
+    # An env override wins unconditionally so an operator can front the daemon behind a reverse proxy or a
+    # different hostname; otherwise the base is derived from THIS connection's own local address.
     http_base = os.environ.get("TRID3NT_ADVERTISED_HTTP_BASE") or None
-    if local_host:
-        host = _host_for_url(local_host)
-        if data_base is None:
-            data_base = f"http://{host}:{ADVERTISED_DATA_PORT}"
-        if http_base is None:
-            http_base = f"http://{host}:{_advertised_http_port()}"
-    if data_base is None and http_base is None:
+    if http_base is None and local_host:
+        http_base = f"http://{_host_for_url(local_host)}:{_advertised_http_port()}"
+    if http_base is None:
         return None
-    return AdvertisedEndpoints(data_base=data_base, http_base=http_base)
+    return AdvertisedEndpoints(http_base=http_base)
 
 
 def access_token_path() -> Path:
@@ -156,7 +145,6 @@ def build_auth_ack(
 
 
 __all__ = [
-    "ADVERTISED_DATA_PORT",
     "ADVERTISED_HTTP_PORT_DEFAULT",
     "LOCAL_SINGLE_USER_ID",
     "access_token_path",

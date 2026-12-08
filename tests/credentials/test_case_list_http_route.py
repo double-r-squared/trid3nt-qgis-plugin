@@ -1,9 +1,10 @@
-"""HTTP-route tests for GET /api/case-list and GET /api/case-export.
+"""HTTP-route tests for GET /api/case-list, GET /api/case-export and GET /api/case-file.
 
 The list is the case folders under the case root, the same rows the WS case-list
 envelope carries, newest first, so a dock can populate its dialog before a WS
 connection exists. It is served UNCONDITIONALLY - ``TRID3NT_SOLVER_BACKEND`` does
-not gate it. The export is the one zip of a case folder, its cache left out."""
+not gate it. The export is the one zip of a case folder, its cache left out. A case file is one file of its
+``data``, ``runs`` or ``cache`` directory, with byte ranges."""
 
 from __future__ import annotations
 
@@ -68,6 +69,32 @@ def test_case_export_is_the_folder_as_one_zip_without_its_cache():
 def test_case_export_of_an_unknown_case_is_404():
     assert _dispatch("/api/case-export?case_id=01ARZ3NDEKTSV4RRFFQ69G5FAV").status == 404
     assert _dispatch("/api/case-export").status == 404
+
+
+def test_a_case_file_is_served_with_its_byte_ranges():
+    case = create_case("Serve me")
+    root = find_case(case.case_id)
+    (root / "runs" / "01RUN").mkdir()
+    (root / "runs" / "01RUN" / "depth.tif").write_bytes(b"0123456789")
+    path = f"/api/case-file?case_id={case.case_id}&path=runs/01RUN/depth.tif"
+
+    whole = _dispatch(path)
+    ranged = drive("GET", path, headers={"Range": "bytes=2-5"})
+
+    assert whole.status == 200 and whole.body == b"0123456789"
+    assert ranged.status == 206 and ranged.body == b"2345"
+    assert ranged.headers["Content-Range"] == "bytes 2-5/10"
+
+
+def test_a_case_file_outside_the_case_buckets_or_the_case_is_refused():
+    case = create_case("Fenced")
+    base = f"/api/case-file?case_id={case.case_id}"
+
+    assert _dispatch(f"{base}&path=case.json").status == 400
+    assert _dispatch(f"{base}&path=runs/../case.json").status == 400
+    assert _dispatch(f"{base}&path=runs/absent.tif").status == 404
+    assert _dispatch(f"{base}&path=runs").status == 400
+    assert _dispatch("/api/case-file?case_id=01ARZ3NDEKTSV4RRFFQ69G5FAV&path=runs/x").status == 404
 
 
 def test_case_list_route_does_not_perturb_the_library():

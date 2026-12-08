@@ -51,6 +51,14 @@ def _max_ingest_bytes() -> int:
     return MAX_INGEST_BYTES
 
 
+def _bind_case(case_id: str) -> None:
+    """Make the case folder of ``case_id`` this request's object store; a case no folder holds is a 404."""
+    from trid3nt_server.server.dispatch.case_script import bind_case_store
+
+    if bind_case_store(case_id) is None:
+        raise HttpError(404, f"case {case_id!r} not found")
+
+
 def _json_object(raw_body: bytes, shape: str) -> dict:
     """The request's JSON object, or a 400 naming the shape the route takes;
     a body that is not an object never reaches a handler as one."""
@@ -85,6 +93,7 @@ async def _handle_ingest_layer_post(raw_body: bytes) -> bytes:
     crs_authid = payload.get("crs_authid")
     if crs_authid is not None and not isinstance(crs_authid, str):
         raise _BadRequest("`crs_authid` must be a string when given")
+    _bind_case(case_id.strip())
 
     result = await _ingest_layer_fn()(
         case_id=case_id.strip(),
@@ -145,6 +154,7 @@ async def _handle_probe_point_post(raw_body: bytes) -> bytes:
         raise _BadRequest("missing or empty `case_id`")
     if lon is None or lat is None:
         raise _BadRequest("`lon` and `lat` are both required")
+    _bind_case(case_id.strip())
 
     result = await _probe_point_fn()(point=(lon, lat), case_id=case_id.strip())
     return json.dumps(result, separators=(",", ":")).encode("utf-8")
@@ -170,14 +180,17 @@ async def _upload_body(request: web.Request) -> bytes:
 
 @failure("layer upload failed")
 async def _ingest_layer_file(request: web.Request) -> web.Response:
-    """``POST /api/ingest-layer-file``: stage the client's raw upload bytes to
-    object storage."""
+    """``POST /api/ingest-layer-file?case_id=&filename=``: stage the client's raw upload bytes in the case's cache."""
     from trid3nt.inputs.user_layer import ImportLayerError, ObjectTooLargeError
 
     body = await _upload_body(request)
     filename = request.query.get("filename", "").strip()
     if not filename:
         raise HttpError(400, "missing `filename` query param")
+    case_id = request.query.get("case_id", "").strip()
+    if not case_id:
+        raise HttpError(400, "missing `case_id` query param")
+    _bind_case(case_id)
     try:
         s3_uri = await asyncio.to_thread(_upload_layer_file_fn(), filename, body)
     except ObjectTooLargeError as exc:

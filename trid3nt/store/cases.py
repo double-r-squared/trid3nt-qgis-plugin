@@ -188,7 +188,7 @@ class Persistence:
         because ``trid3nt_contracts`` owns those shapes."""
         import asyncio
 
-        from trid3nt.workspace.cases import case_overview, get_case
+        from trid3nt.workspace.cases import case_layers, case_overview, get_case
 
         case = await asyncio.to_thread(get_case, case_id)
         if case is None:
@@ -249,6 +249,10 @@ class Persistence:
         except Exception:  # noqa: BLE001 -- chart replay is best-effort
             logger.warning("get_session_state: chart hydration failed case=%s", case_id)
         folder = await asyncio.to_thread(case_overview, case_id)
+        # A run a notebook made has no map state of the daemon's; the layers its journal records are the case's too.
+        held = {row.get("layer_id") for row in loaded_layers}
+        loaded_layers = [*loaded_layers, *(row for row in await asyncio.to_thread(case_layers, case_id)
+                                          if row["layer_id"] not in held)]
         return CaseSessionState(
             case=case, chat_history=chat, loaded_layers=loaded_layers, charts=charts, folder=folder,
         )

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -71,7 +72,8 @@ async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatc
 
 def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkeypatch):
     values = dict(runpy.run_path(str(_SUPPORT))["_ZERO_FETCH"])
-    storage = objects.FileStore(tmp_path / "store")
+    root = tmp_path / "chat"
+    storage = objects.FileStore(root)
     monkeypatch.setattr(objects, "client", lambda: storage)
     monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
     storage.put_object(Bucket="cache", Key="deck.cas", Body=b"FRICTION 35")
@@ -82,7 +84,6 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
     deck = Deck(state, run_id=_RUN, staged={"inputs": [{"dest": "deck.cas", "gs_uri": "s3://cache/deck.cas"}]})
     capture = script.Capture(values, lambda *args: {})
     capture.keywords["FRICTION_COEFFICIENT"] = 35
-    root = tmp_path / "chat"
     receipt = archive(root, capture, deck)
     assert receipt["code"] == "CODEGEN_LINE_CHECKED"
     assert not (root / "case.py").exists()
@@ -101,7 +102,7 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
     target = tmp_path / "standalone"
     target.mkdir()
     for name in ("case.py", "trid3nt.lock"):
-        storage.download_file("runs", f"{_RUN}/{name}", str(target / name))
+        shutil.copyfile(root / "runs" / _RUN / name, target / name)
     bootstrap = tmp_path / "python"
     bootstrap.mkdir()
     (bootstrap / "sitecustomize.py").write_text(
@@ -245,23 +246,43 @@ def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_
     assert _handoff(path, deck, receipt, _RUN, 1)["instruction"]["script"] == "tradeoff.py"
 
 
-def test_a_chat_turn_binds_its_case_folder_as_where_fetched_input_images_land():
-    from trid3nt.render import display
-    from trid3nt_server.server.dispatch.case_script import bind_case_views
+def test_a_chat_turn_binds_its_case_folder_as_the_object_store():
+    from trid3nt_server.server.dispatch.case_script import bind_case_store
+    from trid3nt.workspace.cases import create_case, find_case
 
+    made = create_case("Store case")
+    token = bind_case_store(made.case_id)
+    try:
+        assert objects.bound_store().root == find_case(made.case_id).resolve()
+        assert objects.runs_bucket() == "runs"
+    finally:
+        objects.reset_store(token)
+    assert objects.bound_store() is None
+    assert bind_case_store("not-a-case") is None
+    assert objects.bound_store() is None
+
+
+def test_an_input_image_of_a_fetch_lands_in_the_bound_case_folder():
+    from trid3nt.render import display
+    from trid3nt_server.server.dispatch.case_script import bind_case_store
     from trid3nt.workspace.cases import create_case, find_case
 
     made = create_case("Views case")
-    token = bind_case_views(made.case_id)
+    token = bind_case_store(made.case_id)
     try:
-        assert display._VIEWS.get() == find_case(made.case_id)
+        class Painter:
+            @staticmethod
+            def image(row, root=None):
+                return b"png"
+
+        display.register_backend("painter", Painter)
+        try:
+            assert display.write_input_view({"name": "dem"}) == "s3://data/views/dem.png"
+        finally:
+            display._BACKENDS.pop("painter")
     finally:
-        display.reset_views(token)
-    token = bind_case_views("not-a-case")
-    try:
-        assert display._VIEWS.get() is None
-    finally:
-        display.reset_views(token)
+        objects.reset_store(token)
+    assert (find_case(made.case_id) / "data" / "views" / "dem.png").read_bytes() == b"png"
 
 
 @pytest.mark.parametrize("changed", [None, "script", "lock", "deck"])
@@ -395,3 +416,29 @@ async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path,
     monkeypatch.setattr(script, "_RUN", run)
     workflow = case(tmp_path / "recipe").model("telemac_dye_release")._workflow
     assert await workflow.run({}) == "solved"
+
+
+def test_a_published_run_folder_holds_its_script_lock_and_pinned_data_and_no_store_is_reached(tmp_path, monkeypatch):
+    from trid3nt.store import objects as storage
+
+    root = tmp_path / "chat"
+    store = storage.FileStore(root)
+    token = storage.bind_store(store)
+
+    def refused(*_):
+        raise AssertionError("a daemon run reached the shared object store")
+
+    monkeypatch.setattr(storage, "served_client", refused)
+    try:
+        values = dict(runpy.run_path(str(_SUPPORT))["_ZERO_FETCH"])
+        store.put_object(Bucket="cache", Key="deck.cas", Body=b"FRICTION 35")
+        state = Fill(case(tmp_path / "scratch").model('telemac_dye_release')._workflow)
+        production(state)
+        deck = Deck(state, run_id=_RUN, staged={"inputs": [{"dest": "deck.cas", "gs_uri": "s3://cache/deck.cas"}]})
+        receipt = archive(root, script.Capture(values, lambda *args: {}), deck)
+    finally:
+        storage.reset_store(token)
+    run = root / "runs" / _RUN
+    assert receipt["uri"] == f"s3://runs/{_RUN}/case.py"
+    assert storage.FileStore(root).path("runs", f"{_RUN}/case.py") == (run / "case.py").resolve()
+    assert (run / "trid3nt.lock").is_file() and any((run / "data").iterdir())

@@ -662,9 +662,9 @@ async def _dispatch_tool_and_persist(
     # Entry-time Case capture keeps a mid-turn switch from re-aiming the writes.
     turn_case_id = _turn_case_id(state)
     bind_turn_case(turn_case_id)  # envelope tagging
-    from trid3nt_server.server.dispatch.case_script import bind_case_views
+    from trid3nt_server.server.dispatch.case_script import bind_case_store
 
-    bind_case_views(turn_case_id)
+    bind_case_store(turn_case_id)
     try:
         try:
             if tool_name == FETCH:

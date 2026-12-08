@@ -249,7 +249,9 @@ class Lock:
         part = target.with_name(f".{target.name}.part")
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            storage.served_client().download_file(bucket, key, str(part))
+            held = storage.bound_store()
+            local = held is not None and bucket in storage.CASE_BUCKETS and self.root.resolve().is_relative_to(held.root)
+            (held if local else storage.served_client()).download_file(bucket, key, str(part))
             _check(part, digest)
             part.replace(target)
         finally:

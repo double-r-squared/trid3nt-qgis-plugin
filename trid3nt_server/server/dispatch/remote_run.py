@@ -127,7 +127,7 @@ def _bundle_state(case_root: Path, bundle_root: Path, deck: Any, reviewed: dict)
 
 def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
     lock = Lock(path.parent)
-    prefix = lock.data["served"] + "/runner"
+    prefix = f"s3://{objects.served_bucket()}/{deck.run_id}/runner"
     with tempfile.TemporaryDirectory(dir=path.parent, prefix=".runner-") as temporary:
         root = Path(temporary)
         for name in (path.name, "trid3nt.lock"):

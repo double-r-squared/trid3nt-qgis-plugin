@@ -39,6 +39,13 @@ def _body_json(out) -> dict:
     return out.json()
 
 
+@pytest.fixture
+def case_id():
+    from trid3nt.workspace.cases import create_case
+
+    return create_case("Door case").case_id
+
+
 @pytest.fixture(autouse=True)
 def _local_mode(monkeypatch):
     monkeypatch.setenv("TRID3NT_SOLVER_BACKEND", "local-docker")
@@ -60,12 +67,12 @@ def test_probe_point_route_served_without_env_arming(monkeypatch):
 
 
 
-def test_probe_point_post_happy_path(monkeypatch):
+def test_probe_point_post_happy_path(monkeypatch, case_id):
     calls: list[dict] = []
     result = {
         "status": "ok",
         "point": {"lon": -85.42, "lat": 29.95},
-        "case_id": "01CASE",
+        "case_id": case_id,
         "results": [
             {"layer_id": "l-1", "name": "Plume concentration", "value": 12.3, "units": "mg/L"},
             {
@@ -89,12 +96,12 @@ def test_probe_point_post_happy_path(monkeypatch):
     monkeypatch.setattr(layers, "_probe_point_fn", lambda: _fake_probe)
 
     body = json.dumps(
-        {"case_id": "01CASE", "lon": -85.42, "lat": 29.95}
+        {"case_id": case_id, "lon": -85.42, "lat": 29.95}
     ).encode()
     out = _drive(_post("/api/probe-point", body))
     assert _status(out) == 200
     assert _body_json(out) == result
-    assert calls == [{"point": (-85.42, 29.95), "case_id": "01CASE"}]
+    assert calls == [{"point": (-85.42, 29.95), "case_id": case_id}]
 
 
 def test_probe_point_post_missing_case_id_400(monkeypatch):
@@ -108,12 +115,12 @@ def test_probe_point_post_missing_case_id_400(monkeypatch):
     assert "case_id" in _body_json(out)["error"]
 
 
-def test_probe_point_post_missing_lon_400(monkeypatch):
+def test_probe_point_post_missing_lon_400(monkeypatch, case_id):
     def _never():  # pragma: no cover
         raise AssertionError("probe fn must not be resolved on a bad request")
 
     monkeypatch.setattr(layers, "_probe_point_fn", _never)
-    body = json.dumps({"case_id": "01CASE", "lat": 29.95}).encode()
+    body = json.dumps({"case_id": case_id, "lat": 29.95}).encode()
     out = _drive(_post("/api/probe-point", body))
     assert _status(out) == 400
     assert "lon" in _body_json(out)["error"]
@@ -126,33 +133,33 @@ def test_probe_point_post_non_json_body_400():
 
 
 def test_probe_point_post_case_not_found_404(monkeypatch):
-    async def _fake_probe(**kwargs):
-        raise ProbePointCaseNotFoundError("case '01GONE' not found.")
+    def _never():  # pragma: no cover
+        raise AssertionError("probe fn must not be resolved for a case no folder holds")
 
-    monkeypatch.setattr(layers, "_probe_point_fn", lambda: _fake_probe)
+    monkeypatch.setattr(layers, "_probe_point_fn", _never)
     body = json.dumps({"case_id": "01GONE", "lon": -85.42, "lat": 29.95}).encode()
     out = _drive(_post("/api/probe-point", body))
     assert _status(out) == 404
-    assert _body_json(out)["error"] == "case '01GONE' not found."
+    assert _body_json(out)["error"] == "case '01GONE' not found"
 
 
-def test_probe_point_post_invalid_point_400(monkeypatch):
+def test_probe_point_post_invalid_point_400(monkeypatch, case_id):
     async def _fake_probe(**kwargs):
         raise ProbePointInputError("lon/lat out of range")
 
     monkeypatch.setattr(layers, "_probe_point_fn", lambda: _fake_probe)
-    body = json.dumps({"case_id": "01CASE", "lon": 999.0, "lat": 29.95}).encode()
+    body = json.dumps({"case_id": case_id, "lon": 999.0, "lat": 29.95}).encode()
     out = _drive(_post("/api/probe-point", body))
     assert _status(out) == 400
     assert "lon/lat" in _body_json(out)["error"]
 
 
-def test_probe_point_post_unexpected_error_500(monkeypatch):
+def test_probe_point_post_unexpected_error_500(monkeypatch, case_id):
     async def _fake_probe(**kwargs):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(layers, "_probe_point_fn", lambda: _fake_probe)
-    body = json.dumps({"case_id": "01CASE", "lon": -85.42, "lat": 29.95}).encode()
+    body = json.dumps({"case_id": case_id, "lon": -85.42, "lat": 29.95}).encode()
     out = _drive(_post("/api/probe-point", body))
     assert _status(out) == 500
 
