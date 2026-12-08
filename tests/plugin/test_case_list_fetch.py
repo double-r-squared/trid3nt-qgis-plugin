@@ -188,6 +188,10 @@ class TestCaseSelect(unittest.TestCase):
         self.assertEqual(
             [l.layer_id for l in info.layers], [RASTER_LAYER_ROW["layer_id"]]
         )
+        # what the case folder holds rides the open: its models, what ran and the script
+        self.assertEqual(list(info.folder["models"]), ["flow"])
+        self.assertEqual(info.folder["runs"][0]["outputs"], 2)
+        self.assertIn("telemac_dye_release", info.folder["script"])
         # the wire frame carried the select shape
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline and not self.server.selects:

@@ -74,8 +74,6 @@ class CasesDialog(QDialog):
         self.listw.clear()
         for case in cases:
             label = case.title
-            if case.status and case.status != "active":
-                label += f"  [{case.status}]"
             if case.updated_at:
                 label += f"  ({case.updated_at[:10]})"
             item = QListWidgetItem(label)
@@ -120,11 +118,14 @@ class CasesDialog(QDialog):
             return
         menu = QMenu(self)
         rename_action = menu.addAction("Rename")
+        export_action = menu.addAction("Export")
         delete_action = menu.addAction("Delete")
         global_pos = self.listw.viewport().mapToGlobal(pos)
         chosen = menu.exec(global_pos)
         if chosen is rename_action:
             self._begin_rename(item)
+        elif chosen is export_action:
+            self._dock.export_case(case_id, str(title))
         elif chosen is delete_action:
             self._delete_case(case_id, str(title))
 

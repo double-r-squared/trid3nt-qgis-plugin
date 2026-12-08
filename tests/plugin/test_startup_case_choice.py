@@ -30,10 +30,8 @@ class TestChooseStartupCase(unittest.TestCase):
     resume > select-newest > create."""
 
     @staticmethod
-    def _case(case_id, updated_at="", status="active"):
-        return tc.CaseInfo(
-            case_id=case_id, title=case_id, status=status, updated_at=updated_at
-        )
+    def _case(case_id, updated_at=""):
+        return tc.CaseInfo(case_id=case_id, title=case_id, updated_at=updated_at)
 
     def test_resumed_case_wins_over_list(self):
         cases = [self._case("01NEWEST", "2026-07-08T00:00:00Z")]
@@ -49,10 +47,8 @@ class TestChooseStartupCase(unittest.TestCase):
         ]
         self.assertEqual(tc.choose_startup_case(None, cases), ("select", "01NEW"))
 
-    def test_tombstones_and_malformed_rows_skipped(self):
+    def test_malformed_rows_skipped(self):
         cases = [
-            self._case("01ARCHIVED", "2026-07-09T00:00:00Z", status="archived"),
-            self._case("01DELETED", "2026-07-09T00:00:00Z", status="deleted"),
             self._case("", "2026-07-09T00:00:00Z"),  # no case_id -- dropped
             self._case("01LIVE", "2026-06-15T00:00:00Z"),
         ]
@@ -69,12 +65,8 @@ class TestChooseStartupCase(unittest.TestCase):
         self.assertEqual(tc.choose_startup_case(None, []), ("create", None))
         self.assertEqual(tc.choose_startup_case("", None), ("create", None))
 
-    def test_all_tombstoned_creates(self):
-        cases = [self._case("01GONE", "2026-07-01T00:00:00Z", status="archived")]
-        self.assertEqual(tc.choose_startup_case(None, cases), ("create", None))
-
-    def test_stub_rows_pick_the_active_newest(self):
-        # The stub's canonical rows: Asheville (active) + Tampa (archived).
+    def test_stub_rows_pick_the_newest(self):
+        # The stub's canonical rows: Asheville (newest) + Tampa.
         cases = tc.parse_case_list({"cases": CASE_LIST_ROWS})
         self.assertEqual(
             tc.choose_startup_case(None, cases),

@@ -55,6 +55,7 @@ from ._style import (
 )
 from ..case import aoi, push_layer
 from ..net.tasks import (
+    _CaseExportTask,
     _CaseListTask,
     _EffectiveModelTask,
     _LibrarySearchTask,
@@ -1033,6 +1034,19 @@ class Trid3ntDock(QDockWidget):
         # A NEW case is BBOX-LESS until the user sets one or the model geocodes it.
         self.bridge.case_command("create", args=None)
 
+    def export_case(self, case_id: str, title: str) -> None:
+        """Save a case's folder as one zip where the user chooses; the agent packages it, and the file appears whole."""
+        from qgis.PyQt.QtWidgets import QFileDialog
+
+        destination, _ = QFileDialog.getSaveFileName(self, "Export case", f"{title}.zip", "Zip archive (*.zip)")
+        if not destination:
+            return
+        task = _CaseExportTask(self._effective_http_base(), case_id, destination, self)
+        task.finished.connect(lambda saved: self._note(f"Case '{title}' exported to {saved}"))
+        task.errored.connect(lambda message: self._note(f"Case export failed: {message}", error=True))
+        self._case_list_tasks.append(task)
+        task.start()
+
     def delete_case(self, case_id: str, title: str) -> None:
         """Delete a case. The server re-emits the case list, which refreshes
         an open dialog; deleting the ACTIVE case clears the label but leaves
@@ -1514,6 +1528,7 @@ class Trid3ntDock(QDockWidget):
         self._set_dot("connected")
         self._refresh_model_label()  # status text = active model, not case-id
         self._replay_chat_history(info.chat_messages)
+        self._show_case_folder(info.folder)
         self.input_edit.set_history(
             [r["content"] for r in info.chat_messages if r.get("role") == "user"])
         # Layer restore rides the same gesture: the by-URI materializer reads the store directly.
@@ -1536,6 +1551,19 @@ class Trid3ntDock(QDockWidget):
         if info.bbox is not None:
             self._render_aoi_overlay(info.bbox)
         self._scroll_to_bottom()
+
+    def _show_case_folder(self, folder: dict) -> None:
+        """What the case folder holds - its models, what ran, and the case script - as notes; no card opens."""
+        models, runs, script = folder.get("models") or {}, folder.get("runs") or [], folder.get("script") or ""
+        if models:
+            self._note("Models: " + "; ".join(
+                f"{name} ({row.get('template') or 'template'}, version {str(row.get('version') or '')[:8]})"
+                for name, row in models.items()))
+        if runs:
+            self._note("Runs: " + "; ".join(
+                f"{row.get('run_id')} ({row.get('model')}, {row.get('outputs', 0)} outputs)" for row in runs))
+        if script:
+            self._note("Case script:\n" + script)
 
     def _zoom_after_case_open(self, info) -> None:
         """Zoom the canvas to the just-opened case's area, SILENTLY."""

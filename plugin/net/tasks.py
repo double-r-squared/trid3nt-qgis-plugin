@@ -16,6 +16,7 @@ from .trid3nt_client import (
     ModelListRequestError,
     ProviderConfigRequestError,
     SettingsRequestError,
+    fetch_case_export,
     fetch_case_list,
     fetch_keyed_sources,
     fetch_library,
@@ -52,6 +53,33 @@ class _CaseListTask(QObject):
             self.errored.emit(f"{type(exc).__name__}: {exc}")
             return
         self.finished.emit(cases)
+
+
+class _CaseExportTask(QObject):
+    """GET /api/case-export: the case folder as one zip, saved at ``destination``."""
+
+    finished = pyqtSignal(str)  # the saved path
+    errored = pyqtSignal(str)   # honest message
+
+    def __init__(self, base_url: str, case_id: str, destination: str, parent: Optional[QObject] = None):
+        super().__init__(parent)
+        self._base_url = base_url
+        self._case_id = case_id
+        self._destination = destination
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self) -> None:
+        try:
+            saved = fetch_case_export(self._base_url, self._case_id, self._destination)
+        except CaseListRequestError as exc:
+            self.errored.emit(str(exc))
+            return
+        except Exception as exc:  # noqa: BLE001 -- surfaced, never silent
+            self.errored.emit(f"{type(exc).__name__}: {exc}")
+            return
+        self.finished.emit(saved)
 
 
 class _ProviderConfigTask(QObject):

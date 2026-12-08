@@ -346,7 +346,6 @@ CASE_LIST_ROWS: list[dict[str, Any]] = [
         "title": "Asheville flood",
         "created_at": "2026-07-01T00:00:00Z",
         "updated_at": "2026-07-06T12:00:00Z",
-        "status": "active",
         "bbox": [-82.6, 35.55, -82.5, 35.65],
     },
     {
@@ -355,10 +354,18 @@ CASE_LIST_ROWS: list[dict[str, Any]] = [
         "title": "Tampa surge",
         "created_at": "2026-06-20T00:00:00Z",
         "updated_at": "2026-06-21T09:30:00Z",
-        "status": "archived",
         "bbox": None,
     },
 ]
+
+
+#: What the case folder records of a case that already ran: its models, the runs, the case script.
+CASE_FOLDER: dict[str, Any] = {
+    "models": {"flow": {"template": "telemac_dye_release", "version": "ab" * 32}},
+    "runs": [{"run_id": "01STUBRUNAAAAAAAAAAAAAAAAA", "model": "flow", "version": "ab" * 32,
+              "recorded_at": "2026-07-06T12:00:00+00:00", "outputs": 2}],
+    "script": "flow = case.model('telemac_dye_release')\n",
+}
 
 
 class StubAgentServer:
@@ -543,6 +550,7 @@ class StubAgentServer:
                                         dict(r) for r in CASE_OPEN_CHAT_ROWS
                                     ],
                                     "pipeline_history": [],
+                                    "folder": CASE_FOLDER,
                                 }
                             },
                             case_id=sel_id,

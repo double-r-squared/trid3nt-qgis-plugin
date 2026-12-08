@@ -28,9 +28,7 @@ class TestCaseList(unittest.TestCase):
         self.assertEqual(len(cases), 2)
         self.assertEqual(cases[0].case_id, "01STUBCASELISTAAAAAAAAAAAA")
         self.assertEqual(cases[0].title, "Asheville flood")
-        self.assertEqual(cases[0].status, "active")
         self.assertEqual(cases[0].bbox, [-82.6, 35.55, -82.5, 35.65])
-        self.assertEqual(cases[1].status, "archived")
         self.assertIsNone(cases[1].bbox)
         # defensive: malformed rows skipped, never raised on
         cases = tc.parse_case_list(

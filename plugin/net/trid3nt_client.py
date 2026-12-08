@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import random
+import shutil
 import socket
 import ssl as ssl_module
 import struct
@@ -63,6 +64,7 @@ __all__ = [
     "WebSocketError",
     "build_ws_url",
     "choose_startup_case",
+    "fetch_case_export",
     "fetch_case_list",
     "find_fallback_bbox",
     "is_auth_failure",
@@ -265,7 +267,6 @@ class CaseInfo:
 
     case_id: str
     title: str
-    status: str = "active"
     updated_at: str = ""
     bbox: Optional[list] = None  # [lon_min, lat_min, lon_max, lat_max]
     raw: dict = field(default_factory=dict)
@@ -295,7 +296,6 @@ def parse_case_list(payload: dict) -> list[CaseInfo]:
             CaseInfo(
                 case_id=case_id,
                 title=str(row.get("title") or case_id),
-                status=str(row.get("status") or "active"),
                 updated_at=str(row.get("updated_at") or ""),
                 bbox=bbox,
                 raw=row,
@@ -311,16 +311,13 @@ def choose_startup_case(
     """Decide which case a fresh connect binds: ``("resume" | "select" |
     "create", case_id_or_None)``. PURE -- no sockets, no Qt."""
     # A resumed persisted case wins; else the NEWEST live case (``updated_at`` descending,
-    # tombstoned and malformed rows skipped); else create.
+    # malformed rows skipped); else create.
     if isinstance(resumed_case_id, str) and resumed_case_id:
         return ("resume", resumed_case_id)
     candidates = []
     for case in cases or []:
         case_id = getattr(case, "case_id", None)
         if not isinstance(case_id, str) or not case_id:
-            continue
-        status = getattr(case, "status", "") or ""
-        if status in ("deleted", "archived"):
             continue
         candidates.append(case)
     if candidates:
@@ -369,6 +366,28 @@ def fetch_case_list(base_url: str, timeout: float = 5.0) -> list:
     if not isinstance(payload, dict):
         raise CaseListRequestError("case list API returned a non-object body")
     return parse_case_list(payload)
+
+
+def fetch_case_export(base_url: str, case_id: str, destination: str, timeout: float = 300.0) -> str:
+    """``GET {base_url}/api/case-export?case_id=...`` -- the case folder as one zip, written to ``destination``.
+    A failure RAISES ``CaseListRequestError`` with the agent's own message; the file appears only when whole."""
+    url = f"{base_url.rstrip('/')}/api/case-export?" + urllib.parse.urlencode({"case_id": case_id})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=timeout) as resp:
+            part = destination + ".part"
+            with open(part, "wb") as handle:
+                shutil.copyfileobj(resp, handle)
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = str((json.loads(exc.read().decode("utf-8", "replace")) or {}).get("error") or "")
+        except Exception:  # noqa: BLE001 -- body may be anything
+            pass
+        raise CaseListRequestError(detail or f"case export failed (HTTP {exc.code})") from exc
+    except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        raise CaseListRequestError(f"agent HTTP API unreachable at {url} ({exc})") from exc
+    os.replace(part, destination)
+    return destination
 
 
 # Provider-config POST + live model-list GET against the agent's HTTP listener.
@@ -823,6 +842,8 @@ class CaseOpenInfo:
     bbox: Optional[Tuple[float, float, float, float]] = None
     chat_messages: list = field(default_factory=list)  # list[{"role","content"}]
     charts: list = field(default_factory=list)
+    #: What the case folder holds: ``models``, ``runs`` and the case ``script``; empty when nothing ran there.
+    folder: dict = field(default_factory=dict)
     raw: dict = field(default_factory=dict)
 
 
@@ -884,6 +905,7 @@ def parse_case_open(payload: dict) -> Optional[CaseOpenInfo]:
         bbox=bbox,
         chat_messages=parse_chat_history(session_state),
         charts=parse_charts(session_state),
+        folder=session_state.get("folder") if isinstance(session_state.get("folder"), dict) else {},
         raw=payload,
     )
 
