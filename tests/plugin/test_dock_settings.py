@@ -256,8 +256,8 @@ class TestProviderModelSettings(unittest.TestCase):
         self.assertEqual(s.model_id, "")
 
     def test_model_id_stored_value(self):
-        s, _ = self._make_settings({"trid3nt_qgis/model_id": "deepseek/deepseek-chat"})
-        self.assertEqual(s.model_id, "deepseek/deepseek-chat")
+        s, _ = self._make_settings({"trid3nt_qgis/model_id": "qwen/qwen-2.5-72b-instruct:free"})
+        self.assertEqual(s.model_id, "qwen/qwen-2.5-72b-instruct:free")
 
     def test_model_id_setter_persists_stripped(self):
         s, store = self._make_settings()

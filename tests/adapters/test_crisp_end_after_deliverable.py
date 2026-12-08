@@ -47,7 +47,7 @@ def _make_fake_chunk_with_function_call(name: str, args: dict, call_id: str):
 
 def _settings() -> ModelSettings:
     return ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
 

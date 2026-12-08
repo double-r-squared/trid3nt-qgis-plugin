@@ -278,7 +278,7 @@ def _card_edited(monkeypatch, tmp_path, *, cancel):
 
     store, solved = _Store(), []
     monkeypatch.setattr(objects, "_CLIENT", store)
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "cache")
     monkeypatch.setenv("TRID3NT_RUNS_DIR", str(tmp_path))
     calls: list = []
     _faked(monkeypatch, calls)

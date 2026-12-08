@@ -276,7 +276,7 @@ class MeshSession:
     def _stage(self, local: Path) -> str:
         """Upload ``local`` beside this mesh's other objects -> its uri.
 
-        With no cache bucket configured the file stays where it was written."""
+        With no case folder bound the file stays where it was written."""
         from trid3nt.store import objects as storage
 
         bucket = storage.cache_bucket()

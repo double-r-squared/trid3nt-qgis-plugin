@@ -67,7 +67,7 @@ async def test_stream_events_yields_function_call_event(fake_llm):
     events: list = []
     async for event in stream_events(
         None,
-        "gemini-2.5-pro",
+        "qwen3:8b",
         "Track a dye release down the river at Fort Myers, FL",
         tool_declarations=[],  # declarations already built; skip here
         system_prompt=system_prompt(),
@@ -95,7 +95,7 @@ async def test_stream_events_yields_text_delta_event(fake_llm):
     events: list = []
     async for event in stream_events(
         None,
-        "gemini-2.5-pro",
+        "qwen3:8b",
         "What is TRID3NT?",
     ):
         events.append(event)

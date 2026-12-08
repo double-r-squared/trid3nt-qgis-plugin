@@ -91,14 +91,14 @@ def _mesh_files(mesh: Mapping[str, Any]) -> dict[str, Any]:
 def _stage(mesh_id: str, local: Path) -> str:
     """Upload one written file beside the mesh's other objects -> its uri.
 
-    With no cache bucket configured it refuses: a temporary-directory path reads nothing.
+    With no case folder bound it refuses: a temporary-directory path reads nothing.
     """
     from trid3nt.store import objects as storage
 
     bucket = storage.cache_bucket()
     if not bucket:
         raise mesh_missing(
-            f"TRID3NT_CACHE_BUCKET is unset, so {local.name} written for mesh "
+            f"No case folder is bound, so {local.name} written for mesh "
             f"{mesh_id} has nowhere to be staged and the run would read nothing.")
     key = f"mesh/{mesh_id}/{local.name}"
     storage.client().put_object(Bucket=bucket, Key=key, Body=local.read_bytes())

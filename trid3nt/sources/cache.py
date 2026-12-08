@@ -41,7 +41,7 @@ __all__ = [
 
 logger = logging.getLogger("trid3nt.sources.cache")
 
-#: Override via ``TRID3NT_CACHE_BUCKET`` for non-prod runs.
+#: The cache bucket of the shared store, where no case folder is bound.
 CACHE_BUCKET = "trid3nt-cache"
 
 #: 32 hex chars = 128 bits; collision probability is negligible at this key volume.
@@ -417,7 +417,7 @@ def read_through(
     always misses and returns ``uri=None``; a ``fetch_fn`` failure is RE-RAISED,
     never cached as a sentinel. ``storage_client`` is accepted and ignored."""
     del storage_client
-    # The env override WINS over a caller-supplied bucket: an explicit wrong bucket silently degrades every cache write.
+    # A bound case's cache WINS over a caller-supplied bucket: an explicit wrong bucket silently degrades every cache write.
     from trid3nt.store import objects as storage
 
     bucket = storage.cache_bucket() or bucket or CACHE_BUCKET

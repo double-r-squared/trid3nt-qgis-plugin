@@ -72,7 +72,7 @@ async def _drive_loop(fake_llm, turns: list[dict], fake_invoke) -> tuple[list[li
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-2.5-pro",
+        model="qwen3:8b",
     )
 
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=fake_invoke), \

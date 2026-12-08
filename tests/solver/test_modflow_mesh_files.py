@@ -112,11 +112,10 @@ async def test_another_layering_on_the_same_mesh_writes_its_own_file(
 
 @pytest.mark.asyncio
 async def test_nowhere_to_stage_the_disv_refuses_by_name(monkeypatch, tmp_path):
-    monkeypatch.delenv("TRID3NT_CACHE_BUCKET", raising=False)
     with pytest.raises(ModflowError) as caught:
         await MF.modflow_mesh_files(sheet=_sheet(), mesh=_mesh(tmp_path))
     assert caught.value.error_code == "MODFLOW_MESH_NOT_ACCEPTED"
-    assert "TRID3NT_CACHE_BUCKET" in str(caught.value)
+    assert "No case folder is bound" in str(caught.value)
 
 
 @pytest.mark.asyncio

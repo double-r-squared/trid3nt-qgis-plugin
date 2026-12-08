@@ -372,7 +372,7 @@ async def test_emit_seam_llm_sees_handle_not_uri(fake_llm) -> None:
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-2.5-pro",
+        model="qwen3:8b",
     )
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_fake_invoke), \
          patch.object(agent_server, "build_tool_declarations", return_value=[]):

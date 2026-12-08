@@ -31,7 +31,7 @@ def _make_text_chunk(text: str):
 
 def _settings() -> ModelSettings:
     return ModelSettings(
-        model="gemini-2.5-pro",
+        model="qwen3:8b",
     )
 
 

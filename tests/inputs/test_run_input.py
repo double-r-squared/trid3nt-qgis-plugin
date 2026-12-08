@@ -41,7 +41,7 @@ def _record(**over):
 def case(monkeypatch, tmp_path, fake_s3):
     """A case holding one layer of the run, its record on the journal, its manifest staged and its mesh kept."""
     monkeypatch.setenv("TRID3NT_DEV_PERSISTENCE_DIR", str(tmp_path))
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "cache")
     storage.set_client(fake_s3)
     storage.set_runs_bucket("runs")
     reg = uri_registry.SessionUriRegistry("S1")

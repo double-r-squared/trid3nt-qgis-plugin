@@ -162,7 +162,7 @@ async def test_stream_model_reply_emits_loop_exhausted_on_cap(fake_llm):
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_always_succeed), \
@@ -212,7 +212,7 @@ async def test_stream_model_reply_terminal_chunk_after_loop_exhausted(fake_llm):
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_succeed), \

@@ -453,11 +453,11 @@ class TestCaseAndChat(StubServerTestCase):
         client = self._connect()
         client.connect()
         client.create_case("model id test")
-        client.send_chat("hello", model_id="deepseek/deepseek-chat")
+        client.send_chat("hello", model_id="qwen/qwen-2.5-72b-instruct:free")
         events = self._collect_until_turn_complete(client)
         sent = [e for e in self.server.received if e["type"] == "user-message"]
         self.assertEqual(len(sent), 1)
-        self.assertEqual(sent[0]["payload"].get("model_id"), "deepseek/deepseek-chat")
+        self.assertEqual(sent[0]["payload"].get("model_id"), "qwen/qwen-2.5-72b-instruct:free")
 
     def test_send_chat_without_model_id_omits_key(self):
         """Default send_chat (model_id="") must NOT include model_id on wire --

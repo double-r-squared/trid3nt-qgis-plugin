@@ -155,7 +155,7 @@ async def test_loop_dispatches_three_parallel_calls_in_one_turn(fake_llm):
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-3-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(
@@ -272,7 +272,7 @@ async def test_loop_dispatches_parallel_calls_split_across_chunks(fake_llm):
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-3-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(

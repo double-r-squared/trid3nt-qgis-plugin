@@ -33,7 +33,7 @@ class _FakeSocket:
 
 def _settings() -> ModelSettings:
     return ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
 

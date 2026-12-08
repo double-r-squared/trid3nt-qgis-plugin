@@ -60,12 +60,11 @@ rather than the product's behaviour, so they live in `dev/lint/` and run with
 
 `make test` runs all six in order. Each target expands to
 
-    env -u TRID3NT_CACHE_BUCKET venvs/agent/bin/python -m pytest <dirs> \
+    venvs/agent/bin/python -m pytest <dirs> \
         -p no:cacheprovider --timeout=300 -q
 
-with the paths unquoted so the shell expands them, `TRID3NT_CACHE_BUCKET` unset
-so no test can reach a live cache bucket, and the cache provider off so a slice
-leaves nothing behind. The baseline is **all six slices, zero failures**.
+with the paths unquoted so the shell expands them and the cache provider off so
+a slice leaves nothing behind. The baseline is **all six slices, zero failures**.
 
 ## Running only what a change can reach
 

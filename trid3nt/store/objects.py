@@ -306,10 +306,8 @@ def local_runs_bucket() -> str:
 
 
 def cache_bucket() -> str:
-    """The bound case's ``cache``, else ``TRID3NT_CACHE_BUCKET``, else ``""``: each caller states what an unset one means."""
-    if bound_store() is not None:
-        return "cache"
-    return (os.environ.get("TRID3NT_CACHE_BUCKET") or "").strip()
+    """The bound case's ``cache``, else ``""``: the cache is per case, and each caller states what no case means."""
+    return "cache" if bound_store() is not None else ""
 
 
 def work_dir(default: str) -> Path:

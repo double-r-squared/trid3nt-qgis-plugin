@@ -1,4 +1,4 @@
-"""``make up`` starts the agent alone; MinIO, the Case.link and remote-runner store, starts only when asked."""
+"""``make up`` starts the agent alone; MinIO, the Case.link and remote-runner store, starts only when asked; `make env` names none of it."""
 
 from __future__ import annotations
 
@@ -33,3 +33,16 @@ def test_up_with_the_flag_starts_minio_and_creates_its_buckets_before_the_agent(
 def test_the_minio_target_still_starts_it_and_makes_the_buckets():
     commands = _dry_run("minio")
     assert "start_minio.sh" in commands and "init_minio.sh" in commands
+
+
+def test_env_names_no_minio_no_cache_bucket_and_leaves_the_model_blank():
+    commands = _dry_run("env")
+    for name in ("AWS_", "TRID3NT_CACHE_BUCKET", "minioadmin"):
+        assert name not in commands
+    assert "'TRID3NT_OPENAI_MODEL=' " in commands
+
+
+def test_the_minio_target_prints_the_variables_it_needs():
+    commands = _dry_run("minio")
+    for name in ("AWS_ENDPOINT_URL", "AWS_ACCESS_KEY_ID=trid3nt", "AWS_SECRET_ACCESS_KEY=trid3nt-local-dev", "AWS_REGION"):
+        assert name in commands

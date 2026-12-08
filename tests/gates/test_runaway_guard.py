@@ -107,7 +107,7 @@ def _settings():
     from trid3nt_harness.model.adapters.model_selection import ModelSettings
 
     return ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
 

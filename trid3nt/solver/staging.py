@@ -52,7 +52,7 @@ def stage_manifest(*, section: str, config: Mapping[str, Any],
         from .solver import SolverDispatchError
 
         raise SolverDispatchError(
-            "TRID3NT_CACHE_BUCKET must be set to stage a run's manifest.")
+            "No case folder is bound, so a run's manifest has no cache to stage into.")
 
     manifest = {section: dict(config), "run_id": run_id,
                 "inputs": list(inputs or []),
@@ -79,7 +79,7 @@ def _cache_bucket() -> str:
         from .solver import SolverDispatchError
 
         raise SolverDispatchError(
-            "TRID3NT_CACHE_BUCKET must be set to stage an authored run.")
+            "No case folder is bound, so an authored run has no cache to stage into.")
     return bucket
 
 

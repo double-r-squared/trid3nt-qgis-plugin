@@ -119,7 +119,7 @@ async def test_circuit_breaker_trips_on_third_failure_and_short_circuits_fourth(
     state = SessionState(session_id=new_ulid())
     state.circuit_breaker = ToolCircuitBreaker(threshold=3, cooldown_s=3600.0)
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
     sock = _FakeSocket()
 
@@ -260,7 +260,7 @@ async def test_arg_errors_through_server_do_not_trip_breaker(fake_llm):
     # tripped after 3 arg errors and blocked everything after.
     state.circuit_breaker = ToolCircuitBreaker(threshold=3, cooldown_s=3600.0)
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
     sock = _FakeSocket()
 
@@ -322,7 +322,7 @@ async def test_circuit_breaker_error_not_counted_as_additional_failure(fake_llm)
 
     sock = _FakeSocket()
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_real_invoke), \

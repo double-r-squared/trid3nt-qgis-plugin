@@ -25,9 +25,8 @@ help:
 
 # ---- suite -------------------------------------------------------------
 # Six slices by subsystem, run from the repo root. Globs are unquoted so the
-# shell expands them; TRID3NT_CACHE_BUCKET is unset so no test can reach a live
-# cache bucket; cacheprovider is off so a slice leaves nothing behind.
-PYTEST = env -u TRID3NT_CACHE_BUCKET venvs/agent/bin/python -m pytest \
+# shell expands them; cacheprovider is off so a slice leaves nothing behind.
+PYTEST = venvs/agent/bin/python -m pytest \
          -p no:cacheprovider --timeout=300 -q
 
 test-fetchers:      ; $(PYTEST) tests/fetchers
@@ -67,13 +66,9 @@ env:
 	  '# TRID3NT local env - fill in your LLM endpoint + key' \
 	  'MODEL_PROVIDER=openai' \
 	  'TRID3NT_OPENAI_BASE_URL=https://openrouter.ai/api/v1' \
-	  'TRID3NT_OPENAI_MODEL=anthropic/claude-3.5-haiku' \
+	  '# Choose a model: a local Ollama tag, or a free OpenRouter id ending in :free' \
+	  'TRID3NT_OPENAI_MODEL=' \
 	  'TRID3NT_OPENAI_API_KEY=sk-or-v1-REPLACE-ME' \
-	  'AWS_ENDPOINT_URL=http://127.0.0.1:9000' \
-	  'AWS_ACCESS_KEY_ID=minioadmin' \
-	  'AWS_SECRET_ACCESS_KEY=minioadmin' \
-	  'AWS_DEFAULT_REGION=us-east-1' \
-	  'TRID3NT_CACHE_BUCKET=trid3nt-cache' \
 	  'TRID3NT_DEV_PERSISTENCE_DIR=$(REPO_ROOT)/data/persistence' \
 	  > $(REPO_ROOT)/.env.local; \
 	echo "wrote .env.local - edit it and set your API key"; fi
@@ -110,6 +105,8 @@ minio:
 	@mkdir -p $(LOG_DIR) $(RUN_DIR)
 	@bash $(SCRIPTS)/start_minio.sh
 	@bash $(SCRIPTS)/init_minio.sh
+	@echo "MinIO is up. To use it (Case.link, a remote runner, the staged groundwater datasets) add to .env.local:"
+	@echo "  AWS_ENDPOINT_URL=http://127.0.0.1:9000  AWS_ACCESS_KEY_ID=trid3nt  AWS_SECRET_ACCESS_KEY=trid3nt-local-dev  AWS_REGION=us-east-1"
 
 # Package the plugin as a QGIS custom repository (versioned zip + plugins.xml +
 # manifest under run/plugin-repo/) with the dev copy; the version stays

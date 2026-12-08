@@ -224,7 +224,7 @@ async def test_stream_model_reply_retry_after_recoverable_failure(fake_llm):
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_flaky_invoke), \
@@ -314,7 +314,7 @@ async def test_stream_model_reply_failed_retry_caps_at_max_iterations(fake_llm):
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_always_fail), \

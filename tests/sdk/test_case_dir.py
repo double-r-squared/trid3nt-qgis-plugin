@@ -97,8 +97,7 @@ print(json.dumps({"ready": form.ready, "code": getattr(ran, "code", None), "fetc
 def _process(root: Path, fetching: bool, persistence: Path) -> dict:
     """One fresh interpreter over the case with no object store in its environment."""
     env = {name: value for name, value in os.environ.items()
-           if not name.startswith("AWS_") and name not in ("TRID3NT_RUNS_BUCKET", "TRID3NT_CACHE_BUCKET",
-                                                           "TRID3NT_RUNS_DIR")}
+           if not name.startswith("AWS_") and name not in ("TRID3NT_RUNS_BUCKET", "TRID3NT_RUNS_DIR")}
     env["TRID3NT_DEV_PERSISTENCE_DIR"] = str(persistence)
     done = subprocess.run([sys.executable, "-c", _PROCESS, str(root), json.dumps(_DYE),
                            "fetch" if fetching else "replay"],

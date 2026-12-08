@@ -378,7 +378,6 @@ async def test_the_aoi_pins_to_the_pushed_layer(monkeypatch, fake_persistence):
 
 
 def test_an_upload_is_staged_under_the_cache_bucket(monkeypatch):
-    monkeypatch.delenv("TRID3NT_CACHE_BUCKET", raising=False)
     puts = _mock_s3_object(monkeypatch, b"")
     uri = iul.upload_layer_file("../a b.geojson", b"{}")
     from trid3nt.sources.cache import CACHE_BUCKET

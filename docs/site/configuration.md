@@ -25,12 +25,15 @@ plugin's Settings (the user's `~/.trid3nt/settings.json`); no environment variab
 ## Object storage (MinIO, optional)
 
 A daemon run reads and writes its case folder and snapshots its pinned inputs into that folder; MinIO is only the
-transport of `Case.link` and of a remote runner, the shared store a linked case is uploaded to and a runner reads.
-`make up` does not start it: run `make minio`, or `make up MINIO=1`, only where you use one of those.
-`TRID3NT_RUNS_BUCKET` names the shared bucket.
+transport of `Case.link` and of a remote runner, the shared store a linked case is uploaded to and a runner reads, and
+where the staged groundwater datasets live (the `s3://trid3nt-cache/staged/...` rasters the Zell and Sanford fetchers
+read through GDAL, which takes the endpoint and key pair from these variables).
+`make up` does not start it: run `make minio`, or `make up MINIO=1`, only where you use one of those. `make env` does
+not write these variables; `make minio` prints them, and you add them to `.env.local`. `TRID3NT_RUNS_BUCKET` names the
+shared bucket.
 
-| Variable | Shipped value | What it does |
-|----------|---------------|--------------|
+| Variable | Value for `make minio` | What it does |
+|----------|------------------------|--------------|
 | `AWS_ENDPOINT_URL` | `http://127.0.0.1:9000` | Redirects boto3's S3 surface (the linked store a remote runner reads) to local MinIO. |
 | `AWS_ACCESS_KEY_ID` | `trid3nt` | MinIO root user (matches `scripts/start_minio.sh`). |
 | `AWS_SECRET_ACCESS_KEY` | `trid3nt-local-dev` | MinIO root password. Local dev only -- there is nothing sensitive behind it. |

@@ -9,13 +9,13 @@ def test_openai_takes_the_request_else_the_configured_model(monkeypatch, user_se
     user_setting(MODEL_PROVIDER="openai")
     user_setting(MODEL="llama3.2:3b")
     assert _effective_model_id(None) == "llama3.2:3b"
-    assert _effective_model_id("gpt-4o") == "gpt-4o"
+    assert _effective_model_id("qwen3:8b") == "qwen3:8b"
 
 
 def test_anthropic_ignores_an_id_shaped_for_another_provider(monkeypatch, user_setting):
     user_setting(MODEL_PROVIDER="anthropic")
     monkeypatch.setenv("TRID3NT_ANTHROPIC_MODEL", "claude-test")
-    assert _effective_model_id("gpt-4o") == "claude-test"
+    assert _effective_model_id("qwen3:8b") == "claude-test"
     assert _effective_model_id("claude-other") == "claude-other"
 
 

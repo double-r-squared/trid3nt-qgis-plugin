@@ -99,8 +99,7 @@ async def test_a_mesh_already_carrying_the_pair_is_walked_and_not_rewritten(
 
 @pytest.mark.asyncio
 async def test_nowhere_to_stage_the_pair_refuses_by_name(monkeypatch, tmp_path):
-    monkeypatch.delenv("TRID3NT_CACHE_BUCKET", raising=False)
     with pytest.raises(TelemacError) as excinfo:
         await MF.telemac_mesh_files(mesh=_record(tmp_path))
     assert excinfo.value.error_code == "TELEMAC_MESH_NOT_ACCEPTED"
-    assert "TRID3NT_CACHE_BUCKET" in str(excinfo.value)
+    assert "No case folder is bound" in str(excinfo.value)

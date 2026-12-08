@@ -213,7 +213,8 @@ venvs/agent/bin/python -m pip install -e '.[mesh]'    # or: uv pip install --pyt
 ### 4. MinIO (optional)
 
 A daemon run reads and writes its case folder; nothing in the core loop needs an object store. MinIO is only the
-transport behind `Case.link` and a remote runner, so skip this step unless you use one of those.
+transport behind `Case.link` and a remote runner, and the home of the staged groundwater datasets (the Zell and
+Sanford water-table, aquifer-thickness and transmissivity rasters), so skip this step unless you use one of those.
 
 ```sh
 make minio
@@ -221,7 +222,8 @@ make minio
 
 Starts the MinIO server on `:9000` (web console on `:9001`, user `trid3nt`) with data under
 `data/minio/`, then runs `scripts/init_minio.sh` to create its two buckets, `trid3nt-runs` and
-`trid3nt-cache`. Idempotent.
+`trid3nt-cache`. Idempotent. It prints the four lines to add to `.env.local` (`AWS_ENDPOINT_URL`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`); `make env` does not write them, because nothing else reads them.
 
 ### 5. Ollama + the default model
 
@@ -248,8 +250,9 @@ Why the custom variant and the `/no_think` requirement:
 ### 6. Configure the environment
 
 `.env.local` at the repo root is the single configuration surface (loaded by
-`scripts/start_agent.sh`). The defaults point at Ollama on `:11434`; the MinIO variables matter only when MinIO is
-started. See [Configuration](configuration.md) for every variable.
+`scripts/start_agent.sh`). `make env` writes the LLM block with `TRID3NT_OPENAI_MODEL` blank: choose a local Ollama tag
+or a free OpenRouter id (ending in `:free`) before the first start. The MinIO variables matter only when MinIO is
+started (step 4). See [Configuration](configuration.md) for every variable.
 
 ### 7. Start services
 

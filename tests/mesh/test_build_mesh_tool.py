@@ -397,7 +397,7 @@ async def test_a_bbox_at_the_door_becomes_the_recipes_extent(monkeypatch, user_s
     user_settings(AUTO=True)
     from trid3nt.mesh.meshers import MeshToolError
 
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "test-cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "test-cache")
     seen: dict = {}
 
     def _accept(self):
@@ -418,7 +418,7 @@ async def test_wire_ops_become_recipe_entries(monkeypatch, user_settings):
     """The ops list off the wire is the same ordered program a template writes."""
     from trid3nt.mesh.meshers import MeshToolError
 
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "test-cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "test-cache")
     seen: dict = {}
 
     def _accept(self):
@@ -440,7 +440,7 @@ async def test_wire_ops_become_recipe_entries(monkeypatch, user_settings):
 @pytest.mark.asyncio
 async def test_a_malformed_wire_op_refuses_naming_what_each_mesher_answers_to(
         monkeypatch):
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "test-cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "test-cache")
     with pytest.raises(MeshToolError) as excinfo:
         await TOOL_REGISTRY["build_mesh"].fn(
             mesher="reg_grid", bbox=(-75.8, 36.1, -75.7, 36.2), ops=["set_bed"])

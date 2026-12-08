@@ -42,7 +42,7 @@ def _stage(monkeypatch, case: dict, *, outputs: list[str] | None = None,
 
     fake = _FakeS3()
     monkeypatch.setattr(storage, "client", lambda: fake)
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "test-cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "test-cache")
     _write_manifest(case, "RUNTAG", outputs=outputs or ["r2d_river.slf"],
                     inputs=inputs or [], prefix="telemac")
     assert fake.put is not None
@@ -68,7 +68,6 @@ def test_writing_the_manifest_requires_a_cache_bucket(monkeypatch):
     from trid3nt.solver.solver import SolverDispatchError
 
     monkeypatch.setattr(storage, "client", lambda: _FakeS3())
-    monkeypatch.delenv("TRID3NT_CACHE_BUCKET", raising=False)
     with pytest.raises(SolverDispatchError) as caught:
         _write_manifest(_CASE, "RUNTAG", outputs=["r2d_river.slf"], inputs=[],
                         prefix="telemac")
@@ -237,7 +236,7 @@ def test_the_one_writer_stages_every_front_under_its_own_prefix(monkeypatch):
 
     fake = _FakeS3()
     monkeypatch.setattr(storage, "client", lambda: fake)
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "test-cache")
+    monkeypatch.setattr("trid3nt.store.objects.cache_bucket", lambda: "test-cache")
     uri = stage_manifest(
         section="agitation", config={"name": "harbour"}, run_id="RUNTAG",
         outputs=["res.slf"], prefix="artemis")

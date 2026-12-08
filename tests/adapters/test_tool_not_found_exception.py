@@ -200,7 +200,7 @@ async def test_multi_turn_loop_tool_not_found_feeds_error_to_the_model(fake_llm)
     sock = _FakeSocket()
     state = _make_session()
     settings = ModelSettings(
-        model="gemini-2.5-pro"
+        model="qwen3:8b"
     )
 
     with patch.object(agent_server, "build_tool_declarations", return_value=[]):

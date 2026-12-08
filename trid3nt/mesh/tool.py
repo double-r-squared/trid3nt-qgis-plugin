@@ -127,7 +127,7 @@ async def build_mesh(
     if not storage.cache_bucket():
         raise MeshToolError(
             "MESH_STAGING_UNAVAILABLE",
-            "TRID3NT_CACHE_BUCKET must be set to stage a built mesh into the case.")
+            "No case folder is bound, so a built mesh has no cache to stage into.")
 
     if extent is None:
         extent = as_bbox(bbox) if bbox is not None else None
