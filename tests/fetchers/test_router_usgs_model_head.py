@@ -166,8 +166,6 @@ def test_the_rings_are_the_k_rows_rings(name):
 def test_the_rows_state_a_finer_cell_than_the_zell_sanford_rows():
     zell = reg.get_spec("fetch_water_table_depth").coverage[0].resolution_m
     assert reg.get_spec("fetch_usgs_model_water_table_des_moines").coverage[0].resolution_m < zell
-    zell = reg.get_spec("fetch_aquifer_thickness").coverage[0].resolution_m
-    assert reg.get_spec("fetch_usgs_model_thickness_des_moines").coverage[0].resolution_m < zell
 
 
 def _check_cells(arr, tf, want, arch, slack=1e-3, shift=False):

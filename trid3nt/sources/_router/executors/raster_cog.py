@@ -146,12 +146,9 @@ def _direct_window_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[A
     from rasterio.windows import from_bounds as window_from_bounds
 
     from ..transport import (
-        StagedEndpointNotConfigured,
         TransportAuthError,
         TransportNotFound,
-        is_staged_uri,
         open_windowed_cog,
-        staged_gdal,
     )
 
     ingest = spec.ingest or {}
@@ -170,22 +167,9 @@ def _direct_window_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[A
         url = endpoint.url or endpoint.url_template or ""
     if url.startswith("/vsicurl/"):
         url = url[len("/vsicurl/"):]
-    # A staged object is known to exist: a failure resolving it is a config/upstream
-    # defect, never a coverage answer.
-    was_staged = is_staged_uri(url)
-    signed = None
-    if was_staged:
-        try:
-            url, signed = staged_gdal(url)
-        except StagedEndpointNotConfigured as exc:
-            raise router_upstream_error(
-                spec.error_code_prefix,
-                f"STAGED_OBJECT_UNAVAILABLE: {exc} (bbox={bbox})",
-            )
-
     round_pixel = bool(ingest.get("round_pixel_window", False))
     try:
-        with open_windowed_cog(url, signed=signed) as src:
+        with open_windowed_cog(url) as src:
             win = window_from_bounds(*bbox, transform=src.transform)
             if round_pixel:
                 # Each EDGE rounds outward: a floored offset with a separately ceiled
@@ -206,16 +190,6 @@ def _direct_window_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[A
     except RouterError:
         raise  # a typed router error (zero-size empty) propagates unwrapped
     except TransportNotFound as exc:
-        if was_staged:
-            # A 404 on a staged object means the endpoint points at the wrong deployment,
-            # NOT that the AOI lacks data.
-            raise router_upstream_error(
-                spec.error_code_prefix,
-                f"STAGED_OBJECT_UNAVAILABLE: staged object not found at resolved "
-                f"url={url} (checked AWS_ENDPOINT_URL_S3/AWS_ENDPOINT_URL) -- this "
-                f"object is staged for full declared coverage, so a 404 is a "
-                f"deployment/config defect, not an absence of data (bbox={bbox}): {exc}",
-            )
         raise router_empty_error(
             spec.error_code_prefix,
             f"direct-window object not found (bbox={bbox}): {exc}",

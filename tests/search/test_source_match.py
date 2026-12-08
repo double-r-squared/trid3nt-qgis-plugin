@@ -660,12 +660,12 @@ _NOWHERE_IN_A_GRID = (-100.0, 35.0)
 
 @pytest.mark.parametrize("mesh_m", [20.0, 100.0, 150.0, 300.0, 1000.0])
 @pytest.mark.parametrize("where", [_DES_MOINES, _CAPE_COD])
-def test_inside_a_published_model_grid_its_thickness_ranks_before_the_regional_grid(mesh_m, where):
+def test_inside_a_published_model_grid_its_thickness_is_the_models_alone(mesh_m, where):
     need = dataclasses.replace(
         _quantity_need("aquifer property", "aquifer_saturated_thickness", where=where), mesh_m=mesh_m)
     choice = match(need, _registered_rows())
     expected = "fetch_usgs_model_thickness_" + ("jbcc" if where == _CAPE_COD else "des_moines")
-    assert [row.fetcher for row in choice.rows if not row.excluded] == [expected, "fetch_aquifer_thickness"]
+    assert [row.fetcher for row in choice.rows if not row.excluded] == [expected]
     assert choice.picked == expected
 
 
@@ -687,11 +687,11 @@ def test_the_water_table_depth_is_the_regional_grids_everywhere(where):
     assert choice.picked == "fetch_water_table_depth"
 
 
-def test_outside_every_model_grid_the_regional_thickness_answers_as_before():
+def test_outside_every_model_grid_no_source_publishes_the_thickness():
     choice = match(_quantity_need("aquifer property", "aquifer_saturated_thickness", where=_NOWHERE_IN_A_GRID),
                    _registered_rows())
-    assert choice.picked == "fetch_aquifer_thickness"
-    assert [row.fetcher for row in choice.rows if not row.excluded] == ["fetch_aquifer_thickness"]
+    assert not choice.picked
+    assert not [row for row in choice.rows if not row.excluded]
 
 
 def test_the_wells_measuring_the_class_are_not_the_quantity_the_grid_publishes():

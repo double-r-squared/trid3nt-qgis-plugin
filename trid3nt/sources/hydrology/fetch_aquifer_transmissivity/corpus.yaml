@@ -23,8 +23,8 @@ docstring: |-
     the eastern CONUS on the median (a handful of high-transmissivity western
     alluvial basins invert this on the mean, so compare medians).
   - Setting up or sanity-checking a regional groundwater model: T = K x b, so
-    this is a consistency check against ``fetch_aquifer_thickness`` and a
-    hydraulic-conductivity estimate, or a direct NPF/LPF input.
+    this is a consistency check against a hydraulic-conductivity estimate, or a
+    direct NPF/LPF input.
   - Screening for groundwater contaminant transport or well-yield potential at
     a regional (not site) scale -- higher transmissivity means faster lateral
     spread and higher sustainable yield, all else equal.
@@ -63,8 +63,7 @@ caveats:
   claim actually shows.'
 - 'SURFICIAL/UNCONFINED system only: this is the shallow model''s transmissivity, not the transmissivity of any deep or confined
   unit. It says nothing about the Ogallala, the Floridan, or any named confined aquifer.'
-- 'T = K x b: this is the numerator fetch_aquifer_thickness divides by the model''s own hydraulic-conductivity mosaic to recover
-  saturated thickness. A cell where this reads near zero is a near-dry or very-low-conductivity model cell, not a data gap.'
+- 'T = K x b: a cell where this reads near zero is a near-dry or very-low-conductivity model cell, not a data gap.'
 - 'Off the model''s active domain the raster is NODATA and the read raises AQUIFER_TRANSMISSIVITY_EMPTY -- the same published
   grid as fetch_water_table_depth. A cell whose published transmissivity is negative (517 of the 124.9 million, where T =
   K * b with K > 0 and b >= 0 makes a negative T impossible) is returned as the publisher ships it, never masked or replaced:

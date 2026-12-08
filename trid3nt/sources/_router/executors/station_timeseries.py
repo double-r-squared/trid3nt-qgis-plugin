@@ -14,7 +14,7 @@ from typing import Any
 from trid3nt_contracts.source_spec import SourceSpec
 
 from ..errors import router_empty_error, router_upstream_error
-from ..transport import get_bytes, get_client, is_staged_uri
+from ..transport import get_bytes, get_client
 from .vector_fgb import features_to_fgb_bytes
 
 logger = logging.getLogger(
@@ -121,15 +121,6 @@ def _number(raw: Any) -> float | None:
         return None
 
 
-def _guard_not_staged(spec: SourceSpec, url: str) -> None:
-    """Refuse a staged ``s3://`` uri with a typed error: this executor talks a REST API."""
-    if is_staged_uri(url):
-        raise router_upstream_error(
-            spec.error_code_prefix,
-            f"a staged s3:// uri is not readable by the station-timeseries executor: {url!r}",
-        )
-
-
 def _discover_stations(spec: SourceSpec, bbox: tuple[float, float, float, float]) -> list[dict[str, Any]]:
     ingest = spec.ingest or {}
     cat = ingest.get("station_catalog", {})
@@ -140,7 +131,6 @@ def _discover_stations(spec: SourceSpec, bbox: tuple[float, float, float, float]
     rows_key = cat.get("rows_key", "stations")
     endpoint = spec.endpoints.get("catalog") or next(iter(spec.endpoints.values()))
     url = endpoint.url or endpoint.url_template or ""
-    _guard_not_staged(spec, url)
     try:
         body = _get_json(spec, url, dict(endpoint.query or {}))
     except Exception as exc:  # noqa: BLE001
@@ -165,7 +155,6 @@ def _fetch_station_series(spec: SourceSpec, station: dict[str, Any], params: dic
     per = ingest.get("per_station", {})
     endpoint = spec.endpoints.get("data") or next(iter(spec.endpoints.values()))
     url = endpoint.url_template or endpoint.url or ""
-    _guard_not_staged(spec, url)
     product = params.get("product", "water_level")
     # A product's overrides replace the shared request's; a null override DROPS the shared key.
     req_tmpl = {k: v for k, v in
@@ -335,7 +324,6 @@ def _fetch_station_snapshot(
     d0, d1 = _snapshot_window(product, snap.get("window"), now)
     endpoint = spec.endpoints.get("data") or next(iter(spec.endpoints.values()))
     url = endpoint.url_template or endpoint.url or ""
-    _guard_not_staged(spec, url)
     fmt = {"id": station["station_id"], "product": product, "start": d0, "end": d1}
     req = _format_request(dict(per.get("request", {})), fmt)
     for k, v in (snap.get("request_by_product", {}).get(product) or {}).items():

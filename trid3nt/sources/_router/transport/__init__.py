@@ -1,7 +1,7 @@
 """Router remote-FILE transport: the one retry authority and its typed errors.
 
 A pooled httpx client for whole-object reads, the GDAL read policy every remote
-raster opens under, staged-object resolution and whole-ZIP reads. An executor
+raster opens under and whole-ZIP reads. An executor
 maps the typed ``Transport*`` errors."""
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from .errors import (
     classify_status,
 )
 from .opener import MAX_PARALLEL, READ_POLICY, open_windowed_cog
-from .staged import StagedEndpointNotConfigured, is_staged_uri, staged_gdal
 from .zip_object import get_zip
 
 __all__ = [
@@ -25,9 +24,6 @@ __all__ = [
     "get_once",
     "post_bytes",
     "get_zip",
-    "is_staged_uri",
-    "staged_gdal",
-    "StagedEndpointNotConfigured",
     "open_windowed_cog",
     "READ_POLICY",
     "MAX_PARALLEL",

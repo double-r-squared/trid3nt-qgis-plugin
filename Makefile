@@ -105,7 +105,7 @@ minio:
 	@mkdir -p $(LOG_DIR) $(RUN_DIR)
 	@bash $(SCRIPTS)/start_minio.sh
 	@bash $(SCRIPTS)/init_minio.sh
-	@echo "MinIO is up. To use it (Case.link, a remote runner, the staged groundwater datasets) add to .env.local:"
+	@echo "MinIO is up. To use it (Case.link, a remote runner) add to .env.local:"
 	@echo "  AWS_ENDPOINT_URL=http://127.0.0.1:9000  AWS_ACCESS_KEY_ID=trid3nt  AWS_SECRET_ACCESS_KEY=trid3nt-local-dev  AWS_REGION=us-east-1"
 
 # Package the plugin as a QGIS custom repository (versioned zip + plugins.xml +

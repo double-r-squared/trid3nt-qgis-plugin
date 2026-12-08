@@ -30,8 +30,6 @@ from trid3nt.sources._router.executors import (
 from trid3nt.sources._router.transforms import tiled_mosaic
 
 
-
-
 def _raster_spec() -> SourceSpec:
     return SourceSpec.model_validate({
         "name": "fetch_demo_raster",
@@ -106,8 +104,6 @@ def _mosaic_spec(max_bbox_deg2=8.0, tile_deg2=0.5) -> SourceSpec:
     })
 
 
-
-
 def _synthetic_raster(bbox=(-117.5, 33.5, -116.5, 34.5), n=64):
     arr = (np.arange(n * n, dtype="float32").reshape(n, n) % 37.0) + 1.0
     transform = rtransform.from_bounds(bbox[0], bbox[1], bbox[2], bbox[3], n, n)
@@ -135,8 +131,6 @@ def test_raster_execute_uses_fetch_source_array(monkeypatch):
     data = raster_cog.execute(spec, {"bbox": [-117.5, 33.5, -116.5, 34.5]})
     with rasterio.open(io.BytesIO(data)) as src:
         assert src.count == 1 and src.crs.to_string() == "EPSG:4326"
-
-
 
 
 def _imageserver_spec() -> SourceSpec:
@@ -263,8 +257,6 @@ def test_payload_ceil_mb_clips():
     assert est(bbox=[-112.0, 34.5, -111.99, 34.51]) == pytest.approx(0.05)
 
 
-
-
 def _feature(lon, lat, name, kind):
     return {
         "type": "Feature",
@@ -314,22 +306,6 @@ def test_max_features_caps_the_driver_read(monkeypatch):
     monkeypatch.setattr(pyogrio, "read_dataframe", _fake_read)
     vector_ogr.fetch_from_endpoint(spec, spec.endpoints["data"], {"bbox": [-101, 39, -100, 41]})
     assert seen["max_features"] == 5
-
-
-def test_vector_ogr_staged_uri_is_typed_error_not_handed_to_a_driver():
-    """A staged s3:// endpoint reaching the query builder is a closed trap: it needs
-    the raster_cog direct_window bucket/key resolution, which no vector read has."""
-    from trid3nt.sources._router.executors import vector_ogr
-
-    spec = _vector_spec()
-    spec = spec.model_copy(update={
-        "endpoints": {"data": spec.endpoints["data"].model_copy(update={
-            "url": "s3://trid3nt-cache/staged/demo/x.fgb"})}
-    })
-    with pytest.raises(RouterUpstreamError):
-        vector_ogr.build_query(spec, (-101, 39, -100, 41))
-
-
 
 
 def _station_record(sid, lon, lat, values):
@@ -384,21 +360,6 @@ def test_fetch_station_records_via_monkeypatch(monkeypatch):
     )
     recs = station_timeseries.fetch_station_records(spec, {"bbox": [-81, 25, -79, 27]})
     assert len(recs) == 1 and len(recs[0]["rows"]) == 2
-
-
-def test_station_catalog_staged_uri_is_typed_error_not_handed_to_httpx():
-    """A staged s3:// catalog endpoint is a closed trap:
-    this executor talks a station-catalog REST API over httpx, which cannot
-    serve a staged object."""
-    spec = _station_spec()
-    spec = spec.model_copy(update={
-        "endpoints": {**spec.endpoints, "catalog": spec.endpoints["catalog"].model_copy(
-            update={"url": "s3://trid3nt-cache/staged/demo/stations.json"})}
-    })
-    with pytest.raises(RouterUpstreamError):
-        station_timeseries._discover_stations(spec, (-81, 25, -79, 27))
-
-
 
 
 def test_plan_tile_grid_single_tile_when_small():
@@ -545,8 +506,6 @@ def test_validate_int_range_and_date_compact():
         router_mod.validate_params(spec, {"bbox": [-1, 0, 1, 2], "date": "2020-13-40"})
 
 
-
-
 def _serialize_spec(serialize: dict | None) -> SourceSpec:
     ingest = {"access": "direct_window", "native_cell_m": 30.0}
     if serialize is not None:
@@ -590,8 +549,6 @@ def test_serialize_absent_is_nan_nodata_passthrough(monkeypatch):
     out, nodata, _ = _read_cog(raster_cog.execute(spec, {"bbox": [0, 0, 2, 1]}))
     assert nodata != nodata                      # NaN nodata (self-inequality)
     assert np.isnan(out[0, 1])
-
-
 
 
 class _FakeSrc:
@@ -666,8 +623,6 @@ def test_direct_window_nodata_gate_passes_with_data(monkeypatch):
     spec = _dw_spec(nodata_gate=True)
     arr, _tf, _crs = raster_cog._direct_window_to_array(spec, {"bbox": [0, 0, 1, 1], "amc": "average"})
     assert 80.0 in arr  # the one valid pixel survived; the gate did NOT fire
-
-
 
 
 class _FakeMember:

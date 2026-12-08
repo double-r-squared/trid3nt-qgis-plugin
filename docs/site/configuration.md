@@ -32,9 +32,7 @@ CONUS archive is 918 MB); nothing in that folder expires. A case holds only what
 ## Object storage (MinIO, optional)
 
 A daemon run reads and writes its case folder and snapshots its pinned inputs into that folder; MinIO is only the
-transport of `Case.link` and of a remote runner, the shared store a linked case is uploaded to and a runner reads, and
-where the one staged groundwater dataset lives (the `s3://trid3nt-cache/staged/...` aquifer-thickness raster, which the
-Zell and Sanford thickness fetcher reads through GDAL, taking the endpoint and key pair from these variables).
+transport of `Case.link` and of a remote runner, the shared store a linked case is uploaded to and a runner reads.
 `make up` does not start it: run `make minio`, or `make up MINIO=1`, only where you use one of those. `make env` does
 not write these variables; `make minio` prints them, and you add them to `.env.local`. `TRID3NT_RUNS_BUCKET` names the
 shared bucket.

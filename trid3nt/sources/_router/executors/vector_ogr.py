@@ -21,7 +21,7 @@ from ..errors import (
     router_upstream_error,
 )
 from ..hooks import resolve_hook
-from ..transport import TransportError, get_client, get_once, is_staged_uri
+from ..transport import TransportError, get_client, get_once
 from .vector_fgb import build_where, features_to_fgb_bytes, resolve_endpoints
 
 logger = logging.getLogger(
@@ -90,11 +90,6 @@ def build_query(
     if endpoint is None:
         endpoint = spec.endpoints.get("data") or next(iter(spec.endpoints.values()))
     url = endpoint.url or endpoint.url_template or ""
-    if is_staged_uri(url):
-        raise router_upstream_error(
-            spec.error_code_prefix,
-            f"a staged s3:// uri is not readable by the vector query executor: {url!r}",
-        )
     q: dict[str, str] = {
         "where": where,
         "outFields": str(qt.get("out_fields", "*")),

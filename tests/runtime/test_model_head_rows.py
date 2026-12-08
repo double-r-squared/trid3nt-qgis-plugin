@@ -26,6 +26,8 @@ def test_each_template_declares_one_canonical_input_per_aquifer_measure(template
     assert rows["conductivity"].observes == "aquifer_hydraulic_conductivity"
     assert rows["water_table"].observes == "water_table_elevation"
     assert rows["thickness"].observes == "aquifer_saturated_thickness"
+    # Thickness is stated or found, never defaulted: with nothing found the fill refuses the need by name.
+    assert rows["thickness"].default is None and rows["thickness"].data_class == "aquifer property"
     assert not {"conductivity_layers", "layer_surfaces", "transmissivity", "water_table_depth",
                 "saturated_thickness"} & rows.keys()
 

@@ -213,8 +213,7 @@ venvs/agent/bin/python -m pip install -e '.[mesh]'    # or: uv pip install --pyt
 ### 4. MinIO (optional)
 
 A daemon run reads and writes its case folder; nothing in the core loop needs an object store. MinIO is only the
-transport behind `Case.link` and a remote runner, and the home of the one staged groundwater dataset (the Zell and
-Sanford aquifer-thickness raster), so skip this step unless you use one of those.
+transport behind `Case.link` and a remote runner, so skip this step unless you use one of those.
 
 ```sh
 make minio
