@@ -40,7 +40,7 @@ class MosaicEmpty(FetchError):
     retryable = False
 
 
-#: GDAL anonymous public-S3 /vsicurl/ options; MULTIRANGE + MERGE + HTTP/2 batch the many small per-block range requests.
+#: GDAL anonymous public-S3 /vsicurl/ options; the timeouts bound one request so a hung host fails the read instead of the turn; MULTIRANGE + MERGE + HTTP/2 batch the many small per-block range requests.
 VSICURL_ENV = dict(
     AWS_NO_SIGN_REQUEST="YES",
     GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
@@ -50,6 +50,8 @@ VSICURL_ENV = dict(
     GDAL_HTTP_MULTIRANGE="YES",
     GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
     GDAL_HTTP_VERSION="2",
+    GDAL_HTTP_TIMEOUT="120",
+    GDAL_HTTP_CONNECTTIMEOUT="30",
     GDAL_BAND_BLOCK_CACHE="HASHSET",
 )
 

@@ -1,95 +1,102 @@
-"""``fetch_dem`` as a row-driven library-delegate router source.
+"""``fetch_dem`` as a tile-mosaic router source over the TNM 1/3 arc-second items its record lists.
 
-The gated-fallback contract's pins carry over onto the router seams: the network
-step is the monkeypatchable array fetch returning array, transform and CRS, and
-the tool under test is the promoted registry closure rather than a module
-function."""
+Offline. The network edges are the TNM item list (``catalog._query_items``) and the tiles
+(``rasterio.open`` of ``/vsicurl/<url>``, answered here by small GeoTIFFs on disk); what is
+exercised is the decisions - which tiles are read, what is refused under which code, and what
+the grid measures of itself."""
 
 from __future__ import annotations
 
-import time as _time
-from typing import Any
+import importlib.util
+from pathlib import Path
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-import rasterio.transform as _rt
+import rasterio
+import rasterio.warp
+from rasterio.transform import from_origin
+from shapely.geometry import box
 
 from trid3nt.entries import CATALOGS
-from trid3nt.entries import CATALOGS
+from trid3nt.sources import catalog
+from trid3nt.sources._fetch_common import PixelBudgetExceededError
+from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError, RouterUpstreamError
+from trid3nt.sources._router.registration import get_spec
 from trid3nt.tools import RegisteredTool
-from trid3nt.sources._fetch_common import (
-    BboxInvalidError,
-    PixelBudgetExceededError,
-    UpstreamAPIError,
-)
-from trid3nt.sources.terrain.fetch_dem import hooks as dem_mod
 from trid3nt_contracts.execution import LayerURI
 
 FORT_MYERS_BBOX = (-81.9, 26.55, -81.8, 26.68)
 _WA_STATE_BBOX = (-124.837922, 45.543029, -116.914037, 49.003324)
+_TILE_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n27w082/USGS_13_n27w082.tif"
 
 fetch_dem = CATALOGS["source"]["fetch_dem"].fn
 
 
+def _elevation(lon, lat):
+    return 100.0 * (np.asarray(lon) + 82.0) + 10.0 * (np.asarray(lat) - 26.0)
 
 
-def _synth_array(bbox, resolution_m):
-    arr = np.ones((8, 8), dtype="float32")
-    tr = _rt.from_bounds(bbox[0], bbox[1], bbox[2], bbox[3], 8, 8)
-    return arr, tr, "EPSG:5070"
+def _write_tile(path: Path, bounds, cell_deg: float, *, sparse: bool = False) -> Path:
+    """A NAD83 GeoTIFF whose elevation is a plane of longitude and latitude, nodata -999999 as the TNM tiles state; ``sparse`` states the grid and holds no block."""
+    west, south, east, north = bounds
+    width, height = round((east - west) / cell_deg), round((north - south) / cell_deg)
+    with rasterio.open(path, "w", driver="GTiff", width=width, height=height, count=1, dtype="float32",
+                       crs="EPSG:4269", transform=from_origin(west, north, cell_deg, cell_deg),
+                       nodata=-999999.0, tiled=True, blockxsize=256, blockysize=256, sparse_ok=True) as dst:
+        if not sparse:
+            lon = west + (np.arange(width) + 0.5) * cell_deg
+            lat = north - (np.arange(height) + 0.5) * cell_deg
+            dst.write(_elevation(lon[None, :], lat[:, None]).astype("float32"), 1)
+    return path
 
 
-def _install_fake_array(monkeypatch, fn=_synth_array) -> None:
-    monkeypatch.setattr(dem_mod, "_fetch_3dep_dem_array", fn)
+@pytest.fixture
+def tnm(monkeypatch, tmp_path):
+    """Serve the TNM item list and its tiles from disk: ``serve(bounds, cell_deg, url)`` adds one item."""
+    items, files = [], {}
+    catalog._item_cache.clear()
+    monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: (
+        [geometry for geometry, _, _ in items], [], [link for _, link, _ in items], [raw for _, _, raw in items]))
+    real_open = rasterio.open
 
+    def opener(path, *args, **kwargs):
+        if isinstance(path, str) and path.startswith("/vsicurl/"):
+            path = files.get(path[len("/vsicurl/"):], str(tmp_path / "absent.tif"))
+        return real_open(path, *args, **kwargs)
 
-def _effective_res_from_layer(layer) -> int:
-    return int(layer.layer_id.rsplit("-", 1)[-1].rstrip("m"))
+    monkeypatch.setattr(rasterio, "open", opener)
+
+    def serve(bounds, cell_deg=0.001, url=_TILE_URL, readable=True, sparse=False):
+        if readable:
+            files[url] = str(_write_tile(tmp_path / f"tile-{len(items)}.tif", bounds, cell_deg, sparse=sparse))
+        items.append((box(*bounds), url, {"title": f"USGS 1/3 arc-second {len(items)}", "downloadURL": url,
+                                          "vendor": {"kept": True}}))
+
+    return serve
 
 
 def _patch_copernicus_seam(monkeypatch, **mock_kw):
-    """Swap the fetch_copernicus_dem registry entry for a MagicMock-carrying one."""
-    from unittest.mock import MagicMock
-
     orig = CATALOGS["source"]["fetch_copernicus_dem"]
     spy = MagicMock(**mock_kw)
-    monkeypatch.setitem(
-        CATALOGS["source"], "fetch_copernicus_dem",
-        RegisteredTool(metadata=orig.metadata, fn=spy, module=orig.module),
-    )
+    monkeypatch.setitem(CATALOGS["source"], "fetch_copernicus_dem",
+                        RegisteredTool(metadata=orig.metadata, fn=spy, module=orig.module))
     return spy
 
 
 def _fake_copernicus_layer(bbox=None, **_kw):
-    return LayerURI(
-        layer_id="copdem-glo30-test",
-        name="Copernicus GLO-30 DEM (30m)",
-        layer_type="raster",
-        uri="s3://trid3nt-cache/cache/static-30d/copernicus_dem/fake.tif",
-        role="input",
-        units="meters",
-        bbox=tuple(bbox),
-    )
+    return LayerURI(layer_id="copdem-glo30-test", name="Copernicus GLO-30 DEM (30m)", layer_type="raster",
+                    uri="s3://trid3nt-cache/cache/static-30d/copernicus_dem/fake.tif", role="input",
+                    units="meters", bbox=tuple(bbox))
 
 
-def _fake_dem_dataarray(bounds, crs="EPSG:4326"):
-    """A minimal rioxarray DataArray spanning ``bounds`` (drives the coverage gate)."""
-    import rioxarray  # noqa: F401 -- registers the .rio accessor
-    import xarray as xr
-    from rasterio.transform import from_bounds
-
-    left, bottom, right, top = bounds
-    h, w = 8, 8
-    da = xr.DataArray(
-        np.ones((h, w), dtype="float32"),
-        dims=("y", "x"),
-        coords={"y": np.linspace(top, bottom, h), "x": np.linspace(left, right, w)},
-    )
-    da = da.rio.write_crs(crs)
-    da.rio.write_transform(from_bounds(left, bottom, right, top, w, h), inplace=True)
-    return da
-
-
+def test_the_record_reads_the_tnm_items_through_the_tile_mosaic_with_no_hook_of_its_own():
+    spec = get_spec("fetch_dem")
+    assert spec.ingest["access"] == "tile_mosaic" and spec.hooks is None
+    assert spec.items.endpoint == "tnm" and spec.items.format == "tnm"
+    assert importlib.util.find_spec("trid3nt.sources.terrain.fetch_dem.hooks") is None
+    folder = Path("trid3nt/sources/terrain/fetch_dem")
+    assert sorted(p.name for p in folder.glob("*.py")) == ["__init__.py"]
 
 
 def test_fetch_dem_is_registered_with_static_30d():
@@ -97,248 +104,118 @@ def test_fetch_dem_is_registered_with_static_30d():
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "dem"
     assert entry.metadata.cacheable is True
-    # INTERMEDIATE raster: opts out of the auto-render (twin metadata flag).
 
 
-
-
-def test_fetch_dem_happy_path_writes_through_cache(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch, lambda bbox, resolution_m: (*_synth_array(bbox, resolution_m)[:2], "EPSG:4326"))
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
+def test_fetch_dem_reads_the_tile_onto_the_aois_own_utm_grid_at_the_spacing_asked(tnm, fake_s3):
+    tnm((-81.95, 26.5, -81.75, 26.75), cell_deg=0.0001)
+    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=30)
     assert type(layer) is LayerURI
-    assert layer.layer_type == "raster"
-    assert layer.style == {"kind": "continuous", "ramp": "gray", "units": "m"}
-    assert layer.uri.startswith("s3://trid3nt-cache/cache/static-30d/dem/")
-    assert layer.uri.endswith(".tif")
-    assert layer.units == "meters"
-    assert layer.role == "input"
-    assert layer.name == "USGS 3DEP DEM (10m)"
-    # The id is keyed on the bbox asked for (round_6dp); the extent, coverage and CRS are what the grid measures.
-    q = tuple(round(v, 6) for v in FORT_MYERS_BBOX)
-    assert layer.layer_id == f"dem-{q[0]:.4f}-{q[1]:.4f}-10m"
-    assert layer.bbox == pytest.approx(q) and layer.crs_authid == "EPSG:4326"
-    assert layer.coverage_fraction == pytest.approx(1.0)
-    # A real COG was written through the shared writer (serialization moved into
-    # the router; the twin's opaque FAKE_COG_BYTES seam is gone).
-    (key,) = [k for k in fake_s3.store if k.endswith(".tif")]
-    assert "/static-30d/dem/" in key and len(fake_s3.store[key]) > 0
+    assert layer.layer_type == "raster" and layer.role == "input" and layer.units == "meters"
+    assert layer.uri.startswith("s3://trid3nt-cache/cache/static-30d/dem/") and layer.uri.endswith(".tif")
+    assert layer.vertical_datum == "NAVD88"
+    assert layer.crs_authid == "EPSG:32617"
+    assert layer.coverage_fraction > 0.999
+    (key,) = [k for k in fake_s3.store if k.endswith(".tif") and not k.endswith(".items.tif")]
+    import io
+    with rasterio.open(io.BytesIO(fake_s3.store[key])) as grid:
+        assert abs(grid.transform.a) == pytest.approx(30.0) and abs(grid.transform.e) == pytest.approx(30.0)
+        values = grid.read(1)
+        x, y = grid.transform * (grid.width // 2 + 0.5, grid.height // 2 + 0.5)
+        lon, lat = rasterio.warp.transform(grid.crs, "EPSG:4326", [x], [y])
+        mid = values[grid.height // 2, grid.width // 2]
+        expected = float(_elevation(lon[0], lat[0]))
+    assert np.isfinite(values).all()
+    assert mid == pytest.approx(expected, abs=0.5)
 
 
-def test_fetch_dem_rejects_continent_scale_bbox():
-    whole_conus = (-125.0, 24.0, -66.0, 50.0)  # ~8,000,000 km^2
-    with pytest.raises(BboxInvalidError, match="5,000,000"):
-        fetch_dem(bbox=whole_conus, resolution_m=30)
+def test_the_sidecar_names_the_tnm_item_that_painted_exactly_as_the_query_returned_it(tnm, fake_s3):
+    from types import SimpleNamespace
+
+    from trid3nt.sources import metadata
+
+    tnm((-82.0, 26.0, -81.0, 27.0))
+    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=30)
+    held = metadata.sidecar(SimpleNamespace(metadata_uri=layer.metadata_uri))
+    assert held["items"] == [{"title": "USGS 1/3 arc-second 0", "downloadURL": _TILE_URL, "vendor": {"kept": True}}]
 
 
+def test_a_bbox_past_the_continent_ceiling_refuses_by_its_own_code():
+    with pytest.raises(RouterInputError, match="5000000") as raised:
+        fetch_dem(bbox=(-125.0, 24.0, -66.0, 50.0), resolution_m=900)
+    assert raised.value.error_code == "DEM_INPUT_INVALID"
 
 
-def test_fetch_dem_state_scale_past_budget_refuses(monkeypatch, fake_s3):
-    """A state-scale bbox at 30 m needs more than 4000 px/axis: the fetcher REFUSES
-    naming the budget, the asked spacing and the spacing that fits -- and coarsens
-    nothing, so nothing is cached."""
-    _install_fake_array(monkeypatch)
-    with pytest.raises(PixelBudgetExceededError) as ei:
+def test_a_grid_past_the_pixel_budget_refuses_naming_the_spacing_that_fits(tnm, fake_s3):
+    tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.0001, sparse=True)
+    with pytest.raises(PixelBudgetExceededError) as raised:
         fetch_dem(bbox=_WA_STATE_BBOX, resolution_m=30)
-    msg = str(ei.value)
-    assert "4000 px/axis" in msg
-    assert "resolution_m=30" in msg
-    assert "the finest spacing that fits this bbox" in msg
+    message = str(raised.value)
+    assert "resolution_m=30" in message and "the finest spacing that fits this bbox" in message
     assert fake_s3.store == {}
 
 
-def test_fetch_dem_state_scale_at_fitting_resolution_serves(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch)
+def test_the_same_state_at_a_fitting_spacing_serves(tnm, fake_s3):
+    tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.01)
     layer = fetch_dem(bbox=_WA_STATE_BBOX, resolution_m=200)
-    assert _effective_res_from_layer(layer) == 200
-    assert layer.name == "USGS 3DEP DEM (200m)"
+    assert layer.crs_authid.startswith("EPSG:326")
 
 
-def test_fetch_dem_cache_key_is_the_asked_bbox_and_resolution():
-    """The key's CONTENT is the params as asked, with no resolved-resolution rider:
-    spelling the default source changes nothing, and a different asked bbox or
-    resolution keys differently -- including a past-budget ask, which does NOT
-    collapse onto the key of the spacing that would have fitted."""
+def test_the_cache_key_is_the_asked_bbox_and_resolution():
     from trid3nt.sources._router.router import prospective_cache_key
-    from trid3nt.sources._router.spec import compose_specs_from_tree
 
-    spec = compose_specs_from_tree()["fetch_dem"]
+    spec = get_spec("fetch_dem")
     asked = {"bbox": FORT_MYERS_BBOX, "resolution_m": 10}
     key = prospective_cache_key(spec, asked)
     assert key is not None
     assert prospective_cache_key(spec, {**asked, "source": "auto"}) == key
     assert prospective_cache_key(spec, {**asked, "resolution_m": 30}) != key
     assert prospective_cache_key(spec, {**asked, "bbox": _WA_STATE_BBOX}) != key
-    assert prospective_cache_key(spec, {"bbox": _WA_STATE_BBOX, "resolution_m": 10}) != (
-        prospective_cache_key(spec, {"bbox": _WA_STATE_BBOX, "resolution_m": 200})
-    )
 
 
-def test_fetch_dem_explicit_coarse_resolution_honored(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=300)
-    assert _effective_res_from_layer(layer) == 300
-
-
-def test_fetch_dem_tiny_bbox_native_resolution_untouched(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch)
-    tiny_bbox = (-81.9010, 26.5500, -81.9000, 26.5510)  # ~100 m x 110 m
-    layer = fetch_dem(bbox=tiny_bbox, resolution_m=1)
-    assert _effective_res_from_layer(layer) == 1
-
-
-
-
-def test_fetch_dem_pinned_3dep_upstream_failure_reraises(monkeypatch, fake_s3):
-    """A pinned-3dep upstream failure surfaces as UpstreamAPIError; no sentinel."""
-    def boom(_bbox, _res):
-        raise UpstreamAPIError("py3dep is unreachable")
-
-    _install_fake_array(monkeypatch, boom)
-    with pytest.raises(UpstreamAPIError):
-        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10, source="3dep")
-    assert fake_s3.store == {}
-
-
-def test_fetch_dem_service_down_raises_gated_error_naming_copernicus(monkeypatch, fake_s3):
-    """A 3DEP outage on the AUTO path does NOT silently swap; it raises the gate
-    naming source="copernicus" + the tradeoff and NEVER touches the copernicus seam."""
-    def boom(_bbox, _res):
-        raise UpstreamAPIError("py3dep.get_dem failed: Service is currently not available")
-
-    _install_fake_array(monkeypatch, boom)
+def test_an_aoi_no_tnm_item_reaches_refuses_as_a_coverage_gap_naming_the_copernicus_retry(tnm, monkeypatch):
+    """A non-US AOI lists no 3DEP tile: the refusal names the global model as the user's retry and substitutes nothing."""
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
-    with pytest.raises(dem_mod.DemAutoFallbackGateError) as exc_info:
+    with pytest.raises(RouterEmptyError) as raised:
+        fetch_dem(bbox=(7.0, 45.0, 8.0, 46.0), resolution_m=10)
+    assert raised.value.error_code == "DEM_COVERAGE_GAP"
+    assert 'source="copernicus"' in str(raised.value)
+    spy.assert_not_called()
+
+
+def test_an_item_list_that_cannot_be_read_stops_and_asks_rather_than_swapping_datasets(monkeypatch):
+    catalog._item_cache.clear()
+    monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: (_ for _ in ()).throw(OSError("503")))
+    spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
+    with pytest.raises(RouterUpstreamError) as raised:
         fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
-
+    message = str(raised.value)
+    assert raised.value.error_code == "DEM_UPSTREAM_ERROR" and raised.value.retryable is True
+    assert 'source="copernicus"' in message and "lidar" in message.lower() and "radar" in message.lower()
     spy.assert_not_called()
-    err = exc_info.value
-    assert err.error_code == "DEM_FALLBACK_GATE"
-    assert err.retryable is True
-    msg = str(err)
-    assert "3DEP" in msg
-    assert 'source="copernicus"' in msg
-    assert "lidar" in msg.lower() and "radar" in msg.lower()
-    suggestions = getattr(err, "suggestions", None)
-    assert suggestions and any("copernicus" in s for s in suggestions)
-    assert fake_s3.store == {}
 
 
-def test_fetch_dem_hang_times_out_within_budget_then_gates(monkeypatch, fake_s3):
-    """A hung py3dep grind is cut at the wall-clock budget -> gated error, bounded."""
-    monkeypatch.setenv("TRID3NT_DEM_PRIMARY_TIMEOUT_S", "0.2")
-
-    def hang(_bbox, _res):
-        _time.sleep(8.0)
-        return _synth_array(_bbox, _res)
-
-    _install_fake_array(monkeypatch, hang)
+def test_tiles_that_cannot_be_read_refuse_and_name_the_same_retry(tnm, monkeypatch, fake_s3):
+    tnm((-82.0, 26.0, -81.0, 27.0), readable=False)
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
-    start = _time.monotonic()
-    with pytest.raises(dem_mod.DemAutoFallbackGateError):
-        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=30)
-    elapsed = _time.monotonic() - start
-    assert elapsed < 5.0, f"timeout did not bound the attempt (took {elapsed:.1f}s)"
+    with pytest.raises(RouterEmptyError) as raised:
+        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
+    assert raised.value.error_code == "DEM_COVERAGE_GAP" and 'source="copernicus"' in str(raised.value)
     spy.assert_not_called()
     assert fake_s3.store == {}
 
 
-def test_fetch_dem_timeout_error_is_typed_service_failure():
-    assert issubclass(dem_mod.DemPrimaryTimeoutError, UpstreamAPIError)
-    assert dem_mod.DemPrimaryTimeoutError.error_code == "DEM_PRIMARY_TIMEOUT"
+def test_every_remote_read_carries_a_request_timeout():
+    from trid3nt.sources._tile_mosaic import VSICURL_ENV
+
+    assert float(VSICURL_ENV["GDAL_HTTP_TIMEOUT"]) > 0 and float(VSICURL_ENV["GDAL_HTTP_CONNECTTIMEOUT"]) > 0
 
 
-def test_fetch_dem_out_of_coverage_distinct_from_outage(monkeypatch):
-    """A clearly NON-US AOI on the auto path fails FAST with a DISTINCT typed
-    DemOutOfCoverageError (naming copernicus) -- no 3DEP attempt is even made."""
-    called = {"n": 0}
-
-    def spy_3dep(_bbox, _res):
-        called["n"] += 1
-        return _synth_array(_bbox, _res)
-
-    _install_fake_array(monkeypatch, spy_3dep)
-    cop_spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
-
-    alps_bbox = (7.0, 45.0, 8.0, 46.0)
-    with pytest.raises(dem_mod.DemOutOfCoverageError) as exc_info:
-        fetch_dem(bbox=alps_bbox, resolution_m=10)
-
-    assert called["n"] == 0, "3DEP must not be attempted for a non-US AOI"
-    cop_spy.assert_not_called()
-    err = exc_info.value
-    assert err.error_code == "DEM_OUT_OF_COVERAGE"
-    msg = str(err)
-    assert "no coverage" in msg.lower()
-    assert 'source="copernicus"' in msg
-    assert "is back" not in msg
-
-
-def test_fetch_dem_us_bbox_not_flagged_out_of_coverage(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
-    assert layer.name.startswith("USGS 3DEP DEM")
-
-
-def test_fetch_dem_pinned_3dep_no_fallback_suggests_copernicus(monkeypatch, fake_s3):
-    """explicit source='3dep' never falls back; error suggests copernicus."""
-    def boom(_bbox, _res):
-        raise UpstreamAPIError("3DEP: Service is currently not available")
-
-    _install_fake_array(monkeypatch, boom)
-    spy = _patch_copernicus_seam(monkeypatch)
-    with pytest.raises(UpstreamAPIError) as exc_info:
-        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10, source="3dep")
-
-    spy.assert_not_called()
-    msg = str(exc_info.value)
-    assert "source='copernicus'" in msg
-    assert "no cross-source fallback" in msg
-    suggestions = getattr(exc_info.value, "suggestions", None)
-    assert suggestions and any("copernicus" in s for s in suggestions)
-
-
-def test_fetch_dem_healthy_3dep_path_unchanged_no_notes(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch)
-    spy = _patch_copernicus_seam(monkeypatch)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
-    spy.assert_not_called()
-    assert layer.name.startswith("USGS 3DEP DEM (10m)")
-    assert layer.notes == []
-
-
-@pytest.mark.parametrize(
-    "alias",
-    ["copernicus", "COPERNICUS", "cop-dem-glo-30", "glo-30", "glo30", "copernicus_glo30"],
-)
-def test_fetch_dem_copernicus_dispatch_verbatim(monkeypatch, fake_s3, alias):
-    """source="copernicus" is served VERBATIM by fetch_copernicus_dem via the
-    pre-flight dispatch: its layer is returned unchanged, 3DEP is never attempted,
-    and NO object is cached under the dem prefix (no double-cache)."""
-    called = {"n": 0}
-
-    def spy_3dep(_bbox, _res):
-        called["n"] += 1
-        return _synth_array(_bbox, _res)
-
-    _install_fake_array(monkeypatch, spy_3dep)
+@pytest.mark.parametrize("alias", ["copernicus", "COPERNICUS", "cop-dem-glo-30", "glo-30", "glo30", "copernicus_glo30"])
+def test_source_copernicus_is_served_verbatim_by_its_sibling_and_never_reads_a_tnm_tile(monkeypatch, fake_s3, alias):
+    catalog._item_cache.clear()
+    monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: pytest.fail("the TNM list must not be asked"))
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
-
     layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10, source=alias)
-
-    assert called["n"] == 0, "3DEP must not be attempted for a copernicus dispatch"
     spy.assert_called_once_with(bbox=FORT_MYERS_BBOX)
-    assert "Copernicus GLO-30" in layer.name
-    assert "copernicus_dem" in layer.uri
-    # NO double-cache: the dispatch created no dem-prefix cache object.
+    assert "Copernicus GLO-30" in layer.name and "copernicus_dem" in layer.uri
     assert not any("/static-30d/dem/" in k for k in fake_s3.store), fake_s3.store
-
-
-def test_fetch_3dep_returns_the_raster_the_library_gave(monkeypatch):
-    """The raster is returned as the library gave it; coverage is checked where it is used."""
-    req = (-97.755, 30.26, -97.725, 30.285)
-    full = (-97.76, 30.255, -97.72, 30.29)
-    import py3dep
-
-    monkeypatch.setattr(py3dep, "get_dem", lambda bbox, resolution: _fake_dem_dataarray(full))
-    arr, transform, crs = dem_mod._fetch_3dep_dem_array(req, 10)
-    assert arr.shape == (8, 8)

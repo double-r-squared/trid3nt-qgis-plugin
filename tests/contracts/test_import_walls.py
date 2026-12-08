@@ -98,11 +98,11 @@ def test_the_registry_names_every_tool_and_imports_no_fetcher() -> None:
 def test_reading_a_source_imports_only_that_source() -> None:
     modules, _ = _loaded("""
         from trid3nt.entries import CATALOGS
-        CATALOGS["source"]["fetch_dem"]
+        CATALOGS["source"]["fetch_landcover"]
         """)
     hooks = {name for name in modules if name.endswith(".hooks") and name.startswith("trid3nt.sources.")
              and not name.startswith("trid3nt.sources._router.")}
-    assert hooks == {"trid3nt.sources.terrain.fetch_dem.hooks"}
+    assert hooks == {"trid3nt.sources.terrain.fetch_landcover.hooks"}
     assert _engines(modules) == set()
 
 

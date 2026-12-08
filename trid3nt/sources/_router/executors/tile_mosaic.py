@@ -6,7 +6,8 @@ template - and this module windows, reprojects and merges them through the share
 tile mosaic. A tile is data only where a published item or grid cell says so."""
 
 # ``ingest.tile_mosaic`` keys: ``grid`` {url_template, tile_deg} (absent: the row's ``items``), ``max_tiles``,
-# and ``mask`` {param, equals, keep_at_or_below, empty_message}, which blanks every cell above a value when the
+# ``retry_hint`` (text closing every refusal that says no data was found or read - the retry the user may approve,
+# which this reader never takes on its own), and ``mask`` {param, equals, keep_at_or_below, empty_message}, which blanks every cell above a value when the
 # named param equals ``equals`` and refuses when nothing is left. ``url_template`` fields: ns, ew, lat, lon,
 # the tile's north-west corner as letters and absolute whole degrees.
 
@@ -49,7 +50,13 @@ def grid_urls(grid: dict[str, Any], bbox: tuple[float, float, float, float]) -> 
     return urls
 
 
-def _items(spec: SourceSpec, bbox: tuple[float, float, float, float]) -> list[tuple[str, Any, Any]]:
+def _unread(cfg: dict[str, Any], message: str) -> str:
+    hint = cfg.get("retry_hint")
+    return f"{message}. {hint}" if hint else message
+
+
+def _items(spec: SourceSpec, cfg: dict[str, Any],
+           bbox: tuple[float, float, float, float]) -> list[tuple[str, Any, Any]]:
     """``(url, footprint, raw item)`` of every published item that reaches the AOI."""
     from shapely.geometry import box
 
@@ -59,7 +66,7 @@ def _items(spec: SourceSpec, bbox: tuple[float, float, float, float]) -> list[tu
         geometries, _, links, raw = cached_items(spec, bbox)
     except Exception as exc:  # noqa: BLE001 -- an unlistable collection must not read as a gap
         raise router_upstream_error(
-            spec.error_code_prefix, f"could not read the item list of {spec.name}: {exc}") from exc
+            spec.error_code_prefix, _unread(cfg, f"could not read the item list of {spec.name}: {exc}")) from exc
     area = box(*bbox)
     return [(str(link), geometry, item) for geometry, link, item in zip(geometries, links, raw)
             if link and geometry.intersects(area)]
@@ -102,12 +109,12 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     target_crs = str(params.get("target_crs") or own_utm(bbox)).strip()
     asked = params.get("resolution_m")
 
-    items = [] if "grid" in cfg else _items(spec, bbox)
+    items = [] if "grid" in cfg else _items(spec, cfg, bbox)
     urls = grid_urls(cfg["grid"], bbox) if "grid" in cfg else [url for url, _, _ in items]
     if not urls:
         raise router_empty_error(
             spec.error_code_prefix,
-            f"{spec.name} publishes no tile that intersects {bbox!r}", spec.empty_error_suffix)
+            _unread(cfg, f"{spec.name} publishes no tile that intersects {bbox!r}"), spec.empty_error_suffix)
     if len(urls) > int(cfg["max_tiles"]):
         raise router_input_error(
             spec.error_code_prefix,
@@ -120,7 +127,7 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     except MosaicEmpty as exc:
         raise router_empty_error(
             spec.error_code_prefix,
-            f"the {spec.name} tiles over {bbox!r} painted no cell of it: {exc}",
+            _unread(cfg, f"the {spec.name} tiles over {bbox!r} painted no cell of it: {exc}"),
             spec.empty_error_suffix) from exc
     logger.info("%s: %d/%d tiles painted over %s", spec.name, sum(painted), len(urls), bbox)
     if items:

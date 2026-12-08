@@ -77,13 +77,10 @@ def test_two_boxes_are_the_same_extent_within_a_tenth_of_a_metre():
 
 
 def test_a_touching_edge_overlaps_here_and_in_every_fetcher_that_asks():
-    """One shapely rule behind three call sites, with one documented semantics."""
+    """One shapely rule behind two call sites, with one documented semantics."""
     from trid3nt.inputs.extent import bbox_overlaps
     from trid3nt.sources.socioeconomic.fetch_field_boundaries.hooks import (
         _bbox_intersects as fields_intersects,
-    )
-    from trid3nt.sources.terrain.fetch_dem.hooks import (
-        _bbox_intersects as dem_intersects,
     )
 
     cases = [
@@ -95,7 +92,7 @@ def test_a_touching_edge_overlaps_here_and_in_every_fetcher_that_asks():
         (((0, 0, 1, 1), (1, 1, 2, 2)), True),    # single shared corner
         (((1, 1, 1, 1), (0, 0, 2, 2)), True),    # zero-area box inside
     ]
-    for helper in (bbox_overlaps, dem_intersects, fields_intersects):
+    for helper in (bbox_overlaps, fields_intersects):
         for (a, b), expected in cases:
             assert helper(a, b) is expected, (helper.__module__, a, b)
     assert not bbox_overlaps(None, (0, 0, 1, 1))

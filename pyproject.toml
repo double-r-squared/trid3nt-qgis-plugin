@@ -21,10 +21,8 @@ dependencies = [
     # S3-compatible object I/O: the cached-fetch store, user-layer ingest and
     # the public-bucket fetchers all speak S3 (MinIO locally).
     "boto3>=1.40,<2",
-    # py3dep wraps the USGS 3DEP DEM service (CONUS DEM at 10/30 m) and pulls
-    # in rioxarray + rasterio for COG serialization. requests is the HTTP
+    # rioxarray + rasterio serialize COGs. requests is the HTTP
     # client for Nominatim, Census ACS and Planetary Computer STAC search.
-    "py3dep>=0.19,<0.20",
     "rioxarray>=0.18,<1",
     "requests>=2.32,<3",
     # pystac-client is the canonical STAC catalog reader. WorldPop is NOT read
