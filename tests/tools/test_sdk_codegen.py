@@ -135,7 +135,7 @@ def test_case_plan_reads_an_earlier_routine_output(monkeypatch, tmp_path, kind, 
 @pytest.mark.parametrize(("values", "code"), [
     ({"spill_duration_s": -1}, "GATE_INPUT_REQUIRED"),
     ({"bed": {"source": "fetch_unregistered"}}, "DATA_NEED_UNMATCHED"),
-    ({"bed": {"source": "fetch_dem", "bbox": [0]}}, "DEM_INPUT_ERROR"),
+    ({"bed": {"source": "fetch_dem", "bbox": [0]}}, "DEM_INPUT_INVALID"),
 ])
 def test_invalid_lines_refuse_without_a_script(tmp_path, values, code):
     from trid3nt.assist.codegen import check_lines

@@ -26,7 +26,7 @@ __all__ = [
 ]
 
 #: Settings only the person changes: a run, whether stated on a call or bound to a session, is refused them by name.
-_PERSON_ONLY = ("AUTO", "AGENT_HOST", "AGENT_PORT", "AGENT_LOG_FILE", "CASES_ROOT", "DOCKER_HOST",
+_PERSON_ONLY = ("AUTO", "AGENT_HOST", "AGENT_PORT", "AGENT_LOG_FILE", "CASES_ROOT", "RELEASES_ROOT", "DOCKER_HOST",
                 "HEADLESS_QGIS", "MODEL_PROVIDER", "MODEL_BASE_URL", "MODEL")
 
 #: The body word a run states a setting under: ``keywords={"settings: FILL_MAX_DISTANCE": 200}``.

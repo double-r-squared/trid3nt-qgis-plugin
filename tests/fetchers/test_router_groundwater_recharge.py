@@ -1,35 +1,26 @@
-"""``fetch_groundwater_recharge``: the first STAGED-DATASET fetcher.
+"""``fetch_groundwater_recharge``: two published recharge grids, each read as published from its release.
 
-The served objects are COGs this repo built from two published releases, and the
-row names them by bucket and key, so the transport resolves the host from the
-active endpoint. Offline: the row identity, the staged-uri resolution and its two
-refusals, the region gate, the nodata honesty gate, and the per-source split."""
+Offline: the row identity, the per-source release and units, the region gate, the nodata honesty of each
+source, and the encodings the caveats CLAIM. The release reader itself is in test_router_release."""
 
 from __future__ import annotations
 
-import contextlib
-
 import numpy as np
 import pytest
+import rasterio
 import rasterio.transform as rtransform
 
 from trid3nt.sources._router import router
-from trid3nt.sources._router.errors import (
-    RouterEmptyError,
-    RouterInputError,
-    RouterUpstreamError,
-)
-from trid3nt.sources._router.executors import raster_cog
+from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
+from trid3nt.sources._router.executors import release
 from trid3nt.sources._router.router import (
     synthesize_metadata,
     synthesize_payload_estimator,
 )
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources._router.transport import staged as _staged
 
 #: Story County, Iowa -- the live-acceptance AOI.
 _BBOX = [-93.70, 41.86, -93.20, 42.21]
-_STAGED_PREFIX = "s3://trid3nt-cache/staged/groundwater_recharge/"
 
 
 @pytest.fixture(scope="module")
@@ -37,43 +28,17 @@ def spec():
     return compose_specs_from_tree()["fetch_groundwater_recharge"]
 
 
-class _FakeSrc:
-    """Minimal windowed-COG stand-in over a float32 NaN-nodata staged grid."""
-
-    def __init__(self, arr):
-        self._arr = arr
-        self.nodata = float("nan")
-        self.height, self.width = arr.shape
-        self.crs = "EPSG:4326"
-        self.transform = rtransform.from_bounds(*_BBOX, self.width, self.height)
-
-    def read(self, _band, window=None):
-        r0 = int(getattr(window, "row_off", 0))
-        c0 = int(getattr(window, "col_off", 0))
-        h = int(getattr(window, "height", self.height))
-        w = int(getattr(window, "width", self.width))
-        return self._arr[r0:r0 + h, c0:c0 + w]
-
-    def window_transform(self, window):
-        return self.transform
-
-
-def _patch_open(monkeypatch, arr, seen: dict | None = None):
-    @contextlib.contextmanager
-    def _fake_open(url, signed=None):
-        if seen is not None:
-            seen["url"] = url
-        yield _FakeSrc(arr)
-
-    monkeypatch.setattr(
-        "trid3nt.sources._router.transport.open_windowed_cog", _fake_open
-    )
-    # The staged bucket/key -> url resolution now happens (and refuses to fall
-    # back to real AWS -- B2) BEFORE this open is reached, so every mocked-read
-    # test needs a resolvable endpoint even though ``_fake_open`` never uses it.
-    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000")
-
-
+@pytest.fixture
+def published(monkeypatch, tmp_path):
+    """``serve(array, nodata)`` makes the member every release of the row reads a raster over the AOI."""
+    def serve(arr, nodata=-3.4028230607370965e+38):
+        path = tmp_path / "member.tif"
+        with rasterio.open(path, "w", driver="GTiff", width=arr.shape[1], height=arr.shape[0], count=1,
+                           dtype="float32", crs="EPSG:4326", nodata=nodata,
+                           transform=rtransform.from_bounds(*_BBOX, arr.shape[1], arr.shape[0])) as dst:
+            dst.write(np.where(np.isnan(arr), nodata, arr).astype("float32"), 1)
+        monkeypatch.setattr(release, "member_path", lambda spec, row, member: path)
+    return serve
 
 
 def test_spec_identity(spec):
@@ -84,10 +49,9 @@ def test_spec_identity(spec):
     assert spec.empty_error_suffix == "EMPTY"
     assert spec.supports_global_query is False
     assert spec.cache.ttl_class == "static-30d"
-    assert spec.normalize.units == "mm/yr"
+    assert spec.normalize.units_by_param["map"] == {"reitz_2017": "m/yr", "wolock_2003": "mm/yr"}
     assert spec.normalize.quantity == "groundwater_recharge"
-    assert spec.ingest["access"] == "direct_window"
-    assert spec.ingest["nodata_gate"] is True
+    assert spec.ingest["access"] == "release"
 
 
 def test_metadata_flags(spec):
@@ -123,57 +87,29 @@ def test_the_spec_declares_how_its_raster_is_drawn(spec):
 def test_the_recharge_grid_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
     class_routes_to_the_match("aquifer property", "fetch_groundwater_recharge")
-def test_both_sources_point_at_staged_objects(spec):
-    urls = spec.ingest["url_by_param"]["map"]
-    assert set(urls) == {"reitz_2017", "wolock_2003"}
-    assert all(u.startswith(_STAGED_PREFIX) for u in urls.values())
-    assert spec.endpoints["data"].url == urls["reitz_2017"]
+def test_each_source_reads_its_own_published_release_in_the_units_the_publisher_states(spec):
+    rows = spec.ingest["release"]["by_param"]["map"]
+    assert set(rows) == {"reitz_2017", "wolock_2003"}
+    assert rows["reitz_2017"]["doi"] == "10.5066/F7PN93P0" and rows["wolock_2003"]["doi"] == "10.5066/P9FSSVF3"
+    assert rows["reitz_2017"]["archive"]["sha256"] != rows["wolock_2003"]["archive"]["sha256"]
+    for row in rows.values():
+        assert row["archive"]["url"].startswith("https://") and "s3://" not in str(row)
+    # An ESRI grid is read with the info table beside it; the shipped metadata rides the sidecar.
+    assert rows["wolock_2003"]["with"] == ["info"] and rows["wolock_2003"]["metadata"]
 
 
-def test_staged_uri_resolves_against_the_configured_endpoint(monkeypatch):
-    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000/")
-    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
-    assert _staged.staged_object_url("s3://buck/a/b.tif") == "http://minio.local:9000/buck/a/b.tif"
+@pytest.mark.parametrize("source,units", [("reitz_2017", "m/yr"), ("wolock_2003", "mm/yr")])
+def test_the_layer_states_the_publishers_unit_per_source(spec, source, units):
+    layer = router.build_layer_uri(spec, {"bbox": _BBOX, "source": source}, "s3://b/k.tif")
+    assert layer.units == units
+    assert layer.style["units"] == units
 
 
-def test_a_staged_object_is_read_signed_never_anonymously(monkeypatch):
-    """The buckets are private: an anonymous /vsicurl/ read of a staged object is refused 403."""
-    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000/")
-    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
-    path, config = _staged.staged_gdal("s3://buck/a/b.tif")
-    assert path == "/vsis3/buck/a/b.tif"
-    assert config == {"AWS_S3_ENDPOINT": "minio.local:9000", "AWS_HTTPS": "NO",
-                      "AWS_VIRTUAL_HOSTING": "FALSE"}
+def test_the_unit_the_reitz_grid_publishes_converts_where_a_model_reads_it():
+    from trid3nt.inputs.temporal import convert_units
 
-
-def test_staged_uri_raises_when_no_endpoint_override(monkeypatch):
-    """No real-AWS fallback: this repo's AWS account is decommissioned, so an
-    unset endpoint is always a deployment misconfiguration, never a valid
-    target -- it must fail loud, not silently resolve a real bucket."""
-    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
-    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
-    monkeypatch.setenv("AWS_REGION", "us-west-2")
-    with pytest.raises(_staged.StagedEndpointNotConfigured):
-        _staged.staged_object_url("s3://buck/a/b.tif")
-
-
-def test_staged_uri_without_a_key_is_refused():
-    with pytest.raises(ValueError):
-        _staged.staged_object_url("s3://bucketonly")
-
-
-@pytest.mark.parametrize("source,fragment", [
-    ("reitz_2017", "reitz2017-v1/recharge_total_2000_2013_mmyr.tif"),
-    ("wolock_2003", "wolock2003-v1/recharge_bfi_runoff_mmyr.tif"),
-])
-def test_source_param_selects_the_staged_object(spec, monkeypatch, source, fragment):
-    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000")
-    seen: dict = {}
-    _patch_open(monkeypatch, np.full((4, 4), 150.0, dtype="float32"), seen)
-    raster_cog._direct_window_to_array(spec, {"bbox": _BBOX, "source": source})
-    assert seen["url"] == f"/vsis3/trid3nt-cache/staged/groundwater_recharge/{fragment}"
-
-
+    assert convert_units(1.0, "m/yr", "mm/day") == pytest.approx(1000.0 / 365.25)
+    assert convert_units(365.25, "m/yr", "m/day") == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize("label,bbox", [
@@ -189,60 +125,47 @@ def test_outside_conus_is_refused_naming_the_coverage_limit(spec, label, bbox):
     assert "CONUS" in str(ei.value)
 
 
-def test_all_nan_window_raises_empty_not_a_fabricated_layer(spec, monkeypatch):
-    """A genuinely all-NaN window (fully off both grids' land extent, e.g. open
-    ocean) reads as honest no-coverage. This is NOT what reitz_2017 does over
-    the Great Lakes -- see the two tests below, which pin that split."""
-    _patch_open(monkeypatch, np.full((4, 4), np.nan, dtype="float32"))
+def _read(spec, source):
+    params = {"bbox": _BBOX, "source": source}
+    return release.read(spec, params)
+
+
+def test_all_nodata_window_raises_empty_not_a_fabricated_layer(spec, published):
+    """A window wholly off both grids' land extent (open ocean) reads as honest no-coverage."""
+    published(np.full((4, 4), np.nan, dtype="float32"))
     with pytest.raises(RouterEmptyError) as ei:
-        raster_cog._direct_window_to_array(spec, {"bbox": _BBOX, "source": "reitz_2017"})
+        _read(spec, "reitz_2017")
     assert ei.value.error_code == "RECHARGE_EMPTY"
 
 
-# B1 follow-up: inland-water behavior differs by source (the corrected caveat).
-# reitz_2017 stamps inland water 0.0 (finite); wolock_2003 stamps it NaN. Live-
-# proven against the real staged Lake Michigan window (mean=0.0, all 144 pixels
-# finite on reitz_2017; all-NaN on wolock_2003, raising RECHARGE_EMPTY).
+def test_lake_michigan_reitz2017_serves_zero_not_an_error(spec, published):
+    """reitz_2017 (the default source) encodes inland water as a FINITE 0.0, not a nodata sentinel."""
+    published(np.zeros((4, 4), dtype="float32"))
+    out, _tf, _crs = _read(spec, "reitz_2017")
+    assert np.all(out == 0.0) and np.isfinite(out).all()
 
 
-def test_lake_michigan_reitz2017_serves_zero_not_an_error(spec, monkeypatch):
-    """reitz_2017 (the default source) encodes inland water as a FINITE 0.0, not
-    a nodata sentinel -- an AOI entirely over a Great Lake serves a plausible
-    all-zero raster, it does NOT raise RECHARGE_EMPTY."""
-    _patch_open(monkeypatch, np.zeros((4, 4), dtype="float32"))
-    out, _tf, _crs = raster_cog._direct_window_to_array(
-        spec, {"bbox": _BBOX, "source": "reitz_2017"}
-    )
-    assert np.all(out == 0.0)
-    assert np.isfinite(out).all()
-
-
-def test_lake_michigan_wolock2003_raises_empty(spec, monkeypatch):
-    """wolock_2003 encodes inland water as NaN -- the same AOI raises
-    RECHARGE_EMPTY on this source, unlike reitz_2017."""
-    _patch_open(monkeypatch, np.full((4, 4), np.nan, dtype="float32"))
+def test_lake_michigan_wolock2003_raises_empty(spec, published):
+    """wolock_2003 encodes inland water as nodata: the same AOI raises RECHARGE_EMPTY on this source."""
+    published(np.full((4, 4), np.nan, dtype="float32"), nodata=-32768.0)
     with pytest.raises(RouterEmptyError) as ei:
-        raster_cog._direct_window_to_array(spec, {"bbox": _BBOX, "source": "wolock_2003"})
+        _read(spec, "wolock_2003")
     assert ei.value.error_code == "RECHARGE_EMPTY"
 
 
-def test_partially_valid_window_is_not_gated(spec, monkeypatch):
+def test_partially_valid_window_is_not_gated(spec, published):
     arr = np.full((4, 4), np.nan, dtype="float32")
-    arr[2, 2] = 167.0
-    _patch_open(monkeypatch, arr)
-    out, _tf, _crs = raster_cog._direct_window_to_array(
-        spec, {"bbox": _BBOX, "source": "reitz_2017"}
-    )
-    assert np.nanmax(out) == pytest.approx(167.0)
+    arr[2, 2] = 0.167
+    published(arr)
+    out, _tf, _crs = _read(spec, "reitz_2017")
+    assert np.nanmax(out) == pytest.approx(0.167)
 
 
-def test_values_pass_through_unscaled(spec, monkeypatch):
-    """The staged COG is already mm/yr; the read must not rescale it."""
-    _patch_open(monkeypatch, np.full((4, 4), 166.7, dtype="float32"))
-    out, _tf, _crs = raster_cog._direct_window_to_array(
-        spec, {"bbox": _BBOX, "source": "reitz_2017"}
-    )
-    assert np.allclose(out, 166.7)
+def test_values_pass_through_unscaled(spec, published):
+    """Reitz publishes metres per year: the read hands back the published number, not a millimetre rescale."""
+    published(np.full((4, 4), 0.1667, dtype="float32"))
+    out, _tf, _crs = _read(spec, "reitz_2017")
+    assert np.allclose(out, 0.1667)
 
 
 def test_the_row_states_the_limit_and_the_caveats_the_source_disagreement(spec):
@@ -265,48 +188,6 @@ def test_caveats_state_the_true_inland_water_split(spec):
     joined = " ".join(spec.caveats).lower()
     assert "0.0" in joined and "nan" in joined
     assert "reitz_2017" in joined and "wolock_2003" in joined
-
-
-# B2 follow-up: a staged 404 is a config/upstream defect, never a coverage
-# answer. Live-proven: an unset AWS_ENDPOINT_URL and a configured-but-wrong
-# endpoint both raise RouterUpstreamError (RECHARGE_UPSTREAM_ERROR), never
-# RouterEmptyError -- CONUS is fully covered by the staged objects, so a 404
-# here is always a deployment defect.
-
-
-def test_missing_endpoint_raises_typed_config_error_not_empty(spec, monkeypatch):
-    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
-    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
-    with pytest.raises(RouterUpstreamError) as ei:
-        raster_cog._direct_window_to_array(spec, {"bbox": _BBOX, "source": "reitz_2017"})
-    assert ei.value.error_code == "RECHARGE_UPSTREAM_ERROR"
-    assert ei.value.retryable is True
-    assert "STAGED_OBJECT_UNAVAILABLE" in str(ei.value)
-
-
-def test_configured_endpoint_with_404_raises_typed_config_error_not_empty(spec, monkeypatch):
-    """The endpoint resolves, but the object 404s (wrong bucket/deployment) --
-    still a config/upstream defect, not a coverage answer, because a staged
-    object is known to exist for its declared coverage."""
-    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000")
-    import contextlib
-
-    from trid3nt.sources._router.transport.errors import TransportNotFound
-
-    @contextlib.contextmanager
-    def _fake_open_404(url, signed=None):
-        raise TransportNotFound("simulated 404", status=404)
-        yield  # pragma: no cover
-
-    monkeypatch.setattr(
-        "trid3nt.sources._router.transport.open_windowed_cog", _fake_open_404
-    )
-    with pytest.raises(RouterUpstreamError) as ei:
-        raster_cog._direct_window_to_array(spec, {"bbox": _BBOX, "source": "reitz_2017"})
-    assert ei.value.error_code == "RECHARGE_UPSTREAM_ERROR"
-    assert "STAGED_OBJECT_UNAVAILABLE" in str(ei.value)
-
-
 
 
 def test_key_west_is_inside_the_specs_own_conus_envelope(spec):

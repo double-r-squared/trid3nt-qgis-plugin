@@ -22,12 +22,19 @@ plugin's Settings (the user's `~/.trid3nt/settings.json`); no environment variab
 | `TRID3NT_OPENAI_API_KEY` | `not-needed` | Bearer token for the endpoint. Ollama ignores it, but the OpenAI client requires a non-empty value; set a real key when pointing at a cloud API. |
 | `TRID3NT_OPENAI_EXTRA_SYSTEM` | `/no_think` | Optional text appended to the system prompt (generic seam, dormant unless set). Primary use: `/no_think` for Qwen3-family models, whose default thinking mode routes all tokens to the reasoning channel so content deltas arrive empty and the turn renders no text. **Required** while running Qwen3. |
 
+## Published data releases
+
+The water-table depth, transmissivity and recharge fetchers read published data releases (a DOI, a pinned sha256): each
+archive is downloaded once into the folder named by `RELEASES_ROOT` (empty is `releases` under the config home) and
+read from there ever after, by every case on the machine. The first read downloads the archive (the Zell and Sanford
+CONUS archive is 918 MB); nothing in that folder expires. A case holds only what it cut out of a release.
+
 ## Object storage (MinIO, optional)
 
 A daemon run reads and writes its case folder and snapshots its pinned inputs into that folder; MinIO is only the
 transport of `Case.link` and of a remote runner, the shared store a linked case is uploaded to and a runner reads, and
-where the staged groundwater datasets live (the `s3://trid3nt-cache/staged/...` rasters the Zell and Sanford fetchers
-read through GDAL, which takes the endpoint and key pair from these variables).
+where the one staged groundwater dataset lives (the `s3://trid3nt-cache/staged/...` aquifer-thickness raster, which the
+Zell and Sanford thickness fetcher reads through GDAL, taking the endpoint and key pair from these variables).
 `make up` does not start it: run `make minio`, or `make up MINIO=1`, only where you use one of those. `make env` does
 not write these variables; `make minio` prints them, and you add them to `.env.local`. `TRID3NT_RUNS_BUCKET` names the
 shared bucket.

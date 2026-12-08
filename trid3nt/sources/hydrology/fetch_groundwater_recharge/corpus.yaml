@@ -1,42 +1,62 @@
 id: fetch_groundwater_recharge
-docstring: "Long-term mean annual groundwater recharge rate.\n\n**What it does:** Windowed read of a staged CONUS\
-  \ recharge raster to a\nCRS-tagged GeoTIFF over the requested bbox. Pixel values are the mean annual\nrecharge\
-  \ rate in MILLIMETRES PER YEAR (depth of water reaching the water\ntable per year). Two independent published\
-  \ grids are selectable:\n``reitz_2017`` (default) and ``wolock_2003``.\n\n**When to use:**\n- Setting the recharge\
-  \ boundary condition for a groundwater flow model.\n- Answering \"how fast does groundwater recharge here\", \"\
-  how much rainfall\n  reaches the aquifer\", \"what is the annual recharge rate for this county\".\n- Water-budget\
-  \ and sustainable-yield work: comparing recharge against\n  pumping, irrigation demand, or baseflow.\n- Uncertainty\
-  \ bracketing: fetch BOTH sources over the same AOI and use their\n  spread as an honest range, since they were\
-  \ derived by unrelated methods.\n\n**When NOT to use:**\n- DO NOT use for a single year, season, storm, or drought.\
-  \ These are\n  long-term means; for event-scale infiltration use precipitation forcing\n  (``fetch_gridmet``,\
-  \ ``fetch_aorc_precip``) with an infiltration method.\n- DO NOT read these as a water-table depth, an aquifer\
-  \ thickness, or a\n  storage volume -- recharge is a FLUX (depth per time), not a state.\n- DO NOT treat a difference\
-  \ between the two sources as one being wrong; see\n  the caveats.\n\n**Parameters:**\n- ``bbox`` (tuple[float,\
-  \ float, float, float]): ``(min_lon, min_lat,\n  max_lon, max_lat)`` in EPSG:4326. Required. Example for Story\
-  \ County, Iowa:\n  ``(-93.70, 41.86, -93.20, 42.21)``.\n- ``source`` (str, default ``\"reitz_2017\"``):\n  ``\"\
-  reitz_2017\"`` = USGS Reitz et al. 2017, ~800 m, 2000-2013 mean TOTAL\n  recharge from an empirical water-budget\
-  \ regression (precipitation minus\n  modelled evapotranspiration minus quick-flow runoff), CONUS mean\n  ~148\
-  \ mm/yr. ``\"wolock_2003\"`` = USGS Wolock 2003, 1 km, mean annual NATURAL\n  recharge as base-flow index times\
-  \ 1951-80 mean annual runoff, CONUS mean\n  ~113 mm/yr. Prefer the default; switch to ``wolock_2003`` for an\n\
-  \  independent second opinion or when irrigation return flow must be excluded.\n\n**Returns:** A ``LayerURI``\
-  \ pointing at a GeoTIFF in the cache bucket.\n``layer_type=\"raster\"``, ``role=\"primary\"``, ``units=\"mm/yr\"\
-  ``,\n``quantity=\"groundwater_recharge\"``. EPSG:4326, float32, NaN nodata,\n30 arc-second (~800 m) cells -- the\
-  \ native reitz_2017 posting; wolock_2003's\nnative 1 km grid is NEAREST-resampled onto this same 30 arc-second\
-  \ grid at\nstaging time so both sources share one cell geometry for a direct comparison.\nDivide by 365250 for\
-  \ m/day if a groundwater flow model wants length/time\nunits instead of length/year."
+docstring: |-
+  Long-term mean annual groundwater recharge rate.
+
+  **What it does:** Windowed read of a published CONUS recharge raster (its release
+  archive is downloaded once and read as published) to a CRS-tagged GeoTIFF over the requested bbox. Pixel values
+  are the mean annual recharge rate (depth of water reaching the water table per year) in the UNIT THE PUBLISHER
+  USES: METRES per year for reitz_2017, MILLIMETRES per year for wolock_2003 - read the layer's units. Two independent published grids are selectable:
+  ``reitz_2017`` (default) and ``wolock_2003``.
+
+  **When to use:**
+  - Setting the recharge boundary condition for a groundwater flow model.
+  - Answering "how fast does groundwater recharge here", "how much rainfall
+    reaches the aquifer", "what is the annual recharge rate for this county".
+  - Water-budget and sustainable-yield work: comparing recharge against
+    pumping, irrigation demand, or baseflow.
+  - Uncertainty bracketing: fetch BOTH sources over the same AOI and use their
+    spread as an honest range, since they were derived by unrelated methods.
+
+  **When NOT to use:**
+  - DO NOT use for a single year, season, storm, or drought. These are
+    long-term means; for event-scale infiltration use precipitation forcing
+    (``fetch_gridmet``, ``fetch_aorc_precip``) with an infiltration method.
+  - DO NOT read these as a water-table depth, an aquifer thickness, or a
+    storage volume -- recharge is a FLUX (depth per time), not a state.
+  - DO NOT treat a difference between the two sources as one being wrong; see
+    the caveats.
+
+  **Parameters:**
+  - ``bbox`` (tuple[float, float, float, float]): ``(min_lon, min_lat,
+    max_lon, max_lat)`` in EPSG:4326. Required. Example for Story County, Iowa:
+    ``(-93.70, 41.86, -93.20, 42.21)``.
+  - ``source`` (str, default ``"reitz_2017"``):
+    ``"reitz_2017"`` = USGS Reitz et al. 2017, ~800 m, 2000-2013 mean TOTAL
+    recharge from an empirical water-budget regression (precipitation minus
+    modelled evapotranspiration minus quick-flow runoff), CONUS mean
+    ~148 mm/yr. ``"wolock_2003"`` = USGS Wolock 2003, 1 km, mean annual NATURAL
+    recharge as base-flow index times 1951-80 mean annual runoff, CONUS mean
+    ~113 mm/yr. Prefer the default; switch to ``wolock_2003`` for an
+    independent second opinion or when irrigation return flow must be excluded.
+
+  **Returns:** A ``LayerURI`` pointing at a GeoTIFF in the cache bucket.
+  ``layer_type="raster"``, ``role="primary"``, ``units`` the publisher's ("m/yr" or "mm/yr" by source),
+  ``quantity="groundwater_recharge"``. float32, NaN nodata, each source in its own
+  published grid and CRS: reitz_2017 30 arc-second (~800 m) cells in NAD83 geographic
+  coordinates, wolock_2003 1 km cells in Albers equal-area (EPSG:5070). Nothing is
+  resampled or rescaled at rest; a model that wants m/day converts from the layer's
+  stated units.
 caveats:
 - An AOI outside it raises RECHARGE_INPUT_INVALID naming the envelope
-- 'the two sources encode inland water DIFFERENTLY: reitz_2017 (the default) stamps it 0.0 mm/yr (a FINITE value,
-  not a nodata sentinel), so an AOI entirely over the Great Lakes or a large reservoir serves a plausible-looking
-  all-zero raster rather than an error; wolock_2003 stamps inland water as NaN, so the same AOI raises RECHARGE_EMPTY
-  on that source. An all-ocean AOI (outside both grids'' land extent) raises RECHARGE_EMPTY on either source.'
-- 'long-term MEAN annual rates, not a time series: reitz_2017 is the 2000-2013 average, wolock_2003 is a 1951-80
-  runoff climatology x base-flow index -- neither resolves a drought year, a season, or a storm'
-- reitz_2017 is TOTAL recharge (it includes the return flow from groundwater-sourced irrigation), so in heavily
-  irrigated areas it exceeds the natural rate; wolock_2003 estimates NATURAL recharge only, which is most of why
-  the two disagree there
-- the two sources are methodologically independent (empirical water-budget regression vs base-flow partition of
-  a runoff map) and disagree locally by tens of percent; that spread is a real uncertainty estimate, not an error
-  in either
+- 'the two sources encode inland water DIFFERENTLY: reitz_2017 (the default) stamps it 0.0 (a FINITE value, not a nodata sentinel),
+  so an AOI entirely over the Great Lakes or a large reservoir serves a plausible-looking all-zero raster rather than an error;
+  wolock_2003 stamps inland water as NaN, so the same AOI raises RECHARGE_EMPTY on that source. An all-ocean AOI (outside
+  both grids'' land extent) raises RECHARGE_EMPTY on either source.'
+- 'long-term MEAN annual rates, not a time series: reitz_2017 is the 2000-2013 average, wolock_2003 is a 1951-80 runoff climatology
+  x base-flow index -- neither resolves a drought year, a season, or a storm'
+- reitz_2017 is TOTAL recharge (it includes the return flow from groundwater-sourced irrigation), so in heavily irrigated
+  areas it exceeds the natural rate; wolock_2003 estimates NATURAL recharge only, which is most of why the two disagree there
+- the two sources are methodologically independent (empirical water-budget regression vs base-flow partition of a runoff map)
+  and disagree locally by tens of percent; that spread is a real uncertainty estimate, not an error in either
 intents: []
 search_intents: []

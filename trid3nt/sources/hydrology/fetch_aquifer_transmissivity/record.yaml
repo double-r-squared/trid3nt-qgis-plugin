@@ -3,12 +3,12 @@ types:
 - data_class: aquifer property
   extent:
     kind: surface
-    note: the staged Zell & Sanford (2020) CONUS transmissivity grid; the same envelope as gates.conus_bbox
+    note: the published Zell & Sanford (2020) CONUS transmissivity grid; the same envelope as gates.conus_bbox
 geometry: raster
 units: m2/day
 quantity: aquifer_transmissivity
 area_independent: null
-resolution_m: 247.0
+resolution_m: 250.0
 vertical_datum: null
 provenance: modelled
 window:
@@ -34,7 +34,7 @@ access:
   supports_global_query: false
   endpoints:
     data:
-      url: s3://trid3nt-cache/staged/zell_sanford_groundwater/zellsanford2020-v1/transmissivity_m2_day.tif
+      url: https://www.sciencebase.gov/catalog/file/get/631405c5d34e36012efa3190
   auth:
     mode: none
     user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
@@ -51,12 +51,15 @@ access:
     - -65.362222
     - 51.546667
   ingest:
-    access: direct_window
-    round_pixel_window: true
-    nodata_gate: true
-  normalize:
-    crs: EPSG:4326
-    orientation: north_up
+    access: release
+    release:
+      doi: 10.5066/P91LFFN1
+      citation: 'Zell, W.O., and Sanford, W.E., 2020, MODFLOW 6 models used to simulate the long-term average surficial groundwater system for the contiguous United States: U.S. Geological Survey data release, https://doi.org/10.5066/P91LFFN1'
+      archive:
+        name: Output_CONUS_trans_dtw.zip
+        url: https://www.sciencebase.gov/catalog/file/get/631405c5d34e36012efa3190?f=__disk__3b%2Fa3%2F73%2F3ba373573a407d90329925e56a1c82e55daadbe1
+        sha256: 9ed179b3ccf98c67961f66bf929104fbac5759db0a8541dc54ad4183f9594cfe
+      member: Output_CONUS_trans_dtw/conus_MF6_SS_Unconfined_250_trans.tif
   output:
     layer_type: raster
     ext: tif

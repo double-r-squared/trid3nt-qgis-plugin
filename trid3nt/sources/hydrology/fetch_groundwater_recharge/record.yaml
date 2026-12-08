@@ -3,7 +3,7 @@ types:
 - data_class: aquifer property
   extent:
     kind: surface
-    note: the union of the two staged recharge grids' envelopes (reitz2017, wolock2003); the same envelope as gates.conus_bbox
+    note: the union of the two published recharge grids' envelopes (reitz2017, wolock2003); the same envelope as gates.conus_bbox
 geometry: raster
 units: mm/yr
 quantity: groundwater_recharge
@@ -34,7 +34,7 @@ access:
   supports_global_query: false
   endpoints:
     data:
-      url: s3://trid3nt-cache/staged/groundwater_recharge/reitz2017-v1/recharge_total_2000_2013_mmyr.tif
+      url: https://www.sciencebase.gov/catalog/file/get/55d383a9e4b0518e35468e58
   auth:
     mode: none
     user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
@@ -57,17 +57,39 @@ access:
     - -65.346082
     - 51.608133
   ingest:
-    access: direct_window
-    round_pixel_window: true
-    nodata_gate: true
-    url_by_param:
+    access: release
+    release:
+      by_param:
+        param: source
+        map:
+          reitz_2017:
+            doi: 10.5066/F7PN93P0
+            citation: 'Reitz, M., Sanford, W.E., Senay, G.B., Cazenas, J., 2017, Annual estimates of recharge, quick-flow runoff, and evapotranspiration for the contiguous U.S. using empirical regression equations: JAWRA 53(4), 961-983. https://doi.org/10.1111/1752-1688.12546'
+            archive:
+              name: TotalRecharge_0013.zip
+              url: https://www.sciencebase.gov/catalog/file/get/55d383a9e4b0518e35468e58?f=__disk__6e%2F94%2F11%2F6e94119954d56f6fc05ca7380c4db5be55d1bf08
+              sha256: b3c92b5cbd0c6704a082b92579bd812fb801bb73399a0711952abb7cc5503323
+            member: 0013/RC_0013.tif
+            metadata:
+            - 0013/RC_0013.tif.aux.xml
+          wolock_2003:
+            doi: 10.5066/P9FSSVF3
+            citation: 'Wolock, D.M., 2003, Estimated mean annual natural ground-water recharge in the conterminous United States: U.S. Geological Survey Open-File Report 03-311.'
+            archive:
+              name: rech48grd.zip
+              url: https://www.sciencebase.gov/catalog/file/get/63140610d34e36012efa3838?f=__disk__a5%2F64%2Fe6%2Fa564e6c8c769eadff66b195bf4aa11efb232b988
+              sha256: ae4fe510232898bbd13566e01e9aeff5d2c2b7f345891c4172edbfca40a2999b
+            member: rech48grd
+            with:
+            - info
+            metadata:
+            - rech48grd/metadata.xml
+  normalize:
+    units_by_param:
       param: source
       map:
-        reitz_2017: s3://trid3nt-cache/staged/groundwater_recharge/reitz2017-v1/recharge_total_2000_2013_mmyr.tif
-        wolock_2003: s3://trid3nt-cache/staged/groundwater_recharge/wolock2003-v1/recharge_bfi_runoff_mmyr.tif
-  normalize:
-    crs: EPSG:4326
-    orientation: north_up
+        reitz_2017: m/yr
+        wolock_2003: mm/yr
   output:
     layer_type: raster
     ext: tif
@@ -83,6 +105,17 @@ access:
         - 0
         - 800
         transform: linear
+      by_param:
+        param: source
+        map:
+          reitz_2017:
+            units: m/yr
+            scale:
+              policy: fixed
+              range:
+              - 0
+              - 0.8
+              transform: linear
   cache:
     ttl_class: static-30d
   payload_estimate:

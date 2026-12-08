@@ -34,6 +34,10 @@ when no current or archived pin references it.
 `CASES_ROOT` is the one directory case folders live in; empty is the `cases` folder of the config home. A bare name
 passed to `case()` is the folder of that name there. Only the person sets it.
 
+`RELEASES_ROOT` is the one machine-wide folder published data releases are downloaded into (immutable archives with a DOI
+and a sha256, never expired); empty is the `releases` folder of the config home. A case holds what it cut out of a
+release, never the release. Only the person sets it.
+
 A name is spelled once. A judgment two modules used to hold separately (the
 gate card's time-to-live and rounds, the bed interpolation, the observation
 window) is one entry both read.

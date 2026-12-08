@@ -56,6 +56,10 @@ def fetch_source_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, A
         from . import tile_mosaic
 
         return tile_mosaic.read(spec, params)
+    if access == "release":
+        from . import release
+
+        return release.read(spec, params)
     if access == "library_delegate":
         from . import library_delegate
 

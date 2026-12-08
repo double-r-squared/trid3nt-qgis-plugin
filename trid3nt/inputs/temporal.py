@@ -81,6 +81,8 @@ _UNITS: dict[str, tuple[str, float, float]] = {
     "m/s": ("depth_rate", 86_400_000.0, 0.0),
     "mm/yr": ("depth_rate", 1.0 / 365.25, 0.0),
     "mm/year": ("depth_rate", 1.0 / 365.25, 0.0),
+    "m/yr": ("depth_rate", 1000.0 / 365.25, 0.0),
+    "m/year": ("depth_rate", 1000.0 / 365.25, 0.0),
     "m/day": ("depth_rate", 1000.0, 0.0),
     "m/d": ("depth_rate", 1000.0, 0.0),
     "ft/day": ("depth_rate", 304.8, 0.0),

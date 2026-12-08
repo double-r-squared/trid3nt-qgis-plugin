@@ -119,7 +119,7 @@ def test_a_length_only_model_reads_a_length_without_a_time_unit(tmp_path):
 
 
 @pytest.mark.parametrize("unit,kind", [
-    ("mm/yr", "depth_rate"), ("mm/year", "depth_rate"), ("m/day", "depth_rate"),
+    ("mm/yr", "depth_rate"), ("mm/year", "depth_rate"), ("m/yr", "depth_rate"), ("m/year", "depth_rate"), ("m/day", "depth_rate"),
     ("m/d", "depth_rate"), ("ft/day", "depth_rate"), ("m2/day", "area_rate"),
     ("m^2/day", "area_rate"), ("m2/d", "area_rate"), ("ft2/day", "area_rate"),
     ("m2/s", "area_rate"), ("m", "length"), ("ft", "length")])

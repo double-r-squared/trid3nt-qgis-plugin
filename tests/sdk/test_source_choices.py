@@ -18,7 +18,7 @@ def test_named_source_options_refuse_before_replacing_the_value(tmp_path):
     m = case(tmp_path).model('modflow_water_table', bed=4.0)
     with pytest.raises(RouterInputError) as refused:
         m.bed = {"source": "fetch_dem", "bbox": [0]}
-    assert refused.value.error_code == "DEM_INPUT_ERROR"
+    assert refused.value.error_code == "DEM_INPUT_INVALID"
     assert m.bed == 4.0
 
 

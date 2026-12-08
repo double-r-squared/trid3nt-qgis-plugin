@@ -821,6 +821,22 @@
       "source": "TRID3NT engineering default."
     },
     {
+      "keyword": "RELEASES_ROOT",
+      "identifier": "RELEASES_ROOT",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The directory published data releases are downloaded into once and read from ever after, shared by every case on this machine. Empty is the releases folder of the config home.",
+      "rubrique": [
+        "storage"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "",
+      "source": "TRID3NT engineering default."
+    },
+    {
       "keyword": "AGENT_LOG_FILE",
       "identifier": "AGENT_LOG_FILE",
       "type": "STRING",

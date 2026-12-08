@@ -1,9 +1,9 @@
-"""The three staged-dataset groundwater fetchers.
+"""The three Zell-Sanford groundwater fetchers.
 
-Depth to water and transmissivity are the published rasters; saturated thickness is
-DERIVED from the release's own transmissivity and conductivity. Offline: the rows'
-identity, the staged-uri resolution with its config-error-versus-EMPTY split, the
-envelope read off the real grid, and the honest encodings the row CLAIMS."""
+Depth to water and transmissivity read the published rasters of the release archive, as published.
+Saturated thickness is not published (it is T / K, and K is rebuilt from the release's zone maps and
+calibrated values) and is still read from the staged object. Offline: the rows' identity, the envelope
+and the honest encodings the rows CLAIM; the release reader itself is in test_router_release."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ _NAMES = [
     "fetch_water_table_depth", "fetch_aquifer_thickness",
     "fetch_aquifer_transmissivity",
 ]
+_PUBLISHED = ["fetch_water_table_depth", "fetch_aquifer_transmissivity"]
 _PREFIX = {
     "fetch_water_table_depth": "WATER_TABLE",
     "fetch_aquifer_thickness": "AQUIFER_THICKNESS",
@@ -107,8 +108,8 @@ def test_spec_identity(spec):
     assert spec.normalize.units == (
         "m2/day" if spec.name == "fetch_aquifer_transmissivity" else "m"
     )
-    assert spec.ingest["access"] == "direct_window"
-    assert spec.ingest["nodata_gate"] is True
+    assert spec.ingest["access"] == (
+        "direct_window" if spec.name == "fetch_aquifer_thickness" else "release")
 
 
 def test_quantity_names_the_actual_measurement(specs):
@@ -193,32 +194,32 @@ def test_each_grid_is_found_through_its_class(spec, class_routes_to_the_match):
                "fetch_aquifer_thickness": "aquifer property",
                "fetch_aquifer_transmissivity": "aquifer property"}
     class_routes_to_the_match(covered[spec.name], spec.name)
-def test_endpoint_is_a_staged_object(spec):
-    url = spec.endpoints["data"].url
-    assert url.startswith(_STAGED_PREFIX)
-    assert url.endswith(".tif")
-    # Single object per row: no url_by_param indirection to get wrong.
+def test_the_published_rows_name_one_release_archive_and_their_own_member(specs):
+    rows = {n: specs[n].ingest["release"] for n in _PUBLISHED}
+    depth, trans = rows["fetch_water_table_depth"], rows["fetch_aquifer_transmissivity"]
+    assert depth["doi"] == trans["doi"] == "10.5066/P91LFFN1"
+    assert depth["archive"] == trans["archive"] and len(depth["archive"]["sha256"]) == 64
+    assert depth["member"].endswith("_dtw.tif") and trans["member"].endswith("_trans.tif")
+    assert all("s3://" not in specs[n].endpoints["data"].url for n in _PUBLISHED)
+
+
+def test_thickness_is_the_one_zell_sanford_row_still_read_from_a_staged_object(specs):
+    spec = specs["fetch_aquifer_thickness"]
+    assert spec.endpoints["data"].url.startswith(_STAGED_PREFIX)
     assert "url_by_param" not in spec.ingest
 
 
-def test_both_specs_read_the_same_release_version(specs):
-    versions = {
-        s.endpoints["data"].url.split("/")[-2] for s in specs.values()
-    }
-    assert versions == {"zellsanford2020-v1"}
-
-
-def test_the_read_resolves_the_configured_endpoint(spec, monkeypatch):
+def test_the_staged_read_resolves_the_configured_endpoint(specs, monkeypatch):
     seen: dict = {}
     _patch_open(monkeypatch, np.full((4, 4), 12.0, dtype="float32"), seen)
-    raster_cog._direct_window_to_array(spec, {"bbox": _BBOX})
+    raster_cog._direct_window_to_array(specs["fetch_aquifer_thickness"], {"bbox": _BBOX})
     assert seen["url"].startswith("/vsis3/trid3nt-cache/staged/")
-    assert seen["url"].endswith(spec.endpoints["data"].url.split("/")[-1])
 
 
-def test_missing_endpoint_raises_typed_config_error_not_empty(spec, monkeypatch):
+def test_missing_endpoint_raises_typed_config_error_not_empty(specs, monkeypatch):
     """A staged object is uploaded for its full declared coverage, so a failure
     to resolve it is a deployment defect, never 'no data for this AOI'."""
+    spec = specs["fetch_aquifer_thickness"]
     monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
     monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
     with pytest.raises(RouterUpstreamError) as ei:
@@ -228,7 +229,8 @@ def test_missing_endpoint_raises_typed_config_error_not_empty(spec, monkeypatch)
     assert "STAGED_OBJECT_UNAVAILABLE" in str(ei.value)
 
 
-def test_staged_404_raises_typed_config_error_not_empty(spec, monkeypatch):
+def test_staged_404_raises_typed_config_error_not_empty(specs, monkeypatch):
+    spec = specs["fetch_aquifer_thickness"]
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000")
     from trid3nt.sources._router.transport.errors import TransportNotFound
 
@@ -245,6 +247,31 @@ def test_staged_404_raises_typed_config_error_not_empty(spec, monkeypatch):
         raster_cog._direct_window_to_array(spec, {"bbox": _BBOX})
     assert ei.value.error_code == f"{_PREFIX[spec.name]}_UPSTREAM_ERROR"
     assert "STAGED_OBJECT_UNAVAILABLE" in str(ei.value)
+
+
+def test_staged_uri_resolves_against_the_configured_endpoint(monkeypatch):
+    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000/")
+    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
+    assert _staged.staged_object_url("s3://buck/a/b.tif") == "http://minio.local:9000/buck/a/b.tif"
+
+
+def test_a_staged_object_is_read_signed_never_anonymously(monkeypatch):
+    """The buckets are private: an anonymous /vsicurl/ read of a staged object is refused 403."""
+    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://minio.local:9000/")
+    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
+    path, config = _staged.staged_gdal("s3://buck/a/b.tif")
+    assert path == "/vsis3/buck/a/b.tif"
+    assert config == {"AWS_S3_ENDPOINT": "minio.local:9000", "AWS_HTTPS": "NO",
+                      "AWS_VIRTUAL_HOSTING": "FALSE"}
+
+
+def test_staged_uri_raises_when_no_endpoint_override(monkeypatch):
+    """No real-AWS fallback: an unset endpoint is a deployment misconfiguration, never a valid target."""
+    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+    monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
+    monkeypatch.setenv("AWS_REGION", "us-west-2")
+    with pytest.raises(_staged.StagedEndpointNotConfigured):
+        _staged.staged_object_url("s3://buck/a/b.tif")
 
 
 def test_staged_uri_without_a_key_is_refused():
@@ -279,11 +306,12 @@ def test_envelope_is_the_staged_grids_own_bounds(spec):
     assert spec.gates.conus_bbox[0] < router.CONUS_LAND[0]
 
 
-def test_key_west_passes_the_gate_and_fails_honestly_on_the_read(spec, monkeypatch):
+def test_key_west_passes_the_gate_and_fails_honestly_on_the_read(specs, monkeypatch):
     """A point inside the staged envelope but off the model's active domain.
 
     The cheap pre-fetch gate must NOT refuse it; the READ is where it honestly
     reports no coverage."""
+    spec = specs["fetch_aquifer_thickness"]
     key_west = [-81.85, 24.53, -81.75, 24.60]
     router._apply_gates(spec, {"bbox": key_west})  # must not raise
     _patch_open(monkeypatch, np.full((4, 4), np.nan, dtype="float32"), bbox=key_west)
@@ -294,17 +322,19 @@ def test_key_west_passes_the_gate_and_fails_honestly_on_the_read(spec, monkeypat
 
 
 
-def test_off_domain_window_raises_empty_not_a_fabricated_layer(spec, monkeypatch):
+def test_off_domain_window_raises_empty_not_a_fabricated_layer(specs, monkeypatch):
     """Open ocean, the Gulf and the Great Lakes are nodata on this grid (unlike
     reitz_2017 recharge, which stamps inland water a finite 0.0). Live-proven:
     a mid-Lake-Michigan window is 0/8100 finite on both objects."""
+    spec = specs["fetch_aquifer_thickness"]
     _patch_open(monkeypatch, np.full((4, 4), np.nan, dtype="float32"))
     with pytest.raises(RouterEmptyError) as ei:
         raster_cog._direct_window_to_array(spec, {"bbox": _BBOX})
     assert ei.value.error_code == f"{_PREFIX[spec.name]}_EMPTY"
 
 
-def test_partially_valid_window_is_not_gated(spec, monkeypatch):
+def test_partially_valid_window_is_not_gated(specs, monkeypatch):
+    spec = specs["fetch_aquifer_thickness"]
     arr = np.full((4, 4), np.nan, dtype="float32")
     arr[2, 2] = 17.0
     _patch_open(monkeypatch, arr)
@@ -312,26 +342,30 @@ def test_partially_valid_window_is_not_gated(spec, monkeypatch):
     assert np.nanmax(out) == pytest.approx(17.0)
 
 
-def test_values_pass_through_unscaled(spec, monkeypatch):
+def test_values_pass_through_unscaled(specs, monkeypatch):
     """The staged COG is already metres; the read must not rescale it."""
+    spec = specs["fetch_aquifer_thickness"]
     _patch_open(monkeypatch, np.full((4, 4), 93.09, dtype="float32"))
     out, _tf, _crs = raster_cog._direct_window_to_array(spec, {"bbox": _BBOX})
     assert np.allclose(out, 93.09)
 
 
-def test_negative_depths_survive_the_read_unclamped(specs, monkeypatch):
-    """Where the simulated water table stands ABOVE land surface, depth is negative.
+def test_published_negative_values_survive_the_read_unclamped_and_unmasked(specs, monkeypatch, tmp_path):
+    """Where the simulated water table stands ABOVE land surface, depth is negative; a clamp would erase the
+    discharge areas. The release's own odd cells are read as shipped: the row masks nothing at rest."""
+    import rasterio
 
-    Clamping those to zero would erase the model's groundwater DISCHARGE areas."""
+    from trid3nt.sources._router.executors import release
+
+    path = tmp_path / "dtw.tif"
+    arr = np.array([[-0.231, -2.264], [5.02, -79288.5]], dtype="float32")
+    with rasterio.open(path, "w", driver="GTiff", width=2, height=2, count=1, dtype="float32", crs="EPSG:4326",
+                       transform=rtransform.from_bounds(*_BBOX, 2, 2), nodata=-99999.0) as dst:
+        dst.write(arr, 1)
+    monkeypatch.setattr(release, "member_path", lambda spec, row, member: path)
     spec = specs["fetch_water_table_depth"]
-    arr = np.array([[-0.231, -2.264], [5.02, 37.153]], dtype="float32")
-    _patch_open(monkeypatch, arr)
-    out, _tf, _crs = raster_cog._direct_window_to_array(spec, {"bbox": _BBOX})
-    assert out.min() == pytest.approx(-2.264, abs=1e-4)
-    assert (out < 0).sum() == 2
-    assert np.isfinite(out).all()
-
-
+    out, _tf, _crs = release.read(spec, {"bbox": _BBOX})
+    assert np.array_equal(out, arr)
 
 
 def test_depth_states_its_extent_on_the_row_and_its_limits_in_the_caveats(specs):
@@ -377,7 +411,6 @@ def test_depth_and_thickness_declare_one_shared_grid(specs):
     one answer where another refuses."""
     a, b, c = (specs[n] for n in _NAMES)
     assert a.gates.conus_bbox == b.gates.conus_bbox == c.gates.conus_bbox
-    assert a.normalize.crs == b.normalize.crs == c.normalize.crs == "EPSG:4326"
     assert (a.payload_estimate.mb_per_sq_deg == b.payload_estimate.mb_per_sq_deg
             == c.payload_estimate.mb_per_sq_deg)
 

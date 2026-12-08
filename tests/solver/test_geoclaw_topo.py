@@ -461,4 +461,6 @@ def test_a_row_taking_a_crs_is_asked_in_the_frame_its_consumer_reads():
     assert fill._in_frame(env, deep, etopo, {"bbox": [0, 0, 1, 1]}) == {"bbox": [0, 0, 1, 1], "target_crs": "EPSG:4326"}
     assert "target_crs" not in fill._in_frame(env, other, etopo, {"bbox": [0, 0, 1, 1]})
     dem = SourceChoice(slot="deep_bed", data_class="terrain", picked="fetch_dem")
-    assert "target_crs" not in fill._in_frame(env, deep, dem, {"bbox": [0, 0, 1, 1]})
+    assert fill._in_frame(env, deep, dem, {"bbox": [0, 0, 1, 1]}) == {"bbox": [0, 0, 1, 1], "target_crs": "EPSG:4326"}
+    glo = SourceChoice(slot="deep_bed", data_class="terrain", picked="fetch_copernicus_dem")
+    assert "target_crs" not in fill._in_frame(env, deep, glo, {"bbox": [0, 0, 1, 1]})
