@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from trid3nt_contracts.execution import NWMStreamflowLayerURI
+from trid3nt_contracts.execution import LayerURI
 from trid3nt.entries import CATALOGS
 SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._fetch_common import FetchError
@@ -248,19 +248,10 @@ def test_envelope_hook_layer_id_and_name_analysis() -> None:
         "forecast_hour": 0,
     }
     out = ns.envelope_nwm_streamflow(
-        None, params, None, None,
-        provenance={
-            "reference_time": _PINNED_VT.isoformat(),
-            "reach_count": 7,
-            "nldi_comids_discovered": 11,
-        },
-    )
+        None, params, None, None, provenance={"reference_time": _PINNED_VT.isoformat()})
     assert out["layer_id"].startswith("nwm-streamflow-analysis_assim-")
     assert out["name"] == "NWM streamflow -- analysis_assim (latest)"
-    assert out["product"] == "analysis_assim"
     assert out["reference_time"] == _PINNED_VT.isoformat()
-    assert out["reach_count"] == 7
-    assert out["nldi_comids_discovered"] == 11
 
 
 def test_envelope_hook_short_range_name_carries_fhour() -> None:
@@ -274,10 +265,7 @@ def test_envelope_hook_short_range_name_carries_fhour() -> None:
     assert out["name"] == (
         "NWM streamflow -- short_range (2025-01-01T12:00:00Z +f006)"
     )
-    # pre-channel cache object -> declared defaults hold.
     assert out["reference_time"] is None
-    assert out["reach_count"] == 0
-    assert out["nldi_comids_discovered"] == 0
 
 
 
@@ -292,7 +280,7 @@ def test_end_to_end_happy_path_roundtrip(monkeypatch, fake_s3) -> None:
 
     res = _fetch_nwm(bbox=_FORT_MYERS_BBOX)
 
-    assert isinstance(res, NWMStreamflowLayerURI)
+    assert type(res) is LayerURI
     assert res.layer_type == "vector"
     assert res.role == "primary"
     assert res.style["kind"] == "reference"
@@ -300,10 +288,8 @@ def test_end_to_end_happy_path_roundtrip(monkeypatch, fake_s3) -> None:
     assert res.uri is not None and res.uri.endswith(".fgb")
     assert res.layer_id.startswith("nwm-streamflow-analysis_assim-")
     assert res.name == "NWM streamflow -- analysis_assim (latest)"
-    assert res.product == "analysis_assim"
     assert res.reference_time == _PINNED_VT.isoformat()
-    assert res.reach_count == 3
-    assert res.nldi_comids_discovered == 3
+    assert res.metadata_uri and res.metadata_uri.endswith(".provenance.json")
 
     import tempfile as _tf
 
@@ -355,8 +341,7 @@ def test_end_to_end_not_available_propagates(monkeypatch, fake_s3) -> None:
 
 def test_cache_hit_replays_provenance_identically(monkeypatch, fake_s3) -> None:
     """A second call over the same params is a CACHE HIT that never re-fetches, yet
-    reference_time / reach_count / nldi_comids_discovered REPLAY IDENTICAL from the
-    provenance sidecar -- the fact a pre-channel cache object would lose."""
+    reference_time and the sidecar the layer points at REPLAY IDENTICAL -- the fact the cached bytes cannot say."""
     calls = {"n": 0}
 
     def _counting_resolve(product, vt, fh):
@@ -370,10 +355,10 @@ def test_cache_hit_replays_provenance_identically(monkeypatch, fake_s3) -> None:
 
     r1 = _fetch_nwm(bbox=_FORT_MYERS_BBOX)
     assert calls["n"] == 1
-    fields1 = (r1.reference_time, r1.reach_count, r1.nldi_comids_discovered)
+    fields1 = (r1.reference_time, r1.metadata_uri)
 
     r2 = _fetch_nwm(bbox=_FORT_MYERS_BBOX)
     assert calls["n"] == 1, "cache hit must NOT re-fetch"
-    fields2 = (r2.reference_time, r2.reach_count, r2.nldi_comids_discovered)
+    fields2 = (r2.reference_time, r2.metadata_uri)
     assert fields1 == fields2
-    assert fields1 == (_PINNED_VT.isoformat(), 3, 3)
+    assert fields1[0] == _PINNED_VT.isoformat()

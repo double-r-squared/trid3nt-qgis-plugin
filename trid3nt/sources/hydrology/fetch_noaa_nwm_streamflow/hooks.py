@@ -568,24 +568,17 @@ def validate_nwm_streamflow(spec: Any, params: dict[str, Any]) -> None:
 def read_nwm_streamflow(
     spec: Any, params: dict[str, Any], *, timeout_s: float
 ) -> list[dict[str, Any]]:
-    """Own the NWM+NLDI composite; RECORD fetch-time provenance; return features."""
+    """Own the NWM+NLDI composite; RECORD the resolved valid time; return features."""
     bbox = tuple(float(v) for v in params["bbox"])
     product = str(params.get("product", "analysis_assim"))
     forecast_hour = int(params.get("forecast_hour", 0) or 0)
     valid_time_dt = _parse_valid_time(params.get("valid_time"))
 
-    feats, resolved_valid_time, n_comids = _fetch_nwm_features(
+    feats, resolved_valid_time, _ = _fetch_nwm_features(
         bbox, product, valid_time_dt, forecast_hour
     )
 
-    record_provenance(
-        {
-            "reference_time": resolved_valid_time.isoformat(),
-            "product": product,
-            "reach_count": len(feats),
-            "nldi_comids_discovered": int(n_comids),
-        }
-    )
+    record_provenance({"reference_time": resolved_valid_time.isoformat()})
     return feats
 
 
@@ -599,7 +592,7 @@ def envelope_nwm_streamflow(
     data: bytes | None,
     provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build the layer_id and name, plus the fetch-time provenance."""
+    """Build the layer_id and name, and the valid time the composite resolved to."""
     product = str(params.get("product", "analysis_assim"))
     forecast_hour = int(params.get("forecast_hour", 0) or 0)
     valid_time = params.get("valid_time")
@@ -621,8 +614,5 @@ def envelope_nwm_streamflow(
     return {
         "layer_id": f"nwm-streamflow-{product}-{seed}",
         "name": name,
-        "product": product,
         "reference_time": prov.get("reference_time"),
-        "reach_count": int(prov.get("reach_count", 0)),
-        "nldi_comids_discovered": int(prov.get("nldi_comids_discovered", 0)),
     }

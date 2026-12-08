@@ -27,6 +27,7 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
     from scipy.spatial import cKDTree
 
     from trid3nt.routines._hydrology_common import write_cog
+    from trid3nt.routines._raster_layers import measures
 
     from trid3nt.inputs.geometry import GeometryReadError, flatten_features, read_geometry_doc, utm_epsg_for
     from trid3nt.inputs.run_notes import journal_note
@@ -87,7 +88,8 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
     from rasterio.transform import from_origin
 
     seed = layer_seed()
-    uri = write_cog(grid, crs=f"EPSG:{epsg}", transform=from_origin(west, north, cell, cell),
+    transform = from_origin(west, north, cell, cell)
+    uri = write_cog(grid, crs=f"EPSG:{epsg}", transform=transform,
                     prefix="bed_soundings", seed=seed, output_dir=None,
                     code="BED_ELEVATION_WRITE_FAILED", nodata=float("nan"))
     shift = _said(layer, "datum_offset_m")
@@ -100,7 +102,7 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
         f"on a {cell:.3g} m grid as the mean of the points in each cell.")
     return LayerURI.published(
         "bed-soundings", seed=seed, name=str(_said(layer, "name") or "soundings"), layer_type="raster",
-        uri=uri, role="primary", units="m", quantity=quantity, crs_authid=f"EPSG:{epsg}",
+        uri=uri, role="primary", units="m", quantity=quantity, **measures(grid, f"EPSG:{epsg}", transform),
         vertical_datum=datum_of(layer) or record_datum(layer) or None,
         datum_offset_m=shift, datum_offset_frame=frame_of_shift)
 

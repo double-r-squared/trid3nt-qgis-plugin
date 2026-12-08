@@ -227,6 +227,18 @@
       "default": null,
       "title": "Bbox"
     },
+    "coverage_fraction": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Coverage Fraction"
+    },
     "crs_authid": {
       "anyOf": [
         {
@@ -294,6 +306,18 @@
       ],
       "default": null
     },
+    "metadata_uri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Metadata Uri"
+    },
     "model_layer": {
       "anyOf": [
         {
@@ -353,6 +377,18 @@
       ],
       "default": null,
       "title": "Reference Time"
+    },
+    "resolution_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resolution M"
     },
     "role": {
       "default": "primary",

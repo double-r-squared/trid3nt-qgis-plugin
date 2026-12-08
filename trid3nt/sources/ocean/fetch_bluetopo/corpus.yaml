@@ -1,48 +1,44 @@
 id: fetch_bluetopo
-docstring: "Fetch the NOAA BlueTopo bathymetric surface (the measured sea floor) for a bbox.\n\n**What it does:**\n\
-  \    Resolves the AOI against NOAA's published BlueTopo tile scheme, reads\n    every DELIVERED tile whose footprint\
-  \ intersects it, gates each one on\n    its stated NAVD88 vertical datum, and reprojects them onto one shared\n\
-  \    grid (coarsest tier first so the finest tier wins where tiers overlap).\n    Output is a single-band float32\
-  \ Cloud-Optimized GeoTIFF, NAVD88 metres,\n    **positive-up** (the sea floor is NEGATIVE) - byte-format identical\
-  \ to\n    ``fetch_dem`` and ``fetch_cudem`` so a terrain ingestion consumes it\n    unchanged.\n\n    BlueTopo\
-  \ is NOAA's National Bathymetric Source: a compiled best-available\n    gridded surface for navigationally significant\
-  \ US waters, built from\n    survey BAGs and multibeam. It is the source with the best provenance on\n    the\
-  \ bed ladder - per-cell uncertainty and per-cell contributor attribution\n    travel with the product.\n\n**When\
-  \ to use:**\n    - The bed under COASTAL, ESTUARINE or NAVIGABLE water, where the question\n      needs a measured\
-  \ channel bottom rather than a surface DEM's water top.\n    - A hydraulic model whose land terrain is already\
-  \ NAVD88: BlueTopo joins\n      it with no vertical transformation.\n    - User asks for \"bathymetry\", \"how\
-  \ deep is the channel\", \"the sea floor\",\n      \"BlueTopo\", or \"the national bathymetric source\".\n\n**When\
-  \ NOT to use:**\n    - Land elevation - there is none in this product. Use ``fetch_dem``.\n    - A seamless land-plus-sea\
-  \ surface in one raster - use ``fetch_cudem``,\n      whose 1/9 arc-second tiles carry the land beside the sea\
-  \ floor.\n    - Outside navigationally significant US water: this tool refuses\n      (see the row).\n\n**Parameters:**\n\
-  \    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326, inside the\n        US envelope.\n    target_crs:\
-  \ output CRS (default: the UTM zone the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only\
-  \ the horizontal grid is reprojected.\n    timeout_s: tile-scheme listing / download budget in seconds (default\
-  \ 120).\n    resolution_m: OPTIONAL output cell size in metres, the lever every bed row\n        takes under one\
-  \ name. The merge is floored at this value even\n        where a 2 m tile is available, which keeps a small AOI\
-  \ from producing\n        a needlessly heavy grid; it never invents a cell finer than the tile\n        that was\
-  \ read, and it never coarsens past what was asked.\n\n**Returns:**\n    A ``BlueTopoResult`` (a ``LayerURI`` subclass)\
-  \ pointing at the merged COG\n    in the cache bucket. ``layer_type=\"raster\"``, ``role=\"input\"`` ``units=\"\
-  meters\"``. Provenance fields:\n    ``vertical_datum`` (the datum read off the tiles that painted),\n    ``tile_count``,\
-  \ ``resolution_tiers``, and ``coverage_fraction`` - the\n    share of the AOI that carries a PAINTED bed cell,\
-  \ measured off the merged\n    grid, which is BELOW 1.0 for any AOI that includes land or water the\n    programme\
-  \ does not publish, by construction.\n\n**Errors:**\n    - ``BLUETOPO_INPUT_INVALID``: bad bbox / outside the\
-  \ US envelope / too\n      many tiles for one request (retryable=False).\n    - ``BLUETOPO_COVERAGE_GAP``: no\
-  \ delivered tile intersects the AOI\n      (retryable=False). BlueTopo has nothing here; the honest answer is\
-  \ to\n      supply a bed or take a declared alternative rung.\n    - ``BLUETOPO_DATUM_MISMATCH``: a tile does\
-  \ not state NAVD88\n      (retryable=False).\n    - ``BLUETOPO_UPSTREAM_ERROR``: tile-scheme listing / tile read\
-  \ / merge\n      failure (retryable=True)."
+docstring: "Fetch the NOAA BlueTopo bathymetric surface (the measured sea floor) for a bbox.\n\n**What it does:**\n    Resolves\
+  \ the AOI against NOAA's published BlueTopo tile scheme, reads\n    every DELIVERED tile whose footprint intersects it,\
+  \ gates each one on\n    its stated NAVD88 vertical datum, and reprojects them onto one shared\n    grid (coarsest tier\
+  \ first so the finest tier wins where tiers overlap).\n    Output is a single-band float32 Cloud-Optimized GeoTIFF, NAVD88\
+  \ metres,\n    **positive-up** (the sea floor is NEGATIVE) - byte-format identical to\n    ``fetch_dem`` and ``fetch_cudem``\
+  \ so a terrain ingestion consumes it\n    unchanged.\n\n    BlueTopo is NOAA's National Bathymetric Source: a compiled best-available\n\
+  \    gridded surface for navigationally significant US waters, built from\n    survey BAGs and multibeam. It is the source\
+  \ with the best provenance on\n    the bed ladder - per-cell uncertainty and per-cell contributor attribution\n    travel\
+  \ with the product.\n\n**When to use:**\n    - The bed under COASTAL, ESTUARINE or NAVIGABLE water, where the question\n\
+  \      needs a measured channel bottom rather than a surface DEM's water top.\n    - A hydraulic model whose land terrain\
+  \ is already NAVD88: BlueTopo joins\n      it with no vertical transformation.\n    - User asks for \"bathymetry\", \"how\
+  \ deep is the channel\", \"the sea floor\",\n      \"BlueTopo\", or \"the national bathymetric source\".\n\n**When NOT to\
+  \ use:**\n    - Land elevation - there is none in this product. Use ``fetch_dem``.\n    - A seamless land-plus-sea surface\
+  \ in one raster - use ``fetch_cudem``,\n      whose 1/9 arc-second tiles carry the land beside the sea floor.\n    - Outside\
+  \ navigationally significant US water: this tool refuses\n      (see the row).\n\n**Parameters:**\n    bbox: ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` in EPSG:4326, inside the\n        US envelope.\n    target_crs: output CRS (default: the\
+  \ UTM zone the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal grid is reprojected.\n\
+  \    timeout_s: tile-scheme listing / download budget in seconds (default 120).\n    resolution_m: OPTIONAL output cell\
+  \ size in metres, the lever every bed row\n        takes under one name. The merge is floored at this value even\n     \
+  \   where a 2 m tile is available, which keeps a small AOI from producing\n        a needlessly heavy grid; it never invents\
+  \ a cell finer than the tile\n        that was read, and it never coarsens past what was asked.\n\n**Returns:**\n    A ``LayerURI``\
+  \ pointing at the merged COG in the cache bucket. ``layer_type=\"raster\"``, ``role=\"input\"``\n    ``units=\"meters\"\
+  ``, ``vertical_datum=\"NAVD88\"``. ``coverage_fraction`` is the share of the AOI that carries a\n    PAINTED bed cell, measured\
+  \ off the merged grid, which is BELOW 1.0 for any AOI that includes land or water the\n    programme does not publish, by\
+  \ construction. ``resolution_m`` is the cell delivered; ``metadata_uri`` holds the\n    tile-scheme row of every tile that\
+  \ painted, as the scheme states it.\n\n**Errors:**\n    - ``BLUETOPO_INPUT_INVALID``: bad bbox / outside the US envelope\
+  \ / too\n      many tiles for one request (retryable=False).\n    - ``BLUETOPO_COVERAGE_GAP``: no delivered tile intersects\
+  \ the AOI\n      (retryable=False). BlueTopo has nothing here; the honest answer is to\n      supply a bed or take a declared\
+  \ alternative rung.\n    - ``BLUETOPO_DATUM_MISMATCH``: a tile does not state NAVD88\n      (retryable=False).\n    - ``BLUETOPO_UPSTREAM_ERROR``:\
+  \ tile-scheme listing / tile read / merge\n      failure (retryable=True)."
 caveats:
-- NOAA BlueTopo is BATHYMETRY ONLY - there is no land in it. An AOI spanning a shoreline is partially covered by
-  construction; ``coverage_fraction`` reports the share of AOI cells the merge actually PAINTED - a nodata cell
-  inside a delivered tile counts as uncovered - and a land DEM is a separate row, never a fill this tool paints.
-- BlueTopo is on NAVD88, an orthometric datum, and is explicitly NOT on a navigational or tidal datum, which is
-  what lets it merge with a NAVD88 land DEM with no VDatum step. A tile that does not state NAVD88 in its vertical
-  CRS or its VERTICALDATUMWKT tag raises BLUETOPO_DATUM_MISMATCH rather than merging a bed whose datum is unknown.
-- The published tile scheme is the coverage truth and a tile row it defines but has not delivered is not data; no
-  intersecting delivered tile raises BLUETOPO_COVERAGE_GAP rather than returning a surface built from something
-  else.
-- The product is not for navigation. It carries a per-cell uncertainty band and a contributor raster attribute table;
-  this tool reads the ELEVATION band only.
+- NOAA BlueTopo is BATHYMETRY ONLY - there is no land in it. An AOI spanning a shoreline is partially covered by construction;
+  ``coverage_fraction`` reports the share of AOI cells the merge actually PAINTED - a nodata cell inside a delivered tile
+  counts as uncovered - and a land DEM is a separate row, never a fill this tool paints.
+- BlueTopo is on NAVD88, an orthometric datum, and is explicitly NOT on a navigational or tidal datum, which is what lets
+  it merge with a NAVD88 land DEM with no VDatum step. A tile that does not state NAVD88 in its vertical CRS or its VERTICALDATUMWKT
+  tag raises BLUETOPO_DATUM_MISMATCH rather than merging a bed whose datum is unknown.
+- The published tile scheme is the coverage truth and a tile row it defines but has not delivered is not data; no intersecting
+  delivered tile raises BLUETOPO_COVERAGE_GAP rather than returning a surface built from something else.
+- The product is not for navigation. It carries a per-cell uncertainty band and a contributor raster attribute table; this
+  tool reads the ELEVATION band only.
 intents: []
 search_intents: []

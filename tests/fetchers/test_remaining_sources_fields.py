@@ -66,9 +66,8 @@ def test_a_fault_keeps_the_gem_record_whole_and_produces_the_parsed_kinematics()
     assert diablo["produced"]["dropped_reason"] is None
     data, frame = _written(spec, found)
     assert {"average_dip", "catalog_id", "net_slip_rate", "net_slip_rate_mm_yr", "dropped_reason"} <= set(frame.columns)
-    record = faults.envelope(spec, {"bbox": [-122.6, 37.2, -121.6, 38.0]}, None, data)
-    assert {f["name"] for f in record["faults"]} >= {"Mount Diablo Thrust"}
-    assert next(f for f in record["faults"] if f["name"] == "Mount Diablo Thrust")["slip_type"] == "Reverse"
+    assert frame.set_index("name").loc["Mount Diablo Thrust", "slip_type"] == "Reverse"
+    assert set(faults.envelope(spec, {"bbox": [-122.6, 37.2, -121.6, 38.0]}, None, data)) == {"name", "legend", "notes"}
 
 
 def test_a_fault_the_source_gives_no_rake_is_kept_with_every_field_and_the_reason():
@@ -138,8 +137,8 @@ def _ibtracs(monkeypatch):
 
 def test_a_best_track_fix_keeps_every_ibtracs_column(monkeypatch):
     storms = _ibtracs(monkeypatch)
-    found, names = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="points")
-    assert names == ["IDALIA"] and len(found) == 9
+    found = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="points")
+    assert len(found) == 9
     first, landing = found[0], found[5]
     assert first["properties"]["ISO_TIME"] == "2023-08-26 15:00:00" and first["properties"]["USA_RMW"] == 80.0
     assert first["properties"]["SID"] == "2023239N21274" and first["properties"]["USA_RECORD"] is None
@@ -153,7 +152,7 @@ def test_a_best_track_fix_keeps_every_ibtracs_column(monkeypatch):
 
 def test_a_storm_line_carries_the_storms_own_fields_and_its_summary(monkeypatch):
     storms = _ibtracs(monkeypatch)
-    (line,), _names = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="lines")
+    (line,) = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="lines")
     assert (line["properties"]["SID"], line["properties"]["NAME"], line["properties"]["BASIN"]) == (
         "2023239N21274", "IDALIA", "NA")
     assert line["properties"]["SEASON"] == 2023

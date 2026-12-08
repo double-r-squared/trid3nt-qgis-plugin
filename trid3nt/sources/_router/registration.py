@@ -150,29 +150,6 @@ def _validate_hooks(spec: SourceSpec) -> None:
                 f"hooks.frames_plan + hooks.frame_bytes"
             )
 
-    # result_model must resolve and pairs with an envelope hook; each is meaningless without the other.
-    from trid3nt_contracts.execution import LAYER_RESULT_MODELS
-
-    result_model = spec.output.result_model
-    envelope = spec.hooks.envelope if spec.hooks is not None else None
-    if result_model and result_model not in LAYER_RESULT_MODELS:
-        raise HookResolutionError(
-            f"row {spec.name!r} names unknown result_model {result_model!r}; "
-            f"known: {sorted(LAYER_RESULT_MODELS)}"
-        )
-    if bool(result_model) != bool(envelope):
-        raise HookResolutionError(
-            f"row {spec.name!r}: output.result_model and hooks.envelope must be "
-            f"declared together (got result_model={result_model!r}, envelope={envelope!r})"
-        )
-
-    # output.provenance MUST pair with an envelope hook, else the recorded dict has nowhere to land.
-    if spec.output.provenance and not envelope:
-        raise HookResolutionError(
-            f"row {spec.name!r}: output.provenance requires hooks.envelope "
-            "(the provenance dict is delivered to the envelope hook)"
-        )
-
 
 def register_spec(spec: SourceSpec) -> str:
     """Register the row-driven surface as THE tool under ``spec.name`` and return it; idempotent (a repeat re-records the row)."""

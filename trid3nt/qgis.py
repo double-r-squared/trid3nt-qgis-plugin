@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from typing import Any
 
@@ -11,6 +12,8 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.session.processing import SessionProcessingFailedError, approved_code, run_in_session
 from trid3nt.entries import register_entry
+
+logger = logging.getLogger("trid3nt.qgis")
 
 async def pyqgis(code: str, rationale: str | None = None) -> dict[str, Any]:
     """Execute exact Python source after the live QGIS session approves it."""
@@ -79,12 +82,22 @@ def _case_layer(algorithm: str, output: dict[str, Any], **fields: Any) -> QgisLa
     bucket = storage.runs_bucket()
     key = f"qgis-{seed}/{os.path.basename(path)}"
     with open(path, "rb") as written:
-        storage.client().put_object(Bucket=bucket, Key=key, Body=written.read())
-    return QgisLayerURI.published(
+        payload = written.read()
+    storage.client().put_object(Bucket=bucket, Key=key, Body=payload)
+    layer = QgisLayerURI.published(
         "qgis", seed=seed, name=output.get("layer_name") or algorithm,
         layer_type=output.get("kind") or "raster", uri=f"s3://{bucket}/{key}",
         algorithm=algorithm, crs=output.get("crs"),
         extent=output.get("extent") or [], **fields)
+    if layer.layer_type != "raster":
+        return layer
+    from trid3nt.routines._raster_layers import measured
+
+    try:
+        return measured(layer, payload)
+    except Exception as exc:  # noqa: BLE001 - an output rasterio cannot read is left unmeasured
+        logger.warning("%s: output not measured (%s)", algorithm, exc)
+        return layer
 
 
 async def run_qgis_algorithm(

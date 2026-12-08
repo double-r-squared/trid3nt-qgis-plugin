@@ -75,7 +75,6 @@ access:
       kind: reference
     bbox_from_features:
       pad: 0.02
-    result_model: HighWaterMarksLayerURI
   cache:
     ttl_class: semi-static-7d
   payload_estimate:

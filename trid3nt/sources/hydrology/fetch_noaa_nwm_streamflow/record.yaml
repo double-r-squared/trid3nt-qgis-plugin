@@ -82,8 +82,6 @@ access:
     style:
       kind: reference
     emit_bbox: true
-    result_model: NWMStreamflowLayerURI
-    provenance: true
   cache:
     ttl_class: dynamic-1h
   payload_estimate:

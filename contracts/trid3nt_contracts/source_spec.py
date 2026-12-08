@@ -203,14 +203,8 @@ class OutputSpec(ContractModel):
     #: Stamp the emitted bbox from the features' extent (``{pad: <deg>}`` widens a single-point axis),
     #: read back from the file so cache hit and miss agree.
     bbox_from_features: dict[str, Any] | None = None
-    #: A key into ``execution.LAYER_RESULT_MODELS``, built from the base layer plus the ``hooks.envelope``
-    #: dict; declared together with it.
-    result_model: str | None = None
     #: Hook ``<source>.<point>(spec, params)`` whose dict is returned instead of the layer when the vector file is feature-empty.
     variant_by_emptiness: str | None = None
-    #: True binds a fetch-time recorder whose dict the cache persists as a sidecar and replays on a hit;
-    #: needs ``hooks.envelope``.
-    provenance: bool = False
     #: Keep NULL-geometry features as attribute-only rows; such a file is written without a spatial index.
     keep_null_geometry: bool = False
 
@@ -278,8 +272,8 @@ class HookSpec(ContractModel):
     #: feature survives, one whose refs failed with null detail.
     enrich_merge: str | None = None
 
-    #: Last hook: ``(spec, params, layer, data) -> dict`` of extra fields for ``output.result_model`` (declared
-    #: together) and base overrides; pure, and ``uri`` / ``layer_type`` are dropped from its return.
+    #: Last hook: ``(spec, params, layer, data) -> dict`` of ``LayerURI`` fields the layer states over the
+    #: router's own; pure, and ``uri`` / ``layer_type`` are dropped from its return.
     envelope: str | None = None
 
     #: The one sanctioned impurity: ``(row, params, *, timeout_s) -> features | (array, transform, crs)`` for a

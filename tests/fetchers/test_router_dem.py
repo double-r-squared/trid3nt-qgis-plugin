@@ -23,7 +23,7 @@ from trid3nt.sources._fetch_common import (
     UpstreamAPIError,
 )
 from trid3nt.sources.terrain.fetch_dem import hooks as dem_mod
-from trid3nt_contracts.execution import DemLayerURI, LayerURI
+from trid3nt_contracts.execution import LayerURI
 
 FORT_MYERS_BBOX = (-81.9, 26.55, -81.8, 26.68)
 _WA_STATE_BBOX = (-124.837922, 45.543029, -116.914037, 49.003324)
@@ -103,9 +103,9 @@ def test_fetch_dem_is_registered_with_static_30d():
 
 
 def test_fetch_dem_happy_path_writes_through_cache(monkeypatch, fake_s3):
-    _install_fake_array(monkeypatch)
+    _install_fake_array(monkeypatch, lambda bbox, resolution_m: (*_synth_array(bbox, resolution_m)[:2], "EPSG:4326"))
     layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
-    assert isinstance(layer, DemLayerURI)
+    assert type(layer) is LayerURI
     assert layer.layer_type == "raster"
     assert layer.style == {"kind": "continuous", "ramp": "gray", "units": "m"}
     assert layer.uri.startswith("s3://trid3nt-cache/cache/static-30d/dem/")
@@ -113,16 +113,15 @@ def test_fetch_dem_happy_path_writes_through_cache(monkeypatch, fake_s3):
     assert layer.units == "meters"
     assert layer.role == "input"
     assert layer.name == "USGS 3DEP DEM (10m)"
-    # The bbox keyed and emitted is the one asked for (round_6dp), not a grid snap.
+    # The id is keyed on the bbox asked for (round_6dp); the extent, coverage and CRS are what the grid measures.
     q = tuple(round(v, 6) for v in FORT_MYERS_BBOX)
     assert layer.layer_id == f"dem-{q[0]:.4f}-{q[1]:.4f}-10m"
-    assert layer.bbox is not None and tuple(layer.bbox) == q
+    assert layer.bbox == pytest.approx(q) and layer.crs_authid == "EPSG:4326"
+    assert layer.coverage_fraction == pytest.approx(1.0)
     # A real COG was written through the shared writer (serialization moved into
     # the router; the twin's opaque FAKE_COG_BYTES seam is gone).
-    assert len(fake_s3.store) == 1
-    key = next(iter(fake_s3.store))
-    assert "/static-30d/dem/" in key and key.endswith(".tif")
-    assert len(fake_s3.store[key]) > 0
+    (key,) = [k for k in fake_s3.store if k.endswith(".tif")]
+    assert "/static-30d/dem/" in key and len(fake_s3.store[key]) > 0
 
 
 def test_fetch_dem_rejects_continent_scale_bbox():

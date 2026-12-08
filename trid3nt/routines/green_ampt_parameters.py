@@ -189,6 +189,7 @@ def derived(sand: Any, silt: Any, clay: Any, organic_carbon: Any = None, *,
     """The derivation itself, over layers already resolved: what the tool runs."""
     import numpy as np
 
+    from trid3nt.routines._raster_layers import measures
     from trid3nt.inputs.run_notes import journal_note
 
     asked = dict(zip(_FRACTIONS, (sand, silt, clay)))
@@ -220,8 +221,6 @@ def derived(sand: Any, silt: Any, clay: Any, organic_carbon: Any = None, *,
             journal_note(f"{int((valid & (found == code)).sum())} cells {why} on their sand, silt and clay as given "
                          "(the three do not sum to 100) and are left nodata.")
     by_saxton = _silt(found == _SILT, fractions, read.get("organic carbon"), values, journal_note)
-    west, south, east, north = (float(v) for v in (profile["transform"] * (0, profile["shape"][0])
-                                                   + profile["transform"] * (profile["shape"][1], 0)))
     seed = layer_seed()
     layers = []
     for name, units, _column in PARAMETERS:
@@ -229,7 +228,7 @@ def derived(sand: Any, silt: Any, clay: Any, organic_carbon: Any = None, *,
         layers.append(LayerURI.published(
             f"green-ampt-{name.replace('_', '-')}", seed=seed, name=name.replace("_", " ").capitalize(),
             layer_type="raster", uri=uri, style=_STYLE, role="primary", quantity=f"green_ampt_{name}", units=units,
-            bbox=(west, south, east, north), notes=[SOURCE, *([SILT_SOURCE] if by_saxton else [])]))
+            **measures(values[name], profile["crs"], profile["transform"]), notes=[SOURCE, *([SILT_SOURCE] if by_saxton else [])]))
     return layers
 
 

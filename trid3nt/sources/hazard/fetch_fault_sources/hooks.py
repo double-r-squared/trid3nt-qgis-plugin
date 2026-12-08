@@ -8,8 +8,8 @@ with a record."""
 # The kinematic parse is the irreducible step: the '(best,min,max)' triple, the
 # two-distinct-vertex and positive-slip gate, and the refusal to supply a dip, rake or
 # seismogenic depth the source omits (the fault is carried with the missing names, never
-# defaulted). ``envelope`` reads the kinematic record, legend and count back off the
-# produced FGB, and ``empty_record`` is the dict a zero-fault AOI answers with.
+# defaulted). ``envelope`` names the layer off the produced FGB and states the traces drawn
+# without a record, and ``empty_record`` is the dict a zero-fault AOI answers with.
 
 from __future__ import annotations
 
@@ -171,8 +171,8 @@ def parse_response(
     return out
 
 
-def _faults_from_fgb(data: bytes) -> list[dict[str, Any]]:
-    """Reconstruct the kinematic fault-source records from the produced FGB."""
+def _traces_from_fgb(data: bytes) -> list[dict[str, Any]]:
+    """The name and ``dropped_reason`` of each trace of the produced FGB."""
     import os
     import tempfile
 
@@ -190,25 +190,9 @@ def _faults_from_fgb(data: bytes) -> list[dict[str, Any]]:
                 os.unlink(tmp)
             except OSError:
                 pass
-    recs: list[dict[str, Any]] = []
-    for _, row in gdf.iterrows():
-        geom = row.geometry
-        coords: list[list[float]] = []
-        if geom is not None and geom.geom_type == "LineString":
-            coords = [[float(x), float(y)] for x, y in geom.coords]
-        rec: dict[str, Any] = {"geometry": coords}
-        for k in ("name", "slip_type", "catalog_name", *_PRODUCED):
-            v = row.get(k)
-            if v is None or (isinstance(v, float) and v != v):  # drop NaN
-                rec[k] = None
-            elif k in ("net_slip_rate_mm_yr", "dip_deg", "rake_deg",
-                       "upper_seis_depth_km", "lower_seis_depth_km"):
-                rec[k] = float(v)
-            else:
-                rec[k] = str(v)
-        rec["name"] = rec["name"] or "fault"
-        recs.append(rec)
-    return recs
+    return [{"name": row.get("name") or "fault",
+             "dropped_reason": row.get("dropped_reason") if isinstance(row.get("dropped_reason"), str) else None}
+            for _, row in gdf.iterrows()]
 
 
 def _dropped_note(dropped: list[dict[str, Any]]) -> str | None:
@@ -226,22 +210,15 @@ def _dropped_note(dropped: list[dict[str, Any]]) -> str | None:
 def envelope(
     spec: SourceSpec, params: dict[str, Any], layer: Any, data: bytes | None
 ) -> dict[str, Any]:
-    """The kinematic-record + legend + name envelope (-> FaultSourcesResult)."""
-    records = _faults_from_fgb(data) if data else []
-    faults = [r for r in records if not r.get("dropped_reason")]
-    for r in faults:
-        del r["dropped_reason"]
-    dropped = [r for r in records if r.get("dropped_reason")]
-    n = len(faults)
-    plural = "trace" if n == 1 else "traces"
+    """The layer's name, its classed legend, and the note naming traces drawn without a source record."""
+    records = _traces_from_fgb(data) if data else []
+    n = sum(1 for r in records if not r["dropped_reason"])
+    dropped = [r for r in records if r["dropped_reason"]]
+    note = _dropped_note(dropped)
     return {
-        "name": f"Active fault {plural} ({n})",
+        "name": f"Active fault {'trace' if n == 1 else 'traces'} ({n})",
         "legend": LegendKey(kind="classed"),
-        "catalog": str(params.get("catalog") or "gem"),
-        "fault_count": n,
-        "faults": faults,
-        "source": _SOURCE_LABEL,
-        "note": _dropped_note(dropped),
+        "notes": [note] if note else [],
     }
 
 

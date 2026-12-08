@@ -74,8 +74,6 @@ access:
       units: m
     emit_bbox: true
     display_name: NOAA BlueTopo bathymetry (NAVD88)
-    result_model: BlueTopoResult
-    provenance: true
   cache:
     ttl_class: static-30d
   payload_estimate:

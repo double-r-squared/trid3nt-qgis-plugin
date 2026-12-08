@@ -104,7 +104,7 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
 
     from trid3nt.inputs.vertical_datum import datum_of
     from trid3nt.routines._raster_layers import (
-        FILLED, UNMEASURED, RasterLayerURI, bbox_4326, coverage, label_of, read, sources_of, staged, stated,
+        FILLED, UNMEASURED, RasterLayerURI, coverage, label_of, measures, read, sources_of, staged, stated,
         written)
     from trid3nt.inputs.run_notes import cut_coverage
     from trid3nt.settings import entry, setting, typed
@@ -152,12 +152,11 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
     for note in notes:
         cut_coverage(note)
     seed = layer_seed()
-    height, width = painted.shape
     uri = written(painted, won, crs=crs, transform=transform, prefix="interpolated", seed=seed, output_dir=None)
     return RasterLayerURI.published(
         "interpolated", seed=seed, name=name or f"{label_of(held, 0)} interpolated", layer_type="raster", uri=uri,
         role="primary", units=_said(held, "units"), quantity=_said(held, "quantity"),
-        bbox=bbox_4326(crs, transform, width, height),
+        **measures(painted, crs, transform),
         vertical_datum=datum_of(held) or None, sources=sources, coverage=reached, unmeasured_fraction=blank,
         notes=notes)
 

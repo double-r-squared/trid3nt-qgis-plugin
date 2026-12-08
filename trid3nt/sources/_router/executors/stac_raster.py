@@ -27,6 +27,7 @@ from ..errors import (
 )
 from ..transport import READ_POLICY
 from trid3nt.cog import array_to_cog_bytes
+from trid3nt.sources.cache import record_item_metadata
 from trid3nt.settings import setting
 
 logger = logging.getLogger(
@@ -197,6 +198,20 @@ def _search(spec: SourceSpec, params: dict[str, Any], collection: str,
                if sel.get("cloud_query") else ""),
             spec.empty_error_suffix)
     return items
+
+
+def _record_used(spec: SourceSpec, items: list[Any]) -> None:
+    """Record the items the read draws from, as the catalog returned them; a signed catalog's per-request token is the one thing left off."""
+    from shapely.geometry import shape
+
+    signed = str(((spec.ingest or {}).get("stac") or {}).get("sign") or "none") == "planetary_computer"
+    held = [item.to_dict() for item in items]
+    if signed:
+        for doc in held:
+            for asset in (doc.get("assets") or {}).values():
+                if isinstance(asset, dict) and isinstance(asset.get("href"), str):
+                    asset["href"] = asset["href"].split("?", 1)[0]
+    record_item_metadata(held, [shape(item.geometry) for item in items])
 
 
 def _aoi_coverage(item: Any, aoi: Any) -> float:
@@ -419,6 +434,7 @@ def _render_float(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, A
                     _datetime_window(ingest.get("stac", {}), params))
     asset = _resolve_asset(spec, params, product, found)
     items = _select_items(spec, params, found, asset)
+    _record_used(spec, items)
     geobox, resampling = _geobox(spec, params, items)
 
     fill_dn = tf.get("fill_dn")
@@ -475,6 +491,7 @@ def stac_to_mosaic(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, 
                     _datetime_window(ingest.get("stac", {}), params))
     asset = _resolve_asset(spec, params, product, found)
     items = _select_items(spec, params, found, asset)
+    _record_used(spec, items)
     geobox, resampling = _geobox(spec, params, items)
     # The header nodata wins wherever it exists; the row's sentinel is the fallback.
     arr = _load(spec, items, [asset], geobox, resampling, dtype="uint8",
@@ -657,6 +674,7 @@ def _render_rgb(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, str
         spec, params,
         _search(spec, params, collection, _datetime_window(ingest.get("stac", {}), params)),
         channels[0])
+    _record_used(spec, items)
     geobox, resampling = _geobox(spec, params, items,
                                  px_max=int(comp.get("px_max", 4096)))
 

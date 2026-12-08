@@ -21,7 +21,7 @@ def to_elevation(layer: Any) -> Any:
     from trid3nt.inputs.geometry import source_uri
     from trid3nt.inputs.vertical_datum import datum_of
     from trid3nt.routines._hydrology_common import _stage_uri_local, write_cog
-    from trid3nt.routines._raster_layers import RasterLayerURI
+    from trid3nt.routines._raster_layers import RasterLayerURI, measures
     from trid3nt_contracts.execution import LayerURI, layer_seed
 
     get = layer.get if isinstance(layer, Mapping) else lambda name, default=None: getattr(layer, name, default)
@@ -50,6 +50,6 @@ def to_elevation(layer: Any) -> Any:
     return kind.published('to-elevation', seed=seed, name=get('name') or 'elevation surface',
                           layer_type='raster', uri=output, quantity='bed_elevation_m', units=get('units'),
                           vertical_datum=datum_of(layer), datum_offset_m=get('datum_offset_m'),
-                          datum_offset_frame=get('datum_offset_frame'), bbox=get('bbox'), style=get('style'),
-                          crs_authid=get('crs_authid'),
+                          datum_offset_frame=get('datum_offset_frame'), style=get('style'),
+                          **measures(values[0], crs, transform),
                           notes=[*(get('notes') or []), 'Depth converted to elevation on the same datum.'], **extra)

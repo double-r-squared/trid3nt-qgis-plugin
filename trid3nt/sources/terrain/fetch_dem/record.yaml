@@ -126,7 +126,6 @@ access:
       ramp: gray
       units: m
     emit_bbox: true
-    result_model: DemLayerURI
   cache:
     ttl_class: static-30d
   payload_estimate:

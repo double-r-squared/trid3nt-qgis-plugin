@@ -74,7 +74,6 @@ def test_spec_identity(spec):
     assert spec.error_code_prefix == "FAULT_SOURCES"
     assert spec.source_class == "gem_active_faults"
     assert spec.supports_global_query is True
-    assert spec.output.result_model == "FaultSourcesResult"
     assert spec.output.variant_by_emptiness == "fault_sources.empty_record"
     assert spec.output.style["kind"] == "reference"
     assert spec.output.role == "context"
@@ -135,21 +134,13 @@ def test_parse_bad_body_raises_upstream(spec):
     assert getattr(ei.value, "error_code", "") == "FAULT_SOURCES_UPSTREAM_ERROR"
 
 
-def test_envelope_reconstructs_records(spec):
+def test_envelope_names_the_layer_and_states_no_dropped_trace(spec):
     feats = fsh.parse_response(spec, {"bbox": _SF_BBOX}, [_PAYLOAD])
     fgb = features_to_fgb_bytes(feats, spec, {"bbox": _SF_BBOX})
     env = fsh.envelope(spec, {"bbox": _SF_BBOX, "catalog": "gem"}, None, fgb)
-    assert env["fault_count"] == 2
     assert env["name"] == "Active fault traces (2)"
-    assert env["catalog"] == "gem"
-    assert env["note"] is None
+    assert env["notes"] == []
     assert env["legend"].kind == "classed"
-    names = {r["name"] for r in env["faults"]}
-    assert names == {"San Andreas (Peninsula)", "Mount Diablo Thrust"}
-    sa = next(r for r in env["faults"] if r["name"].startswith("San Andreas"))
-    assert sa["net_slip_rate_mm_yr"] == pytest.approx(17.0)
-    assert sa["geometry"][0] == [-122.50, 37.50]
-    assert len(sa["geometry"]) == 3
 
 
 def test_empty_record_shape(spec):
@@ -199,7 +190,6 @@ def test_omitted_kinematics_are_never_defaulted(spec):
     assert by["Whole"]["dropped_reason"] is None
     fgb = features_to_fgb_bytes(feats, spec, {"bbox": _SF_BBOX})
     env = fsh.envelope(spec, {"bbox": _SF_BBOX}, None, fgb)
-    assert [r["name"] for r in env["faults"]] == ["Whole"]
-    assert env["fault_count"] == 1
-    assert "Undipped" in env["note"] and "Inverted" in env["note"]
-    assert "average_dip" in env["note"]
+    assert env["name"] == "Active fault trace (1)"
+    (note,) = env["notes"]
+    assert "Undipped" in note and "Inverted" in note and "average_dip" in note

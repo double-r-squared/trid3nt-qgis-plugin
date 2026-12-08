@@ -12,7 +12,7 @@ import pytest
 import rasterio
 from rasterio.io import MemoryFile
 
-from trid3nt_contracts.execution import FloodExtentObservationResult
+from trid3nt_contracts.execution import LayerURI
 from trid3nt.sources._router import router as _router
 from trid3nt.sources._router import transport as _transport
 from trid3nt.sources.hydrology.fetch_flood_extent_observation import hooks as feh
@@ -95,7 +95,6 @@ def test_spec_identity(spec):
     assert spec.error_code_prefix == "FLOOD_EXTENT"
     assert spec.source_class == "mcdwd_flood_extent"
     assert spec.supports_global_query is False
-    assert spec.output.result_model == "FloodExtentObservationResult"
     assert spec.output.style["kind"] == "continuous"
     assert spec.hooks.pre_resolve == "flood_extent_observation.pre_resolve"
     assert spec.hooks.envelope == "flood_extent_observation.envelope"
@@ -115,17 +114,15 @@ def test_synthetic_happy(spec, monkeypatch):
     _install(monkeypatch, store, lambda h, v: _classified_tile(h, v) if (h, v) == (9, 6) else b"")
     layer = _router.route(spec, {"bbox": _BBOX, "date": "2026-07-17"})
 
-    assert isinstance(layer, FloodExtentObservationResult)
+    assert type(layer) is LayerURI
     assert layer.layer_type == "raster"
     assert layer.style["kind"] == "continuous"
     assert layer.uri.startswith("s3://")
-    assert layer.observation_date == "2026-07-17"
-    assert layer.product == "MCDWD_L3_F3_NRT"
-    assert layer.flood_pixel_count > 0
-    assert layer.flood_area_km2 and layer.flood_area_km2 > 0
-    assert "Flood water" in layer.class_breakdown
+    assert layer.name == "Observed flood extent (MODIS 2026-07-17)"
+    assert layer.coverage_fraction is not None and 0.0 < layer.coverage_fraction <= 1.0
     assert layer.legend is not None and layer.legend.kind == "classed"
-    joined = " ".join(layer.caveats)
+    joined = " ".join(layer.notes)
+    assert "MCDWD_L3_F3_NRT" in joined and "2026-07-17" in joined
     assert "UNDER-detects" in joined and "SAR" in joined and "250 m" in joined
 
     cog = next(iter(store.values()))

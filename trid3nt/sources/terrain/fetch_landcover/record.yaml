@@ -174,7 +174,6 @@ access:
         - 95
         - '#70a3ba'
         - Emergent Herbaceous Wetlands
-    result_model: LandcoverResult
   cache:
     ttl_class: static-30d
   payload_estimate:

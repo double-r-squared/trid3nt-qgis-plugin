@@ -20,6 +20,7 @@ land DEM with no vertical transformation."""
 from __future__ import annotations
 
 import atexit
+import json
 import logging
 import math
 import os
@@ -27,11 +28,11 @@ import tempfile
 import time
 from typing import Any
 
-from trid3nt.sources.cache import record_provenance
 from trid3nt.sources._public_s3 import public_s3_client
+from trid3nt.sources.cache import record_item_metadata
 
 from ..._fetch_common import MAX_TILES, FetchError
-from ..._tile_mosaic import VSICURL_ENV, MosaicEmpty, mosaic, own_utm, painted_fraction
+from ..._tile_mosaic import VSICURL_ENV, MosaicEmpty, mosaic, own_utm
 from ..._router.hooks import register_hook
 
 logger = logging.getLogger(__name__)
@@ -223,6 +224,8 @@ def select_bluetopo_tiles(
             "resolution": str(row.get("Resolution") or ""),
             "utm": str(row.get("UTM") or ""),
             "delivered": str(row.get("Delivered_Date") or ""),
+            "item": json.loads(row.drop("geometry").to_json(date_format="iso", default_handler=str)),
+            "footprint": geom,
         })
 
     # Coarsest tier FIRST so the finest tier paints LAST: the compositor is
@@ -346,22 +349,10 @@ def read_bluetopo(
         ) from exc
 
     painted_rows = [row for row, ok in zip(rows, painted) if ok]
-    # PAINTED BED, not delivered footprint. A tile can intersect the whole AOI
-    # and still leave a quarter of it nodata -- BlueTopo publishes bed for
-    # navigationally significant water only -- and the ladder's gap gate reads
-    # this number to decide whether another rung has to fill the rest.
-    coverage = painted_fraction(array)
-    record_provenance({
-        "vertical_datum": "NAVD88",
-        "tile_count": len(painted_rows),
-        "resolution_tiers": sorted({r["resolution"] for r in painted_rows if r["resolution"]}),
-        "coverage_fraction": coverage,
-        "rung_coverage": {"bluetopo": coverage},
-    })
+    record_item_metadata([row["item"] for row in painted_rows], [row["footprint"] for row in painted_rows])
     logger.info(
-        "fetch_bluetopo: %d/%d tiles painted, tiers=%s, painted bed over the AOI "
-        "%.3f", len(painted_rows), len(rows),
-        sorted({r["resolution"] for r in painted_rows}), coverage,
+        "fetch_bluetopo: %d/%d tiles painted, tiers=%s",
+        len(painted_rows), len(rows), sorted({r["resolution"] for r in painted_rows}),
     )
     return array, transform, crs
 
@@ -369,31 +360,13 @@ def read_bluetopo(
 
 
 @register_hook("bluetopo.envelope")
-def envelope_bluetopo(
-    spec: Any,
-    params: dict[str, Any],
-    layer: Any,
-    data: bytes | None,
-    provenance: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Build the ``BlueTopoResult`` fields from the recorded fetch provenance."""
+def envelope_bluetopo(spec: Any, params: dict[str, Any], layer: Any, data: bytes | None) -> dict[str, Any]:
+    """The layer's id and name."""
     b = tuple(float(v) for v in params["bbox"])
-    prov = provenance or {}
-    coverage = prov.get("rung_coverage")
-    tiers = prov.get("resolution_tiers") or []
     return {
         "layer_id": f"bluetopo-{b[0]:.4f}-{b[1]:.4f}-{b[2]:.4f}-{b[3]:.4f}",
         "name": (
             "NOAA BlueTopo bathymetry (NAVD88 m, positive-up) -- bbox "
             f"({b[0]:.2f},{b[1]:.2f},{b[2]:.2f},{b[3]:.2f})"
-        ),
-        "vertical_datum": str(prov.get("vertical_datum", "NAVD88")),
-        "tile_count": int(prov.get("tile_count", 0)),
-        "resolution_tiers": [str(t) for t in tiers],
-        "coverage_fraction": float(prov.get("coverage_fraction", 0.0)),
-        "rung_coverage": (
-            {str(k): float(v) for k, v in coverage.items()}
-            if isinstance(coverage, dict) and coverage
-            else None
         ),
     }

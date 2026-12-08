@@ -27,8 +27,6 @@ access:
     emit_bbox: true
     ext: fgb
     layer_type: vector
-    provenance: true
-    result_model: StormTracksLayerURI
     role: primary
     style:
       kind: reference

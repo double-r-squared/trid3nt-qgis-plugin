@@ -72,13 +72,16 @@ def test_coverage_is_the_painted_bed_not_the_delivered_footprint() -> None:
     nodata: BlueTopo publishes bed for navigationally significant water only, and
     crediting the footprint reported a bed the programme does not publish."""
     numpy = pytest.importorskip("numpy")
+    from rasterio.crs import CRS
+    from rasterio.transform import from_origin
 
+    from trid3nt.routines._raster_layers import measures
+
+    crs, transform = CRS.from_epsg(32616), from_origin(0.0, 10.0, 1.0, 1.0)
     grid = numpy.full((10, 10), 1.0, dtype="float32")
     grid[:, :4] = numpy.float32("nan")  # a delivered tile, 40% of it unpainted
-    assert _tile_mosaic.painted_fraction(grid) == pytest.approx(0.60)
-    assert _tile_mosaic.painted_fraction(
-        numpy.full((4, 4), numpy.float32("nan"))) == 0.0
-    assert _tile_mosaic.painted_fraction(numpy.zeros((0, 0))) == 0.0
+    assert measures(grid, crs, transform)["coverage_fraction"] == pytest.approx(0.60)
+    assert measures(numpy.full((4, 4), numpy.float32("nan")), crs, transform)["coverage_fraction"] == 0.0
 
 
 def test_an_aoi_named_no_crs_is_gridded_in_its_own_utm_zone() -> None:
@@ -108,28 +111,6 @@ def test_a_tile_window_holds_the_grid_and_one_source_cell_beyond_it() -> None:
     assert values.shape == (9, 9)
     assert transform.c == pytest.approx(0.0) and transform.f == pytest.approx(0.9)
     assert transform.c + values.shape[1] * transform.a >= 0.75 + 0.1 - 1e-9
-
-
-def test_a_half_nan_tile_grades_the_gap_gate_on_what_it_painted(
-    monkeypatch: pytest.MonkeyPatch, tile_scheme: Path
-) -> None:
-    """The whole chain on one synthetic tile: half the AOI painted, so the rung
-    reports 0.50 and the ladder gate calls it a gap rather than a whole bed."""
-    numpy = pytest.importorskip("numpy")
-
-    half = numpy.full((8, 8), 3.0, dtype="float32")
-    half[:4, :] = numpy.float32("nan")
-    monkeypatch.setattr(bt, "assert_navd88_tile", lambda _p: "NAVD88")
-    monkeypatch.setattr(
-        bt, "mosaic",
-        lambda sources, *_a, **_kw: (half, None, "EPSG:4326",
-                                     [True] * len(sources)))
-    recorded: dict = {}
-    monkeypatch.setattr(bt, "record_provenance", recorded.update)
-
-    bt.read_bluetopo(None, {"bbox": (-85.6, 30.0, -85.3, 30.1)}, timeout_s=10.0)
-    assert recorded["coverage_fraction"] == pytest.approx(0.50)
-    assert recorded["rung_coverage"] == {"bluetopo": pytest.approx(0.50)}
 
 
 def test_an_aoi_no_delivered_tile_reaches_refuses_by_name(
@@ -184,22 +165,26 @@ def test_a_tile_that_states_no_navd88_refuses_rather_than_merging(
     assert excinfo.value.error_code == "BLUETOPO_DATUM_MISMATCH"
 
 
-def test_the_envelope_states_the_datum_in_provenance() -> None:
-    fields = bt.envelope_bluetopo(
-        None, {"bbox": COASTAL_AOI}, None, None,
-        provenance={
-            "vertical_datum": "NAVD88", "tile_count": 3,
-            "resolution_tiers": ["4m", "8m"], "coverage_fraction": 0.87,
-            "rung_coverage": {"bluetopo": 0.87},
-        },
-    )
-    assert fields["vertical_datum"] == "NAVD88"
-    assert fields["tile_count"] == 3
-    assert fields["resolution_tiers"] == ["4m", "8m"]
-    assert fields["coverage_fraction"] == pytest.approx(0.87)
+def test_the_envelope_names_the_layer_and_states_nothing_it_can_measure() -> None:
+    fields = bt.envelope_bluetopo(None, {"bbox": COASTAL_AOI}, None, None)
+    assert set(fields) == {"layer_id", "name"}
     assert "NAVD88" in fields["name"]
 
 
+def test_the_tiles_that_painted_are_recorded_as_the_scheme_states_them(
+    monkeypatch: pytest.MonkeyPatch, tile_scheme: Path
+) -> None:
+    numpy = pytest.importorskip("numpy")
+    recorded: dict = {}
+    monkeypatch.setattr(bt, "assert_navd88_tile", lambda _p: "NAVD88")
+    monkeypatch.setattr(bt, "record_item_metadata",
+                        lambda items, footprints: recorded.update(items=items, footprints=footprints))
+    monkeypatch.setattr(bt, "mosaic", lambda sources, *_a, **_kw: (
+        numpy.full((4, 4), 3.0, dtype="float32"), None, "EPSG:4326", [True, False][:len(sources)]
+        + [False] * (len(sources) - 2)))
+    bt.read_bluetopo(None, {"bbox": (-85.6, 30.0, -85.3, 30.1)}, timeout_s=10.0)
+    assert len(recorded["items"]) == 1 == len(recorded["footprints"])
+    assert recorded["items"][0]["GeoTIFF_Link"] and "geometry" not in recorded["items"][0]
 
 
 def test_the_bed_resolution_lever_is_resolution_m_from_the_spec_to_the_merge(
@@ -216,7 +201,7 @@ def test_the_bed_resolution_lever_is_resolution_m_from_the_spec_to_the_merge(
 
     passed: dict = {}
     monkeypatch.setattr(bt, "assert_navd88_tile", lambda _p: "NAVD88")
-    monkeypatch.setattr(bt, "record_provenance", lambda _fields: None)
+    monkeypatch.setattr(bt, "record_item_metadata", lambda *_a: None)
     monkeypatch.setattr(
         bt, "mosaic",
         lambda sources, *_a, **kw: (passed.update(kw)
@@ -235,8 +220,7 @@ def test_a_bed_resolution_that_is_not_a_cell_size_refuses_by_the_lever_name() ->
     assert "resolution_m" in str(excinfo.value)
 
 
-def test_the_bluetopo_spec_declares_the_delegate_hooks_and_the_result_model() -> None:
-    from trid3nt_contracts.execution import LAYER_RESULT_MODELS
+def test_the_bluetopo_spec_declares_the_delegate_hooks() -> None:
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
@@ -245,7 +229,6 @@ def test_the_bluetopo_spec_declares_the_delegate_hooks_and_the_result_model() ->
     assert spec.hooks.delegate == "bluetopo.read"
     assert spec.hooks.delegate_validate == "bluetopo.validate"
     assert spec.hooks.envelope == "bluetopo.envelope"
-    assert spec.output.result_model in LAYER_RESULT_MODELS
     assert spec.normalize.datum == "NAVD88"
 
 

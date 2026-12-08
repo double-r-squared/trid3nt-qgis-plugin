@@ -2,16 +2,12 @@
 
 ``pre_resolve`` normalizes the dataset alias, parses the vintage year and names the
 coverage that vintage is published as; ``read`` is the one socketed step, a WCS
-1.0.0 GetCoverage over the quantized box at the asked spacing; ``envelope`` builds
-the validation sidecar the downstream builder reads."""
+1.0.0 GetCoverage over the quantized box at the asked spacing; ``envelope`` names the
+layer and states a coarsening."""
 
 # The resolution asked is the resolution served and the resolution keyed. Only the
-# 30 m native floor moves a request, and the sidecar states it; a bbox needing more
+# 30 m native floor moves a request, and a note states it; a bbox needing more
 # pixels per axis than the service serves refuses on the row's own max_px.
-#
-# The sidecar fields -- vintage year, dataset, source, effective and native resolution,
-# whether it was downsampled and the note saying so -- live on the result SUBCLASS,
-# because ``LayerURI`` is a frozen extra-forbid contract.
 
 from __future__ import annotations
 
@@ -19,6 +15,7 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
+from ...cache import record_response
 from ..._fetch_common import (
     MAX_PX_PER_AXIS, bbox_pixel_dims, enforce_pixel_budget, round_bbox_to_resolution)
 from ..._router import hooks as _hooks
@@ -125,13 +122,14 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
         "FORMAT": str(wcs.get("image_format", "GeoTIFF")),
     }
     try:
-        body, content_type, _url = get_bytes(
+        body, content_type, answered = get_bytes(
             get_client(), str(spec.endpoints["data"].url), params=query,
             headers={"User-Agent": spec.auth.user_agent})
     except TransportError as exc:
         raise router_upstream_error(
             spec.error_code_prefix,
             f"MRLC WCS GetCoverage failed for bbox={bbox}: {exc}")
+    record_response(answered, content_type)
     # A logical WCS error answers HTTP 200 with an XML exception body, refused verbatim.
     if "tiff" not in (content_type or "").lower():
         raise router_upstream_error(
@@ -153,25 +151,15 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
 
 @_hooks.register_hook("landcover.envelope")
 def envelope(spec: SourceSpec, params: dict[str, Any], layer: Any, data: bytes | None) -> dict[str, Any]:
-    """The Manning's-validation sidecar (-> LandcoverResult)."""
+    """The layer's name, and the note a coarsening above native carries."""
     vintage_year = int(params["vintage_year"])
     effective_res = int(params["resolution_m"])
     downsampled = bool(params.get("downsampled"))
-    note = None
+    out: dict[str, Any] = {
+        "name": f"NLCD Land Cover ({vintage_year})" + (f" at {effective_res} m" if downsampled else "")}
     if downsampled:
-        note = (
+        out["notes"] = [
             f"Landcover fetched at the {effective_res} m asked for (NLCD native is {_NATIVE_RES_M} m). "
             "NLCD class codes are preserved (nearest-neighbor resampling on the export grid). "
-            "Category boundaries are approximate at this scale."
-        )
-    name = f"NLCD Land Cover ({vintage_year})" + (f" at {effective_res} m" if downsampled else "")
-    return {
-        "name": name,
-        "nlcd_vintage_year": vintage_year,
-        "dataset": str(params["dataset"]),
-        "source": "mrlc-wcs",
-        "effective_resolution_m": effective_res,
-        "native_resolution_m": _NATIVE_RES_M,
-        "downsampled": downsampled,
-        "downsampling_note": note,
-    }
+            "Category boundaries are approximate at this scale."]
+    return out

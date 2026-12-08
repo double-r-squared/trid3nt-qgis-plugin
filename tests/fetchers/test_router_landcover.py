@@ -17,7 +17,7 @@ import pytest
 import rasterio
 from rasterio.io import MemoryFile
 
-from trid3nt_contracts.execution import LandcoverResult
+from trid3nt_contracts.execution import LayerURI
 from trid3nt.sources._fetch_common import (
     PixelBudgetExceededError,
     round_bbox_to_resolution,
@@ -119,7 +119,6 @@ def test_spec_identity(spec):
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "LANDCOVER"
     assert spec.source_class == "landcover"
-    assert spec.output.result_model == "LandcoverResult"
     assert spec.output.style["kind"] == "classed"
     assert [11, 11, "#476ba0", "Open Water"] in spec.output.style["classes"]
     assert spec.output.role == "input"
@@ -197,19 +196,19 @@ def test_full_route_asks_the_wcs_and_folds_the_background(spec, monkeypatch):
     _patch_router_cache(monkeypatch, store)  # replaces the autouse store with this one
 
     out = _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 30})
-    assert isinstance(out, LandcoverResult)
+    assert type(out) is LayerURI
     assert out.layer_type == "raster"
     assert out.style["kind"] == "classed"
     assert out.role == "input"
     assert out.units == "nlcd_class_code"
     assert out.uri.startswith("s3://")
-    assert out.nlcd_vintage_year == 2021
-    assert out.dataset == "nlcd_2021"
-    assert out.source == "mrlc-wcs"
-    assert out.effective_resolution_m == 30
-    assert out.native_resolution_m == 30
-    assert out.downsampled is False
-    assert out.downsampling_note is None
+    assert out.name == "NLCD Land Cover (2021)"
+    assert out.notes == []
+    # What the delivered grid measures: nothing here is declared.
+    with MemoryFile(next(iter(store.values()))) as mem, mem.open() as delivered:
+        assert out.resolution_m == pytest.approx(abs(delivered.transform.e) * 111_320.0, rel=1e-3)
+    assert 0.0 < out.coverage_fraction <= 1.0
+    assert out.crs_authid == "EPSG:4326"
 
     assert asked["_url"] == "https://www.mrlc.gov/geoserver/mrlc_display/wcs"
     assert asked["_user_agent"] == spec.auth.user_agent
@@ -252,8 +251,7 @@ def test_the_grid_asked_is_the_grid_the_session_wrote(spec, monkeypatch, res):
 def test_a_finer_ask_than_native_is_served_at_native(spec, monkeypatch):
     q = round_bbox_to_resolution(tuple(_FORT_MYERS), 30)
     asked = _patch_wcs(monkeypatch, _classified_nlcd(q))
-    out = _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 10})
-    assert out.effective_resolution_m == 30
+    _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 10})
     assert (int(asked["WIDTH"]), int(asked["HEIGHT"])) == _grid_the_session_wrote(q, 30)
 
 

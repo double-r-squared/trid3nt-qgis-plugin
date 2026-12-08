@@ -18,15 +18,6 @@ __all__ = [
     "RunResult",
     "LegendKey",
     "LayerURI",
-    "HighWaterMarksLayerURI",
-    "FaultSourcesResult",
-    "FloodExtentObservationResult",
-    "LandcoverResult",
-    "DemLayerURI",
-    "BlueTopoResult",
-    "StormTracksLayerURI",
-    "NWMStreamflowLayerURI",
-    "LAYER_RESULT_MODELS",
 ]
 
 
@@ -141,6 +132,11 @@ class LayerURI(ContractModel):
     #: ``vertical_datum`` reads it on ``datum_offset_frame``. The two ride together; None is none published.
     datum_offset_m: float | None = None
     datum_offset_frame: str | None = None
+    #: The JSON beside the cached data holding what the source returned about itself, verbatim; None when the source returned none.
+    metadata_uri: str | None = None
+    #: MEASURED off the data, never declared: the share of the requested area that holds a value, and the cell spacing delivered, in metres.
+    coverage_fraction: float | None = None
+    resolution_m: float | None = None
 
     @classmethod
     def published(cls, prefix: str, *, seed: str, **fields: Any) -> "LayerURI":
@@ -153,127 +149,3 @@ def layer_seed() -> str:
     import uuid
 
     return uuid.uuid4().hex[:8]
-
-
-# LayerURI subclass result models: a source whose result carries business fields computed after
-# serialization names its subclass in source.yaml; ``LAYER_RESULT_MODELS`` is the name -> class table.
-
-
-class HighWaterMarksLayerURI(LayerURI):
-    """A high-water-mark point layer plus its survey-quality envelope."""
-
-    n_marks: int = 0
-    event: str | None = None
-    #: ``{label: count}`` over surveyor accuracy, mark type and vertical datum.
-    quality_breakdown: dict[str, int] = {}
-    type_breakdown: dict[str, int] = {}
-    datum_summary: dict[str, int] = {}
-    #: Water-surface elevation above the stated datum, not a depth above ground, so a comparison never pairs it with a model depth raster.
-    observed_quantity: str = "water_surface_elevation"
-    caveats: list[str] = []
-
-
-class FaultSourcesResult(LayerURI):
-    """An active-fault trace layer plus the kinematic source records."""
-
-    catalog: str = "gem"
-    #: Always equals ``len(faults)``.
-    fault_count: int = 0
-    faults: list[dict] = []
-    source: str = "GEM Global Active Faults (harmonized)"
-    #: Names the traces carried without a source record; an empty AOI returns a bare record instead of a layer.
-    note: str | None = None
-
-
-class FloodExtentObservationResult(LayerURI):
-    """An OBSERVED flood-extent layer plus its observation envelope."""
-
-    product: str = "MCDWD_L3_F3_NRT"
-    observation_date: str | None = None
-    #: ``{class_label: pixel_count}``, nodata excluded.
-    class_breakdown: dict[str, int] = {}
-    #: The flood classes only, not every wet class.
-    flood_pixel_count: int = 0
-    flood_area_km2: float | None = None
-    #: The detection limits and the provisional status, stated on the result.
-    caveats: list[str] = []
-
-
-class LandcoverResult(LayerURI):
-    """A landcover layer plus the sidecar a roughness mapping is validated on.
-    The base layer is a frozen ``extra="forbid"`` contract, so carrying the
-    vintage here keeps it typed rather than wrapped in a dict beside it."""
-
-    #: The vintage the roughness mapping is validated against; None for a dataset with no such mapping.
-    nlcd_vintage_year: int | None = None
-    dataset: str = "nlcd_2021"
-    source: str = "mrlc-wcs"
-    #: The pixel spacing actually DELIVERED, against the dataset's native.
-    effective_resolution_m: int = 30
-    native_resolution_m: int = 30
-    #: True when coarsened above native for a large AOI, with the caveat in the note.
-    downsampled: bool = False
-    downsampling_note: str | None = None
-
-
-class DemLayerURI(LayerURI):
-    """A NO-FIELD subclass, carrying nothing beyond the base layer and
-    serializing identically. It exists only because the seam that overrides an
-    emitted layer id and name must be declared together with a result model."""
-
-
-class BlueTopoResult(LayerURI):
-    """A bathymetric surface layer plus its fetch-time provenance.
-    Every field reports what the tile scheme said and what actually painted,
-    never what was asked for.
-    """
-
-    #: The datum read off the tiles that painted, verbatim; orthometric rather than tidal, so it merges with a land DEM unconverted.
-    vertical_datum: str = "NAVD88"
-    tile_count: int = 0
-    #: The tile scheme's own resolution labels; a merge may span tiers.
-    resolution_tiers: list[str] = Field(default_factory=list)
-    #: Share of the requested AOI the footprints cover; bathymetry-only and on navigable water, so a shore-spanning AOI is partial by construction, not a failure.
-    coverage_fraction: float = 0.0
-    #: The MEASURED share each ladder rung's source painted, by rung name.
-    rung_coverage: dict[str, float] | None = None
-
-
-class StormTracksLayerURI(LayerURI):
-    """A storm-track layer plus the fetch-time provenance of which mode served.
-    The provenance travels the recorder channel, so it survives a cache hit that
-    never re-runs the fetch; without a sidecar these DEFAULTS hold."""
-
-    #: ``"active"`` (a live feed) or ``"historical"`` (an archive).
-    mode: str = "historical"
-    #: Distinct storms in the layer, and the names or ids attributed to them.
-    storm_count: int = 0
-    storm_names: list[str] = []
-
-
-class NWMStreamflowLayerURI(LayerURI):
-    """A point-streamflow layer plus the fetch-time provenance of a COMPOSITE.
-    ``reference_time`` is unrecoverable from the produced file, so the recorder
-    channel is what makes it survive a cache hit."""
-
-    #: The model configuration that served.
-    product: str = "analysis_assim"
-    #: The resolved cycle's ISO valid time. ``None`` on a pre-channel object.
-    reference_time: str | None = None
-    #: Joined reach points in the layer, against the reach ids the bbox sample
-    #: discovered. The second is always >= the first.
-    reach_count: int = 0
-    nldi_comids_discovered: int = 0
-
-
-#: name -> subclass; a name absent from this table is a registration error, not a fallback.
-LAYER_RESULT_MODELS: dict[str, type[LayerURI]] = {
-    "HighWaterMarksLayerURI": HighWaterMarksLayerURI,
-    "FaultSourcesResult": FaultSourcesResult,
-    "FloodExtentObservationResult": FloodExtentObservationResult,
-    "LandcoverResult": LandcoverResult,
-    "DemLayerURI": DemLayerURI,
-    "BlueTopoResult": BlueTopoResult,
-    "StormTracksLayerURI": StormTracksLayerURI,
-    "NWMStreamflowLayerURI": NWMStreamflowLayerURI,
-}

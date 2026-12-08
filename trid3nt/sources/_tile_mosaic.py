@@ -29,7 +29,6 @@ __all__ = [
     "target_grid",
     "mosaic",
     "own_utm",
-    "painted_fraction",
 ]
 
 
@@ -236,13 +235,3 @@ def mosaic(sources: list[str], target_crs: str,
             f"{source or 'this source'}: every one of {len(sources)} tiles was "
             f"empty, unreadable or outside {bbox!r}")
     return grid, dst_transform, target_crs, painted
-
-
-def painted_fraction(array: Any) -> float:
-    """The share of the AOI grid carrying a real value: a measure of what was PAINTED, not of a delivered footprint."""
-    import numpy as np
-
-    grid = np.asarray(array, dtype="float64")
-    if grid.size == 0:
-        return 0.0
-    return float(np.count_nonzero(np.isfinite(grid)) / grid.size)

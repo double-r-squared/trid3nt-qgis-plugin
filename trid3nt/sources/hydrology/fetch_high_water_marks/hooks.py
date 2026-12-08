@@ -6,7 +6,6 @@ geo-referencing of each mark -- and four things it does not own ride here."""
 from __future__ import annotations
 
 import json
-from collections import Counter
 from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
@@ -200,26 +199,11 @@ def _records_from_fgb(data: bytes) -> list[dict[str, Any]]:
 def envelope(
     spec: SourceSpec, params: dict[str, Any], layer: Any, data: bytes | None
 ) -> dict[str, Any]:
-    """Compute the HWM survey-quality envelope from the produced FGB bytes."""
+    """The layer's name, its units, and the notes: the survey scope, what the elevation is, the detection caveats and the survey-quality counts."""
     recs = _records_from_fgb(data) if data else []
     n_marks = len(recs)
-    quality = dict(Counter(r.get("quality") or "Unknown/Historical" for r in recs))
-    types = dict(Counter(r.get("hwm_type") or "Unspecified" for r in recs))
-    datum = dict(Counter(r.get("vertical_datum") or "unspecified" for r in recs))
-
-    caveats = list(_CAVEATS)
-    n_hist = quality.get("Unknown/Historical", 0)
-    if n_hist:
-        caveats.append(
-            f"{n_hist} of {n_marks} mark(s) are 'Unknown/Historical' quality "
-            "(no stated accuracy)."
-        )
-    datums = [d for d in datum if d != "unspecified"]
-    if len(datums) > 1:
-        caveats.append(
-            f"Marks span multiple vertical datums {sorted(datums)}; reconcile "
-            "to ONE datum before comparing against a model."
-        )
+    n_hist = sum(1 for r in recs if not r.get("quality") or r["quality"] == "Unknown/Historical")
+    datums = sorted({r["vertical_datum"] for r in recs if r.get("vertical_datum")})
 
     event_name = params.get("event_name")
     if event_name:
@@ -234,17 +218,15 @@ def envelope(
         "quantity='water_surface_elevation'. It is NOT a depth above ground; "
         "pair it against a model flood-DEPTH raster only through the "
         "calibration subsystem, which converts WSE to depth with a DEM.",
+        *_CAVEATS,
     ]
-
+    if n_hist:
+        notes.append(f"{n_hist} of {n_marks} mark(s) are 'Unknown/Historical' quality (no stated accuracy).")
+    if len(datums) > 1:
+        notes.append(
+            f"Marks span multiple vertical datums {datums}; reconcile to ONE datum before comparing against a model.")
     return {
         "name": f"USGS high-water marks ({n_marks})",
         "units": "ft (peak elevation; see vertical_datum)",
-        "n_marks": n_marks,
-        "event": event_name,
-        "quality_breakdown": quality,
-        "type_breakdown": types,
-        "datum_summary": datum,
-        "observed_quantity": "water_surface_elevation",
-        "caveats": caveats,
         "notes": notes,
     }

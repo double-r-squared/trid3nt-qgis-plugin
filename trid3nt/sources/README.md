@@ -15,6 +15,7 @@ The session's `fetch` tool resolves a source or held request through this catalo
 | `_proj_grids.py` | The offline vertical seam: NGVD29, NAVD88 and EGM2008 heights converted per point on PROJ grids `scripts/fetch_proj_grids.sh` installs (`TRID3NT_PROJ_GRIDS`, else `third_party/proj`). |
 | `us_states.py` | US state and NWS area-code resolution, shared by the alert fetchers. |
 | `cache.py` | The cache shim - content-addressed read-through / write-on-miss, the sole writer of the cache bucket's `cache/` prefix, and the read of that address back to the dataset and key it names. |
+| `metadata.py` | The reader of a layer's metadata sidecar: what its source returned about itself, and the item behind a point. |
 | `_slab2_grids.py` | The USGS Slab2 seam: the subduction-interface depth, strike and dip grids of every zone, read at a place. |
 | `_tile_mosaic.py` | Many georeferenced tiles onto one AOI grid: the shared raster-row mechanic. |
 | `us_state_envelopes.py` | The envelope of every US state and territory, and of the conterminous United States; generated, never edited by hand. |

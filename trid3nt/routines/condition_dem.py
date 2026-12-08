@@ -11,13 +11,15 @@ import tempfile
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
+
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.inputs.geometry import source_uri
 from trid3nt.routines import OpsError
 from trid3nt.routines._hydrology_common import write_cog, write_conditioned_dem
-from trid3nt.routines._raster_layers import bbox_4326
+from trid3nt.routines._raster_layers import measures
 from trid3nt.entries import register_entry
 
 __all__ = ["conditioned_dem", "condition_dem"]
@@ -53,7 +55,6 @@ def conditioned_dem(dem: Any, *, output_dir: str | None = None) -> LayerURI:
             with rasterio.open(conditioned) as src:
                 values = src.read(1)
                 crs, transform, nodata = src.crs, src.transform, src.nodata
-                width, height = src.width, src.height
             seed = layer_seed()
             out_uri = write_cog(
                 values, crs=crs, transform=transform, prefix="conditioned_dem",
@@ -70,7 +71,7 @@ def conditioned_dem(dem: Any, *, output_dir: str | None = None) -> LayerURI:
         layer_type="raster", uri=out_uri, style=_said(held, "style"), role="primary",
         units=_said(held, "units"), quantity=_said(held, "quantity"),
         vertical_datum=_said(held, "vertical_datum"),
-        bbox=bbox_4326(crs, transform, width, height),
+        **measures(values.astype("float64") if nodata is None else np.where(values == nodata, np.nan, values), crs, transform),
         notes=["Pits, depressions and flats conditioned with pysheds."],
     )
 

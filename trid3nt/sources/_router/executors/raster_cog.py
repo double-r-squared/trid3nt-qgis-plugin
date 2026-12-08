@@ -15,6 +15,7 @@ from typing import Any
 from trid3nt_contracts.source_spec import SourceSpec
 
 from trid3nt.cog import array_to_cog_bytes
+from trid3nt.sources.cache import record_response
 
 from ..errors import (
     RouterError,
@@ -997,13 +998,14 @@ def _imageserver_export_bytes(spec: SourceSpec, params: dict[str, Any]) -> bytes
 
     ua = spec.auth.user_agent if spec.auth else "trid3nt_default"
     try:
-        body, content_type, _ = get_bytes(
+        body, content_type, answered = get_bytes(
             get_client(), url, headers={"User-Agent": ua}, params=query
         )
     except TransportError as exc:
         raise router_upstream_error(
             spec.error_code_prefix, f"ImageServer request failed url={url}: {exc}"
         )
+    record_response(answered, content_type)
 
     ct = (content_type or "").lower()
     if "json" in ct or body[:1] == b"{":

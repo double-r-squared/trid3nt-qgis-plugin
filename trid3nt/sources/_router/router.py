@@ -473,9 +473,9 @@ def _route(
         assert result.data is not None, "record source is cacheable; data must be set"
         return json.loads(result.data.decode("utf-8"))
 
-    # A recorder rides through read_through so the delegate's provenance is persisted fresh and
+    # A recorder rides through read_through so what the executor recorded is persisted fresh and
     # replayed on a cache hit.
-    recorder = ProvenanceRecorder() if spec.output.provenance else None
+    recorder = ProvenanceRecorder()
     result = read_through(
         metadata=metadata,
         params=params,
@@ -492,6 +492,8 @@ def _route(
         from .hooks import resolve_hook
         return resolve_hook(vbe)(spec, params)
     layer = build_layer_uri(spec, params, result.uri)
+    if result.metadata_uri:
+        layer = layer.model_copy(update={"metadata_uri": result.metadata_uri})
     if result.data and any(row.datum == PER_RECORD for row in spec.coverage):
         layer = layer.model_copy(update=_stated_by_records(result.data))
     # bbox_from_features reads the produced FGB so the stamp is consistent across cache paths.
@@ -500,10 +502,14 @@ def _route(
         extent = _extent_from_fgb(result.data, float(bff.get("pad", 0.1)))
         if extent is not None:
             layer = layer.model_copy(update={"bbox": extent})
-    # An envelope hook may ADD fields; uri/layer_type are dropped so it can never flip an error
-    # to success or re-point the layer.
+    # An envelope hook may state fields over the router's own; uri/layer_type are dropped so it can never
+    # flip an error to success or re-point the layer.
     if spec.hooks is not None and spec.hooks.envelope:
         layer = _apply_envelope(spec, params, layer, result.data, result.provenance)
+    if spec.output.layer_type == "raster" and result.data:
+        from trid3nt.routines._raster_layers import measured
+
+        layer = measured(layer, result.data, aoi=_aoi(spec, params), extent=spec.output.emit_bbox)
     # The door hands the fetched layer to the registered display (DISPLAY_FETCHED); the fetcher itself
     # shows nothing, and a display never fails the fetch.
     from trid3nt.render.display import fetched
@@ -534,6 +540,14 @@ def _stated_by_records(data: bytes) -> dict[str, Any]:
 _ENVELOPE_PROTECTED_KEYS = ("uri", "layer_type")
 
 
+def _aoi(spec: SourceSpec, params: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    """The bbox the caller asked this source to cover, in lon/lat."""
+    for name, declared in spec.params.items():
+        if declared.type == "bbox" and params.get(name) is not None:
+            return tuple(float(v) for v in params[name])  # type: ignore[return-value]
+    return None
+
+
 def _apply_envelope(
     spec: SourceSpec,
     params: dict[str, Any],
@@ -541,12 +555,10 @@ def _apply_envelope(
     data: bytes | None,
     provenance: dict[str, Any] | None = None,
 ) -> LayerURI:
-    """Build the row's ``output.result_model`` subclass via the pure envelope hook; ``uri`` and ``layer_type`` are stripped."""
+    """The layer with the fields the pure envelope hook states over the router's own; ``uri`` and ``layer_type`` are stripped."""
 
     # The provenance dict is passed only to a hook that DECLARES a ``provenance`` parameter.
     import inspect
-
-    from trid3nt_contracts.execution import LAYER_RESULT_MODELS
 
     from .hooks import resolve_hook
 
@@ -556,16 +568,10 @@ def _apply_envelope(
     else:
         extra = hook(spec, params, layer, data)
     if not isinstance(extra, dict):
-        extra = {}
-    extra = {k: v for k, v in extra.items() if k not in _ENVELOPE_PROTECTED_KEYS}
-    model_name = spec.output.result_model
-    cls = LAYER_RESULT_MODELS.get(model_name) if model_name else None
-    if cls is None:
-        # No declared subclass: overlay the non-protected extra onto the base LayerURI.
-        base_fields = set(type(layer).model_fields)
-        safe = {k: v for k, v in extra.items() if k in base_fields}
-        return layer.model_copy(update=safe) if safe else layer
-    return cls(**{**layer.model_dump(), **extra})
+        return layer
+    base_fields = set(type(layer).model_fields)
+    safe = {k: v for k, v in extra.items() if k in base_fields and k not in _ENVELOPE_PROTECTED_KEYS}
+    return layer.model_copy(update=safe) if safe else layer
 
 
 def _fgb_feature_count(data: bytes) -> int:

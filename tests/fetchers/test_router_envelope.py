@@ -1,8 +1,7 @@
 """Offline tests for the LayerURI-envelope seam, with no live calls.
 
-Covers the post-emit hook contract - the registration pairing of the hook with
-its result model, the honesty-floor protected-key strip and the strict no-op for
-a row that declares neither - and one fold end to end: the event resolve, the
+Covers the post-emit hook contract - the honesty-floor protected-key strip, the base-field-only
+overlay and the strict no-op for a row that declares no envelope - and one fold end to end: the event resolve, the
 query scope with its outside gate, the clip and empty delegate, and the read back."""
 
 from __future__ import annotations
@@ -11,11 +10,8 @@ import json
 
 import pytest
 
-from trid3nt_contracts.execution import (
-    LAYER_RESULT_MODELS,
-    HighWaterMarksLayerURI,
-    LayerURI,
-)
+from trid3nt_contracts import execution
+from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router as _router_mod
@@ -89,19 +85,20 @@ def test_envelope_hook_registered():
     assert has_hook("usgs_stn_hwm.envelope") and callable(resolve_hook("usgs_stn_hwm.envelope"))
 
 
-def test_result_model_in_contract_registry():
-    assert LAYER_RESULT_MODELS["HighWaterMarksLayerURI"] is HighWaterMarksLayerURI
+def test_no_result_model_remains():
+    """A layer is a LayerURI and nothing else: no subclass table, no row naming one."""
+    assert not hasattr(execution, "LAYER_RESULT_MODELS")
+    assert not [name for name, held in vars(execution).items()
+                if isinstance(held, type) and held is not LayerURI and issubclass(held, LayerURI)]
+    assert not [s.name for s in _SPECS.values() if "result_model" in s.output.model_dump()]
 
 
-def test_hwm_spec_declares_envelope_and_result_model():
+def test_hwm_spec_declares_the_envelope():
     assert _HWM.hooks.envelope == "usgs_stn_hwm.envelope"
-    assert _HWM.output.result_model == "HighWaterMarksLayerURI"
 
 
 def test_envelope_is_strict_no_op_for_priors():
-    """Only the folds that declare BOTH an envelope hook and a result model do anything.
-
-    Every other row leaves both unset, and the seam is a no-op for it."""
+    """Only the folds that declare an envelope hook state fields over the router's own; every other row leaves it unset."""
     envelope_folds = {
         "fetch_high_water_marks", "fetch_fault_sources",
         "fetch_landcover", "fetch_flood_extent_observation",
@@ -109,25 +106,7 @@ def test_envelope_is_strict_no_op_for_priors():
         "fetch_storm_tracks_ibtracs", "fetch_storm_tracks_nhc_current", "fetch_noaa_nwm_streamflow",
     }
     with_env = {s.name for s in _SPECS.values() if s.hooks is not None and s.hooks.envelope}
-    with_rm = {s.name for s in _SPECS.values() if s.output.result_model}
     assert with_env == envelope_folds
-    assert with_rm == envelope_folds
-
-
-def test_validate_rejects_unknown_result_model():
-    bad = _HWM.model_copy(
-        update={"output": _HWM.output.model_copy(update={"result_model": "GhostResult"})}
-    )
-    with pytest.raises(HookResolutionError):
-        reg._validate_hooks(bad)
-
-
-def test_validate_rejects_envelope_without_result_model():
-    bad = _HWM.model_copy(
-        update={"output": _HWM.output.model_copy(update={"result_model": None})}
-    )
-    with pytest.raises(HookResolutionError):
-        reg._validate_hooks(bad)
 
 
 def test_validate_rejects_unknown_envelope_hook():
@@ -140,12 +119,12 @@ def test_validate_rejects_unknown_envelope_hook():
 
 def test_apply_envelope_strips_protected_keys():
     """A hook that tries to re-point uri / flip layer_type cannot: the router
-    drops those keys before constructing the result model (honesty floor)."""
+    drops those keys, and a key that is no LayerURI field, before overlaying the rest (honesty floor)."""
     from trid3nt.sources._router.hooks import register_hook
 
     @register_hook("test_envelope.evil")
     def _evil(spec, params, layer, data):  # noqa: ANN001
-        return {"uri": "s3://evil/hijack.fgb", "layer_type": "raster", "n_marks": 3}
+        return {"uri": "s3://evil/hijack.fgb", "layer_type": "raster", "n_marks": 3, "name": "stated"}
 
     spec = _HWM.model_copy(
         update={"hooks": _HWM.hooks.model_copy(update={"envelope": "test_envelope.evil"})}
@@ -154,10 +133,11 @@ def test_apply_envelope_strips_protected_keys():
         layer_id="x", name="n", layer_type="vector", uri="s3://real/ok.fgb",
     )
     out = _router_mod._apply_envelope(spec, {"bbox": _BBOX}, base, b"")
-    assert isinstance(out, HighWaterMarksLayerURI)
+    assert type(out) is LayerURI
     assert out.uri == "s3://real/ok.fgb"   # protected: NOT hijacked
     assert out.layer_type == "vector"       # protected: NOT flipped
-    assert out.n_marks == 3                 # additive field DID land
+    assert out.name == "stated"             # a LayerURI field DID land
+    assert not hasattr(out, "n_marks")      # a key the layer has no field for is dropped
 
 
 
@@ -237,18 +217,13 @@ def test_envelope_end_to_end_from_fgb(monkeypatch):
     out = _router_mod._apply_envelope(
         _HWM, {"bbox": _BBOX, "event_id": 7, "event_name": "2018 Michael"}, base, data
     )
-    assert isinstance(out, HighWaterMarksLayerURI)
-    assert out.n_marks == 2
-    assert out.event == "2018 Michael"
-    assert out.observed_quantity == "water_surface_elevation"
+    assert type(out) is LayerURI
     assert out.name == "USGS high-water marks (2)"
     assert out.units.startswith("ft")
-    assert out.quality_breakdown == {"Excellent": 1, "Unknown/Historical": 1}
-    assert out.type_breakdown == {"Seed line": 1, "Mud line": 1}
-    assert out.datum_summary == {"NAVD88": 1, "NGVD29": 1}
-    # multi-datum + unknown-historical caveats both appended.
-    assert any("Unknown/Historical" in c for c in out.caveats)
-    assert any("multiple vertical datums" in c for c in out.caveats)
+    assert any("2 mark(s) in the AOI" in n and "'2018 Michael'" in n for n in out.notes)
+    # multi-datum + unknown-historical caveats both land in the notes.
+    assert any("Unknown/Historical" in c for c in out.notes)
+    assert any("multiple vertical datums" in c for c in out.notes)
     assert out.uri == "s3://cache/hwm.fgb"
 
 

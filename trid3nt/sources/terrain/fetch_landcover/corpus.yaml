@@ -1,32 +1,27 @@
 id: fetch_landcover
-docstring: "Fetch landcover classification raster (NLCD or ESA WorldCover) for a bbox.\n\nAccess pattern: Tier 2,\
-  \ an OGC service -- the MRLC WCS endpoint.\n\n**What it does:** Downloads an NLCD or ESA WorldCover landcover\
-  \ GeoTIFF\nclipped to the requested bbox via the MRLC WCS 1.0.0 GeoServer endpoint.\nReturns a dict containing\
-  \ a ``LayerURI`` plus a ``nlcd_vintage_year``\nsidecar field that downstream hydraulic model setup uses to validate\n\
-  Manning's roughness mappings before model invocation (the datum-and-class gate --\nno silent wrong answers).\n\
-  \n**When to use:**\n- A hydraulic model setup requires\n  landcover for Manning's roughness assignment -- this\
-  \ is the canonical\n  supply tool.\n- User asks \"what land cover exists in this area?\"\n- Exposure analysis:\
-  \ intersect a hazard footprint with impervious-surface\n  or developed-land classes.\n- Visualization using the\
-  \ ``categorical_landcover`` QML style preset.\n\n**When NOT to use:**\n- Global landcover -- pass ``dataset=\"\
-  esa_worldcover_2021\"`` to opt into\n  the ESA WorldCover branch, but that branch currently raises\n  ``UpstreamAPIError``\
-  \ (forward-looking).\n- Single-point landcover classification -- this tool returns a raster;\n  read the class\
-  \ at a point with ``probe_point``.\n- Continent-scale bboxes (> 5,000,000 km^2) -- the tool raises\n  ``BboxInvalidError``\
-  \ at that hard ceiling. A state-scale or\n  multi-state-scale bbox at 30 m is REFUSED with the pixel-budget error\n\
-  \  naming the coarser spacing that fits; pass that ``resolution_m``.\n\n**Parameters:**\n- ``bbox`` (tuple[float,float,float,float]):\
-  \ ``(min_lon, min_lat, max_lon,\n  max_lat)`` in EPSG:4326. Continent-scale bboxes (> 5e6 km^2) are\n  rejected;\
-  \ a bbox needing more than 4000 px/axis at the asked\n  ``resolution_m`` is refused naming the spacing that fits.\n\
-  - ``dataset`` (str, default ``\"nlcd_2021\"``): ``\"nlcd\"`` (default vintage)\n  or ``\"nlcd_YYYY\"`` (e.g. ``\"\
-  nlcd_2021\"``, ``\"nlcd_2019\"``,\n  ``\"nlcd_2016\"``) or ``\"esa_worldcover_2021\"`` (forward-looking). Bare\n\
-  \  ``\"nlcd\"`` and ``\"nlcd_\"`` are accepted as aliases for the default\n  vintage. Valid NLCD years: 2001,\
-  \ 2004, 2006, 2008, 2011, 2013, 2016,\n  2019, 2021.\n- ``resolution_m`` (int, default 30): pixel grid spacing\
-  \ in meters, and\n  the spacing fetched -- nothing coarsens it. The native NLCD grid is\n  30 m (a finer ask is\
-  \ served at 30 m); pass a coarser value (60, 120,\n  300, 600 m) for a state-scale or multi-state-scale AOI.\n\
-  \n**Returns:**\nA dict with keys:\n- ``layer`` (LayerURI): COG at\n  ``s3://trid3nt-cache/cache/static-30d/landcover/<key>.tif``;\
-  \ ``units=\"nlcd_class_code\"``.\n- ``nlcd_vintage_year`` (int): vintage year consumed by hydraulic\n  model setup\
-  \ to validate the Manning's mapping CSV.\n- ``dataset`` (str): echo of the input dataset string for provenance.\n\
-  - ``source`` (str): ``\"mrlc-wcs\"`` for NLCD.\n- ``effective_resolution_m`` (int): actual pixel spacing used\
-  \ (equals\n  ``resolution_m`` when at native 30 m; coarser when the bbox was large).\n- ``native_resolution_m``\
-  \ (int): NLCD native resolution (30 m).\n- ``downsampled`` (bool): True when ``effective_resolution_m > native_resolution_m``."
+docstring: "Fetch landcover classification raster (NLCD or ESA WorldCover) for a bbox.\n\nAccess pattern: Tier 2, an OGC service\
+  \ -- the MRLC WCS endpoint.\n\n**What it does:** Downloads an NLCD or ESA WorldCover landcover GeoTIFF\nclipped to the requested\
+  \ bbox via the MRLC WCS 1.0.0 GeoServer endpoint.\nReturns a ``LayerURI`` whose name states the NLCD vintage, for the Manning's\n\
+  roughness mapping a hydraulic model setup validates against it.\n\n**When to use:**\n- A hydraulic model setup requires\n\
+  \  landcover for Manning's roughness assignment -- this is the canonical\n  supply tool.\n- User asks \"what land cover\
+  \ exists in this area?\"\n- Exposure analysis: intersect a hazard footprint with impervious-surface\n  or developed-land\
+  \ classes.\n- Visualization using the ``categorical_landcover`` QML style preset.\n\n**When NOT to use:**\n- Global landcover\
+  \ -- pass ``dataset=\"esa_worldcover_2021\"`` to opt into\n  the ESA WorldCover branch, but that branch currently raises\n\
+  \  ``UpstreamAPIError`` (forward-looking).\n- Single-point landcover classification -- this tool returns a raster;\n  read\
+  \ the class at a point with ``probe_point``.\n- Continent-scale bboxes (> 5,000,000 km^2) -- the tool raises\n  ``BboxInvalidError``\
+  \ at that hard ceiling. A state-scale or\n  multi-state-scale bbox at 30 m is REFUSED with the pixel-budget error\n  naming\
+  \ the coarser spacing that fits; pass that ``resolution_m``.\n\n**Parameters:**\n- ``bbox`` (tuple[float,float,float,float]):\
+  \ ``(min_lon, min_lat, max_lon,\n  max_lat)`` in EPSG:4326. Continent-scale bboxes (> 5e6 km^2) are\n  rejected; a bbox\
+  \ needing more than 4000 px/axis at the asked\n  ``resolution_m`` is refused naming the spacing that fits.\n- ``dataset``\
+  \ (str, default ``\"nlcd_2021\"``): ``\"nlcd\"`` (default vintage)\n  or ``\"nlcd_YYYY\"`` (e.g. ``\"nlcd_2021\"``, ``\"\
+  nlcd_2019\"``,\n  ``\"nlcd_2016\"``) or ``\"esa_worldcover_2021\"`` (forward-looking). Bare\n  ``\"nlcd\"`` and ``\"nlcd_\"\
+  `` are accepted as aliases for the default\n  vintage. Valid NLCD years: 2001, 2004, 2006, 2008, 2011, 2013, 2016,\n  2019,\
+  \ 2021.\n- ``resolution_m`` (int, default 30): pixel grid spacing in meters, and\n  the spacing fetched -- nothing coarsens\
+  \ it. The native NLCD grid is\n  30 m (a finer ask is served at 30 m); pass a coarser value (60, 120,\n  300, 600 m) for\
+  \ a state-scale or multi-state-scale AOI.\n\n**Returns:**\nA ``LayerURI``: COG at ``s3://trid3nt-cache/cache/static-30d/landcover/<key>.tif``;\
+  \ ``units=\"nlcd_class_code\"``.\n``resolution_m`` is the pixel spacing delivered (equals the ``resolution_m`` asked when\
+  \ at native 30 m; a coarser ask\nis served as asked and says so in ``notes``), ``coverage_fraction`` the share of the bbox\
+  \ holding a class, and\n``metadata_uri`` the response description the service answered with."
 caveats: []
 search_intents: []
 spec_intents:

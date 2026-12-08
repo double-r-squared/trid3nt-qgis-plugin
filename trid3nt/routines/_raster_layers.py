@@ -11,6 +11,7 @@ from typing import Any, Mapping
 
 from trid3nt_contracts.execution import LayerURI
 
+from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.inputs.user_input import UserInputError
 from trid3nt.settings import setting
 
@@ -147,6 +148,46 @@ def bbox_4326(crs: Any, transform: Any, width: int, height: int
         west + width * transform.a, north, densify_pts=21))
 
 
+def measures(values: Any, crs: Any, transform: Any, aoi: tuple[float, float, float, float] | None = None
+             ) -> dict[str, Any]:
+    """What a grid says of itself: ``coverage_fraction`` (the share of ``aoi``, a lon/lat box, whose cells hold a
+    value; of every cell where ``None``), ``resolution_m`` (the cell's north-south length), ``bbox`` and ``crs_authid``."""
+    import numpy as np
+    from rasterio.crs import CRS
+    from rasterio.features import geometry_mask
+    from rasterio.warp import transform_geom
+    from shapely.geometry import box, mapping, shape
+
+    crs = CRS.from_user_input(crs)
+    height, width = values.shape[-2:]
+    held = np.isfinite(np.asarray(values, dtype="float64").reshape(-1, height, width)[0])
+    inside, whole = np.ones(held.shape, dtype=bool), float(held.size)
+    if aoi is not None:
+        asked = transform_geom("EPSG:4326", crs, mapping(box(*aoi)))
+        inside = geometry_mask([asked], out_shape=held.shape, transform=transform, invert=True)
+        # An AOI wider than the grid counts its area past the grid as unheld.
+        whole = max(float(np.count_nonzero(inside)), shape(asked).area / abs(float(transform.a * transform.e)))
+    unit = METRES_PER_DEGREE if crs.is_geographic else 1.0
+    authority = crs.to_authority()
+    return {"coverage_fraction": share(np.count_nonzero(held & inside), whole),
+            "resolution_m": round(abs(float(transform.e)) * unit, 4),
+            "bbox": bbox_4326(crs, transform, width, height),
+            "crs_authid": f"{authority[0]}:{authority[1]}" if authority else None}
+
+
+def measured(layer: LayerURI, data: bytes, *, aoi: tuple[float, float, float, float] | None = None,
+             extent: bool = True) -> LayerURI:
+    """The layer with what its COG bytes measure stated: coverage, resolution, CRS and, unless ``extent`` is False, the extent."""
+    from rasterio.io import MemoryFile
+
+    with MemoryFile(data) as memory, memory.open() as src:
+        values = src.read(1, masked=True).astype("float64").filled(float("nan"))
+        found = measures(values, src.crs, src.transform, aoi)
+    if not extent:
+        del found["bbox"]
+    return layer.model_copy(update=found)
+
+
 def polygons(doc: Any) -> list[dict[str, Any]]:
     """The polygons a geometry document or layer carries, in lon/lat."""
     from trid3nt.inputs.geometry import flatten_geometries, read_geometry_doc
@@ -195,5 +236,5 @@ def over_the_cut(won: Any, crs: Any, transform: Any, polygon: Any
 
 
 __all__ = ["FILLED", "NODATA", "RasterLayerURI", "UNMEASURED", "bbox_4326",
-           "coverage", "label_of", "over_the_cut", "percent", "polygons", "read",
+           "coverage", "label_of", "measured", "measures", "over_the_cut", "percent", "polygons", "read",
            "share", "sources_of", "staged", "stated", "written"]

@@ -62,7 +62,7 @@ def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_
         output = write_cog(values[0] if len(values) == 1 else values, crs=crs, transform=transform,
                            prefix='to_datum', seed=seed, output_dir=None, code='TO_DATUM_WRITE_FAILED',
                            nodata=float('nan'))
-    from trid3nt.routines._raster_layers import RasterLayerURI
+    from trid3nt.routines._raster_layers import RasterLayerURI, measures
 
     sources = get('sources')
     kind = RasterLayerURI if sources else LayerURI
@@ -70,5 +70,5 @@ def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_
               'unmeasured_fraction': get('unmeasured_fraction') or 0.0} if sources else {})
     return kind.published('to-datum', seed=seed, name=get('name') or 'datum-aligned surface',
                               layer_type='raster', uri=output, quantity=quantity, units=get('units'),
-                              vertical_datum=aligned.datum, bbox=get('bbox'), style=get('style'),
+                              vertical_datum=aligned.datum, style=get('style'), **measures(values[0], crs, transform),
                               notes=[*(get('notes') or []), *([aligned.note] if aligned.note else [])], **extra)

@@ -77,7 +77,6 @@ access:
     role: primary
     style:
       kind: continuous
-    result_model: FloodExtentObservationResult
   cache:
     ttl_class: semi-static-7d
   payload_estimate:

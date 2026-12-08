@@ -181,6 +181,23 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
 - A read under `data/` checks the file's sha256 against its name on every read (`DIGEST_MISMATCH`).
 - Each record names what it read and wrote by its path relative to the case (`runs/<run_id>/<file>`).
 
+## What a layer keeps of its source
+
+- A layer is a `LayerURI` and a pointer. `metadata_uri` names the JSON the cache wrote beside the data
+  (`<key>.provenance.json`): the items an AOI read used, each exactly as the source returned it, with the
+  footprint each painted from, or the one response description a single-request source answered with. Nothing is
+  renamed or parsed out of it, and a source returning nothing about itself points at none. It is written with the
+  data and replayed on every hit; an object cached without it is a miss. A layer derived from fetched data does not
+  copy it forward: the derived layer states what it measures, and the source's sidecar stays with the source's layer.
+- What a layer says of itself is MEASURED off its data after every operation that writes a grid - the fetch door, merge,
+  interpolation, conditioning, a datum or elevation move, soundings gridded, the green-ampt parameters, a QGIS output:
+  `coverage_fraction` (the share of the asked area whose cells hold a value; the grid's own where no area was asked),
+  `resolution_m` (the cell's north-south length), `bbox` and `crs_authid` (`routines/_raster_layers.measures`). An
+  operation declares only what no grid states: `vertical_datum`, `units`.
+- `trid3nt/sources/metadata.py` reads it: `sidecar(layer)` returns the JSON, `item_at(layer, lon, lat)` the items whose
+  footprint holds a point. A source states layer fields over the router's own only through its envelope hook
+  (`name`, `layer_id`, `legend`, `notes`, `units`, `reference_time`), never through a result model.
+
 ## The lock
 
 - A fetch is read through the lock (`trid3nt/workspace/lock.py`): the router's pin hook (`router.bind_pin`), bound

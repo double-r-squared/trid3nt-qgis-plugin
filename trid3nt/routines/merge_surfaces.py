@@ -208,18 +208,17 @@ def published(grid: Laid, *, frame: str | None, name: str, notes: list[str], kin
     """The laid grid written once as two bands -> the layer, with the share each source reached and nothing did."""
     from trid3nt_contracts.execution import layer_seed
 
-    from trid3nt.routines._raster_layers import RasterLayerURI, bbox_4326, coverage, written
+    from trid3nt.routines._raster_layers import RasterLayerURI, coverage, measures, written
 
     seed = layer_seed()
     sources = [*grid.labels, "filled"]
     uri = written(grid.values, grid.won, crs=grid.crs, transform=grid.transform,
                   prefix=prefix, seed=seed, output_dir=None)
     reached, blank = coverage(grid.won, sources)
-    height, width = grid.values.shape
     return RasterLayerURI.published(
         kind, seed=seed, name=name,
         layer_type="raster", uri=uri, style=_STYLE, role="primary", units="m",
-        quantity="elevation", bbox=bbox_4326(grid.crs, grid.transform, width, height),
+        quantity="elevation", **measures(grid.values, grid.crs, grid.transform),
         vertical_datum=frame, sources=sources, coverage=reached,
         unmeasured_fraction=blank, notes=notes)
 

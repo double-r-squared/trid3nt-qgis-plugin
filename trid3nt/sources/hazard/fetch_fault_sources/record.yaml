@@ -73,7 +73,6 @@ access:
     style:
       kind: reference
     variant_by_emptiness: fault_sources.empty_record
-    result_model: FaultSourcesResult
   cache:
     ttl_class: static-30d
   payload_estimate:

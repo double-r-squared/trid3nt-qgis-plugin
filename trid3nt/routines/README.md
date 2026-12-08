@@ -9,7 +9,7 @@ offset to `to_datum` where the source does not publish one. Every refusal is an 
 | --- | --- |
 | `__init__.py` | `OpsError`, the one typed refusal: its code, its message, its retryability. |
 | `_hydrology_common.py` | The DEM conditioning, delineation and COG-write helpers the hydrology fetchers, the mesh bed and the ops share. |
-| `_raster_layers.py` | The two-band coverage raster: read, stage, write, label and the source bands. |
+| `_raster_layers.py` | The two-band coverage raster: read, stage, write, label and the source bands, and what a grid measures of itself. |
 | `condition_dem.py` | `condition_dem` - the DEM with pits, depressions and flats filled on its own grid. |
 | `corpus.yaml` | The routing queries for the operations registered here. |
 | `delineate_watershed.py` | `delineate_watershed` - the basin and outlet traced from the cell holding the stated point, never moved. |

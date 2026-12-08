@@ -39,7 +39,7 @@ from trid3nt.runtime.sheet import Filled, Provenance
 from trid3nt.runtime.workflow import Deck, Said
 from trid3nt_contracts.common import Origin
 from trid3nt_contracts.coverage import SourceChoice, SourceOption
-from trid3nt_contracts.execution import DemLayerURI, LayerURI
+from trid3nt_contracts.execution import LayerURI
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 _AT = datetime.fromisoformat("2026-11-09T00:15:00+00:00")
@@ -69,8 +69,8 @@ def row_values():
     weather = Weather(MappingProxyType({"air_temp_c": Series(clock, (10, 11), units="degC"),
                                         "cloud_octas": Series(clock, (6, 7), units="octas")}),
                       {}, _AT, "offline station")
-    layer = DemLayerURI(layer_id="fixture-bed", name="Bed", layer_type="raster",
-                        uri="s3://cache/fixture-bed.tif", vertical_datum="NAVD88")
+    layer = LayerURI(layer_id="fixture-bed", name="Bed", layer_type="raster",
+                     uri="s3://cache/fixture-bed.tif", vertical_datum="NAVD88")
     return {
         "domain": domain, "bed": bed(4.0), "extent": Extent(_BBOX), "mesh": {"artifact": artifact},
         "level": level, "observe": (level,), "discharge": observation(15.0, to_units="m3/s"),

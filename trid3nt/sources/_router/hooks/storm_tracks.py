@@ -14,8 +14,7 @@ delegate's, and the second round is simply more delegate I/O."""
 #
 # ``read`` branches on ``active_only``. Historical subsets the archive basin CSV into
 # storm-wise full tracks; active resolves the current-storms index, then per storm reads
-# the forecast-track archive's points layer in place and reprojects it. It also RECORDS
-# the fetch-time mode provenance, which ``envelope`` replays.
+# the forecast-track archive's points layer in place and reprojects it.
 #
 # The ``StormTracks*Error`` classes live HERE, and their base is ``FetchError`` so the
 # delegate wrapper's passthrough preserves each pinned ``error_code``.
@@ -33,7 +32,6 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from trid3nt.sources.cache import record_provenance
 
 from trid3nt.sources._fetch_common import FetchError
 from trid3nt.sources._router.hooks import register_hook
@@ -661,8 +659,8 @@ def _fetch_historical(
     y1: int,
     storm_name: str | None,
     geometry: str,
-) -> tuple[list[dict[str, Any]], list[str]]:
-    """Historical IBTrACS path -> (features, storm_names)."""
+) -> list[dict[str, Any]]:
+    """Historical IBTrACS path -> features."""
     files = _select_ibtracs_files(bbox, y0, y1)
     storms: dict[str, list[dict[str, Any]]] = {}
     for fn in files:
@@ -687,10 +685,6 @@ def _fetch_historical(
         "storm tracks: %d storm(s) matched %s", len(selected), scope
     )
 
-    names = sorted(
-        {(fixes[0].get("name") or sid) for sid, fixes in selected.items()}
-    )
-
     if geometry == "points":
         all_fixes = [f for fixes in selected.values() for f in fixes]
         if len(all_fixes) > _MAX_POINT_FEATURES:
@@ -706,8 +700,8 @@ def _fetch_historical(
                           "category_label": _saffir_label(f["category"])}}
             for f in all_fixes
         ]
-        return _point_features(records), names
-    return _line_features(selected), names
+        return _point_features(records)
+    return _line_features(selected)
 
 
 def _fetch_active(
@@ -715,8 +709,8 @@ def _fetch_active(
     url: str,
     bbox: tuple[float, float, float, float] | None,
     storm_name: str | None,
-) -> tuple[list[dict[str, Any]], list[str]]:
-    """Active NHC path -> (features, storm_names). Always points."""
+) -> list[dict[str, Any]]:
+    """Active NHC path -> features. Always points."""
     logger.info("NHC storm tracks: GET %s", url)
     raw = _http_get(url)
     storms = _parse_current_storms(raw)
@@ -747,9 +741,7 @@ def _fetch_active(
         if zip_url:
             records.extend(_fetch_forecast_track_points(zip_url, s))
 
-    names = sorted({(str(s["record"].get("name") or "").strip() or str(s["record"].get("id") or "").strip() or "storm")
-                    for s in storms})
-    return _point_features(records), names
+    return _point_features(records)
 
 
 
@@ -800,7 +792,7 @@ def resolve_storm_tracks(spec: Any, params: dict[str, Any]) -> dict[str, Any]:
 def read_storm_tracks(
     spec: Any, params: dict[str, Any], *, timeout_s: float
 ) -> list[dict[str, Any]]:
-    """Fetch storm tracks (both modes); RECORD mode provenance; return features."""
+    """Fetch storm tracks (both modes) -> the features."""
     bbox = params.get("bbox")
     resolved_bbox = tuple(float(v) for v in bbox) if bbox is not None else None
     name_canon = params.get("storm_name")
@@ -810,11 +802,10 @@ def read_storm_tracks(
         name_canon = None
 
     if ("nhc_current" in spec.endpoints):
-        feats, names = _fetch_active(url=spec.endpoints["nhc_current"].url, bbox=resolved_bbox, storm_name=name_canon)
-        mode = "active"
+        feats = _fetch_active(url=spec.endpoints["nhc_current"].url, bbox=resolved_bbox, storm_name=name_canon)
     else:
         y0, y1 = _resolve_years(params.get("start_year"), params.get("end_year"))
-        feats, names = _fetch_historical(
+        feats = _fetch_historical(
             base_url=spec.endpoints["ibtracs"].url,
             bbox=resolved_bbox,  # type: ignore[arg-type]
             y0=y0,
@@ -822,11 +813,7 @@ def read_storm_tracks(
             storm_name=name_canon,
             geometry=str(params.get("geometry", "lines")),
         )
-        mode = "historical"
 
-    record_provenance(
-        {"mode": mode, "storm_count": len(names), "storm_names": names}
-    )
     return feats
 
 
@@ -834,13 +821,9 @@ def read_storm_tracks(
 
 @register_hook("storm_tracks.envelope")
 def envelope_storm_tracks(
-    spec: Any,
-    params: dict[str, Any],
-    layer: Any,
-    data: bytes | None,
-    provenance: dict[str, Any] | None = None,
+    spec: Any, params: dict[str, Any], layer: Any, data: bytes | None
 ) -> dict[str, Any]:
-    """Build the layer_id and name, plus the mode-provenance fields."""
+    """Build the layer_id and name."""
     active_only = ("nhc_current" in spec.endpoints)
     name_canon = params.get("storm_name")
     if isinstance(name_canon, str):
@@ -877,11 +860,4 @@ def envelope_storm_tracks(
         scope_tag = f"{name_canon} {scope_tag}"
     name = f"Storm tracks - {mode_tag} ({scope_tag})"
 
-    prov = provenance or {}
-    return {
-        "layer_id": f"storm-tracks-{seed}",
-        "name": name,
-        "mode": str(prov.get("mode", "active" if active_only else "historical")),
-        "storm_count": int(prov.get("storm_count", 0)),
-        "storm_names": list(prov.get("storm_names", []) or []),
-    }
+    return {"layer_id": f"storm-tracks-{seed}", "name": name}

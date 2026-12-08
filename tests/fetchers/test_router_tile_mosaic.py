@@ -76,10 +76,11 @@ def test_etopo_asked_for_the_sea_floor_inland_holds_nothing(monkeypatch):
 
 
 def _stac_items(monkeypatch, items):
-    """The catalog's item query answers ``items`` as (footprint, asset link) pairs."""
+    """The catalog's item query answers ``items`` as (footprint, asset link) pairs, each with the raw item it came from."""
     catalog._item_cache.clear()
     monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: (
-        [geometry for geometry, _ in items], [], [link for _, link in items]))
+        [geometry for geometry, _ in items], [], [link for _, link in items],
+        [{"id": f"item-{n}", "vendor": {"kept": [n]}} for n in range(len(items))]))
 
 
 def test_stac_items_are_the_tiles_the_row_mosaics(monkeypatch):
@@ -94,10 +95,15 @@ def test_stac_items_are_the_tiles_the_row_mosaics(monkeypatch):
         return np.ones((2, 2), dtype="float32"), "T", target_crs, [True]
 
     monkeypatch.setattr(tile_mosaic, "mosaic", merged)
+    monkeypatch.setattr(tile_mosaic, "record_item_metadata", lambda items, footprints: seen.update(
+        items=items, footprints=footprints))
     spec, params = _params("fetch_regional_coastal_dem", bbox=[-124.20, 40.74, -124.15, 40.78], resolution_m=5.0)
     grid, transform, crs = tile_mosaic.read(spec, params)
     assert seen["sources"] == [f"/vsicurl/{near}"]
     assert seen["resolution_m"] == 5.0 and crs == seen["target_crs"] == "EPSG:32610"
+    # The sidecar names the item that painted, exactly as the catalog returned it, and the footprint it painted from.
+    assert seen["items"] == [{"id": "item-0", "vendor": {"kept": [0]}}]
+    assert [f.bounds for f in seen["footprints"]] == [(-124.2, 40.7, -124.1, 40.8)]
 
 
 def test_an_aoi_no_item_reaches_refuses_as_a_coverage_gap(monkeypatch):
@@ -142,8 +148,9 @@ def test_the_stac_item_query_returns_the_first_tif_asset_of_each_item(monkeypatc
 
     monkeypatch.setattr(requests, "get", lambda *a, **k: Response())
     spec = get_spec("fetch_regional_coastal_dem")
-    _, _, links = catalog._query_items(spec, (0, 0, 1, 1))
+    _, _, links, raw = catalog._query_items(spec, (0, 0, 1, 1))
     assert links == ["https://x/a.TIF", None]
+    assert raw == [feature, bare]
 
 
 def test_the_tnm_item_query_returns_each_items_download_url(monkeypatch):
@@ -158,8 +165,9 @@ def test_the_tnm_item_query_returns_each_items_download_url(monkeypatch):
                                            "downloadURL": "https://x/n01w001.tif"}]}
 
     monkeypatch.setattr(requests, "get", lambda *a, **k: Response())
-    _, _, links = catalog._query_items(get_spec("fetch_dem"), (0, 0, 1, 1))
+    _, _, links, raw = catalog._query_items(get_spec("fetch_dem"), (0, 0, 1, 1))
     assert links == ["https://x/n01w001.tif"]
+    assert raw == [{"boundingBox": {"minX": 0, "minY": 0, "maxX": 1, "maxY": 1}, "downloadURL": "https://x/n01w001.tif"}]
 
 
 def test_the_tile_mosaic_rows_declare_no_hook_and_no_helper_module():

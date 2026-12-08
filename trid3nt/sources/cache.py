@@ -31,8 +31,11 @@ __all__ = [
     "ReadThroughResult",
     "ProvenanceRecorder",
     "record_provenance",
+    "record_item_metadata",
+    "record_response",
     "PROVENANCE_SCHEMA",
     "sidecar_is_current",
+    "states_something",
 ]
 
 logger = logging.getLogger("trid3nt.sources.cache")
@@ -146,9 +149,10 @@ def is_cacheable(metadata: AtomicToolMetadata) -> bool:
     return metadata.cacheable and metadata.ttl_class != "live-no-cache"
 
 
-# Fetch-time facts unrecoverable from cached bytes (which legs painted a composite, tiles used, a silent degrade)
-# ride a sibling ``<key>.provenance.json``, persisted on miss and replayed on every hit. Small, never secret-bearing.
-# A sidecar older than ``PROVENANCE_SCHEMA`` is a MISS: a stale one keeps serving a stale account of the bytes for the TTL bucket.
+# What a source returned about itself (the items an AOI read used, a response description) and any fetch-time fact
+# unrecoverable from the cached bytes ride a sibling ``<key>.provenance.json``, persisted on miss and replayed on every
+# hit; ``ReadThroughResult.metadata_uri`` names it when it holds anything. Never secret-bearing.
+# A sidecar absent or older than ``PROVENANCE_SCHEMA`` is a MISS: a stale one keeps serving a stale account of the bytes for the TTL bucket.
 
 
 class ProvenanceRecorder:
@@ -169,19 +173,36 @@ _ACTIVE_RECORDER: contextvars.ContextVar[ProvenanceRecorder | None] = (
 
 
 #: Stamped into recorded provenance and required of replayed sidecars; BUMP when a provenance field becomes load-bearing for honesty.
-PROVENANCE_SCHEMA = 3
+PROVENANCE_SCHEMA = 4
 
 #: The sidecar key carrying :data:`PROVENANCE_SCHEMA`.
 _SCHEMA_FIELD = "provenance_schema"
 
 
 def record_provenance(data: dict[str, Any]) -> None:
-    """Record fetch-time provenance for the artifact being produced. A strict
-    no-op when no recorder is bound, so it is always safe to call; the dict must
-    be small, JSON-serializable and carry NO secret values."""
+    """Record what the artifact being produced came from, merged into what was recorded. A strict
+    no-op when no recorder is bound, so it is always safe to call; the dict must be
+    JSON-serializable and carry NO secret values."""
     rec = _ACTIVE_RECORDER.get()
     if rec is not None:
-        rec.data = {**data, _SCHEMA_FIELD: PROVENANCE_SCHEMA}
+        rec.data = {**(rec.data or {}), **data, _SCHEMA_FIELD: PROVENANCE_SCHEMA}
+
+
+def record_item_metadata(items: list[Any], footprints: list[Any]) -> None:
+    """Record the items a read USED, each exactly as the source returned it, and the footprint each painted from."""
+    from shapely.geometry import mapping
+
+    record_provenance({"items": list(items), "footprints": [mapping(f) for f in footprints]})
+
+
+def record_response(url: str, content_type: str | None) -> None:
+    """Record the one response a single-request source answered with: where it came from and what it said it was. ``url`` carries no key."""
+    record_provenance({"response": {"url": url, "content_type": content_type}})
+
+
+def states_something(prov: dict[str, Any] | None) -> bool:
+    """Whether a sidecar holds anything beyond its own schema stamp."""
+    return isinstance(prov, dict) and any(key != _SCHEMA_FIELD for key in prov)
 
 
 def sidecar_is_current(prov: dict[str, Any] | None) -> bool:
@@ -215,9 +236,10 @@ def _sidecar_key(obj_key: str) -> str:
 class ReadThroughResult:
     """One ``read_through`` return. ``uri`` is ``None`` for ``live-no-cache``
     reads, which deliberately do not persist; ``provenance`` is the SAME dict on a
-    fresh fetch and on a cache-hit replay, or ``None`` with no recorder."""
+    fresh fetch and on a cache-hit replay, or ``None`` with no recorder;
+    ``metadata_uri`` is the persisted sidecar when it states something."""
 
-    __slots__ = ("uri", "data", "hit", "provenance")
+    __slots__ = ("uri", "data", "hit", "provenance", "metadata_uri")
 
     def __init__(
         self,
@@ -225,11 +247,13 @@ class ReadThroughResult:
         data: bytes,
         hit: bool,
         provenance: dict[str, Any] | None = None,
+        metadata_uri: str | None = None,
     ) -> None:
         self.uri = uri
         self.data = data
         self.hit = hit
         self.provenance = provenance
+        self.metadata_uri = metadata_uri
 
     def __repr__(self) -> str:  # pragma: no cover - diagnostic
         return f"ReadThroughResult(uri={self.uri!r}, hit={self.hit}, bytes={len(self.data)})"
@@ -322,7 +346,8 @@ def _read_through_s3(
             logger.info("read_through hit (s3) tool=%s key=%s bytes=%d", metadata.name, key, len(data))
             if provenance is not None:
                 provenance.data = prov
-            return ReadThroughResult(uri=uri, data=data, hit=True, provenance=prov)
+            return ReadThroughResult(uri=uri, data=data, hit=True, provenance=prov,
+                                     metadata_uri=_metadata_uri(bucket, obj_key, prov))
         except _StaleProvenance:
             pass
         except ClientError as exc:
@@ -334,6 +359,8 @@ def _read_through_s3(
 
     with _bind_recorder(provenance):
         data = fetch_fn()
+    if provenance is not None and provenance.data is None:
+        provenance.data = {_SCHEMA_FIELD: PROVENANCE_SCHEMA}
     content_type = {
         "json": "application/json", "geojson": "application/json",
         "tif": "image/tiff", "fgb": "application/octet-stream",
@@ -347,7 +374,12 @@ def _read_through_s3(
     except Exception as exc:  # noqa: BLE001 - write is best-effort
         logger.warning("read_through s3 write degraded tool=%s: %s; returning uncached", metadata.name, exc)
     prov = provenance.data if provenance is not None else None
-    return ReadThroughResult(uri=uri, data=data, hit=False, provenance=prov)
+    return ReadThroughResult(uri=uri, data=data, hit=False, provenance=prov,
+                             metadata_uri=_metadata_uri(bucket, obj_key, prov))
+
+
+def _metadata_uri(bucket: str, obj_key: str, prov: dict[str, Any] | None) -> str | None:
+    return _obj_uri(bucket, _sidecar_key(obj_key)) if states_something(prov) else None
 
 
 def read_through(
@@ -374,7 +406,7 @@ def read_through(
     bucket = storage.cache_bucket() or bucket or CACHE_BUCKET
     source_id = source_id or (metadata.source_class or metadata.name)
 
-    # Uncacheable tools never touch the bucket; the recorder still binds so result-model fields populate (no sidecar).
+    # Uncacheable tools never touch the bucket; the recorder still binds so the envelope reads what was recorded (no sidecar).
     if not is_cacheable(metadata):
         with _bind_recorder(provenance):
             data = fetch_fn()

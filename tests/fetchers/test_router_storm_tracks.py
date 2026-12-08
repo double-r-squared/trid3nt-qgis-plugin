@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from trid3nt_contracts.execution import StormTracksLayerURI
+from trid3nt_contracts.execution import LayerURI
 from trid3nt.entries import CATALOGS
 SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._fetch_common import FetchError
@@ -413,35 +413,18 @@ def test_envelope_hook_historical_layer_id_and_name() -> None:
         "active_only": False,
     }
     out = st.envelope_storm_tracks(
-        get_spec("fetch_storm_tracks_ibtracs"), params, None, None,
-        provenance={"mode": "historical", "storm_count": 2, "storm_names": ["IAN", "NINE"]},
-    )
+        get_spec("fetch_storm_tracks_ibtracs"), params, None, None)
     assert out["layer_id"].startswith("storm-tracks-")
     assert out["name"] == "Storm tracks - IBTrACS tracks (2022..2022)"
-    assert out["mode"] == "historical"
-    assert out["storm_count"] == 2
-    assert out["storm_names"] == ["IAN", "NINE"]
+    assert set(out) == {"layer_id", "name"}
 
 
 def test_envelope_hook_active_layer_id_and_name() -> None:
     params = {"bbox": None, "storm_name": None, "active_only": True}
     out = st.envelope_storm_tracks(
-        get_spec("fetch_storm_tracks_nhc_current"), params, None, None,
-        provenance={"mode": "active", "storm_count": 1, "storm_names": ["ERNESTO"]},
-    )
+        get_spec("fetch_storm_tracks_nhc_current"), params, None, None)
     assert out["layer_id"].startswith("storm-tracks-")
     assert out["name"] == "Storm tracks - NHC active storms (active (NHC))"
-
-
-def test_envelope_hook_pre_channel_defaults() -> None:
-    """No provenance sidecar (pre-channel cache object) -> declared defaults hold."""
-    params = {"bbox": None, "storm_name": None, "active_only": True}
-    out = st.envelope_storm_tracks(get_spec("fetch_storm_tracks_nhc_current"), params, None, None, provenance=None)
-    assert out["mode"] == "active"
-    assert out["storm_count"] == 0
-    assert out["storm_names"] == []
-
-
 
 
 def test_end_to_end_historical_lines_happy_path(monkeypatch, fake_s3) -> None:
@@ -457,7 +440,7 @@ def test_end_to_end_historical_lines_happy_path(monkeypatch, fake_s3) -> None:
 
     # 2022 is older than the last-3-seasons window -> the NA basin file.
     assert urls == [IBTRACS_CSV_BASE + "ibtracs.NA.list.v04r01.csv"]
-    assert isinstance(res, StormTracksLayerURI)
+    assert type(res) is LayerURI
     assert res.layer_type == "vector"
     assert res.role == "primary"
     assert res.style["kind"] == "reference"
@@ -465,9 +448,6 @@ def test_end_to_end_historical_lines_happy_path(monkeypatch, fake_s3) -> None:
     assert res.uri is not None and res.uri.endswith(".fgb")
     assert res.layer_id.startswith("storm-tracks-")
     assert "IBTrACS tracks" in res.name
-    assert res.mode == "historical"
-    assert res.storm_count == 2  # IAN + NINE touch the bbox
-    assert set(res.storm_names) == {"IAN", "NINE"}
     assert res.bbox is not None
     w, s, e, n = res.bbox
     assert w <= -83.4 and e >= -80.9 and s <= 23.4 and n >= 29.9
@@ -549,10 +529,7 @@ def test_end_to_end_active_happy_path_with_forecast_points(monkeypatch, fake_s3)
     res = _fetch_storm_tracks(active_only=True)
 
     assert res.layer_type == "vector"
-    assert res.mode == "active"
     assert "NHC active storms" in res.name
-    assert res.storm_count == 2
-    assert set(res.storm_names) == {"Blas", "Ernesto"}
 
     import geopandas as gpd
     import tempfile as _tf
@@ -587,28 +564,3 @@ def test_active_upstream_url_used(monkeypatch, fake_s3) -> None:
     with pytest.raises(StormTracksNoActiveStormsError):
         _fetch_storm_tracks(active_only=True)
     assert urls == [NHC_CURRENT_STORMS_URL]
-
-
-
-
-def test_cache_hit_replays_provenance_identically(monkeypatch, fake_s3) -> None:
-    """A second call over the same params is a CACHE HIT that never re-fetches,
-    yet mode/storm_count/storm_names REPLAY IDENTICAL from the provenance sidecar --
-    the fact a pre-channel cache object would have lost."""
-    calls = {"n": 0}
-
-    def _counting_get(url: str, timeout: float = 0.0) -> bytes:
-        calls["n"] += 1
-        return _IBTRACS_BODY
-
-    monkeypatch.setattr(st, "_http_get", _counting_get)
-
-    r1 = _fetch_storm_tracks(bbox=_FL_BBOX, start_year=2022, end_year=2022)
-    assert calls["n"] == 1
-    fields1 = (r1.mode, r1.storm_count, sorted(r1.storm_names))
-
-    r2 = _fetch_storm_tracks(bbox=_FL_BBOX, start_year=2022, end_year=2022)
-    assert calls["n"] == 1, "cache hit must NOT re-fetch"
-    fields2 = (r2.mode, r2.storm_count, sorted(r2.storm_names))
-    assert fields1 == fields2
-    assert fields1 == ("historical", 2, ["IAN", "NINE"])

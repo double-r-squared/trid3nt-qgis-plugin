@@ -37,6 +37,7 @@ class _R:
     def __init__(self, uri: str, data: bytes = b""):
         self.uri = uri
         self.data = data
+        self.metadata_uri = None
 
 
 def _wire(monkeypatch):

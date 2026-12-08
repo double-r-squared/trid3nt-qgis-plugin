@@ -18,6 +18,8 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
+from trid3nt.sources.cache import record_item_metadata
+
 from ..errors import router_empty_error, router_input_error, router_upstream_error
 from ..._tile_mosaic import MosaicEmpty, mosaic, own_utm
 
@@ -44,18 +46,19 @@ def grid_urls(grid: dict[str, Any], bbox: tuple[float, float, float, float]) -> 
     return urls
 
 
-def _item_urls(spec: SourceSpec, bbox: tuple[float, float, float, float]) -> list[str]:
+def _items(spec: SourceSpec, bbox: tuple[float, float, float, float]) -> list[tuple[str, Any, Any]]:
+    """``(url, footprint, raw item)`` of every published item that reaches the AOI."""
     from shapely.geometry import box
 
     from trid3nt.sources.catalog import cached_items
 
     try:
-        geometries, _, links = cached_items(spec, bbox)
+        geometries, _, links, raw = cached_items(spec, bbox)
     except Exception as exc:  # noqa: BLE001 -- an unlistable collection must not read as a gap
         raise router_upstream_error(
             spec.error_code_prefix, f"could not read the item list of {spec.name}: {exc}") from exc
     area = box(*bbox)
-    return [str(link) for geometry, link in zip(geometries, links)
+    return [(str(link), geometry, item) for geometry, link, item in zip(geometries, links, raw)
             if link and geometry.intersects(area)]
 
 
@@ -79,7 +82,8 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     target_crs = str(params.get("target_crs") or own_utm(bbox)).strip()
     asked = params.get("resolution_m")
 
-    urls = grid_urls(cfg["grid"], bbox) if "grid" in cfg else _item_urls(spec, bbox)
+    items = [] if "grid" in cfg else _items(spec, bbox)
+    urls = grid_urls(cfg["grid"], bbox) if "grid" in cfg else [url for url, _, _ in items]
     if not urls:
         raise router_empty_error(
             spec.error_code_prefix,
@@ -99,6 +103,9 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
             f"the {spec.name} tiles over {bbox!r} painted no cell of it: {exc}",
             spec.empty_error_suffix) from exc
     logger.info("%s: %d/%d tiles painted over %s", spec.name, sum(painted), len(urls), bbox)
+    if items:
+        used = [item for item, ok in zip(items, painted) if ok]
+        record_item_metadata([raw for _, _, raw in used], [geometry for _, geometry, _ in used])
     if "mask" in cfg:
         grid = _blank_above(spec, cfg["mask"], params, grid, bbox)
     return grid, transform, crs
