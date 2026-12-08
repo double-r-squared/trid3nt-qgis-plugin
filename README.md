@@ -61,7 +61,7 @@ troubleshooting: [docs/site/install.md](docs/site/install.md).
 
 ```sh
 make setup     # one-time: write .env.local, fetch binaries, build the agent venv
-make up        # start the stack: minio + agent
+make up        # start the stack: the agent (make up MINIO=1 also starts MinIO)
 make plugin    # install the plugin into your QGIS profile, then reload it in QGIS
 make status    # health-check the services
 make test      # the six suite slices, zero failures
@@ -86,7 +86,7 @@ you. The full reference is [docs/site/configuration.md](docs/site/configuration.
 |---|---|---|
 | Agent WS | ws://localhost:8765 | what the plugin connects to |
 | Agent HTTP | http://localhost:8766 | library, cases, layers, settings |
-| MinIO API | http://localhost:9000 | S3-compatible object storage |
+| MinIO API | http://localhost:9000 | optional: the Case.link / remote-runner store, only where `make minio` ran |
 | Ollama | http://localhost:11434 | optional local LLM |
 
 A client machine points its **Server URL** at the daemon's

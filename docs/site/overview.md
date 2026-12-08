@@ -23,7 +23,7 @@ an environment value rather than a code path.
 | Concern | Local substrate | Seam |
 |---------|-----------------|------|
 | LLM | Ollama `qwen3:8b-16k`, or any OpenAI-compatible endpoint | `MODEL_PROVIDER=openai` + `openai_adapter.py` |
-| Case storage | the case folder, served over HTTP by the daemon; MinIO on `:9000` only when a case is linked | `CASES_ROOT`, `Case.link` |
+| Case storage | the case folder, served over HTTP by the daemon; MinIO on `:9000` only as the `Case.link` / remote-runner transport | `CASES_ROOT`, `Case.link` |
 | Persistence | FilePersistence -- JSON store on disk | `TRID3NT_DEV_PERSISTENCE_DIR` |
 | Rendering | the QGIS plugin opens what the case folder holds natively - a COG through GDAL `/vsicurl` over the daemon's case-file route, a mesh staged for MDAL - and styles it client-side from the declared row | `render/` emits the `s3://` uri and the `.qml` |
 | Solvers | local docker per engine | `TRID3NT_SOLVER_BACKEND`, per-engine gates |
@@ -88,7 +88,7 @@ Only the substrate under each seam changes.
 
 | Page | Contents |
 |------|----------|
-| [Install](install.md) | From-scratch setup: binaries, venvs, docker images, MinIO, Ollama, start scripts, ports |
+| [Install](install.md) | From-scratch setup: binaries, venvs, docker images, MinIO (optional), Ollama, start scripts, ports |
 | [Configuration](configuration.md) | The full `.env.local` reference -- every variable, default, and why it matters |
 | [Models](models.md) | Local model matrix, tool retrieval top-K, routing benchmark results |
 | [Engines](engines.md) | Per-engine local execution matrix (binary / docker / subprocess) + runtimes |

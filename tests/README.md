@@ -21,7 +21,7 @@ rest and make up the sixth slice.
 | `mesh/` | the meshers, the mesh gate, topology, the bed over the one source it takes, the runs that prescribe a role and the shoreline the domain's own edge is | 11 | 294 |
 | `plugin/` | the QGIS dock: the client, the Qt bridge, the cards, the render seams; the Qt-wiring subset runs in a subprocess harness | 40 | 409 |
 | `runtime/` | the template runtime, its engine-neutral slots and dictionary marks, the run journal, the optional need, each engine's launch split at its deck with the card between the halves | 20 | 337 |
-| `scripts/` | the dev instruments, the live-run harness and the proof renderers, skipped when `dev/` is absent | 12 | 178 |
+| `scripts/` | the dev instruments, the live-run harness and the proof renderers, skipped when `dev/` is absent | 13 | 181 |
 | `sdk/` | the SDK's case and model: a set checked by the input's own accept, the form, no pick without the harness, the unattended stance, the record's template, case, model and version; the case directory, its lock, a replay that fetches nothing, a tampered pin, outside data, link and pack, a missing engine image, an unstated run input; the run plan ending at the written deck and the run solving it while it is current; coverage observations, explicit repair links, strictness, and a node with no bed value; copied and called template pins, drift, extension, registry parity, named-source request validation and traces, immutable studies, version pins and resolve-deck reproduction | 5 | 37 |
 | `search/` | dataset and tool retrieval, the OGC adapter, the keyword dictionary read | 15 | 314 |
 | `server/` | the HTTP and WS routes, the fetch short-circuit and the Case AOI, persistence | 29 | 261 |
@@ -45,12 +45,12 @@ instance fixtures, and nothing else has one.
 
 Six slices by subsystem, each its own foreground invocation, from the repo root:
 
-    make test-fetchers        # tests/fetchers                                                                              2597
-    make test-spatial         # tests/derive tests/render tests/mesh                                         851
-    make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk                                  3430
-    make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/scripts       1384
-    make test-model-surface   # tests/adapters tests/tools                                                                   607
-    make test-packages        # tests/contracts tests/plugin                                                                  784
+    make test-fetchers        # tests/fetchers                                                                              2798
+    make test-spatial         # tests/derive tests/render tests/mesh                                         878
+    make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk                                  3751
+    make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/scripts       1372
+    make test-model-surface   # tests/adapters tests/tools                                                                   629
+    make test-packages        # tests/contracts tests/plugin                                                                  795
 
 The source-text guards - history markers, dead references, the package maps,
 the template pages, banner comments, import walls, wiring pins, retired names,

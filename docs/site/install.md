@@ -210,15 +210,18 @@ sudo apt install libcgal-dev libgmp-dev libmpfr-dev libeigen3-dev
 venvs/agent/bin/python -m pip install -e '.[mesh]'    # or: uv pip install --python venvs/agent/bin/python -e '.[mesh]'
 ```
 
-### 4. MinIO
+### 4. MinIO (optional)
+
+A daemon run reads and writes its case folder; nothing in the core loop needs an object store. MinIO is only the
+transport behind `Case.link` and a remote runner, so skip this step unless you use one of those.
 
 ```sh
 make minio
 ```
 
 Starts the MinIO server on `:9000` (web console on `:9001`, user `trid3nt`) with data under
-`data/minio/`, then runs `scripts/init_minio.sh` to create the two buckets the agent expects:
-`trid3nt-runs` and `trid3nt-cache`. Idempotent.
+`data/minio/`, then runs `scripts/init_minio.sh` to create its two buckets, `trid3nt-runs` and
+`trid3nt-cache`. Idempotent.
 
 ### 5. Ollama + the default model
 
@@ -245,12 +248,13 @@ Why the custom variant and the `/no_think` requirement:
 ### 6. Configure the environment
 
 `.env.local` at the repo root is the single configuration surface (loaded by
-`scripts/start_agent.sh`). The defaults point at Ollama on `:11434` and MinIO on `:9000`. See [Configuration](configuration.md) for every variable.
+`scripts/start_agent.sh`). The defaults point at Ollama on `:11434`; the MinIO variables matter only when MinIO is
+started. See [Configuration](configuration.md) for every variable.
 
 ### 7. Start services
 
 ```sh
-make minio                                   # MinIO + bucket init (if not already up)
+make minio                                   # optional: MinIO + bucket init, for Case.link / a remote runner
 sg docker -c 'bash scripts/start_agent.sh'   # agent (WS :8765, HTTP :8766) -- inside the docker group
 ```
 
@@ -259,14 +263,15 @@ is the engine holding the locally built worker images -- state the setting
 (`unix:///var/run/docker.sock`) for a rootful daemon. Each start script is stop-then-start (kills
 a prior instance via its pidfile), writes a PID to `run/*.pid`, and logs to `logs/*.log`. `make
 agent` also works but does not enter the docker group -- use the `sg docker -c` form so the agent
-can reach the docker socket for the container-backed engines. `make up` runs `minio` then `agent` in one shot (same caveat: prefix
-with `sg docker -c` if your shell has not picked up the `docker` group yet).
+can reach the docker socket for the container-backed engines. `make up` starts the agent alone, and
+`make up MINIO=1` runs `minio` first (same caveat: prefix with `sg docker -c` if your shell has not picked up
+the `docker` group yet).
 
 Check and stop:
 
 ```sh
-make status    # minio (9000) / agent (8766) / ollama (11434) health
-make stop      # stops minio and the agent via pidfiles
+make status    # agent (8766) / ollama (11434) health, and minio (9000) where it runs
+make stop      # stops the agent, and minio where it runs, via pidfiles
 ```
 
 ---
@@ -295,14 +300,14 @@ enable **TRID3NT** in the Plugin Manager if it is not already.
 |------|---------|-------|
 | 8765 | Agent WebSocket | chat protocol (`TRID3NT_AGENT_PORT`) |
 | 8766 | Agent HTTP | tool catalog, library, cases, layers, QGIS plugin repository (`TRID3NT_AGENT_HTTP_PORT`) |
-| 9000 | MinIO S3 API | `AWS_ENDPOINT_URL` target; console on 9001 |
+| 9000 | MinIO S3 API (optional) | `AWS_ENDPOINT_URL` target, only for `Case.link` and a remote runner; console on 9001 |
 | 11434 | Ollama | OpenAI-compatible endpoint at `/v1` |
 
 ## Data directories (gitignored)
 
 - `bin/` -- downloaded binaries (mf6, minio, mc)
 - `venvs/` -- Python virtual environments (agent)
-- `data/minio/` -- MinIO object storage
+- `data/minio/` -- MinIO object storage (only where `make minio` ran)
 - `data/persistence/` -- agent FilePersistence store (cases, layers)
 - `data/runs/` -- solver rundirs mounted into containers (`TRID3NT_RUNS_DIR`)
 - `logs/`, `run/` -- service logs and PID files

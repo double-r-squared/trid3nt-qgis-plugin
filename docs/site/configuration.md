@@ -24,8 +24,10 @@ plugin's Settings (the user's `~/.trid3nt/settings.json`); no environment variab
 
 ## Object storage (MinIO, optional)
 
-A daemon run reads and writes its case folder; the object store below is only the shared store a case is linked to
-(`Case.link`) and a remote runner reads. `TRID3NT_RUNS_BUCKET` names that shared bucket.
+A daemon run reads and writes its case folder and snapshots its pinned inputs into that folder; MinIO is only the
+transport of `Case.link` and of a remote runner, the shared store a linked case is uploaded to and a runner reads.
+`make up` does not start it: run `make minio`, or `make up MINIO=1`, only where you use one of those.
+`TRID3NT_RUNS_BUCKET` names the shared bucket.
 
 | Variable | Shipped value | What it does |
 |----------|---------------|--------------|

@@ -20,7 +20,7 @@ a dev tool and lives under `dev/`, which git does not carry.
 | `harvest_cudem_items.py` | Harvest CUDEM tile footprints into the catalog item index. |
 | `generate_us_state_envelopes.py` | Regenerate the committed US state envelope table (`trid3nt/sources/us_state_envelopes.py`) and the conterminous land envelope from the Census cartographic boundary file. |
 | `fetch_binaries.sh` | Idempotent downloader for `mf6`, `minio` and `mc`. |
-| `init_minio.sh` | Create the runs and cache buckets in the local MinIO. |
+| `init_minio.sh` | Create the runs and cache buckets in the local MinIO; run by `make minio` and `make up MINIO=1` only. |
 | `install_plugin.sh` | THE plugin deploy step: sync the plugin into the live QGIS profile. |
 | `check_row_keys.py` | Refuse a source row that takes a key without declaring one, reading what the provider's own published description states; run when a row is added. |
 | `check_records.py` | Emit and verify publisher descriptions for ArcGIS source records. |

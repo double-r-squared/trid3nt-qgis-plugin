@@ -14,7 +14,8 @@ help:
 	@echo ""
 	@echo "  make setup    one-time: create .env.local, fetch binaries, build the agent venv"
 	@echo "  make env       write a starter .env.local (edit it: set your LLM key)"
-	@echo "  make up        start the local stack (minio + agent)"
+	@echo "  make up        start the local stack (the agent; MINIO=1 also starts MinIO)"
+	@echo "  make minio     start MinIO and create its buckets (only for Case.link and a remote runner)"
 	@echo "  make plugin    install the QGIS plugin into your QGIS profile (then reload it)"
 	@echo "  make status    health-check the running services"
 	@echo "  make down      stop everything"
@@ -77,8 +78,9 @@ env:
 	  > $(REPO_ROOT)/.env.local; \
 	echo "wrote .env.local - edit it and set your API key"; fi
 
-# Start the backend stack the plugin talks to (minio must precede the agent).
-up: minio agent
+# Start the backend stack the plugin talks to. MinIO is the Case.link / remote-runner transport and nothing else:
+# `make up MINIO=1` starts it (and creates its buckets) before the agent; a plain `make up` starts the agent alone.
+up: $(if $(MINIO),minio) agent
 	@echo "stack up. Install the plugin (make plugin) + reload QGIS."
 
 down: stop
@@ -135,7 +137,7 @@ status:
 	@echo "=== TRID3NT Local service status ==="
 	@printf "minio  (9000): " && \
 	  if curl -sf http://127.0.0.1:9000/minio/health/live > /dev/null 2>&1; \
-	  then echo "OK"; else echo "FAIL"; fi
+	  then echo "OK (optional Case.link / remote-runner store)"; else echo "not running (optional)"; fi
 	@printf "agent  (8766): " && \
 	  if curl -sf http://127.0.0.1:8766/api/case-list > /dev/null 2>&1; \
 	  then echo "OK"; else echo "FAIL"; fi
