@@ -41,7 +41,7 @@ class Script:
     configuration: dict[str, Any] | None = None
 
 
-def draft(model: Model, values: Mapping[str, Any], form: Form, *, served: bool = False) -> Source:
+def draft(model: Model, values: Mapping[str, Any], form: Form) -> Source:
     """Render the first case script or keep the exact existing source as the edit base."""
     path = model._case.root / _script_name(model._template.upstream)
     original = _bytes(path)
@@ -50,11 +50,7 @@ def draft(model: Model, values: Mapping[str, Any], form: Form, *, served: bool =
         if (owner := source.owner()) is not None and owner != model._template.upstream:
             _model_conflict()
         return source
-    source = _render_source(model, values, form)
-    if served:
-        source.recipe = _with_pack(source.recipe)
-        source.body = _with_pack(source.body)
-    return source
+    return _render_source(model, values, form)
 
 
 def template_selection_script(path: Path, original: bytes | None, intent: str, rank: int,
@@ -125,21 +121,6 @@ def _qualify_carrier_assignments(source: Source, model: Model) -> None:
                 edits.append((target, f"m[{f'{held.body.MODULE}: {held.name}'!r}]"))
                 break
     source.replace(edits)
-
-
-def served_wire(lock: Any, value: Any) -> Any:
-    """Resolve local data references against the deployment's pinned object map."""
-    from pydantic import BaseModel
-
-    if isinstance(value, str) and value.startswith("s3://data/"):
-        return lock.data.get("remote_files", {}).get(value[len("s3://"):], value)
-    if isinstance(value, BaseModel):
-        return value.model_copy(update=served_wire(lock, value.__dict__))
-    if isinstance(value, dict):
-        return {key: served_wire(lock, item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return type(value)(served_wire(lock, item) for item in value)
-    return value
 
 
 def _assign_values(model: Model, values: Mapping[str, Any]) -> dict[str, Any]:
@@ -711,13 +692,8 @@ _CASE_HEADER = (
 )
 
 
-def _with_pack(body: bytes) -> bytes:
-    header = "\n".join(_CASE_HEADER).encode() + b"\n"
-    return body.replace(header, header + b"c.pack()\n", 1)
-
-
 def check_lines(template: str, values: Mapping[str, Any], form: Form, *,
-                case_dir: str | os.PathLike[str], served: bool = False) -> Script:
+                case_dir: str | os.PathLike[str]) -> Script:
     """Check the generated statements through a fresh SDK Model and return an unpublished draft."""
     c = case(case_dir, strict=True)
     if template not in c.templates():
@@ -733,8 +709,7 @@ def check_lines(template: str, values: Mapping[str, Any], form: Form, *,
         if getattr(error, "error_code", None) is None:
             raise
         return _refused(error.error_code, "The SDK refused a script declaration.")
-    body = _with_pack(source.body) if served else source.body
-    return Script(text=body.decode(), check_code="CODEGEN_LINE_CHECKED", model_version=model.version,
+    return Script(text=source.body.decode(), check_code="CODEGEN_LINE_CHECKED", model_version=model.version,
                   configuration=model._configuration())
 
 
@@ -744,7 +719,7 @@ def check_study_lines(version: str, name: str, values: Mapping[str, Any], form: 
     values = {key: value for key, value in values.items() if key != "run"}
     form = replace(form, verdicts={key: value for key, value in form.verdicts.items() if key != "run"},
                    choices={key: value for key, value in form.choices.items() if key != "run"})
-    draft = check_lines("calibrate", values, form, case_dir=case_dir, served=True)
+    draft = check_lines("calibrate", values, form, case_dir=case_dir)
     if draft.refusal:
         return draft
     config = draft.configuration
@@ -753,7 +728,7 @@ def check_study_lines(version: str, name: str, values: Mapping[str, Any], form: 
         values["keywords"] = config["keywords"]
     try:
         text = "\n".join([
-            "# %% Study", *_CASE_HEADER, "c.pack()",
+            "# %% Study", *_CASE_HEADER,
             f"base = c.version({version!r}).model",
             f"s = c.study(base, name={name!r},",
             *(f"    {key}={_literal(value)}," for key, value in sorted(values.items())),

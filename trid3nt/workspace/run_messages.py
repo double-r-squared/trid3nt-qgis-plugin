@@ -18,7 +18,7 @@ class RunInstruction(BaseModel):
     case: ULIDStr | None
     run_id: ULIDStr
     script: Literal["case.py", "calibrate.py", "optimize.py", "tradeoff.py", "assimilate.py"]
-    served: str
+    served: str = ""
     files: dict[str, str] = Field(default_factory=dict)
     inputs: dict[str, str] = Field(default_factory=dict)
 

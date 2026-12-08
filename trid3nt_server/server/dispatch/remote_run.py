@@ -23,9 +23,9 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketExce
 from trid3nt.credentials.auth_handshake import configured_access_token
 from trid3nt.credentials.resolver import remote_runner_credential
 from trid3nt.errors import DeclarationError
-from trid3nt.workspace.case import case
+from trid3nt.workspace.case import case, pinned_files
 from trid3nt.workspace.deck_state import decode, encode
-from trid3nt.workspace.lock import Lock, canonical, served_digest
+from trid3nt.workspace.lock import Lock, canonical, object_digest
 from trid3nt.workspace.run_messages import RunEvent, RunInstruction, StopRun
 from trid3nt.workspace.runner import run_child
 from trid3nt.workspace.script_run import ReviewRequest, ReviewResponse, save_deck
@@ -134,8 +134,9 @@ def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
             shutil.copy2(path.with_name(name), root / name)
         if path.with_name("versions").is_dir():
             shutil.copytree(path.with_name("versions"), root / "versions")
+        (root / "data").mkdir()
+        Lock(root).adopt(path.parent, pinned_files(lock))
         packed = case(root)
-        packed.pack()
         staged = deck.staged
         reviewed = lock.data["models"][deck.state.workflow.name]["deck"]["files"]
         pins = {}
@@ -157,7 +158,7 @@ def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
         def pin(uri: str) -> str:
             _, bucket, key = objects.split_object_uri(uri)
             if bucket != "data" and key and not key.endswith("/") and uri not in pins:
-                pins[uri] = served_digest(uri)
+                pins[uri] = object_digest(uri)
             return uri
 
         locations = {}

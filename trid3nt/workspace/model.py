@@ -678,12 +678,8 @@ class Model:
                                             or digest(self._stated.get(name, self._keywords.get(name)))}
                     for name, site in self._statements.items()
                     if name in self._stated or name in self._keywords}
-        from trid3nt.runtime.script import current
-
-        active = current()
-        served = active is not None and active.managed
         if not (self._chains or evidence or self._template.key in graphs(lock.data)):
-            return await self._prepare_fill(warning, served=served)
+            return await self._prepare_fill(warning)
         scratch = self._case.root / "cache" / "chain-values"
         scratch.mkdir(parents=True, exist_ok=True)
         source = None
@@ -702,10 +698,10 @@ class Model:
         while True:
             with tempfile.TemporaryDirectory(dir=scratch) as pending:
                 chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending),
-                                served=served, choices=choices, workflow=self._workflow)
+                                choices=choices, workflow=self._workflow)
                 with bound(chains):
                     try:
-                        state, staged, refusal = await self._prepare_fill(warning, chains=chains, served=served)
+                        state, staged, refusal = await self._prepare_fill(warning, chains=chains)
                     except ExpandLink as edit:
                         try:
                             source.expand_link(edit)
@@ -755,7 +751,7 @@ class Model:
                 state.notes.append("CASE_FIXIT_APPLIED: AUTO applied the watershed fix-it to at.")
             return state, staged, refusal
 
-    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None, served: bool = False
+    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None
                             ) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
         self._drop()
         self._refresh_interface()
@@ -765,9 +761,6 @@ class Model:
         if warning is not None and self.strict:
             return Fill(self._workflow), None, (warning.code, "The upstream template differs from its pin.")
         wire = self._wire()
-        if served:
-            from trid3nt.assist.codegen import served_wire
-            wire = served_wire(self._case.lock, wire)
         state = await self._workflow.filled(wire, model=self._named())
         from trid3nt_contracts.common import Origin
 
@@ -794,7 +787,7 @@ class Model:
                 if getattr(failed, "error_code", None) is None:
                     raise
                 refusal = (str(failed.error_code), said(failed))
-        staged = _staged(self._case.root, deck, served=served)
+        staged = _staged(self._case.root, deck)
         if chains is not None and self._chains and (not state.ready or refusal is not None) \
                 and not chains.coverage_pending(state):
             return state, None, refusal
@@ -913,10 +906,8 @@ class Model:
         if written is None or written.version != self.version or written.study is not self._study_deck \
                 or written.row != self._row():
             return None
-        from .script_run import current
-
         if written.staged is not None and _deck(
-                self._case.root, written.deck.staged.get("inputs") or (), served=current() is not None) != {
+                self._case.root, written.deck.staged.get("inputs") or ()) != {
                 "sha256": written.staged.sha256, "files": dict(written.staged.files)}:
             return None
         return written
@@ -952,8 +943,8 @@ class Model:
                 child.failure = (str(published["error_code"]), str(published["error_message"]))
                 return Result(form=form, code=child.failure[0], sentence=child.failure[1])
             return Result(written.deck.run_id, published, child.record or {}, self._case.root, form)
-        served = (active := capture()) is not None and active.managed
-        if not served:
+        planning = (active := capture()) is not None and active.managed
+        if not planning:
             bind_turn_case(self._case.name)
         warning = self._template_warning()
         from . import runner
@@ -974,8 +965,8 @@ class Model:
             code, sentence = refused.error_code, said(refused)
             return Result(form=_form(Fill(self._workflow), refusal=(code, sentence)), code=code, sentence=sentence)
 
-        if served:
-            with self._case.bound(served=True), strictness(self.strict):
+        if planning:
+            with self._case.bound(), strictness(self.strict):
                 return await self._plan_run(warning)
 
         controls = {**self._segment, **({"time_limit": self._time_limit} if self._time_limit is not None else {})}
@@ -1292,11 +1283,11 @@ def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | 
                          (state.env.choices or {}).items()} if state.env is not None else {})
 
 
-def _staged(root: Path, deck: Deck | None, *, served: bool = False) -> Staged | None:
+def _staged(root: Path, deck: Deck | None) -> Staged | None:
     """The deck a launch wrote, by what the engine receives; ``None`` where it staged none."""
     if deck is None or not deck.run_id or not deck.staged:
         return None
-    hashed = _deck(root, deck.staged.get("inputs") or (), served=served)
+    hashed = _deck(root, deck.staged.get("inputs") or ())
     mesh = (deck.state.env.run.get("mesh") or {}) if deck.state.env is not None else {}
     return Staged(run_id=deck.run_id, files=hashed["files"], sha256=hashed["sha256"],
                   mesh=mesh.get("key") if isinstance(mesh, Mapping) else None)
@@ -1377,17 +1368,18 @@ def _manifest_rows(root: Path, engine: str, run_id: str) -> list[Mapping[str, An
     return list(json.loads(manifest.read_text(encoding="utf-8")).get("inputs") or ())
 
 
-def _deck(root: Path, rows: Any, *, served: bool = False) -> dict[str, Any] | None:
+def _deck(root: Path, rows: Any) -> dict[str, Any] | None:
     """A staged deck by what the engine receives: the sha256 of every file by its name in the run directory, and one
     sha256 over them all; ``None`` where nothing is staged."""
-    from trid3nt.store.objects import FileStore, sha256_of
+    from trid3nt.store.objects import FileStore, bound_store, sha256_of
 
     if not rows:
         return None
-    from .lock import served_digest
+    from .lock import object_digest
+    from .script_run import current
 
-    if served:
-        files = {str(row["dest"]): served_digest(row["gs_uri"]) for row in rows}
+    if bound_store() is not None or current() is not None:
+        files = {str(row["dest"]): object_digest(row["gs_uri"]) for row in rows}
     else:
         store = FileStore(root)
         files = {}

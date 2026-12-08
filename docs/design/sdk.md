@@ -399,9 +399,12 @@ recorded outputs. Stop cancels the child's solver wait and records the
 available partial products. Chat binds its case folder as the object store of the turn: fetched objects land in
 `cache/`, input views under `data/views/`, and the run's products under `runs/<run_id>/`.
 
-The editable pair lives in the case folder, `<case root>/<case title>/`. Each approved run
-keeps its own pair under `runs/<run_id>/` in the case, with its pinned data hard-linked beside it. The run's
-`served` prefix is that folder (`s3://runs/<run_id>`). Running the script packs the verified pins before a local fill. The deployment runner uses the validated staged handoff.
+The editable pair lives in the case folder, `<case root>/<case title>/`. A chat run snapshots exactly as an SDK run
+does: every fetch the turn makes is read through the case's lock and pinned under the case's `data/` (a chain's
+retained files follow `CHAIN_RETENTION`), and each outside input a card names is copied there. Each approved run
+keeps its own pair under `runs/<run_id>/` in the case, with every file the lock pins hard-linked beside it, so the
+run folder is a case of its own: the lock is the record, and `case(<run folder>)` replays it with no store and no
+pack step. The deployment runner uses the validated staged handoff.
 
 For a point-seeded domain the script keeps the point and records the resolved
 river or waterbody type as `place_type`. Handed banks use the `banks` input.
@@ -416,8 +419,8 @@ runner. With the URL unset the daemon uses its local child. An explicit remote
 submission that cannot run returns a typed refusal. Standalone Python
 starts its own runner on this machine.
 
-The submitting daemon links a copy of the reviewed case into the shared store (the
-`TRID3NT_RUNS_BUCKET` bucket, the one object store left) at relative case paths. The run instruction carries its served URI and
+The submitting daemon builds the bundle from the run folder (its script, lock and every file the lock pins) and links
+that copy into the shared store (the `TRID3NT_RUNS_BUCKET` bucket, the one object store left) at relative case paths. The run instruction carries its served URI and
 SHA-256 pins. The paired daemon verifies marked files and input objects before
 using them. Unpinned reads refuse and a changed file returns
 `DIGEST_MISMATCH`. The runner starts the same reviewed child and uses its own

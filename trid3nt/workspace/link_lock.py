@@ -94,7 +94,6 @@ def sweep(lock: Lock, previous: Mapping[str, Any]) -> None:
             candidates.difference_update((model.get("finished") or {}).get("files", {}))
         for files in snapshot.get("studies", {}).values():
             candidates.difference_update(files)
-        candidates.difference_update(snapshot.get("remote_files", {}))
     for name in candidates:
         path = lock.root / name
         if path.parent == lock.root / "data" and not path.is_symlink():
@@ -107,10 +106,9 @@ def sweep(lock: Lock, previous: Mapping[str, Any]) -> None:
 class Values:
     """Materialize content-addressed bundles and hold explicit outputs until commit."""
 
-    def __init__(self, lock: Lock, scratch: Path, *, served: bool = False) -> None:
+    def __init__(self, lock: Lock, scratch: Path) -> None:
         self.lock = lock
         self.scratch = scratch
-        self.served = served
         self.root = lock.root
         self.paths: dict[str, Path] = {}
         self.explicit: dict[str, tuple[str, str]] = {}
@@ -256,14 +254,7 @@ class Values:
         def replace_refs(value: Any) -> Any:
             if isinstance(value, str) and value.startswith("s3://") and value[5:] in row["objects"]:
                 pinned = path(value[5:])
-                if slot and self.served:
-                    bucket = objects.cache_bucket()
-                    if not bucket:
-                        raise _refusal("CHAIN_CACHE_BUCKET_REQUIRED", "chain")
-                    key = f"chain-inputs/{pinned.name}"
-                    objects.client().upload_file(str(pinned), bucket, key)
-                    return f"s3://{bucket}/{key}"
-                if not self.served and pinned.is_relative_to(self.root):
+                if pinned.is_relative_to(self.root):
                     relative = pinned.relative_to(self.root)
                     if relative.parts[0] in objects.CASE_BUCKETS:
                         return f"s3://{relative.as_posix()}"

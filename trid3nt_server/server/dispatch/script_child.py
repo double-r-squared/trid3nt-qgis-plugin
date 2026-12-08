@@ -110,7 +110,7 @@ class _Relay:
 
 def _handoff(path: Path, deck: Any, receipt: dict, case: str, cores: int) -> dict:
     lock = Lock(path.parent)
-    instruction = RunInstruction(case=case, run_id=deck.run_id, script=path.name, served=lock.data.get("served", ""))
+    instruction = RunInstruction(case=case, run_id=deck.run_id, script=path.name)
     return {"deck": save_deck(deck), "row": lock.data["models"][deck.state.workflow.name],
             "receipt": receipt, "case": case, "cores": cores, "script": path.name,
             "model_name": deck.state.workflow.name,

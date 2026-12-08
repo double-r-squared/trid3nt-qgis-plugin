@@ -349,3 +349,25 @@ def test_unattended_an_unstated_run_input_with_several_finished_runs_refuses_nam
     monkeypatch.setattr(run_mod, "_case_runs", lambda engines: found[:1])
     with unattended():
         assert asyncio.run(run_mod.case_run(("modflow",), label="run")) == "01NEWER"
+
+
+def test_a_lock_holds_an_object_of_the_bound_case_and_adopts_the_pins_of_another_directory(tmp_path):
+    from trid3nt.workspace.lock import Lock
+
+    origin, taker = tmp_path / "origin", tmp_path / "taker"
+    held = case(origin)
+    store = FileStore(held.root)
+    store.put_object(Bucket="cache", Key="surface.tif", Body=b"surface")
+    token = storage.bind_store(store)
+    try:
+        path, digest = held.lock.hold("s3://cache/surface.tif")
+    finally:
+        storage.reset_store(token)
+    assert path == f"data/{digest}.tif" and (origin / path).read_bytes() == b"surface"
+
+    Lock(case(taker).root).adopt(origin, {path: digest})
+    assert (taker / path).read_bytes() == b"surface" and (taker / path).samefile(origin / path)
+    (origin / "data" / "bad.bin").write_bytes(b"other")
+    with pytest.raises(DigestMismatchError):
+        Lock(taker).adopt(origin, {"data/bad.bin": digest})
+    assert not (taker / "data" / "bad.bin").exists()

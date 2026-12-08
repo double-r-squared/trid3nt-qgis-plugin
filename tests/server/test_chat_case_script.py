@@ -22,6 +22,16 @@ _SUPPORT = _ROOT / "tests/sdk/test_fill_deck.py"
 _RUN = "01M833H3N0B90A6M7GJ3HND42S"
 
 
+@pytest.fixture
+def daemon_store(tmp_path):
+    """The case folder bound as the object store, as the daemon binds it for a chat turn."""
+    root = tmp_path / "chat"
+    root.mkdir()
+    token = objects.bind_store(objects.FileStore(root))
+    yield objects.bound_store()
+    objects.reset_store(token)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("stale", [False, True])
 async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatch, stale):
@@ -70,13 +80,10 @@ async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatc
         assert await case_script.review_template_choice(None, state, "flow", results) == ("telemac2d", "approved")
 
 
-def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkeypatch):
+def test_a_run_folder_replays_in_plain_python_with_no_store(tmp_path, daemon_store):
     values = dict(runpy.run_path(str(_SUPPORT))["_ZERO_FETCH"])
-    root = tmp_path / "chat"
-    storage = objects.FileStore(root)
-    monkeypatch.setattr(objects, "client", lambda: storage)
-    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
-    storage.put_object(Bucket="cache", Key="deck.cas", Body=b"FRICTION 35")
+    root = daemon_store.root
+    daemon_store.put_object(Bucket="cache", Key="deck.cas", Body=b"FRICTION 35")
     c = case(tmp_path / "scratch")
     workflow = c.model('telemac_dye_release')._workflow
     state = Fill(workflow)
@@ -92,6 +99,9 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
     assert len(version.stem) == 64
     first_script = root / "runs" / _RUN / "case.py"
     assert "m.FRICTION_COEFFICIENT = 35" in first_script.read_text()
+    assert "pack()" not in first_script.read_text()
+    held = json.loads((root / "runs" / _RUN / "trid3nt.lock").read_text())
+    assert "served" not in held and "remote_files" not in held
     (root / "case.py").write_text("# user kept this version\n")
     next_id = "01M833H3N0B90A6M7GJ3HND42T"
     next_deck = Deck(state, run_id=next_id, staged=deck.staged)
@@ -100,9 +110,7 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
     assert first_script.read_text() == (root / "runs" / next_id / "case.py").read_text()
 
     target = tmp_path / "standalone"
-    target.mkdir()
-    for name in ("case.py", "trid3nt.lock"):
-        shutil.copyfile(root / "runs" / _RUN / name, target / name)
+    shutil.copytree(root / "runs" / _RUN, target)
     bootstrap = tmp_path / "python"
     bootstrap.mkdir()
     (bootstrap / "sitecustomize.py").write_text(
@@ -110,7 +118,9 @@ def test_reviewed_script_and_served_lock_replay_in_plain_python(tmp_path, monkey
         "sys.modules['trid3nt_harness'] = None\n"
         "sys.modules['trid3nt_server'] = None\n"
         "from trid3nt.store import objects\n"
-        f"objects.served_client = lambda: objects.FileStore({str(storage.root)!r})\n"
+        "def refused(*_):\n"
+        "    raise AssertionError('a replay of a run folder reached the shared object store')\n"
+        "objects.served_client = refused\n"
         f"runpy.run_path({str(_SUPPORT)!r})['_stubbed'](pytest.MonkeyPatch())\n"
     )
     env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(bootstrap), str(_ROOT)))}
@@ -129,28 +139,29 @@ def test_archive_refuses_a_deck_that_has_not_been_prepared(tmp_path):
     assert not (tmp_path / "chat").exists()
 
 
-def test_archived_layer_inputs_keep_the_producers_units(tmp_path, monkeypatch):
+def test_archived_layer_inputs_keep_the_producers_units(tmp_path, monkeypatch, daemon_store):
     from trid3nt.workspace.lock import Lock
     from trid3nt_server.server.dispatch import case_script
 
-    c = case(tmp_path / "case")
+    c = case(daemon_store.root)
     state = Fill(c.model('modflow_water_table')._workflow)
     env = production(state)
     uri = "s3://cache/thickness.tif"
     env.supplied["saturated_thickness"] = uri
     capture = script.Capture({"saturated_thickness": "L4"}, lambda *args: {})
-    store = objects.FileStore(tmp_path / "store")
-    store.put_object(Bucket="cache", Key="thickness.tif", Body=b"measured thickness")
-    monkeypatch.setattr(objects, "served_client", lambda: store)
+    daemon_store.put_object(Bucket="cache", Key="thickness.tif", Body=b"measured thickness")
     monkeypatch.setattr(case_script, "lookup_layer_for_handle",
                         lambda value: {"uri": value, "units": "m", "quantity": "aquifer_saturated_thickness"})
     values, _, pins = case_script._declarations(Lock(c.root), capture, Deck(state), {})
+    held = pins["saturated_thickness"]
     assert values["saturated_thickness"] == {"layer": {
-        "uri": "s3://" + pins["saturated_thickness"]["uri"], "units": "m", "quantity": "aquifer_saturated_thickness",
+        "uri": "s3://" + held["uri"], "units": "m", "quantity": "aquifer_saturated_thickness",
     }}
+    assert held["sha256"] == hashlib.sha256(b"measured thickness").hexdigest()
+    assert (c.root / held["uri"]).read_bytes() == b"measured thickness"
 
 
-def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_path, monkeypatch):
+def test_point_probe_replays_as_the_existing_point_kind_and_pinned_banks(tmp_path, daemon_store):
     import asyncio
 
     from trid3nt.inputs.domain import domain, kind_under, place_kind
@@ -159,14 +170,12 @@ def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_pat
     from trid3nt.runtime.fill import SourceRequest
     from trid3nt_server.server.dispatch.case_script import _declarations
 
-    store = objects.FileStore(tmp_path / "store")
-    monkeypatch.setattr(objects, "client", lambda: store)
-    monkeypatch.setattr(objects, "served_client", lambda: store)
+    store = daemon_store
     fixtures = _ROOT / "tests" / "fixtures"
     banks = fixtures / "nhd_water_surface" / "missouri_release_7_5km.fgb"
     centerline = str(fixtures / "nhdplus_nldi" / "missouri_release_dm_7km.fgb")
     store.put_object(Bucket="cache", Key="banks.fgb", Body=banks.read_bytes())
-    model = case(tmp_path / "case").model('telemac_dye_release')
+    model = case(store.root).model('telemac_dye_release')
     state = Fill(model._workflow)
     env = production(state)
     coordinates = (-95.921233757, 41.257659140)
@@ -174,7 +183,7 @@ def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_pat
     active = script.Capture({"release": list(coordinates)}, lambda *args: {})
     active.seeds["release"] = kind_under(str(banks), env.run["release"])
     active.banks = "s3://cache/banks.fgb"
-    lock = Lock(tmp_path / "case")
+    lock = Lock(store.root)
     choices = {name: (SourceRequest("fetch_nhd_hr_river_areas", 1, 1, {}),)
                for name in ("domain_water", "domain_banks")}
     values, replay_choices, inputs = _declarations(lock, active, Deck(state), choices)
@@ -183,7 +192,6 @@ def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_pat
     assert (seed.lon, seed.lat) == (env.run["release"].lon, env.run["release"].lat)
     assert not replay_choices
     assert values["banks"]["layer"] == "s3://" + inputs["banks"]["uri"]
-    lock._served(inputs["banks"]["uri"], inputs["banks"]["sha256"])
     pinned = lock.local(inputs["banks"]["uri"])
     assert pinned.read_bytes() == banks.read_bytes()
     original = domain(centerline, banks=str(banks), near=coordinates, span_km=7.0, above_m=60.0)
@@ -192,13 +200,10 @@ def test_point_probe_replays_as_the_existing_point_kind_and_served_banks(tmp_pat
     assert replayed.runs == original.runs
 
 
-def test_reviewed_optimize_script_names_the_native_study_and_pins_its_input(tmp_path, monkeypatch):
+def test_reviewed_optimize_script_names_the_native_study_and_pins_its_input(tmp_path, daemon_store):
     from trid3nt_server.server.dispatch.script_child import _handoff
 
-    storage = objects.FileStore(tmp_path / "store")
-    monkeypatch.setattr(objects, "client", lambda: storage)
-    monkeypatch.setattr(objects, "served_client", lambda: storage)
-    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
+    storage = daemon_store
     storage.put_object(Bucket="cache", Key="mfsim.nam", Body=b"native simulation")
     c = case(tmp_path / "scratch")
     state = Fill(c.model('optimize')._workflow)
@@ -207,7 +212,7 @@ def test_reviewed_optimize_script_names_the_native_study_and_pins_its_input(tmp_
         "inputs": [{"dest": "mfsim.nam", "gs_uri": "s3://cache/mfsim.nam"}],
     })
     capture = script.Capture({"files": {"mfsim.nam": "s3://cache/mfsim.nam"}, "model": "flow"}, lambda *_: {})
-    receipt = archive(tmp_path / "reviewed", capture, deck)
+    receipt = archive(daemon_store.root, capture, deck)
     path = capture.path
     assert path.name == "optimize.py"
     assert receipt["uri"] == f"s3://runs/{_RUN}/optimize.py"
@@ -215,17 +220,15 @@ def test_reviewed_optimize_script_names_the_native_study_and_pins_its_input(tmp_
     lock = json.loads(path.with_name("trid3nt.lock").read_text())
     model = lock["models"]["optimize"]
     assert model["inputs"]["files:mfsim.nam"]["sha256"] == hashlib.sha256(b"native simulation").hexdigest()
+    assert (path.parent / model["inputs"]["files:mfsim.nam"]["uri"]).read_bytes() == b"native simulation"
     assert model["deck"]["sha256"] == receipt["deck_sha256"]
     assert _handoff(path, deck, receipt, _RUN, 1)["instruction"]["script"] == "optimize.py"
 
 
-def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_path, monkeypatch):
+def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_path, daemon_store):
     from trid3nt_server.server.dispatch.script_child import _handoff
 
-    storage = objects.FileStore(tmp_path / "store")
-    monkeypatch.setattr(objects, "client", lambda: storage)
-    monkeypatch.setattr(objects, "served_client", lambda: storage)
-    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
+    storage = daemon_store
     storage.put_object(Bucket="cache", Key="mfsim.nam", Body=b"native simulation")
     c = case(tmp_path / "scratch")
     state = Fill(c.model('tradeoff')._workflow)
@@ -234,7 +237,7 @@ def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_
         "inputs": [{"dest": "mfsim.nam", "gs_uri": "s3://cache/mfsim.nam"}],
     })
     capture = script.Capture({"files": {"mfsim.nam": "s3://cache/mfsim.nam"}, "model": "flow"}, lambda *_: {})
-    receipt = archive(tmp_path / "reviewed", capture, deck)
+    receipt = archive(daemon_store.root, capture, deck)
     path = capture.path
     assert path.name == "tradeoff.py"
     assert receipt["uri"] == f"s3://runs/{_RUN}/tradeoff.py"
@@ -242,6 +245,7 @@ def test_reviewed_tradeoff_script_names_the_native_study_and_pins_its_input(tmp_
     lock = json.loads(path.with_name("trid3nt.lock").read_text())
     model = lock["models"]["tradeoff"]
     assert model["inputs"]["files:mfsim.nam"]["sha256"] == hashlib.sha256(b"native simulation").hexdigest()
+    assert (path.parent / model["inputs"]["files:mfsim.nam"]["uri"]).read_bytes() == b"native simulation"
     assert model["deck"]["sha256"] == receipt["deck_sha256"]
     assert _handoff(path, deck, receipt, _RUN, 1)["instruction"]["script"] == "tradeoff.py"
 
@@ -286,7 +290,7 @@ def test_an_input_image_of_a_fetch_lands_in_the_bound_case_folder():
 
 
 @pytest.mark.parametrize("changed", [None, "script", "lock", "deck"])
-def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch, changed):
+def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch, daemon_store, changed):
     import asyncio
 
     from trid3nt.inputs import review
@@ -295,12 +299,8 @@ def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch
     support = runpy.run_path(str(_SUPPORT))
     support["_stubbed"](monkeypatch)
     values = dict(support["_ZERO_FETCH"])
-    store = objects.FileStore(tmp_path / "store")
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "cache")
-    monkeypatch.setattr(objects, "client", lambda: store)
-    monkeypatch.setattr(objects, "served_client", lambda: store)
-    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
-    root = tmp_path / "chat"
+    store = daemon_store
+    root = store.root
     host = script.Host(root, case_script._declarations, lambda capture, deck: archive(root, capture, deck))
     monkeypatch.setattr(script, "_HOST", lambda: host)
     diffs = []
@@ -357,7 +357,7 @@ def test_same_script_fill_reviews_changes_before_archiving(tmp_path, monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path, monkeypatch):
+async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path, monkeypatch, daemon_store):
     from tests.sdk.test_coverage import _DYE, _spotty
     from tests.sdk.test_fill_deck import _stubbed
     from trid3nt.inputs import review
@@ -366,13 +366,7 @@ async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path,
     from trid3nt_server.server.dispatch import case_script
 
     _stubbed(monkeypatch)
-    store = objects.FileStore(tmp_path / "store")
-    monkeypatch.setenv("TRID3NT_CACHE_BUCKET", "cache")
-    monkeypatch.setattr(objects, "client", lambda: store)
-    monkeypatch.setattr(objects, "served_client", lambda: store)
-    monkeypatch.setattr(objects, "runs_bucket", lambda: "runs")
-    root = tmp_path / "chat"
-    root.mkdir()
+    root = daemon_store.root
     source = root / "case.py"
     source.write_text("from pathlib import Path\nfrom trid3nt import case, find\n"
                       "c = case(Path(__file__).parent, strict=True)\n"
@@ -406,6 +400,12 @@ async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path,
         assert path.read_bytes() == body
         assert hashlib.sha256(body).hexdigest() == receipt["script_sha256"]
         assert b".pipe(_trid3nt_interpolate_surface" in body and b"# survey" in body
+        from trid3nt.workspace.case import pinned_files
+        from trid3nt.workspace.link_lock import kept_files
+        from trid3nt.workspace.lock import Lock
+        held = Lock(path.parent)
+        assert kept_files(held.data) and "served" not in held.data and "remote_files" not in held.data
+        assert {name: objects.sha256_of(path.parent / name) for name in pinned_files(held)} == pinned_files(held)
         return script.Executed("solved")
 
     monkeypatch.setattr(fill, "_chain_fetch", fetch)
@@ -442,3 +442,55 @@ def test_a_published_run_folder_holds_its_script_lock_and_pinned_data_and_no_sto
     assert receipt["uri"] == f"s3://runs/{_RUN}/case.py"
     assert storage.FileStore(root).path("runs", f"{_RUN}/case.py") == (run / "case.py").resolve()
     assert (run / "trid3nt.lock").is_file() and any((run / "data").iterdir())
+
+
+def test_the_fetches_of_a_turn_are_pinned_in_the_case_and_replay_from_its_run_folder(tmp_path, daemon_store):
+    from trid3nt.workspace.case import pinned_files
+    from trid3nt.workspace.lock import Lock, request_key
+    from trid3nt_contracts.execution import LayerURI
+    from trid3nt_server.server.dispatch import case_script
+
+    root = daemon_store.root
+    daemon_store.put_object(Bucket="cache", Key="dem.tif", Body=b"surface")
+    daemon_store.put_object(Bucket="cache", Key="deck.cas", Body=b"FRICTION 35")
+    request = {"bbox": [0, 0, 1, 1]}
+    layer = LayerURI(layer_id="dem", name="dem", uri="s3://cache/dem.tif", layer_type="raster")
+    host = script.Host(root, case_script._declarations, lambda capture, deck: archive(root, capture, deck))
+    capture = script.Capture(dict(runpy.run_path(str(_SUPPORT))["_ZERO_FETCH"]), host.archive, host=host)
+    value = capture.fetch("fetch_dem", request, lambda: layer)
+    pinned = Path(value.uri).name
+    assert value.uri == f"s3://data/{pinned}" and (root / "data" / pinned).read_bytes() == b"surface"
+    key = request_key("fetch_dem", request)
+    assert key in Lock(root).data["fetched"] and capture.fetched == [key]
+
+    state = Fill(case(tmp_path / "scratch").model("telemac_dye_release")._workflow)
+    production(state)
+    deck = Deck(state, run_id=_RUN, staged={"inputs": [{"dest": "deck.cas", "gs_uri": "s3://cache/deck.cas"}]})
+    assert archive(root, capture, deck)["code"] == "CODEGEN_LINE_CHECKED"
+    run = root / "runs" / _RUN
+    held = Lock(run)
+    assert held.data["fetched"][key] == Lock(root).data["fetched"][key]
+    assert {name: objects.sha256_of(run / name) for name in pinned_files(held)} == pinned_files(held)
+    assert (run / "data" / pinned).read_bytes() == b"surface"
+
+    def refused():
+        raise AssertionError("the replay fetched again")
+
+    shutil.copytree(run, tmp_path / "replay")
+    assert Lock(tmp_path / "replay").pin("fetch_dem", request, refused) == value
+
+
+def test_publishing_a_run_keeps_the_log_the_run_opened_in_its_folder(tmp_path):
+    from trid3nt_server.server.dispatch.case_script import _publish
+
+    draft = tmp_path / "draft"
+    (draft / "data").mkdir(parents=True)
+    (draft / "case.py").write_text("c = 1\n")
+    (draft / "data" / "a.json").write_text("{}")
+    destination = tmp_path / "case" / "runs" / _RUN
+    destination.mkdir(parents=True)
+    (destination / "log.jsonl").write_text("{}\n")
+    _publish(draft, destination)
+    assert sorted(path.relative_to(destination).as_posix() for path in destination.rglob("*") if path.is_file()) == [
+        "case.py", "data/a.json", "log.jsonl"]
+    assert not list((tmp_path / "case").glob(".*.publish"))

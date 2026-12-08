@@ -32,7 +32,7 @@ class Host:
 class Capture:
     wire: dict[str, Any]
     save: Callable[..., dict[str, Any]]
-    fetched: list[tuple[str, dict[str, Any], Any]] = field(default_factory=list)
+    fetched: list[str] = field(default_factory=list)
     params: dict[str, Any] = field(default_factory=dict)
     keywords: dict[str, Any] = field(default_factory=dict)
     seeds: dict[str, str] = field(default_factory=dict)
@@ -45,16 +45,14 @@ class Capture:
     reviewed: Any = None
 
     def fetch(self, name: str, request: dict[str, Any], fetch: Callable[[], Any]) -> Any:
-        if self.managed:
-            from trid3nt.assist.codegen import served_wire
-            from trid3nt.workspace.lock import Lock, request_key
+        """A fetch read through the live case's lock, as the SDK reads it: pinned into its ``data/``."""
+        if self.host is None:
+            return fetch()
+        from trid3nt.workspace.lock import Lock, request_key
 
-            lock = Lock(self.host.root)
-            if (entry := lock.data["fetched"].get(request_key(name, request))) is not None:
-                return served_wire(lock, lock._replayed(entry, fetch))
-        value = fetch()
-        self.fetched.append((name, dict(request), value))
-        return value
+        self.fetched.append(request_key(name, request))
+        (self.host.root / "data").mkdir(parents=True, exist_ok=True)
+        return Lock(self.host.root).pin(name, request, fetch)
 
 
 @dataclass(frozen=True)
@@ -178,11 +176,9 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
     from trid3nt import case
     from trid3nt.assist.codegen import _assign_values, draft
     from trid3nt.assist.source import Source, _bytes, _model_conflict
-    from trid3nt.store.objects import runs_bucket
     from trid3nt.workspace import runs
     from trid3nt.workspace.script_run import input_identity
-    from trid3nt.workspace.case import _pinned_rows, _template_hashes
-    from trid3nt.workspace.link_lock import kept_files
+    from trid3nt.workspace.case import pinned_files
     from trid3nt.workspace.lock import Lock, _held
     from trid3nt.workspace.model import _deck, _form
 
@@ -207,7 +203,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             capture.host.declarations, lock, capture, Deck(preliminary), form.choices)
         lock.save()
         if source is None:
-            source = draft(model, values, replace(form, choices=choices), served=True)
+            source = draft(model, values, replace(form, choices=choices))
         else:
             model = source.model(template)
             source.revise(model, _assign_values(model, {name: value for name, value in values.items()
@@ -228,18 +224,13 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
         nonlocal prepared
         if prepared is None:
             return
-        deck, staged, reviewed, _card, previous, proposed = prepared
+        deck, staged, reviewed, _card = prepared
         prepared = None
         await asyncio.to_thread(discard_run, deck.run_id, deck.prefix, stem=workflow.engine)
         with Lock.edited(c.root) as lock:
-            if lock.data.get("served") == proposed:
-                row = lock.data["models"].get(template, {})
-                if row.get("model") == reviewed.model and (row.get("deck") or {}).get("sha256") == staged.sha256:
-                    row["deck"] = None
-                if previous is None:
-                    lock.data.pop("served")
-                else:
-                    lock.data["served"] = previous
+            row = lock.data["models"].get(template, {})
+            if row.get("model") == reviewed.model and (row.get("deck") or {}).get("sha256") == staged.sha256:
+                row["deck"] = None
 
     async def present() -> GateCard:
         nonlocal prepared, edits, pending
@@ -286,18 +277,8 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                     source = Source(path, script_bytes, recipe)
                     if source.model(template).version != model.version:
                         continue
-                proposed = f"s3://{runs_bucket()}/{staged.run_id}"
-                with Lock.edited(c.root) as lock:
-                    previous = lock.data.get("served")
-                    for name, request, value in capture.fetched:
-                        lock.hold_served(name, request, value)
-                    lock.data["served"] = proposed
                 lock = Lock(c.root)
-                files = {f"data/{sha256}.py": sha256 for sha256 in _template_hashes(lock.data)}
-                files.update(kept_files(lock.data))
-                for entry in _pinned_rows(lock.data):
-                    paths = {lock.relative(entry["uri"]): entry["sha256"], **entry.get("files", {})}
-                    files.update({name: checksum for name, checksum in paths.items() if lock.local(name).is_file()})
+                files = pinned_files(lock)
                 shown = Source(path, round_base, recipe)
                 shown.body = source.body
                 reviewed = Reviewed(source.body, lock.path.read_bytes(), model.version, input_identity(lock, template),
@@ -308,7 +289,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                             if isinstance(verdict.value, (int, float, str, bool))]
                     card = GateCard([], ParamSheet(workflow=template, rows=rows) if rows else None)
                 card = replace(card, script_diff=shown.diff)
-                prepared = deck, staged, reviewed, card, previous, proposed
+                prepared = deck, staged, reviewed, card
                 return card
             finally:
                 if prepared is None:
@@ -328,7 +309,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             with _held(c.root):
                 return (_bytes(path) == reviewed.source
                         and _bytes(c.root / "trid3nt.lock") == reviewed.lock
-                        and _deck(c.root, deck.staged["inputs"], served=True)
+                        and _deck(c.root, deck.staged["inputs"])
                         == {"sha256": reviewed.deck_sha256, "files": dict(staged.files)})
 
         from botocore.exceptions import ClientError

@@ -11,6 +11,7 @@ import hashlib
 import importlib
 import json
 import logging
+import os
 import re
 import shutil
 import tempfile
@@ -163,17 +164,8 @@ class Lock:
         return self._thawed(entry)
 
     def _pinned(self, source: str, request: Mapping[str, Any], value: Any) -> dict[str, Any]:
-        return self._store_value(source, request, value, self._took)
-
-    def hold_served(self, source: str, request: Mapping[str, Any], value: Any) -> None:
-        """Keep a fetch's envelope with content-addressed references to its original objects."""
-        self.data["fetched"][request_key(source, request)] = self._store_value(
-            source, request, value, self._pointed, all_s3=True)
-
-    def _store_value(self, source: str, request: Mapping[str, Any], value: Any,
-                     took: Callable[[str, dict[str, str]], str], *, all_s3: bool = False) -> dict[str, Any]:
         files: dict[str, str] = {}
-        frozen = _freeze(value, lambda uri: took(uri, files), all_s3=all_s3)
+        frozen = _freeze(value, lambda uri: self._took(uri, files))
         body = canonical(frozen)
         digest = hashlib.sha256(body).hexdigest()
         target = self.root / "data" / f"{digest}.json"
@@ -199,20 +191,31 @@ class Lock:
         files[f"data/{name}"] = digest
         return f"s3://data/{name}"
 
-    def reference(self, uri: str) -> tuple[str, str]:
-        """Return the case key and SHA-256 of an existing served object."""
-        for path, remote in self.data.get("remote_files", {}).items():
-            if remote == uri:
-                return path, Path(path).stem
-        digest = served_digest(uri)
-        path = f"data/{digest}{_suffix(uri)}"
-        self.data.setdefault("remote_files", {})[path] = uri
-        return path, digest
+    def adopt(self, origin: Path, files: Mapping[str, str]) -> None:
+        """Each of ``files`` (path under the case -> sha256) another case directory holds, hard-linked into this one
+        (copied where the filesystem refuses) and checked against its sha256."""
+        for path, digest in files.items():
+            target = self.root / path
+            if target.is_file():
+                _check(target, digest)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(origin / path, target)
+            except OSError:
+                shutil.copyfile(origin / path, target)
+            try:
+                _check(target, digest)
+            except DigestMismatchError:
+                target.unlink()
+                raise
 
-    def _pointed(self, uri: str, files: dict[str, str]) -> str:
-        path, digest = self.reference(uri)
-        files[path] = digest
-        return f"s3://{path}"
+    def hold(self, uri: str) -> tuple[str, str]:
+        """One object of the bound case copied into ``data/`` -> its path under the case and its sha256."""
+        files: dict[str, str] = {}
+        self._took(uri, files)
+        (path, digest), = files.items()
+        return path, digest
 
     def _replayed(self, entry: Mapping[str, Any], fetch: Callable[[], Any]) -> Any:
         pinned = {self.relative(entry["uri"]): entry["sha256"], **entry["files"]}
@@ -233,11 +236,7 @@ class Lock:
 
     def _served(self, path: str, digest: str, *, checkpoint: bool = False) -> None:
         """Bring one pinned file from the served store into this directory, checked against its sha256."""
-        uri = self.data.get("remote_files", {}).get(path)
-        if uri is None:
-            prefix = self.data["served"].rstrip("/")
-            uri = f"{prefix}/{path}"
-        _, bucket, key = storage.split_object_uri(uri)
+        _, bucket, key = storage.split_object_uri(f"{self.data['served'].rstrip('/')}/{path}")
         section, _, name = path.partition("/")
         if checkpoint or section in {"versions", "studies"}:
             target = (self.root / path).resolve()
@@ -249,9 +248,7 @@ class Lock:
         part = target.with_name(f".{target.name}.part")
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            held = storage.bound_store()
-            local = held is not None and bucket in storage.CASE_BUCKETS and self.root.resolve().is_relative_to(held.root)
-            (held if local else storage.served_client()).download_file(bucket, key, str(part))
+            storage.served_client().download_file(bucket, key, str(part))
             _check(part, digest)
             part.replace(target)
         finally:
@@ -312,8 +309,8 @@ def _check(path: Path, digest: str) -> None:
             f"pinned {digest}. Restore the file, or delete its entry from the lock to fetch it again.")
 
 
-def served_digest(uri: str) -> str:
-    """Hash the served bytes without making a second retained copy."""
+def object_digest(uri: str) -> str:
+    """The sha256 of one object of the bound store (the deployment's where none is bound), read without a copy."""
     _, bucket, key = storage.split_object_uri(uri)
     digest = hashlib.sha256()
     with storage.client().get_object(Bucket=bucket, Key=key)["Body"] as body:

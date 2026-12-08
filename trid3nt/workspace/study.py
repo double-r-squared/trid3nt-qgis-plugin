@@ -233,7 +233,7 @@ class NamedStudy:
             row = child.handoff["row"]
             local = Lock(self.case.root).data["models"].get("calibrate")
             if local != row or model.version != row["model"] or _deck(
-                    self.case.root, deck.staged["inputs"], served=True) != row["deck"]:
+                    self.case.root, deck.staged["inputs"]) != row["deck"]:
                 model._refuse_reviewed()
             child.verify()
             self._state, self._said = deck.state, deck.said
@@ -343,7 +343,9 @@ class NamedStudy:
         self.document = document
 
 def pin_archived_base(archive: Lock, lock: Lock, version: str) -> None:
-    """Carry the archived finished base into the editable chat case."""
+    """Carry the archived finished base into the editable chat case: its version snapshot and every file it pins."""
+    from .case import pinned_files
+
     relative = f"versions/{version}.lock"
     versions = lock.data.setdefault("versions", {})
     if relative in versions:
@@ -355,8 +357,7 @@ def pin_archived_base(archive: Lock, lock: Lock, version: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     versions[relative] = digest
-    lock.data.setdefault("remote_files", {}).update(archive.data.get("remote_files", {}))
-    lock.data.setdefault("served", archive.data["served"])
+    lock.adopt(archive.root, pinned_files(archive))
     for field in ("called_templates", "copied_templates"):
         pinned_templates = lock.data.setdefault(field, {})
         for key, value in archive.data.get(field, {}).items():

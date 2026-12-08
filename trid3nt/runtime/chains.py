@@ -180,7 +180,7 @@ class Chains:
     """A fill's pending graph, addressed by input and keyed by semantic digest."""
 
     def __init__(self, lock: Any, model: str, slots: Mapping[str, Link],
-                 evidence: Mapping[str, Any], scratch: Path, *, served: bool = False,
+                 evidence: Mapping[str, Any], scratch: Path, *,
                  choices: Mapping[str, tuple[int, int]] | None = None, workflow: Any = None) -> None:
         self.model = model
         self.workflow = workflow
@@ -188,7 +188,7 @@ class Chains:
         self.addresses, self.aliases = _addresses(slots)
         self.old = graphs(lock.data).get(model, {})
         self.rows: dict[str, Any] = {}
-        self.values = Values(lock, scratch, served=served)
+        self.values = Values(lock, scratch)
         self.evidence = evidence
         self.choices = choices if choices is not None else {}
         self.coverage: dict[str, Any] = {}

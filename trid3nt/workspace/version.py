@@ -51,13 +51,12 @@ class Version(dict):
         return model
 
 
-def hold_finished(lock: Lock, run: FinishedRun, *, served: bool = False) -> dict[str, Any]:
+def hold_finished(lock: Lock, run: FinishedRun) -> dict[str, Any]:
     """Pin the input deck and mesh for a study independently of the solver cache."""
     files: dict[str, str] = {}
     document = asdict(run)
-    pin = lock._pointed if served else lock._took
     frozen = _freeze({key: value for key, value in document.items() if key not in {"record", "layers"}},
-                     lambda uri: pin(uri, files), all_s3=served)
+                     lambda uri: lock._took(uri, files))
     frozen.update(record=document["record"], layers=document["layers"])
     return {"run": frozen, "files": files}
 

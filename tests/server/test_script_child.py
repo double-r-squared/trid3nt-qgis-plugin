@@ -257,6 +257,25 @@ def test_remote_bundle_carries_the_prior_state_and_its_record(tmp_path):
     assert restored == state
 
 
+def test_remote_bundle_is_built_from_the_run_folder_and_leaves_it_unlinked(prepared, monkeypatch):
+    from trid3nt.workspace.case import pinned_files
+    from trid3nt.workspace.lock import Lock
+    from trid3nt_server.server.dispatch import remote_run
+
+    path, deck, receipt, store = prepared
+    monkeypatch.setattr(objects, "served_client", lambda: store)
+    held = pinned_files(Lock(path.parent))
+    assert held
+    instruction = remote_run._bundle(path, deck, receipt, _RUN)
+    assert {path.name, "trid3nt.lock", "launch.json", *held} <= set(instruction.files)
+    for relative, digest in instruction.files.items():
+        _, bucket, key = objects.split_object_uri(f"{instruction.served}/{relative}")
+        assert hashlib.sha256(store.get_object(Bucket=bucket, Key=key)["Body"].read()).hexdigest() == digest
+    for name, digest in held.items():
+        assert instruction.files[name] == digest
+    assert "served" not in Lock(path.parent).data
+
+
 def test_remote_verified_store_reads_the_bundled_run_input(tmp_path):
     from trid3nt.workspace.run_store import VerifiedStore
 
@@ -491,8 +510,11 @@ def test_completed_calibration_is_pinned_back_into_the_callers_case(tmp_path, mo
     snapshot = archive / "versions" / f"{version}.lock"
     snapshot.parent.mkdir(parents=True)
     snapshot.write_text("{}")
-    archive_lock.data.update(versions={f"versions/{version}.lock": objects.sha256_of(snapshot)},
-                             served=f"s3://runs/{_RUN}")
+    held_deck = archive / "data" / "base-deck.bin"
+    held_deck.parent.mkdir()
+    held_deck.write_bytes(b"base deck")
+    archive_lock.data.update(versions={f"versions/{version}.lock": objects.sha256_of(snapshot)})
+    archive_lock.data["models"]["base"] = {"finished": {"files": {"data/base-deck.bin": objects.sha256_of(held_deck)}}}
     archive_lock.save()
 
     instruction = RunInstruction(case=_RUN, run_id=_RUN, script="calibrate.py", served=f"s3://runs/{_RUN}/runner")
@@ -501,3 +523,5 @@ def test_completed_calibration_is_pinned_back_into_the_callers_case(tmp_path, mo
     assert Lock(caller).data["studies"][name] == held
     assert (caller / deck_key).read_text() == "reviewed steering"
     assert (caller / "versions" / snapshot.name).read_text() == "{}"
+    assert (caller / "data" / "base-deck.bin").read_bytes() == b"base deck"
+    assert "served" not in Lock(caller).data

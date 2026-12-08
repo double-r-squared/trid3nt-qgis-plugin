@@ -1,4 +1,4 @@
-"""Keep a live case's reviewed script and served input pins before the solve."""
+"""Keep a live case's reviewed script and its pinned inputs as the run's own folder before the solve."""
 
 from __future__ import annotations
 
@@ -18,7 +18,10 @@ from pydantic import TypeAdapter, ValidationError
 from trid3nt.inputs.point import Point
 from trid3nt.render.emission import current_emitter, current_turn_case
 from trid3nt.render.uri_registry import lookup_layer_for_handle
-from trid3nt.workspace.lock import Lock, served_digest
+from trid3nt.errors import DeclarationError
+from trid3nt.store.objects import DigestMismatchError
+from trid3nt.workspace.case import pinned_files
+from trid3nt.workspace.lock import Lock, object_digest
 from trid3nt.workspace.model import Staged, _form
 from trid3nt.store import objects
 from trid3nt.store.objects import sha256_of
@@ -116,25 +119,21 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
     if not deck.run_id or not deck.staged.get("inputs"):
         return {"code": "CODEGEN_DECK_MISSING"}
     run_id = _ID.validate_python(deck.run_id)
-    files = {row["dest"]: served_digest(row["gs_uri"]) for row in deck.staged["inputs"]}
+    files = {row["dest"]: object_digest(row["gs_uri"]) for row in deck.staged["inputs"]}
     digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode("utf-8")).hexdigest()
     form = _form(deck.state, Staged(run_id, files, digest), strict=True)
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root, prefix=".script-") as temp:
         draft = Path(temp)
-        lock = Lock(draft)
-        values, choices, inputs = _declarations(lock, capture, deck, form.choices)
+        (draft / "data").mkdir()
+        values, choices, inputs = _declarations(Lock(draft), capture, deck, form.choices)
         form = replace(form, choices=choices)
-        script = check_lines(deck.state.workflow.name, values, form, case_dir=draft, served=True)
+        script = check_lines(deck.state.workflow.name, values, form, case_dir=draft)
         if script.refusal:
             return {"code": script.refusal[0]}
-        pins = lock.data
         lock = Lock(draft)
-        lock.data.update(pins)
-        for source, request, value in capture.fetched:
-            lock.hold_served(source, request, value)
+        _carry_fetched(lock, root, capture)
         bucket = objects.runs_bucket()
-        lock.data["served"] = f"s3://{bucket}/{run_id}"
         lock.data["models"][deck.state.workflow.name] = {
             "template": {
                 "name": deck.state.workflow.name,
@@ -160,8 +159,6 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
 
 
 def _publish_reviewed(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
-    from trid3nt.errors import DeclarationError
-
     reviewed = capture.reviewed
     run_id = _ID.validate_python(deck.run_id)
     bucket = objects.runs_bucket()
@@ -170,13 +167,10 @@ def _publish_reviewed(root: Path, capture: Capture, deck: Deck) -> dict[str, Any
         (snapshot / "trid3nt.lock").write_bytes(reviewed.lock)
         (snapshot / "case.py").write_bytes(reviewed.source)
         (snapshot / "data").mkdir()
-        for path, checksum in reviewed.files.items():
-            source = root / path
-            target = snapshot / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
-            if sha256_of(target) != checksum:
-                raise DeclarationError("A reviewed input changed.", error_code="SCRIPT_DECK_STALE")
+        try:
+            Lock(snapshot).adopt(root, reviewed.files)
+        except DigestMismatchError as changed:
+            raise DeclarationError("A reviewed input changed.", error_code="SCRIPT_DECK_STALE") from changed
         destination = root / "runs" / run_id
         _publish(snapshot, destination)
         (root / "versions" / f"{reviewed.model}.lock").write_bytes(reviewed.lock)
@@ -203,7 +197,7 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         return {"code": "CODEGEN_STUDY_BASE_MISSING"}
     version = row["model"]
     run_id = _ID.validate_python(deck.run_id)
-    files = {item["dest"]: served_digest(item["gs_uri"]) for item in deck.staged["inputs"]}
+    files = {item["dest"]: object_digest(item["gs_uri"]) for item in deck.staged["inputs"]}
     digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode("utf-8")).hexdigest()
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root, prefix=".study-script-") as temp:
@@ -211,22 +205,19 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
         (draft / "data").mkdir()
         (draft / "versions").mkdir()
         lock = Lock(draft)
-        for field in ("called_templates", "copied_templates", "fetched", "remote_files"):
+        for field in ("called_templates", "copied_templates", "fetched"):
             lock.data[field] = dict(base.data.get(field, {}))
         declaration = row["template"]
         for hash_ in {declaration["version"], declaration["upstream_version"]}:
             _, source = base.template_source(hash_)
             lock.hold_template(source)
-        for entry in lock.data["fetched"].values():
-            path = entry["uri"]
-            lock.data["remote_files"].setdefault(path, f"{base.data['served']}/{path}")
+        lock.adopt(base_root, pinned_files(base))
         held = dict(row)
-        held["finished"] = hold_finished(lock, finished, served=True)
+        held["finished"] = hold_finished(lock, finished)
         lock.data["models"][key] = held
         form = _form(deck.state, Staged(run_id, files, digest), strict=True)
         values, choices, inputs = _declarations(lock, capture, deck, form.choices)
-        for source, request, value in capture.fetched:
-            lock.hold_served(source, request, value)
+        _carry_fetched(lock, root, capture)
         lock.save()
         name = f"cal-{run_id}"
         script = check_study_lines(version, name, values, replace(form, choices=choices),
@@ -242,10 +233,6 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
                          "upstream_version": lock.data["called_templates"]["calibrate"]["sha256"]},
         }
         bucket = objects.runs_bucket()
-        lock.data["served"] = f"s3://{bucket}/{run_id}"
-        for path in (draft / "data").iterdir():
-            relative = path.relative_to(draft).as_posix()
-            lock.data.setdefault("remote_files", {}).setdefault(relative, f"{lock.data['served']}/{relative}")
         lock.save()
         snapshot = draft / "versions" / f"{version}.lock"
         shutil.copyfile(lock.path, snapshot)
@@ -287,8 +274,8 @@ def _declarations(lock: Lock, capture: Capture, deck: Deck, traced: Mapping[str,
     for name, value in values.items():
         if getattr(state.workflow, "bare", False) and name in {"files", "steering", "simulation"}:
             def pin(key: str, uri: str) -> str:
-                path, digest = lock.reference(uri)
-                inputs[key] = {"source": "served", "uri": path, "sha256": digest}
+                path, digest = lock.hold(uri)
+                inputs[key] = {"source": "case", "request": uri, "uri": path, "sha256": digest}
                 return f"s3://{path}"
 
             if name == "files":
@@ -300,8 +287,8 @@ def _declarations(lock: Lock, capture: Capture, deck: Deck, traced: Mapping[str,
         if isinstance(uri, Mapping):
             uri = uri.get("uri")
         if isinstance(uri, str) and uri.startswith("s3://"):
-            path, digest = lock.reference(uri)
-            inputs[name] = {"source": "served", "uri": path, "sha256": digest}
+            path, digest = lock.hold(uri)
+            inputs[name] = {"source": "case", "request": uri, "uri": path, "sha256": digest}
             description = value if isinstance(value, Mapping) else lookup_layer_for_handle(uri)
             metadata = {field: description[field] for field in ("name", "units", "quantity", "vertical_datum",
                                                                  "datum_offset_m", "datum_offset_frame")
@@ -313,12 +300,22 @@ def _declarations(lock: Lock, capture: Capture, deck: Deck, traced: Mapping[str,
     return values, choices, inputs
 
 
+def _carry_fetched(lock: Lock, root: Path, capture: Capture) -> None:
+    """The fetches this turn pinned in the live case, read again by the run's own lock with the files they hold."""
+    held = Lock(root).data["fetched"]
+    for key in dict.fromkeys(capture.fetched):
+        if (entry := held.get(key)) is not None:
+            lock.adopt(root, {entry["uri"]: entry["sha256"], **entry["files"]})
+            lock.data["fetched"][key] = entry
+
+
 def _point(value: Point, kind: str | None = None) -> dict[str, Any]:
     return {"lon": value.lon, "lat": value.lat, "name": value.name, "place_type": kind or value.kind}
 
 
 def _publish(draft: Path, destination: Path) -> None:
-    """Make the draft the run's own folder, every file in it (pinned data hard-linked, not copied)."""
+    """Make the draft's files the run's own folder (pinned data hard-linked, not copied), beside the run's log, which
+    opens in that folder as soon as the run is named."""
     held = draft.parent / f".{destination.name}.publish"
     shutil.rmtree(held, ignore_errors=True)
     for path in sorted(draft.rglob("*")):
@@ -329,8 +326,10 @@ def _publish(draft: Path, destination: Path) -> None:
                 os.link(path, target)
             except OSError:
                 shutil.copyfile(path, target)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    held.rename(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    for entry in held.iterdir():
+        entry.rename(destination / entry.name)
+    held.rmdir()
 
 
 def _save_version(root: Path, draft: Path, version: str | None) -> None:

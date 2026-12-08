@@ -263,23 +263,22 @@ class Case:
         return _registered_fn(asked).routing_doc
 
     @contextmanager
-    def bound(self, *, served: bool = False) -> Iterator["Case"]:
+    def bound(self) -> Iterator["Case"]:
         """Inside, the case directory is the object store, the journal and the work directory, and every fetch
-        (but a ``served`` host's own) and every engine image is read through the lock."""
+        and every engine image is read through the lock."""
         from trid3nt.solver.images import bind_lock, reset_lock
         from trid3nt.sources._router.router import bind_pin, reset_pin
 
         lock = Lock(self.root)
         bound = _BOUND.set((self, lock))
         store = storage.bind_store(storage.FileStore(self.root))
-        pin = None if served else bind_pin(lock.pin)
+        pin = bind_pin(lock.pin)
         images = bind_lock(lock)
         try:
             yield self
         finally:
             reset_lock(images)
-            if pin is not None:
-                reset_pin(pin)
+            reset_pin(pin)
             storage.reset_store(store)
             _BOUND.reset(bound)
             self.lock = lock
@@ -387,11 +386,6 @@ class Case:
     def pack(self) -> Path:
         """Every pinned object local under ``data/``, each read from the served store where it is not, checked
         against its sha256, and every uri the path relative to the case -> the case directory."""
-        from .script_run import current
-        from trid3nt.runtime.script import current as capture
-
-        if current() is not None or ((active := capture()) is not None and active.managed):
-            return self.root
         lock = Lock(self.root)
         pinned = dict(lock.data.get("versions", {}))
         snapshots = [lock.data]
@@ -434,7 +428,6 @@ class Case:
             if not target.is_file() or sha256_of(target) != digest:
                 raise storage.DigestMismatchError(f"{path} differs from its pin.")
         lock.data.pop("served", None)
-        lock.data.pop("remote_files", None)
         lock.save()
         self.lock = lock
         return self.root
@@ -478,6 +471,18 @@ def _pinned_rows(lock: dict[str, Any]) -> list[dict[str, Any]]:
     for model in lock.get("models", {}).values():
         rows += [row for row in (model.get("inputs") or {}).values() if row.get("uri") and row.get("sha256")]
     return rows
+
+
+def pinned_files(lock: Lock) -> dict[str, str]:
+    """Every file the lock pins by its path under the case and sha256: the held template sources, the kept chain
+    files, each model's finished run, and each fetch and model input with the files it holds."""
+    files = {f"data/{sha256}.py": sha256 for sha256 in _template_hashes(lock.data)}
+    files.update(kept_files(lock.data))
+    for row in lock.data["models"].values():
+        files.update((row.get("finished") or {}).get("files", {}))
+    for entry in _pinned_rows(lock.data):
+        files.update({lock.relative(entry["uri"]): entry["sha256"], **entry.get("files", {})})
+    return files
 
 
 def _registered_fn(template: str) -> Any:
