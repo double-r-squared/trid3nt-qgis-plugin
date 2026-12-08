@@ -1,9 +1,7 @@
-"""Check the input objects named by a remote run and track the objects it writes."""
+"""The case folder a remote run binds: it reads what its bundle pins, checked, and what it wrote itself."""
 
 from __future__ import annotations
 
-import hashlib
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -15,82 +13,60 @@ def _digest_error() -> DeclarationError:
     return DeclarationError("A served input differs from its pin.", error_code="DIGEST_MISMATCH")
 
 
-class VerifiedStore:
-    def __init__(self, client: Any, pins: dict[str, str], *, root: Path | None = None):
-        self.client = client
+def bundled_path(root: Path, bucket: str, key: str) -> Path:
+    """Where a bundle at ``root`` carries ``s3://bucket/key``: the folder's own bucket directory, but ``staged/cache``
+    for the cache, which a link never serves."""
+    return objects.FileStore(root / "staged" if bucket == "cache" else root).path(bucket, key)
+
+
+class VerifiedStore(objects.FileStore):
+    """The runner's case folder as a run's store: a pinned object reads from the bundle after its sha256 is checked,
+    an object the run wrote itself from the folder, and any other read refuses."""
+
+    def __init__(self, root: str | Path, pins: dict[str, str], bundle: str | Path, written: tuple[str, ...] = ()):
+        super().__init__(root)
         self.pins = pins
-        self.written: set[str] = set()
-        self.local = objects.FileStore(root) if root is not None else None
+        self.bundle = Path(bundle)
+        self.written = set(written)
 
-    def _source(self, bucket: str, key: str) -> Any:
-        uri = f"s3://{bucket}/{key}"
-        if (self.local is not None and bucket == "runs" and uri not in self.written
-                and self.local.path(bucket, key).is_file()):
-            return self.local
-        return self.client
+    def __reduce__(self) -> tuple[Any, tuple[Any, ...]]:
+        return VerifiedStore, (str(self.root), self.pins, str(self.bundle), tuple(sorted(self.written)))
 
-    def _expected(self, bucket, key):
+    def _read(self, operation: str, bucket: str, key: str) -> Path:
         uri = f"s3://{bucket}/{key}"
         if uri in self.written:
-            return None
+            return super()._read(operation, bucket, key)
         try:
-            return self.pins[uri]
+            expected = self.pins[uri]
         except KeyError:
             raise DeclarationError("The run requested an unpinned object.", error_code="REMOTE_INPUT_UNPINNED") from None
-
-    def get_object(self, *, Bucket, Key, **kwargs):
-        expected = self._expected(Bucket, Key)
-        result = self._source(Bucket, Key).get_object(Bucket=Bucket, Key=Key, **kwargs)
-        if expected is not None:
-            body = result["Body"]
-            data = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
-            digest = hashlib.sha256()
-            try:
-                with body:
-                    for chunk in iter(lambda: body.read(1024 * 1024), b""):
-                        digest.update(chunk)
-                        data.write(chunk)
-                if digest.hexdigest() != expected:
-                    raise _digest_error()
-                data.seek(0)
-                result["Body"] = data
-            except BaseException:
-                data.close()
-                raise
-        return result
-
-    def download_file(self, Bucket, Key, Filename, **kwargs):
-        expected = self._expected(Bucket, Key)
-        self._source(Bucket, Key).download_file(Bucket, Key, Filename, **kwargs)
-        if expected is not None and objects.sha256_of(Path(Filename)) != expected:
-            Path(Filename).unlink(missing_ok=True)
+        source = bundled_path(self.bundle, bucket, key)
+        if not source.is_file():
+            raise self._missing(operation, bucket, key)
+        if objects.sha256_of(source) != expected:
             raise _digest_error()
+        return source
 
-    def head_object(self, *, Bucket, Key, **kwargs):
-        self._expected(Bucket, Key)
-        return self._source(Bucket, Key).head_object(Bucket=Bucket, Key=Key, **kwargs)
+    def head_object(self, *, Bucket: str, Key: str, **_meta: Any) -> dict[str, Any]:
+        target = self._read("HeadObject", Bucket, Key)
+        return {"ContentLength": target.stat().st_size}
 
-    def put_object(self, *, Bucket, Key, **kwargs):
-        result = self.client.put_object(Bucket=Bucket, Key=Key, **kwargs)
+    def put_object(self, *, Bucket: str, Key: str, **kwargs: Any) -> dict[str, Any]:
+        result = super().put_object(Bucket=Bucket, Key=Key, **kwargs)
         self.written.add(f"s3://{Bucket}/{Key}")
         return result
 
-    def upload_file(self, Filename, Bucket, Key, **kwargs):
-        result = self.client.upload_file(Filename, Bucket, Key, **kwargs)
-        self.written.add(f"s3://{Bucket}/{Key}")
-        return result
 
-    def __getattr__(self, name):
-        return getattr(self.client, name)
-
-
-def bind_verified_store(pins: dict[str, str]) -> None:
-    """Bind this child process to its pins and block replay fetches."""
+def bind_verified_store(pins: dict[str, str], root: Path, bundle: Path) -> None:
+    """Bind this child process to the runner's case folder over its pins and block replay fetches."""
     from trid3nt.sources._router.router import bind_pin
 
-    store = VerifiedStore(objects.served_client(), pins, root=Path.cwd())
-    objects.set_client(store)
-    objects.served_client = lambda: store
+    objects.bind_store(VerifiedStore(root, pins, bundle))
+
+    def refuse(*args):
+        raise DeclarationError("The run requested an unpinned object.", error_code="REMOTE_INPUT_UNPINNED")
+
+    objects.served_client = refuse
 
     def reject(*args):
         raise DeclarationError("The run requested an unpinned source.", error_code="REMOTE_INPUT_UNPINNED")

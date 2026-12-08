@@ -48,11 +48,11 @@ def main() -> None:
             return _solve_handed(channel, handoff)
         instruction = RunInstruction.model_validate(handoff["instruction"])
         active = ReviewedRun(channel, handoff)
-        if active.handoff.get("remote_inputs") is not None:
+        if (pins := handoff.get("remote_inputs")) is not None:
             from trid3nt.workspace.run_store import bind_verified_store
 
-            bind_verified_store(active.handoff["remote_inputs"])
-        if store := handoff.get("store"):
+            bind_verified_store(pins, Path(handoff["store"]), Path.cwd())
+        elif store := handoff.get("store"):
             from trid3nt.store import objects
 
             objects.bind_store(objects.FileStore(store))

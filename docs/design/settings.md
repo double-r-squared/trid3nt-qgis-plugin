@@ -106,7 +106,11 @@ dedicated `TRID3NT_REMOTE_RUNNER_TOKEN` in the two daemon environments through
 the credentials resolver. The runner credential authorizes execution from its
 paired peer. Keep it separate from the plugin's daemon token.
 
-The two daemons use the same shared object store settings (the one a case is linked to). The receiving
+The two daemons use the same shared object store settings (the one a case is linked to), the transport only: each
+keeps its own case folder. The bundle the submitter links carries the staged deck inputs as files (the cache objects
+under `staged/cache/`), the receiver binds its own case folder for the run and reads only what the bundle pins, and
+after the run it serves every file the run folder gained back through the same store; the submitter downloads them,
+checked, into its own `runs/<run_id>/` before it appends the record and publishes. The receiving
 daemon sets its own `LOCAL_CORES`, `CONTAINER_CORES` and
 `SOLVE_BUDGET_S` and holds the engine images it runs.
 

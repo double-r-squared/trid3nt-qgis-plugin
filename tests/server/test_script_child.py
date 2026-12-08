@@ -44,9 +44,10 @@ from trid3nt.solver.stop import Stopped
 from trid3nt.engines.telemac.workflow import TelemacWorkflow
 from trid3nt_contracts.execution import LayerURI
 
-store = objects.FileStore(os.environ['SCRIPT_TEST_STORE'])
-objects.set_client(store)
-objects.served_client = lambda: store
+if os.environ.get('SCRIPT_TEST_STORE'):
+    store = objects.FileStore(os.environ['SCRIPT_TEST_STORE'])
+    objects.set_client(store)
+    objects.served_client = lambda: store
 journal.journal_path = lambda: Path('journal.jsonl')
 
 async def no_prepare(*args):
@@ -62,6 +63,9 @@ async def solve(self, deck):
     mode = os.environ['SCRIPT_TEST_MODE']
 
     async def engine():
+        held = objects.client()
+        assert held.get_object(Bucket='cache', Key='deck.cas')['Body'].read() == b'reviewed deck'
+        held.put_object(Bucket=objects.runs_bucket(), Key=f'{deck.run_id}/out.fgb', Body=b'product')
         current().event('dispatch', 'telemac', 'telemac2d', SimpleNamespace(), cores)
         current().event('progress', {'run_id': deck.run_id, 'step': 'first'})
         current().event('progress', {'run_id': deck.run_id, 'step': 'second'})
@@ -257,35 +261,47 @@ def test_remote_bundle_carries_the_prior_state_and_its_record(tmp_path):
     assert restored == state
 
 
-def test_remote_bundle_is_built_from_the_run_folder_and_leaves_it_unlinked(prepared, monkeypatch):
+def test_remote_bundle_is_built_from_the_run_folder_and_leaves_it_unlinked(prepared, transport):
     from trid3nt.workspace.case import pinned_files
     from trid3nt.workspace.lock import Lock
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
-    monkeypatch.setattr(objects, "served_client", lambda: store)
     held = pinned_files(Lock(path.parent))
     assert held
     instruction = remote_run._bundle(path, deck, receipt, _RUN)
-    assert {path.name, "trid3nt.lock", "launch.json", *held} <= set(instruction.files)
+    assert {path.name, "trid3nt.lock", "launch.json", "staged/cache/deck.cas", *held} <= set(instruction.files)
+    assert instruction.inputs["s3://cache/deck.cas"] == hashlib.sha256(b"reviewed deck").hexdigest()
     for relative, digest in instruction.files.items():
         _, bucket, key = objects.split_object_uri(f"{instruction.served}/{relative}")
-        assert hashlib.sha256(store.get_object(Bucket=bucket, Key=key)["Body"].read()).hexdigest() == digest
+        assert hashlib.sha256(transport.get_object(Bucket=bucket, Key=key)["Body"].read()).hexdigest() == digest
     for name, digest in held.items():
         assert instruction.files[name] == digest
     assert "served" not in Lock(path.parent).data
 
 
-def test_remote_verified_store_reads_the_bundled_run_input(tmp_path):
-    from trid3nt.workspace.run_store import VerifiedStore
+def test_remote_verified_store_reads_pins_from_the_bundle_and_writes_its_own_case(tmp_path):
+    from trid3nt.workspace.run_store import VerifiedStore, bundled_path
 
-    root = tmp_path / 'bundle'
-    objects.FileStore(root).put_object(Bucket='runs', Key='r/state.slf', Body=b'state')
-    uri = 's3://runs/r/state.slf'
-    store = VerifiedStore(None, {uri: hashlib.sha256(b'state').hexdigest()}, root=root)
-    with store.get_object(Bucket='runs', Key='r/state.slf')['Body'] as body:
-        assert body.read() == b'state'
-    objects.FileStore(root).put_object(Bucket='runs', Key='r/state.slf', Body=b'changed')
+    bundle, runner = tmp_path / 'bundle', tmp_path / 'runner'
+    for bucket, key in (('runs', 'r/state.slf'), ('cache', 'deck.cas')):
+        target = bundled_path(bundle, bucket, key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b'state')
+    digest = hashlib.sha256(b'state').hexdigest()
+    store = VerifiedStore(runner, {'s3://runs/r/state.slf': digest, 's3://cache/deck.cas': digest}, bundle)
+    for bucket, key in (('runs', 'r/state.slf'), ('cache', 'deck.cas')):
+        with store.get_object(Bucket=bucket, Key=key)['Body'] as body:
+            assert body.read() == b'state'
+    assert store.head_object(Bucket='cache', Key='deck.cas')['ContentLength'] == 5
+    assert not (runner / 'cache').exists()
+    store.put_object(Bucket='runs', Key='n/out.fgb', Body=b'product')
+    assert (runner / 'runs' / 'n' / 'out.fgb').read_bytes() == b'product'
+    assert store.get_object(Bucket='runs', Key='n/out.fgb')['Body'].read() == b'product'
+    with pytest.raises(Exception) as unpinned:
+        store.get_object(Bucket='cache', Key='other.cas')
+    assert unpinned.value.error_code == 'REMOTE_INPUT_UNPINNED'
+    bundled_path(bundle, 'runs', 'r/state.slf').write_bytes(b'changed')
     with pytest.raises(Exception) as error:
         store.get_object(Bucket='runs', Key='r/state.slf')
     assert error.value.error_code == 'DIGEST_MISMATCH'
@@ -315,7 +331,16 @@ async def test_solver_refusal_keeps_its_code_and_message(prepared, monkeypatch):
 
 
 @pytest.fixture
-def paired(tmp_path, monkeypatch):
+def transport(tmp_path, monkeypatch):
+    """The shared store both daemons reach, apart from the daemon's case folder and the runner's."""
+    shared = objects.FileStore(tmp_path / "transport")
+    monkeypatch.setattr(objects, "served_client", lambda: shared)
+    return shared
+
+
+@pytest.fixture
+def paired(tmp_path, monkeypatch, transport):
+    monkeypatch.delenv("SCRIPT_TEST_STORE", raising=False)
     from trid3nt.render import emission
 
     monkeypatch.setenv("TRID3NT_HOME", str(tmp_path / "runner"))
@@ -337,11 +362,10 @@ async def _runner(enabled=True):
 
 
 @pytest.mark.asyncio
-async def test_remote_replays_the_reviewed_deck_and_relays_its_record(prepared, paired, monkeypatch):
+async def test_remote_replays_the_reviewed_deck_and_relays_its_record(prepared, paired, transport, monkeypatch):
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
-    monkeypatch.setattr(objects, "served_client", lambda: store)
     monkeypatch.setattr(remote_run, "setting", lambda name: 0 if name == "SOLVE_BUDGET_S" else 1)
     local_records = []
     monkeypatch.setattr(remote_run, "append_record", local_records.append)
@@ -358,7 +382,12 @@ async def test_remote_replays_the_reviewed_deck_and_relays_its_record(prepared, 
     runner = Path(remote_run.os.environ["TRID3NT_HOME"])
     records = list(runner.rglob("journal.jsonl"))
     assert len(records) == 1
-    assert json.loads(records[0].read_text()) == result.record
+    assert json.loads(records[0].read_text()) == objects.case_relative(result.record)
+    held = runner / "cases" / _RUN
+    assert (held / "runs" / _RUN / "out.fgb").read_bytes() == b"product"
+    assert not (held / "cache" / "deck.cas").exists()
+    assert (store.root / "runs" / _RUN / "out.fgb").read_bytes() == b"product"
+    assert not (transport.root / "cache").exists()
 
 
 @pytest.mark.parametrize(("token", "enabled", "code"), [
@@ -382,21 +411,21 @@ async def test_remote_refuses_before_reading_the_case(paired, monkeypatch, token
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("asset", ["script", "staged-input"])
-async def test_remote_rejects_a_tampered_served_copy(prepared, paired, monkeypatch, asset):
+@pytest.mark.parametrize("asset", ["script", "staged-input", "carried-input"])
+async def test_remote_rejects_a_tampered_served_copy(prepared, paired, transport, monkeypatch, asset):
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
-    monkeypatch.setattr(objects, "served_client", lambda: store)
     bundle = remote_run._bundle
 
     def tamper(*args):
         if asset == "staged-input":
             store.put_object(Bucket="cache", Key="deck.cas", Body=b"changed deck")
         result = bundle(*args)
-        if asset == "script":
-            _, bucket, key = objects.split_object_uri(result.served + "/case.py")
-            store.put_object(Bucket=bucket, Key=key, Body=b"changed file")
+        if asset != "staged-input":
+            name = "case.py" if asset == "script" else "staged/cache/deck.cas"
+            _, bucket, key = objects.split_object_uri(f"{result.served}/{name}")
+            transport.put_object(Bucket=bucket, Key=key, Body=b"changed file")
         return result
 
     monkeypatch.setattr(remote_run, "_bundle", tamper)
@@ -412,7 +441,6 @@ async def test_remote_propagates_refused_image_over_websocket(prepared, paired, 
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
-    monkeypatch.setattr(objects, "served_client", lambda: store)
 
     def missing(*args):
         raise EngineImageMissing("Image fixture:latest is missing. Build it with fixture-build.")
@@ -441,7 +469,6 @@ async def test_remote_stop_writes_the_runner_record_once_locally(prepared, paire
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
-    monkeypatch.setattr(objects, "served_client", lambda: store)
     monkeypatch.setattr(remote_run, "setting", lambda name: 0 if name == "SOLVE_BUDGET_S" else 1)
     monkeypatch.setenv("SCRIPT_TEST_MODE", "stopped")
     local_records = []
@@ -466,7 +493,6 @@ async def test_runner_review_is_answered_through_the_local_gate(prepared, paired
     from trid3nt_server.server.dispatch import remote_run
 
     path, deck, receipt, store = prepared
-    monkeypatch.setattr(objects, "served_client", lambda: store)
     monkeypatch.setattr(remote_run, "setting", lambda name: 0 if name == "SOLVE_BUDGET_S" else 1)
     monkeypatch.setenv("SCRIPT_TEST_MODE", "reviewed")
     monkeypatch.setattr(remote_run, "append_record", lambda record: None)
@@ -483,13 +509,11 @@ async def test_runner_review_is_answered_through_the_local_gate(prepared, paired
     assert asked == [{"tool_name": "calibrate", "entries": [], "params": {"tuned": ["k"]}, "mode": None}]
 
 
-def test_completed_calibration_is_pinned_back_into_the_callers_case(tmp_path, monkeypatch):
+def test_completed_calibration_is_pinned_back_into_the_callers_case(tmp_path, transport):
     from trid3nt.workspace.lock import Lock
     from trid3nt.workspace.run_messages import RunInstruction
     from trid3nt_server.server.dispatch import remote_run
 
-    store = objects.FileStore(tmp_path / "store")
-    monkeypatch.setattr(objects, "served_client", lambda: store)
     case_root = tmp_path / "runner" / _RUN
     runner = case_root / "runs" / _RUN
     caller = tmp_path / "caller" / _RUN

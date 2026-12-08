@@ -26,6 +26,7 @@ from trid3nt.errors import DeclarationError
 from trid3nt.workspace.case import case, pinned_files
 from trid3nt.workspace.deck_state import decode, encode
 from trid3nt.workspace.lock import Lock, canonical, object_digest
+from trid3nt.workspace.run_store import bundled_path
 from trid3nt.workspace.run_messages import RunEvent, RunInstruction, StopRun
 from trid3nt.workspace.runner import run_child
 from trid3nt.workspace.script_run import ReviewRequest, ReviewResponse, save_deck
@@ -89,6 +90,18 @@ def _download(uri: str, digest: str, target: Path) -> None:
         raise _refuse("DIGEST_MISMATCH", "A served case file differs from its pin.")
 
 
+def _carry(root: Path, pins: dict[str, str]) -> None:
+    client = objects.client()
+    for uri, digest in pins.items():
+        _, bucket, key = objects.split_object_uri(uri)
+        target = bundled_path(root, bucket, key)
+        if not target.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            client.download_file(bucket, key, str(target))
+        if objects.sha256_of(target) != digest:
+            raise _refuse("DIGEST_MISMATCH", "A staged input differs from the reviewed deck.")
+
+
 def _bundle_state(case_root: Path, bundle_root: Path, deck: Any, reviewed: dict) -> dict[str, str]:
     initial = deck.state.carried.get("initial_state")
     if initial is None:
@@ -118,7 +131,7 @@ def _bundle_state(case_root: Path, bundle_root: Path, deck: Any, reviewed: dict)
         digest = objects.sha256_of(source)
         if item["dest"] and reviewed.get(item["dest"]) != digest:
             raise _refuse("DIGEST_MISMATCH", "A continuation input differs from the reviewed deck.")
-        destination = objects.FileStore(bundle_root).path(bucket, key)
+        destination = bundled_path(bundle_root, bucket, key)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
         pins[uri] = digest
@@ -145,7 +158,7 @@ def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
             if not uri.startswith("s3://"):
                 raise _refuse("REMOTE_INPUT_UNPINNED")
             pins[uri] = reviewed[item["dest"]]
-        pins.update(_bundle_state(path.parent, root, deck, reviewed))
+        pins.update(_bundle_state(path.parents[1], root, deck, reviewed))
         if manifest_uri := staged.get("manifest_uri"):
             _, bucket, key = objects.split_object_uri(manifest_uri)
             with objects.client().get_object(Bucket=bucket, Key=key)["Body"] as body:
@@ -180,6 +193,7 @@ def _bundle(path: Path, deck, receipt: dict, case_id: str) -> RunInstruction:
             return label
 
         graph = encode(deck, deck.state.workflow, portable_path, uri=pin)
+        _carry(root, pins)
         (root / "launch.json").write_bytes(canonical({"state": graph, "tool": deck.state.workflow.name,
                                                      "receipt": receipt, "settings": deck.state.settings}))
         packed.link(prefix)
@@ -208,7 +222,7 @@ def _prepare(root: Path, instruction: RunInstruction) -> tuple[Path, dict, float
     settings.update(LOCAL_CORES=cores, CONTAINER_CORES=int(setting("CONTAINER_CORES")),
                     SOLVE_BUDGET_S=setting("SOLVE_BUDGET_S"))
     handoff = script_child._handoff(path, deck, launch["receipt"], instruction.case, cores)
-    handoff.update(remote_inputs=instruction.inputs, runner=socket.gethostname(), settings=settings,
+    handoff.update(store=str(root.parents[1]), remote_inputs=instruction.inputs, runner=socket.gethostname(), settings=settings,
                    instruction=instruction.model_dump(mode="json"))
     return path, handoff, script_child._time_limit(deck)
 
@@ -228,6 +242,33 @@ def _serve_study(root: Path, instruction: RunInstruction) -> dict[str, str]:
         with path.open("rb") as body:
             store.put_object(Bucket=bucket, Key=f"{prefix}/{relative}", Body=body)
     return files
+
+
+def _serve_products(root: Path, instruction: RunInstruction) -> dict[str, str]:
+    _, bucket, prefix = objects.split_object_uri(instruction.served)
+    store = objects.served_client()
+    products = {}
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root).as_posix()
+        if (not path.is_file() or relative in instruction.files or "__pycache__" in path.parts
+                or any(part.startswith(".") for part in path.relative_to(root).parts)):
+            continue
+        key = f"runs/{instruction.run_id}/{relative}"
+        with path.open("rb") as body:
+            store.put_object(Bucket=bucket, Key=f"{prefix}/{key}", Body=body)
+        products[key] = objects.sha256_of(path)
+    return products
+
+
+def _keep_products(path: Path, instruction: RunInstruction, products: dict[str, str]) -> None:
+    head = f"runs/{instruction.run_id}/"
+    if not all(key.startswith(head) for key in products):
+        raise _refuse("REMOTE_INSTRUCTION_INVALID")
+    for relative, digest in products.items():
+        target = _path(path.parent, relative[len(head):])
+        part = target.with_name(f".{target.name}.part")
+        _download(f"{instruction.served}/{relative}", digest, part)
+        part.replace(target)
 
 
 def _keep_study(path: Path, instruction: RunInstruction, files: dict[str, str]) -> None:
@@ -335,11 +376,13 @@ async def serve(websocket) -> None:
         try:
             executed = await task
             files = await asyncio.to_thread(_serve_study, root, instruction)
-            outcome = RunEvent.event("complete", executed.value, executed.record, files)
+            products = await asyncio.to_thread(_serve_products, root, instruction)
+            outcome = RunEvent.event("complete", executed.value, executed.record, files, products)
         except Stopped as stopped:
-            outcome = RunEvent.event("stopped", *(forward.stopped or (stopped.value, stopped.why, None)))
+            products = await asyncio.to_thread(_serve_products, root, instruction)
+            outcome = RunEvent.event("stopped", *(forward.stopped or (stopped.value, stopped.why, None)), products)
         except asyncio.CancelledError:
-            outcome = RunEvent.event("stopped", None, "stopped by the user", None)
+            outcome = RunEvent.event("stopped", None, "stopped by the user", None, {})
         await websocket.send(outcome.model_dump_json())
     except ConnectionClosed:
         pass
@@ -393,13 +436,14 @@ async def _stop_remote(websocket, relay, reader):
         acknowledgement.cancel()
 
 
-async def _receive_stopped(websocket, relay, reader) -> Stopped:
+async def _receive_stopped(websocket, relay, reader, path, instruction) -> Stopped:
     async def collect():
         ended = await _stop_remote(websocket, relay, reader)
         if ended[0] != "stopped":
             raise asyncio.CancelledError
-        _, value, reason, record = ended
+        _, value, reason, record, products = ended
         if record is not None and relay.checked:
+            await asyncio.to_thread(_keep_products, path, instruction, products)
             await asyncio.to_thread(append_record, record)
             await relay.publish(record)
         await relay.abort("SCRIPT_CHILD_STOPPED", cancelled=True)
@@ -444,7 +488,7 @@ async def submit(url, path, deck, receipt, relay) -> Executed:
             except asyncio.CancelledError:
                 relay.cancel_review()
 
-                raise await _receive_stopped(websocket, relay, reader) from None
+                raise await _receive_stopped(websocket, relay, reader, path, instruction) from None
             finally:
                 if not reader.done():
                     reader.cancel()
@@ -459,11 +503,12 @@ async def submit(url, path, deck, receipt, relay) -> Executed:
     if ended[0] == "refused":
         await relay.abort(ended[1], cancelled=False)
         raise _refuse(*ended[1:])
-    kind, value, record, *transferred = ended
+    kind, value, record, studied, products = ended
     if kind != "complete" or record is None or not relay.checked:
         raise _refuse("SCRIPT_RECORD_MISSING")
-    if transferred and transferred[0]:
-        await asyncio.to_thread(_keep_study, path, instruction, transferred[0])
+    if studied:
+        await asyncio.to_thread(_keep_study, path, instruction, studied)
+    await asyncio.to_thread(_keep_products, path, instruction, products)
     await asyncio.to_thread(append_record, record)
     await relay.publish(record)
     return Executed(value, record)
