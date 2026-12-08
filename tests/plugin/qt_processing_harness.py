@@ -5,7 +5,7 @@ Run as a SUBPROCESS by its wrapper test under the interpreter that carries
 project; ``native:slope`` runs over it BY CANVAS NAME and the output is written
 to a file, summarized and never added to the project; a snippet reads the project back and a raising
 snippet answers with its traceback. A case layer named by its store uri opens
-through the dock's ``/vsis3`` path against a stub store, and reproject -> IDW
+through the daemon's case-file route (a stub of it) with ``/vsicurl``, and reproject -> IDW
 chains through it; a layer the map paints capped is read from its full source;
 a uri the store does not hold is refused by name."""
 
@@ -41,13 +41,16 @@ def _write_dem(path: str) -> None:
 
 
 class _StubStore(http.server.BaseHTTPRequestHandler):
-    """A path-style object store over a local directory: HEAD and ranged GET."""
+    """The case-file route over a local directory: HEAD and ranged GET of ``?path=<bucket>/<key>``."""
 
     root = ""
 
     def _object(self):
-        path = os.path.join(self.root, self.path.split("?", 1)[0].lstrip("/"))
-        return path if os.path.isfile(path) else None
+        import urllib.parse
+
+        wanted = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("path", [""])[0]
+        path = os.path.join(self.root, wanted)
+        return path if wanted and os.path.isfile(path) else None
 
     def do_HEAD(self):  # noqa: N802 -- BaseHTTPRequestHandler's name
         path = self._object()
@@ -87,7 +90,8 @@ def _store_chain(tmp: str) -> None:
     import json
     import shutil
 
-    from plugin.render.layers import configure_store_access
+    from plugin.net.trid3nt_client import case_file_vsi
+    from plugin.render.layers import configure_gdal_http
     from plugin.render.processing import run_processing_request
 
     root = os.path.join(tmp, "store")
@@ -95,8 +99,12 @@ def _store_chain(tmp: str) -> None:
     _StubStore.root = root
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _StubStore)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    assert configure_store_access(
-        f"http://127.0.0.1:{server.server_address[1]}", "k", "s", "us-east-1") is None
+    assert configure_gdal_http() is None
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def served(uri):
+        return case_file_vsi(uri, base, "01HARNESSCASEAAAAAAAAAAAAA")
+
     points = os.path.join(tmp, "pts.geojson")
     with open(points, "w") as fh:
         json.dump({"type": "FeatureCollection", "features": [
@@ -116,25 +124,25 @@ def _store_chain(tmp: str) -> None:
     grid = run_processing_request({
         "request_id": "01HARNESSPROCESSINGSTOREBB", "kind": "algorithm",
         "algorithm": "gdal:gridinversedistance", "params": {"INPUT": uri, "Z_FIELD": "z"},
-    })
+    }, served=served)
     assert grid["status"] == "ok", grid
     assert grid["result"]["kind"] == "raster" and grid["result"]["crs"] == "EPSG:32617", grid
-    print(f"[processing] reproject -> IDW over the case layer {uri} read through /vsis3")
+    print(f"[processing] reproject -> IDW over the case layer {uri} read through the case-file route")
 
-    _capped_copy(root)
+    _capped_copy(root, served)
 
     missing = "s3://runs/qgis-gone/OUTPUT.gpkg"
     refused = run_processing_request({
         "request_id": "01HARNESSPROCESSINGSTORECC", "kind": "algorithm",
         "algorithm": "gdal:gridinversedistance", "params": {"INPUT": missing, "Z_FIELD": "z"},
-    })
+    }, served=served)
     assert refused["status"] == "error" and f"case layer {missing!r}" in refused["error"], refused
     print("[processing] a case layer the store does not hold is refused by name")
     server.shutdown()
     server.server_close()
 
 
-def _capped_copy(root: str) -> None:
+def _capped_copy(root: str, served) -> None:
     """A survey the map paints capped at 3 of its 50 soundings: an algorithm
     naming it by canvas name, layer id or store uri reads all 50."""
     from osgeo import ogr, osr
@@ -170,14 +178,14 @@ def _capped_copy(root: str) -> None:
             "request_id": "01HARNESSPROCESSINGFULLAA", "kind": "algorithm",
             "algorithm": "native:reprojectlayer",
             "params": {"INPUT": named, "TARGET_CRS": "EPSG:32617"},
-        })
+        }, served=served)
         assert out["status"] == "ok" and out["result"]["feature_count"] == 50, (named, out)
     print("[processing] a capped painted layer reaches QGIS as its full source: 50 of 50")
     merged = run_processing_request({
         "request_id": "01HARNESSPROCESSINGFULLCC", "kind": "algorithm",
         "algorithm": "native:mergevectorlayers",
         "params": {"LAYERS": ["Survey", "ehydro-survey-1"], "CRS": "EPSG:4326"},
-    })
+    }, served=served)
     assert merged["status"] == "ok" and merged["result"]["feature_count"] == 100, merged
     print("[processing] a painted layer named in a list reaches QGIS as its full source")
 
@@ -186,7 +194,7 @@ def _capped_copy(root: str) -> None:
         "request_id": "01HARNESSPROCESSINGFULLBB", "kind": "algorithm",
         "algorithm": "native:reprojectlayer",
         "params": {"INPUT": "Survey", "TARGET_CRS": "EPSG:32617"},
-    })
+    }, served=served)
     assert refused["status"] == "error" and "case layer 'Survey' has no full source" in (
         refused["error"]), refused
     print("[processing] a painted layer with no full source is refused by name")

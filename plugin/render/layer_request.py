@@ -24,9 +24,10 @@ _RASTER_PROVIDERS = frozenset(
 
 
 def run_layer_request(
-    payload: dict, base_url: str = "", iface: Any = None, broker: Any = None
+    payload: dict, base_url: str = "", iface: Any = None, broker: Any = None, case_id: str = ""
 ) -> Dict[str, Any]:
-    """The ``layer-response`` wire dict for one ``layer-request``."""
+    """The ``layer-response`` wire dict for one ``layer-request``; a materialised layer is uploaded into the case
+    folder of ``case_id``."""
     key = payload.get("key")
     try:
         provider = str(payload.get("provider") or "")
@@ -48,7 +49,7 @@ def run_layer_request(
         if mode == "materialise":
             return _response(
                 key,
-                uri=materialise(layer, bbox, key, base_url, resolution_m),
+                uri=materialise(layer, bbox, key, base_url, case_id, resolution_m),
             )
         return _response(key, error=f"unknown layer mode {mode!r}")
     except Exception:  # noqa: BLE001 -- the provider's own text IS the answer
@@ -119,6 +120,7 @@ def materialise(
     bbox: Optional[Tuple[float, float, float, float]],
     key: Any,
     base_url: str,
+    case_id: str,
     resolution_m: Optional[float] = None,
 ) -> str:
     """Export the windowed layer at the asked spacing and upload it through the
@@ -130,7 +132,7 @@ def materialise(
             data = handle.read()
     finally:
         os.unlink(path)
-    return upload_layer_bytes(base_url, f"{key}{os.path.splitext(path)[1]}", data)
+    return upload_layer_bytes(base_url, case_id, f"{key}{os.path.splitext(path)[1]}", data)
 
 
 def _tail(text: str) -> str:

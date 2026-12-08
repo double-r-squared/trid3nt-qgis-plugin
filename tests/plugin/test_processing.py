@@ -160,26 +160,26 @@ class _Project:
 def test_a_layer_is_found_by_its_qgis_id_its_agent_id_or_its_canvas_name(monkeypatch):
     from plugin.render import processing
 
-    uri = "s3://trid3nt-data/ehydro/soundings.gpkg"
+    uri = "s3://data/ehydro/soundings.gpkg"
     opened = []
     monkeypatch.setattr(processing, "_full_source",
-                        lambda source, named: opened.append((source, named)) or source)
+                        lambda source, named, served: opened.append((source, named)) or source)
     soundings = _Layer("soundings_abc123", "USACE eHydro channel survey",
                        agent_id="ehydro_surveys-ehydro_surveys", source_uri=uri)
     project = _Project(soundings)
     for named in ("soundings_abc123", "ehydro_surveys-ehydro_surveys",
                   "USACE eHydro channel survey", uri):
-        assert processing._layer_named(project, named) == uri
+        assert processing._layer_named(project, named, None) == uri
     assert [n for _, n in opened] == ["soundings_abc123", "ehydro_surveys-ehydro_surveys",
                                       "USACE eHydro channel survey", uri]
-    assert processing._layer_named(project, "EPSG:32617") == "EPSG:32617"
+    assert processing._layer_named(project, "EPSG:32617", None) == "EPSG:32617"
 
 
 def test_a_layer_the_dock_did_not_paint_is_its_own_source():
     from plugin.render.processing import _layer_named
 
     own = _Layer("dem_42", "My DEM")
-    assert _layer_named(_Project(own), "My DEM") is own
+    assert _layer_named(_Project(own), "My DEM", None) is own
 
 
 def test_a_painted_layer_with_no_full_source_is_refused_by_name():
@@ -187,11 +187,11 @@ def test_a_painted_layer_with_no_full_source_is_refused_by_name():
 
     painted = _Layer("pts_7", "Soundings", agent_id="ehydro-1")
     with pytest.raises(ValueError, match="case layer 'Soundings' has no full source"):
-        _layer_named(_Project(painted), "Soundings")
+        _layer_named(_Project(painted), "Soundings", None)
 
 
 def test_a_layer_named_in_a_list_param_is_resolved_like_a_single_one(monkeypatch):
     from plugin.render import processing
 
-    monkeypatch.setattr(processing, "_layer_named", lambda project, value: f"<{value}>")
-    assert processing._resolved(None, ["Survey", ["dem-1"], 3]) == ["<Survey>", ["<dem-1>"], 3]
+    monkeypatch.setattr(processing, "_layer_named", lambda project, value, served: f"<{value}>")
+    assert processing._resolved(None, ["Survey", ["dem-1"], 3], None) == ["<Survey>", ["<dem-1>"], 3]

@@ -59,17 +59,20 @@ class TestPureHelpers(unittest.TestCase):
             "wss://example.com/ws?sid=X&st=tok",
         )
 
-    def test_s3_to_vsis3(self):
-        # The endpoint is GDAL configuration, never part of the path.
+    def test_case_file_vsi(self):
+        # The daemon's base and the case ride the path; the key is one encoded query value.
         self.assertEqual(
-            tc.s3_to_vsis3("s3://trid3nt-runs/vectors/rivers.geojson"),
-            "/vsis3/trid3nt-runs/vectors/rivers.geojson",
+            tc.case_file_vsi("s3://runs/vectors/rivers.geojson", "http://127.0.0.1:8766/", "01CASE"),
+            "/vsicurl/http://127.0.0.1:8766/api/case-file?case_id=01CASE&path=runs%2Fvectors%2Frivers.geojson",
         )
         self.assertEqual(
-            tc.s3_to_vsis3("s3://bucket/a/b/c.fgb"), "/vsis3/bucket/a/b/c.fgb"
+            tc.case_file_vsi("s3://data/a.tif", "http://h:1", "c"),
+            "/vsicurl/http://h:1/api/case-file?case_id=c&path=data%2Fa.tif",
         )
-        self.assertIsNone(tc.s3_to_vsis3("https://example.com/k.tif"))
-        self.assertIsNone(tc.s3_to_vsis3("s3://bucketonly"))
+        self.assertIsNone(tc.case_file_vsi("https://example.com/k.tif", "http://h:1", "c"))
+        self.assertIsNone(tc.case_file_vsi("s3://runs", "http://h:1", "c"))
+        self.assertIsNone(tc.case_file_vsi("s3://elsewhere/k.tif", "http://h:1", "c"))
+        self.assertIsNone(tc.case_file_vsi("s3://runs/k.tif", "http://h:1", None))
 
     def test_qgis_xyz_uri(self):
         template = "https://tile.example.com/{z}/{x}/{y}.png?style=dark&scale=2"
@@ -176,19 +179,6 @@ class TestPureHelpers(unittest.TestCase):
                 "http://100.64.0.5:8766",
             )
 
-    def test_resolve_data_base_prefers_advertised(self):
-        self.assertEqual(
-            tc.resolve_data_base("http://100.64.0.5:9000/", "http://127.0.0.1:9000"),
-            "http://100.64.0.5:9000",
-        )
-        # Absent -> the caller's fallback verbatim (current localhost
-        # behavior for old daemons -- NEVER WS-host-derived).
-        for advertised in (None, ""):
-            self.assertEqual(
-                tc.resolve_data_base(advertised, "http://127.0.0.1:9000"),
-                "http://127.0.0.1:9000",
-            )
-
     def test_parse_pipeline_steps(self):
         payload = {
             "steps": [
@@ -264,49 +254,32 @@ class TestHandshake(StubServerTestCase):
         client = self._connect()
         client.connect()
         self.assertIsNone(client.advertised_http_base)
-        self.assertIsNone(client.advertised_data_base)
 
     def test_flat_advertised_endpoints_are_parsed(self):
-        self.server.advertise_endpoints = {
-            "http_base": "http://100.64.0.5:8766/",
-            "data_base": "http://100.64.0.5:9000",
-        }
+        self.server.advertise_endpoints = {"http_base": "http://100.64.0.5:8766/"}
         client = self._connect()
         client.connect()
         # Trailing slash stripped.
         self.assertEqual(client.advertised_http_base, "http://100.64.0.5:8766")
-        self.assertEqual(client.advertised_data_base, "http://100.64.0.5:9000")
 
     def test_nested_endpoints_dict_is_parsed(self):
         """Defensive dual-shape read: the server lane may land ``endpoints``
         as a nested dict instead of flat auth-ack fields -- both shapes must
         work since the contract has not landed yet."""
         self.server.advertise_endpoints = {
-            "endpoints": {
-                "http_base": "http://100.64.0.5:8766",
-                "data_base": "http://100.64.0.5:9000",
-            }
+            "endpoints": {"http_base": "http://100.64.0.5:8766"}
         }
         client = self._connect()
         client.connect()
         self.assertEqual(client.advertised_http_base, "http://100.64.0.5:8766")
-        self.assertEqual(client.advertised_data_base, "http://100.64.0.5:9000")
-
-    def test_partial_advertisement_leaves_the_other_none(self):
-        self.server.advertise_endpoints = {"http_base": "http://100.64.0.5:8766"}
-        client = self._connect()
-        client.connect()
-        self.assertEqual(client.advertised_http_base, "http://100.64.0.5:8766")
-        self.assertIsNone(client.advertised_data_base)
 
     def test_malformed_advertisement_is_ignored_not_raised(self):
         """A non-string / empty-string endpoint value never crashes the
         handshake -- it degrades to None (fall back), same as absence."""
-        self.server.advertise_endpoints = {"http_base": 12345, "data_base": ""}
+        self.server.advertise_endpoints = {"http_base": 12345}
         client = self._connect()
         client.connect()  # must not raise
         self.assertIsNone(client.advertised_http_base)
-        self.assertIsNone(client.advertised_data_base)
 
 
 class TestCaseAndChat(StubServerTestCase):
@@ -362,7 +335,8 @@ class TestCaseAndChat(StubServerTestCase):
         )
         s3vec = by_id[S3_VECTOR_LAYER_ROW["layer_id"]]
         self.assertEqual(
-            tc.s3_to_vsis3(s3vec.uri), "/vsis3/trid3nt-runs/vectors/rivers.geojson"
+            tc.case_file_vsi(s3vec.uri, "http://h:1", "c"),
+            "/vsicurl/http://h:1/api/case-file?case_id=c&path=runs%2Fvectors%2Frivers.geojson",
         )
 
         sent = [e for e in self.server.received if e["type"] == "user-message"]

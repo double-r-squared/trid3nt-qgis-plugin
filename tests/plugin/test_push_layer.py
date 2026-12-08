@@ -25,7 +25,7 @@ from plugin.case import push_layer  # noqa: E402
 
 
 class _IngestStub(http.server.BaseHTTPRequestHandler):
-    """POST /api/ingest-layer-file?filename=... + POST /api/ingest-layer with
+    """POST /api/ingest-layer-file?case_id=...&filename=... + POST /api/ingest-layer with
     the agent's guard ladder (400 missing/empty, 200 otherwise)."""
 
     upload_result: dict = {"s3_uri": "s3://cache/user-uploads/01ULID/x.gpkg"}
@@ -33,6 +33,7 @@ class _IngestStub(http.server.BaseHTTPRequestHandler):
     ingest_status: int = 200
     last_upload_body: bytes = b""
     last_upload_filename: str = ""
+    last_upload_case: str = ""
     last_ingest_body: dict = {}
 
     def _json(self, status: int, payload: dict) -> None:
@@ -51,6 +52,7 @@ class _IngestStub(http.server.BaseHTTPRequestHandler):
         if path == "/api/ingest-layer-file":
             params = urllib.parse.parse_qs(qs)
             filename = (params.get("filename") or [""])[0]
+            _IngestStub.last_upload_case = (params.get("case_id") or [""])[0]
             if not filename:
                 self._json(400, {"error": "missing `filename` query param"})
                 return
@@ -106,24 +108,25 @@ class _IngestStubBase(unittest.TestCase):
 
 class TestUploadLayerBytes(_IngestStubBase):
     def test_upload_returns_s3_uri(self):
-        s3_uri = push_layer.upload_layer_bytes(self.base, "aoi.gpkg", b"gpkg-bytes")
+        s3_uri = push_layer.upload_layer_bytes(self.base, "01CASE", "aoi.gpkg", b"gpkg-bytes")
         self.assertEqual(s3_uri, "s3://cache/user-uploads/01ULID/x.gpkg")
         self.assertEqual(_IngestStub.last_upload_filename, "aoi.gpkg")
+        self.assertEqual(_IngestStub.last_upload_case, "01CASE")
         self.assertEqual(_IngestStub.last_upload_body, b"gpkg-bytes")
 
     def test_upload_empty_body_rejected_locally(self):
         with self.assertRaises(push_layer.PushLayerRequestError):
-            push_layer.upload_layer_bytes(self.base, "x.gpkg", b"")
+            push_layer.upload_layer_bytes(self.base, "01CASE", "x.gpkg", b"")
 
     def test_upload_server_400_surfaced(self):
         with self.assertRaises(push_layer.PushLayerRequestError) as ctx:
-            push_layer.upload_layer_bytes(self.base, "", b"data")
+            push_layer.upload_layer_bytes(self.base, "01CASE", "", b"data")
         self.assertIn("HTTP 400", str(ctx.exception))
 
     def test_upload_unreachable_host(self):
         with self.assertRaises(push_layer.PushLayerRequestError) as ctx:
             push_layer.upload_layer_bytes(
-                "http://127.0.0.1:1", "x.gpkg", b"data", timeout=1.0
+                "http://127.0.0.1:1", "01CASE", "x.gpkg", b"data", timeout=1.0
             )
         self.assertIn("unreachable", str(ctx.exception))
 

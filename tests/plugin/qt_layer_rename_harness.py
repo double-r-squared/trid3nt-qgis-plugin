@@ -31,7 +31,7 @@ def _session_state(name: str) -> dict:
     """The wire frame a publish - or a restyle carrying a title - sends."""
     return {"loaded_layers": [{
         "layer_id": _LAYER_ID, "name": name, "layer_type": "vector",
-        "uri": "s3://trid3nt-runs/case/point.geojson", "visible": True,
+        "uri": "s3://runs/case/point.geojson", "visible": True,
         "role": "input"}]}
 
 
@@ -62,9 +62,8 @@ def main() -> None:
 
     with tempfile.NamedTemporaryFile("w", suffix=".geojson", delete=False) as f:
         json.dump(_POINT, f)
-    layers.s3_to_vsis3 = lambda uri: f.name if uri.startswith("s3://") else None
-
-    materializer = LayerMaterializer(PluginSettings())
+    materializer = LayerMaterializer(PluginSettings(), lambda: "http://127.0.0.1:1")
+    materializer.served_path = lambda uri: f.name if uri.startswith("s3://") else None
     materializer.set_case(_CASE, "rename proof")
 
     notes = materializer.materialize(parse_layer_events(_session_state("Depth")))

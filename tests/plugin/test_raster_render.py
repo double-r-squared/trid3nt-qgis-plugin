@@ -1,7 +1,7 @@
 """QGIS-native raster rendering, against an in-memory stubbed ``qgis`` package.
 
-Covered: uri resolution, where an ``s3://`` COG becomes a ``/vsis3`` raster layer
-and a non-store uri is an honest skip; the styling seam, where the legend's
+Covered: uri resolution, where a case ``s3://`` COG becomes a ``/vsicurl`` raster layer
+over the daemon's case-file route and a non-case uri is an honest skip; the styling seam, where the legend's
 ``.qml`` reaches ``loadNamedStyle`` and a layer carrying its own colours keeps
 QGIS's renderer; and the temporal seam over a row's DECLARED window."""
 
@@ -23,6 +23,9 @@ from stub_server import RASTER_LAYER_ROW  # noqa: E402
 
 # stubbed-qgis harness (mirrors test_milestone2's _import_layers pattern,
 # extended with the raster-renderer API surface)
+
+_BASE = "http://127.0.0.1:8766"
+_CASE = "01CASEAAAAAAAAAAAAAAAAAAAA"
 
 
 def _import_layers():
@@ -412,14 +415,17 @@ def _event(layers, row_or_fields):
 
 
 class TestStoreUriResolution(unittest.TestCase):
-    def test_s3_uri_becomes_a_vsis3_gdal_layer(self):
+    def test_case_uri_becomes_a_served_gdal_layer(self):
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         notes = m.materialize([_event(layers, RASTER_LAYER_ROW)])
         layer = fakes.RasterLayer.instances[0]
-        self.assertEqual(layer.path, "/vsis3/trid3nt-runs/dem/asheville.tif")
+        self.assertEqual(
+            layer.path,
+            f"/vsicurl/{_BASE}/api/case-file?case_id={_CASE}&path=runs%2Fdem%2Fasheville.tif")
         self.assertEqual(layer.provider, "gdal")
-        self.assertTrue(any("streamed via /vsis3" in n for n in notes), notes)
+        self.assertTrue(any("streamed from the case folder" in n for n in notes), notes)
         # event.opacity -> setOpacity
         self.assertEqual(layer.opacity, 1.0)
 
@@ -427,7 +433,8 @@ class TestStoreUriResolution(unittest.TestCase):
         """A uri that is not an s3:// object is skipped with a note, never
         silently dropped and never guessed at."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         notes = m.materialize(
             [
                 _event(
@@ -445,7 +452,8 @@ class TestStoreUriResolution(unittest.TestCase):
 
     def test_raster_without_uri_is_honest_skip(self):
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         notes = m.materialize(
             [_event(layers, {"layer_id": "01NOURIAAAAAAAAAAAAAAAAAAA", "name": "empty", "uri": ""})]
         )
@@ -461,7 +469,8 @@ class TestTheUnEmitReachesTheLayerTree(unittest.TestCase):
         Session state is replayed whole on every emit, so the row's ``visible`` has to
         reach a layer the materializer will not add twice."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         m.materialize([_event(layers, RASTER_LAYER_ROW)])
         node = fakes.Project.instance().layerTreeRoot().findLayer(
             fakes.RasterLayer.instances[0].id())
@@ -492,7 +501,8 @@ class TestDeclaredStyleIsLoadedNotRebuilt(unittest.TestCase):
         table was a mirror of the server's, and a mirror drifts.
         """
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["legend"] = {"kind": "continuous", "qml": _QML}
         notes = m.materialize([_event(layers, row)])
@@ -505,7 +515,8 @@ class TestDeclaredStyleIsLoadedNotRebuilt(unittest.TestCase):
         a COG with a band-1 colour table. Overriding QGIS there would repaint a
         picture the producer had already painted."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["legend"] = {"kind": "classed", "classes": [{"value": 11, "color": "#0f0",
                                                          "label": "forest"}]}
@@ -517,7 +528,8 @@ class TestDeclaredStyleIsLoadedNotRebuilt(unittest.TestCase):
     def test_a_rejected_document_is_an_honest_note_not_a_lost_layer(self):
         layers, fakes = _import_layers()
         fakes.RasterLayer.next_style_result = ("not well formed", False)
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["legend"] = {"kind": "continuous", "qml": _QML}
         notes = m.materialize([_event(layers, row)])
@@ -529,7 +541,8 @@ class TestDeclaredStyleIsLoadedNotRebuilt(unittest.TestCase):
         that parses and changes nothing must not read as a styled layer."""
         layers, fakes = _import_layers()
         fakes.RasterLayer.next_styled_renderer = "QgsMultiBandColorRenderer"
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["legend"] = {"kind": "continuous", "qml": _QML}
         notes = m.materialize([_event(layers, row)])
@@ -545,7 +558,8 @@ class TestDeclaredTemporalWindow(unittest.TestCase):
         Nothing reads a time out of the layer NAME, so a frame named in any language
         plays and a name that merely looks like a step number manufactures no clock."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["valid_from"] = "2026-06-22T18:00:00Z"
         row["valid_to"] = "2026-06-22T18:10:00Z"
@@ -558,7 +572,8 @@ class TestDeclaredTemporalWindow(unittest.TestCase):
 
     def test_the_project_range_grows_to_cover_the_window(self):
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["valid_from"] = "2026-06-22T18:00:00Z"
         row["valid_to"] = "2026-06-22T18:10:00Z"
@@ -603,7 +618,8 @@ class TestDeclaredTemporalWindow(unittest.TestCase):
 
     def test_declared_windows_set_the_controller_animated_on_the_first_frames_window(self):
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         rows = []
         for i in (1, 0):
             row = dict(RASTER_LAYER_ROW, layer_id=f"f{i}")
@@ -628,7 +644,8 @@ class TestDeclaredTemporalWindow(unittest.TestCase):
     def test_a_row_that_declares_no_window_is_left_alone(self):
         """A still is not a frame. It gets no invented clock and no stamp."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         m.materialize([_event(layers, RASTER_LAYER_ROW)])
         layer = fakes.RasterLayer.instances[0]
         self.assertFalse(layer.temporal.active)
@@ -636,7 +653,8 @@ class TestDeclaredTemporalWindow(unittest.TestCase):
 
     def test_an_unparseable_instant_is_absent_not_guessed(self):
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["valid_from"] = "sometime tuesday"
         row["valid_to"] = "2026-06-22T18:10:00Z"
@@ -855,7 +873,8 @@ class TestMeshStagingExtension(unittest.TestCase):
 
     def _capture_staged_fname(self, uri):
         layers, _ = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         captured = {}
 
         def _fake_stage(s3_uri, filename):
@@ -873,18 +892,18 @@ class TestMeshStagingExtension(unittest.TestCase):
 
     def test_selafin_stages_as_slf(self):
         fname = self._capture_staged_fname(
-            "s3://trid3nt-runs/01ABC/r2d_river.slf"
+            "s3://runs/01ABC/r2d_river.slf"
         )
         self.assertTrue(fname.endswith(".slf"), fname)
 
     def test_netcdf_stages_as_nc(self):
         fname = self._capture_staged_fname(
-            "s3://trid3nt-runs/01ABC/sfincs_map.nc"
+            "s3://runs/01ABC/sfincs_map.nc"
         )
         self.assertTrue(fname.endswith(".nc"), fname)
 
     def test_extensionless_uri_defaults_to_nc(self):
-        fname = self._capture_staged_fname("s3://trid3nt-runs/01ABC/mesh_object")
+        fname = self._capture_staged_fname("s3://runs/01ABC/mesh_object")
         self.assertTrue(fname.endswith(".nc"), fname)
 
 
@@ -897,7 +916,8 @@ class TestThePresetAppliesAtBirthOnly(unittest.TestCase):
         The replayed row resolves to a layer already on the canvas: it is adopted, not
         rebuilt, and no style document is loaded over it."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = dict(RASTER_LAYER_ROW)
         row["legend"] = {"kind": "continuous", "qml": _QML}
 
@@ -918,7 +938,8 @@ class TestThePresetAppliesAtBirthOnly(unittest.TestCase):
         """Adoption is per CASE: another case's layers are still cleared, so
         the canvas never stacks two cases' answers on one map."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         m.set_case("01CASEAAAAAAAAAAAAAAAAAAAA", "first")
         m.materialize([_event(layers, RASTER_LAYER_ROW)])
         self.assertEqual(len(fakes.Project.instance().added), 1)
@@ -936,12 +957,13 @@ class TestTheReadBackSeesWhatChanged(unittest.TestCase):
         QGIS's own default is already a single-symbol renderer, so reading the type would
         report identically for a style that loaded and one that did nothing."""
         layers, fakes = _import_layers()
-        m = layers.LayerMaterializer(settings=_Settings())
+        m = layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         row = {
             "layer_id": "01VECTORAAAAAAAAAAAAAAAAAA",
             "name": "Input: river geometry",
             "layer_type": "vector",
-            "uri": "s3://trid3nt-cache/cache/rivers.fgb",
+            "uri": "s3://cache/cache/rivers.fgb",
             "legend": {"kind": "reference", "qml": _QML},
         }
         notes = m.materialize([_event(layers, row)])

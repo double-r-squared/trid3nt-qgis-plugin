@@ -50,44 +50,23 @@ dock._auto_connect_done_this_show = True  # block showEvent auto-connect
 
 # ---- 1. advertised endpoints win outright ---------------------------------- #
 dock.settings.local_url = "ws://127.0.0.1:8765/ws"
-dock._on_connected(
-    "USER1", "http://100.64.0.5:8766/", "http://100.64.0.5:9000/"
-)
+dock._on_connected("USER1", "http://100.64.0.5:8766/")
 if dock._effective_http_base() != "http://100.64.0.5:8766":
     _fail(f"advertised http_base not honored: {dock._effective_http_base()!r}")
-if dock._effective_data_base() != "http://100.64.0.5:9000":
-    _fail(f"advertised data_base not honored: {dock._effective_data_base()!r}")
 from osgeo import gdal  # noqa: E402
 
-if gdal.GetConfigOption("AWS_S3_ENDPOINT") != "100.64.0.5:9000":
-    _fail(
-        "GDAL /vsis3 endpoint not pointed at the advertised store: "
-        f"{gdal.GetConfigOption('AWS_S3_ENDPOINT')!r}"
-    )
-if gdal.GetConfigOption("AWS_VIRTUAL_HOSTING") != "FALSE":
-    _fail("path-style addressing not set for the store")
 if gdal.GetConfigOption("GDAL_PAM_ENABLED") != "NO":
-    _fail("PAM still enabled -- a read would write .aux.xml into the store")
+    _fail("PAM still enabled -- a read would try to write .aux.xml beside a served file")
 
 # ---- 2. no advertisement + tailnet-shaped local_url -> WS-host derivation -- #
 dock.settings.local_url = "ws://100.64.0.7:8765/ws"
-dock._on_connected("USER1", "", "")
+dock._on_connected("USER1", "")
 if dock._effective_http_base() != "http://100.64.0.7:8766":
     _fail(f"WS-host fallback wrong: {dock._effective_http_base()!r}")
-if dock._effective_data_base() != dock.settings.minio_endpoint:
-    _fail(
-        "data_base fallback must be settings.minio_endpoint, got "
-        f"{dock._effective_data_base()!r}"
-    )
-if gdal.GetConfigOption("AWS_S3_ENDPOINT") != "127.0.0.1:9000":
-    _fail(
-        "the fallback endpoint did not reach GDAL: "
-        f"{gdal.GetConfigOption('AWS_S3_ENDPOINT')!r}"
-    )
 
 # ---- 3. no advertisement + DEFAULT local_url -> byte-identical old default - #
 dock.settings.local_url = "ws://127.0.0.1:8765/ws"  # DEFAULT_LOCAL_URL
-dock._on_connected("USER1", "", "")
+dock._on_connected("USER1", "")
 if dock._effective_http_base() != "http://127.0.0.1:8766":
     _fail(
         "localhost default regressed: "

@@ -68,7 +68,7 @@ class TestKeyedProviderRow(unittest.TestCase):
         lr.open_provider_layer = _open
         lr.add_to_map = lambda layer, bbox, iface: None
         lr.materialise = (
-            lambda layer, bbox, key, base_url, resolution_m=None:
+            lambda layer, bbox, key, base_url, case_id, resolution_m=None:
             "s3://cache/keyed.gpkg"
         )
         self.addCleanup(self._restore_seams)

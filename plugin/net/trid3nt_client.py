@@ -78,12 +78,11 @@ __all__ = [
     "parse_layer_events",
     "parse_pipeline_steps",
     "qgis_xyz_uri",
-    "s3_to_vsis3",
+    "case_file_vsi",
     "utc_ts",
     "DEFAULT_HTTP_PORT",
     "derive_http_base",
     "resolve_http_base",
-    "resolve_data_base",
 ]
 
 _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -988,17 +987,17 @@ def run_script_objects(uri: str) -> Optional[tuple[str, str, str]]:
     return run_id, f"{root}/case.py", f"{root}/trid3nt.lock"
 
 
-def s3_to_vsis3(uri: str) -> Optional[str]:
-    """``s3://bucket/key`` -> the ``/vsis3/bucket/key`` path GDAL reads. The
-    endpoint and credentials are GDAL CONFIGURATION, so no host appears here;
-    anything that is not an ``s3://`` object uri returns None."""
-    if not uri.startswith("s3://"):
+def case_file_vsi(uri: str, http_base: str, case_id: Optional[str]) -> Optional[str]:
+    """``s3://<bucket>/<key>`` of a case (``data``, ``runs`` or ``cache``) -> the ``/vsicurl`` path GDAL reads it
+    through, served by the daemon's case-file route; anything else returns None."""
+    if not uri.startswith("s3://") or not case_id or not http_base:
         return None
     rest = uri[len("s3://"):]
     bucket, _, key = rest.partition("/")
-    if not bucket or not key:
+    if bucket not in ("data", "runs", "cache") or not key:
         return None
-    return f"/vsis3/{bucket}/{key}"
+    query = urllib.parse.urlencode({"case_id": case_id, "path": f"{bucket}/{key}"})
+    return f"/vsicurl/{http_base.rstrip('/')}/api/case-file?{query}"
 
 
 #: The local agent's HTTP listener port; the fallback derivation uses it when no endpoint is advertised.
@@ -1022,15 +1021,6 @@ def resolve_http_base(advertised: Optional[str], ws_url: str) -> str:
     if advertised:
         return advertised.rstrip("/")
     return derive_http_base(ws_url)
-
-
-def resolve_data_base(advertised: Optional[str], fallback: str) -> str:
-    """The object store's endpoint: the server-advertised ``data_base`` when
-    present, else ``fallback``. There is no derivable port here, so the
-    caller's own setting is the only honest fallback."""
-    if advertised:
-        return advertised.rstrip("/")
-    return fallback
 
 
 def qgis_xyz_uri(template: str, zmin: int = 0, zmax: int = 24) -> str:
@@ -1328,7 +1318,6 @@ class AgentClient:
         self.last_handshake_error: Optional[dict] = None
         #: Endpoint bases from the last ``auth-ack``: the ONLY source of truth for the HTTP base and store endpoint when present; None means derive a fallback.
         self.advertised_http_base: Optional[str] = None
-        self.advertised_data_base: Optional[str] = None
         self.connected = False
         #: Optional credential broker: connect pushes every stored key over ``secret-add``; None falls back to the daemon env.
         self.credential_broker = None
@@ -1359,20 +1348,13 @@ class AgentClient:
             raise HandshakeFailed(f"auth-ack without user_id: {payload!r}")
         self.user_id = user_id
         # Endpoint advertisement is OPTIONAL, flat on the payload or nested under ``endpoints``.
-        # The store endpoint is GDAL CONFIGURATION, never part of a layer uri (``s3://bucket/key``).
         endpoints = payload.get("endpoints")
         if not isinstance(endpoints, dict):
             endpoints = {}
         raw_http_base = endpoints.get("http_base") or payload.get("http_base")
-        raw_data_base = endpoints.get("data_base") or payload.get("data_base")
         self.advertised_http_base = (
             raw_http_base.rstrip("/")
             if isinstance(raw_http_base, str) and raw_http_base
-            else None
-        )
-        self.advertised_data_base = (
-            raw_data_base.rstrip("/")
-            if isinstance(raw_data_base, str) and raw_data_base
             else None
         )
         self._send("session-resume", {"case_id": self.case_id})

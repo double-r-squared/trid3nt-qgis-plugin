@@ -28,8 +28,8 @@ class AgentWorker(QObject):
 
     # NEVER name a pyqtSignal after a QObject virtual (event, eventFilter, ...): it
     # shadows the C++ virtual and PyQt aborts the whole QGIS process on the first QEvent.
-    # user_id, advertised_http_base ("" if none), advertised_data_base ("" if none)
-    connected = pyqtSignal(str, str, str)
+    # user_id, advertised_http_base ("" if none)
+    connected = pyqtSignal(str, str)
     case_ready = pyqtSignal(str)       # case_id
     agent_event = pyqtSignal(str, object)  # AgentEvent.kind, AgentEvent.data
     failed = pyqtSignal(str)           # terminal setup failure (human-readable)
@@ -71,11 +71,7 @@ class AgentWorker(QObject):
         # rather than retrying, here and in the ladder.
         try:
             user_id = self.client.connect()
-            self.connected.emit(
-                user_id,
-                self.client.advertised_http_base or "",
-                self.client.advertised_data_base or "",
-            )
+            self.connected.emit(user_id, self.client.advertised_http_base or "")
             case_id = self._bind_startup_case()
             self.case_ready.emit(case_id)
         except Exception as exc:  # noqa: BLE001 -- surfaced verbatim, never silent
@@ -304,9 +300,9 @@ class AgentBridge(QObject):
     """Owns the QThread + worker pair; the dock talks only to this."""
 
     # ``agent_event``, NOT ``event`` (see the AgentWorker signal block).
-    # ``connected`` must match the worker's 3-arg signal: a narrower signature
-    # silently drops the advertised endpoints and remote clients fall back to localhost.
-    connected = pyqtSignal(str, str, str)
+    # ``connected`` must match the worker's 2-arg signal: a narrower signature
+    # silently drops the advertised endpoint and remote clients fall back to localhost.
+    connected = pyqtSignal(str, str)
     case_ready = pyqtSignal(str)
     agent_event = pyqtSignal(str, object)
     failed = pyqtSignal(str)

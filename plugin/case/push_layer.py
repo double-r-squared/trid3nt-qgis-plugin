@@ -1,7 +1,7 @@
 """Push-layer support -- the two agent ingest routes, as pure python.
 
 The user's active QGIS layer goes INTO the current case in two calls against the
-agent's HTTP listener: a raw-body (never multipart) file upload returning an
+agent's HTTP listener: a raw-body (never multipart) file upload into the case's folder returning an
 ``s3://`` URI, then a JSON register that returns the case layer's row. The
 layer's export to a file is ``render.export_layer``'s, on both sides of the seam."""
 
@@ -50,16 +50,16 @@ def _http_error_detail(exc: urllib.error.HTTPError) -> str:
 
 
 def upload_layer_bytes(
-    base_url: str, filename: str, data: bytes, timeout: float = DEFAULT_INGEST_TIMEOUT
+    base_url: str, case_id: str, filename: str, data: bytes, timeout: float = DEFAULT_INGEST_TIMEOUT
 ) -> str:
-    """``POST {base_url}/api/ingest-layer-file?filename=<filename>`` with
+    """``POST {base_url}/api/ingest-layer-file?case_id=<id>&filename=<filename>`` with
     ``data`` as the raw request body -> the staged ``s3://`` object URI.
     BLOCKING: the caller runs this off the UI thread."""
     if not data:
         raise PushLayerRequestError("nothing to upload -- the exported file is empty")
     url = (
         f"{base_url.rstrip('/')}/api/ingest-layer-file"
-        f"?filename={urllib.parse.quote(filename)}"
+        f"?case_id={urllib.parse.quote(case_id)}&filename={urllib.parse.quote(filename)}"
     )
     request = urllib.request.Request(
         url,
@@ -172,7 +172,7 @@ def push_exported_file(
         raise PushLayerRequestError(f"could not read exported file: {exc}") from exc
     try:
         filename = os.path.basename(local_path)
-        s3_uri = upload_layer_bytes(base_url, filename, data, timeout=timeout)
+        s3_uri = upload_layer_bytes(base_url, case_id, filename, data, timeout=timeout)
         return post_ingest_layer(
             base_url,
             case_id,

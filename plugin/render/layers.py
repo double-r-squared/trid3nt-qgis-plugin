@@ -1,8 +1,8 @@
 """Layer materialization -- turn agent LayerEvents into native QGIS layers.
 
-ONE STORE ONE SCHEME: every reference is an ``s3://`` uri read through
-``/vsis3``, and the ONE cache hop is MDAL, which has no ``/vsi`` layer. A
-preset is a BIRTH default: an adopted layer is never repainted."""
+ONE FOLDER ONE SCHEME: every reference is the ``s3://<data|runs|cache>/<key>`` of a file in the case folder, read
+through the daemon's case-file route with ``/vsicurl``, and the ONE cache hop is MDAL, which has no ``/vsi``
+layer. A preset is a BIRTH default: an adopted layer is never repainted."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 import shutil
 import tempfile
 import uuid
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 from xml.sax.saxutils import quoteattr
 
 from qgis.core import (
@@ -29,7 +29,7 @@ from qgis.PyQt.QtCore import QDateTime, Qt
 
 from . import formatting
 from ..plugin_settings import PluginSettings
-from ..net.trid3nt_client import LayerEvent, qgis_xyz_uri, run_script_objects, s3_to_vsis3
+from ..net.trid3nt_client import LayerEvent, case_file_vsi, qgis_xyz_uri, run_script_objects
 
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -116,33 +116,21 @@ def sweep_stale_session_dirs() -> int:
 
 
 def _streamed_note(kind: str, extra: str = "") -> str:
-    """The STREAMED label every ``/vsis3`` layer carries, so a streamed layer is never confused
+    """The STREAMED label every served layer carries, so a streamed layer is never confused
     with a downloaded one."""
     tail = f", {extra}" if extra else ""
-    return f"{kind} streamed via /vsis3 (no local copy{tail})"
+    return f"{kind} streamed from the case folder (no local copy{tail})"
 
 
-def configure_store_access(
-    endpoint: str, access_key: str, secret_key: str, region: str
-) -> Optional[str]:
-    """Point GDAL's ``/vsis3`` at the object store, ONCE per session. A remote
-    store is this endpoint VALUE, never a second code path. Returns an honest
-    note when GDAL is absent or unusable, else None."""
+def configure_gdal_http() -> Optional[str]:
+    """Set the GDAL options a ``/vsicurl`` read of the daemon's case-file route wants, ONCE per session.
+    Returns an honest note when GDAL is absent or unusable, else None."""
     try:
         from osgeo import gdal
     except Exception as exc:  # noqa: BLE001 -- no GDAL bindings: honest note
-        return f"store access not configured ({type(exc).__name__}: {exc})"
-    # GDAL wants host:port alone plus an explicit ``AWS_HTTPS`` flag; MinIO is path-style. PAM is off
-    # because GDAL writes a ``.aux.xml`` BESIDE the dataset, which against ``/vsis3`` writes into the store.
-    scheme, _, rest = (endpoint or "").strip().rpartition("://")
-    host = rest.strip("/")
+        return f"case file access not configured ({type(exc).__name__}: {exc})"
+    # PAM is off because GDAL writes a ``.aux.xml`` BESIDE the dataset it opened; the route is read-only.
     for key, value in (
-        ("AWS_S3_ENDPOINT", host),
-        ("AWS_HTTPS", "YES" if scheme == "https" else "NO"),
-        ("AWS_VIRTUAL_HOSTING", "FALSE"),
-        ("AWS_ACCESS_KEY_ID", access_key),
-        ("AWS_SECRET_ACCESS_KEY", secret_key),
-        ("AWS_REGION", region),
         ("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR"),
         ("GDAL_PAM_ENABLED", "NO"),
     ):
@@ -531,8 +519,10 @@ def _renderer_tag(layer) -> str:
 class LayerMaterializer:
     """Per-connection materializer: one group, one added-id set, one temp dir."""
 
-    def __init__(self, settings: PluginSettings):
+    def __init__(self, settings: PluginSettings, serve_base: Callable[[], str]):
         self._settings = settings
+        #: The daemon's HTTP base, which serves the case folder the layers are read from.
+        self._serve_base = serve_base
         self._added_ids: set[str] = set()
         self._group_name: Optional[str] = None
         self._case_id: Optional[str] = None
@@ -541,6 +531,10 @@ class LayerMaterializer:
         self._temp_dir: Optional[str] = None
         #: Layers added by the MOST RECENT ``materialize`` call (reset at its top).
         self.last_added_layers: List = []
+
+    def served_path(self, uri: str) -> Optional[str]:
+        """The path GDAL reads a case ``s3://`` uri through, in the bound case; None for any other uri."""
+        return case_file_vsi(uri, self._serve_base(), self._case_id)
 
     def set_case(self, case_id: str, title: Optional[str] = None) -> None:
         """Bind to a case: adopt the layers the project already holds for it,
@@ -660,11 +654,11 @@ class LayerMaterializer:
         return f"layer '{event.name}': type '{event.layer_type}' not supported yet -- skipped"
 
     def _add_raster(self, event: LayerEvent) -> str:
-        """A COG read in place through ``/vsis3``, styled from the event's legend."""
-        path = s3_to_vsis3(event.uri or "")
+        """A COG read in place from the case folder, styled from the event's legend."""
+        path = self.served_path(event.uri or "")
         if path is None:
             return (
-                f"raster '{event.name}': not an s3:// COG uri ({event.uri}) "
+                f"raster '{event.name}': not a case COG uri ({event.uri}) "
                 "-- skipped"
             )
         layer = QgsRasterLayer(path, event.name, "gdal")
@@ -679,10 +673,10 @@ class LayerMaterializer:
             layer, event, f"raster '{event.name}' added ({'; '.join(notes)})")
 
     def _add_vector(self, event: LayerEvent) -> str:
-        """A vector read in place from the store through ``/vsis3``."""
-        path = s3_to_vsis3(event.uri or "")
+        """A vector read in place from the case folder."""
+        path = self.served_path(event.uri or "")
         if path is None:
-            return f"vector '{event.name}': not an s3:// uri ({event.uri}) -- skipped"
+            return f"vector '{event.name}': not a case uri ({event.uri}) -- skipped"
         layer = QgsVectorLayer(path, event.name, "ogr")
         if not layer.isValid():
             return f"vector '{event.name}': stream failed ({path}) -- skipped"
@@ -697,10 +691,9 @@ class LayerMaterializer:
         return f"vector '{event.name}' added ({source_label}{tail})"
 
     def _stage_s3_to_session(self, s3_uri: str, filename: str) -> Optional[str]:
-        """Copy a store object into the SESSION temp dir -> the local path. The ONE cache hop,
-        read through the SAME ``/vsis3`` as everything else so there is no second credential
-        path."""
-        src = s3_to_vsis3(s3_uri)
+        """Copy a case file into the SESSION temp dir -> the local path. The ONE cache hop, read
+        through the SAME served path as every other layer."""
+        src = self.served_path(s3_uri)
         if src is None:
             return None
         dest = os.path.join(self._ensure_temp_dir(), filename)
@@ -724,7 +717,7 @@ class LayerMaterializer:
         return dest
 
     def download_run_script(self, uri: str, directory: str) -> str | None:
-        """Copy a run's script and lock from the signed store into a new directory."""
+        """Copy a run's script and lock from the case folder into a new directory."""
         from pathlib import Path
         from shutil import copyfile
 

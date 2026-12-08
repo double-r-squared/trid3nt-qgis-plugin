@@ -27,7 +27,7 @@ def main() -> int:
     bridge = AgentBridge()
 
     seen = {"connected": False, "case": None, "turn": False, "kinds": []}
-    bridge.connected.connect(lambda _u, _h, _d: seen.__setitem__("connected", True))
+    bridge.connected.connect(lambda _u, _h: seen.__setitem__("connected", True))
     bridge.case_ready.connect(lambda cid: seen.__setitem__("case", cid))
     bridge.failed.connect(lambda m: print("FAILED:", m, flush=True))
 

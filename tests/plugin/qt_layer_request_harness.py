@@ -189,11 +189,11 @@ def main() -> int:
     materialised = run_layer_request({
         "key": _KEY, "provider": "ogr", "uri": gpkg, "name": "cells",
         "bbox": _BBOX, "mode": "materialise",
-    }, base_url=base_url)
+    }, base_url=base_url, case_id="01HARNESSCASEAAAAAAAAAAAAA")
     assert materialised["error"] is None, materialised
     assert materialised["uri"] == "s3://cache/user-uploads/01ULID/x.gpkg", materialised
     path, body = _IngestStub.uploads[-1]
-    assert f"filename={_KEY}.gpkg" in path, path
+    assert f"filename={_KEY}.gpkg" in path and "case_id=01HARNESSCASEAAAAAAAAAAAAA" in path, path
     assert body[:4] == b"SQLi", body[:16]
     exported = os.path.join(tmp, "exported.gpkg")
     with open(exported, "wb") as handle:

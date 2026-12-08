@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from test_raster_render import _Settings, _event, _import_layers  # noqa: E402
+from test_raster_render import _BASE, _CASE, _Settings, _event, _import_layers  # noqa: E402
 
 
 class _CrsFake:
@@ -56,7 +56,8 @@ class TestSessionStagingDir(unittest.TestCase):
         self.layers, _ = _import_layers()
 
     def test_ensure_temp_dir_is_session_scoped_and_pid_marked(self):
-        m = self.layers.LayerMaterializer(settings=_Settings())
+        m = self.layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         path = m._ensure_temp_dir()
         self.assertTrue(os.path.isdir(path))
         base = os.path.basename(path)
@@ -69,7 +70,8 @@ class TestSessionStagingDir(unittest.TestCase):
         m.cleanup_session()
 
     def test_cleanup_session_removes_the_dir(self):
-        m = self.layers.LayerMaterializer(settings=_Settings())
+        m = self.layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        m.set_case(_CASE)
         path = m._ensure_temp_dir()
         with open(os.path.join(path, "staged.nc"), "w", encoding="utf-8") as f:
             f.write("x")
@@ -108,7 +110,8 @@ class TestStreamedStagedLabels(unittest.TestCase):
     def setUp(self):
         self.layers, self.fakes = _import_layers()
         self.fakes.RasterLayer.instances = []
-        self.m = self.layers.LayerMaterializer(settings=_Settings())
+        self.m = self.layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        self.m.set_case(_CASE)
         self.m.set_case("case-a", "Case A")
 
     def test_raster_note_is_labeled_streamed(self):
@@ -119,13 +122,13 @@ class TestStreamedStagedLabels(unittest.TestCase):
                     {
                         "layer_id": "01RASTERSTREAMAAAAAAAAAAAA",
                         "name": "DEM",
-                        "uri": "s3://trid3nt-runs/dem/x.tif",
+                        "uri": "s3://runs/dem/x.tif",
                     },
                 )
             ]
         )
         self.assertTrue(
-            any("streamed via /vsis3 (no local copy)" in n for n in notes), notes
+            any("streamed from the case folder (no local copy)" in n for n in notes), notes
         )
 
     def test_vector_fgb_note_is_labeled_streamed(self):
@@ -137,12 +140,12 @@ class TestStreamedStagedLabels(unittest.TestCase):
                         "layer_id": "01VECTORSTREAMAAAAAAAAAAAA",
                         "name": "Stations",
                         "layer_type": "vector",
-                        "uri": "s3://trid3nt-cache/x.fgb",
+                        "uri": "s3://cache/x.fgb",
                     },
                 )
             ]
         )
-        self.assertTrue(any("streamed via /vsis3" in n for n in notes), notes)
+        self.assertTrue(any("streamed from the case folder" in n for n in notes), notes)
 
 
 class TestMeshStagingFallback(unittest.TestCase):
@@ -152,7 +155,8 @@ class TestMeshStagingFallback(unittest.TestCase):
         self.layers.QgsCoordinateReferenceSystem = _CrsFake
         _MeshFake.instances = []
         _MeshFake.next_valid = True
-        self.m = self.layers.LayerMaterializer(settings=_Settings())
+        self.m = self.layers.LayerMaterializer(settings=_Settings(), serve_base=lambda: _BASE)
+        self.m.set_case(_CASE)
         self.m.set_case("case-a", "Case A")
 
     def tearDown(self):
@@ -218,7 +222,7 @@ class TestMeshStagingFallback(unittest.TestCase):
                         "layer_id": "01MESHS3AAAAAAAAAAAAAAAAAA",
                         "name": "s3 mesh",
                         "layer_type": "mesh",
-                        "uri": "s3://trid3nt-runs/run/sfincs_map.nc",
+                        "uri": "s3://runs/run/sfincs_map.nc",
                         "crs_authid": "EPSG:32617",
                     },
                 )
@@ -238,7 +242,7 @@ class TestMeshStagingFallback(unittest.TestCase):
                         "layer_id": "01MESHFAILAAAAAAAAAAAAAAAA",
                         "name": "bad mesh",
                         "layer_type": "mesh",
-                        "uri": "s3://trid3nt-runs/run/sfincs_map.nc",
+                        "uri": "s3://runs/run/sfincs_map.nc",
                     },
                 )
             ]

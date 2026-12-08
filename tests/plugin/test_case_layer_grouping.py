@@ -31,6 +31,8 @@ def _make_gpkg(path: str, tables: list) -> None:
     conn.close()
 
 
+_BASE = "http://127.0.0.1:8766"
+
 class TestCaseGroupClearing(unittest.TestCase):
     """The case-switch group clear: one case group, no leftovers.
 
@@ -301,7 +303,7 @@ class TestCaseGroupClearing(unittest.TestCase):
             layer_id=layer_id,
             name=name,
             layer_type="raster",
-            uri=uri or f"s3://trid3nt-runs/case/{layer_id}.tif",
+            uri=uri or f"s3://runs/case/{layer_id}.tif",
         )
 
     # -- ITEM A: case-switch clears stale TRID3NT groups ------------------- #
@@ -310,7 +312,7 @@ class TestCaseGroupClearing(unittest.TestCase):
         from plugin.net import trid3nt_client as tc
 
         layers, FakeProject, _fake_raster = self._import_layers()
-        m = layers.LayerMaterializer(settings=None)
+        m = layers.LayerMaterializer(settings=None, serve_base=lambda: _BASE)
         # The basemap: added directly to root, NEVER inside a group.
         root = FakeProject.instance().layerTreeRoot()
         osm = _fake_raster("", "OpenStreetMap")
@@ -336,7 +338,7 @@ class TestCaseGroupClearing(unittest.TestCase):
         from plugin.net import trid3nt_client as tc
 
         layers, FakeProject, _fake_raster = self._import_layers()
-        m = layers.LayerMaterializer(settings=None)
+        m = layers.LayerMaterializer(settings=None, serve_base=lambda: _BASE)
         root = FakeProject.instance().layerTreeRoot()
 
         m.set_case("case-a", "Case A")

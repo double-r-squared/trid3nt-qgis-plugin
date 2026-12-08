@@ -12,13 +12,15 @@ import io
 import json
 import os
 import traceback
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 _TAIL_CHARS = 8000
 
 
-def run_processing_request(payload: dict, iface: Any = None) -> Dict[str, Any]:
-    """The ``processing-response`` wire dict for one ``processing-request``."""
+def run_processing_request(payload: dict, iface: Any = None,
+                           served: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
+    """The ``processing-response`` wire dict for one ``processing-request``; ``served`` maps a case ``s3://`` uri to
+    the path GDAL reads it through."""
     request_id = payload.get("request_id")
     kind = payload.get("kind")
     try:
@@ -28,7 +30,7 @@ def run_processing_request(payload: dict, iface: Any = None) -> Dict[str, Any]:
         if kind == "algorithm":
             result = run_algorithm(
                 str(payload.get("algorithm") or ""), dict(payload.get("params") or {}),
-                version=payload.get("provider_version"), output=payload.get("output"),
+                version=payload.get("provider_version"), output=payload.get("output"), served=served,
             )
             return _response(request_id, "ok", result=result)
         if kind == "code":
@@ -78,7 +80,8 @@ def _capability(alg: Any) -> dict:
 
 
 def run_algorithm(algorithm: str, params: dict, *, version: Optional[str] = None,
-                  output: Optional[str] = None) -> Dict[str, Any]:
+                  output: Optional[str] = None,
+                  served: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
     """Run one Processing ID and describe the output files it wrote."""
     from qgis.core import QgsProcessingUtils, QgsProject
     import processing
@@ -93,7 +96,7 @@ def run_algorithm(algorithm: str, params: dict, *, version: Optional[str] = None
     project = QgsProject.instance()
     resolved = ({key: _verified_input(value) if key in {"INPUT", "OVERLAY"} else value
                  for key, value in params.items()} if version is not None
-                else {key: _resolved(project, value) for key, value in params.items()})
+                else {key: _resolved(project, value, served) for key, value in params.items()})
     written = [p for p in alg.parameterDefinitions() if p.isDestination()]
     destinations = [p.name() for p in written]
     for p in written:
@@ -158,7 +161,7 @@ def run_code(code: str, iface: Any = None) -> Tuple[Any, str]:
 @contextlib.contextmanager
 def _gdal_config_in_environ():
     """The session's GDAL configuration in the process environment for the run: a ``gdal:``
-    algorithm spawns a GDAL process, which reads ``/vsis3`` from its environment and never
+    algorithm spawns a GDAL process, which reads its options from its environment and never
     sees an in-process config option."""
     import os
 
@@ -174,21 +177,21 @@ def _gdal_config_in_environ():
             os.environ.pop(key, None)
 
 
-def _resolved(project: Any, value: Any) -> Any:
+def _resolved(project: Any, value: Any, served: Any) -> Any:
     """A param with every layer it names resolved, a multi-layer list included:"""
     if isinstance(value, str):
-        return _layer_named(project, value)
+        return _layer_named(project, value, served)
     if isinstance(value, list):
-        return [_resolved(project, item) for item in value]
+        return [_resolved(project, item, served) for item in value]
     return value
 
 
-def _layer_named(project: Any, value: str) -> Any:
+def _layer_named(project: Any, value: str, served: Any) -> Any:
     """A layer by its store uri, its QGIS id, the agent's layer id stamped on it, or its canvas
     name; a layer the dock painted is read from its store source; any other string passes
     through as the value."""
     if value.startswith("s3://"):
-        return _full_source(value, value)
+        return _full_source(value, value, served)
     known = project.mapLayer(value)
     if known is None:
         stamped = [layer for layer in project.mapLayers().values()
@@ -199,16 +202,13 @@ def _layer_named(project: Any, value: str) -> Any:
         known = layers[0]
     if known.customProperty("trid3nt/layer_id") is None:
         return known
-    return _full_source(known.customProperty("trid3nt/source_uri") or "", value)
+    return _full_source(known.customProperty("trid3nt/source_uri") or "", value, served)
 
 
-def _full_source(uri: str, named: str) -> Any:
-    """The case layer at ``uri`` opened afresh through the dock's ``/vsis3`` path, so an
-    algorithm reads what the store holds; a layer whose source does not open is refused by
-    name."""
-    from ..net.trid3nt_client import s3_to_vsis3
-
-    path = s3_to_vsis3(uri)
+def _full_source(uri: str, named: str, served: Any) -> Any:
+    """The case layer at ``uri`` opened afresh through the served path, so an algorithm reads what the case folder
+    holds; a layer whose source does not open is refused by name."""
+    path = served(uri) if served is not None else None
     if path is not None:
         from qgis.core import QgsRasterLayer, QgsVectorLayer
 
@@ -221,8 +221,8 @@ def _full_source(uri: str, named: str) -> Any:
             return vector
     raise ValueError(
         f"case layer {named!r} has no full source this session opens "
-        f"(store uri {uri or None!r}, read as {path!r}); the session reads the "
-        "store at the endpoint its settings name"
+        f"(case uri {uri or None!r}, read as {path!r}); the session reads the "
+        "case folder through the daemon it is connected to"
     )
 
 

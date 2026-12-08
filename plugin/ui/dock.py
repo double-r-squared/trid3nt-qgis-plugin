@@ -70,7 +70,6 @@ from ..net.trid3nt_client import (
     PipelineStep,
     find_fallback_bbox,
     parse_case_open,
-    resolve_data_base,
     resolve_http_base,
 )
 from ..net.run_invocation import USAGE as _RUN_USAGE_HINT, parse_run_invocation
@@ -82,7 +81,7 @@ from ..render.layer_request import run_layer_request
 from ..render.processing import run_processing_request
 from ..render.layers import (
     LayerMaterializer,
-    configure_store_access,
+    configure_gdal_http,
     ensure_basemap,
     play_declared_windows,
     reproject,
@@ -156,13 +155,12 @@ class Trid3ntDock(QDockWidget):
         self.bridge = AgentBridge(self)
         # Only DEAD owners are swept; a concurrent live QGIS keeps its staging dir.
         sweep_stale_session_dirs()
-        self.materializer = LayerMaterializer(self.settings)
+        self.materializer = LayerMaterializer(self.settings, self._effective_http_base)
         self._pending: Optional[_AssistantEntry] = None
         self._connected = False
-        # Advertised by the last connect handshake (None until a daemon advertises them); every :8766
-        # and store caller resolves through ``_effective_http_base`` / ``_effective_data_base``.
+        # Advertised by the last connect handshake (None until a daemon advertises it); every :8766
+        # caller resolves through ``_effective_http_base``.
         self._advertised_http_base: Optional[str] = None
-        self._advertised_data_base: Optional[str] = None
         self._case_id: Optional[str] = None
         self._case_title: str = ""
         self._session_case_title: str = ""
@@ -209,7 +207,7 @@ class Trid3ntDock(QDockWidget):
 
         self._build_ui()
         self._wire_bridge()
-        self._configure_store_access()
+        self._configure_gdal_http()
         self._push_tree_actions: List = []
         self._register_layer_tree_push_action()
         self._register_layer_tree_script_action()
@@ -881,19 +879,9 @@ class Trid3ntDock(QDockWidget):
         through, so they cannot drift apart."""
         return resolve_http_base(self._advertised_http_base, self.settings.local_url)
 
-    def _effective_data_base(self) -> str:
-        """The object store's endpoint. Prefers the server-advertised ``data_base``; falls back
-        to ``settings.minio_endpoint`` for daemons that do not advertise it."""
-        return resolve_data_base(self._advertised_data_base, self.settings.minio_endpoint)
-
-    def _configure_store_access(self) -> None:
-        """Point GDAL's ``/vsis3`` at the effective store endpoint."""
-        note = configure_store_access(
-            self._effective_data_base(),
-            self.settings.store_access_key,
-            self.settings.store_secret_key,
-            self.settings.store_region,
-        )
+    def _configure_gdal_http(self) -> None:
+        """Set the GDAL options the case-file route is read with."""
+        note = configure_gdal_http()
         if note:
             self._note(note, error=True)
 
@@ -1268,13 +1256,11 @@ class Trid3ntDock(QDockWidget):
         self,
         user_id: str,
         http_base: str = "",
-        data_base: str = "",
     ) -> None:
         self._connected = True
         # Stash what this handshake advertised BEFORE any :8766 call or layer materialize reads it.
         self._advertised_http_base = http_base or None
-        self._advertised_data_base = data_base or None
-        self._configure_store_access()
+        self._configure_gdal_http()
         self._refresh_model_label()
         self._probe_effective_model()
 
@@ -1838,7 +1824,7 @@ class Trid3ntDock(QDockWidget):
     def _on_layer_request(self, payload: dict) -> None:
         """Open the borrowed provider layer in this session and answer it."""
         response = run_layer_request(
-            payload, base_url=self._effective_http_base(), iface=self.iface
+            payload, base_url=self._effective_http_base(), iface=self.iface, case_id=self._case_id or ""
         )
         self._reply("layer response", self.bridge.send_layer_response, **response)
         if response.get("error"):
@@ -1857,7 +1843,7 @@ class Trid3ntDock(QDockWidget):
     def _on_processing_request(self, payload: dict) -> None:
         """Run the request in this session and answer it; a code request also folds its outcome
         into the card that approved it."""
-        response = run_processing_request(payload, iface=self.iface)
+        response = run_processing_request(payload, iface=self.iface, served=self.materializer.served_path)
         self._reply("processing response", self.bridge.send_processing_response,
                     **response)
         code_exec_id = payload.get("code_exec_id")
