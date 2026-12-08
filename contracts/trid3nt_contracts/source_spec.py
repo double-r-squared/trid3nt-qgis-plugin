@@ -409,9 +409,6 @@ class SourceSpec(ContractModel):
     # datum carries none and a consumer refuses rather than assuming zero.
     vertical_datum: str | None = None
 
-    # A heavy raster fetcher declares its resolution confirm gate by named template; None is un-gated.
-    confirm_gate: Literal["fetch_resolution"] | None = None
-
     corpus: list[str] = Field(default_factory=list)
 
     @property

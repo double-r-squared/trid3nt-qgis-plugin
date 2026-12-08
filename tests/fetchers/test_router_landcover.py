@@ -138,13 +138,12 @@ def test_spec_identity(spec):
 
 
 def test_pre_resolve_alias_and_vintage(spec):
-    r = lch.pre_resolve(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd", "resolution_m": 30})
+    r = lch.pre_resolve(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd"})
     assert r["dataset"] == "nlcd_2021"
     assert r["vintage_year"] == 2021
-    assert r["resolution_m"] == 30
+    assert "resolution_m" not in r and "downsampled" not in r
     assert r["coverage"] == "mrlc_display:NLCD_2021_Land_Cover_L48"
-    assert r["downsampled"] is False
-    r2 = lch.pre_resolve(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2019", "resolution_m": 30})
+    r2 = lch.pre_resolve(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2019"})
     assert r2["vintage_year"] == 2019
 
 
@@ -155,17 +154,10 @@ def test_past_budget_refuses_before_the_service_is_asked(spec, monkeypatch):
     wa = [-124.8, 45.5, -116.9, 49.0]
     asked = _patch_wcs(monkeypatch, b"")
     with pytest.raises(PixelBudgetExceededError) as ei:
-        lch.read(spec, {"bbox": wa, "resolution_m": 30, "coverage": "c"}, timeout_s=1.0)
+        lch.read(spec, {"bbox": wa, "coverage": "c"}, timeout_s=1.0)
     assert "4000 px/axis" in str(ei.value)
-    assert "resolution_m=30" in str(ei.value)
+    assert "resolution_m" not in str(ei.value) and "km on its long axis" in str(ei.value)
     assert asked == {}
-
-
-def test_pre_resolve_at_fitting_resolution_serves(spec):
-    wa = [-124.8, 45.5, -116.9, 49.0]
-    r = lch.pre_resolve(spec, {"bbox": wa, "dataset": "nlcd_2021", "resolution_m": 300})
-    assert r["resolution_m"] == 300
-    assert r["downsampled"] is True
 
 
 def test_pre_resolve_bad_dataset(spec):
@@ -185,7 +177,7 @@ def test_route_continent_scale_ceiling(spec):
     ceiling (the twin's BboxInvalidError, now a typed router input error)."""
     whole_conus = [-125.0, 24.0, -66.0, 50.0]  # ~8e6 km^2
     with pytest.raises(Exception) as ei:
-        _router.route(spec, {"bbox": whole_conus, "dataset": "nlcd_2021", "resolution_m": 600})
+        _router.route(spec, {"bbox": whole_conus, "dataset": "nlcd_2021"})
     assert "LANDCOVER" in getattr(ei.value, "error_code", "")
 
 
@@ -195,7 +187,7 @@ def test_full_route_asks_the_wcs_and_folds_the_background(spec, monkeypatch):
     store: dict[str, bytes] = {}
     _patch_router_cache(monkeypatch, store)  # replaces the autouse store with this one
 
-    out = _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 30})
+    out = _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021"})
     assert type(out) is LayerURI
     assert out.layer_type == "raster"
     assert out.style["kind"] == "classed"
@@ -232,40 +224,38 @@ def test_full_route_asks_the_wcs_and_folds_the_background(spec, monkeypatch):
 def test_each_vintage_names_its_own_coverage(spec, monkeypatch, year):
     q = round_bbox_to_resolution(tuple(_FORT_MYERS), 30)
     asked = _patch_wcs(monkeypatch, _classified_nlcd(q))
-    _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": f"nlcd_{year}", "resolution_m": 30})
+    _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": f"nlcd_{year}"})
     assert asked["COVERAGE"] == f"mrlc_display:NLCD_{year}_Land_Cover_L48"
 
 
-@pytest.mark.parametrize("res", [30, 60, 300])
-def test_the_grid_asked_is_the_grid_the_session_wrote(spec, monkeypatch, res):
+def test_the_grid_asked_is_the_grid_the_session_wrote(spec, monkeypatch):
     """The request box and the WIDTH x HEIGHT it carries are the window and the
-    columns x rows the plugin's export wrote for the same row, at every rung."""
+    columns x rows the plugin's export wrote for the same row, at the native cell."""
+    res = 30
     q = round_bbox_to_resolution(tuple(_FORT_MYERS), res)
     asked = _patch_wcs(monkeypatch, _classified_nlcd(q))
-    _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": res})
+    _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021"})
     cols, rows = _grid_the_session_wrote(q, res)
     assert [float(v) for v in asked["BBOX"].split(",")] == list(q)
     assert (int(asked["WIDTH"]), int(asked["HEIGHT"])) == (cols, rows)
 
 
-def test_a_finer_ask_than_native_is_served_at_native(spec, monkeypatch):
-    q = round_bbox_to_resolution(tuple(_FORT_MYERS), 30)
-    asked = _patch_wcs(monkeypatch, _classified_nlcd(q))
-    _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 10})
-    assert (int(asked["WIDTH"]), int(asked["HEIGHT"])) == _grid_the_session_wrote(q, 30)
+def test_the_row_declares_no_resolution_param_and_no_confirm_gate(spec):
+    assert "resolution_m" not in spec.params
+    assert not hasattr(spec, "confirm_gate")
 
 
 def test_a_window_of_nothing_but_background_is_no_coverage(spec, monkeypatch):
     q = round_bbox_to_resolution(tuple(_FORT_MYERS), 30)
     _patch_wcs(monkeypatch, _synth_nlcd_bytes(q, np.zeros((8, 8), dtype="uint8")))
     with pytest.raises(RouterEmptyError):
-        _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 30})
+        _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021"})
 
 
 def test_a_service_exception_body_is_upstream_not_a_raster(spec, monkeypatch):
     _patch_wcs(monkeypatch, b"<ServiceExceptionReport/>", "application/vnd.ogc.se_xml")
     with pytest.raises(RouterUpstreamError) as ei:
-        _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 30})
+        _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021"})
     assert "ServiceExceptionReport" in str(ei.value)
 
 
@@ -275,4 +265,4 @@ def test_a_transport_failure_is_upstream(spec, monkeypatch):
 
     monkeypatch.setattr(lch, "get_bytes", boom)
     with pytest.raises(RouterUpstreamError):
-        _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021", "resolution_m": 30})
+        _router.route(spec, {"bbox": list(_FORT_MYERS), "dataset": "nlcd_2021"})

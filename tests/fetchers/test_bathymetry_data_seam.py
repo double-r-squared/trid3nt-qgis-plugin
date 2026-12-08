@@ -187,17 +187,16 @@ def test_the_tiles_that_painted_are_recorded_as_the_scheme_states_them(
     assert recorded["items"][0]["GeoTIFF_Link"] and "geometry" not in recorded["items"][0]
 
 
-def test_the_bed_resolution_lever_is_resolution_m_from_the_spec_to_the_merge(
+def test_the_merge_is_handed_no_resolution_and_the_row_declares_none(
     monkeypatch: pytest.MonkeyPatch, tile_scheme: Path
 ) -> None:
-    """One lever name across the raster fetchers: what the row declares is what the
-    rung edge hands over and what the hook passes into the composite."""
+    """Resolution is the tiles' own: the row has no resolution_m param and the hook asks the merge for none."""
     numpy = pytest.importorskip("numpy")
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
         "trid3nt/sources/ocean/fetch_bluetopo/record.yaml"))
-    assert "resolution_m" in spec.params
+    assert "resolution_m" not in spec.params
 
     passed: dict = {}
     monkeypatch.setattr(bt, "assert_navd88_tile", lambda _p: "NAVD88")
@@ -209,15 +208,8 @@ def test_the_bed_resolution_lever_is_resolution_m_from_the_spec_to_the_merge(
                                         None, "EPSG:4326",
                                         [True] * len(sources))))
 
-    bt.read_bluetopo(None, {"bbox": (-85.6, 30.0, -85.3, 30.1), "resolution_m": 8},
-                     timeout_s=10.0)
-    assert passed == {"resolution_m": 8.0, "source": "fetch_bluetopo"}
-
-
-def test_a_bed_resolution_that_is_not_a_cell_size_refuses_by_the_lever_name() -> None:
-    with pytest.raises(bt.BlueTopoInputError) as excinfo:
-        bt.validate_bluetopo(None, {"bbox": COASTAL_AOI, "resolution_m": 0})
-    assert "resolution_m" in str(excinfo.value)
+    bt.read_bluetopo(None, {"bbox": (-85.6, 30.0, -85.3, 30.1)}, timeout_s=10.0)
+    assert passed == {"source": "fetch_bluetopo"}
 
 
 def test_the_bluetopo_spec_declares_the_delegate_hooks() -> None:

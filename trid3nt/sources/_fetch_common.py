@@ -201,9 +201,8 @@ def enforce_pixel_budget(
     if resolution_m >= fits_res:
         return
     raise PixelBudgetExceededError(
-        f"{source}: bbox={tuple(bbox)} at resolution_m={resolution_m:g} needs "
+        f"{source}: bbox={tuple(bbox)} at its {resolution_m:g} m cell needs "
         f"{int(math.ceil(long_axis_m / resolution_m))} px on its long axis, past the "
         f"{budget_px} px/axis budget this source serves. Nothing was coarsened: "
-        f"re-ask at resolution_m={fits_res} m (the finest spacing that fits this "
-        "bbox) or coarser, or ask for a smaller bbox."
+        f"ask for a bbox of at most {int(budget_px * resolution_m / 1000)} km on its long axis."
     )

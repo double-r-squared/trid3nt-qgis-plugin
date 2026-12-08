@@ -17,30 +17,8 @@ from trid3nt_contracts.coverage import PER_RECORD
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
-from trid3nt_contracts.gate_spec import GateSpec, LeverSpec
 
 from ..us_state_envelopes import CONUS_LAND
-
-#: The confirm gate for a heavy raster fetcher (one resolution_m lever, no ``confirmed`` injection);
-#: a source opts in with ``confirm_gate: fetch_resolution``.
-_PROVIDERS = "trid3nt.sources._router.fetch_resolution"
-FETCH_RESOLUTION_GATE_SPEC = GateSpec(
-    kind="fetch",
-    estimate_provider=f"{_PROVIDERS}:estimate_fetch_resolution",
-    pin_provider=f"{_PROVIDERS}:pin_fetch_resolution",
-    levers=(LeverSpec(name="fetch resolution", param="resolution_m", unit="m"),),
-    title="Fetch resolution",
-    rationale=(
-        "A heavy raster download/merge: let the user control the resolution "
-        "(and see the px-grid estimate) before the big fetch."
-    ),
-)
-
-
-def _gate_spec_for_source(spec: SourceSpec) -> GateSpec | None:
-    if spec.confirm_gate == "fetch_resolution":
-        return FETCH_RESOLUTION_GATE_SPEC
-    return None
 
 from .._fetch_common import _validate_bbox, round_bbox_to_resolution
 from ..cache import ProvenanceRecorder, cache_key_for, is_cacheable, read_through
@@ -104,7 +82,6 @@ def synthesize_metadata(spec: SourceSpec) -> AtomicToolMetadata:
         payload_mb_estimator_name="estimate_payload_mb",
 
         tier="general",
-        gate_spec=_gate_spec_for_source(spec),
     )
 
 

@@ -16,9 +16,7 @@ docstring: "Fetch NOAA NCEI CUDEM 1/9 arc-second nearshore topo-bathymetry for a
   \ and the regional\n      coastal DEM row or BlueTopo may reach it.\n\n**Parameters:**\n    bbox: ``(min_lon,\
   \ min_lat, max_lon, max_lat)`` in EPSG:4326, on the US coast.\n    target_crs: output CRS (default: the UTM zone\
   \ the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal grid is reprojected.\n\
-  \    resolution_m: OPTIONAL output cell in metres. The merge is floored at this\n        value even where a 3\
-  \ m tile is available, which keeps a wide AOI from\n        producing a needlessly heavy grid; it never invents\
-  \ a finer cell than\n        the tile it read, and it never coarsens past what was asked.\n    timeout_s: tile-manifest\
+  \    timeout_s: tile-manifest\
   \ download budget in seconds (default 120).\n\n**Returns:**\n    A ``LayerURI`` pointing at the merged COG in\
   \ the cache bucket.\n    ``layer_type=\"raster\"``, ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n\
   \    - ``CUDEM_INPUT_INVALID``: bad bbox, outside the US coastal envelope, or\n      more tiles than one request\

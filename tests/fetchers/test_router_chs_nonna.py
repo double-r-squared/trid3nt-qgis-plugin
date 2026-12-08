@@ -223,11 +223,11 @@ def test_a_box_chs_surveyed_nothing_in_is_a_coverage_gap(spec, answered):
     assert excinfo.value.error_code == "CHS_NONNA_COVERAGE_GAP"
 
 
-def test_a_bbox_past_the_services_budget_refuses_naming_the_spacing_that_fits(spec):
+def test_a_bbox_past_the_services_budget_refuses_naming_the_bbox_that_fits(spec):
     with pytest.raises(PixelBudgetExceededError) as excinfo:
         nonna.validate(spec, {"bbox": [-83.0, 42.0, -82.0, 43.0],
                               "resolution_m": 10.0})
-    assert "resolution_m=28 m" in str(excinfo.value)
+    assert "at most 40 km" in str(excinfo.value)
 
 
 def test_a_degenerate_bbox_refuses_before_the_cache_and_the_network(spec):

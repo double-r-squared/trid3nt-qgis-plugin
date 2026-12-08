@@ -28,7 +28,7 @@ def spec():
 
 
 def _params(**over):
-    return {"pour_point": list(_POUR), "buffer_km": 10.0, "resolution_m": 30,
+    return {"pour_point": list(_POUR), "buffer_km": 10.0,
             "dem_source": "auto", **over}
 
 
@@ -42,7 +42,7 @@ def _square(lon: float, lat: float, half: float = 0.01) -> dict:
 def _stub_basin(notes, *, truncated=False, snapped=(-83.40125, 35.059044)):
     """What the delineation hands back: the geometry, its measures and its notes."""
     return lambda *a, **kw: (_square(*_POUR), {
-        "area_km2": 30.4788, "cell_count": 39835, "truncated": truncated,
+        "area_km2": 30.4788, "cell_count": 39835, "cell_m": 30.0, "truncated": truncated,
         "pour_point_lon": _POUR[0], "pour_point_lat": _POUR[1],
         "snapped_lon": snapped[0], "snapped_lat": snapped[1]}, notes)
 
@@ -66,14 +66,7 @@ def test_a_pour_point_off_the_planet_refuses_by_name(spec):
         ws.validate(spec, _params(pour_point=[-200.0, 35.0]))
 
 
-def test_a_window_over_the_cell_budget_refuses_naming_both_levers(spec):
-    with pytest.raises(RouterInputError) as excinfo:
-        ws.validate(spec, _params(buffer_km=50.0, resolution_m=10))
-    message = str(excinfo.value)
-    assert "resolution_m=" in message and "buffer_km" in message
-
-
-def test_a_window_inside_the_budget_passes(spec):
+def test_a_window_validates_on_the_pour_point_alone(spec):
     assert ws.validate(spec, _params()) is None
 
 
@@ -129,7 +122,7 @@ def test_a_dem_the_sibling_could_not_serve_is_quoted_verbatim(spec, monkeypatch)
 
     monkeypatch.setitem(SOURCE_ENTRIES, "fetch_dem", SimpleNamespace(fn=_raise))
     with pytest.raises(RouterUpstreamError) as excinfo:
-        ws._dem(spec, (-83.5, 35.0, -83.3, 35.1), 30, "auto")
+        ws._dem(spec, (-83.5, 35.0, -83.3, 35.1), "auto")
     message = str(excinfo.value)
     assert "DEM_FALLBACK_GATE" in message and "3DEP is down" in message
     # The retry the DEM names is stated in THIS tool's vocabulary.
@@ -149,7 +142,7 @@ def test_a_dem_refusal_that_is_not_retryable_stays_an_input_refusal(spec, monkey
 
     monkeypatch.setitem(SOURCE_ENTRIES, "fetch_dem", SimpleNamespace(fn=_raise))
     with pytest.raises(RouterInputError):
-        ws._dem(spec, (2.3, 48.8, 2.4, 48.9), 30, "auto")
+        ws._dem(spec, (2.3, 48.8, 2.4, 48.9), "auto")
 
 
 def test_the_two_rows_are_the_basin_and_the_outlet_it_drains_through(

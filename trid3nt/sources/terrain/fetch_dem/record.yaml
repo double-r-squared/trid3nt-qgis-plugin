@@ -72,7 +72,6 @@ footprint:
     - -13.0
 access:
   schema_version: v1
-  confirm_gate: fetch_resolution
   source_class: dem
   shape: raster-cog
   supports_global_query: false
@@ -92,9 +91,6 @@ access:
     target_crs:
       type: str
       schema_optional: true
-    resolution_m:
-      type: int
-      default: 10
     source:
       type: str
       default: auto

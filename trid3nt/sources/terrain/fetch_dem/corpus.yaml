@@ -16,7 +16,7 @@ docstring: |-
   **What it does:** Reads the USGS 3D Elevation Program (3DEP) 1/3 arc-second
   tiles that the National Map lists over the bbox, windowing each over HTTP, and
   writes one Cloud-Optimized GeoTIFF to the 30-day cache on the AOI's own UTM grid
-  at the spacing asked. Returns a ``LayerURI`` pointing at the cached COG so a
+  at the tiles' own cell (about 10 m). Returns a ``LayerURI`` pointing at the cached COG so a
   downstream hydraulic model setup and terrain analysis tools can consume it
   without re-fetching. With ``source="copernicus"`` it instead mosaics the global
   Copernicus GLO-30 30 m DEM (same ``continuous_dem`` ramp, same ``LayerURI``
@@ -37,18 +37,15 @@ docstring: |-
   - Single-point elevation lookups -- the tool fetches a raster window;
     for a point query use a future ``point_elevation`` tool.
   - Continent-scale bboxes (> 5,000,000 km2) -- rejected as invalid input. A
-    state/multi-state bbox at a fine spacing is refused with the pixel-budget
-    error naming the spacing that fits; re-ask at that spacing (not a dead end).
-  - A spacing finer than the 3DEP 1/3 arc-second cell (about 10 m): the grid is
-    never finer than the tiles; use ``fetch_3dep_extra`` for the 1 m and 5 m tiers.
+    state/multi-state bbox is refused with the pixel-budget error naming the
+    longest bbox that fits; ask for a smaller one.
+  - A cell finer than the 3DEP 1/3 arc-second cell (about 10 m): the grid is
+    the tiles' own; use ``fetch_3dep_extra`` for the 1 m and 5 m tiers. A coarser
+    grid is a resample operation on the fetched DEM, not a fetch argument.
 
   **Parameters:**
   - ``bbox`` (tuple[float,float,float,float]): ``(min_lon, min_lat, max_lon,
     max_lat)`` in EPSG:4326. Max area 5,000,000 km2.
-  - ``resolution_m`` (int, default 10): DEM grid spacing in meters. A coarser
-    spacing resamples the tiles. This spacing is what is fetched: a bbox needing
-    more than 12000 px/axis at it is REFUSED with the coarser spacing that fits
-    named, never quietly coarsened.
   - ``source`` (str, default ``"auto"``): ``"auto"`` / ``"3dep"`` (USGS 3DEP, no
     fallback: an unreadable service or an AOI no tile covers raises a typed error
     naming ``source="copernicus"`` for the user to approve); or ``"copernicus"``
@@ -68,8 +65,8 @@ caveats:
   or DEM_COVERAGE_GAP naming source="copernicus") rather than silently substituting a coarser cross-dataset radar DEM.'
 - source="copernicus" is served verbatim by fetch_copernicus_dem (global GLO-30 30 m) via the pre-flight dispatch seam --
   no re-cache under the dem prefix.
-- The resolution asked is the resolution fetched and the resolution keyed; a bbox needing more than 12000 px/axis at that
-  spacing REFUSES (PIXEL_BUDGET_EXCEEDED naming the budget, the asked spacing and the spacing that fits) so the caller chooses;
+- The grid is the tiles' own cell; a bbox needing more than 12000 px/axis at it REFUSES (PIXEL_BUDGET_EXCEEDED naming the
+  budget and the longest bbox that fits) so the caller chooses;
   continent-scale (> 5,000,000 km^2) is refused as invalid input.
 intents: []
 search_intents: []

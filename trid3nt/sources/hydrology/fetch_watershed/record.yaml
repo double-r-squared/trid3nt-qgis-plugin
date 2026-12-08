@@ -52,11 +52,6 @@ access:
       default: 10.0
       min: 1.0
       max: 50.0
-    resolution_m:
-      type: int
-      default: 30
-      min: 1
-      max: 120
     dem_source:
       type: enum
       values:

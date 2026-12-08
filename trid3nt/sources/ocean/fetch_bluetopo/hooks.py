@@ -300,9 +300,6 @@ def validate_bluetopo(spec: Any, params: dict[str, Any]) -> None:
     t_s = params.get("timeout_s")
     if t_s is not None and (not math.isfinite(float(t_s)) or float(t_s) <= 0):
         raise BlueTopoInputError(f"timeout_s must be > 0 and finite; got {t_s!r}")
-    res = params.get("resolution_m")
-    if res is not None and (not math.isfinite(float(res)) or float(res) <= 0):
-        raise BlueTopoInputError(f"resolution_m must be > 0 and finite; got {res!r}")
 
 
 
@@ -315,8 +312,6 @@ def read_bluetopo(
     bbox = tuple(float(v) for v in params["bbox"])
     target_crs = str(params.get("target_crs") or own_utm(bbox)).strip()
     fetch_timeout = float(params.get("timeout_s") or 120.0)
-    res = params.get("resolution_m")
-    resolution_m = float(res) if res is not None else None
 
     rows = select_bluetopo_tiles(bbox, timeout_s=fetch_timeout)
     if not rows:
@@ -340,8 +335,7 @@ def read_bluetopo(
 
     try:
         array, transform, crs, painted = mosaic(
-            sources, target_crs, bbox, resolution_m=resolution_m,
-            source="fetch_bluetopo",
+            sources, target_crs, bbox, source="fetch_bluetopo",
         )
     except MosaicEmpty as exc:
         raise BlueTopoCoverageGapError(

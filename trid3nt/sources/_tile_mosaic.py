@@ -81,8 +81,7 @@ def _metres_per_unit(target_crs: str) -> float:
 
 
 def target_grid(sources: list[str], target_crs: str,
-                bbox: tuple[float, float, float, float],
-                resolution_m: float | None = None, *, source: str = "") -> Any:
+                bbox: tuple[float, float, float, float], *, source: str = "") -> Any:
     import rasterio
     from rasterio.transform import from_origin
     from rasterio.warp import transform_bounds
@@ -117,22 +116,18 @@ def target_grid(sources: list[str], target_crs: str,
     if finest is None or finest <= 0:
         raise MosaicEmpty(
             f"no tile of {len(sources)} stated a readable cell over {bbox!r}")
-    # Cells, the bounds and the budget are in the target's own units; resolution_m and the refusal speak metres.
+    # Cells, the bounds and the budget are in the target's own units; the refusal speaks metres.
     per_unit = _metres_per_unit(target_crs)
-    if resolution_m is not None and finest < float(resolution_m) / per_unit:
-        finest = float(resolution_m) / per_unit
 
     # The budget is measured on the PROJECTED grid, so it holds at a UTM zone edge.
     long_axis = max(t_east - t_west, t_north - t_south)
     if int(math.ceil(long_axis / finest)) > MAX_GRID_PX:
-        fits = int(math.ceil(long_axis * per_unit / MAX_GRID_PX))
         raise PixelBudgetExceededError(
-            f"{source or 'this source'}: bbox={tuple(bbox)} at "
-            f"resolution_m={finest * per_unit:g} needs {int(math.ceil(long_axis / finest))} "
+            f"{source or 'this source'}: bbox={tuple(bbox)} at its native "
+            f"{finest * per_unit:g} m cell needs {int(math.ceil(long_axis / finest))} "
             f"px on its long axis in {target_crs}, past the {MAX_GRID_PX} px/axis "
-            f"budget. Nothing was coarsened: re-ask at resolution_m={fits} m (the "
-            "finest spacing that fits this bbox) or coarser, or ask for a smaller "
-            "bbox.")
+            f"budget. Nothing was coarsened: ask for a bbox of at most "
+            f"{int(MAX_GRID_PX * finest * per_unit / 1000)} km on its long axis.")
     width = max(1, int(math.ceil((t_east - t_west) / finest)))
     height = max(1, int(math.ceil((t_north - t_south) / finest)))
     return from_origin(t_west, t_north, finest, finest), width, height
@@ -187,16 +182,14 @@ def _windowed(ds: Any, target_cell_m: float, target_crs: str,
 
 
 def mosaic(sources: list[str], target_crs: str,
-           bbox: tuple[float, float, float, float],
-           resolution_m: float | None = None, *, source: str = ""
+           bbox: tuple[float, float, float, float], *, source: str = ""
            ) -> tuple[Any, Any, str, list[bool]]:
     """Warp every source onto one grid, last-wins -> ``(array, transform, crs, painted)``; ``painted`` flags the contributing inputs."""
-    return painted_mosaic(sources, target_crs, bbox, resolution_m, source=source)[:4]
+    return painted_mosaic(sources, target_crs, bbox, source=source)[:4]
 
 
 def painted_mosaic(sources: list[str], target_crs: str,
-                   bbox: tuple[float, float, float, float],
-                   resolution_m: float | None = None, *, source: str = ""
+                   bbox: tuple[float, float, float, float], *, source: str = ""
                    ) -> tuple[Any, Any, str, list[bool], Any]:
     """:func:`mosaic` plus ``winner``, an int32 grid of the index in ``sources`` that painted each cell (-1 where none did)."""
     import numpy as np
@@ -207,7 +200,7 @@ def painted_mosaic(sources: list[str], target_crs: str,
         raise MosaicEmpty(f"{source or 'this source'}: no tile to merge")
 
     dst_transform, width, height = target_grid(
-        sources, target_crs, bbox, resolution_m=resolution_m, source=source)
+        sources, target_crs, bbox, source=source)
     grid = np.full((height, width), np.nan, dtype="float32")
     painted = [False] * len(sources)
     winner = np.full((height, width), -1, dtype="int32")

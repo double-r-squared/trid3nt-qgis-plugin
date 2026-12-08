@@ -27,7 +27,6 @@ footprint:
     - 49.5
 access:
   schema_version: v1
-  confirm_gate: fetch_resolution
   source_class: bluetopo
   shape: raster-cog
   supports_global_query: false
@@ -50,9 +49,6 @@ access:
     timeout_s:
       type: float
       default: 120.0
-    resolution_m:
-      type: float
-      schema_optional: true
   ingest:
     access: library_delegate
     delegate:

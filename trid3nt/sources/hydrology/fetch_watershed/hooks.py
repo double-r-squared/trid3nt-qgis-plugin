@@ -28,7 +28,7 @@ from trid3nt_contracts.source_spec import SourceSpec
 
 from trid3nt.inputs.boundary import RATING
 
-from ..._fetch_common import MAX_PX_PER_AXIS, FetchError
+from ..._fetch_common import FetchError
 from ..._router.errors import router_empty_error, router_input_error, router_upstream_error
 from ..._router.hooks import register_hook
 
@@ -84,26 +84,11 @@ def _window(lon: float, lat: float, buffer_km: float) -> tuple[float, float, flo
 
 @register_hook("watershed.validate")
 def validate(spec: SourceSpec, params: dict[str, Any]) -> None:
-    """The pour point and the cell budget, refused pre-cache and pre-network."""
+    """The pour point, refused pre-cache and pre-network; the DEM's own cell and the D8 clamp refuse an over-wide window."""
     _pour_point(spec, params)
-    buffer_km = float(params.get("buffer_km") or 10.0)
-    resolution_m = int(params.get("resolution_m") or 30)
-    px = math.ceil(2.0 * buffer_km * 1000.0 / resolution_m)
-    if px > MAX_PX_PER_AXIS:
-        coarse = math.ceil(2.0 * buffer_km * 1000.0 / MAX_PX_PER_AXIS)
-        wide = MAX_PX_PER_AXIS * resolution_m / 2000.0
-        raise router_input_error(
-            spec.error_code_prefix,
-            f"a {2 * buffer_km:g} km window at {resolution_m} m is {px} cells per "
-            f"axis, over the {MAX_PX_PER_AXIS}-cell budget the D8 trace is clamped "
-            f"to. Ask again at resolution_m={coarse} over this window, or keep "
-            f"{resolution_m} m and cut buffer_km to {wide:g}.",
-            spec.input_error_suffix,
-        )
 
 
-def _dem(spec: SourceSpec, bbox: tuple[float, float, float, float],
-         resolution_m: int, source: str) -> Any:
+def _dem(spec: SourceSpec, bbox: tuple[float, float, float, float], source: str) -> Any:
     """The elevation grid under the window, from the DEM fetcher that owns it.
 
     Its typed errors are re-raised naming THIS tool's parameter for the source, so
@@ -117,7 +102,7 @@ def _dem(spec: SourceSpec, bbox: tuple[float, float, float, float],
             spec.error_code_prefix, "fetch_dem is not registered, so no elevation "
             "grid can be reached for this pour point")
     try:
-        return entry.fn(bbox=list(bbox), resolution_m=int(resolution_m), source=str(source))
+        return entry.fn(bbox=list(bbox), source=str(source))
     except FetchError as exc:
         code = getattr(exc, "error_code", "UPSTREAM_ERROR")
         message = (
@@ -268,6 +253,7 @@ def _basin(spec: SourceSpec, pour_point: tuple[float, float], dem_uri: str,
     return mapping(polygon), {
         "area_km2": round(area_km2, 4),
         "cell_count": cells,
+        "cell_m": math.sqrt(_cell_area_km2(grid) * 1.0e6),
         # A basin reaching the window edge is a LOWER BOUND on the true
         # catchment: its outline there is a cut, not a divide.
         "truncated": bool(mask[0, :].any() or mask[-1, :].any()
@@ -280,7 +266,7 @@ def _basin(spec: SourceSpec, pour_point: tuple[float, float], dem_uri: str,
 
 
 def _outlet_run(geometry: dict[str, Any], snapped: tuple[float, float],
-                resolution_m: int) -> dict[str, Any]:
+                cell_m: float) -> dict[str, Any]:
     """The stretch of the basin edge the water leaves through, as its two ends.
 
     Centred on the snapped outlet and cut to the outlet cell plus one either side:
@@ -299,7 +285,7 @@ def _outlet_run(geometry: dict[str, Any], snapped: tuple[float, float],
     back = Transformer.from_crs(epsg, 4326, always_xy=True)
     metric = _transform(forward.transform, ring)
     at = metric.project(_transform(forward.transform, Point(*snapped)))
-    half = _OUTLET_HALF_CELLS * float(resolution_m)
+    half = _OUTLET_HALF_CELLS * float(cell_m)
     cut = substring(metric, max(0.0, at - half), min(metric.length, at + half))
     start, end = _transform(back.transform, cut).boundary.geoms
     return {"type": "LineString",
@@ -313,9 +299,8 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
     """The basin and the outlet run it drains through, over the DEM they were traced in."""
     lon, lat = _pour_point(spec, params)
     buffer_km = float(params.get("buffer_km") or 10.0)
-    resolution_m = int(params.get("resolution_m") or 30)
     dem_source = str(params.get("dem_source") or "auto")
-    dem = _dem(spec, _window(lon, lat, buffer_km), resolution_m, dem_source)
+    dem = _dem(spec, _window(lon, lat, buffer_km), dem_source)
 
     with tempfile.TemporaryDirectory(prefix="trid3nt_watershed_") as scratch:
         geometry, measures, notes = _basin(spec, (lon, lat), str(dem.uri), scratch)
@@ -338,14 +323,14 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
         "snapped_lat": snapped[1],
         "dem_uri": str(dem.uri),
         "dem_source": dem_source,
-        "dem_resolution_m": resolution_m,
+        "dem_resolution_m": round(float(measures["cell_m"]), 2),
         "notes": " | ".join(notes),
     }
-    logger.info("watershed: %.4f km^2 over a %g km window at %d m",
-                common["area_km2"], 2.0 * buffer_km, resolution_m)
+    logger.info("watershed: %.4f km^2 over a %g km window at %g m",
+                common["area_km2"], 2.0 * buffer_km, common["dem_resolution_m"])
     return [
         {"type": "Feature", "geometry": geometry,
          "properties": {"part": "basin", "type": None, **common}},
-        {"type": "Feature", "geometry": _outlet_run(geometry, snapped, resolution_m),
+        {"type": "Feature", "geometry": _outlet_run(geometry, snapped, float(measures["cell_m"])),
          "properties": {"part": "outlet", "type": RATING, **common}},
     ]

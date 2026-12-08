@@ -27,7 +27,6 @@ footprint:
     - 50.0
 access:
   schema_version: v1
-  confirm_gate: fetch_resolution
   source_class: landcover
   error_prefix: LANDCOVER
   shape: raster-cog
@@ -48,10 +47,6 @@ access:
       type: str
       required: false
       default: nlcd_2021
-    resolution_m:
-      type: int
-      required: false
-      default: 30
   gates:
     max_bbox_km2: 5000000.0
   ingest:

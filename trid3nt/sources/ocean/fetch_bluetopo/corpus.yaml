@@ -16,14 +16,11 @@ docstring: "Fetch the NOAA BlueTopo bathymetric surface (the measured sea floor)
   \ navigationally significant US water: this tool refuses\n      (see the row).\n\n**Parameters:**\n    bbox: ``(min_lon,\
   \ min_lat, max_lon, max_lat)`` in EPSG:4326, inside the\n        US envelope.\n    target_crs: output CRS (default: the\
   \ UTM zone the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal grid is reprojected.\n\
-  \    timeout_s: tile-scheme listing / download budget in seconds (default 120).\n    resolution_m: OPTIONAL output cell\
-  \ size in metres, the lever every bed row\n        takes under one name. The merge is floored at this value even\n     \
-  \   where a 2 m tile is available, which keeps a small AOI from producing\n        a needlessly heavy grid; it never invents\
-  \ a cell finer than the tile\n        that was read, and it never coarsens past what was asked.\n\n**Returns:**\n    A ``LayerURI``\
+  \    timeout_s: tile-scheme listing / download budget in seconds (default 120).\n\n**Returns:**\n    A ``LayerURI``\
   \ pointing at the merged COG in the cache bucket. ``layer_type=\"raster\"``, ``role=\"input\"``\n    ``units=\"meters\"\
   ``, ``vertical_datum=\"NAVD88\"``. ``coverage_fraction`` is the share of the AOI that carries a\n    PAINTED bed cell, measured\
   \ off the merged grid, which is BELOW 1.0 for any AOI that includes land or water the\n    programme does not publish, by\
-  \ construction. ``resolution_m`` is the cell delivered; ``metadata_uri`` holds the\n    tile-scheme row of every tile that\
+  \ construction. the cell is the finest the tiles carry; ``metadata_uri`` holds the\n    tile-scheme row of every tile that\
   \ painted, as the scheme states it.\n\n**Errors:**\n    - ``BLUETOPO_INPUT_INVALID``: bad bbox / outside the US envelope\
   \ / too\n      many tiles for one request (retryable=False).\n    - ``BLUETOPO_COVERAGE_GAP``: no delivered tile intersects\
   \ the AOI\n      (retryable=False). BlueTopo has nothing here; the honest answer is to\n      supply a bed or take a declared\

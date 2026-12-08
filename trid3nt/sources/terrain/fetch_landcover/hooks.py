@@ -2,12 +2,9 @@
 
 ``pre_resolve`` normalizes the dataset alias, parses the vintage year and names the
 coverage that vintage is published as; ``read`` is the one socketed step, a WCS
-1.0.0 GetCoverage over the quantized box at the asked spacing; ``envelope`` names the
-layer and states a coarsening."""
-
-# The resolution asked is the resolution served and the resolution keyed. Only the
-# 30 m native floor moves a request, and a note states it; a bbox needing more
-# pixels per axis than the service serves refuses on the row's own max_px.
+1.0.0 GetCoverage over the quantized box at the 30 m native cell; ``envelope``
+names the layer. A bbox needing more pixels per axis than the service serves
+refuses on the row's own max_px."""
 
 from __future__ import annotations
 
@@ -81,17 +78,13 @@ def pre_resolve(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
         )
 
     bbox = [float(v) for v in params["bbox"]]
-    requested_res = int(params.get("resolution_m") or _NATIVE_RES_M)
-    effective_res = max(_NATIVE_RES_M, requested_res)
-    quantized = round_bbox_to_resolution(tuple(bbox), effective_res)
+    quantized = round_bbox_to_resolution(tuple(bbox), _NATIVE_RES_M)
 
     return {
         "dataset": dataset,
         "vintage_year": vintage_year,
         "coverage": coverage,
-        "resolution_m": effective_res,
         "bbox": list(quantized),
-        "downsampled": effective_res > _NATIVE_RES_M,
     }
 
 
@@ -107,10 +100,9 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
 
     wcs = spec.ingest["wcs"]
     bbox = tuple(float(v) for v in params["bbox"])
-    resolution_m = float(params["resolution_m"])
     budget = int(wcs.get("max_px", MAX_PX_PER_AXIS))
-    enforce_pixel_budget(bbox, resolution_m, budget_px=budget, source=spec.name)
-    width_px, height_px = bbox_pixel_dims(bbox, resolution_m, px_min=1, px_max=budget)
+    enforce_pixel_budget(bbox, float(_NATIVE_RES_M), budget_px=budget, source=spec.name)
+    width_px, height_px = bbox_pixel_dims(bbox, float(_NATIVE_RES_M), px_min=1, px_max=budget)
 
     # WCS 1.0.0: COVERAGE names the layer, CRS states the BBOX frame and the grid is
     # the WIDTH x HEIGHT cells over that BBOX.
@@ -151,15 +143,5 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
 
 @_hooks.register_hook("landcover.envelope")
 def envelope(spec: SourceSpec, params: dict[str, Any], layer: Any, data: bytes | None) -> dict[str, Any]:
-    """The layer's name, and the note a coarsening above native carries."""
-    vintage_year = int(params["vintage_year"])
-    effective_res = int(params["resolution_m"])
-    downsampled = bool(params.get("downsampled"))
-    out: dict[str, Any] = {
-        "name": f"NLCD Land Cover ({vintage_year})" + (f" at {effective_res} m" if downsampled else "")}
-    if downsampled:
-        out["notes"] = [
-            f"Landcover fetched at the {effective_res} m asked for (NLCD native is {_NATIVE_RES_M} m). "
-            "NLCD class codes are preserved (nearest-neighbor resampling on the export grid). "
-            "Category boundaries are approximate at this scale."]
-    return out
+    """The layer's name: the NLCD vintage."""
+    return {"name": f"NLCD Land Cover ({int(params['vintage_year'])})"}

@@ -31,7 +31,6 @@ footprint:
     - 42.0126
 access:
   schema_version: v1
-  confirm_gate: fetch_resolution
   source_class: regional_coastal_dem
   shape: raster-cog
   supports_global_query: false
@@ -52,9 +51,6 @@ access:
       quantize: round_6dp
     target_crs:
       type: str
-      schema_optional: true
-    resolution_m:
-      type: float
       schema_optional: true
   ingest:
     access: tile_mosaic

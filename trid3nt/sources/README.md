@@ -43,7 +43,6 @@ The session's `fetch` tool resolves a source or held request through this catalo
 | `_router/router.py` | The router engine: a declared row plus the ask to a request, a response and a typed layer, handed to the registered display (`render/display.py`) when `DISPLAY_FETCHED` is on. |
 | `_router/spec.py` | The source-spec loader - schema validation, co-located corpus pickup, tree walk. |
 | `_router/registration.py` | Promotion: a source row becomes an executable catalog entry with a synthesized signature and schema. |
-| `_router/fetch_resolution.py` | The fetch-resolution gate's providers the router's `GateSpec` names: the card a heavy raster fetch is confirmed on, and the rung a proceed pins. |
 | `_router/key_answer.py` | A provider's 401/403/498/499 answer read in one place and turned into the typed `KEY_REQUIRED` / `KEY_REJECTED` ask. |
 | `_router/key_statement.py` | What a provider states machine-readably about a key: ArcGIS service document, OGC capabilities, OpenAPI security. |
 | `_router/errors.py` | The router's typed-error hierarchy over the shared fetch bases. |

@@ -231,7 +231,6 @@ def read_cudem(spec: Any, params: dict[str, Any], *,
     bbox = tuple(float(v) for v in params["bbox"])
     target_crs = str(params.get("target_crs") or own_utm(bbox)).strip()
     fetch_timeout = float(params.get("timeout_s") or 120.0)
-    asked = params.get("resolution_m")
 
     urls = select_tiles(bbox, fetch_timeout)
     if not urls:
@@ -249,9 +248,7 @@ def read_cudem(spec: Any, params: dict[str, Any], *,
         assert_navd88(path)
     try:
         grid, transform, crs, painted = mosaic(
-            paths, target_crs, bbox,
-            resolution_m=(float(asked) if asked is not None else None),
-            source="fetch_cudem")
+            paths, target_crs, bbox, source="fetch_cudem")
     except MosaicEmpty as exc:
         raise CudemCoverageGapError(
             f"the CUDEM tiles over {bbox!r} painted no cell of it: {exc}") from exc

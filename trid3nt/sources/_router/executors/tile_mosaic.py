@@ -107,7 +107,6 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     cfg = (spec.ingest or {})["tile_mosaic"]
     bbox = tuple(float(v) for v in params["bbox"])
     target_crs = str(params.get("target_crs") or own_utm(bbox)).strip()
-    asked = params.get("resolution_m")
 
     items = [] if "grid" in cfg else _items(spec, cfg, bbox)
     urls = grid_urls(cfg["grid"], bbox) if "grid" in cfg else [url for url, _, _ in items]
@@ -122,8 +121,7 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
             "ceiling this row serves; narrow the bbox", spec.input_error_suffix)
     try:
         grid, transform, crs, painted, winner = painted_mosaic(
-            [f"/vsicurl/{url}" for url in urls], target_crs, bbox,
-            resolution_m=(float(asked) if asked is not None else None), source=spec.name)
+            [f"/vsicurl/{url}" for url in urls], target_crs, bbox, source=spec.name)
     except MosaicEmpty as exc:
         raise router_empty_error(
             spec.error_code_prefix,

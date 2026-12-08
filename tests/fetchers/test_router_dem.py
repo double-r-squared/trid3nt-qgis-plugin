@@ -106,9 +106,9 @@ def test_fetch_dem_is_registered_with_static_30d():
     assert entry.metadata.cacheable is True
 
 
-def test_fetch_dem_reads_the_tile_onto_the_aois_own_utm_grid_at_the_spacing_asked(tnm, fake_s3):
+def test_fetch_dem_reads_the_tile_onto_the_aois_own_utm_grid_at_its_own_cell(tnm, fake_s3):
     tnm((-81.95, 26.5, -81.75, 26.75), cell_deg=0.0001)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=30)
+    layer = fetch_dem(bbox=FORT_MYERS_BBOX)
     assert type(layer) is LayerURI
     assert layer.layer_type == "raster" and layer.role == "input" and layer.units == "meters"
     assert layer.uri.startswith("s3://trid3nt-cache/cache/static-30d/dem/") and layer.uri.endswith(".tif")
@@ -118,7 +118,7 @@ def test_fetch_dem_reads_the_tile_onto_the_aois_own_utm_grid_at_the_spacing_aske
     (key,) = [k for k in fake_s3.store if k.endswith(".tif") and not k.endswith(".items.tif")]
     import io
     with rasterio.open(io.BytesIO(fake_s3.store[key])) as grid:
-        assert abs(grid.transform.a) == pytest.approx(30.0) and abs(grid.transform.e) == pytest.approx(30.0)
+        assert abs(grid.transform.a) == pytest.approx(0.0001 * 111_320.0 * np.cos(np.radians(26.6)), rel=0.02) and abs(grid.transform.a) == pytest.approx(abs(grid.transform.e))
         values = grid.read(1)
         x, y = grid.transform * (grid.width // 2 + 0.5, grid.height // 2 + 0.5)
         lon, lat = rasterio.warp.transform(grid.crs, "EPSG:4326", [x], [y])
@@ -134,41 +134,40 @@ def test_the_sidecar_names_the_tnm_item_that_painted_exactly_as_the_query_return
     from trid3nt.sources import metadata
 
     tnm((-82.0, 26.0, -81.0, 27.0))
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=30)
+    layer = fetch_dem(bbox=FORT_MYERS_BBOX)
     held = metadata.sidecar(SimpleNamespace(metadata_uri=layer.metadata_uri))
     assert held["items"] == [{"title": "USGS 1/3 arc-second 0", "downloadURL": _TILE_URL, "vendor": {"kept": True}}]
 
 
 def test_a_bbox_past_the_continent_ceiling_refuses_by_its_own_code():
     with pytest.raises(RouterInputError, match="5000000") as raised:
-        fetch_dem(bbox=(-125.0, 24.0, -66.0, 50.0), resolution_m=900)
+        fetch_dem(bbox=(-125.0, 24.0, -66.0, 50.0))
     assert raised.value.error_code == "DEM_INPUT_INVALID"
 
 
-def test_a_grid_past_the_pixel_budget_refuses_naming_the_spacing_that_fits(tnm, fake_s3):
+def test_a_grid_past_the_pixel_budget_refuses_naming_the_bbox_that_fits(tnm, fake_s3):
     tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.0001, sparse=True)
     with pytest.raises(PixelBudgetExceededError) as raised:
-        fetch_dem(bbox=_WA_STATE_BBOX, resolution_m=30)
+        fetch_dem(bbox=_WA_STATE_BBOX)
     message = str(raised.value)
-    assert "resolution_m=30" in message and "the finest spacing that fits this bbox" in message
+    assert "resolution_m" not in message and "its native" in message and "km on its long axis" in message
     assert fake_s3.store == {}
 
 
-def test_the_same_state_at_a_fitting_spacing_serves(tnm, fake_s3):
+def test_the_same_state_over_coarse_tiles_serves(tnm, fake_s3):
     tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.01)
-    layer = fetch_dem(bbox=_WA_STATE_BBOX, resolution_m=200)
+    layer = fetch_dem(bbox=_WA_STATE_BBOX)
     assert layer.crs_authid.startswith("EPSG:326")
 
 
-def test_the_cache_key_is_the_asked_bbox_and_resolution():
+def test_the_cache_key_is_the_asked_bbox():
     from trid3nt.sources._router.router import prospective_cache_key
 
     spec = get_spec("fetch_dem")
-    asked = {"bbox": FORT_MYERS_BBOX, "resolution_m": 10}
+    asked = {"bbox": FORT_MYERS_BBOX}
     key = prospective_cache_key(spec, asked)
     assert key is not None
     assert prospective_cache_key(spec, {**asked, "source": "auto"}) == key
-    assert prospective_cache_key(spec, {**asked, "resolution_m": 30}) != key
     assert prospective_cache_key(spec, {**asked, "bbox": _WA_STATE_BBOX}) != key
 
 
@@ -176,7 +175,7 @@ def test_an_aoi_no_tnm_item_reaches_refuses_as_a_coverage_gap_naming_the_coperni
     """A non-US AOI lists no 3DEP tile: the refusal names the global model as the user's retry and substitutes nothing."""
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
     with pytest.raises(RouterEmptyError) as raised:
-        fetch_dem(bbox=(7.0, 45.0, 8.0, 46.0), resolution_m=10)
+        fetch_dem(bbox=(7.0, 45.0, 8.0, 46.0))
     assert raised.value.error_code == "DEM_COVERAGE_GAP"
     assert 'source="copernicus"' in str(raised.value)
     spy.assert_not_called()
@@ -187,7 +186,7 @@ def test_an_item_list_that_cannot_be_read_stops_and_asks_rather_than_swapping_da
     monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: (_ for _ in ()).throw(OSError("503")))
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
     with pytest.raises(RouterUpstreamError) as raised:
-        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
+        fetch_dem(bbox=FORT_MYERS_BBOX)
     message = str(raised.value)
     assert raised.value.error_code == "DEM_UPSTREAM_ERROR" and raised.value.retryable is True
     assert 'source="copernicus"' in message and "lidar" in message.lower() and "radar" in message.lower()
@@ -198,7 +197,7 @@ def test_tiles_that_cannot_be_read_refuse_and_name_the_same_retry(tnm, monkeypat
     tnm((-82.0, 26.0, -81.0, 27.0), readable=False)
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
     with pytest.raises(RouterEmptyError) as raised:
-        fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10)
+        fetch_dem(bbox=FORT_MYERS_BBOX)
     assert raised.value.error_code == "DEM_COVERAGE_GAP" and 'source="copernicus"' in str(raised.value)
     spy.assert_not_called()
     assert fake_s3.store == {}
@@ -215,7 +214,7 @@ def test_source_copernicus_is_served_verbatim_by_its_sibling_and_never_reads_a_t
     catalog._item_cache.clear()
     monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: pytest.fail("the TNM list must not be asked"))
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, resolution_m=10, source=alias)
+    layer = fetch_dem(bbox=FORT_MYERS_BBOX, source=alias)
     spy.assert_called_once_with(bbox=FORT_MYERS_BBOX)
     assert "Copernicus GLO-30" in layer.name and "copernicus_dem" in layer.uri
     assert not any("/static-30d/dem/" in k for k in fake_s3.store), fake_s3.store

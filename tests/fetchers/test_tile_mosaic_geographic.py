@@ -33,12 +33,7 @@ def test_a_geographic_target_keeps_the_sources_own_cell(tile) -> None:
     assert width == pytest.approx(0.2 * 3600, abs=1)
 
 
-def test_resolution_m_is_metres_on_a_geographic_target(tile) -> None:
-    transform, _w, _h = _tile_mosaic.target_grid([tile], "EPSG:4326", _BBOX, resolution_m=60.0)
-    assert transform.a == pytest.approx(60.0 / _tile_mosaic.METRES_PER_DEGREE)
-
-
-def test_a_geographic_ask_past_the_budget_refuses_naming_the_metres_that_fit(tmp_path) -> None:
+def test_a_geographic_ask_past_the_budget_refuses_naming_the_km_that_fit(tmp_path) -> None:
     import numpy
     import rasterio
     from rasterio.transform import from_origin
@@ -49,7 +44,5 @@ def test_a_geographic_ask_past_the_budget_refuses_naming_the_metres_that_fit(tmp
         ds.write(numpy.zeros((1, 100, 100), dtype="float32"))
     with pytest.raises(PixelBudgetExceededError) as caught:
         _tile_mosaic.target_grid([str(path)], "EPSG:4326", _BBOX)
-    assert "re-ask at resolution_m=" in str(caught.value) and "EPSG:4326" in str(caught.value)
-    fits = int(str(caught.value).split("re-ask at resolution_m=")[1].split(" ")[0])
-    _transform, width, _h = _tile_mosaic.target_grid([str(path)], "EPSG:4326", _BBOX, resolution_m=float(fits))
-    assert width <= _tile_mosaic.MAX_GRID_PX
+    message = str(caught.value)
+    assert "resolution_m" not in message and "EPSG:4326" in message and "km on its long axis" in message

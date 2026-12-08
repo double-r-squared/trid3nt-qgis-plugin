@@ -90,17 +90,17 @@ def test_stac_items_are_the_tiles_the_row_mosaics(monkeypatch):
                               (box(-124.2, 40.7, -124.1, 40.8), None)])
     seen = {}
 
-    def merged(sources, target_crs, bbox, resolution_m=None, *, source=""):
-        seen.update(sources=sources, resolution_m=resolution_m, target_crs=target_crs)
+    def merged(sources, target_crs, bbox, *, source=""):
+        seen.update(sources=sources, target_crs=target_crs)
         return np.ones((2, 2), dtype="float32"), "T", target_crs, [True], np.zeros((2, 2), dtype="int32")
 
     monkeypatch.setattr(tile_mosaic, "painted_mosaic", merged)
     monkeypatch.setattr(tile_mosaic, "record_item_metadata", lambda items, footprints: seen.update(
         items=items, footprints=footprints))
-    spec, params = _params("fetch_regional_coastal_dem", bbox=[-124.20, 40.74, -124.15, 40.78], resolution_m=5.0)
+    spec, params = _params("fetch_regional_coastal_dem", bbox=[-124.20, 40.74, -124.15, 40.78])
     grid, transform, crs = tile_mosaic.read(spec, params)
     assert seen["sources"] == [f"/vsicurl/{near}"]
-    assert seen["resolution_m"] == 5.0 and crs == seen["target_crs"] == "EPSG:32610"
+    assert crs == seen["target_crs"] == "EPSG:32610"
     # The sidecar names the item that painted, exactly as the catalog returned it, and the footprint it painted from.
     assert seen["items"] == [{"id": "item-0", "vendor": {"kept": [0]}}]
     assert [f.bounds for f in seen["footprints"]] == [(-124.2, 40.7, -124.1, 40.8)]
@@ -117,7 +117,7 @@ def _read_cached(monkeypatch, footprints, winner):
     _stac_items(monkeypatch, [(f, f"https://x/dem/{n}.tif") for n, f in enumerate(footprints)])
     calls = []
 
-    def merged(sources, target_crs, bbox, resolution_m=None, *, source=""):
+    def merged(sources, target_crs, bbox, *, source=""):
         calls.append(1)
         return (np.ones(winner.shape, dtype="float32"), from_origin(0.0, 1.0, 0.5, 0.5), "EPSG:4326",
                 [True] * len(sources), winner)

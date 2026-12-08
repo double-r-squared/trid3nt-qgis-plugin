@@ -14,9 +14,7 @@ docstring: "Fetch an NCEI regional coastal DEM - the finest published US coastal
   \ - it refuses, and the coarser bed\n      rows are what reach it.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat,\
   \ max_lon, max_lat)`` in EPSG:4326, inside a\n        published collection's footprint.\n    target_crs: output\
   \ CRS (default: the UTM zone the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal\
-  \ grid is reprojected.\n    resolution_m: OPTIONAL output cell in metres. The merge is floored at this\n     \
-  \   value even where a 1 m item is available; it never invents a finer cell\n        than the item it read, and\
-  \ it never coarsens past what was asked.\n    timeout_s: item-collection read budget in seconds (default 120).\n\
+  \ grid is reprojected.\n    timeout_s: item-collection read budget in seconds (default 120).\n\
   \n**Returns:**\n    A ``LayerURI`` pointing at the merged COG in the cache bucket.\n    ``layer_type=\"raster\"\
   ``, ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``REGIONAL_COASTAL_DEM_INPUT_INVALID``: bad\
   \ bbox, or more items than one\n      request merges (retryable=False).\n    - ``REGIONAL_COASTAL_DEM_COVERAGE_GAP``:\
@@ -28,7 +26,7 @@ caveats:
   row closes on its own.
 - The collections integrate topography WITH bathymetry across the shoreline, NAVD88 metres, positive up, the sea
   floor NEGATIVE.
-- A 1 m bed over a wide AOI runs past the pixel budget. The request refuses naming the spacing that fits rather
+- A 1 m bed over a wide AOI runs past the pixel budget. The request refuses naming the longest bbox that fits rather
   than coarsening on its own behalf.
 intents: []
 search_intents: []

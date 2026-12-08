@@ -201,8 +201,8 @@ def _open_dem(dem_path: str) -> tuple[Any, Any]:
         raise HydrologyDemTooLargeError(
             f"DEM {dem_path!r} carries {rows * cols:,} cells "
             f"({rows:,} x {cols:,}), past the D8 clamp of "
-            f"{ceiling:,}. Fetch the DEM over a smaller area, or at a "
-            "coarser resolution_m, and pass that layer instead."
+            f"{ceiling:,}. Fetch the DEM over a smaller area, or "
+            "resample it coarser, and pass that layer instead."
         )
     return grid, dem
 
