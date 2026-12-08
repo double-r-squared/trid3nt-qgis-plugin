@@ -82,11 +82,11 @@ def staged_beside(monkeypatch, tmp_path):
 
 
 def _inputs(tmp_path, *, thickness="m", depth="m", transmissivity="m2/day",
-            thickness_pixels=_THICKNESS):
+            thickness_pixels=_THICKNESS, depth_pixels=_DEPTH, transmissivity_pixels=_TRANSMISSIVITY):
     return {
         "thick": _raster(tmp_path / "thick.tif", thickness_pixels, thickness, "thickness"),
-        "depth": _raster(tmp_path / "depth.tif", _DEPTH, depth, "depth"),
-        "trans": _raster(tmp_path / "trans.tif", _TRANSMISSIVITY, transmissivity, "trans"),
+        "depth": _raster(tmp_path / "depth.tif", depth_pixels, depth, "depth"),
+        "trans": _raster(tmp_path / "trans.tif", transmissivity_pixels, transmissivity, "trans"),
         "cond": _raster(tmp_path / "cond.tif", _DEPTH, "m/day", "cond")}
 
 
@@ -889,3 +889,58 @@ def test_total_thickness_and_transmissivity_use_saturated_thickness_per_cell(tmp
                          run=sheet.run, points=_POINTS, cells=_CELLS, utm_epsg=32617,
                          frame=frame_of(sheet), top=top)
     assert conductivity == [pytest.approx([t / (h - d) for t, h, d in zip(trans, whole, depth)])]
+
+
+def test_a_negative_transmissivity_refuses_naming_the_input_the_count_and_the_bound(tmp_path):
+    from trid3nt.engines.modflow.authoring.griddata import frame_of, place
+
+    sheet = _fill(_inputs(tmp_path, transmissivity_pixels=[[100.0, -4.0], [-300.0, 800.0]]), _FULL)
+    with pytest.raises(ModflowError) as caught:
+        place(sheet.filled["NPF_K"].value, slot=sheet.filled["NPF_K"].slot, nlay=1,
+              run=sheet.run, points=_POINTS, cells=_CELLS, utm_epsg=32617,
+              frame=frame_of(sheet))
+    assert caught.value.error_code == "MODFLOW_AQUIFER_TRANSMISSIVITY"
+    assert "transmissivity" in str(caught.value) and "4 of 8" in str(caught.value) and "below 0" in str(caught.value)
+
+
+def _strt(sheet, top):
+    from trid3nt.engines.modflow.authoring.griddata import frame_of, place
+
+    return place(sheet.filled["IC_STRT"].value, slot=sheet.filled["IC_STRT"].slot, nlay=1, run=sheet.run,
+                 points=_POINTS, cells=_CELLS, utm_epsg=32617, frame=frame_of(sheet), top=top)
+
+
+def test_water_above_the_land_by_less_than_the_cells_relief_passes_as_published(tmp_path):
+    # Each triangle spans a 3 m spread of painted bed, so water 2 m above the land stands inside the cell's own relief.
+    pixels = [[-2.0, 2.0], [3.0, 4.0]]
+    sheet = _fill(_inputs(tmp_path, depth_pixels=pixels), _FULL)
+    top, _, _ = _layering(sheet, tmp_path)
+    assert _strt(sheet, top) == [pytest.approx([t - d for t, d in zip(top, _per_cell(pixels))])]
+
+
+def test_water_above_the_land_by_more_than_the_cells_relief_refuses_naming_the_count_and_the_bound(tmp_path):
+    sheet = _fill(_inputs(tmp_path, depth_pixels=[[-50.0, 2.0], [-3.5, 4.0]]), _FULL)
+    top, _, _ = _layering(sheet, tmp_path)
+    with pytest.raises(ModflowError) as caught:
+        _strt(sheet, top)
+    assert caught.value.error_code == "MODFLOW_AQUIFER_DEPTH"
+    assert "water-table depth" in str(caught.value) and "4 of 8" in str(caught.value) and "relief" in str(caught.value)
+
+
+def test_the_conductivity_reads_the_same_depth_and_refuses_it_too(tmp_path):
+    from trid3nt.engines.modflow.authoring.griddata import frame_of, place
+
+    sheet = _fill(_inputs(tmp_path, depth_pixels=[[-50.0, 2.0], [3.0, 4.0]]), _FULL)
+    top, _, _ = _layering(sheet, tmp_path)
+    with pytest.raises(ModflowError) as caught:
+        place(sheet.filled["NPF_K"].value, slot=sheet.filled["NPF_K"].slot, nlay=1, run=sheet.run,
+              points=_POINTS, cells=_CELLS, utm_epsg=32617, frame=frame_of(sheet), top=top)
+    assert caught.value.error_code == "MODFLOW_AQUIFER_DEPTH"
+
+
+def test_a_stated_top_measures_no_relief_so_no_water_above_the_land_is_allowed(tmp_path):
+    sheet = _fill(_inputs(tmp_path, depth_pixels=[[-0.2, 2.0], [3.0, 4.0]]), _FULL, DISV_TOP=50.0)
+    top, _, _ = _layering(sheet, tmp_path)
+    with pytest.raises(ModflowError) as caught:
+        _strt(sheet, top)
+    assert caught.value.error_code == "MODFLOW_AQUIFER_DEPTH" and "No relief is measured" in str(caught.value)

@@ -81,7 +81,9 @@ state the total thickness below land, water depth below land and transmissivity 
 Each alternative is sampled on the accepted model grid before conversion. Transmissivity
 is divided by saturated thickness per cell; where total thickness is stated, saturated
 thickness is the part between the bottom and the water table, bounded above by the total.
-A nonpositive thickness refuses. Surface elevations state a vertical datum that names the
+A nonpositive thickness refuses; so does a negative transmissivity, and a water-table depth that puts the water above
+the land by more than the cell's own relief (the spread of the mesh bed under it; with a stated top none is measured and none
+is allowed), each naming the input, the count of cells and the bound, never clipped. Surface elevations state a vertical datum that names the
 run's frame; a number is on the model's frame.
 
 `layers` (an integer from 1, unstated one) splits the stated thickness into equal layers;

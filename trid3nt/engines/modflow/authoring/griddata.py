@@ -377,12 +377,14 @@ def _expression(value: Mapping[str, Any], *, slot: Slot, nlay: int, points: Any,
             isinstance(of, (list, tuple)) and len(of) == 2:
         over, under = _QUOTIENT[dimension]
         numerator = read(of[0], over)
+        _transmissivity(slot, numerator)
         if isinstance(of[1], Mapping) and of[1].get("cells") == "saturated_from_surface":
             whole, water, kind = of[1]["of"]
             thickness = read(whole, under)
             _thickness(slot, thickness)
             if kind == "depth":
                 depth = read(water, under)
+                _depth(slot, depth, top)
             else:
                 _on_vertical_frame(slot, water, reading="the water table", vertical=str(run.get("vertical_frame") or "").strip())
                 heads = read(water, under)
@@ -402,6 +404,8 @@ def _expression(value: Mapping[str, Any], *, slot: Slot, nlay: int, points: Any,
         parts = [read(item, "L") for item in (of if isinstance(of, (list, tuple)) else [of])]
         if slot.identifier == "DISV_BOTM":
             _thickness(slot, parts[-1])
+        if slot.identifier == "IC_STRT" or len(parts) > 1:
+            _depth(slot, parts[0], top)
         return _below(slot, parts, top, nlay=nlay, cells=cells)
     elif operation == "elevation" and dimension == "L":
         # An elevation on the run's vertical frame; with a thickness beside it, the cells lie that thickness under it.
@@ -533,6 +537,31 @@ def _below(slot: Slot, parts: list[list[float]], top: Any, *, nlay: int, cells: 
                 for rank in range(1, nlay + 1)]
     row = [t - a - d for t, a, d in zip(tops, above, parts[-1])]
     return [list(row) for _ in range(nlay)] if slot.layered else row
+
+
+def _transmissivity(slot: Slot, transmissivity: list[float]) -> None:
+    below = [item for item in transmissivity if item < 0.0]
+    if below:
+        raise ModflowError(
+            f"{slot.identifier} reads a transmissivity below 0 at {len(below)} of {len(transmissivity)} "
+            f"cell(s), the lowest {min(below):g}; a transmissivity is not negative, so it is refused as "
+            "published and never clipped. State the transmissivity again.",
+            error_code="MODFLOW_AQUIFER_TRANSMISSIVITY")
+
+
+def _depth(slot: Slot, depth: list[float], top: Any) -> None:
+    """A water table above the land surface by more than the cell's own relief is no depth to water."""
+    relief = getattr(top, "relief", None)
+    allowed = relief if relief is not None and len(relief) == len(depth) else [0.0] * len(depth)
+    above = [-item - bound for item, bound in zip(depth, allowed) if -item > bound]
+    if above:
+        measured = relief is not None and len(relief) == len(depth)
+        raise ModflowError(
+            f"{slot.identifier} reads a water-table depth that puts the water above the land surface by more "
+            f"than the cell's own relief at {len(above)} of {len(depth)} cell(s), the worst {max(above):g} "
+            f"beyond it. {'The relief is the spread of the mesh bed under the cell.' if measured else 'No relief is measured here (the top is stated), so none is allowed.'}"
+            " A depth to water is refused as published and never clipped; state the depth again.",
+            error_code="MODFLOW_AQUIFER_DEPTH")
 
 
 def _thickness(slot: Slot, thickness: list[float]) -> None:

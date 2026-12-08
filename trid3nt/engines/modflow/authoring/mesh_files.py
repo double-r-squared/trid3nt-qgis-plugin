@@ -155,6 +155,14 @@ def top_of(sheet: Any, *, nlay: int, art: Any, bed: Any, points: Any,
                  frame=frame_of(sheet))
 
 
+class _Top(list):
+    """Per-cell tops from the painted bed; ``relief`` is each cell's own spread of that bed, the bound a water table above the land must stay inside."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.relief: list[float] = []
+
+
 def _bed_top(art: Any, bed: Any, cells: Any) -> list[float]:
     """One top elevation per cell: the mean of its own painted bed, a derived default."""
     if bed is None or not getattr(art, "has_bathymetry", False):
@@ -162,7 +170,7 @@ def _bed_top(art: Any, bed: Any, cells: Any) -> list[float]:
             "DISV_TOP", "this sheet states no top and the accepted mesh carries "
             "no painted bed to derive one from; state DISV_TOP or accept a mesh "
             "whose recipe paints its bed.")
-    tops: list[float] = []
+    tops = _Top()
     unmeasured = 0
     for cell in cells:
         mean = sum(float(bed[v]) for v in cell) / len(cell)
@@ -170,6 +178,7 @@ def _bed_top(art: Any, bed: Any, cells: Any) -> list[float]:
             unmeasured += 1
             continue
         tops.append(mean)
+        tops.relief.append(max(float(bed[v]) for v in cell) - min(float(bed[v]) for v in cell))
     if unmeasured:
         raise ModflowError(
             f"DISV_TOP derives from the mesh's bed, and {unmeasured} of "
