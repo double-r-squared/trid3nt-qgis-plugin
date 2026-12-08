@@ -51,16 +51,15 @@ _T0 = datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc)
 
 
 def _case_with_layers(layers: list[dict] | None = None) -> CaseSummary:
-    return CaseSummary(
-        case_id=new_ulid(),
-        title="Hurricane Ian — Fort Myers flood scenario",
-        created_at=_T0,
-        updated_at=_T0,
-        status="active",
-        bbox=(-82.0, 26.5, -81.8, 26.7),
-        primary_hazard="flood",
-        loaded_layer_summaries=layers or [],
-    )
+    """A case folder, its layers held by the map and pushed in by ``_seed_case``."""
+    from trid3nt.workspace.cases import create_case
+
+    case = create_case("Hurricane Ian - Fort Myers flood scenario", bbox=(-82.0, 26.5, -81.8, 26.7))
+    _LAYERS[case.case_id] = list(layers or [])
+    return case
+
+
+_LAYERS: dict[str, list[dict]] = {}
 
 
 def _layer(layer_id: str, name: str, layer_type: str = "raster") -> dict:
@@ -89,7 +88,8 @@ def _msg(case_id: str, role: str, content: str, *, seq: int = 0,
 
 def _seed_case(p: Persistence, case: CaseSummary,
                messages: list[CaseChatMessage]) -> None:
-    asyncio.run(p.upsert_case(case))
+    if _LAYERS.get(case.case_id):
+        asyncio.run(p.merge_case_layers(case.case_id, _LAYERS[case.case_id]))
     for m in messages:
         asyncio.run(p.append_chat_message(m))
 

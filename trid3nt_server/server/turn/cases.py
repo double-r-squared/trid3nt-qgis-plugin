@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
-from trid3nt_contracts import new_ulid, now_utc
+from trid3nt_contracts import now_utc
 from trid3nt_contracts.case import CaseCommandEnvelopePayload, CaseListEnvelopePayload, CaseOpenEnvelopePayload, CaseSessionState, CaseSummary
 from trid3nt_harness.model.adapters.adapter import REHYDRATE_HISTORY_CAP, rehydrate_history_from_case
 from trid3nt.render.uri_registry import get_uri_registry
@@ -13,6 +14,7 @@ from trid3nt_server.server.session.case_state import _AUTONAMED_CASES, _SESSION_
 from trid3nt.store.persistence_ref import get_persistence
 from trid3nt_server.server.session.state import SessionState
 from trid3nt.inputs.extent import as_bbox
+from trid3nt.workspace import cases as case_folders
 from trid3nt_server.server.turn.live_turn import _rebind_live_turns
 from trid3nt_server.server.turn.wire import _new_envelope, _send_error
 from websockets.asyncio.server import ServerConnection
@@ -22,20 +24,16 @@ logger = logging.getLogger("trid3nt_server.server")
 async def _emit_case_list(
     websocket: ServerConnection, state: SessionState, *, force: bool = False
 ) -> None:
-    """Emit the ``case-list`` envelope, scoped to the handshake's user so a Case is visible only to
-    its owner. Best-effort: the list is a derivable view and must never break the chat path."""
+    """Emit the ``case-list`` envelope: the case folders under the case root. Best-effort: the list is a
+    derivable view and must never break the chat path."""
     # The default change-guard skips the send when the digest matches the last
     # emit for this SESSION, collapsing repeat keepalive resumes into a no-op; a
     # caller that may have mutated the list forces the send instead.
-    p = get_persistence()
-    if p is None:
-        logger.debug("case-list: Persistence unbound; skipping emit")
-        return
     user_id = state.authenticated_user_id or state.session_id
     try:
-        cases = await p.list_cases_for_user(user_id)
+        cases = await asyncio.to_thread(case_folders.list_cases)
     except Exception:  # noqa: BLE001 -- best-effort
-        logger.exception("case-list: list_cases_for_user failed")
+        logger.exception("case-list: listing the case folders failed")
         return
     digest = _case_list_digest(cases)
     if not force and _SESSION_CASE_LIST_HASH.get(state.session_id) == digest:
@@ -192,6 +190,8 @@ async def _emit_case_open(
         )
         return
     try:
+        if await asyncio.to_thread(case_folders.get_case, case_id) is None:
+            raise LookupError(f"no case folder holds {case_id}")
         session_state = await p.get_session_state(case_id)
     except Exception:  # noqa: BLE001
         logger.exception(
@@ -246,23 +246,11 @@ async def _emit_case_open(
         len(state.chat_history),
     )
 
-async def _mint_case(
-    p: Any, state: SessionState, title: str, bbox: Any = None
-) -> str:
-    """Persist a fresh active Case owned by the session's user and make it this
-    connection's active, synced Case; an upsert failure raises to the caller."""
-    # The owner stamp is what lists the Case for its creator; Cases are durable,
-    # so no TTL stamp. Synced: the connection's context IS the new Case's.
-    now = now_utc()
-    case = CaseSummary(
-        case_id=new_ulid(),
-        title=title,
-        created_at=now,
-        updated_at=now,
-        status="active",
-        bbox=list(bbox) if bbox is not None else None,
-    )
-    await p.upsert_case(case, owner_user_id=state.authenticated_user_id)
+async def _mint_case(state: SessionState, title: str, bbox: Any = None) -> str:
+    """Make a case folder, named by its title, and make it this connection's active, synced Case; a failure
+    raises to the caller."""
+    # Synced: the connection's context IS the new Case's.
+    case = await asyncio.to_thread(case_folders.create_case, title, bbox=bbox)
     state.active_case_id = case.case_id
     state.case_context_synced_to = case.case_id
     await _touch_session_record(state, case_id=case.case_id)
@@ -300,9 +288,9 @@ async def _handle_case_command(
         # dropped, and a valid one seeds the in-session anchor so the first turn reuses it.
         create_bbox = as_bbox((cmd.args or {}).get("bbox"))
         try:
-            new_case_id = await _mint_case(p, state, title.strip(), create_bbox)
+            new_case_id = await _mint_case(state, title.strip(), create_bbox)
         except Exception as exc:  # noqa: BLE001
-            logger.exception("case-command(create) upsert failed: %s", exc)
+            logger.exception("case-command(create) failed: %s", exc)
             await _send_error(
                 websocket,
                 state.session_id,
@@ -375,26 +363,14 @@ async def _handle_case_command(
                 "case-command(rename) requires args.title (non-empty string)",
             )
             return
-        existing = await p.get_case(cmd.case_id)
-        if existing is None:
-            await _send_error(
-                websocket,
-                state.session_id,
-                "INTERNAL_ERROR",
-                f"case-command(rename): case {cmd.case_id!r} not found",
-            )
-            return
-        updated = existing.model_copy(
-            update={"title": new_title.strip(), "updated_at": now_utc()}
-        )
         try:
-            await p.upsert_case(updated)
+            await asyncio.to_thread(case_folders.rename_case, cmd.case_id, new_title)
         except Exception as exc:  # noqa: BLE001
-            logger.exception("case-command(rename) upsert failed: %s", exc)
+            logger.exception("case-command(rename) failed: %s", exc)
             await _send_error(
                 websocket,
                 state.session_id,
-                "INTERNAL_ERROR",
+                getattr(exc, "error_code", "INTERNAL_ERROR"),
                 f"case rename failed: {exc}",
             )
             return
@@ -434,27 +410,15 @@ async def _handle_case_command(
                 "[min_lon, min_lat, max_lon, max_lat] (or an empty bbox to clear)",
             )
             return
-        existing = await p.get_case(cmd.case_id)
-        if existing is None:
-            await _send_error(
-                websocket,
-                state.session_id,
-                "INTERNAL_ERROR",
-                f"case-command(set-bbox): case {cmd.case_id!r} not found",
-            )
-            return
         new_bbox = None if clear else list(bbox)
-        updated = existing.model_copy(
-            update={"bbox": new_bbox, "updated_at": now_utc()}
-        )
         try:
-            await p.upsert_case(updated)
+            await asyncio.to_thread(case_folders.set_case_bbox, cmd.case_id, new_bbox)
         except Exception as exc:  # noqa: BLE001
-            logger.exception("case-command(set-bbox) upsert failed: %s", exc)
+            logger.exception("case-command(set-bbox) failed: %s", exc)
             await _send_error(
                 websocket,
                 state.session_id,
-                "INTERNAL_ERROR",
+                getattr(exc, "error_code", "INTERNAL_ERROR"),
                 f"case set-bbox failed: {exc}",
             )
             return
@@ -482,7 +446,8 @@ async def _handle_case_command(
             )
             return
         try:
-            await p.delete_case(cmd.case_id)
+            await asyncio.to_thread(case_folders.delete_case, cmd.case_id)
+            await p.forget_case(cmd.case_id)
         except Exception as exc:  # noqa: BLE001
             logger.exception("case-command(delete) failed: %s", exc)
             await _send_error(
@@ -494,8 +459,7 @@ async def _handle_case_command(
             return
         if state.active_case_id == cmd.case_id:
             state.active_case_id = None
-            # No chat clear on delete, and a later publish must not mutate the soft-deleted
-            # ``.qgs``; siblings re-sync on their next dispatch.
+            # No chat clear on delete; siblings re-sync on their next dispatch.
             state.case_context_synced_to = None
         await _emit_case_list(websocket, state, force=True)
         logger.info(
@@ -519,17 +483,10 @@ async def _maybe_autoname_case(state: SessionState, prompt: str) -> bool:
     case_id = state.active_case_id
     if not case_id or case_id in _AUTONAMED_CASES:
         return False
-    p = get_persistence()
-    if p is None:
-        # Unbound persistence is NOT permanent, so the Case is left unmarked: a
-        # later turn can still name it, and marking here would burn the single
-        # naming attempt on a transient miss.
-        return False
     try:
-        case = await p.get_case(case_id)
+        case = await asyncio.to_thread(case_folders.get_case, case_id)
         if case is None:
-            # Fresh case not visible in Persistence yet (create-then-read race)
-            # -> TRANSIENT: leave unmarked so the next turn retries the name.
+            # Not visible yet (create-then-read race) -> TRANSIENT: leave unmarked so the next turn retries the name.
             return False
         if case.title != "Untitled Case":
             _AUTONAMED_CASES.add(case_id)  # already named -> stop checking
@@ -540,7 +497,7 @@ async def _maybe_autoname_case(state: SessionState, prompt: str) -> bool:
             # message defines the name); mark so later turns do not re-read.
             _AUTONAMED_CASES.add(case_id)
             return False
-        await p.upsert_case(case.model_copy(update={"title": title}))
+        await asyncio.to_thread(case_folders.rename_case, case_id, title)
         _AUTONAMED_CASES.add(case_id)  # mark ONLY after the name actually landed
         logger.info("case auto-named case=%s title=%r", case_id, title)
         return True
@@ -560,15 +517,14 @@ async def _auto_create_case_from_root(
     # Deliberately not the create-command reset path: the in-flight message IS
     # this Case's first turn, so the connection's context and turn count are
     # left untouched.
-    p = get_persistence()
-    if p is None:
+    if get_persistence() is None:
         return None
     title = _derive_case_title(prompt) or "Untitled Case"
     try:
-        case_id = await _mint_case(p, state, title)
+        case_id = await _mint_case(state, title)
     except Exception:  # noqa: BLE001 -- fall back to the stateless path
         logger.exception(
-            "auto-create-case upsert failed session=%s", state.session_id
+            "auto-create-case failed session=%s", state.session_id
         )
         return None
     # The creating prompt already named the Case -- skip the
@@ -616,7 +572,7 @@ async def _emit_auto_case_open(
             # Fall back to a minimal non-null case-open so the
             # client still leaves the Cases root (never a null session_state).
             try:
-                case = await p.get_case(case_id)
+                case = await asyncio.to_thread(case_folders.get_case, case_id)
             except Exception:  # noqa: BLE001 -- re-fetch is best-effort
                 case = None
             if case is None:
@@ -627,7 +583,6 @@ async def _emit_auto_case_open(
                     title="Untitled Case",
                     created_at=now,
                     updated_at=now,
-                    status="active",
                 )
             try:
                 fallback = CaseOpenEnvelopePayload(

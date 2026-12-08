@@ -14,7 +14,6 @@ import pytest
 
 from trid3nt_server import server as server_mod
 from trid3nt.store.cases import (
-    CASES_COLLECTION,
     CHAT_COLLECTION,
     Persistence,
 )
@@ -34,6 +33,7 @@ from trid3nt_contracts.case import (
 )
 from trid3nt_contracts.common import new_ulid
 
+from trid3nt.workspace.cases import get_case, list_cases
 from tests._fakes import MockMCPClient, MockWebSocket, _fresh_case_summary
 
 
@@ -106,8 +106,8 @@ def test_case_create_with_valid_bbox_persists_and_seeds_aoi(
     )
     asyncio.run(_handle_case_command(ws, state, cmd))
 
-    # Persisted on the Case via upsert_case.
-    case = asyncio.run(_persistence_bound.get_case(state.active_case_id))
+    # Persisted in the case folder.
+    case = get_case(state.active_case_id)
     assert case is not None
     assert list(case.bbox) == bbox
     # In-session AOI anchor seeded for the first turn.
@@ -129,7 +129,7 @@ def test_case_create_with_invalid_bbox_leaves_aoi_unset(
         )
         asyncio.run(_handle_case_command(ws, state, cmd))
 
-        case = asyncio.run(_persistence_bound.get_case(state.active_case_id))
+        case = get_case(state.active_case_id)
         assert case is not None
         assert case.bbox is None
         assert state.case_bbox is None
@@ -148,7 +148,7 @@ def test_case_create_without_bbox_leaves_aoi_unset(
     )
     asyncio.run(_handle_case_command(ws, state, cmd))
 
-    case = asyncio.run(_persistence_bound.get_case(state.active_case_id))
+    case = get_case(state.active_case_id)
     assert case is not None
     assert case.bbox is None
     assert state.case_bbox is None
@@ -174,7 +174,7 @@ def test_case_create_without_bbox_resets_stale_aoi_anchor(
     # Fresh Case created and the stale anchor is gone.
     assert state.active_case_id is not None
     assert state.case_bbox is None
-    case = asyncio.run(_persistence_bound.get_case(state.active_case_id))
+    case = get_case(state.active_case_id)
     assert case is not None
     assert case.bbox is None
 
@@ -199,7 +199,7 @@ def test_case_create_with_bbox_overrides_stale_aoi_anchor(
     asyncio.run(_handle_case_command(ws, state, cmd))
 
     assert state.case_bbox == new_bbox
-    case = asyncio.run(_persistence_bound.get_case(state.active_case_id))
+    case = get_case(state.active_case_id)
     assert case is not None
     assert list(case.bbox) == new_bbox
 
@@ -209,7 +209,6 @@ def test_case_select_emits_case_open_with_chat_history(
 ) -> None:
     """``case-command(select)`` rehydrates chat history via ``get_session_state``."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
     chat = CaseChatMessage(
         message_id=new_ulid(),
         case_id=case.case_id,
@@ -244,7 +243,6 @@ def test_case_rename_updates_title_and_refreshes_case_list(
     # user_id key, so an already-stamped owner is never cleared).
     owner = new_ulid()
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case, owner_user_id=owner))
     ws = MockWebSocket()
     state = _fresh_state()
     state.authenticated_user_id = owner
@@ -256,7 +254,7 @@ def test_case_rename_updates_title_and_refreshes_case_list(
     asyncio.run(_handle_case_command(ws, state, cmd))
 
     # Persistence reflects the rename
-    fetched = asyncio.run(_persistence_bound.get_case(case.case_id))
+    fetched = get_case(case.case_id)
     assert fetched is not None
     assert fetched.title == "Renamed case"
     # case-list emitted (with the renamed case)
@@ -265,21 +263,19 @@ def test_case_rename_updates_title_and_refreshes_case_list(
     assert "Renamed case" in titles
 
 
-def test_case_delete_soft_deletes_and_clears_active_case(
+def test_case_delete_removes_the_folder_and_clears_active_case(
     _persistence_bound: Persistence,
 ) -> None:
-    """``case-command(delete)`` flips status; clears active_case_id when matching."""
+    """``case-command(delete)`` removes the case folder and its state; clears active_case_id when matching."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
     ws = MockWebSocket()
     state = _fresh_state()
     state.active_case_id = case.case_id  # we're "in" this Case
     cmd = CaseCommandEnvelopePayload(command="delete", case_id=case.case_id)
     asyncio.run(_handle_case_command(ws, state, cmd))
 
-    fetched = asyncio.run(_persistence_bound.get_case(case.case_id))
-    assert fetched is not None
-    assert fetched.status == "deleted"
+    assert get_case(case.case_id) is None
+    assert case.case_id not in [c.case_id for c in list_cases()]
     # Active case context cleared because we deleted the active one
     assert state.active_case_id is None
 
@@ -320,7 +316,6 @@ def test_case_command_rename_missing_title_emits_error(
 ) -> None:
     """Rename without args.title -> INTERNAL_ERROR (non-empty required)."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
     ws = MockWebSocket()
     state = _fresh_state()
     cmd = CaseCommandEnvelopePayload(
@@ -331,16 +326,16 @@ def test_case_command_rename_missing_title_emits_error(
     assert "error" in types
 
 
-def test_emit_case_list_skips_when_persistence_unbound() -> None:
-    """``_emit_case_list`` is a silent no-op when Persistence is unbound."""
+def test_emit_case_list_needs_no_persistence() -> None:
+    """The case list is the case folders: it emits with Persistence unbound."""
     saved = get_persistence()
     set_persistence(None)
     try:
+        case = _fresh_case_summary()
         ws = MockWebSocket()
-        state = _fresh_state()
-        asyncio.run(_emit_case_list(ws, state))
-        # Nothing emitted
-        assert ws.sent == []
+        asyncio.run(_emit_case_list(ws, _fresh_state()))
+        listed = next(env for env in ws.sent if env["type"] == "case-list")["payload"]["cases"]
+        assert [row["case_id"] for row in listed] == [case.case_id]
     finally:
         set_persistence(saved)
 
@@ -355,7 +350,6 @@ def test_emit_case_list_skips_repeat_when_unchanged(
     ws = MockWebSocket()
     state = _fresh_state()
     state.authenticated_user_id = new_ulid()
-    asyncio.run(_persistence_bound.upsert_case(case, owner_user_id=state.authenticated_user_id))
 
     asyncio.run(_emit_case_list(ws, state))
     asyncio.run(_emit_case_list(ws, state))
@@ -374,7 +368,6 @@ def test_emit_case_list_force_always_emits(
     ws = MockWebSocket()
     state = _fresh_state()
     state.authenticated_user_id = new_ulid()
-    asyncio.run(_persistence_bound.upsert_case(case, owner_user_id=state.authenticated_user_id))
 
     asyncio.run(_emit_case_list(ws, state, force=True))
     asyncio.run(_emit_case_list(ws, state, force=True))
@@ -393,7 +386,6 @@ def test_emit_case_list_reemits_after_mutation(
     ws = MockWebSocket()
     state = _fresh_state()
     state.authenticated_user_id = new_ulid()
-    asyncio.run(_persistence_bound.upsert_case(case, owner_user_id=state.authenticated_user_id))
 
     asyncio.run(_emit_case_list(ws, state))
     # Unchanged -> skipped.
@@ -403,7 +395,6 @@ def test_emit_case_list_reemits_after_mutation(
 
     # A second Case lands for the same owner -> the list content changed.
     other = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(other, owner_user_id=state.authenticated_user_id))
     asyncio.run(_emit_case_list(ws, state))
 
     case_list_envelopes = [env for env in ws.sent if env["type"] == "case-list"]
@@ -420,7 +411,6 @@ def test_emit_case_list_change_guard_is_per_session(
     session B's first emit."""
     case = _fresh_case_summary()
     owner = new_ulid()
-    asyncio.run(_persistence_bound.upsert_case(case, owner_user_id=owner))
 
     ws_a = MockWebSocket()
     state_a = _fresh_state()
@@ -465,7 +455,6 @@ def test_persist_chat_turn_writes_when_active_case_set(
 ) -> None:
     """``_persist_chat_turn`` appends a CaseChatMessage when a Case is active."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
     state = _fresh_state()
     state.active_case_id = case.case_id
     state.current_turn_layer_ids = ["flood-depth-A", "nlcd-AOI"]

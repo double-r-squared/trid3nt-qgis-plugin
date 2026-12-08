@@ -115,12 +115,14 @@ def first_run(tmp_path_factory):
     return root, _process(root, True, persistence), persistence
 
 
-def test_a_bare_name_is_that_directory_under_the_current_one_with_the_layout(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_a_bare_name_is_that_directory_under_the_case_root_with_the_layout(tmp_path):
     c = case("dye-l2")
-    assert c.root == tmp_path / "dye-l2" and c.name == "dye-l2"
-    assert sorted(p.name for p in c.root.iterdir()) == ["data", "runs", "versions"]
-    assert case(tmp_path / "dye-l2").root == c.root
+    root = Path(os.environ["TRID3NT_HOME"]) / "cases"
+    assert c.root == (root / "dye-l2").resolve() and c.name == "dye-l2"
+    assert sorted(p.name for p in c.root.iterdir()) == ["case.json", "data", "runs", "versions"]
+    assert case(root / "dye-l2").root == c.root
+    elsewhere = case(tmp_path / "anywhere")
+    assert elsewhere.root == (tmp_path / "anywhere").resolve() and (elsewhere.root / "case.json").is_file()
 
 
 def test_a_replay_of_the_moved_case_in_a_fresh_process_fetches_nothing_and_stages_the_same_deck(first_run, tmp_path):

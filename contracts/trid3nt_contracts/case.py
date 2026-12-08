@@ -1,7 +1,6 @@
 """The Case persistence envelopes.
 
-A "Case" is the user-facing name for a project document; ``case_id`` IS the
-project id. This module owns the wire shapes behind the Case flow - the
+A "Case" is the user-facing name for a case folder; ``case_id`` is the id recorded in its ``case.json``. This module owns the wire shapes behind the Case flow - the
 left-rail summary, the persisted chat exchange, the rehydration replay and the
 lifecycle command. No cost field appears on any of them.
 """
@@ -20,7 +19,7 @@ from .common import (
 )
 
 __all__ = [
-    "CaseStatus",
+    "CaseFolder",
     "CaseSummary",
     "CaseChatMessage",
     "CaseSessionState",
@@ -35,36 +34,17 @@ __all__ = [
 
 
 
-# Closed: a new status is an explicit amendment. ``deleted`` is a soft-delete tombstone.
-CaseStatus = Literal["active", "archived", "deleted"]
-
-
 class CaseSummary(ContractModel):
-    """Top-level Case record - the left-rail entity.
-    Denormalized from the project document so a client renders the list without
-    joining sessions or runs.
-    """
+    """Top-level Case record - the left-rail entity, read from the case folder's ``case.json``."""
 
     schema_version: Literal["v1"] = "v1"
 
-    case_id: ULIDStr  # maps 1:1 to the project document's id
-    title: str  # user-edited; the project document's ``name`` is the store
+    case_id: ULIDStr
+    title: str
     created_at: UTCDatetime
     updated_at: UTCDatetime
-    status: CaseStatus = "active"
 
     bbox: BBox | None = None
-    # Open enum so registering a new hazard does not break the envelope.
-    primary_hazard: str | None = None
-
-    # Layer ids only; full detail arrives on Case open.
-    layer_summary: list[str] = Field(default_factory=list)
-
-    # Per-Case mirror of the in-memory layer set, so a re-open rehydrates deterministically; deduped by ``uri``.
-    loaded_layer_summaries: list[dict] = Field(default_factory=list)
-
-    # Written on first layer emission; a fresh Case has no project file.
-    qgs_project_uri: str | None = None
 
 
 # A long-running solve card is written at once (``running``) and updated in place to its terminal state: one
@@ -158,6 +138,17 @@ class CaseChatMessage(ContractModel):
     created_at: UTCDatetime
 
 
+class CaseFolder(ContractModel):
+    """What a case folder holds, read from the folder itself: each model by name with the template and the version it
+    ran, each run the folder's journal records, and the text of the case script. Empty on a case nothing ran in."""
+
+    schema_version: Literal["v1"] = "v1"
+
+    models: dict[str, dict] = Field(default_factory=dict)  # name -> {"template", "version"}
+    runs: list[dict] = Field(default_factory=list)  # {"run_id", "model", "version", "recorded_at", "outputs"}
+    script: str = ""
+
+
 class CaseSessionState(ContractModel):
     """The rehydration envelope returned when a user opens a Case.
     Enough to reconstruct the whole session. The dict-typed fields mirror the
@@ -172,6 +163,8 @@ class CaseSessionState(ContractModel):
     current_pipeline: dict | None = None  # PipelineSnapshot | None
     # One ``ChartEmissionPayload`` dict per persisted chart, in emitted-at order.
     charts: list[dict] = Field(default_factory=list)
+    # The case folder's own record of what ran; a client shows it with no chat card.
+    folder: CaseFolder = Field(default_factory=CaseFolder)
 
 
 

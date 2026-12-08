@@ -61,8 +61,9 @@ windowless QGIS session. See
   carries prompt caching through `cache_control` breakpoints.
 - `cancel` interrupts in-flight generation and the in-flight solver run, and
   emits a cancelled `pipeline-state`.
-- Persistence (cases / sessions / users / secret refs / audit) through the
-  `Persistence` seam: **file persistence only**
+- Cases are folders under the case root (`trid3nt/workspace/cases.py`); Persistence (chat / sessions / charts /
+  a case's map state / users / secret refs / audit) through the
+  `Persistence` seam, keyed by the case id its folder records: **file persistence only**
   (`TRID3NT_DEV_PERSISTENCE_DIR`); there is no cloud backend in this build.
 - Heavy compute runs locally: TELEMAC and the mesher through locally built
   docker images -- see [Engines](../site/engines.md) for what a shipped engine

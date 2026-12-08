@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from trid3nt_contracts.case import CaseSummary
 from trid3nt_contracts.common import new_ulid
 from trid3nt.store import objects as storage
 from trid3nt.store.cases import FileMCPClient, Persistence
@@ -72,21 +71,19 @@ def store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _FakeStore:
     storage.set_client(None)
 
 
-def _case_holding(layer_id: str, name: str, uri: str) -> CaseSummary:
-    return CaseSummary(
-        case_id=new_ulid(),
-        title="St. Clair ice run",
-        created_at=NOW,
-        updated_at=NOW,
-        loaded_layer_summaries=[{"layer_id": layer_id, "name": name,
-                                 "layer_type": "raster", "uri": uri,
-                                 "visible": True, "role": "primary",
-                                 "temporal": False}],
-    )
+def _hold(db: FileMCPClient, layer_id: str, name: str, uri: str) -> str:
+    """A case folder whose map holds one layer -> its id."""
+    from trid3nt.workspace.cases import create_case
+
+    case_id = create_case("St. Clair ice run").case_id
+    asyncio.run(Persistence(db).merge_case_layers(case_id, [{
+        "layer_id": layer_id, "name": name, "layer_type": "raster", "uri": uri,
+        "visible": True, "role": "primary", "temporal": False}]))
+    return case_id
 
 
-def _case_holding_the_layer() -> CaseSummary:
-    return _case_holding("flood-depth", "flood depth", LAYER_URI)
+def _hold_the_layer(db: FileMCPClient) -> str:
+    return _hold(db, "flood-depth", "flood depth", LAYER_URI)
 
 
 def test_a_referenced_object_survives_its_ttl(store: _FakeStore,
@@ -95,7 +92,7 @@ def test_a_referenced_object_survives_its_ttl(store: _FakeStore,
     with its provenance sidecar, which is half of what makes it a cache hit -
     while the object no record points at goes."""
     db = FileMCPClient(base_dir=tmp_path / "db")
-    asyncio.run(Persistence(db).upsert_case(_case_holding_the_layer()))
+    _hold_the_layer(db)
 
     deleted = asyncio.run(reap(now=NOW, client=db))
 
@@ -122,12 +119,11 @@ def test_a_deleted_case_releases_its_objects(store: _FakeStore,
     takes it."""
     db = FileMCPClient(base_dir=tmp_path / "db")
     p = Persistence(db)
-    case = _case_holding_the_layer()
-    asyncio.run(p.upsert_case(case))
+    case_id = _hold_the_layer(db)
 
     assert asyncio.run(reap(now=NOW, client=db)) == [GAUGE]
 
-    asyncio.run(p.delete_case(case.case_id))
+    asyncio.run(p.forget_case(case_id))
 
     assert set(asyncio.run(reap(now=NOW, client=db))) == {DEM, DEM_SIDECAR}
     assert store.objects == {}
@@ -141,13 +137,12 @@ def test_a_case_held_object_no_run_names_survives_and_is_released(
     store.objects[SUPPLIED] = SPENT
     db = FileMCPClient(base_dir=tmp_path / "db")
     p = Persistence(db)
-    case = _case_holding("shoreline", "shoreline", f"s3://{BUCKET}/{SUPPLIED}")
-    asyncio.run(p.upsert_case(case))
+    case_id = _hold(db, "shoreline", "shoreline", f"s3://{BUCKET}/{SUPPLIED}")
 
     assert SUPPLIED not in asyncio.run(reap(now=NOW, client=db))
     assert SUPPLIED in store.objects
 
-    asyncio.run(p.delete_case(case.case_id))
+    asyncio.run(p.forget_case(case_id))
 
     assert SUPPLIED in asyncio.run(reap(now=NOW, client=db))
     assert SUPPLIED not in store.objects

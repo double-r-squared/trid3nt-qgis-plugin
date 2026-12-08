@@ -10,7 +10,8 @@ picks a source; the method is `docs/design/sdk.md`.
 | file | what it is |
 | --- | --- |
 | `__init__.py` | The door: `case`, `Case`, `Model`, `Form`, `Result`. |
-| `case.py` | `case(path, strict=False)` -> a `Case`, the directory opened or created. Registered-template attributes and `model(name_or_path)` make models. It exports and re-pins templates, copies outside data and supports `link(store)` and `pack()`; `help()` lists the templates and bare entries it can open. |
+| `cases.py` | The case folders under the case root, the only list of cases: `case.json` (id, title, area), create, list, find, rename, set the area, delete, the overview a client opens one by, and the zip export. |
+| `case.py` | `case(path, strict=False)` -> a `Case`, the directory opened or created (a bare name is a folder under the case root; `case.json` is written). Registered-template attributes and `model(name_or_path)` make models. It exports and re-pins templates, copies outside data and supports `link(store)` and `pack()`; `help()` lists the templates and bare entries it can open. |
 | `deck_state.py` | Encode reviewed state as a JSON graph and rebind it to pinned declarations and local files. |
 | `link_lock.py` | Verify link value bundles, publish retained files under the case hold and sweep unreferenced managed checkpoints. |
 | `lock.py` | `Lock`: `trid3nt.lock`, every fetch read through it and pinned under `data/` by sha256, each pinned file and template source checked on read; `Lock.edited` and every save hold an exclusive file lock between processes. |

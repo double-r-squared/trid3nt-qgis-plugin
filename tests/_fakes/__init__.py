@@ -7,7 +7,6 @@ siblings; the shared ones live here so no test file is another test's library.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 from trid3nt_contracts.case import CaseSummary
@@ -53,6 +52,12 @@ class MockMCPClient:
                         doc.update(set_)
                         break
             return {"matchedCount": 1, "modifiedCount": 1}
+
+        if name == "delete-many":
+            doomed = [key for key, doc in store.items() if self._matches(doc, args.get("filter", {}))]
+            for key in doomed:
+                del store[key]
+            return {"deletedCount": len(doomed)}
 
         if name == "find-one":
             filt = args.get("filter", {})
@@ -103,17 +108,11 @@ class MockMCPClient:
         return True
 
 
-def _fresh_case_summary() -> CaseSummary:
-    return CaseSummary(
-        case_id=new_ulid(),
-        title="Hurricane Ian — Fort Myers flood scenario",
-        created_at=datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc),
-        status="active",
-        bbox=(-82.0, 26.5, -81.8, 26.7),
-        primary_hazard="flood",
-        layer_summary=["nlcd-fort-myers", "flood-depth-01HX"],
-    )
+def _fresh_case_summary(title: str = "Hurricane Ian - Fort Myers flood scenario", bbox=(-82.0, 26.5, -81.8, 26.7)) -> CaseSummary:
+    """A case folder under the test's case root, as its summary."""
+    from trid3nt.workspace.cases import create_case
+
+    return create_case(title, bbox=bbox)
 
 
 class MockWebSocket:

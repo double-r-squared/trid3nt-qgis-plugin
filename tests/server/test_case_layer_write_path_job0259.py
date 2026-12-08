@@ -132,7 +132,6 @@ async def test_split_brain_two_connections_layer_and_chat_persist(
     session_state = await file_persistence.get_session_state(case_id)
     assert len(session_state.loaded_layers) == 1
     assert session_state.loaded_layers[0]["layer_id"] == minted_id
-    assert session_state.case.layer_summary == [minted_id]
     # The tool dispatch now ALSO persists a replayable tool-card
     # row (role="tool"), interleaved after the user turn by created_at.
     assert len(session_state.chat_history) == 2
@@ -171,15 +170,18 @@ async def test_case_open_after_reconnect_rehydrates_layers(
 async def test_no_write_without_active_case(
     file_persistence, fake_layer_tool, tmp_path
 ) -> None:
-    """No active Case → no projects write, and the dispatch never raises."""
+    """No active Case -> no case folder and no layer state written, and the dispatch never raises."""
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
     assert state.active_case_id is None
     await server._sync_case_context(ws, state)
     result = await server._invoke_tool_via_emitter(ws, state, FAKE_TOOL, {})
     assert isinstance(result, LayerURI)
-    projects = tmp_path / "trid3nt_dev" / "projects.json"
-    assert (not projects.exists()) or projects.read_text().strip() in ("{}", "")
+    from trid3nt.workspace.cases import list_cases
+
+    assert list_cases() == []
+    state_file = tmp_path / "trid3nt_dev" / "case_state.json"
+    assert (not state_file.exists()) or state_file.read_text().strip() in ("{}", "")
 
 
 @pytest.mark.asyncio
@@ -220,9 +222,8 @@ async def test_merge_preserves_previously_persisted_layers(
     ws, state = FakeWS(), server.SessionState(session_id=session_id)
     case_id = await _create_case_via_command(ws, state)
 
-    # Persist a pre-existing layer directly on the Case record (as a prior
+    # Persist a pre-existing layer directly on the Case (as a prior
     # session would have).
-    case = await file_persistence.get_case(case_id)
     prior = _make_layer("L-prior-000").model_dump(mode="json")
     prior_summary = {
         "layer_id": "L-prior-000",
@@ -233,15 +234,7 @@ async def test_merge_preserves_previously_persisted_layers(
         "role": "primary",
         "temporal": False,
     }
-    await file_persistence.upsert_case(
-        case.model_copy(
-            update={
-                "loaded_layer_summaries": [prior_summary],
-                "layer_summary": ["L-prior-000"],
-                "updated_at": now_utc(),
-            }
-        )
-    )
+    await file_persistence.merge_case_layers(case_id, [prior_summary])
 
     # New connection, same session — deliberately SKIP _sync_case_context so
     # the emitter starts empty (models a sync failure / legacy path).

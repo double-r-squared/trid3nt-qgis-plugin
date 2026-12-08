@@ -132,7 +132,6 @@ async def test_layer_persists_when_dispatch_task_cancelled_mid_publish(
         "(layer-publish-survives-disconnect durability)"
     )
     assert session_state.loaded_layers[0]["layer_id"] == "L-flood-cancel-001"
-    assert session_state.case.layer_summary == ["L-flood-cancel-001"]
 
 
 @pytest.mark.asyncio

@@ -404,94 +404,25 @@ async def test_rehydrated_stream_orders_by_created_at(file_persistence) -> None:
 
 
 @pytest.mark.asyncio
-async def test_deleted_and_archived_cases_excluded_server_side(
-    file_persistence,
-) -> None:
-    live = CaseSummary(
-        case_id=new_ulid(), title="live", created_at=now_utc(), updated_at=now_utc()
-    )
-    ghost = CaseSummary(
-        case_id=new_ulid(), title="ghost", created_at=now_utc(), updated_at=now_utc()
-    )
-    shelf = CaseSummary(
-        case_id=new_ulid(), title="shelf", created_at=now_utc(), updated_at=now_utc(),
-        status="archived",
-    )
-    # Cases are owner-scoped (the $exists:false leak clause
-    # is gone). Stamp the owner so the owner-scoped listing returns them; the
-    # status filter is what this test actually exercises.
-    for c in (live, ghost, shelf):
-        await file_persistence.upsert_case(c, owner_user_id="anyone")
-    await file_persistence.delete_case(ghost.case_id)
+async def test_deleted_case_leaves_the_list_and_loses_its_state(file_persistence) -> None:
+    """Deleting through the command removes the folder, so the emitted ``case-list`` no longer carries it."""
+    from trid3nt.workspace.cases import create_case, find_case
 
-    listed = await file_persistence.list_cases_for_user("anyone")
-    titles = {c.title for c in listed}
-    assert titles == {"live"}
-
-
-@pytest.mark.asyncio
-async def test_emitted_case_list_envelope_excludes_tombstones(
-    file_persistence,
-) -> None:
-    """The actual ``case-list`` wire emission carries no deleted/archived Case."""
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    # Bind the owner so the create stamps it and the
-    # owner-scoped _emit_case_list lists by it.
-    state.authenticated_user_id = new_ulid()
     case_id = await _create_case(ws, state)
-    ghost = CaseSummary(
-        case_id=new_ulid(), title="ghost", created_at=now_utc(), updated_at=now_utc()
-    )
-    await file_persistence.upsert_case(ghost, owner_user_id=state.authenticated_user_id)
-    await file_persistence.delete_case(ghost.case_id)
+    ghost = create_case("ghost")
+    await file_persistence.merge_case_layers(ghost.case_id, [{"layer_id": "g"}])
 
-    ws.sent.clear()
-    # Change-guard: force=True — this assertion is about tombstone
-    # FILTERING (the ghost Case must never appear), not about the guard's
-    # skip-when-unchanged behavior. The ghost create+delete round-trip here
-    # goes through Persistence directly (bypassing the server's
-    # case-command handler), so the visible-case content coincidentally
-    # matches what the earlier create step already cached; without
-    # force=True this direct re-invocation would be a legitimate guard skip
-    # rather than the tombstone-filtering check this test wants.
-    await server._emit_case_list(ws, state, force=True)
-    envelopes = [json.loads(t) for t in ws.sent]
-    case_lists = [e for e in envelopes if e["type"] == "case-list"]
-    assert len(case_lists) == 1
-    listed_ids = [c["case_id"] for c in case_lists[0]["payload"]["cases"]]
+    await server._handle_case_command(
+        ws, state, CaseCommandEnvelopePayload(command="delete", case_id=ghost.case_id))
+
+    assert find_case(ghost.case_id) is None
+    assert await file_persistence.get_loaded_layers(ghost.case_id) == []
+    case_lists = [e for e in (json.loads(t) for t in ws.sent) if e["type"] == "case-list"]
+    listed_ids = [c["case_id"] for c in case_lists[-1]["payload"]["cases"]]
     assert case_id in listed_ids
     assert ghost.case_id not in listed_ids
-
-
-@pytest.mark.asyncio
-async def test_pre_status_case_docs_stay_listed(file_persistence) -> None:
-    """Backward-compat: docs that pre-date the status field are live."""
-    legacy_id = new_ulid()
-    # Write a raw doc with NO status key at all (pre-CaseStatus record).
-    # The doc carries a user_id so it survives the now
-    # owner-scoped listing — this test exercises pre-*status*-field
-    # backward-compat, not the (now removed) pre-Auth owner leak.
-    await file_persistence._store.call_tool(
-        "insert-one",
-        {
-            "database": file_persistence._db,
-            "collection": "projects",
-            "document": {
-                "_id": legacy_id,
-                "schema_version": "v1",
-                "case_id": legacy_id,
-                "title": "legacy",
-                "user_id": "anyone",
-                "created_at": now_utc().isoformat().replace("+00:00", "Z"),
-                "updated_at": now_utc().isoformat().replace("+00:00", "Z"),
-            },
-        },
-    )
-    listed = await file_persistence.list_cases_for_user("anyone")
-    assert [c.title for c in listed] == ["legacy"]
-
-
 
 
 @pytest.mark.asyncio

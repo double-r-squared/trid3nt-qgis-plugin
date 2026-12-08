@@ -13,13 +13,10 @@ from typing import Any
 import pytest
 
 from trid3nt.store.cases import (
-    CASES_COLLECTION,
     CHAT_COLLECTION,
     Persistence,
 )
 from trid3nt_server.render.pipeline_emitter import PipelineEmitter
-from trid3nt_contracts.case import CaseSummary
-from trid3nt_contracts.common import new_ulid, now_utc
 from trid3nt_contracts.collections import ProjectLayerSummary
 
 
@@ -61,7 +58,7 @@ class FakeMCPClient:
             if uid in store:
                 store[uid].update(update)
             elif args.get("upsert"):
-                store[uid] = dict(update)
+                store[uid] = {"_id": uid, **update}
             return {"matchedCount": 1, "modifiedCount": 1}
         if name == "insert-one":
             doc = args.get("document", {})
@@ -71,22 +68,14 @@ class FakeMCPClient:
 
 
 @pytest.mark.asyncio
-async def test_case_loaded_layer_summaries_persists_and_hydrates() -> None:
-    """``upsert_case`` writes layers; ``get_session_state`` reads them back."""
-    client = FakeMCPClient()
-    p = Persistence(client)
+async def test_case_loaded_layers_persist_and_hydrate() -> None:
+    """``merge_case_layers`` writes layers; ``get_session_state`` reads them back."""
+    from trid3nt.workspace.cases import create_case
 
-    # Create a Case
-    case_id = new_ulid()
-    case = CaseSummary(
-        case_id=case_id,
-        title="Hurricane Ian Demo",
-        created_at=now_utc(),
-        updated_at=now_utc(),
-    )
-    await p.upsert_case(case)
+    p = Persistence(FakeMCPClient())
+    case_id = create_case("Hurricane Ian Demo").case_id
 
-    # Simulate publish_layer firing: agent updates the Case with the new layer
+    # Simulate publish_layer firing: agent adds the new layer to the Case
     layer = ProjectLayerSummary(
         layer_id="L_flood_001",
         name="flood depth",
@@ -96,19 +85,12 @@ async def test_case_loaded_layer_summaries_persists_and_hydrates() -> None:
         role="primary",
         temporal=False,
     )
-    fresh = case.model_copy(
-        update={
-            "loaded_layer_summaries": [layer.model_dump(mode="json")],
-            "layer_summary": [layer.layer_id],
-        }
-    )
-    await p.upsert_case(fresh)
+    assert await p.merge_case_layers(case_id, [layer.model_dump(mode="json")])
 
-    # Re-open the Case — hydration must surface the persisted layer
+    # Re-open the Case - hydration must surface the persisted layer
     session = await p.get_session_state(case_id)
     assert len(session.loaded_layers) == 1
     assert session.loaded_layers[0]["layer_id"] == "L_flood_001"
-    assert session.case.layer_summary == ["L_flood_001"]
 
 
 @pytest.mark.asyncio

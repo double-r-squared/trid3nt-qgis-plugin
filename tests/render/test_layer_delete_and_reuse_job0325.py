@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 import pytest
@@ -23,7 +22,6 @@ from trid3nt_server.server import (
     get_persistence,
     set_persistence,
 )
-from trid3nt_contracts.case import CaseSummary
 from trid3nt_contracts.common import new_ulid
 from trid3nt_contracts.execution import LayerURI
 
@@ -90,39 +88,6 @@ def _bind_emitter_with_layers(state: SessionState, ws: MockWebSocket) -> None:
     # Clear the session-state envelopes the seeding emitted so each test can
     # assert on the delete-triggered emission cleanly.
     ws.sent.clear()
-
-
-def _fresh_case_with_layers(case_id: str) -> CaseSummary:
-    return CaseSummary(
-        case_id=case_id,
-        title="Fort Myers flood",
-        created_at=datetime(2026, 6, 16, 12, 0, 0, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 6, 16, 12, 0, 0, tzinfo=timezone.utc),
-        status="active",
-        bbox=(-82.0, 26.5, -81.8, 26.7),
-        primary_hazard="flood",
-        layer_summary=["flood-01", "dem-01"],
-        loaded_layer_summaries=[
-            {
-                "layer_id": "flood-01",
-                "name": "Flood depth",
-                "layer_type": "raster",
-                "uri": "s3://bucket/flood.tif",
-                "visible": True,
-                "role": "primary",
-                "temporal": False,
-            },
-            {
-                "layer_id": "dem-01",
-                "name": "DEM",
-                "layer_type": "raster",
-                "uri": "s3://bucket/dem.tif",
-                "visible": True,
-                "role": "input",
-                "temporal": False,
-            },
-        ],
-    )
 
 
 def test_present_note_lists_handle_and_uri() -> None:

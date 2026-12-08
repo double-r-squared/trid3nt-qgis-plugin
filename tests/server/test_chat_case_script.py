@@ -249,9 +249,12 @@ def test_a_chat_turn_binds_its_case_folder_as_where_fetched_input_images_land():
     from trid3nt.render import display
     from trid3nt_server.server.dispatch.case_script import bind_case_views
 
-    token = bind_case_views("01M833H3N0B90A6M7GJ3HND42S")
+    from trid3nt.workspace.cases import create_case, find_case
+
+    made = create_case("Views case")
+    token = bind_case_views(made.case_id)
     try:
-        assert display._VIEWS.get() == Path(os.environ["TRID3NT_HOME"]) / "cases" / "01M833H3N0B90A6M7GJ3HND42S"
+        assert display._VIEWS.get() == find_case(made.case_id)
     finally:
         display.reset_views(token)
     token = bind_case_views("not-a-case")

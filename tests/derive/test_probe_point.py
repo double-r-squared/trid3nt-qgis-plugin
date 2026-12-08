@@ -53,30 +53,28 @@ def _write_raster(
 
 
 class FakePersistence:
-    def __init__(self, case) -> None:
-        self._case = case
+    """Holds the layer rows the daemon keeps for the case."""
 
-    async def get_case(self, case_id: str):
-        if self._case is not None and self._case.case_id == case_id:
-            return self._case
-        return None
+    def __init__(self, layers) -> None:
+        self._layers = layers
+
+    async def get_loaded_layers(self, case_id: str):
+        return [dict(layer) for layer in self._layers]
 
 
 class NoPersistence:
     """Simulates the persistence backend being unbound."""
 
 
-def _install_case(monkeypatch, layers, case_id="case-1", bbox=None, title="Test Case"):
-    case = SimpleNamespace(
-        case_id=case_id,
-        title=title,
-        bbox=bbox,
-        loaded_layer_summaries=layers,
-    )
+def _install_case(monkeypatch, layers, bbox=None, title="Test Case"):
+    """A case folder holding ``title`` and ``bbox``, its layers served by a fake persistence -> its id."""
+    from trid3nt.workspace.cases import create_case
+
+    case = create_case(title, bbox=bbox)
     import trid3nt.store.persistence_ref as persistence_ref
 
-    monkeypatch.setattr(persistence_ref, "get_persistence", lambda: FakePersistence(case))
-    return case
+    monkeypatch.setattr(persistence_ref, "get_persistence", lambda: FakePersistence(layers))
+    return case.case_id
 
 
 def _flat_layer(path: Path, value: float, *, layer_id: str, name: str, units: str | None = None) -> dict:
@@ -93,11 +91,11 @@ async def test_two_rasters_happy_path(monkeypatch, tmp_path: Path) -> None:
         _flat_layer(tmp_path / "a.tif", 1.5, layer_id="a-1", name="Layer A", units="m"),
         _flat_layer(tmp_path / "b.tif", 42.0, layer_id="b-1", name="Layer B"),
     ]
-    _install_case(monkeypatch, layers)
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    case_id = _install_case(monkeypatch, layers)
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert result["status"] == "ok"
     assert result["point"] == {"lon": _PT_LON, "lat": _PT_LAT}
-    assert result["case_id"] == "case-1"
+    assert result["case_id"] == case_id
     assert result["truncated"] is False
     assert len(result["results"]) == 2
     a, b = result["results"]
@@ -111,19 +109,19 @@ async def test_two_rasters_happy_path(monkeypatch, tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_no_raster_layers_is_ok_empty_results(monkeypatch) -> None:
-    _install_case(
+    case_id = _install_case(
         monkeypatch,
         [{"layer_id": "v", "name": "Vec", "layer_type": "vector", "uri": "x.fgb"}],
     )
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert result["status"] == "ok"
     assert result["results"] == []
 
 
 @pytest.mark.asyncio
 async def test_empty_case_is_ok_empty_results(monkeypatch) -> None:
-    _install_case(monkeypatch, [])
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    case_id = _install_case(monkeypatch, [])
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert result["status"] == "ok"
     assert result["results"] == []
 
@@ -133,8 +131,8 @@ async def test_empty_case_is_ok_empty_results(monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_outside_bounds_is_honest_null(monkeypatch, tmp_path: Path) -> None:
     layers = [_flat_layer(tmp_path / "a.tif", 1.5, layer_id="a-1", name="Layer A")]
-    _install_case(monkeypatch, layers)
-    result = await probe_point(point=(-80.0, 25.0), case_id="case-1")
+    case_id = _install_case(monkeypatch, layers)
+    result = await probe_point(point=(-80.0, 25.0), case_id=case_id)
     (entry,) = result["results"]
     assert entry["value"] is None
     assert entry["note"] == "point outside the layer extent"
@@ -144,11 +142,11 @@ async def test_outside_bounds_is_honest_null(monkeypatch, tmp_path: Path) -> Non
 async def test_nodata_is_honest_null(monkeypatch, tmp_path: Path) -> None:
     data = np.full((10, 10), -9999.0, dtype="float32")
     path = _write_raster(tmp_path / "nd.tif", data, nodata=-9999.0)
-    _install_case(
+    case_id = _install_case(
         monkeypatch,
         [{"layer_id": "nd-1", "name": "Nodata layer", "layer_type": "raster", "uri": str(path)}],
     )
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     (entry,) = result["results"]
     assert entry["value"] is None
     assert entry["note"] == "nodata at this point"
@@ -161,8 +159,8 @@ async def test_unreadable_layer_is_per_layer_error(monkeypatch, tmp_path: Path) 
         {"layer_id": "gone-1", "name": "Missing", "layer_type": "raster", "uri": "/nonexistent/gone.tif"},
         good,
     ]
-    _install_case(monkeypatch, layers)
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    case_id = _install_case(monkeypatch, layers)
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert "error" in result["results"][0]
     assert result["results"][0]["value"] is None
     assert result["results"][1]["value"] == pytest.approx(7.0)
@@ -179,8 +177,8 @@ async def test_frame_sequence_groups_into_one_series_entry(
         _flat_layer(tmp_path / "f2.tif", 0.15, layer_id="f-2", name="Flood depth step 2"),
         _flat_layer(tmp_path / "f3.tif", 0.31, layer_id="f-3", name="Flood depth step 3"),
     ]
-    _install_case(monkeypatch, layers)
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    case_id = _install_case(monkeypatch, layers)
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert len(result["results"]) == 1
     (entry,) = result["results"]
     assert entry["name"] == "flood depth"
@@ -199,8 +197,8 @@ async def test_series_and_single_layer_both_present(monkeypatch, tmp_path: Path)
         _flat_layer(tmp_path / "f2.tif", 0.2, layer_id="f-2", name="Flood depth step 2"),
         _flat_layer(tmp_path / "dem.tif", 12.0, layer_id="dem-1", name="Elevation"),
     ]
-    _install_case(monkeypatch, layers)
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    case_id = _install_case(monkeypatch, layers)
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert len(result["results"]) == 2
     names = {r.get("name") for r in result["results"]}
     assert "flood depth" in names
@@ -220,8 +218,8 @@ async def test_layer_cap_truncates_and_flags(monkeypatch, tmp_path: Path) -> Non
         )
         for i in range(MAX_PROBE_LAYERS + 5)
     ]
-    _install_case(monkeypatch, layers)
-    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+    case_id = _install_case(monkeypatch, layers)
+    result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
     assert result["truncated"] is True
     assert len(result["results"]) == MAX_PROBE_LAYERS
 
@@ -231,7 +229,7 @@ async def test_layer_cap_truncates_and_flags(monkeypatch, tmp_path: Path) -> Non
 @pytest.mark.asyncio
 async def test_no_case_anywhere_is_a_typed_refusal(monkeypatch, tmp_path: Path) -> None:
     layers = [_flat_layer(tmp_path / "a.tif", 1.0, layer_id="a-1", name="A")]
-    _install_case(monkeypatch, layers)
+    case_id = _install_case(monkeypatch, layers)
     with pytest.raises(ProbePointCaseNotFoundError):
         await probe_point(point=(_PT_LON, _PT_LAT), case_id="")
 
@@ -241,17 +239,17 @@ async def test_a_point_off_the_earth_refuses_at_the_ingestion(
     monkeypatch, tmp_path: Path
 ) -> None:
     layers = [_flat_layer(tmp_path / "a.tif", 1.0, layer_id="a-1", name="A")]
-    _install_case(monkeypatch, layers)
+    case_id = _install_case(monkeypatch, layers)
     with pytest.raises(UserInputError):
-        await probe_point(point=(999.0, _PT_LAT), case_id="case-1")
+        await probe_point(point=(999.0, _PT_LAT), case_id=case_id)
 
 
 @pytest.mark.asyncio
 async def test_case_not_found_typed_error(monkeypatch, tmp_path: Path) -> None:
     layers = [_flat_layer(tmp_path / "a.tif", 1.0, layer_id="a-1", name="A")]
-    _install_case(monkeypatch, layers)
+    case_id = _install_case(monkeypatch, layers)
     with pytest.raises(ProbePointCaseNotFoundError):
-        await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-GONE")
+        await probe_point(point=(_PT_LON, _PT_LAT), case_id="01ARZ3NDEKTSV4RRFFQ69G5FAV")
 
 
 @pytest.mark.asyncio
@@ -260,12 +258,12 @@ async def test_persistence_unavailable_typed_error(monkeypatch) -> None:
 
     monkeypatch.setattr(persistence_ref, "get_persistence", lambda: None)
     with pytest.raises(ProbePointCaseNotFoundError):
-        await probe_point(point=(_PT_LON, _PT_LAT), case_id="case-1")
+        await probe_point(point=(_PT_LON, _PT_LAT), case_id="01ARZ3NDEKTSV4RRFFQ69G5FAV")
 
 
 @pytest.mark.asyncio
 async def test_no_point_at_all_is_a_typed_refusal(monkeypatch, tmp_path: Path) -> None:
     layers = [_flat_layer(tmp_path / "a.tif", 1.0, layer_id="a-1", name="A")]
-    _install_case(monkeypatch, layers)
+    case_id = _install_case(monkeypatch, layers)
     with pytest.raises(ProbePointInputError):
-        await probe_point(case_id="case-1")
+        await probe_point(case_id=case_id)

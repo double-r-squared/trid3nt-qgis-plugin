@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from trid3nt_contracts.case import (
     CaseChatMessage,
+    CaseFolder,
     CaseCommandEnvelopePayload,
     CaseListEnvelopePayload,
     CaseOpenEnvelopePayload,
@@ -47,9 +48,6 @@ def _fresh_case_summary() -> CaseSummary:
         created_at="2026-06-05T12:00:00Z",
         updated_at="2026-06-05T12:30:00Z",
         bbox=(-82.5, 26.4, -81.7, 26.9),
-        primary_hazard="flood",
-        layer_summary=["run-01HX-flood-depth", "run-01HX-pop"],
-        qgs_project_uri="gs://trid3nt/cases/01HX/01HX.qgs",
     )
 
 
@@ -58,7 +56,6 @@ def _fresh_case_summary() -> CaseSummary:
 def test_case_summary_roundtrip() -> None:
     summary = _fresh_case_summary()
     dumped = _roundtrip(summary)
-    assert dumped["status"] == "active"  # default
     assert dumped["schema_version"] == "v1"
     assert dumped["created_at"].endswith("Z")
     assert dumped["updated_at"].endswith("Z")
@@ -75,10 +72,6 @@ def test_case_summary_minimal_required_fields() -> None:
     )
     dumped = _roundtrip(summary)
     assert dumped["bbox"] is None
-    assert dumped["primary_hazard"] is None
-    assert dumped["layer_summary"] == []
-    assert dumped["qgs_project_uri"] is None
-    assert dumped["status"] == "active"
 
 
 def test_case_summary_rejects_malformed_ulid() -> None:
@@ -88,18 +81,6 @@ def test_case_summary_rejects_malformed_ulid() -> None:
             title="x",
             created_at="2026-06-05T12:00:00Z",
             updated_at="2026-06-05T12:00:00Z",
-        )
-
-
-def test_case_summary_rejects_invalid_status() -> None:
-    """CaseStatus is a closed Literal."""
-    with pytest.raises(ValidationError):
-        CaseSummary(
-            case_id=new_ulid(),
-            title="x",
-            created_at="2026-06-05T12:00:00Z",
-            updated_at="2026-06-05T12:00:00Z",
-            status="paused",  # type: ignore[arg-type]
         )
 
 
@@ -231,6 +212,17 @@ def test_case_session_state_roundtrip() -> None:
     assert dumped["case"]["case_id"] == case.case_id
     assert len(dumped["chat_history"]) == 2
     assert dumped["current_pipeline"] is None
+
+
+def test_case_session_state_carries_the_folder_record() -> None:
+    state = CaseSessionState(case=_fresh_case_summary(), folder=CaseFolder(
+        models={"flow": {"template": "telemac_dye_release", "version": "ab" * 32}},
+        runs=[{"run_id": "r1", "model": "flow", "version": "ab" * 32, "recorded_at": "t", "outputs": 2}],
+        script="m = case.model('flow')\n"))
+    dumped = _roundtrip(state)
+    assert dumped["folder"]["models"]["flow"]["template"] == "telemac_dye_release"
+    assert _roundtrip(CaseSessionState(case=_fresh_case_summary()))["folder"] == {
+        "schema_version": "v1", "models": {}, "runs": [], "script": ""}
 
 
 def test_case_session_state_requires_case() -> None:

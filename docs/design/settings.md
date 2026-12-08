@@ -31,6 +31,9 @@ also keeps fetched originals. At 2 it keeps all link results. An explicit
 `to=` always keeps the result. A fill may sweep a formerly retained managed file
 when no current or archived pin references it.
 
+`CASES_ROOT` is the one directory case folders live in; empty is the `cases` folder of the config home. A bare name
+passed to `case()` is the folder of that name there. Only the person sets it.
+
 A name is spelled once. A judgment two modules used to hold separately (the
 gate card's time-to-live and rounds, the bed interpolation, the observation
 window) is one entry both read.

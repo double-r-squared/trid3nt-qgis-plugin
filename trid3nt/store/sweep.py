@@ -53,14 +53,11 @@ def _uris(rows: Sequence[Any]) -> set[str]:
 
 
 async def _live_case_layers(client: Any) -> list[Any]:
-    """Every layer row held by a Case that still EXISTS - archived included,
-    deleted excluded: an archived Case is hidden, not gone, so what it holds is
-    still held."""
-    from trid3nt.store.cases import CASES_COLLECTION, DEFAULT_DATABASE
+    """Every layer row a Case that still EXISTS holds; a deleted Case's state is forgotten with it."""
+    from trid3nt.store.cases import CASE_STATE_COLLECTION, DEFAULT_DATABASE
 
     doc = await client.call_tool("find", {
-        "database": DEFAULT_DATABASE, "collection": CASES_COLLECTION,
-        "filter": {"status": {"$nin": ["deleted"]}},
+        "database": DEFAULT_DATABASE, "collection": CASE_STATE_COLLECTION, "filter": {},
     })
     rows: list[Any] = []
     for case in (doc or {}).get("documents") or ():

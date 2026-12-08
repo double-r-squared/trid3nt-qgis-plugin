@@ -19,7 +19,8 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt_server import server
 from trid3nt import tools as agent_tools
 from trid3nt_harness.model.adapters.adapter import build_layers_present_note
-from trid3nt.store.cases import CASES_COLLECTION, Persistence
+from trid3nt.store.cases import Persistence
+from trid3nt.workspace import cases as case_folders
 from trid3nt.render.uri_registry import reset_uri_registries_for_tests
 from trid3nt_server.server import (
     SessionState,
@@ -107,8 +108,7 @@ def _stub_fetch():
 
 
 def _open_case(persistence: Persistence):
-    case = _fresh_case_summary().model_copy(update={"bbox": None})
-    asyncio.run(persistence.upsert_case(case))
+    case = _fresh_case_summary(bbox=None)
     ws = MockWebSocket()
     state = SessionState(session_id=new_ulid())
     asyncio.run(_emit_case_open(ws, state, case.case_id))
@@ -131,7 +131,7 @@ def test_a_completed_solve_pins_the_case_aoi_to_the_extent_it_solved(
 
     assert _turn_case_bbox(state) == list(_DOMAIN)
     assert state.case_bbox == list(_DOMAIN)
-    persisted = asyncio.run(persistence.get_case(case.case_id))
+    persisted = case_folders.get_case(case.case_id)
     assert persisted is not None
     assert list(persisted.bbox) == list(_DOMAIN)
 
@@ -140,17 +140,16 @@ def test_a_second_run_at_the_same_extent_writes_nothing_new(
     _persistence_bound, monkeypatch
 ) -> None:
     persistence, _mcp = _persistence_bound
-    case = _fresh_case_summary().model_copy(update={"bbox": None})
-    asyncio.run(persistence.upsert_case(case))
+    case = _fresh_case_summary(bbox=None)
 
     upserts: list = []
-    original = persistence.upsert_case
+    original = case_folders.set_case_bbox
 
-    async def _spy(row, **kw):
-        upserts.append(row.case_id)
-        return await original(row, **kw)
+    def _spy(case_id, bbox):
+        upserts.append(case_id)
+        return original(case_id, bbox)
 
-    monkeypatch.setattr(persistence, "upsert_case", _spy)
+    monkeypatch.setattr(case_folders, "set_case_bbox", _spy)
 
     state = SessionState(session_id=new_ulid())
     state.active_case_id = case.case_id
@@ -164,7 +163,7 @@ def test_a_second_run_at_the_same_extent_writes_nothing_new(
     # A run over different ground moves the anchor - latest run wins.
     asyncio.run(pin(state, case_id=case.case_id, bbox=_OTHER_DOMAIN))
     assert len(upserts) == 2
-    persisted = asyncio.run(persistence.get_case(case.case_id))
+    persisted = case_folders.get_case(case.case_id)
     assert list(persisted.bbox) == list(_OTHER_DOMAIN)
 
 
@@ -177,7 +176,7 @@ def test_a_fetch_states_its_own_area_and_never_pins_the_case(
     _run(ws, state, _FETCH_TOOL, {"bbox": list(_DOMAIN)})
 
     assert state.case_bbox is None
-    persisted = asyncio.run(persistence.get_case(case.case_id))
+    persisted = case_folders.get_case(case.case_id)
     assert persisted.bbox is None
 
 
@@ -200,7 +199,7 @@ def test_a_later_fetch_with_no_area_of_its_own_runs_at_the_pin(
 def test_with_no_active_case_the_pin_writes_nothing(
     _persistence_bound, _stub_solver
 ) -> None:
-    _persistence, mcp = _persistence_bound
+    _persistence, _mcp = _persistence_bound
     ws = MockWebSocket()
     state = SessionState(session_id=new_ulid())
     assert state.active_case_id is None
@@ -208,12 +207,7 @@ def test_with_no_active_case_the_pin_writes_nothing(
     result = _run(ws, state, _SOLVE_TOOL, {"bbox": list(_DOMAIN)})
     assert isinstance(result, LayerURI)
     assert state.case_bbox is None
-    upserts = [
-        args
-        for name, args in mcp.calls
-        if name == "update-one" and args.get("collection") == CASES_COLLECTION
-    ]
-    assert upserts == []
+    assert case_folders.list_cases() == []
 
 
 def test_the_case_state_note_carries_the_pinned_extent_literally(

@@ -84,21 +84,24 @@ async def layers_from_case(
     case_id: str,
     not_found_cls: type[Exception] = ProbePointCaseNotFoundError,
 ) -> tuple[list[dict[str, Any]], list[float] | None, str, Any]:
-    """``(layer dicts, case bbox, case title, case doc)`` for ``case_id``, read
-    from the Case doc's persisted ``loaded_layer_summaries``."""
+    """``(layer dicts, case bbox, case title, case summary)`` for ``case_id``: the case folder's identity and the
+    layer rows the daemon holds for it."""
+    import asyncio
+
     from trid3nt.store.persistence_ref import get_persistence
+    from trid3nt.workspace.cases import get_case
 
     persistence = get_persistence()
     if persistence is None:
         raise not_found_cls(
             f"cannot look up case {case_id!r}: the persistence backend is not "
             "available from this process.")
-    case = await persistence.get_case(case_id)
+    case = await asyncio.to_thread(get_case, case_id)
     if case is None:
         raise not_found_cls(f"case {case_id!r} not found.")
-    layers = [dict(entry) for entry in (case.loaded_layer_summaries or [])]
-    bbox = list(case.bbox) if getattr(case, "bbox", None) else None
-    return layers, bbox, getattr(case, "title", None) or case_id, case
+    layers = await persistence.get_loaded_layers(case_id)
+    bbox = list(case.bbox) if case.bbox else None
+    return layers, bbox, case.title or case_id, case
 
 
 def stage_layer_local(uri: str, tmpdir: str, label: str) -> str:

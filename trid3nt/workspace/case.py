@@ -3,8 +3,9 @@
 ``<case>/trid3nt.lock`` pins every byte a run read, held under ``data/<sha256>.<ext>``; ``runs/<run_id>/`` holds
 what each run wrote and the journal its records; ``versions/`` a lock snapshot per model version that ran;
 ``studies/`` immutable named study results; and
-``cache/`` the fetch cache, staged decks and meshes, which any run rebuilds. No run needs an object store: a
-store is optional serving of the same tree, linked and packed by the paths relative to the case.
+``cache/`` the fetch cache, staged decks and meshes, which any run rebuilds. ``case.json`` records the
+case's id, title and area. No run needs an object store: a store is optional serving of the same tree, linked and
+packed by the paths relative to the case.
 """
 
 from __future__ import annotations
@@ -438,6 +439,12 @@ class Case:
         self.lock = lock
         return self.root
 
+    def export(self, destination: str | os.PathLike[str] | None = None) -> Path:
+        """Package this case folder as one zip (every kept file, never the cache) -> its path."""
+        from .cases import export_case
+
+        return export_case(self.root, destination)
+
     def __repr__(self) -> str:
         return f"Case({str(self.root)!r})"
 
@@ -480,6 +487,14 @@ def _registered_fn(template: str) -> Any:
 
 
 def case(where: str | os.PathLike[str], *, strict: bool = False) -> Case:
-    """The case directory at ``where``, opened or created; a bare name is that directory under the current one.
+    """The case at ``where``, opened or created and given its identity (``case.json``). A bare name is the folder of
+    that name under the case root; a path (absolute, ``~``, or with a separator) opens that directory wherever it is.
     ``strict`` True refuses an unresolved coverage shortfall in its models; False warns and runs where the engine can."""
-    return Case(where, strict=strict)
+    from .cases import cases_root, ensure_identity
+
+    if isinstance(where, str) and where.strip() and "/" not in where and os.sep not in where \
+            and where.strip() not in {".", ".."} and not where.startswith("~"):
+        where = cases_root() / where.strip()
+    opened = Case(where, strict=strict)
+    ensure_identity(opened.root)
+    return opened

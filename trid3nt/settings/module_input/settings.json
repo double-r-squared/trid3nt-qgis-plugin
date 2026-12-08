@@ -805,6 +805,22 @@
       "source": "TRID3NT engineering default."
     },
     {
+      "keyword": "CASES_ROOT",
+      "identifier": "CASES_ROOT",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The directory case folders live in; a bare case name opens the folder of that name here. Empty is the cases folder of the config home.",
+      "rubrique": [
+        "storage"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "",
+      "source": "TRID3NT engineering default."
+    },
+    {
       "keyword": "AGENT_LOG_FILE",
       "identifier": "AGENT_LOG_FILE",
       "type": "STRING",

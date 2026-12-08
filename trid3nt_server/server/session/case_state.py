@@ -144,7 +144,7 @@ def _case_list_digest(cases: "list[CaseSummary]") -> str:
     than a raw model dump, so a field addition that changes nothing visible does not force a
     re-emit."""
     parts = sorted(
-        f"{c.case_id}|{c.title}|{c.status}|{c.created_at}|{c.updated_at}"
+        f"{c.case_id}|{c.title}|{c.created_at}|{c.updated_at}"
         for c in cases
     )
     return hashlib.sha1("\n".join(parts).encode("utf-8")).hexdigest()

@@ -30,15 +30,16 @@ _ID = TypeAdapter(ULIDStr)
 
 
 def case_root(case_id: str | None) -> Path | None:
-    """The directory a chat case keeps its scripts, pins and views in; ``None`` for an id that is no case's."""
+    """The case folder that records this id; ``None`` for an id that is no case's."""
     if case_id is None:
         return None
     try:
         _ID.validate_python(case_id)
     except ValidationError:
         return None
-    home = Path(os.environ.get("TRID3NT_HOME") or Path.home() / ".trid3nt").expanduser()
-    return home / "cases" / case_id
+    from trid3nt.workspace.cases import find_case
+
+    return find_case(case_id)
 
 
 def bind_case_views(case_id: str | None) -> Any:

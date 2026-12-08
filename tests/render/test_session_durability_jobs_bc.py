@@ -59,13 +59,9 @@ class _FakePersistence:
             title="Fort Myers flood",
             created_at=now_utc(),
             updated_at=now_utc(),
-            status="active",
         )
         layers = self._loaded_layers if case_id == self._case_id else []
         return CaseSessionState(case=case, loaded_layers=layers, chat_history=[])
-
-    async def list_cases_for_user(self, user_id: str) -> list[CaseSummary]:
-        return []
 
     async def set_session_active_case(self, session_id: str, case_id) -> None:
         return None

@@ -3,7 +3,7 @@
 ``_prepare_user_turn`` mints and activates a prompt-named Case when a
 non-directive message arrives with no active Case, persists that message as its
 first turn, and emits ``case-open`` then ``case-list``. A directive, an unbound
-Persistence, a failed upsert or an existing active Case all leave it alone."""
+Persistence, a failed folder create or an existing active Case all leave it alone."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ import asyncio
 import pytest
 
 from trid3nt_server import server as server_mod
-from trid3nt.store.cases import CASES_COLLECTION, Persistence
+from trid3nt.store.cases import Persistence
+from trid3nt.workspace import cases as case_folders
 from trid3nt_server.server import (
     SessionState,
     _auto_create_case_from_root,
@@ -47,10 +48,9 @@ def _fresh_state() -> SessionState:
 PROMPT = "Show flood risk near Fort Myers after Hurricane Ian"
 
 
-def _case_docs(p: Persistence) -> list[dict]:
-    """All raw Case docs the mock MCP client holds."""
-    mcp = p._store  # type: ignore[attr-defined]
-    return list(mcp._store.get(CASES_COLLECTION, {}).values())
+def _case_docs(_p: Persistence) -> list:
+    """Every case folder under the test's case root."""
+    return case_folders.list_cases()
 
 
 def test_root_prompt_creates_named_active_case_before_turn(
@@ -67,9 +67,9 @@ def test_root_prompt_creates_named_active_case_before_turn(
     assert directive is None  # the turn goes to the model
     case_id = state.active_case_id
     assert case_id is not None
-    case = asyncio.run(_persistence_bound.get_case(case_id))
+    case = case_folders.get_case(case_id)
     assert case is not None
-    assert case.status == "active"
+    assert (case_folders.find_case(case_id) / "case.json").is_file()
     # Named via the title heuristic, not left untitled.
     assert case.title != "Untitled Case"
     assert "Flood" in case.title and "Fort" in case.title
@@ -192,7 +192,7 @@ def test_degenerate_prompt_falls_back_to_untitled(
     ws = MockWebSocket()
     state = _fresh_state()
     asyncio.run(_prepare_user_turn(ws, state, "hi"))
-    case = asyncio.run(_persistence_bound.get_case(state.active_case_id))
+    case = case_folders.get_case(state.active_case_id)
     assert case is not None
     assert case.title == "Untitled Case"
 
@@ -209,7 +209,7 @@ def test_autoname_probe_skipped_for_auto_created_case(
     assert case_id in server_mod._AUTONAMED_CASES
     renamed = asyncio.run(_maybe_autoname_case(state, "totally different text"))
     assert renamed is False
-    case = asyncio.run(_persistence_bound.get_case(case_id))
+    case = case_folders.get_case(case_id)
     assert "Flood" in case.title  # original prompt-derived title intact
 
 
@@ -253,7 +253,6 @@ def test_existing_case_path_unchanged(
     """An active Case means no new Case, no case-open frame; the turn
     persists into the EXISTING Case."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
     ws = MockWebSocket()
     state = _fresh_state()
     state.active_case_id = case.case_id
@@ -286,16 +285,16 @@ def test_no_persistence_stays_stateless() -> None:
         set_persistence(saved)
 
 
-def test_upsert_failure_falls_back_to_stateless(
+def test_create_failure_falls_back_to_stateless(
     _persistence_bound: Persistence, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failing Case upsert leaves the session at root — the turn still
+    """A failing case-folder create leaves the session at root — the turn still
     dispatches (stateless), nothing half-activated."""
 
-    async def _boom(_case):  # noqa: ANN001
-        raise RuntimeError("mongo down")
+    def _boom(*_args, **_kwargs):  # noqa: ANN001
+        raise RuntimeError("disk down")
 
-    monkeypatch.setattr(_persistence_bound, "upsert_case", _boom)
+    monkeypatch.setattr(case_folders, "create_case", _boom)
     ws = MockWebSocket()
     state = _fresh_state()
     directive = asyncio.run(_prepare_user_turn(ws, state, PROMPT))
@@ -340,7 +339,7 @@ def test_integration_two_root_prompts_one_case(
 
 def _untitled_case():
     """A fresh Case that is genuinely Untitled (not creation-named)."""
-    return _fresh_case_summary().model_copy(update={"title": "Untitled Case"})
+    return _fresh_case_summary("Untitled Case")
 
 
 def test_a3_fresh_untitled_case_names_from_first_message(
@@ -348,7 +347,6 @@ def test_a3_fresh_untitled_case_names_from_first_message(
 ) -> None:
     """A brand-new Untitled Case + its first user prompt -> a derived title."""
     case = _untitled_case()
-    asyncio.run(_persistence_bound.upsert_case(case))
     server_mod._AUTONAMED_CASES.discard(case.case_id)
     state = _fresh_state()
     state.active_case_id = case.case_id
@@ -359,7 +357,7 @@ def test_a3_fresh_untitled_case_names_from_first_message(
         )
     )
     assert named is True
-    stored = asyncio.run(_persistence_bound.get_case(case.case_id))
+    stored = case_folders.get_case(case.case_id)
     assert stored.title != "Untitled Case"
     assert "Dye" in stored.title  # derived from the first prompt's tokens
 
@@ -370,13 +368,12 @@ def test_a3_name_survives_a_failing_turn(
     """The name lands PRE-dispatch, so a turn that raises afterwards (the
     LLM_UNAVAILABLE root cause) does not clear it."""
     case = _untitled_case()
-    asyncio.run(_persistence_bound.upsert_case(case))
     server_mod._AUTONAMED_CASES.discard(case.case_id)
     state = _fresh_state()
     state.active_case_id = case.case_id
 
     assert asyncio.run(_maybe_autoname_case(state, PROMPT)) is True
-    named_title = asyncio.run(_persistence_bound.get_case(case.case_id)).title
+    named_title = case_folders.get_case(case.case_id).title
     assert named_title != "Untitled Case"
 
     # Model dispatch raises AFTER the pre-dispatch autoname already landed.
@@ -386,7 +383,7 @@ def test_a3_name_survives_a_failing_turn(
     with pytest.raises(RuntimeError):
         asyncio.run(_failing_turn())
 
-    still = asyncio.run(_persistence_bound.get_case(case.case_id)).title
+    still = case_folders.get_case(case.case_id).title
     assert still == named_title  # name preserved across the failed turn
 
 
@@ -397,21 +394,20 @@ def test_a3_transient_miss_does_not_forfeit_name(
     mark the Case 'named' -- the next turn still names it (pre-fix the guard was
     set unconditionally up front, so any early miss burned the only attempt)."""
     case = _untitled_case()
-    asyncio.run(_persistence_bound.upsert_case(case))
     server_mod._AUTONAMED_CASES.discard(case.case_id)
     state = _fresh_state()
     state.active_case_id = case.case_id
 
     calls = {"n": 0}
-    orig_get = _persistence_bound.get_case
+    orig_get = case_folders.get_case
 
-    async def _flaky_get(cid):  # noqa: ANN001, ANN202
+    def _flaky_get(cid):  # noqa: ANN001, ANN202
         calls["n"] += 1
         if calls["n"] == 1:
-            raise RuntimeError("transient persistence hiccup")
-        return await orig_get(cid)
+            raise RuntimeError("transient read hiccup")
+        return orig_get(cid)
 
-    monkeypatch.setattr(_persistence_bound, "get_case", _flaky_get)
+    monkeypatch.setattr(case_folders, "get_case", _flaky_get)
 
     first = asyncio.run(_maybe_autoname_case(state, PROMPT))
     assert first is False  # transient error swallowed
@@ -419,5 +415,5 @@ def test_a3_transient_miss_does_not_forfeit_name(
 
     second = asyncio.run(_maybe_autoname_case(state, PROMPT))
     assert second is True  # retried + named on the next turn
-    stored = asyncio.run(_persistence_bound.get_case(case.case_id))
+    stored = case_folders.get_case(case.case_id)
     assert stored.title != "Untitled Case"

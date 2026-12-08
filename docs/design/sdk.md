@@ -7,7 +7,7 @@ runtime's own (`docs/design/workflows.md`).
 ## The object
 
     from trid3nt import case
-    c = case("dye-l1")                 # the directory dye-l1 under the current one, opened or created
+    c = case("dye-l1")                 # the folder dye-l1 under the case root, opened or created
     m = c.model('telemac_dye_release', release=(lon, lat), spill_duration_s=1800, DURATION=1800.0)
     m.FRICTION_COEFFICIENT = 35        # checked on set
     plan = m.run(plan=True)            # inspect plan.form for input verdicts and the checked deck
@@ -163,9 +163,21 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
       versions/<v>.lock     the lock as it stood when model version <v> ran
       cache/                the fetch cache, the staged decks (cache/<engine>/<run_id>/) and the meshes
 
-- `case(path)` opens or creates the directory; a bare name is that directory under the current one. Its name is
-  the `case` its records carry. The directory is the whole truth: a run needs no object store, and the case moves
-  whole - every path it records is relative to it. Daemon cases (the document store) are not directories.
+- `case(path)` opens or creates the directory; a bare name is that folder under the case root (the `CASES_ROOT`
+  setting, default `$TRID3NT_HOME/cases`), a path opens that directory wherever it is. Its name is the `case` its
+  records carry. The directory is the whole truth: a run needs no object store, and the case moves whole - every
+  path it records is relative to it.
+- ONE FOLDER PER CASE. `case.json` in the folder records the case's id (a ULID), title, creation and update times
+  and the area it is about; opening a directory through `case()` writes it when absent. The folder is named by the
+  title (a number follows a name already taken), and `trid3nt/workspace/cases.py` is the only list of cases:
+  `create_case`, `list_cases`, `find_case`/`get_case` (by id), `rename_case` (retitles and moves the folder, refused
+  `CASE_RUN_LIVE` while one of its runs is under way), `set_case_bbox`, `delete_case` (removes the folder),
+  `case_overview` (the models, the runs of its journal and the script, read off the folder) and `export_case`
+  (`Case.export(dest)`): one zip of every kept file at its path under the folder's name, never `cache/`, a served
+  case packed first. Unzipped anywhere, `case(path)` opens it and replays it. The plugin and the daemon list, open,
+  rename and delete cases through these functions; the daemon keeps only what is not the case - chat rows, the
+  session record, charts, and the map's loaded layers and `L<n>` handle map (`case_state`) - by the id the folder
+  records.
 - THE FILESYSTEM BACKEND. `trid3nt/store/objects.py` `FileStore` is the object store over one directory: the
   calls every run makes (`put_object`, `get_object`, `head_object`, `list_objects_v2` and its paginator,
   `download_file`, `upload_file`, `delete_object(s)`), `s3://<bucket>/<key>` standing at `<case>/<bucket>/<key>`
@@ -380,7 +392,7 @@ recorded outputs. Stop cancels the child's solver wait and records the
 available partial products. Chat also binds its case folder as the destination
 for fetched input views under `data/views/`.
 
-The editable pair lives at `$TRID3NT_HOME/cases/<case_id>/`. Each approved run
+The editable pair lives in the case folder, `<case root>/<case title>/`. Each approved run
 keeps its own pair under `runs/<run_id>/` in the case and at the same run prefix
 in the runs bucket. Running the downloaded script packs the verified pins
 before a local fill. The deployment runner uses the validated staged handoff.

@@ -14,11 +14,10 @@ import json
 import pytest
 from botocore.exceptions import ClientError
 
-from trid3nt_server import server
 from trid3nt.store import objects as storage
 from trid3nt.store.cases import Persistence
 import trid3nt.inputs.user_layer as iul
-from trid3nt_contracts.case import CaseSummary
+from trid3nt.workspace.cases import get_case
 from trid3nt_contracts.common import new_ulid
 
 
@@ -93,47 +92,24 @@ def _tiny_geotiff_bytes_3857() -> bytes:
         return mem.read()
 
 
-class _FakePersistence:
-    #: The REAL merge over a fake store: re-implementing it here would be the
-    #: duplication this module exists to have removed.
-    merge_case_layers = Persistence.merge_case_layers
+def _case(title: str = "Test case") -> str:
+    """A case folder under the test's case root -> its id."""
+    from trid3nt.workspace.cases import create_case
 
-    def __init__(self, cases: dict[str, CaseSummary]):
-        self._cases = cases
-        self.upserted: list[CaseSummary] = []
-
-    async def get_case(self, case_id: str):
-        return self._cases.get(case_id)
-
-    async def upsert_case(self, case: CaseSummary, **_kw):
-        self._cases[case.case_id] = case
-        self.upserted.append(case)
-        return case
-
-    async def list_cases_for_user(self, user_id: str):
-        return list(self._cases.values())
-
-
-def _case(case_id: str, **overrides) -> CaseSummary:
-    base = dict(
-        case_id=case_id,
-        title="Test case",
-        created_at="2026-07-01T00:00:00Z",
-        updated_at="2026-07-01T00:00:00Z",
-        bbox=None,
-        loaded_layer_summaries=[],
-        layer_summary=[],
-    )
-    base.update(overrides)
-    return CaseSummary(**base)
+    return create_case(title).case_id
 
 
 @pytest.fixture
-def fake_persistence(monkeypatch):
-    store: dict[str, CaseSummary] = {}
-    fake = _FakePersistence(store)
-    monkeypatch.setattr(server, "get_persistence", lambda: fake)
-    return fake
+def fake_persistence():
+    """A real ``Persistence`` over an in-memory store, bound as the daemon's."""
+    from trid3nt.store.persistence_ref import get_persistence, set_persistence
+    from tests._fakes import MockMCPClient
+
+    saved = get_persistence()
+    held = Persistence(MockMCPClient())
+    set_persistence(held)
+    yield held
+    set_persistence(saved)
 
 
 class _Store:
@@ -166,8 +142,7 @@ def _mock_s3_object(monkeypatch, data: bytes | None, size: int | None = None):
 
 @pytest.mark.asyncio
 async def test_ingest_vector_happy_path(monkeypatch, fake_persistence):
-    case_id = new_ulid()
-    fake_persistence._cases[case_id] = _case(case_id)
+    case_id = _case()
     data = _geojson_bytes()
     _mock_s3_object(monkeypatch, data)
 
@@ -185,9 +160,10 @@ async def test_ingest_vector_happy_path(monkeypatch, fake_persistence):
     assert result["bbox"] == pytest.approx([-122.5, 45.5, -122.4, 45.6])
     assert result["aoi_pinned"] is False
 
-    updated = fake_persistence._cases[case_id]
-    assert len(updated.loaded_layer_summaries) == 1
-    summary = updated.loaded_layer_summaries[0]
+    updated = get_case(case_id)
+    layers = await fake_persistence.get_loaded_layers(case_id)
+    assert len(layers) == 1
+    summary = layers[0]
     assert summary["layer_id"] == result["layer_id"]
     assert summary["layer_type"] == "vector"
     assert summary["role"] == "input"
@@ -204,8 +180,7 @@ async def test_ingest_vector_happy_path(monkeypatch, fake_persistence):
 async def test_ingest_raster_happy_path(monkeypatch, fake_persistence):
     from trid3nt.render import publish as publish_layer_mod
 
-    case_id = new_ulid()
-    fake_persistence._cases[case_id] = _case(case_id)
+    case_id = _case()
     data = _tiny_geotiff_bytes()
     _mock_s3_object(monkeypatch, data)
 
@@ -234,9 +209,10 @@ async def test_ingest_raster_happy_path(monkeypatch, fake_persistence):
     assert len(calls) == 1
     assert calls[0]["layer_uri"] == "s3://cache/user-uploads/x/dem.tif"
 
-    updated = fake_persistence._cases[case_id]
-    assert len(updated.loaded_layer_summaries) == 1
-    summary = updated.loaded_layer_summaries[0]
+    updated = get_case(case_id)
+    layers = await fake_persistence.get_loaded_layers(case_id)
+    assert len(layers) == 1
+    summary = layers[0]
     assert summary["layer_type"] == "raster"
     assert summary["role"] == "input"
     assert summary["origin"] == "user"
@@ -252,8 +228,7 @@ async def test_ingest_raster_reprojects_non_4326_crs(monkeypatch, fake_persisten
     rasterio.warp.transform_bounds branch, not just the already-4326 path)."""
     from trid3nt.render import publish as publish_layer_mod
 
-    case_id = new_ulid()
-    fake_persistence._cases[case_id] = _case(case_id)
+    case_id = _case()
     data = _tiny_geotiff_bytes_3857()
     _mock_s3_object(monkeypatch, data)
     monkeypatch.setattr(
@@ -290,8 +265,7 @@ async def test_ingest_bad_kind_rejected(fake_persistence):
 
 @pytest.mark.asyncio
 async def test_ingest_object_too_large_rejected(monkeypatch, fake_persistence):
-    case_id = new_ulid()
-    fake_persistence._cases[case_id] = _case(case_id)
+    case_id = _case()
     _mock_s3_object(monkeypatch, b"x", size=iul.MAX_INGEST_BYTES + 1)
     with pytest.raises(iul.ObjectTooLargeError):
         await iul.ingest_user_layer(
@@ -304,8 +278,7 @@ async def test_ingest_object_too_large_rejected(monkeypatch, fake_persistence):
 
 @pytest.mark.asyncio
 async def test_ingest_missing_object_rejected(monkeypatch, fake_persistence):
-    case_id = new_ulid()
-    fake_persistence._cases[case_id] = _case(case_id)
+    case_id = _case()
     _mock_s3_object(monkeypatch, None)
     with pytest.raises(iul.ObjectNotFoundError):
         await iul.ingest_user_layer(
@@ -351,7 +324,7 @@ async def test_ingest_bad_s3_uri_rejected(fake_persistence):
 
 @pytest.mark.asyncio
 async def test_ingest_merges_alongside_existing_layers(monkeypatch, fake_persistence):
-    case_id = new_ulid()
+    case_id = _case()
     existing = {
         "layer_id": "flood-depth-peak-abc",
         "name": "Flood depth",
@@ -361,11 +334,7 @@ async def test_ingest_merges_alongside_existing_layers(monkeypatch, fake_persist
         "role": "primary",
         "temporal": False,
     }
-    fake_persistence._cases[case_id] = _case(
-        case_id,
-        loaded_layer_summaries=[existing],
-        layer_summary=["flood-depth-peak-abc"],
-    )
+    await fake_persistence.merge_case_layers(case_id, [existing])
     data = _geojson_bytes()
     _mock_s3_object(monkeypatch, data)
 
@@ -373,11 +342,11 @@ async def test_ingest_merges_alongside_existing_layers(monkeypatch, fake_persist
         case_id=case_id, name="AOI", kind="vector", s3_uri="s3://b/aoi.geojson"
     )
 
-    updated = fake_persistence._cases[case_id]
-    ids = [d["layer_id"] for d in updated.loaded_layer_summaries]
+    layers = await fake_persistence.get_loaded_layers(case_id)
+    ids = [d["layer_id"] for d in layers]
     assert existing["layer_id"] in ids
     assert result["layer_id"] in ids
-    assert len(updated.loaded_layer_summaries) == 2
+    assert len(layers) == 2
 
 
 
@@ -392,8 +361,7 @@ async def test_a_case_less_ingest_refuses(fake_persistence):
 
 @pytest.mark.asyncio
 async def test_the_aoi_pins_to_the_pushed_layer(monkeypatch, fake_persistence):
-    case_id = new_ulid()
-    fake_persistence._cases[case_id] = _case(case_id)
+    case_id = _case()
     data = _geojson_bytes()
     _mock_s3_object(monkeypatch, data)
 
@@ -406,7 +374,7 @@ async def test_the_aoi_pins_to_the_pushed_layer(monkeypatch, fake_persistence):
     )
     assert result["status"] == "ok"
     assert result["aoi_pinned"] is True
-    assert list(fake_persistence._cases[case_id].bbox) == pytest.approx(result["bbox"])
+    assert list(get_case(case_id).bbox) == pytest.approx(result["bbox"])
 
 
 def test_an_upload_is_staged_under_the_cache_bucket(monkeypatch):

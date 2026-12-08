@@ -240,15 +240,11 @@ class TestDispatchResolve:
 
 
 
-def _mk_case(case_id: str):
-    from datetime import datetime, timezone
+def _mk_case() -> str:
+    """A case folder under the test's case root -> its id."""
+    from trid3nt.workspace.cases import create_case
 
-    from trid3nt_contracts.case import CaseSummary
-
-    now = datetime.now(timezone.utc)
-    return CaseSummary(
-        case_id=case_id, title="handle round-trip case", created_at=now, updated_at=now
-    )
+    return create_case("handle round-trip case").case_id
 
 
 @pytest.mark.asyncio
@@ -256,21 +252,18 @@ async def test_persistence_layer_handles_round_trip(tmp_path) -> None:
     from trid3nt.store.cases import FileMCPClient, Persistence
 
     p = Persistence(FileMCPClient(base_dir=tmp_path))
-    case_id = new_ulid()
-    case = _mk_case(case_id)
-    await p.upsert_case(case)
+    case_id = _mk_case()
 
     handles = {"L1": COG_A, "L2": COG_B}
     await p.set_case_layer_handles(case_id, handles)
     assert await p.get_case_layer_handles(case_id) == handles
 
-    # upsert_case ($set of named fields) must NOT clobber the storage-only map.
-    await p.upsert_case(case.model_copy(update={"title": "renamed"}))
+    # Merging layer rows ($set of named fields) must NOT clobber the handle map.
+    await p.merge_case_layers(case_id, [{"layer_id": "flood-a", "uri": COG_A}])
     assert await p.get_case_layer_handles(case_id) == handles
 
     # The wire CaseSummary never carries it (contract stays narrow).
-    read_back = await p.get_case(case_id)
-    assert read_back is not None
+    read_back = (await p.get_session_state(case_id)).case
     assert "layer_handles" not in read_back.model_dump()
 
 
@@ -280,9 +273,8 @@ async def test_persistence_layer_handles_missing_case_is_noop(tmp_path) -> None:
 
     p = Persistence(FileMCPClient(base_dir=tmp_path))
     ghost = new_ulid()
-    # upsert=False: never resurrects a deleted/never-created Case.
+    # A case no folder holds is never recreated by the handle side channel.
     await p.set_case_layer_handles(ghost, {"L1": COG_A})
-    assert await p.get_case(ghost) is None
     assert await p.get_case_layer_handles(ghost) is None
 
 
@@ -295,8 +287,7 @@ async def test_server_persist_and_seed_helpers_round_trip(tmp_path) -> None:
     from trid3nt_server.server import SessionState
 
     p = Persistence(FileMCPClient(base_dir=tmp_path))
-    case_id = new_ulid()
-    await p.upsert_case(_mk_case(case_id))
+    case_id = _mk_case()
 
     with patch.object(agent_server, "_PERSISTENCE", p):
         state = SessionState(session_id=new_ulid())

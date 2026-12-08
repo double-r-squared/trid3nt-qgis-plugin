@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from trid3nt_contracts import now_utc
 from trid3nt.inputs.extent import bbox_equivalent
-from trid3nt.store.persistence_ref import get_persistence
+from trid3nt.workspace import cases as case_folders
 from trid3nt_server.server.session.state import SessionState
 from trid3nt.inputs.extent import as_bbox
 from typing import Any
@@ -29,26 +29,22 @@ async def pin_case_aoi_from_solve(
     if coerced is None or not case_id:
         return
     state.case_bbox = list(coerced)
-    p = get_persistence()
-    if p is None:
-        return
     try:
-        case = await p.get_case(case_id)
+        case = await asyncio.to_thread(case_folders.get_case, case_id)
     except Exception:  # noqa: BLE001 -- best-effort, never break the turn
-        logger.exception("aoi-pin: get_case failed case=%s", case_id)
+        logger.exception("aoi-pin: reading the case failed case=%s", case_id)
         return
     if case is None:
         logger.debug("aoi-pin: case=%s missing; skipping pin", case_id)
         return
     if bbox_equivalent(case.bbox, coerced):
         return
-    updated = case.model_copy(update={"bbox": coerced, "updated_at": now_utc()})
     try:
-        await p.upsert_case(updated)
+        await asyncio.to_thread(case_folders.set_case_bbox, case_id, list(coerced))
         logger.info(
             "aoi-pin: pinned Case AOI case=%s bbox=%s (solved extent)",
             case_id,
             list(coerced),
         )
     except Exception:  # noqa: BLE001 -- best-effort, never break the turn
-        logger.exception("aoi-pin: upsert failed case=%s", case_id)
+        logger.exception("aoi-pin: write failed case=%s", case_id)

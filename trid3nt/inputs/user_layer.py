@@ -352,28 +352,26 @@ async def _register_on_case(
         raise UnreadableLayerError(
             f"{layer.uri} is not a uri the map can open; nothing was registered"
         )
-    found = await p.merge_case_layers(
-        case_id,
-        [summary_of(safe).model_dump(mode="json")],
-        bbox=bbox if (make_aoi and bbox) else None,
-    )
+    found = await p.merge_case_layers(case_id, [summary_of(safe).model_dump(mode="json")])
     if not found:
         raise CaseNotFoundError(f"case {case_id!r} not found")
+    if make_aoi and bbox and len(bbox) == 4:
+        import asyncio
+
+        from trid3nt.workspace.cases import set_case_bbox
+
+        await asyncio.to_thread(set_case_bbox, case_id, bbox)
 
 
 async def _require_case_exists(case_id: str) -> None:
     """Fail fast before any ingest work for a case that does not exist.
 
     Only an early exit: the merge re-reads the case right before its own write."""
-    from trid3nt.store.persistence_ref import get_persistence
+    import asyncio
 
-    p = get_persistence()
-    if p is None:
-        raise CaseNotFoundError(
-            "persistence unavailable -- cannot register the layer on a case"
-        )
-    case = await p.get_case(case_id)
-    if case is None:
+    from trid3nt.workspace.cases import find_case
+
+    if await asyncio.to_thread(find_case, case_id) is None:
         raise CaseNotFoundError(f"case {case_id!r} not found")
 
 

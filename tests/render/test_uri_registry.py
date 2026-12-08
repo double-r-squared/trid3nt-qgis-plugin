@@ -751,22 +751,15 @@ class TestReconnectSeedsRegistryFromCase:
         reset_uri_registries_for_tests()
         try:
             p = get_persistence()
-            # ``get_session_state`` hydrates loaded_layers straight from
-            # ``CaseSummary.loaded_layer_summaries`` — stamp it there so a
-            # case-open sees a Case with a real persisted layer.
-            case = _fresh_case_summary().model_copy(
-                update={
-                    "loaded_layer_summaries": [
-                        {
-                            "layer_id": NSI_LAYER_ID,
-                            "name": "USACE NSI Structures",
-                            "layer_type": "vector",
-                            "uri": REAL_NSI_FGB,
-                        }
-                    ]
-                }
-            )
-            asyncio.run(p.upsert_case(case))
+            # ``get_session_state`` hydrates loaded_layers from the Case's
+            # persisted layer rows - merge one so a case-open sees a real layer.
+            case = _fresh_case_summary()
+            asyncio.run(p.merge_case_layers(case.case_id, [{
+                "layer_id": NSI_LAYER_ID,
+                "name": "USACE NSI Structures",
+                "layer_type": "vector",
+                "uri": REAL_NSI_FGB,
+            }]))
 
             # A FRESH connection (new session_id — this IS the reconnect: the
             # registry store has no entry for this session_id yet).
@@ -800,21 +793,14 @@ class TestReconnectSeedsRegistryFromCase:
         reset_uri_registries_for_tests()
         try:
             p = get_persistence()
-            case_a = _fresh_case_summary().model_copy(
-                update={
-                    "loaded_layer_summaries": [
-                        {
-                            "layer_id": "case-a-dem",
-                            "name": "DEM",
-                            "layer_type": "raster",
-                            "uri": DEM_COG,
-                        }
-                    ]
-                }
-            )
+            case_a = _fresh_case_summary()
+            asyncio.run(p.merge_case_layers(case_a.case_id, [{
+                "layer_id": "case-a-dem",
+                "name": "DEM",
+                "layer_type": "raster",
+                "uri": DEM_COG,
+            }]))
             case_b = _fresh_case_summary()  # distinct case_id, no layers
-            asyncio.run(p.upsert_case(case_a))
-            asyncio.run(p.upsert_case(case_b))
 
             ws = MockWebSocket()
             state = SessionState(session_id=new_ulid())

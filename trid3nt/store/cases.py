@@ -1,4 +1,4 @@
-"""Thin typed wrapper over the document store.
+"""Thin typed wrapper over the document store: a Case's chat, session records and map state, keyed by the id its folder records.
 
 Callers pass typed ``trid3nt_contracts`` models in and get typed models out;
 the ``dict`` transport is contained behind one ``client.call_tool`` seam. No
@@ -22,8 +22,8 @@ logger = logging.getLogger("trid3nt.store.cases")
 # Namespace subdirectory under the dev-persistence root; tests isolate through ``TRID3NT_DEV_PERSISTENCE_DIR``, which relocates the root.
 DEFAULT_DATABASE = "trid3nt_dev"
 
-# "projects" holds Cases, "sessions" chat history, "secrets" per-Case keys.
-CASES_COLLECTION = "projects"  # Case <-> projects 1:1
+# Case folders are the only list of cases; the daemon keeps a Case's chat, its session record and its map state by the folder's id.
+CASE_STATE_COLLECTION = "case_state"  # per-Case loaded layers and handle map
 CHAT_COLLECTION = "case_chat_messages"  # per-turn message log
 SESSIONS_COLLECTION = "sessions"  # agent's own session records
 
@@ -69,133 +69,35 @@ class Persistence:
         self._db = database
 
 
-    async def get_case(self, case_id: str) -> CaseSummary | None:
-        """Find one Case by id, or ``None``; a storage field the wire
-        ``CaseSummary`` does not carry is dropped rather than refused.
-        """
-        raw = await self._store.call_tool(
-            "find-one",
-            {
-                "database": self._db,
-                "collection": CASES_COLLECTION,
-                "filter": {"_id": case_id},
-            },
-        )
-        doc = _unwrap_result(raw)
-        if not doc or not isinstance(doc, dict):
-            return None
-        return self._doc_to_case_summary(doc)
-
-    @staticmethod
-    def _doc_to_case_summary(doc: dict) -> CaseSummary:
-        """Normalize a stored projects document into a ``CaseSummary``: ``_id``
-        rewires to ``case_id`` and every storage-only field is dropped, so an
-        owner link or an ``expires_at`` stamp never reaches the wire."""
-        allowed = set(CaseSummary.model_fields.keys())
-        normalized: dict[str, object] = {}
-        for k, v in doc.items():
-            if k == "_id":
-                continue
-            if k in {"user_id", "owner_user_id"}:
-                continue
-            if k not in allowed:
-                # storage-only fields never reach the wire CaseSummary.
-                continue
-            normalized[k] = v
-        if "case_id" not in normalized and "_id" in doc:
-            normalized["case_id"] = doc["_id"]
-        return CaseSummary.model_validate(normalized)
-
-    async def upsert_case(
-        self,
-        case: CaseSummary,
-        *,
-        owner_user_id: str | None = None,
-    ) -> CaseSummary:
-        """Insert or update a Case; returns the persisted ``CaseSummary``.
-        ``owner_user_id`` stamps the storage-only ``user_id`` field and a later
-        ``None`` never clears it; Cases carry no ``expires_at`` TTL stamp."""
-        body = case.model_dump(mode="json")
-        body["_id"] = case.case_id  # the ``_id`` primary key
-        if owner_user_id:
-            body["user_id"] = owner_user_id
-        await self._store.call_tool(
-            "update-one",
-            {
-                "database": self._db,
-                "collection": CASES_COLLECTION,
-                "filter": {"_id": case.case_id},
-                "update": {"$set": body},
-                "upsert": True,
-            },
-        )
-        return case
-
-
-    async def merge_case_layers(
-        self,
-        case_id: str,
-        summaries: list[dict[str, Any]],
-        *,
-        bbox: list[float] | None = None,
-    ) -> bool:
-        """Append each summary to the Case's layers, or replace it by
-        ``layer_id``, keeping the lightweight projection in lockstep. ``False``
-        means no such Case; ``bbox`` also pins the Case's AOI when given."""
+    async def merge_case_layers(self, case_id: str, summaries: list[dict[str, Any]]) -> bool:
+        """Append each summary to the Case's loaded layers, or replace it by ``layer_id``. ``False`` means no case
+        folder holds that id."""
         # MERGE, not replace: a caller holding a partial view must never clobber summaries it never saw. Its entry wins on a layer_id collision.
-        case = await self.get_case(case_id)
-        if case is None:
+        if not await self._exists(case_id):
             return False
-        merged: list[dict[str, Any]] = [
-            dict(d) for d in case.loaded_layer_summaries if isinstance(d, dict)
-        ]
-        position = {
-            d.get("layer_id"): i for i, d in enumerate(merged) if d.get("layer_id")
-        }
+        merged = [dict(d) for d in await self.get_loaded_layers(case_id) if isinstance(d, dict)]
+        position = {d.get("layer_id"): i for i, d in enumerate(merged) if d.get("layer_id")}
         for d in summaries:
-            layer_id = d.get("layer_id")
-            at = position.get(layer_id)
+            at = position.get(d.get("layer_id"))
             if at is None:
-                position[layer_id] = len(merged)
+                position[d.get("layer_id")] = len(merged)
                 merged.append(d)
             else:
                 merged[at] = d
-        layer_ids = [
-            d.get("layer_id") for d in merged if isinstance(d.get("layer_id"), str)
-        ]
-        pin = bbox is not None and len(bbox) == 4
-        if (
-            case.loaded_layer_summaries == merged
-            and case.layer_summary == layer_ids
-            and not pin
-        ):
-            return True
-        update: dict[str, Any] = {
-            "loaded_layer_summaries": merged,
-            "layer_summary": layer_ids,
-            "updated_at": now_utc(),
-        }
-        if pin:
-            update["bbox"] = list(bbox)
-        await self.upsert_case(case.model_copy(update=update))
+        await self._set_state(case_id, {"loaded_layer_summaries": merged})
         return True
 
-    async def set_case_layer_handles(
-        self, case_id: str, handles: dict[str, str]
-    ) -> None:
-        """Persist a Case's storage-only handle map: ``{L<n>: uri}`` beside ``{S<n>: request JSON}``.
-        ``upsert=False``: a deleted or never-created Case is not resurrected
-        by this side channel, and the caller treats the write as best-effort."""
-        await self._store.call_tool(
-            "update-one",
-            {
-                "database": self._db,
-                "collection": CASES_COLLECTION,
-                "filter": {"_id": case_id},
-                "update": {"$set": {"layer_handles": dict(handles)}},
-                "upsert": False,
-            },
-        )
+    async def get_loaded_layers(self, case_id: str) -> list[dict[str, Any]]:
+        """The layer rows the map holds for a Case, in the order they were added."""
+        doc = await self._state(case_id)
+        rows = doc.get("loaded_layer_summaries") if isinstance(doc, dict) else None
+        return [dict(d) for d in rows if isinstance(d, dict)] if isinstance(rows, list) else []
+
+    async def set_case_layer_handles(self, case_id: str, handles: dict[str, str]) -> None:
+        """Persist a Case's handle map: ``{L<n>: uri}`` beside ``{S<n>: request JSON}``. A case no folder holds is
+        not recreated by this side channel, and the caller treats the write as best-effort."""
+        if await self._exists(case_id):
+            await self._set_state(case_id, {"layer_handles": dict(handles)})
 
     async def get_case_layer_handles(
         self, case_id: str
@@ -203,15 +105,7 @@ class Persistence:
         """Read back the persisted handle map, or ``None`` when the
         Case, the field or the shape is missing; only ``str -> str`` entries
         survive, and the caller falls back to minting fresh handles."""
-        raw = await self._store.call_tool(
-            "find-one",
-            {
-                "database": self._db,
-                "collection": CASES_COLLECTION,
-                "filter": {"_id": case_id},
-            },
-        )
-        doc = _unwrap_result(raw)
+        doc = await self._state(case_id)
         if not isinstance(doc, dict):
             return None
         value = doc.get("layer_handles")
@@ -224,64 +118,29 @@ class Persistence:
         }
         return out or None
 
-    async def list_cases_for_user(self, user_id: str) -> list[CaseSummary]:
-        """List the user's LIVE Cases: archived and deleted are excluded by the
-        query AND by a post-validation guard, since a backend may ignore the
-        ``$nin``; a document with no ``status`` at all is live."""
-        raw = await self._store.call_tool(
-            "find",
-            {
-                "database": self._db,
-                "collection": CASES_COLLECTION,
-                "filter": {
-                    "$or": [
-                        {"user_id": user_id},
-                        {"owner_user_id": user_id},
-                    ],
-                    # tombstones never reach the wire.
-                    "status": {"$nin": ["deleted", "archived"]},
-                },
-            },
-        )
-        docs = _unwrap_result(raw)
-        if not docs:
-            return []
-        if isinstance(docs, dict):
-            docs = [docs]
-        cases: list[CaseSummary] = []
-        for d in docs:
-            if not isinstance(d, dict):
-                continue
-            try:
-                case = self._doc_to_case_summary(d)
-            except Exception:  # noqa: BLE001 -- skip malformed docs
-                logger.warning("skipping malformed Case doc: %s", d)
-                continue
-            if case.status in ("deleted", "archived"):
-                # backend ignored or mangled the $nin filter.
-                continue
-            cases.append(case)
-        return cases
+    async def forget_case(self, case_id: str) -> None:
+        """Drop everything the daemon keeps for a Case: its chat, its session record and its layer state."""
+        for collection, key in ((CHAT_COLLECTION, "case_id"), (SESSIONS_COLLECTION, "_id"),
+                                (CASE_STATE_COLLECTION, "_id")):
+            await self._store.call_tool("delete-many", {"database": self._db, "collection": collection,
+                                                        "filter": {key: case_id}})
 
-    async def delete_case(self, case_id: str) -> None:
-        """Soft-delete a Case: the document survives with ``status="deleted"``
-        and a ``deleted_at`` stamp; there is no hard-delete path here.
-        """
-        await self._store.call_tool(
-            "update-one",
-            {
-                "database": self._db,
-                "collection": CASES_COLLECTION,
-                "filter": {"_id": case_id},
-                "update": {
-                    "$set": {
-                        "status": "deleted",
-                        "deleted_at": now_utc().isoformat().replace("+00:00", "Z"),
-                    }
-                },
-            },
-        )
+    @staticmethod
+    async def _exists(case_id: str) -> bool:
+        import asyncio
 
+        from trid3nt.workspace.cases import find_case
+
+        return await asyncio.to_thread(find_case, case_id) is not None
+
+    async def _state(self, case_id: str) -> Any:
+        return _unwrap_result(await self._store.call_tool(
+            "find-one", {"database": self._db, "collection": CASE_STATE_COLLECTION, "filter": {"_id": case_id}}))
+
+    async def _set_state(self, case_id: str, fields: dict[str, Any]) -> None:
+        await self._store.call_tool("update-one", {
+            "database": self._db, "collection": CASE_STATE_COLLECTION, "filter": {"_id": case_id},
+            "update": {"$set": fields}, "upsert": True})
 
     async def append_chat_message(self, msg: CaseChatMessage) -> None:
         """Append one chat exchange to a Case's history; the chat log is the
@@ -327,7 +186,11 @@ class Persistence:
         """Hydrate a Case's resume envelope: its header joined with the ordered
         chat history; layers, pipeline history and charts pass through as dicts
         because ``trid3nt_contracts`` owns those shapes."""
-        case = await self.get_case(case_id)
+        import asyncio
+
+        from trid3nt.workspace.cases import case_overview, get_case
+
+        case = await asyncio.to_thread(get_case, case_id)
         if case is None:
             # Placeholder so the caller can handle "Case not found" without raising through the store layer.
             return CaseSessionState(
@@ -336,7 +199,6 @@ class Persistence:
                     title="(missing)",
                     created_at=now_utc(),
                     updated_at=now_utc(),
-                    status="deleted",
                 ),
             )
         raw = await self._store.call_tool(
@@ -364,7 +226,7 @@ class Persistence:
         # Deterministic replay order whatever the backend's sort: ULID ``message_id`` breaks ``created_at`` ties in write order.
         chat.sort(key=lambda m: (m.created_at, m.message_id))
         # The emitter's copy is per-connection and dies with the socket, so a re-open repopulates from the persisted summaries.
-        loaded_layers = list(case.loaded_layer_summaries)
+        loaded_layers = await self.get_loaded_layers(case_id)
         # Charts persist as ``SessionChartRecord``s on the sessions doc; replay unwraps each ``payload`` in emitted_at order. Best-effort.
         charts: list[dict] = []
         try:
@@ -386,8 +248,9 @@ class Persistence:
                         charts.append(payload)
         except Exception:  # noqa: BLE001 -- chart replay is best-effort
             logger.warning("get_session_state: chart hydration failed case=%s", case_id)
+        folder = await asyncio.to_thread(case_overview, case_id)
         return CaseSessionState(
-            case=case, chat_history=chat, loaded_layers=loaded_layers, charts=charts,
+            case=case, chat_history=chat, loaded_layers=loaded_layers, charts=charts, folder=folder,
         )
 
     # The ``sessions`` document is the TTL-cleaned activity header plus the append-only ``charts`` array; chat content never duplicates into it.
@@ -834,6 +697,17 @@ class FileMCPClient:
 
             return _delete_one
 
+        if name == "delete-many":
+            filt = args.get("filter", {})
+
+            def _delete_many(store: dict[str, dict]):
+                doomed = [k for k, d in store.items() if self._matches(d, filt)]
+                for key in doomed:
+                    del store[key]
+                return {"deletedCount": len(doomed)}, bool(doomed)
+
+            return _delete_many
+
         if name == "find":
             filt = args.get("filter", {})
             sort = args.get("sort", {})
@@ -850,7 +724,7 @@ class FileMCPClient:
 
         raise NotImplementedError(
             f"FileMCPClient: unsupported method {name!r} "
-            f"(supports insert-one / update-one / update-many / delete-one / "
+            f"(supports insert-one / update-one / update-many / delete-one / delete-many / "
             f"find-one / find)"
         )
 
@@ -918,7 +792,7 @@ __all__ = [
     "DEV_PERSISTENCE_ENABLED_ENV",
     "PERSISTENCE_BACKEND_ENV",
     "PERSISTENCE_BACKEND_FILE",
-    "CASES_COLLECTION",
+    "CASE_STATE_COLLECTION",
     "CHAT_COLLECTION",
     "SESSIONS_COLLECTION",
 ]

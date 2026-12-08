@@ -104,10 +104,9 @@ async def _notify_live_sessions(case_id: str) -> None:
     Persistence is the contract; this only repaints sooner than a reopen would."""
     try:
         from trid3nt_server.server.protocol import connections as _connections
-        from trid3nt.store import persistence_ref as _persistence_ref
         from trid3nt_server.server.session import state as _session_state
         from trid3nt_server.server.turn import wire as _wire
-        from trid3nt.credentials.auth_handshake import LOCAL_SINGLE_USER_ID
+        from trid3nt.workspace.cases import list_cases
         from trid3nt_contracts.case import CaseListEnvelopePayload
 
         session_ids = [
@@ -117,10 +116,7 @@ async def _notify_live_sessions(case_id: str) -> None:
         ]
         if not session_ids:
             return
-        p = _persistence_ref.get_persistence()
-        if p is None:
-            return
-        cases = await p.list_cases_for_user(LOCAL_SINGLE_USER_ID)
+        cases = await asyncio.to_thread(list_cases)
         # The existing ``case-list`` envelope, never a fabricated ``session-state``: this cold entry
         # point has no live emitter to source a truthful chat history from, and a
         # fabricated one blanks the chat on the next reopen.

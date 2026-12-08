@@ -2,7 +2,7 @@
 
 ``FileMCPClient`` satisfies ``MCPClientProtocol`` against per-collection JSON
 files, so every typed contract the wrapper serializes round-trips through it -
-Case upsert, list, soft-archive and soft-delete across instances, chat append and
+a Case's layer state and its forgetting across instances, chat append and
 rehydration, atomic writes, the default-on env semantics and the startup wiring."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from trid3nt.store.cases import (
-    CASES_COLLECTION,
+    CASE_STATE_COLLECTION,
     CHAT_COLLECTION,
     DEFAULT_DATABASE,
     DEV_PERSISTENCE_DIR_ENV,
@@ -30,17 +30,11 @@ from trid3nt_contracts.case import CaseChatMessage, CaseSummary
 from trid3nt_contracts.common import new_ulid
 
 
-def _fresh_case(title: str = "Hurricane Ian — Fort Myers flood scenario") -> CaseSummary:
-    return CaseSummary(
-        case_id=new_ulid(),
-        title=title,
-        created_at=datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc),
-        status="active",
-        bbox=(-82.0, 26.5, -81.8, 26.7),
-        primary_hazard="flood",
-        layer_summary=["nlcd-fort-myers", "flood-depth-01HX"],
-    )
+def _fresh_case(title: str = "Hurricane Ian - Fort Myers flood scenario") -> CaseSummary:
+    """A case folder under the test's case root, as its summary."""
+    from trid3nt.workspace.cases import create_case
+
+    return create_case(title, bbox=(-82.0, 26.5, -81.8, 26.7))
 
 
 def _fresh_chat(case_id: str, role: str, content: str, *, when: datetime) -> CaseChatMessage:
@@ -53,88 +47,38 @@ def _fresh_chat(case_id: str, role: str, content: str, *, when: datetime) -> Cas
     )
 
 
-def test_file_mcp_round_trip_case(tmp_path: Path) -> None:
-    """Upsert a Case via FilePersistence; read it back; assert JSON file landed."""
-    client = FileMCPClient(base_dir=tmp_path)
-    p = Persistence(client)
-    case = _fresh_case()
-
-    saved = asyncio.run(p.upsert_case(case))
-    assert saved.case_id == case.case_id
-
-    fetched = asyncio.run(p.get_case(case.case_id))
-    assert fetched is not None
-    assert fetched.case_id == case.case_id
-    assert fetched.title == case.title
-    assert fetched.primary_hazard == "flood"
-    assert fetched.bbox == (-82.0, 26.5, -81.8, 26.7)
-
-    # JSON file landed at the expected path
-    expected_path = tmp_path / DEFAULT_DATABASE / f"{CASES_COLLECTION}.json"
-    assert expected_path.exists(), f"projects.json not written at {expected_path}"
-    with expected_path.open("r", encoding="utf-8") as fh:
-        store = json.load(fh)
-    assert case.case_id in store
-    assert store[case.case_id]["title"] == case.title
-
-
-def test_file_mcp_list_cases(tmp_path: Path) -> None:
-    """Multiple owned Cases are listed for their owner; others are excluded.
-
-    There is no ``$exists:false`` leak clause — Cases are owner-scoped on
-    the file substrate too.
-    """
+def test_file_mcp_round_trip_case_state(tmp_path: Path) -> None:
+    """A Case's layer rows land in the case_state JSON file and read back across a restart."""
     p = Persistence(FileMCPClient(base_dir=tmp_path))
-    owner = new_ulid()
-    case_a = _fresh_case("Case A")
-    case_b = _fresh_case("Case B")
-    asyncio.run(p.upsert_case(case_a, owner_user_id=owner))
-    asyncio.run(p.upsert_case(case_b, owner_user_id=owner))
-
-    cases = asyncio.run(p.list_cases_for_user(owner))
-    titles = {c.title for c in cases}
-    assert "Case A" in titles
-    assert "Case B" in titles
-
-    # A different user sees none of them (no leak).
-    assert asyncio.run(p.list_cases_for_user(new_ulid())) == []
-
-
-def test_file_mcp_rename_case(tmp_path: Path) -> None:
-    """Rename a Case (re-upsert with new title) persists across substrate restart."""
-    base = tmp_path
-    p = Persistence(FileMCPClient(base_dir=base))
-    case = _fresh_case("Original title")
-    asyncio.run(p.upsert_case(case))
-
-    renamed = case.model_copy(update={"title": "Renamed title"})
-    asyncio.run(p.upsert_case(renamed))
-
-    # Fresh client over the same dir to prove persistence across restart.
-    p2 = Persistence(FileMCPClient(base_dir=base))
-    fetched = asyncio.run(p2.get_case(case.case_id))
-    assert fetched is not None
-    assert fetched.title == "Renamed title"
-
-
-def test_file_mcp_delete_persists_across_restart(tmp_path: Path) -> None:
-    """Delete flips status and the flip persists across restart."""
-    base = tmp_path
-    p = Persistence(FileMCPClient(base_dir=base))
     case = _fresh_case()
-    asyncio.run(p.upsert_case(case))
 
-    asyncio.run(p.delete_case(case.case_id))
-    p3 = Persistence(FileMCPClient(base_dir=base))
-    fetched = asyncio.run(p3.get_case(case.case_id))
-    assert fetched is not None and fetched.status == "deleted"
+    assert asyncio.run(p.merge_case_layers(case.case_id, [{"layer_id": "a", "uri": "s3://runs/a.tif"}]))
+
+    expected_path = tmp_path / DEFAULT_DATABASE / f"{CASE_STATE_COLLECTION}.json"
+    assert expected_path.exists(), f"case_state.json not written at {expected_path}"
+    assert case.case_id in json.loads(expected_path.read_text(encoding="utf-8"))
+    p2 = Persistence(FileMCPClient(base_dir=tmp_path))
+    assert [d["layer_id"] for d in asyncio.run(p2.get_loaded_layers(case.case_id))] == ["a"]
+
+
+def test_file_mcp_forget_persists_across_restart(tmp_path: Path) -> None:
+    """Forgetting a Case drops its chat and layer state, and the drop persists across restart."""
+    p = Persistence(FileMCPClient(base_dir=tmp_path))
+    case = _fresh_case()
+    asyncio.run(p.merge_case_layers(case.case_id, [{"layer_id": "a"}]))
+    asyncio.run(p.append_chat_message(_fresh_chat(
+        case.case_id, "user", "hello", when=datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc))))
+
+    asyncio.run(p.forget_case(case.case_id))
+    p3 = Persistence(FileMCPClient(base_dir=tmp_path))
+    assert asyncio.run(p3.get_loaded_layers(case.case_id)) == []
+    assert asyncio.run(p3.get_session_state(case.case_id)).chat_history == []
 
 
 def test_file_mcp_chat_round_trip(tmp_path: Path) -> None:
     """Append chat messages; get_session_state hydrates in order."""
     p = Persistence(FileMCPClient(base_dir=tmp_path))
     case = _fresh_case()
-    asyncio.run(p.upsert_case(case))
 
     m1 = _fresh_chat(case.case_id, "user", "first turn",
                      when=datetime(2026, 6, 8, 12, 0, 0, tzinfo=timezone.utc))
@@ -164,31 +108,25 @@ def test_file_mcp_atomic_writes_survive_partial_tmp(tmp_path: Path) -> None:
 
     A crash after the tmp write and before the ``os.replace`` must leave the next
     read on the committed file."""
-    client = FileMCPClient(base_dir=tmp_path)
-    p = Persistence(client)
+    p = Persistence(FileMCPClient(base_dir=tmp_path))
     case_a = _fresh_case("committed")
-    asyncio.run(p.upsert_case(case_a))
+    asyncio.run(p.merge_case_layers(case_a.case_id, [{"layer_id": "a"}]))
 
-    coll_path = tmp_path / DEFAULT_DATABASE / f"{CASES_COLLECTION}.json"
+    coll_path = tmp_path / DEFAULT_DATABASE / f"{CASE_STATE_COLLECTION}.json"
     assert coll_path.exists()
 
-    # Simulate an orphaned tmp from a partial earlier write — corrupt content.
+    # Simulate an orphaned tmp from a partial earlier write - corrupt content.
     orphan_tmp = coll_path.with_suffix(coll_path.suffix + ".tmp")
     orphan_tmp.write_text("this is not valid json {{{", encoding="utf-8")
 
     # A fresh client over the same dir should still read the committed file.
     p2 = Persistence(FileMCPClient(base_dir=tmp_path))
-    fetched = asyncio.run(p2.get_case(case_a.case_id))
-    assert fetched is not None
-    assert fetched.title == "committed"
+    assert [d["layer_id"] for d in asyncio.run(p2.get_loaded_layers(case_a.case_id))] == ["a"]
 
-    # And a subsequent successful write replaces the committed file (the
-    # orphan tmp is harmless — it isn't read, and gets overwritten on next
-    # write of the same collection).
+    # A subsequent successful write replaces the committed file (the orphan tmp is harmless).
     case_b = _fresh_case("second commit")
-    asyncio.run(p2.upsert_case(case_b))
-    fetched_b = asyncio.run(p2.get_case(case_b.case_id))
-    assert fetched_b is not None
+    assert asyncio.run(p2.merge_case_layers(case_b.case_id, [{"layer_id": "b"}]))
+    assert asyncio.run(p2.get_loaded_layers(case_b.case_id))
 
 
 def test_file_mcp_delete_one_removes_the_document(tmp_path: Path) -> None:
@@ -267,13 +205,10 @@ def test_maybe_bind_dev_persistence_engages_file_fallback(
         p = get_persistence()
         assert p is not None
 
-        # Smoke check: a Case round-trip through the bound singleton lands a
-        # JSON file in the override dir.
+        # Smoke check: a Case's state through the bound singleton lands a JSON file in the override dir.
         case = _fresh_case()
-        asyncio.run(p.upsert_case(case))
-        fetched = asyncio.run(p.get_case(case.case_id))
-        assert fetched is not None
-        assert (tmp_path / DEFAULT_DATABASE / f"{CASES_COLLECTION}.json").exists()
+        assert asyncio.run(p.merge_case_layers(case.case_id, [{"layer_id": "a"}]))
+        assert (tmp_path / DEFAULT_DATABASE / f"{CASE_STATE_COLLECTION}.json").exists()
     finally:
         set_persistence(None)
 
@@ -307,5 +242,5 @@ def test_make_file_persistence_default_dir(monkeypatch: pytest.MonkeyPatch) -> N
         monkeypatch.setenv(DEV_PERSISTENCE_DIR_ENV, td)
         p = make_file_persistence()
         case = _fresh_case()
-        asyncio.run(p.upsert_case(case))
-        assert (Path(td) / DEFAULT_DATABASE / f"{CASES_COLLECTION}.json").exists()
+        asyncio.run(p.merge_case_layers(case.case_id, [{"layer_id": "a"}]))
+        assert (Path(td) / DEFAULT_DATABASE / f"{CASE_STATE_COLLECTION}.json").exists()

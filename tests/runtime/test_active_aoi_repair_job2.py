@@ -110,7 +110,6 @@ def test_turn_case_bbox_returns_cached_bbox_after_case_select(
     It reads ``state.case_bbox``, which ``_emit_case_open`` populates from the
     persisted ``CaseSummary.bbox``."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
 
     ws = MockWebSocket()
     state = SessionState(session_id=new_ulid())
@@ -253,7 +252,6 @@ def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
     The Case AOI arrives through the genuine ``_emit_case_open`` -> ``case_bbox``
     cache, with no monkeypatched ``_turn_case_bbox`` anywhere on the path."""
     case = _fresh_case_summary()
-    asyncio.run(_persistence_bound.upsert_case(case))
 
     ws = MockWebSocket()
     state = SessionState(session_id=new_ulid())

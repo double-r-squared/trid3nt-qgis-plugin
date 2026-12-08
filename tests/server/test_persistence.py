@@ -2,8 +2,8 @@
 
 The ``Persistence`` wrapper translates between the typed agent-side contracts and
 a document store's ``insert-one`` / ``update-one`` / ``find-one`` / ``find``
-surface, driven here by an in-memory client: Case upsert and get round-trip, the
-owner-scoped list, the archive and delete statuses, chat append and rehydration."""
+surface, driven here by an in-memory client: a Case's chat and its map state
+by the id its folder records, the session state read over the folder."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from datetime import datetime, timezone
 import pytest
 
 from trid3nt.store.cases import (
-    CASES_COLLECTION,
     CHAT_COLLECTION,
     Persistence,
 )
@@ -39,80 +38,38 @@ def _fresh_chat_message(case_id: str, *, role="user") -> CaseChatMessage:
 
 
 
-def test_get_case_returns_none_on_missing() -> None:
+def test_layers_merge_by_layer_id_and_read_back() -> None:
+    p = Persistence(MockMCPClient())
+    case = _fresh_case_summary()
+    row = {"layer_id": "a", "uri": "s3://runs/a.tif"}
+
+    assert asyncio.run(p.merge_case_layers(case.case_id, [row]))
+    assert asyncio.run(p.merge_case_layers(case.case_id, [{**row, "name": "A"}, {"layer_id": "b"}]))
+
+    assert [d["layer_id"] for d in asyncio.run(p.get_loaded_layers(case.case_id))] == ["a", "b"]
+    assert asyncio.run(p.get_loaded_layers(case.case_id))[0]["name"] == "A"
+
+
+def test_layers_of_a_case_no_folder_holds_are_refused() -> None:
     mock = MockMCPClient()
     p = Persistence(mock)
-    result = asyncio.run(p.get_case(new_ulid()))
-    assert result is None
+
+    assert asyncio.run(p.merge_case_layers(new_ulid(), [{"layer_id": "a"}])) is False
+    assert not [call for call in mock.calls if call[0] == "update-one"]
 
 
-def test_upsert_case_then_get_round_trip() -> None:
-    """Upsert a Case, then fetch it back — the returned model must equal input."""
+def test_handle_map_round_trips_and_forgetting_a_case_drops_its_state() -> None:
     mock = MockMCPClient()
     p = Persistence(mock)
     case = _fresh_case_summary()
 
-    saved = asyncio.run(p.upsert_case(case))
-    assert saved.case_id == case.case_id
+    asyncio.run(p.set_case_layer_handles(case.case_id, {"L1": "s3://runs/a.tif"}))
+    assert asyncio.run(p.get_case_layer_handles(case.case_id)) == {"L1": "s3://runs/a.tif"}
+    asyncio.run(p.append_chat_message(_fresh_chat_message(case.case_id)))
 
-    fetched = asyncio.run(p.get_case(case.case_id))
-    assert fetched is not None
-    assert fetched.case_id == case.case_id
-    assert fetched.title == case.title
-    assert fetched.primary_hazard == "flood"
-    assert fetched.bbox == (-82.0, 26.5, -81.8, 26.7)
-
-    # Assert the MCP routing was through update-one with upsert=True
-    upsert_calls = [
-        (n, a) for n, a in mock.calls if n == "update-one"
-        and a.get("collection") == CASES_COLLECTION
-    ]
-    assert upsert_calls, "no update-one call to projects collection"
-    assert upsert_calls[0][1].get("upsert") is True
-
-
-def test_list_cases_for_user() -> None:
-    """Two Cases owned by a user are listed; a third owned by someone else is not.
-
-    Cases are owner-scoped - visible only to the user stamped as owner at creation -
-    with no backward-compat clause for an absent owner."""
-    mock = MockMCPClient()
-    p = Persistence(mock)
-    owner = new_ulid()
-    other = new_ulid()
-    case_a = _fresh_case_summary()
-    case_b = _fresh_case_summary()
-    case_other = _fresh_case_summary()
-
-    asyncio.run(p.upsert_case(case_a, owner_user_id=owner))
-    asyncio.run(p.upsert_case(case_b, owner_user_id=owner))
-    asyncio.run(p.upsert_case(case_other, owner_user_id=other))
-
-    cases = asyncio.run(p.list_cases_for_user(owner))
-    case_ids = {c.case_id for c in cases}
-    assert case_a.case_id in case_ids
-    assert case_b.case_id in case_ids
-    # The other user's Case is NOT visible (leak clause gone).
-    assert case_other.case_id not in case_ids
-
-    # A user who owns nothing sees nothing — owner-less / foreign Cases no
-    # longer leak.
-    none_cases = asyncio.run(p.list_cases_for_user(new_ulid()))
-    assert none_cases == []
-
-
-def test_delete_case_sets_status() -> None:
-    mock = MockMCPClient()
-    p = Persistence(mock)
-    case = _fresh_case_summary()
-    asyncio.run(p.upsert_case(case))
-
-    asyncio.run(p.delete_case(case.case_id))
-    fetched = asyncio.run(p.get_case(case.case_id))
-    assert fetched is not None
-    assert fetched.status == "deleted"
-
-
+    asyncio.run(p.forget_case(case.case_id))
+    assert asyncio.run(p.get_case_layer_handles(case.case_id)) is None
+    assert asyncio.run(p.get_session_state(case.case_id)).chat_history == []
 
 
 def test_append_chat_message_and_hydrate_session() -> None:
@@ -120,7 +77,6 @@ def test_append_chat_message_and_hydrate_session() -> None:
     mock = MockMCPClient()
     p = Persistence(mock)
     case = _fresh_case_summary()
-    asyncio.run(p.upsert_case(case))
 
     msg1 = _fresh_chat_message(case.case_id, role="user")
     msg2 = _fresh_chat_message(case.case_id, role="agent")
@@ -136,10 +92,20 @@ def test_append_chat_message_and_hydrate_session() -> None:
     assert len(inserts) == 2
 
 
-def test_session_state_for_missing_case_returns_tombstone() -> None:
-    """Missing Case -> placeholder ``CaseSessionState`` with status=deleted."""
-    mock = MockMCPClient()
-    p = Persistence(mock)
+def test_session_state_for_a_case_no_folder_holds_is_a_placeholder() -> None:
+    """A missing case folder -> placeholder ``CaseSessionState`` titled ``(missing)``."""
+    p = Persistence(MockMCPClient())
     state = asyncio.run(p.get_session_state(new_ulid()))
-    assert state.case.status == "deleted"
+    assert state.case.title == "(missing)"
     assert state.chat_history == []
+
+
+def test_session_state_reads_the_folder_record_beside_the_chat() -> None:
+    p = Persistence(MockMCPClient())
+    case = _fresh_case_summary()
+    asyncio.run(p.merge_case_layers(case.case_id, [{"layer_id": "a"}]))
+
+    state = asyncio.run(p.get_session_state(case.case_id))
+    assert state.case.title == case.title
+    assert [d["layer_id"] for d in state.loaded_layers] == ["a"]
+    assert state.folder.models == {} and state.folder.runs == []

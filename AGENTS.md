@@ -37,7 +37,8 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   and entry discovery have separate readers. `assist/`
   (`codegen.py` the case-script codegen, `policy.py` the fill policy -
   the rank pick and strictness - an upper package registers),
-  `workspace/` (case, model, lock, study: `from trid3nt import case`),
+  `workspace/` (case, cases - the case folders, the only list of cases -
+  model, lock, study: `from trid3nt import case`),
   `render/` (the FORMAT SET a product reaches the map in - a COG
   raster, a GeoJSON vector, an MDAL mesh with the dataset files beside
   it, a chart payload - the publish mechanism, the presets and the
@@ -47,7 +48,7 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
   `credentials/` (the connect handshake and the key resolver),
   `settings/`, and
   `store/` (`objects.py` the object store's one client and the bucket
-  names, `cases.py` the case documents, `sweep.py` the cache sweep).
+  names, `cases.py` the chat and session documents, `sweep.py` the cache sweep).
 - `trid3nt_harness/` - the control plane: `model/` (`adapters/` the LLM
   providers - the ONLY place provider nouns appear - and the turn
   `guards/`), `inputs/gate/` (the input review, draw, confirm, cards
