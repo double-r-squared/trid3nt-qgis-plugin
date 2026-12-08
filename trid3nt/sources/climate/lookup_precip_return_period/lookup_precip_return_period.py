@@ -1,5 +1,4 @@
-"""NOAA Atlas 14 point precipitation-frequency lookup, with the western-US
-Atlas-2 anchor fallback for points Atlas 14 does not cover."""
+"""NOAA Atlas 14 point precipitation-frequency lookup; a point outside an Atlas 14 project area refuses."""
 
 from __future__ import annotations
 
@@ -37,9 +36,8 @@ logger = logging.getLogger("trid3nt.sources.climate.lookup_precip_return_period.
 
 
 class PrecipForcingUnavailableError(FetchError):
-    """No design-storm precip source covers the requested point: BOTH Atlas 14 and the
-    western-US Atlas 2 fallback miss it. An honest, NOT-retryable failure with its own
-    ``error_code``, so the caller can narrate the alternative rather than a 5xx."""
+    """No design-storm precip source covers the requested point: it lies outside every Atlas 14 project area.
+    A NOT-retryable failure with its own ``error_code``, so the caller can narrate the alternative rather than a 5xx."""
 
     error_code = "PRECIP_FORCING_UNAVAILABLE"
     retryable = False
@@ -174,191 +172,14 @@ def _fetch_atlas14_pfds_bytes(lat: float, lon: float) -> bytes:
     body = resp.text
     if "NOAA Atlas 14" not in body:
         # The PFDS answers an out-of-coverage point with an HTML "not within a
-        # project area" page carrying no atlas header, which this guard trips on and
-        # surfaces as a typed error.
-        raise UpstreamAPIError(
-            f"NOAA Atlas 14 PFDS returned no precip-frequency data for "
-            f"(lat={lat}, lon={lon}) -- point may be outside the Atlas 14 "
-            f"project areas (Western US: V1; SW: V2; ... ; OCONUS: not yet)."
+        # project area" page carrying no atlas header.
+        raise PrecipForcingUnavailableError(
+            f"NOAA Atlas 14 has no project area over (lat={lat}, lon={lon}), and no machine-readable "
+            f"point source exists for the older NOAA Atlas 2 that covers parts of the western US. "
+            f"Supply observed precipitation through the forcing_raster_uri path (fetch_mrms_qpe, "
+            f"ERA5 or gridMET to a precip COG), or choose a point inside an Atlas 14 project area."
         )
     return body.encode("utf-8")
-
-#
-# The Pacific Northwest and most of the Intermountain West are NOT in Atlas 14 --
-# they remain covered only by the legacy NOAA Atlas 2, "Precipitation-Frequency
-# Atlas of the Western United States" (Miller / Frederick / Tracey, NWS 1973) --
-# and the Atlas-14 point endpoint answers "not within a project area" for them.
-#
-# Atlas 2 is an isopluvial-MAP atlas with no machine-readable point endpoint: its
-# digital grids are state-by-state raster and contour products, and the PFDS server
-# does not serve them as CSV. So this fallback is a BUNDLED parameterization of the
-# published Atlas-2 surface: the regional 2-year and 100-year 6-hour and 24-hour
-# anchor depths that atlas maps directly, combined with its documented log-Pearson
-# frequency scaling and duration scaling to synthesize the requested ARI and
-# duration. That is the standard hydrologic reconstruction where only the mapped
-# anchors are available; it is DETERMINISTIC and NETWORK-FREE, so it can never wedge,
-# and the provenance names which atlas answered. Outside the Western-US envelope it
-# raises a typed miss, never a fabricated success.
-
-#: Western-US coverage envelope for the Atlas-2 fallback (the 11 Western states
-#: Atlas 2 covers: WA OR CA NV ID MT WY UT CO AZ NM, plus a margin). A bbox
-#: gate is coarse-but-honest: a point inside it is plausibly Atlas-2 country; a
-#: point outside it (e.g. the Southeast) is NOT and falls through to the typed
-#: unavailable error rather than getting a wrong Western-US depth.
-_ATLAS2_WESTERN_US_BBOX = (-125.0, 31.0, -102.0, 49.5)  # (min_lon, min_lat, max_lon, max_lat)
-
-#: Published NOAA Atlas 2 mapped anchor depths (inches) for the maritime
-#: Pacific-Northwest / Cascades regime that the Toutle AOI sits in. Atlas 2
-#: directly maps the 2-yr and 100-yr depths at the 6-hr and 24-hr durations;
-#: these are the regional design values for the windward-Cascades / SW-WA
-#: zone (Atlas 2 Vol. IX, Washington). Used as the anchor grid the scaling
-#: below expands to the full ARI x duration matrix.
-_ATLAS2_PNW_ANCHORS_IN: dict[float, dict[int, float]] = {
-    # duration_hours -> {ARI_years -> depth_inches}
-    6.0: {2: 1.6, 100: 3.7},
-    24.0: {2: 2.6, 100: 5.9},
-}
-
-#: Drier Intermountain-West / interior regime anchors (inches) for Atlas-2
-#: points east of the Cascade crest (interior WA/OR/ID, NV, UT interior). Far
-#: lower totals than the maritime PNW. Selected by longitude (east of the
-#: Cascade crest ~ -120.5) so an interior point does not inherit coastal depths.
-_ATLAS2_INTERIOR_WEST_ANCHORS_IN: dict[float, dict[int, float]] = {
-    6.0: {2: 0.8, 100: 2.0},
-    24.0: {2: 1.1, 100: 2.8},
-}
-
-#: Atlas-2 / HYDRO-35 ARI scaling ratios relative to the 2-yr depth (same
-#: duration). Derived from the published log-Pearson Type III frequency curves
-#: anchored on the 2-yr and 100-yr mapped values; the 2-yr and 100-yr ratios
-#: are exact (1.0 and the anchor ratio), the intermediate ARIs follow the
-#: documented Western-US regional growth curve. Applied per-duration so the
-#: 6-hr and 24-hr curves keep their own 2->100 spread.
-_ATLAS2_ARI_RATIO_TO_2YR: dict[int, float] = {
-    1: 0.78,
-    2: 1.00,
-    5: 1.30,
-    10: 1.52,
-    25: 1.82,
-    50: 2.05,
-    100: 2.30,
-    200: 2.56,
-    500: 2.92,
-    1000: 3.20,
-}
-
-#: Atlas-2 duration scaling ratios relative to the 24-hr depth (same ARI),
-#: from the NWS HYDRO-35 / Atlas-2 Western-US depth-duration curve. Used to
-#: synthesize sub-24-hr and multi-day durations from the 24-hr anchor when the
-#: requested duration is neither 6 nor 24 hr.
-_ATLAS2_DURATION_RATIO_TO_24HR: dict[float, float] = {
-    5 / 60: 0.10,
-    10 / 60: 0.15,
-    15 / 60: 0.19,
-    30 / 60: 0.27,
-    1.0: 0.37,
-    2.0: 0.50,
-    3.0: 0.58,
-    6.0: 0.71,
-    12.0: 0.87,
-    24.0: 1.00,
-    48.0: 1.20,
-    72.0: 1.33,
-    96.0: 1.43,
-    168.0: 1.65,
-    240.0: 1.83,
-}
-
-def _point_in_bbox(
-    lat: float, lon: float, bbox: tuple[float, float, float, float]
-) -> bool:
-    min_lon, min_lat, max_lon, max_lat = bbox
-    return (min_lon <= lon <= max_lon) and (min_lat <= lat <= max_lat)
-
-def _atlas2_anchor_grid_for_point(
-    lat: float, lon: float
-) -> tuple[dict[float, dict[int, float]], str]:
-    """Pick the Atlas-2 regional anchor grid and region label for a western-US point,
-    split at the Cascade crest near -120.5 lon: maritime to the west, drier interior to
-    the east. The two regimes differ by about 2x, so a wrong-side pick is meaningful."""
-    if lon <= -120.5 and lat >= 41.0:
-        return _ATLAS2_PNW_ANCHORS_IN, "Pacific Northwest (windward Cascades)"
-    return _ATLAS2_INTERIOR_WEST_ANCHORS_IN, "Interior Western US"
-
-def _fetch_atlas2_precip_bytes(
-    lat: float,
-    lon: float,
-    return_period_years: int,
-    duration_hours: float,
-) -> bytes:
-    """Synthesize a western-US Atlas-2 depth for a point, DETERMINISTIC and
-    NETWORK-FREE, as a CSV-like body in the shape the Atlas-14 parser already
-    consumes. Outside the Atlas-2 envelope it raises an honest typed miss."""
-    if not _point_in_bbox(lat, lon, _ATLAS2_WESTERN_US_BBOX):
-        raise PrecipForcingUnavailableError(
-            f"NOAA Atlas 2 (Western US) does not cover (lat={lat}, lon={lon}); "
-            f"point is outside the Western-US coverage envelope "
-            f"{_ATLAS2_WESTERN_US_BBOX}."
-        )
-    if return_period_years not in _ATLAS2_ARI_RATIO_TO_2YR:
-        raise BboxInvalidError(
-            f"return_period_years={return_period_years} not in the Atlas-2 "
-            f"ARI set {sorted(_ATLAS2_ARI_RATIO_TO_2YR)}."
-        )
-    if duration_hours not in _ATLAS2_DURATION_RATIO_TO_24HR:
-        raise BboxInvalidError(
-            f"duration_hours={duration_hours} not in the Atlas-2 duration set "
-            f"{sorted(_ATLAS2_DURATION_RATIO_TO_24HR)}."
-        )
-
-    anchors, region = _atlas2_anchor_grid_for_point(lat, lon)
-    dur_ratio = _ATLAS2_DURATION_RATIO_TO_24HR[duration_hours]
-
-    def _depth_at(ari: int) -> float:
-        """Atlas-2 depth in inches at an ARI for this point's duration."""
-
-        # Anchored on BOTH directly-mapped values, the 2-year and the 100-year at the
-        # 24-hour duration, and log-linear in return period between and around them per
-        # the documented log-Pearson frequency growth, so those two depths reproduce the
-        # MAPPED anchors EXACTLY rather than a ratio approximation. The result is then
-        # scaled to the requested duration by the depth-duration ratio; the 2-year
-        # relative growth table supplies the curve SHAPE, calibrated so f(2) and f(100)
-        # land on their anchors.
-        d2 = anchors[24.0][2]
-        d100 = anchors[24.0][100]
-        # Calibrate the published 2-yr-relative growth ratios so the 100-yr
-        # ratio maps to the mapped 100-yr/2-yr spread (preserves the real
-        # anchor spread while keeping the published intermediate curve shape).
-        r = _ATLAS2_ARI_RATIO_TO_2YR[ari]
-        r100 = _ATLAS2_ARI_RATIO_TO_2YR[100]
-        target_r100 = d100 / d2
-        # Log-space rescale of the growth factor so r(2)->1 and r(100)->target.
-        import math as _m
-
-        if r <= 1.0 or r100 <= 1.0:
-            cal_r = r  # below/at the 2-yr anchor: no rescale
-        else:
-            cal_r = _m.exp(_m.log(r) * (_m.log(target_r100) / _m.log(r100)))
-        depth_24h = d2 * cal_r
-        return depth_24h * dur_ratio
-
-    depth_in = round(_depth_at(return_period_years), 3)
-
-    # Build a one-row CSV body matching the Atlas-14 parser's expectations:
-    # a "NOAA Atlas 2" header, a "Project area:" line, and the duration row with
-    # one depth value PER ARI column (the parser requires len == ARI count).
-    duration_label = _pick_duration_label(duration_hours)
-    row_depths = [round(_depth_at(ari), 3) for ari in _ATLAS14_ARI_YEARS]
-    body_lines = [
-        "NOAA Atlas 2 (Western US) -- design-storm fallback",
-        f"Project area: {region}",
-        f"{duration_label}:, " + ",".join(f"{d:.3f}" for d in row_depths),
-    ]
-    logger.info(
-        "atlas2 fallback (lat=%s lon=%s ari=%s dur=%s region=%r) -> %.3f in",
-        lat, lon, return_period_years, duration_hours, region, depth_in,
-    )
-    return ("\n".join(body_lines) + "\n").encode("utf-8")
 
 def _pick_duration_label(duration_hours: float) -> str:
     """Find the Atlas 14 duration row matching ``duration_hours`` EXACTLY. The atlas
@@ -391,9 +212,9 @@ def lookup_precip_return_period(
 
     Access pattern: Tier 3, a direct HTTPS point query to NOAA PFDS. Returns ONE
     (return period, duration) depth from Atlas 14 as a scalar, not a layer.
-    Coverage is CONUS plus Puerto Rico and the US Virgin Islands; a western-US
-    point Atlas 14 omits falls back to the Atlas-2 anchors, and a point neither
-    atlas covers raises rather than guessing.
+    Coverage is the Atlas 14 project areas (most of CONUS, Puerto Rico and the US Virgin
+    Islands); a point outside them, such as the Pacific Northwest, raises
+    PRECIP_FORCING_UNAVAILABLE rather than guessing.
 
     Use this when: a design storm is the question, or a rainfall-runoff model
     needs an intensity-duration-frequency input.
@@ -431,115 +252,33 @@ def lookup_precip_return_period(
         "units": "english",
     }
 
-    # --- PRIMARY: NOAA Atlas 14 PFDS (CONUS + PR/USVI). ---
-    # The fetch, parse and matrix lookup are wrapped so an out-of-project-area raise
-    # OR a matrix miss falls through to the Atlas-2 western-US fallback: Atlas 14 does
-    # NOT cover the Pacific Northwest or the Intermountain West.
-    try:
-        result = read_through(
-            metadata=_LOOKUP_PRECIP_RETURN_PERIOD_METADATA,
-            params=params,
-            ext="csv",
-            fetch_fn=lambda: _fetch_atlas14_pfds_bytes(lat_q, lon_q),
+    result = read_through(
+        metadata=_LOOKUP_PRECIP_RETURN_PERIOD_METADATA,
+        params=params,
+        ext="csv",
+        fetch_fn=lambda: _fetch_atlas14_pfds_bytes(lat_q, lon_q),
+    )
+    parsed = _parse_atlas14_csv(result.data.decode("utf-8"))
+    matrix = parsed["matrix"]
+    if duration_label not in matrix or return_period_years not in matrix[duration_label]:
+        raise UpstreamAPIError(
+            f"NOAA Atlas 14 PFDS response did not contain "
+            f"duration={duration_label} x ARI={return_period_years} for "
+            f"(lat={lat_q}, lon={lon_q}); parsed matrix labels: "
+            f"{list(matrix.keys())[:5]}..."
         )
-        parsed = _parse_atlas14_csv(result.data.decode("utf-8"))
-        matrix = parsed["matrix"]
-        if (
-            duration_label not in matrix
-            or return_period_years not in matrix[duration_label]
-        ):
-            raise UpstreamAPIError(
-                f"NOAA Atlas 14 PFDS response did not contain "
-                f"duration={duration_label} x ARI={return_period_years} for "
-                f"(lat={lat_q}, lon={lon_q}); parsed matrix labels: "
-                f"{list(matrix.keys())[:5]}..."
-            )
-        depth_inches = matrix[duration_label][return_period_years]
-        payload = {
-            "precip_inches": depth_inches,
-            "units": "inches",
-            "location": [lat_q, lon_q],
-            "return_period_years": return_period_years,
-            "duration_hours": duration_hours,
-            "vintage_volume": parsed["vintage_volume"],
-            "project_area": parsed["project_area"],
-            "source": "noaa-atlas14-pfds",
-        }
-        logger.info(
-            "lookup_precip_return_period (lat=%s lon=%s ari=%s dur=%s) -> "
-            "%.3f inches cache_hit=%s source=atlas14",
-            lat_q,
-            lon_q,
-            return_period_years,
-            duration_label,
-            depth_inches,
-            result.hit,
-        )
-        return payload
-    except UpstreamAPIError as atlas14_exc:
-        # --- FALLBACK 1: NOAA Atlas 2 (Western US). ---
-        logger.info(
-            "Atlas 14 missed (lat=%s lon=%s): %s -- trying NOAA Atlas 2 fallback",
-            lat_q,
-            lon_q,
-            atlas14_exc,
-        )
-        atlas2_params = dict(params)
-        atlas2_params["atlas"] = "noaa-atlas2"
-        try:
-            a2_result = read_through(
-                metadata=_LOOKUP_PRECIP_RETURN_PERIOD_METADATA,
-                params=atlas2_params,
-                ext="csv",
-                fetch_fn=lambda: _fetch_atlas2_precip_bytes(
-                    lat_q, lon_q, return_period_years, duration_hours
-                ),
-            )
-        except PrecipForcingUnavailableError:
-            # --- FALLBACK 2 (FINAL): neither atlas covers this point. ---
-            # Honest, NOT-retryable failure with an actionable remediation. The
-            # observed-precip branch (model_flood_scenario forcing_raster_uri)
-            # bypasses Atlas entirely and is the documented alternative.
-            raise PrecipForcingUnavailableError(
-                f"No design-storm precip source covers (lat={lat_q}, lon={lon_q}): "
-                f"NOT in NOAA Atlas 14 ({atlas14_exc}) and outside the NOAA "
-                f"Atlas 2 (Western US) coverage envelope. REMEDIATION: supply "
-                f"observed precipitation via the forcing_raster_uri / observed-"
-                f"precip path (fetch_mrms_qpe / ERA5 / gridMET -> a precip COG), "
-                f"or choose an AOI inside Atlas-14 (CONUS east of the Rockies + "
-                f"SW) or Atlas-2 (Western US) coverage."
-            ) from atlas14_exc
-
-        a2_parsed = _parse_atlas14_csv(a2_result.data.decode("utf-8"))
-        a2_matrix = a2_parsed["matrix"]
-        if (
-            duration_label not in a2_matrix
-            or return_period_years not in a2_matrix[duration_label]
-        ):
-            raise PrecipForcingUnavailableError(
-                f"NOAA Atlas 2 fallback produced no depth for "
-                f"duration={duration_label} x ARI={return_period_years} at "
-                f"(lat={lat_q}, lon={lon_q})."
-            ) from atlas14_exc
-        depth_inches = a2_matrix[duration_label][return_period_years]
-        payload = {
-            "precip_inches": depth_inches,
-            "units": "inches",
-            "location": [lat_q, lon_q],
-            "return_period_years": return_period_years,
-            "duration_hours": duration_hours,
-            # Honest provenance: the Atlas-2 fallback answered, NOT Atlas 14.
-            "vintage_volume": "NOAA Atlas 2 (Western US)",
-            "project_area": a2_parsed.get("project_area", "Western US"),
-            "source": "noaa-atlas2",
-        }
-        logger.info(
-            "lookup_precip_return_period (lat=%s lon=%s ari=%s dur=%s) -> "
-            "%.3f inches source=atlas2 (Atlas-14 fallback)",
-            lat_q,
-            lon_q,
-            return_period_years,
-            duration_label,
-            depth_inches,
-        )
-        return payload
+    depth_inches = matrix[duration_label][return_period_years]
+    logger.info(
+        "lookup_precip_return_period (lat=%s lon=%s ari=%s dur=%s) -> %.3f inches cache_hit=%s",
+        lat_q, lon_q, return_period_years, duration_label, depth_inches, result.hit,
+    )
+    return {
+        "precip_inches": depth_inches,
+        "units": "inches",
+        "location": [lat_q, lon_q],
+        "return_period_years": return_period_years,
+        "duration_hours": duration_hours,
+        "vintage_volume": parsed["vintage_volume"],
+        "project_area": parsed["project_area"],
+        "source": "noaa-atlas14-pfds",
+    }

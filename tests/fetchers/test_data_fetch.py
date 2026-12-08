@@ -531,6 +531,25 @@ def test_lookup_precip_return_period_rejects_unsupported_duration():
         )
 
 
+def test_a_point_outside_atlas14_refuses_naming_the_missing_project_area(monkeypatch):
+    """A Pacific Northwest point: the PFDS answers an HTML page with no atlas header; there is no Atlas 2 fallback."""
+    import requests
+
+    class _NoProjectArea:
+        text = "<html>Location is not within a project area</html>"
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: _NoProjectArea())
+    _setattr_all_fetch(monkeypatch, "read_through",
+        lambda *a, **kw: __import__("trid3nt.sources.cache", fromlist=["x"]).read_through(
+            *a, storage_client=FakeStorageClient(), now=PINNED_NOW, **kw))
+    with pytest.raises(pfd_mod.PrecipForcingUnavailableError, match="no project area") as raised:
+        lookup_precip_return_period(location=(46.3, -122.2), return_period_years=100, duration_hours=24.0)
+    assert raised.value.error_code == "PRECIP_FORCING_UNAVAILABLE" and raised.value.retryable is False
+
+
 def test_lookup_precip_return_period_writes_csv_through_cache(monkeypatch):
     """FR-CE-8: the PFDS CSV is cached under cache/static-30d/precip_return_period/."""
     fake_storage = FakeStorageClient()
