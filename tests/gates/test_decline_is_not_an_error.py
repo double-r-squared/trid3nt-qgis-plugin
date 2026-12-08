@@ -32,12 +32,11 @@ from trid3nt_harness.inputs.gate.errors import (
 from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
 
 
-#: The three declines, each with the tool whose gate raises it and the code it
+#: The declines, each with the tool whose gate raises it and the code it
 #: must carry, so every assertion below runs against all three.
 DECLINES = [
     ("payload_warning_gate_tool", PayloadWarningCancelledError, "PAYLOAD_WARNING_CANCELLED"),
     ("PyQGIS", CodeExecConfirmationCancelledError, "CODE_EXEC_CANCELLED"),
-    ("fetch_dem", SolverConfirmationCancelledError, "SOLVER_CONFIRMATION_CANCELLED"),
 ]
 
 #: Params that reach each tool's gate without touching the network: the gate
@@ -45,7 +44,6 @@ DECLINES = [
 PARAMS: dict[str, dict] = {
     "payload_warning_gate_tool": {"mb": 50.0},
     "PyQGIS": {"code": "result = 1 + 1", "rationale": "proof"},
-    "fetch_dem": {"bbox": [-114.48, 42.55, -114.46, 42.57]},
 }
 
 
@@ -65,8 +63,8 @@ def _cap_gate_waits(monkeypatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _register_the_payload_warning_tool() -> None:
-    """Add the one dummy beside the real registry; the other two gates are the
-    real ``PyQGIS`` and ``fetch_dem`` entries."""
+    """Add the one dummy beside the real registry; the other gate is the
+    real ``PyQGIS`` entry."""
     name = "payload_warning_gate_tool"
     TOOL_REGISTRY[name] = RegisteredTool(
         metadata=AtomicToolMetadata(
@@ -109,8 +107,6 @@ async def _cancel_the_card() -> None:
 
 async def _dispatch_gate(ws, state, name):
     params = dict(PARAMS[name])
-    if name == "fetch_dem":
-        return await _invoke_tool_via_emitter(ws, state, "fetch", {"source": name, "args": params})
     if name == "PyQGIS":
         from trid3nt.qgis import pyqgis
         from trid3nt_server.server.dispatch.emitter import _ensure_emitter

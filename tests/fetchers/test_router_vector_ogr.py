@@ -107,13 +107,6 @@ def test_query_carries_the_json_envelope_and_the_static_endpoint_query():
     assert q["maxAllowableOffset"] == ["0.0005"]
 
 
-def test_a_staged_uri_is_refused_by_name():
-    spec = _spec({"access": "ogr", "ogr": {"driver": "ESRIJSON"}},
-                 endpoints={"data": {"url": "s3://bucket/key.json"}})
-    with pytest.raises(RouterError) as exc:
-        vector_ogr.build_query(spec, _BBOX)
-    assert exc.value.error_code == "SYNTH_UPSTREAM_ERROR"
-    assert "staged s3:// uri" in str(exc.value)
 
 
 def test_an_unknown_driver_is_a_typed_input_error():

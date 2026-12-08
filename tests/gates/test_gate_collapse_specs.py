@@ -18,17 +18,15 @@ from trid3nt_harness.inputs.gate import confirm as _core
 #: mesh it built and mounts the mesher's own edit actions, which is a superset of
 #: what an approve-mesh card could offer.
 _EXPECTED_SOLVER: set[str] = set()
-_EXPECTED_FETCH = {"fetch_dem", "fetch_cudem", "fetch_regional_coastal_dem",
-                   "fetch_bluetopo", "fetch_landcover"}
+_EXPECTED_FETCH: set[str] = set()
 
 
 # --- membership is derived from metadata --- #
 
-def test_every_fetch_tool_declares_a_fetch_gate_spec() -> None:
-    for name in _EXPECTED_FETCH:
-        gs = CATALOGS["source"][name].metadata.gate_spec
-        assert gs is not None, f"{name} lost its gate_spec"
-        assert gs.kind == "fetch", name
+def test_no_source_declares_a_fetch_gate() -> None:
+    """A fetch returns the source's native cell: no source carries a gate spec."""
+    for name, entry in CATALOGS["source"].items():
+        assert entry.metadata.gate_spec is None, name
 
 
 def test_every_engine_template_is_mesh_gated() -> None:
