@@ -94,7 +94,7 @@ touch, BEFORE writing code. Inherit the structure; do not improvise.
    one target per subsystem, each its own foreground invocation - runs
    when the queue is idle and before any showcase; a failure there is
    traced between the last green full run and now. Each slice expands to
-   `env -u TRID3NT_CACHE_BUCKET venvs/agent/bin/python -m pytest <dirs>
+   `venvs/agent/bin/python -m pytest <dirs>
    -p no:cacheprovider --timeout=300 -q`, paths unquoted. The six slices
    are six invocations by convention, not by force: the root
    `[tool.pytest.ini_options]` sets `--import-mode=importlib` and no
