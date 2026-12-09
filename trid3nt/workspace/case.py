@@ -219,9 +219,14 @@ class Case:
 
     @staticmethod
     def _upstream_source(name: str) -> bytes | None:
+        from trid3nt.entry_rows import FILE_TEMPLATES
+        from trid3nt.templates import source
+
         workflow = _workflow(name)
         if workflow is None:
             return None
+        if name in FILE_TEMPLATES:
+            return source(name)
         path = Path(workflow.template.__file__)
         return path.read_bytes() if path.is_file() else None
 

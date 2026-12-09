@@ -120,12 +120,14 @@ def test_the_rows_are_declared_data_on_the_wrapper():
     assert [row.name for row in rows] == _ENGINE_ORDER
 
 
-def _template():
-    from trid3nt.templates.telemac.micropollutant_release import (
-        micropollutant_release as template,
-    )
+def _workflow():
+    from seated import template_tool
 
-    return template
+    return template_tool("telemac_micropollutant_release").workflow
+
+
+def _template():
+    return _workflow().template
 
 
 def test_every_tracer_sized_array_on_the_deck_carries_one_value_per_row():
@@ -151,7 +153,7 @@ def test_the_marker_is_stated_as_the_four_source_keywords_by_name():
 
 def test_the_spill_window_is_the_questions_own_input_and_stays_a_param():
     asserted = _template().STEERING.ASSERTED
-    assert asserted["sources"]["window_s"] == "release_duration_s"
+    assert asserted["sources"]["window_s"] == "spill_duration_s"
 
 
 def test_the_deck_releases_the_substance_dissolved_and_carries_the_sediment_in():
@@ -180,15 +182,15 @@ def test_the_deck_states_the_process_and_leaves_its_constants_to_the_engine():
 def test_the_question_composes_no_series_and_captions_only_its_rows():
     """A probe is a read after the run: the deck takes no monitoring input, so
     it publishes no series and its captions stay on the data rows."""
-    template = _template()
-    assert not template.OUTPUTS
-    assert set(template.CAPTIONS) == {"discharge", "level"}
+    outputs, captions = _workflow()._outputs()
+    assert not outputs
+    assert set(captions) == {"discharge", "level"}
 
 
 def test_the_declared_params_resolve():
     from seated import resolve_params
 
-    workflow = _template().telemac_micropollutant_release.workflow
+    workflow = _workflow()
     asyncio.run(resolve_params(value_inputs(workflow), {}))
 
 
@@ -199,15 +201,13 @@ def test_the_template_declares_none_of_the_runtime_s_own_rows():
     from seated import REACH, SEATED
 
 
-    workflow = _template().telemac_micropollutant_release.workflow
+    workflow = _workflow()
     declared = [prm.name for prm in value_inputs(workflow)]
     # Every seated input is on the sheet; the ones this question does not state for
     # itself are seated at the end, in the order the engine seats them, and
     # one it differs on keeps its own place and its own opinion of the value.
-    own = {prm.name for prm in value_inputs(_template().INPUTS)}
     assert set(SEATED) <= set(declared)
-    seated = [name for name in SEATED if name not in own] + [REACH]
-    assert declared[-len(seated):] == seated
+    assert declared[-len(SEATED) - 1:] == [*SEATED, REACH]
     for gone in ("location", "bbox", "river_geometry_uri",
                  "friction_law", "friction_coefficient", "output_interval_min",
                  "sim_duration_s"):
@@ -225,7 +225,7 @@ def test_the_four_slots_are_the_world_this_run_stands_on():
     from trid3nt.inputs.slots import BED, DOMAIN
 
     data = {decl.name: decl for decl in
-            row_inputs(_template().telemac_micropollutant_release.workflow)}
+            row_inputs(_workflow())}
     assert data["domain"].slot == DOMAIN
     assert data["domain"].data_class == "hydrography"
     assert data["bed"].slot == BED
@@ -240,7 +240,7 @@ def test_the_discharge_reaches_the_channel_as_ONE_reading_never_the_record():
     from trid3nt.inputs.slots import DISCHARGE
 
     data = {decl.name: decl for decl in
-            row_inputs(_template().telemac_micropollutant_release.workflow)}
+            row_inputs(_workflow())}
     discharge = data["discharge"]
     assert discharge.slot == DISCHARGE
     assert discharge.data_class == "discharge series"
@@ -250,7 +250,7 @@ def test_an_unsurveyed_domain_still_runs_on_the_terrain_alone():
     """The bed is ONE need row now; the survey-then-terrain composition is the
     matched bed's own affair, never a second row on this template."""
     data = {decl.name: decl for decl in
-            row_inputs(_template().telemac_micropollutant_release.workflow)}
+            row_inputs(_workflow())}
     assert data["bed"].slot is not None
 
 
@@ -259,7 +259,7 @@ def test_the_ambient_sediment_is_a_stated_deck_opinion_not_a_param():
     of INITIAL VALUES OF TRACERS position 2, so it is the keyword's own stated
     value now, like FRICTION_COEFFICIENT above it, and carries no Param."""
 
-    declared = {prm.name for prm in value_inputs(_template().INPUTS)}
+    declared = {prm.name for prm in value_inputs(_workflow())}
     assert "ambient_spm_kg_m3" not in declared
     assert "source_q_m3s" not in declared
     assert "source_concentration_mgl" not in declared

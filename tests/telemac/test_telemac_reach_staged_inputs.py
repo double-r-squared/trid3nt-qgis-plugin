@@ -75,12 +75,21 @@ def test_writing_the_manifest_requires_a_cache_bucket(monkeypatch):
 
 
 def _results(name: str) -> tuple:
-    """The files this template says its run has to write, unstated where the
-    deck's own RESULTS statement is the one."""
+    """The files this template says its run has to write: its RESULTS where it lists them; a template over the
+    engine's interface states the deck's own RESULTS file and the result files each body of the deck states."""
+    from trid3nt.engines.telemac.modules import wrapper_for
     from trid3nt.entries import CATALOGS
     TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    return tuple(getattr(TEMPLATE_ENTRIES[name].fn.workflow.template, "RESULTS", ()))
+    template = TEMPLATE_ENTRIES[name].fn.workflow.template
+    if not hasattr(template, "INTERFACE"):
+        return tuple(getattr(template, "RESULTS", ()))
+    steering = template.STEERING
+    stated = steering.ASSERTED
+    bodies = [(steering, stated), *((wrapper_for(body["module"]), body.get("slots") or {})
+                                    for body in stated.get("coupling") or ())]
+    return (stated[steering.RESULT_KEYWORD],
+            *(body_stated[key] for body, body_stated in bodies for key in body.RESULT_FILES if body_stated.get(key)))
 
 
 def test_a_plain_tracer_run_must_produce_its_result_and_its_restart():

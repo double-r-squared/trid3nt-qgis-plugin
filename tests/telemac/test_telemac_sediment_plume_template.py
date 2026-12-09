@@ -8,19 +8,21 @@ is the evidence.
 
 from __future__ import annotations
 
-import pytest
 
 from seated import REACH, SEATED
 from trid3nt.engines.telemac.workflow import stated
-from trid3nt.templates.telemac.sediment_plume import (
-    sediment_plume as template,
-)
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN
-from seated import value_inputs, row_inputs
+from seated import row_inputs, template_tool, value_inputs
 
 _TOOL = "telemac_sediment_plume"
+
+
 def _workflow():
-    return getattr(template, _TOOL).workflow
+    return template_tool(_TOOL).workflow
+
+
+def _declaration():
+    return _workflow().template
 
 
 def _rows():
@@ -84,10 +86,7 @@ def test_the_baseline_params_are_the_runtimes_and_are_not_restated():
     # Every seated input is on the sheet; the ones this question does not state for
     # itself are seated at the end, in the order the engine seats them, and
     # one it differs on keeps its own place and its own opinion of the value.
-    own = [prm.name for prm in value_inputs(template.INPUTS)]
-    assert declared[:len(own)] == own
-    seated = [name for name in SEATED if name not in own] + [REACH]
-    assert declared[len(own):] == seated
+    assert declared[-len(SEATED) - 1:] == [*SEATED, REACH]
 
 
 def test_the_question_keeps_only_its_own_inputs():
@@ -117,31 +116,29 @@ def test_the_settling_class_is_keywords_on_gaias_own_body():
     dictionary reads in kg/m3 and the question is asked in mg/L. The class is
     30 um fine silt, the fraction this question is asked of - the one that
     travels as a plume at the currents a release reach carries."""
-    body = template.STEERING.ASSERTED["coupling"][0]["slots"]
+    body = _declaration().STEERING.ASSERTED["coupling"][0]["slots"]
     assert body["CLASSES_SEDIMENT_DIAMETERS"] == [3.0e-5]
     assert body["SUSPENSION_TRANSPORT_FORMULA_FOR_ALL_SANDS"] == 3
     assert body["SCHEME_FOR_ADVECTION_OF_SUSPENDED_SEDIMENTS"] == [1]
     assert body["MASS_BALANCE"] is True
-    assert (body["suspension"]["concentration_mgl"]
-            == template.SEDIMENT_CONCENTRATION_MGL)
+    assert body["suspension"]["concentration_mgl"] == 100.0
 
 
 def test_the_deck_states_the_four_source_keywords_by_name():
     """One element per source, in the engine's own positional order: where it
     enters, and how much of the fixed strength/concentration discharges."""
-    asserted = template.STEERING.ASSERTED
+    asserted = _declaration().STEERING.ASSERTED
     assert "ABSCISSAE_OF_SOURCES" not in asserted
     assert "ORDINATES_OF_SOURCES" not in asserted
-    assert asserted["WATER_DISCHARGE_OF_SOURCES"] == [template.SOURCE_Q_M3S]
-    assert asserted["VALUES_OF_THE_TRACERS_AT_THE_SOURCES"] == [
-        template.SEDIMENT_CONCENTRATION_MGL]
+    assert asserted["WATER_DISCHARGE_OF_SOURCES"] == [8.0]
+    assert asserted["VALUES_OF_THE_TRACERS_AT_THE_SOURCES"] == [100.0]
 
 
 def test_the_sources_composite_writes_the_sources_file():
     """``sources`` carries the window, and reads the horizon off the settle and
     the discharge and tracer values off the sheet by the keywords stated above -
     it writes no number of its own."""
-    asserted = template.STEERING.ASSERTED["sources"]
+    asserted = _declaration().STEERING.ASSERTED["sources"]
     assert asserted["window_s"] == "spill_duration_s"
     assert asserted["settled"] == "settled"
     assert asserted["q"] == "WATER_DISCHARGE_OF_SOURCES"
@@ -154,19 +151,17 @@ def test_the_deleted_release_params_are_refused():
     signature, on the sheet, or resolvable by name any more."""
     import inspect
 
-    signature = inspect.signature(getattr(template, _TOOL))
+    signature = inspect.signature(template_tool(_TOOL))
     declared = {prm.name for prm in value_inputs(_workflow())}
     for gone in ("source_q_m3s", "sediment_concentration_mgl"):
         assert gone not in signature.parameters, gone
         assert gone not in declared, gone
-        with pytest.raises(AttributeError):
-            getattr(template.INPUTS, gone)
 
 
 def test_a_calm_dry_deck_states_no_wind_and_no_rain_at_all():
     """A calm, dry deck states no wind and no rain keyword at all: a user who
     wants either sets the keyword by its own name."""
-    asserted = set(template.STEERING.ASSERTED)
+    asserted = set(_declaration().STEERING.ASSERTED)
     assert not {"WIND", "SPEED_AND_DIRECTION_OF_WIND", "RAIN_OR_EVAPORATION",
                  "RAIN_OR_EVAPORATION_IN_MM_PER_DAY"} & asserted
 
@@ -176,7 +171,7 @@ def test_the_slots_reach_the_wire_as_arguments():
     way: the roles are on the generated signature."""
     import inspect
 
-    signature = inspect.signature(getattr(template, _TOOL))
+    signature = inspect.signature(template_tool(_TOOL))
     assert "domain" in signature.parameters
     assert "bed" in signature.parameters
     assert "location" not in signature.parameters
@@ -193,15 +188,14 @@ def test_every_slot_a_user_can_fill_reaches_the_wire():
 def test_every_published_read_carries_its_caption():
     """CAPTIONS covers what the module PLACES, plus the sentence for the one
     DATA row that states one, keyed by the row's own name."""
-    assert "T2" in template.CAPTIONS
-    assert set(template.CAPTIONS) == {"T2", "discharge"}
+    assert set(_workflow()._outputs()[1]) == {"T2", "discharge"}
 
 
-def test_the_package_holds_the_template_and_its_corpus():
-    """A template package is its one template file and its corpus."""
-    from pathlib import Path
+def test_the_template_is_one_yaml_file_and_nothing_beside_it():
+    """A template is its one yaml document: no module, no corpus or routing file."""
+    from trid3nt.entry_rows import FILE_TEMPLATES
 
-    package = Path(template.__file__).parent
-    assert sorted(p.name for p in package.glob("*.py")) == [
-        "__init__.py", "sediment_plume.py"]
-    assert (package / "corpus.yaml").is_file()
+    path = FILE_TEMPLATES[_TOOL]
+    assert path.suffix == ".yaml"
+    assert not (path.parent / path.stem).exists()
+    assert [p.name for p in path.parent.glob(f"{path.stem}.*")] == [path.name]

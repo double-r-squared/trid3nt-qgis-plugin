@@ -1,11 +1,13 @@
-"""Registered templates and their phrasing, including the native model entries."""
+"""Registered templates and their phrasing, including the native model entries.
+
+A file template is one yaml document under ``<engine>/<name>.yaml``; its case-script form is the
+statements ``assist.expansion`` writes from it."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
-from trid3nt.entry_rows import SCRIPT_TEMPLATES, TEMPLATES
+from trid3nt.entry_rows import FILE_TEMPLATES, TEMPLATES
 
 
 _MODULES = dict(TEMPLATES)
@@ -26,28 +28,42 @@ def names() -> tuple[str, ...]:
     return tuple(sorted(CATALOGS["template"]))
 
 
-def _script_path(name: str) -> Path:
-    return Path(__file__).parent.joinpath(*_MODULES[name].split(".")[2:]).with_suffix(".py")
-
-
-def _phrasing(name: str) -> dict[str, Any]:
+def document(name: str) -> Any:
+    """The validated yaml document of a file template."""
     import yaml
+    from trid3nt_contracts.template_file import TemplateFile
 
-    return yaml.safe_load(_script_path(name).with_suffix(".yaml").read_text(encoding="utf-8"))
+    return TemplateFile.model_validate(yaml.safe_load(FILE_TEMPLATES[name].read_text(encoding="utf-8")))
+
+
+def source(name: str) -> bytes | None:
+    """The case-script statements a file template declares, or None where there is no such file."""
+    if name not in FILE_TEMPLATES or not FILE_TEMPLATES[name].is_file():
+        return None
+    from trid3nt.assist.expansion import expand
+
+    doc = document(name)
+    return expand(doc, _vocabulary(doc.model)).encode()
+
+
+def _vocabulary(model: str) -> Any:
+    entry = get(model)
+    bare = getattr(getattr(entry, "fn", None), "workflow", None)
+    if getattr(bare, "interface", None) is None:
+        raise ValueError(f"{model!r} is not a bare model with an input interface.")
+    return bare.interface.vocabulary
 
 
 def script_queries() -> dict[str, list[str]]:
     """The phrasing index for the templates that carry a single document."""
-    return {name: _phrasing(name)["queries"] for name in SCRIPT_TEMPLATES}
+    return {name: document(name).search.queries for name in FILE_TEMPLATES}
 
 
 def register_script(name: str) -> None:
     from trid3nt.runtime.workflow import workflow_tool
     from trid3nt.workspace.template import load
 
-    path = _script_path(name)
-    doc = _phrasing(name)
-    doc.pop("queries")
-    workflow = load(path.read_bytes(), path, name=name)
+    doc = document(name).search.model_dump(exclude={"queries"})
+    workflow = load(source(name), FILE_TEMPLATES[name], name=name)
 
     workflow_tool(workflow, doc)

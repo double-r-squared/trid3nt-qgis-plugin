@@ -252,7 +252,8 @@ Values lead the wire and rows follow, each in body order, and the generated
 docstring documents both in ONE section: required values, defaulted ones, then
 the stated-only ones and the rows.
 
-Prose has exactly one home each and the template .py carries none of it: how
+Prose has exactly one home each and the template .py carries none of it (a template that is a
+yaml file carries its search block, `search:`, in the same document): how
 the question is found - summary, routing, what it is not for, what it returns -
 is the package's `routing.yaml`, read at registration and refused when absent
 or short a required key, and its front block must fit the 1000-character

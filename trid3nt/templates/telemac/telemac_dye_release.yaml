@@ -1,0 +1,70 @@
+model: telemac2d
+review_title: Review the tracer-release scenario
+inputs:
+  domain: {find: {data_class: hydrography, at: release, span_km: 6.0}}
+  bed: {find: {data_class: bathymetry}}
+  discharge: {find: {data_class: discharge series}}
+  level: {find: {data_class: water level series}}
+  spill_duration_s: 300.0
+keywords:
+  GEOMETRY_FILE: domain.slf
+  BOUNDARY_CONDITIONS_FILE: domain.cli
+  RESULTS_FILE: r2d_domain.slf
+  RESTART_FILE: restart_domain.slf
+  LISTING_PRINTOUT_PERIOD: 500
+  TYPE_OF_ADVECTION: [1, 5]
+  SUPG_OPTION: [0, 0]
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-6
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  DURATION: 3600.0
+  NUMBER_OF_TRACERS: 1
+  INITIAL_VALUES_OF_TRACERS: [0.0]
+  WATER_DISCHARGE_OF_SOURCES: [8.0]
+  VALUES_OF_THE_TRACERS_AT_THE_SOURCES: [100.0]
+presets:
+  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: "Strickler; the outflow stage is derived at this same roughness"}
+  FRICTION_COEFFICIENT: {value: 33.0, reason: "Strickler; the outflow stage is derived at this same roughness"}
+  GRAPHIC_PRINTOUT_PERIOD: {value: 100, reason: "in solver steps, not seconds"}
+composites:
+  tracer_names: {call: TracerNames, kwargs: {names: ["DYE             MG/L"]}}
+  boundaries: {call: Boundaries, kwargs: {tracers: [0.0]}}
+  sources: {call: Sources, kwargs: {window_s: spill_duration_s}}
+  coupling:
+    - {call: WAQTEL.degradation, kwargs: {substance: decaying_substance}}
+outputs:
+  - {call: series, args: [T1], publish: chart}
+captions: {T1: dye concentration, discharge: a streamflow, level: a water-surface elevation}
+sensitivity: [[dye_concentration, peak]]
+search:
+  summary: A DYE / TRACER / CONTAMINANT plume released into a body of surface water and carried
+    by its flow.
+  routing: 'THE tool for "a spill in the water - how far does it travel, how concentrated":
+    a dye / contaminant / pollutant / chemical plume carried by the current, sewage or E.coli
+    effluent DECAYING as it goes (name it in `decaying_substance`). TELEMAC-2D over the reach it walks from `release` itself (`domain` only if the user supplies one): a finite pulse
+    is carried by the flow and dilutes. Give `release` as a pick or a pair, or supply `domain`.
+    Source: ABSCISSAE/ORDINATES/DISCHARGE/TRACER keywords. Deck: DURATION 3600 s, no WIND, no
+    RAIN.'
+  not_for: an OIL slick (`telemac_oil_spill`); bed SCOUR, deposition, grain sorting (`telemac_bed_scour`);
+    a SUSPENDED sediment plume settling onto the bed (`telemac_sediment_plume`); dissolved-oxygen
+    sag (`telemac_do_sag`); rainfall-runoff flood depth (`telemac_rain_on_grid`). Groundwater
+    plumes, dam-break and tsunami run-up are not modeled here
+  returns: 'On success the run''s record (a `LayerURI`): every variable its modules wrote, styled
+    on one mesh layer, animated where it varies, plus the dye series charted. On failure a dict
+    with `status="error"` + `error_code`. A stream much narrower than a few element edges sits BELOW the
+    useful range of a depth-averaged 2D run: say so plainly.'
+  queries:
+  - run a TELEMAC-2D shallow-water solve with an advected dye tracer over a real body of water
+  - a dye plume carried away from where it was released and diluting, animated
+  - how far does a chemical spill travel and what is its peak concentration
+  - surface-water contaminant transport from a point-source spill down a river channel
+  - a tracer released into a lake, pond or reservoir and spread by its circulation
+  - sewage / E.coli effluent released into the water, decaying as it travels
+  - bacterial die-off of a wastewater discharge as the plume moves away from the outfall
+  - how does sustained wind set up a water-surface slope or drive circulation on open water
+  - wind-driven setup and circulation on a broad reach, embayment or lake surface

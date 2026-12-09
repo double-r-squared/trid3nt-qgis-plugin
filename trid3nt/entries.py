@@ -6,7 +6,7 @@ import importlib
 from functools import partial
 
 from .assist.compatibility import ROUTINE_ROWS
-from .entry_rows import LEGACY_SOURCES, QGIS, SCRIPT_TEMPLATES, TEMPLATES
+from .entry_rows import FILE_TEMPLATES, LEGACY_SOURCES, QGIS, TEMPLATES
 from .sources.declared import source_rows
 from .tools import ToolRegistry, register_tool
 
@@ -38,7 +38,7 @@ def _load_script(name):
 for _kind, _rows in (("source", LEGACY_SOURCES), ("template", TEMPLATES),
                      ("routine", [(name, module) for name, (module, _) in ROUTINE_ROWS.items()]), ("qgis", QGIS)):
     for _name, _module in _rows:
-        _loader = partial(_load_script, _name) if _name in SCRIPT_TEMPLATES else partial(importlib.import_module, _module)
+        _loader = partial(_load_script, _name) if _name in FILE_TEMPLATES else partial(importlib.import_module, _module)
         CATALOGS[_kind].declare(_name, _loader)
 
 for _name in source_rows():

@@ -78,8 +78,7 @@ def test_a_misspelled_input_in_a_measurement_is_refused_by_name_at_fill(
 
 def test_a_misspelled_input_in_a_composite_is_refused_by_name_at_fill(
         monkeypatch):
-    from trid3nt.templates.telemac.dye_release import (
-        dye_release as template)
+    template = _workflow("telemac_dye_release").template
 
     class MISSPELT(T2D):
         sources = Sources(window_s="spill_duraton_s")

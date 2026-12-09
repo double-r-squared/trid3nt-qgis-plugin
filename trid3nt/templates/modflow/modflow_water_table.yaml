@@ -1,0 +1,112 @@
+model: mf6_gwf
+review_title: Review the aquifer, its recharge and its drains
+inputs:
+  domain: {find: {data_class: hydrography, kind: basin}}
+  bed: {find: {data_class: terrain}}
+  streams: {find: {data_class: hydrography, of: flowline network, geometry: polyline}}
+  waterbodies: {find: {data_class: hydrography, of: waterbodies, geometry: polygon}}
+  river_areas: {find: {data_class: hydrography, of: river areas, geometry: polygon}}
+  thickness: {find: {data_class: aquifer property, of: aquifer_saturated_thickness}}
+  conductivity:
+    call: layered_conductivity
+    args:
+      - find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}
+      - find: {data_class: aquifer property, of: aquifer_layer_elevation}
+  water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
+  recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
+  observe: {find: {data_class: groundwater level, geometry: point}}
+mesh_recipe: BED_TRIANGLES
+keywords:
+  DISV_LENGTH_UNITS: meters
+  TDIS_TIME_UNITS: days
+  NPF_SAVE_FLOWS: true
+  OC_HEAD_FILERECORD: gwf.hds
+  OC_BUDGET_FILERECORD: gwf.cbc
+  OC_SAVERECORD: [[HEAD, ALL], [BUDGET, ALL]]
+  Aquifer: {thickness: thickness, conductivity: conductivity, water_table: water_table}
+  Recharge: {geometry: domain, layer: 1, rate: recharge}
+  Wells: {geometry: well, layer: 1, rate: well_rate}
+presets:
+  Periods:
+    value: [[1.0, 1, 1.0]]
+    reason: "one steady period: no storage package, so the length marches nothing"
+  NPF_ICELLTYPE:
+    value: 1
+    reason: "an unconfined water table is the question"
+  NAM_NEWTONOPTIONS:
+    value: NEWTON
+    reason: "Under the standard formulation a convertible cell an iterate drops below its bottom goes dry and never rewets, and a steady water table dries whole; Newton-Raphson over measured terrain converges only under the complex solver preset"
+  IMS_COMPLEXITY:
+    value: COMPLEX
+    reason: "Under the standard formulation a convertible cell an iterate drops below its bottom goes dry and never rewets, and a steady water table dries whole; Newton-Raphson over measured terrain converges only under the complex solver preset"
+  IMS_OUTER_DVCLOSE:
+    value: 1.0e-4
+    reason: "the preset's 0.1 m outer closure leaves a placed lake's budget open (71 percent short on the Des Moines lake); the published complex-preset stream model closes at 1e-4 over up to 2000 outer iterations (ex-gwf-sfr-p01b)"
+  IMS_OUTER_MAXIMUM:
+    value: 2000
+    reason: "the preset's 0.1 m outer closure leaves a placed lake's budget open (71 percent short on the Des Moines lake); the published complex-preset stream model closes at 1e-4 over up to 2000 outer iterations (ex-gwf-sfr-p01b)"
+  Drains:
+    value: {geometry: streams, unless: stream_width, layer: 1, elevation: bed, conductance: drain_conductance}
+    reason: "at the land surface: a stream drains the aquifer wherever the head stands above its bed"
+  Streams:
+    value:
+      geometry: streams
+      when: stream_width
+      layer: 1
+      name: streams
+      width: stream_width
+      slope: {field: slope}
+      bed_top: bed
+      bed_thickness: stream_bed_thickness
+      bed_conductivity: stream_bed_k
+      manning: stream_manning
+    reason: "where a width is stated the lines are routed streams at the same land surface, in place of the drains"
+  Lakes:
+    value:
+      geometry: waterbodies
+      stage: {surface: bed}
+      bottom: lake_bottom
+      leakance: lake_leakance
+      name: lakes
+      into: {streams: streams, from_key: permanent_identifier, to_key: receives_from_waterbody, when: stream_width}
+    reason: "a lake stands at the flat water surface the bed paints inside its polygon; its bed leaks both ways\nwhere a width is stated, a lake drains into the line a flowline layer tagged by mark_lake_outlets leaves it by"
+  Rivers:
+    value:
+      geometry: river_areas
+      flowlines: streams
+      layer: 1
+      stage: {surface: bed}
+      conductance: {leakance: river_leakance}
+      rbot: river_bottom
+    reason: "a river stands at the flat water surface the bed paints inside its polygon, and a drain in a cell it holds is not written"
+outputs:
+  - {call: mass_balance, publish: chart}
+  - {call: series, args: [HEAD], kwargs: {at: observe}, publish: note}
+captions: {mass_balance: water budget, HEAD: the water table at the observed well}
+search:
+  summary: The STEADY WATER TABLE of an unconfined aquifer under recharge, drained by its streams,
+    with an optional pumping well.
+  routing: 'THE tool for "where does the water table stand", "groundwater heads under this
+    catchment", "how deep is the groundwater between these streams", "what does a pumping well
+    draw the water table down to". MODFLOW 6 groundwater flow over a triangle mesh of the domain
+    - a basin drawn or supplied as `domain` - one unconfined layer whose top is the land surface
+    (`bed`), stated by saturated `thickness`, `conductivity` and a starting `water_table` elevation, fed by
+    `recharge` over the whole domain and drained along `streams` at the land surface through
+    `drain_conductance`, lakes and wide rivers; unstated rows are fetched; metres, days. State `well`
+    and `well_rate` to pump. `stream_width` routes streams (SFR).'
+  not_for: surface-water flooding, a river plume or a lake circulation (the TELEMAC templates);
+    contaminant transport in groundwater; a transient drawdown test
+  returns: 'On success the run''s record (a `LayerURI`): every output its output control saved,
+    one temporal mesh layer per layer, the head among them, plus the water budget charted and the
+    solved water table checked against the `observe` well on the run''s record. On failure a dict
+    with `status="error"` + `error_code`.'
+  queries:
+  - run a MODFLOW 6 groundwater flow model of the water table under this catchment
+  - where does the water table stand under recharge in this unconfined aquifer
+  - steady-state groundwater heads drained by the streams of this basin
+  - how deep is the groundwater between these streams
+  - what does a pumping well draw the water table down to
+  - groundwater head map of an aquifer fed by recharge and drained by rivers
+  - simulate the water table and the groundwater budget for this watershed
+  - groundwater heads around the lakes and streams of this catchment
+  - groundwater heads along the wide rivers and lakes of this catchment

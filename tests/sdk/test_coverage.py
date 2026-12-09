@@ -13,7 +13,7 @@ import pytest
 from trid3nt import case, find
 from trid3nt.inputs.coverage import ACCEPT, INTERPOLATE, WET_HOLE, acknowledge_coverage
 
-from tests.sdk.test_fill_deck import _stubbed
+from tests.sdk.test_fill_deck import _planned
 
 pytestmark = pytest.mark.usefixtures("inline_runner")
 
@@ -51,7 +51,7 @@ def _linked(monkeypatch, path):
 
 
 def test_a_spotty_bed_warns_with_its_observed_coverage_and_runs(monkeypatch, tmp_path):
-    calls = _stubbed(monkeypatch)
+    calls = _planned(monkeypatch)
     m = case(tmp_path / "spotty").model("telemac_dye_release", **_DYE, bed=_spotty(tmp_path / "bed.tif"))
     form = m.run(plan=True).form
     assert form.ready and form.checked and form.refusal is None
@@ -67,7 +67,7 @@ def test_a_spotty_bed_warns_with_its_observed_coverage_and_runs(monkeypatch, tmp
 
 
 def test_the_same_bed_under_strict_refuses_with_observed_coverage(monkeypatch, tmp_path):
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
     m = c.model("telemac_dye_release", **_DYE, bed=_spotty(tmp_path / "bed.tif"))
     form = m.run(plan=True).form
@@ -83,7 +83,7 @@ def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(
     from trid3nt.inputs import review
     from trid3nt.runtime.script import review_coverage
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
     raster = _spotty(tmp_path / "bed.tif")
     _linked(monkeypatch, raster)
@@ -124,7 +124,7 @@ def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(
 def test_an_explicit_interpolation_writes_its_provenance_and_closes_the_shortfall(monkeypatch, tmp_path):
     from trid3nt.routines.interpolate_surface import interpolate_surface
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
     m = c.model("telemac_dye_release", **_DYE)
     surface = _linked(monkeypatch, _spotty(tmp_path / "bed.tif"))
@@ -144,7 +144,7 @@ def test_a_ranked_merge_is_written_as_a_distinct_second_link(monkeypatch, tmp_pa
     from trid3nt.workspace.lock import Lock
     from trid3nt_contracts.execution import LayerURI
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / "merge", strict=True)
     first, second = "fetch_dem", "fetch_copernicus_dem"
     limited = _spotty(tmp_path / "limited.tif")
@@ -183,7 +183,7 @@ def test_a_ranked_merge_is_written_as_a_distinct_second_link(monkeypatch, tmp_pa
 
 
 def test_a_fitting_bed_offers_no_covering_operation(monkeypatch, tmp_path):
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     m = case(tmp_path / "complete", strict=True).model("telemac_dye_release", **_DYE)
     m.bed = _linked(monkeypatch, _spotty(tmp_path / "bed.tif", hole=(slice(0, 0), slice(0, 0))))
     form = m.run(plan=True).form
@@ -226,7 +226,7 @@ def test_a_datum_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_pa
     from trid3nt.runtime import fill
     from trid3nt_contracts.execution import LayerURI
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / 'datum', strict=True)
     raster = _spotty(tmp_path / 'bed.tif', hole=(slice(0, 0), slice(0, 0)))
     async def fetch(*args):
@@ -258,7 +258,7 @@ def test_a_depth_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_pa
     from trid3nt.runtime import fill
     from trid3nt_contracts.execution import LayerURI
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / 'datum', strict=True)
     raster = _spotty(tmp_path / 'bed.tif', hole=(slice(0, 0), slice(0, 0)))
     async def fetch(*args):
@@ -293,7 +293,7 @@ def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, ba
     from trid3nt.routines.to_datum import to_datum
     from trid3nt_contracts.execution import LayerURI
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     c = case(tmp_path / 'datum-merge', strict=True)
     first = _spotty(tmp_path / 'first.tif', hole=(slice(0, 0), slice(0, 0)))
     second = _spotty(tmp_path / 'second.tif', hole=(slice(0, 0), slice(0, 0)))

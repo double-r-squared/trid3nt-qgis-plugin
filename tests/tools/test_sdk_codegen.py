@@ -84,8 +84,9 @@ def test_generated_dye_case_runs_without_harness_and_keeps_its_deck(monkeypatch,
     assert ran.returncode == 0, ran.stderr
     assert not (tmp_path / "trid3nt.lock").exists()
     assert not (tmp_path / ".trid3nt.lock.hold").exists()
-    assert [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))] == [
-        "from pathlib import Path", "import trid3nt"]
+    imports = [ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))]
+    assert imports[:2] == ["from pathlib import Path", "import trid3nt"]
+    assert not [line for line in imports if "trid3nt_harness" in line or "trid3nt_server" in line]
     assert case(root).lock.data["models"][_DYE]["deck"]["sha256"] == plan.form.deck.sha256
 
 
@@ -154,7 +155,7 @@ def test_fetched_input_renders_its_named_request_and_rank(tmp_path):
                 choices={"bed": (SourceRequest("fetch_dem", 2, 3, options),)})
     script = codegen.check_lines("modflow_water_table", {}, form, case_dir=tmp_path)
     assert script.check_code == "CODEGEN_LINE_CHECKED"
-    assert f"m.bed         = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
+    assert f"m.bed = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
 
 
 @pytest.mark.parametrize("replay_digest", ["from-harness", "different"])

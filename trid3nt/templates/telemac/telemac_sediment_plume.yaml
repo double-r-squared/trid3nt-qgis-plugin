@@ -1,0 +1,73 @@
+model: telemac2d
+review_title: Review the sediment-plume scenario
+inputs:
+  domain: {find: {data_class: hydrography, at: release, span_km: 6.0}}
+  bed: {find: {data_class: bathymetry}}
+  discharge: {find: {data_class: discharge series}}
+  level: {find: {data_class: water level series}}
+  spill_duration_s: 300.0
+keywords:
+  GEOMETRY_FILE: domain.slf
+  BOUNDARY_CONDITIONS_FILE: domain.cli
+  RESULTS_FILE: r2d_domain.slf
+  LISTING_PRINTOUT_PERIOD: 500
+  TYPE_OF_ADVECTION: [1, 5]
+  SUPG_OPTION: [0, 0]
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-6
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  DURATION: 3600.0
+  NUMBER_OF_TRACERS: 1
+  INITIAL_VALUES_OF_TRACERS: [0.0]
+  WATER_DISCHARGE_OF_SOURCES: [8.0]
+  VALUES_OF_THE_TRACERS_AT_THE_SOURCES: [100.0]
+presets:
+  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: "Strickler; the outflow stage is derived at this same roughness"}
+  FRICTION_COEFFICIENT: {value: 33.0, reason: "Strickler; the outflow stage is derived at this same roughness"}
+  GRAPHIC_PRINTOUT_PERIOD: {value: 100, reason: "in solver steps, not seconds"}
+composites:
+  tracer_names: {call: TracerNames, kwargs: {names: ["MARKER          MG/L"]}}
+  boundaries: {call: Boundaries, kwargs: {tracers: [0.0, 0.0]}}
+  sources: {call: Sources, kwargs: {window_s: spill_duration_s}}
+  coupling:
+    - call: GAIA.suspended
+      kwargs:
+        geometry: domain.slf
+        boundary: domain.cli
+        concentration_mgl: 100.0
+        CLASSES_SEDIMENT_DIAMETERS: [3.0e-5]
+        SUSPENSION_TRANSPORT_FORMULA_FOR_ALL_SANDS: 3
+        SCHEME_FOR_ADVECTION_OF_SUSPENDED_SEDIMENTS: [1]
+        MASS_BALANCE: true
+outputs:
+  - {call: series, args: [T2], publish: chart}
+captions: {T2: suspended sediment concentration, discharge: a streamflow}
+sensitivity: [[suspended_sediment_concentration, peak], [cumul_bed_evol, peak]]
+search:
+  summary: 'A SUSPENDED SEDIMENT plume in a body of water: it settles and deposits on the bed.'
+  routing: 'THE tool for "sediment / silt / a turbidity plume released into the water, where
+    does it settle out" - a slurry spill, a construction or dredging discharge, an upstream
+    sediment supply. TELEMAC-2D + GAIA over the river reach it walks from `release` itself (`domain` only if the user supplies one): ONE settling class over a bed with NO stock,
+    so nothing erodes and only what was injected deposits. Give `release` as a pick or a pair,
+    or supply `domain`. Deck: DURATION 3600 s, CLASSES SEDIMENT DIAMETERS 1.0e-4 m, SUSPENSION
+    TRANSPORT FORMULA FOR ALL SANDS 3, SCHEME FOR ADVECTION OF SUSPENDED SEDIMENTS 1, no WIND
+    and no RAIN OR EVAPORATION - set each by its keyword name.'
+  not_for: bed SCOUR or an erodible bed (`telemac_bed_scour`); a conservative dye or contaminant
+    plume (`telemac_dye_release`); an OIL slick (`telemac_oil_spill`); dissolved-oxygen sag
+    (`telemac_do_sag`)
+  returns: 'On success the run''s record (a `LayerURI`): every variable its modules wrote, styled
+    on one mesh layer, animated where it varies, the bed evolution among them, plus the suspended-sediment
+    series charted. On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - a sediment / silt slurry spilled into the water, settling and depositing on the bed
+  - prescribed upstream sediment supply rate depositing downstream, reservoir-inflow sedimentation
+  - how a continuous incoming sediment load settles and deposits along the bed downstream
+  - a suspended sediment plume released into the river reach, how far does it travel before it settles out
+  - turbidity plume from a construction or dredging discharge settling onto the bed of the harbour
+  - where does injected fine sand or silt deposit downstream of the release point
+  - siltation in a lake or basin from a sediment-laden discharge, where does the deposit land

@@ -280,9 +280,9 @@ def test_codegen_writes_segment_controls_and_state_reference(tmp_path):
 def test_sdk_segment_plan_and_run_keep_the_controls_and_state(monkeypatch, tmp_path):
     from trid3nt import case
     from trid3nt.engines.telemac.authoring import initial_state
-    from tests.sdk.test_fill_deck import _ZERO_FETCH, _stubbed
+    from tests.sdk.test_fill_deck import _ZERO_FETCH, _planned
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     monkeypatch.setattr(initial_state, 'saved_time', lambda uri: 100.0)
     c = case(tmp_path / 'case')
     model = c.model('telemac_dye_release', **{**_ZERO_FETCH, 'TIME_STEP': 1.0})
@@ -310,9 +310,9 @@ def test_sdk_segment_plan_and_run_keep_the_controls_and_state(monkeypatch, tmp_p
 def test_segment_refuses_if_the_saved_state_did_not_reach_the_limit(monkeypatch, tmp_path):
     from trid3nt import case
     from trid3nt.engines.telemac.authoring import initial_state
-    from tests.sdk.test_fill_deck import _ZERO_FETCH, _stubbed
+    from tests.sdk.test_fill_deck import _ZERO_FETCH, _planned
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     monkeypatch.setattr(initial_state, 'saved_time', lambda uri: 99.0)
     model = case(tmp_path / 'case').model('telemac_dye_release', **{**_ZERO_FETCH, 'TIME_STEP': 1.0})
     result = model.run(until_step=100)

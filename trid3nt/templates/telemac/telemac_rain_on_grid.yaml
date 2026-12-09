@@ -1,0 +1,78 @@
+model: telemac2d
+review_title: Review the storm, the catchment and the mesh band
+inputs:
+  domain: {find: {data_class: hydrography, kind: basin, at: pour_point, span_km: 15.0}}
+  bed: {find: {data_class: terrain}}
+  rivers: {find: {data_class: hydrography, geometry: polyline}}
+  landcover: {find: {data_class: land cover}}
+  curve_numbers: {find: {data_class: soil, of: scs_curve_number}}
+  rain: {find: {data_class: precipitation series}}
+  steep_slope_correction: false
+  mesh_max_edge_m: 300.0
+mesh_recipe: CHANNEL_MESH
+keywords:
+  GEOMETRY_FILE: rog.slf
+  BOUNDARY_CONDITIONS_FILE: rog.cli
+  RESULTS_FILE: r2d_rog.slf
+  DURATION: 43200.0
+  TYPE_OF_ADVECTION: [1, 5]
+  SUPG_OPTION: [0, 0]
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-6
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 200
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+presets:
+  GRAPHIC_PRINTOUT_PERIOD: {value: 900, reason: "in solver steps, not seconds"}
+  LISTING_PRINTOUT_PERIOD: {value: 900, reason: "in solver steps, not seconds"}
+  FREE_SURFACE_GRADIENT_COMPATIBILITY: {value: 0.9, reason: an overland sheet's surface follows the ground}
+  LAW_OF_BOTTOM_FRICTION: {value: 4, reason: "Manning: the infiltration table's roughness column is n"}
+  RAINFALL_RUNOFF_MODEL: {value: 1, reason: SCS Curve Number}
+composites:
+  storm: {call: Storm, kwargs: {rain: rain, tracers: 0}}
+  infiltration:
+    call: Infiltration
+    kwargs: {landcover: landcover, curve_numbers: curve_numbers, uniform_cn: curve_number,
+      steep_slope_correction: steep_slope_correction, antecedent_moisture: 2, initial_abstraction: 1}
+  rating: {call: Rating, kwargs: {measured: outlet}}
+outputs:
+  - {call: series, args: [FLUX], kwargs: {at: pour_point}, publish: chart}
+  - {call: series, args: [FLUX], kwargs: {at: pour_point}, publish: station}
+captions: {FLUX: outlet hydrograph}
+sensitivity: [[water_depth, peak], [outlet_hydrograph, peak]]
+search:
+  summary: How much RUNOFF a storm produces from the catchment a point drains, as an outlet
+    hydrograph and a flood-depth map.
+  routing: THE tool for "peak discharge and runoff volume from a storm over this catchment",
+    "rain falls on the basin and floods the valley", "rainfall-runoff hydrograph at the outlet",
+    "flash flood from an intense storm on a watershed". TELEMAC-2D RAIN-ON-GRID
+    over the domain this run solves on - the catchment traced upslope of `pour_point`, or a
+    basin drawn or supplied as `domain` - meshed fine along its channels, bed from a bare-earth
+    DEM, SCS curve-number infiltration per node from land cover. Produces an outlet HYDROGRAPH
+    + a peak flood-DEPTH map. For a REAL event state `event_time`, the moment the storm opens
+    at, and the run reads the record over its own window; else a labeled design storm drives
+    it.
+  not_for: coastal or pluvial inundation depth; a channel dye or sediment plume (`telemac_dye_release`);
+    urban pipe drainage; storm-surge coastal flooding
+  returns: 'On success the run''s record (a `LayerURI`): every variable its module wrote, styled
+    on one mesh layer, animated where it varies, plus the outlet hydrograph charted at the pour
+    point and placed there as a station. Applicability: SINGLE-STORM flash-flood events in small
+    steep catchments. Infiltrated water is permanently lost, so there is no baseflow and no
+    inter-peak recovery. On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - rainfall-runoff on a watershed, how much runoff and peak discharge from a storm over the catchment
+  - rain falls on the basin and floods the valley, simulate the flash flood from an intense storm
+  - outlet hydrograph for a design storm falling on the catchment a pour point drains, rain-on-grid overland flow
+  - how does antecedent soil moisture (dry vs wet) change the runoff hydrograph from a storm
+  - SCS curve-number rainfall-runoff on a real watershed with a flood-depth map at the outlet
+  - a cloudburst over a steep mountain catchment, the runoff concentrates and floods downstream
+  - peak flow and runoff volume at the basin outlet from a storm of a given intensity and duration
+  - overland rainfall-runoff on a triangular mesh of the watershed interior, TELEMAC rain on grid
+  - how much water runs off this drainage basin during a heavy rain event, curve number infiltration
+  - drive the runoff from the real hourly rainfall record of a past storm rather than a design storm
+  - rain on the basin outline I drew, with the depth I stated for it, no fetched catchment
+  - multi-storm sequence over a watershed with soil-moisture recovery between storms, continuous rainfall-runoff
+  - back-to-back storms on a basin, the second peak should be smaller because the soil dried out between them

@@ -12,15 +12,12 @@ import pytest
 
 from trid3nt_harness.model.adapters.adapter import _tool_schema
 
-from trid3nt.templates.telemac.do_sag import do_sag as do_sag_mod
-from trid3nt.templates.telemac.dye_release import dye_release as dye_mod
-from seated import value_inputs
+from seated import template_tool, value_inputs
 
 
-@pytest.mark.parametrize("mod, fn_name", [
-    (do_sag_mod, "telemac_do_sag"), (dye_mod, "telemac_dye_release")])
-def test_template_surfaces_event_time_knob(mod, fn_name):
-    fn = getattr(mod, fn_name)
+@pytest.mark.parametrize("fn_name", ["telemac_do_sag", "telemac_dye_release"])
+def test_template_surfaces_event_time_knob(fn_name):
+    fn = template_tool(fn_name)
     assert "event_time" in inspect.signature(fn).parameters
     # The row is the RUNTIME's, seated onto the workflow rather than restated in
     # the template's own class body.
@@ -32,12 +29,10 @@ def test_template_surfaces_event_time_knob(mod, fn_name):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mod, fn_name", [
-    (do_sag_mod, "telemac_do_sag"), (dye_mod, "telemac_dye_release")])
-async def test_malformed_event_time_refuses_it_never_falls_back_to_latest(
-        mod, fn_name):
+@pytest.mark.parametrize("fn_name", ["telemac_do_sag", "telemac_dye_release"])
+async def test_malformed_event_time_refuses_it_never_falls_back_to_latest(fn_name):
     """A garbage event_time must not silently read the latest cycle instead."""
-    fn = getattr(mod, fn_name)
+    fn = template_tool(fn_name)
     out = await fn(event_time="not-a-date")
     assert isinstance(out, dict) and out["status"] == "error"
     assert out["error_code"] == "EVENT_TIME_INVALID"

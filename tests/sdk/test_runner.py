@@ -19,7 +19,7 @@ from trid3nt import case
 from trid3nt.workspace import runner
 from trid3nt.workspace.lock import Lock
 
-from .test_fill_deck import _ZERO_FETCH, _stubbed
+from .test_fill_deck import _ZERO_FETCH, _planned
 
 #: What the runner's child holds instead of the engine: a solve that sleeps for RUNNER_TEST_SOLVE_S seconds, and the
 #: stubbed mesh kept as it is.
@@ -57,7 +57,7 @@ def detached(monkeypatch):
     monkeypatch.setattr(runner, "_SERVE", "from trid3nt.workspace import runner\nrunner._BOOT = "
                         + repr(_CHILD + "\n" + runner._BOOT) + "\n" + runner._SERVE)
     monkeypatch.setattr(runner, "_POLL_S", 0.1)
-    return _stubbed(monkeypatch)
+    return _planned(monkeypatch)
 
 
 def _until(predicate, timeout_s=60.0):
@@ -184,7 +184,7 @@ def test_the_persons_binding_wins_over_the_runs_own_statements_through_the_fill(
         monkeypatch, tmp_path, capsys, user_settings):
     from trid3nt.settings import bind_run, reset_run
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     user_settings(VERBOSE=0)
     token = bind_run({"VERBOSE": 2})
     try:

@@ -38,21 +38,21 @@ list, from the TELEMAC templates:
    value `Input` rows (each with where its value may come from, bounds, units and
    consequence tag) and the model-facing `DOC`. Nothing here executes.
 
-2. **The template** -- `templates/<engine>/<template>/<template>.py`: the `DATA`
-   rows (every world-read a class the match fills, or a slot the person fills),
-   the `tool.build_mesh` ask with its `mesh_op`s, the module's keywords stated by
-   their own names, the `Measured` placed reads, `OUTPUTS` and `CAPTIONS`, and
-   the `register_workflow(...)` call. Model it on
-   `templates/telemac/rain_on_grid/rain_on_grid.py`.
+2. **The template** -- `templates/<engine>/<template>.yaml`: one yaml
+   document holding the bare model it is values over, the finds and literals
+   it assigns to the inputs the engine's interface declares, keyword values and
+   presets with their reasons, composites and outputs as named calls, the mesh
+   recipe by name, and the search text. The engine's interface declares the
+   inputs and its `vocabulary` names where each call and mesh recipe imports
+   from. Model it on `templates/telemac/telemac_rain_on_grid.yaml`.
 
 3. **The module** -- `engines/<engine>/modules/`: the wrapper over the
    engine's own dictionary, its composites and its output table. A keyword the
    module does not carry refuses by name.
 
 4. **Discovery + wiring**:
-   - import the template in `trid3nt/tools/__init__.py` so its
-     registration fires at startup;
-   - add the routing phrasings to the template package's `corpus.yaml` and run
+   - the template file is found by its place under `templates/<engine>/`;
+   - state the routing phrasings in its `search.queries` and run
      the retrieval-visibility check;
    - add a declaration test beside the other template tests, and a canary in
      `dev/testing/canaries.py`.

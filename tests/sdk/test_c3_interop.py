@@ -149,9 +149,9 @@ def test_sdk_pipe_roundtrip_on_fetched_raster(monkeypatch, tmp_path):
     from trid3nt.runtime import fill
     from trid3nt_contracts.execution import LayerURI
     from tests.sdk.test_coverage import _DYE, _spotty
-    from tests.sdk.test_fill_deck import _stubbed
+    from tests.sdk.test_fill_deck import _planned
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     path = _spotty(tmp_path / 'bed.tif', hole=(slice(0, 0), slice(0, 0)))
     async def fetch(*_args):
         return LayerURI(layer_id='bed', name='survey', uri=path, layer_type='raster',
@@ -189,9 +189,9 @@ def test_pipe_series_roundtrip_preserves_missing_samples(tmp_path):
 def test_sdk_model_accepts_a_stated_dataarray_bed(monkeypatch, tmp_path):
     from trid3nt import case
     from tests.sdk.test_coverage import _DYE, _spotty
-    from tests.sdk.test_fill_deck import _stubbed
+    from tests.sdk.test_fill_deck import _planned
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     path = _spotty(tmp_path / 'stated.tif', hole=(slice(0, 0), slice(0, 0)))
     with rioxarray.open_rasterio(path, masked=True) as src:
         value = src.squeeze('band', drop=True).load()
@@ -355,9 +355,9 @@ def test_raster_codec_preserves_exact_scientific_attrs(tmp_path):
 def test_stated_dataarray_replays_from_a_finished_model_version(monkeypatch, tmp_path):
     from trid3nt import case
     from tests.sdk.test_coverage import _DYE, _spotty
-    from tests.sdk.test_fill_deck import _stubbed
+    from tests.sdk.test_fill_deck import _planned
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     path = _spotty(tmp_path / 'stated.tif', hole=(slice(0, 0), slice(0, 0)))
     with rioxarray.open_rasterio(path, masked=True) as src:
         original = src.squeeze('band', drop=True).load()

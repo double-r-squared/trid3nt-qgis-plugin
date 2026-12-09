@@ -75,8 +75,17 @@ def _stubbed(monkeypatch) -> list:
     return calls
 
 
-def test_run_plan_writes_the_deck_and_solves_nothing(monkeypatch, tmp_path):
+def _planned(monkeypatch) -> list:
+    """The stubbed stages, and the generated script's standalone check answered by the deck just checked."""
+    from seated import replay_matches
+
     calls = _stubbed(monkeypatch)
+    replay_matches(monkeypatch)
+    return calls
+
+
+def test_run_plan_writes_the_deck_and_solves_nothing(monkeypatch, tmp_path):
+    calls = _planned(monkeypatch)
     c = case(tmp_path / "deck")
     result = c.model('telemac_dye_release', **_ZERO_FETCH).run(plan=True)
     form = result.form
@@ -97,7 +106,7 @@ def test_a_case_routine_output_is_read_by_the_solve_runner(monkeypatch, tmp_path
     from rasterio.transform import from_bounds
     from trid3nt.routines.to_datum import to_datum
 
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     path = tmp_path / 'surface.tif'
     with rasterio.open(path, 'w', driver='GTiff', width=16, height=16, count=1,
                        dtype='float32', crs='EPSG:4326',
@@ -130,7 +139,7 @@ def test_a_case_routine_output_is_read_by_the_solve_runner(monkeypatch, tmp_path
 
 
 def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monkeypatch, tmp_path, capsys):
-    calls = _stubbed(monkeypatch)
+    calls = _planned(monkeypatch)
     c = case(tmp_path / "deck")
     m = c.model('telemac_dye_release', **_ZERO_FETCH)
     plan = m.run(plan=True)
@@ -159,7 +168,7 @@ def test_run_after_an_unchanged_fill_solves_that_deck_and_a_set_fills_again(monk
 
 
 def test_a_staged_file_whose_bytes_changed_is_written_again(monkeypatch, tmp_path):
-    calls = _stubbed(monkeypatch)
+    calls = _planned(monkeypatch)
     c = case(tmp_path / "deck")
     m = c.model('telemac_dye_release', **_ZERO_FETCH)
     form = m.run(plan=True).form
@@ -170,7 +179,7 @@ def test_a_staged_file_whose_bytes_changed_is_written_again(monkeypatch, tmp_pat
 
 
 def test_run_settings_do_not_reuse_a_different_plan_or_solve(monkeypatch, tmp_path):
-    calls = _stubbed(monkeypatch)
+    calls = _planned(monkeypatch)
     model = case(tmp_path / "deck").model('telemac_dye_release', **_ZERO_FETCH)
     settings = {"VERBOSE": 0}
     plan = model.run(plan=True, settings=settings)
@@ -188,20 +197,23 @@ _TEMPLATE = "telemac_dye_release"
 
 
 def _template_source(monkeypatch, tmp_path):
-    from pathlib import Path
+    """The registered template's yaml read from a copy this test may change, and the statements it expands to."""
+    from trid3nt.entry_rows import FILE_TEMPLATES
+    from trid3nt.templates import source
 
-    from trid3nt.workspace.case import _workflow
-
-    module = _workflow(_TEMPLATE).template
-    original = Path(module.__file__).read_bytes()
-    source = tmp_path / "upstream.py"
-    source.write_bytes(original)
-    monkeypatch.setattr(module, "__file__", str(source))
-    return source, original
+    upstream = tmp_path / "upstream.yaml"
+    upstream.write_bytes(FILE_TEMPLATES[_TEMPLATE].read_bytes())
+    monkeypatch.setitem(FILE_TEMPLATES, _TEMPLATE, upstream)
+    return upstream, source(_TEMPLATE)
 
 
 def _changed(original):
-    return original.replace(b"_FRICTION_COEFFICIENT = 33.0", b"_FRICTION_COEFFICIENT = 35.0")
+    return original.replace(b"m.FRICTION_COEFFICIENT = 33.0", b"m.FRICTION_COEFFICIENT = 35.0")
+
+
+def _change_upstream(upstream, text):
+    assert "FRICTION_COEFFICIENT: {value: 33.0" in text
+    upstream.write_text(text.replace("FRICTION_COEFFICIENT: {value: 33.0", "FRICTION_COEFFICIENT: {value: 35.0"))
 
 
 def _friction(c, form):
@@ -215,7 +227,7 @@ def test_template_copy_preserves_source_deck_and_catalog(monkeypatch, tmp_path):
     query = "a dye plume carried away from where it was released and diluting, animated"
     hits = tuple(retrieve_visible_tools(query, None, 8))
     assert _TEMPLATE not in hits
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     _, original = _template_source(monkeypatch, tmp_path)
     registered = dict(CATALOGS["template"])
     assert len(registered) == 32
@@ -230,21 +242,23 @@ def test_template_copy_preserves_source_deck_and_catalog(monkeypatch, tmp_path):
 
 
 def test_a_template_copy_uses_its_own_edited_constant(monkeypatch, tmp_path):
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     upstream, original = _template_source(monkeypatch, tmp_path)
     c = case(tmp_path / "edited")
     path = c.export_template(_TEMPLATE)
     path.write_bytes(_changed(original))
     m = c.model(path, **_ZERO_FETCH)
     assert _friction(c, m.run(plan=True).form) == b"FRICTION 35.0"
-    assert upstream.read_bytes() == original
+    from trid3nt.templates import source
+
+    assert source(_TEMPLATE) == original
     record = m.run().record
     assert record["template_path"] == "copied"
     assert record["template_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
-    _stubbed(monkeypatch)
+    _planned(monkeypatch)
     upstream, original = _template_source(monkeypatch, tmp_path)
     pinned = hashlib.sha256(original).hexdigest()
     current = hashlib.sha256(_changed(original)).hexdigest()
@@ -253,10 +267,11 @@ def test_template_drift_keeps_the_pin_on_both_paths(monkeypatch, tmp_path):
     called.model('telemac_dye_release', **_ZERO_FETCH).run(plan=True).form
     copied.model(relative, **_ZERO_FETCH).run(plan=True).form
     assert (called.root / "data" / f"{pinned}.py").read_bytes() == original
+    registered = upstream.read_text()
     upstream.unlink()
     replayed = case(called.root).model('telemac_dye_release', **_ZERO_FETCH).run(plan=True).form
     assert _friction(called, replayed) == b"FRICTION 33.0"
-    upstream.write_bytes(_changed(original))
+    _change_upstream(upstream, registered)
 
     for c, kind, factory in (
         (case(called.root), "called", lambda c: c.model('telemac_dye_release', **_ZERO_FETCH)),
@@ -291,7 +306,7 @@ def test_template_copy_refuses_bad_shape_and_guards_edits(monkeypatch, tmp_path)
     _, original = _template_source(monkeypatch, tmp_path)
     c = case(tmp_path / "invalid")
     path = c.export_template(_TEMPLATE)
-    path.write_bytes(original.replace(b"class INPUTS:", b"class BAD_INPUTS:"))
+    path.write_bytes(original.replace(b"m = c.model(", b"n = c.model("))
     with pytest.raises(DeclarationError) as broken:
         c.model(path, **_ZERO_FETCH)
     assert broken.value.error_code == "TEMPLATE_INVALID"
@@ -303,33 +318,14 @@ def test_template_copy_refuses_bad_shape_and_guards_edits(monkeypatch, tmp_path)
     assert path.read_bytes() == original
 
 
-def test_case_template_overrides_captions_over_the_pinned_upstream(monkeypatch, tmp_path):
-    _stubbed(monkeypatch)
-    upstream, original = _template_source(monkeypatch, tmp_path)
+def test_a_case_template_copy_overrides_captions_over_its_registered_statements(monkeypatch, tmp_path):
+    _planned(monkeypatch)
+    _template_source(monkeypatch, tmp_path)
     c = case(tmp_path / "extended")
-    path = c.root / "templates" / "extension.py"
-    path.parent.mkdir()
-    path.write_text(
-        "import sys\n"
-        "from trid3nt.templates.telemac.dye_release.dye_release import "
-        "INPUTS, STEERING, OUTPUTS, CAPTIONS as BaseCaptions, _METADATA, _RELEASE, "
-        "TelemacWorkflow, register_workflow, telemac_dye_release\n"
-        "CAPTIONS = {**BaseCaptions, \"T1\": \"tracer concentration\"}\n"
-        "tool = register_workflow(TelemacWorkflow, _METADATA, sys.modules[__name__], "
-        "coerce=telemac_dye_release.workflow.coercions)\n"
-    )
-    m = c.model(path, upstream=_TEMPLATE, **_ZERO_FETCH)
+    path = c.export_template(_TEMPLATE)
+    text = path.read_text()
+    assert "'T1': 'dye concentration'" in text
+    path.write_text(text.replace("'T1': 'dye concentration'", "'T1': 'tracer concentration'"))
+    m = c.model(path, **_ZERO_FETCH)
     assert m._workflow.captions["T1"] == "tracer concentration"
     assert _friction(c, m.run(plan=True).form) == b"FRICTION 33.0"
-    upstream.write_bytes(_changed(original))
-    path.write_text(
-        "import sys\n"
-        "from trid3nt.templates.telemac.dye_release import dye_release as base\n"
-        "INPUTS, STEERING, OUTPUTS, _RELEASE = base.INPUTS, base.STEERING, base.OUTPUTS, base._RELEASE\n"
-        "CAPTIONS = {**base.CAPTIONS, \"T1\": \"tracer concentration\"}\n"
-        "tool = base.register_workflow(base.TelemacWorkflow, base._METADATA, sys.modules[__name__], "
-        "coerce=base.telemac_dye_release.workflow.coercions)\n"
-    )
-    m = c.model(path, upstream=_TEMPLATE, **_ZERO_FETCH)
-    form = m.run(plan=True).form
-    assert form.warnings[0].code == "TEMPLATE_DRIFT" and _friction(c, form) == b"FRICTION 33.0"

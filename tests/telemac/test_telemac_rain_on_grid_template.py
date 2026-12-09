@@ -137,18 +137,12 @@ def test_docstring_carries_the_applicability_envelope():
     assert "SINGLE-STORM" in doc and "steep catchments" in doc
 
 
-def test_corpus_yaml_present_and_routes():
-    from pathlib import Path
+def test_the_template_yaml_carries_its_search_text():
+    from trid3nt.templates import document
 
-    import yaml
-
-    import trid3nt.templates.telemac.rain_on_grid as pkg
-
-    corpus = Path(pkg.__file__).parent / "rain_on_grid.yaml"
-    assert corpus.exists()
-    data = yaml.safe_load(corpus.read_text())
-    assert "summary" in data
-    assert any("runoff" in q.lower() for q in data["queries"])
+    search = document("telemac_rain_on_grid").search
+    assert search.summary
+    assert any("runoff" in q.lower() for q in search.queries)
 
 
 def test_the_outputs_are_the_flux_across_the_outlet_the_user_placed():

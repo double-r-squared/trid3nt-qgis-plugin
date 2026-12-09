@@ -7230,24 +7230,6 @@
         "units": "mg/L"
       }
     },
-    "telemac_dye_release": {
-      "release": {
-        "desc": "Where the substance enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the tracer's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",
-        "type": "Point"
-      },
-      "spill_duration_s": {
-        "bounds": [
-          1.0,
-          86400.0
-        ],
-        "default": 300.0,
-        "desc": "Finite pulse injection window",
-        "units": "s"
-      },
-      "decaying_substance": {
-        "desc": "Name a substance whose tracer DECAYS - sewage | E. coli | coliform | bacteria | effluent | wastewater - and its narrated literature die-off is applied as a first-order sink on the plume; unstated, the tracer is conservative and nothing removes it"
-      }
-    },
     "telemac_eutrophication": {
       "seed": {
         "desc": "Where on the channel the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. The stretch walked downstream of it is the water one pass is measured over; supply the domain polygon instead and this is not read",
@@ -7280,21 +7262,6 @@
         "desc": "Target element edge length the domain is triangulated at; the budget that makes the ice is divided by the local DEPTH, and the border ice grows from the BANK, so what this has to resolve is how deep the water is and where its edge runs"
       }
     },
-    "telemac_micropollutant_release": {
-      "release": {
-        "desc": "Where the substance enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. On a river with no domain it is also the seed the reach is walked downstream from",
-        "type": "Point"
-      },
-      "release_duration_s": {
-        "bounds": [
-          1.0,
-          86400.0
-        ],
-        "default": 3600.0,
-        "desc": "Finite injection window; the substance is released over it and the rest of the run is what happens to what was released",
-        "units": "s"
-      }
-    },
     "telemac_oil_spill": {
       "release": {
         "desc": "Where the oil enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the tracer's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",
@@ -7323,7 +7290,6 @@
         "type": "int"
       }
     },
-    "telemac_rain_on_grid": "telemac2d",
     "telemac2d": {
       "pour_point": {
         "desc": "The catchment OUTLET, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer (geocode a place name first) - the point the runoff drains to. It decides which basin is modelled at all, so it is asked for (picked on the canvas or passed explicitly) and NEVER invented. It is snapped onto the traced channel, so a click beside the stream still delineates its basin",
@@ -7346,6 +7312,21 @@
       "mesh_max_edge_m": {
         "default": 300.0,
         "desc": "Coarsest triangle edge, reached far from the channels on the hillslopes"
+      },
+      "release": {
+        "desc": "Where the substance enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the tracer's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",
+        "type": "Point"
+      },
+      "spill_duration_s": {
+        "bounds": [
+          1.0,
+          86400.0
+        ],
+        "desc": "Finite pulse injection window",
+        "units": "s"
+      },
+      "decaying_substance": {
+        "desc": "Name a substance whose tracer DECAYS - sewage | E. coli | coliform | bacteria | effluent | wastewater - and its narrated literature die-off is applied as a first-order sink on the plume; unstated, the tracer is conservative and nothing removes it"
       }
     },
     "telemac_rain_on_soil": {
@@ -7359,21 +7340,6 @@
       "mesh_max_edge_m": {
         "default": 300.0,
         "desc": "Coarsest triangle edge, reached far from the channels on the hillslopes"
-      }
-    },
-    "telemac_sediment_plume": {
-      "release": {
-        "desc": "Where the sediment enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the marker's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",
-        "type": "Point"
-      },
-      "spill_duration_s": {
-        "bounds": [
-          1.0,
-          86400.0
-        ],
-        "default": 300.0,
-        "desc": "Finite pulse injection window",
-        "units": "s"
       }
     },
     "telemac_water_temperature": {

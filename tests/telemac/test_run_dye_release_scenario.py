@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN
-from seated import row_inputs, value_inputs
+from seated import row_inputs, template_tool, value_inputs
 
 _PORTLAND = (-122.6735, 45.5175)  # the Willamette at USGS 14211720
 
@@ -46,9 +46,7 @@ def _resolve(**supplied):
 
 
 def _template():
-    from trid3nt.templates.telemac.dye_release import dye_release
-
-    return dye_release
+    return _workflow().template
 
 
 def test_registered_as_an_engine_template():
@@ -66,11 +64,7 @@ def test_registered_as_an_engine_template():
 
 
 def test_the_routing_view_says_the_question_class_not_one_body():
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        telemac_dye_release,
-    )
-
-    head = telemac_dye_release.routing_doc.split("\nReturns:")[0]
+    head = template_tool("telemac_dye_release").routing_doc.split("\nReturns:")[0]
     # The question class, not the body of water: nothing here says the answer is
     # only a river's. The truncation budget is every template's, pinned once in
     # tests/runtime/test_declarative_library.py.
@@ -92,14 +86,11 @@ def test_every_release_point_form_reaches_the_one_point_slot(value):
 
 
 def test_a_malformed_release_point_refuses_it_never_falls_back():
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        telemac_dye_release,
-    )
-
+    telemac_dye_release = template_tool("telemac_dye_release")
     out = asyncio.run(telemac_dye_release(release=[200.0, 10.0]))
-    assert out["error_code"] == "TELEMAC_PARAMS_INVALID"
+    assert out["error_code"] == "POINT_INVALID"
     out = asyncio.run(telemac_dye_release(release={"name": "x"}))
-    assert out["error_code"] == "TELEMAC_PARAMS_INVALID"
+    assert out["error_code"] == "POINT_INVALID"
 
 
 def test_a_core_count_past_the_box_refuses_by_name():
@@ -129,13 +120,10 @@ def test_the_inflow_flow_is_the_discharge_slots_value_and_not_a_param():
     """The flow the inflow run carries is the observation ROW's - a reading, or
     the number stated on it - so no param of this question declares one, and the
     row states the CLASS it needs rather than the source that reports it."""
-    from trid3nt.inputs.input import declared
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        INPUTS,
-    )
+    workflow = _workflow()
 
-    assert "discharge_m3s" not in {p.name for p in declared(INPUTS)}
-    discharge = INPUTS.discharge
+    assert "discharge_m3s" not in {p.name for p in workflow.inputs}
+    discharge = workflow.input("discharge")
     assert discharge.slot is DISCHARGE
     assert discharge.producer is None
     assert discharge.data_class == "discharge series"
@@ -151,15 +139,8 @@ def test_the_params_are_the_questions_own_and_the_deck_states_the_keywords():
     describe the water, the mesh ask declares the granularity, the engine the
     moment and the bed its frame."""
     from seated import REACH, SEATED
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        INPUTS,
-    )
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        STEERING,
-    )
-    from trid3nt.inputs.input import declared
-
-    declared = {p.name for p in declared(INPUTS) if not p.is_row}
+    STEERING = _template().STEERING
+    declared = {p.name for p in _workflow().inputs if not p.is_row} - {*SEATED, REACH}
     assert not declared & {"friction_law", "friction_coefficient",
                            "output_interval_min", "sim_duration_s",
                            "wind_speed_mps", "wind_direction_deg",
@@ -179,10 +160,7 @@ def test_the_params_are_the_questions_own_and_the_deck_states_the_keywords():
 def test_the_data_body_is_the_slots_and_the_classes_they_need():
     """The domain, the bed, the discharge
     and the level as the CLASSES they need - no fetcher named on any of them."""
-    from trid3nt.inputs.input import declared
-    from trid3nt.templates.telemac.dye_release.dye_release import INPUTS
-
-    rows = row_inputs(INPUTS)
+    rows = [row for row in row_inputs(_workflow()) if row.name not in ("mesh", "banks")]
     assert [d.name for d in rows] == ["domain", "bed", "discharge", "level"]
     by_name = {d.name: d for d in rows}
     assert by_name["domain"].slot is DOMAIN
@@ -213,10 +191,7 @@ def test_the_release_point_seeds_the_domain_producer():
 
     from trid3nt.entries import CATALOGS
     TEMPLATE_ENTRIES = CATALOGS["template"]
-    from trid3nt.inputs.input import declared
-    from trid3nt.templates.telemac.dye_release.dye_release import INPUTS
-
-    domain = INPUTS.domain
+    domain = _workflow().input("domain")
     # THE POINT the reach is cut from is the one fact about the world the row
     # states; which source cuts it is the match's.
     assert domain.coercion["near"] == "release"
@@ -242,19 +217,15 @@ def test_the_domain_and_the_bed_reach_the_wire_as_the_slots_they_are():
 
 
 def test_an_unknown_data_row_is_an_attribute_error_at_the_line_that_wrote_it():
-    from trid3nt.templates.telemac.dye_release.dye_release import INPUTS
-
-    with pytest.raises(AttributeError):
-        INPUTS.centreline
+    with pytest.raises(Exception, match="centreline"):
+        _workflow().input("centreline")
 
 
 def test_the_deck_states_the_four_source_keywords_and_a_sources_composite():
     """The release enters through the engine's own keywords, one element per
     source, and the composite shrinks to the sources file plus the window."""
     from trid3nt.engines.telemac.modules.telemac2d import T2D as _T2D
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        STEERING,
-    )
+    STEERING = _template().STEERING
 
     assert "ABSCISSAE_OF_SOURCES" not in STEERING.ASSERTED
     assert "ORDINATES_OF_SOURCES" not in STEERING.ASSERTED

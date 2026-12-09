@@ -1,7 +1,7 @@
 """A template's values read their schema off the module input JSON its STEERING drives.
 
-The registered workflow hydrates its body at import, so both the wire and the
-template's own class carry the schema the JSON states.
+The registered workflow hydrates the engine's declared values at import, so the wire carries
+the schema the JSON states.
 """
 
 from __future__ import annotations
@@ -9,30 +9,23 @@ from __future__ import annotations
 import json
 
 from trid3nt.engines.telemac.modules.module import module_input_dir
-from trid3nt.templates.telemac.dye_release.dye_release import (
-    INPUTS,
-    telemac_dye_release,
-)
+from seated import template_tool
 
 
 def _workflow():
-    return telemac_dye_release.workflow
+    return template_tool("telemac_dye_release").workflow
 
 
 def test_the_registered_workflow_hydrates_its_values():
     spill = _workflow().input("spill_duration_s")
     assert (spill.default, spill.bounds, spill.units) == (300.0, (1.0, 86400.0), "s")
     assert spill.desc.startswith("Finite pulse injection window")
-
-
-def test_the_template_body_itself_carries_the_schema_after_registration():
-    assert INPUTS.spill_duration_s.desc.startswith("Finite pulse injection window")
-    assert INPUTS.release.type.__name__ == "Point"
+    assert _workflow().input("release").type.__name__ == "Point"
 
 
 def test_the_schema_source_is_the_steering_modules_dictionary():
-    directory, module = _workflow().input_schema()
-    assert (module, directory) == ("telemac2d", module_input_dir())
-    doc = json.loads((directory / f"{module}.json").read_text())
-    section = doc["inputs"]["telemac_dye_release"]
-    assert "spill_duration_s" in section and "release" in section
+    interface = _workflow().template.INTERFACE
+    doc = json.loads((module_input_dir() / "telemac2d.json").read_text())
+    section = doc["inputs"][interface.body.MODULE]
+    assert {"spill_duration_s", "release", "decaying_substance"} <= set(section)
+    assert "telemac_dye_release" not in doc["inputs"]

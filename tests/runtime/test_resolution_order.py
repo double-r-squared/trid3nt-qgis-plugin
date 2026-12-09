@@ -112,9 +112,10 @@ async def test_a_row_with_no_source_is_drawn_then_refused(rungs):
 
 
 def test_the_fill_over_the_template_over_the_engine_default():
-    from trid3nt.templates.telemac.dye_release.dye_release import (
-        STEERING)
+    from seated import template_tool
     from trid3nt.engines.telemac.workflow import stated
+
+    STEERING = template_tool("telemac_dye_release").workflow.template.STEERING
 
     engine = STEERING.slot("FRICTION_COEFFICIENT").engine_default
     template = stated(steering=STEERING, keywords={})["FRICTION_COEFFICIENT"]
