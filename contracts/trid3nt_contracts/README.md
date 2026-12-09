@@ -25,5 +25,6 @@ consumer branches on its discriminator rather than on a string it recognised.
 | `py.typed` | The marker that says these annotations are shipped. |
 | `secrets.py` | The per-Case secret envelopes; `secret-add` is the only one that carries key material. |
 | `source_spec.py` | `SourceSpec` - the generic data-router source specification, as data. |
+| `template_file.py` | `TemplateFile` - a template as one yaml document of values, outputs and search text. |
 | `tool_registry.py` | `AtomicToolMetadata` - what every registered tool declares. |
 | `ws.py` | The WebSocket protocol: the shared envelope and every message payload. |

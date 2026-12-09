@@ -1,85 +1,41 @@
 # TRID3NT - agent charter
 
 You are working in the TRID3NT repo: a QGIS plugin + local agent daemon
-for AI-driven geospatial modeling - a framework whose extension points
-(rows, contracts, seams) are how capability is added. Read this, then
-docs/CONVENTIONS.md, then the docs/design/ page for any feature you
-touch, BEFORE writing code. Inherit the structure; do not improvise.
+for AI-driven geospatial modeling. This page is the high-level map and
+the laws. Your job's kickoff carries the context for the work; the code
+and docs/design/ carry the structure. Read the design page of any
+feature you touch before writing code.
 
 ## The map
 
 - Three packages, imports one way: `trid3nt` imports neither other,
   `trid3nt_harness` imports `trid3nt` only, `trid3nt_server` imports
-  both. `tests/contracts/test_package_imports.py` pins it, string module
-  paths included. The SDK owns each seam an upper package fills - the
-  emission hook (`render/emission.py`), the input review and draw
-  (`inputs/review.py`), the Persistence handle - and the upper package
-  registers at start-up; with nothing registered nothing is emitted and
-  nothing asks.
-- `trid3nt/` - the SDK, the domain, by subsystem:
-  `engines/<engine>/` (each engine's module wrappers and dictionary,
-  authoring, `engine.py`, `workflow.py`, `bare.py`), `templates/<engine>/`
-  (the templates), `runtime/` (the fill, `fill.py`, its ranker,
-  `match.py`, and the template machinery), `solver/` (the one executor,
-  which knows no engine and loads an engine by name; `tool.py` its two
-  tools), `sources/` (the fetchers, the router and the
-  cache - the registry of sources, named from their declarations,
-  `declared.py`, and loaded on first use), `mesh/` (the one mesh front and its
-  meshers, which knows no engine), `routines/` (the derive functions
-  over layers - merge, interpolate, the flowline edits), `probe.py` and
-  `qgis.py` (the point probe and QGIS session operations), `tools/` (the
-  lazy session tool registry and its declared readers).
-  A tool is a declarative session action the model can invoke. A template,
-  data source, routine or QGIS operation is an entry. Entries are searched
-  in their own catalog, ranked and pruned against the choice point, then
-  selected and expanded into case.py. Sources execute through their declared
-  router rows. Routines take inputs and yield outputs. Tool registration
-  and entry discovery have separate readers. `assist/`
-  (`codegen.py` the case-script codegen, `policy.py` the fill policy -
-  the rank pick and strictness - an upper package registers),
-  `workspace/` (case, cases - the case folders, the only list of cases -
-  model, lock, study: `from trid3nt import case`),
-  `render/` (the FORMAT SET a product reaches the map in - a COG
-  raster, a GeoJSON vector, an MDAL mesh with the dataset files beside
-  it, a chart payload - the publish mechanism, the presets and the
-  restyle seam), `inputs/` (the typed inputs and their ingestions,
-  and the slots; it imports nothing from `engines/`, `templates/` or
-  `solver/`),
-  `credentials/` (the connect handshake and the key resolver),
-  `settings/`, and
-  `store/` (`objects.py` the object store's one client and the bucket
-  names, `cases.py` the chat and session documents).
-- `trid3nt_harness/` - the control plane: `model/` (`adapters/` the LLM
-  providers - the ONLY place provider nouns appear - and the turn
-  `guards/`), `inputs/gate/` (the input review, draw, confirm, cards
-  and pending registries), `tools/` (`search/` tool retrieval and the
-  search tools, the dispatch-seam kwargs cleanup, the routing corpus).
-- `trid3nt_server/` - the daemon: `server/` (session/ turn/ dispatch/
-  protocol/), `render/` (the one emission seam and the session's
-  pipeline state), `main.py`.
-- `workers/` - the telemac solver worker plus the mesh and qgis
-  legs. Worker code is INERT until its image is
-  rebuilt: absolute -f/context paths, provenance-check the new code is
-  IN the image, smoke through the image - never through mounted source.
-- `contracts/` - typed wire + registry contracts, with their own suite
-  in `tests/contracts` (the `test-packages` slice) and their committed
-  JSON Schema mirror in `contracts/schemas` (regenerated, never
-  hand-edited).
-- `plugin/` - the QGIS dock (installs as `trid3nt`). `tests/` - the
-  offline suite, mirroring the product tree; the six slices are its
-  directories, named by the `make test-*` targets law 1 lists.
-  `scripts/` - the entry points you type, plus the dictionary
-  extractors.
-  `dev/` - the dev tools, which git does not carry and the remote never
-  sees: `lint/` (the prose guards), `instruments/` (measure + render
-  the generated pages), `packet/` (the delivery renderers), `drivers/`
-  (the live drive lane), `testing/` (the live-run harness and the
-  canaries), `staging/` and `local/`. `docs/` - the manual, the directory
-  maps, the design pages and the generated template pages.
-  The repo carries the SYSTEM; the reading material - rows, proposals,
-  recipes, research and the three ledgers - sits in gitignored
-  `docs/local/`, backed up and off the remote, and the rulings record -
-  what was decided and why - is kept outside the repo entirely.
+  both (`tests/contracts/test_package_imports.py` pins it). An upper
+  package fills a seam the SDK owns by registering at start-up.
+- `trid3nt/` - the SDK: `engines/<engine>/` (module wrappers,
+  dictionary, authoring), `templates/<engine>/` (one yaml per template,
+  plus templates not yet migrated), `runtime/` (fill and match),
+  `solver/` (the one executor), `sources/` (data sourcing: records,
+  router, readers, cache), `mesh/`, `routines/` (operations over
+  layers), `tools/` (the session tools), `assist/` (case.py codegen
+  and expansion), `workspace/` (case folders: `from trid3nt import case`),
+  `render/` (the formats a product reaches the map in), `inputs/`,
+  `credentials/`, `settings/`, `store/`.
+- A tool is a declarative session action the model can invoke. A
+  template, data source, routine or QGIS algorithm is an entry: searched
+  in its catalog, ranked, and expanded into case.py.
+- `trid3nt_harness/` - the control plane: LLM adapters (the ONLY place
+  provider nouns appear), the input gate, tool search.
+- `trid3nt_server/` - the daemon.
+- `workers/` - solver images. Worker code is INERT until its image is
+  rebuilt: absolute -f/context paths, check the new code is IN the
+  image, smoke through the image.
+- `contracts/` - typed contracts; `contracts/schemas` is regenerated,
+  never hand-edited.
+- `plugin/` - the QGIS dock. `tests/` - the offline suite (six slices,
+  see law 1 and tests/README.md). `scripts/` - entry points. `docs/` -
+  manual and design pages. `dev/` and `docs/local/` are gitignored
+  (dev tools, canaries, ledgers).
 
 ## The laws
 
@@ -170,57 +126,24 @@ Read it before changing behaviour. A change that contradicts an opinion is NATE'
 
 ## How to write code here
 
-- EVERY KIND OF CODE HAS ONE HOME. The engine's module is the unit: a
-  template is values over one module - keywords, DATA rows, placed
-  reads, an answer, captions for those - and nothing below the
-  template layer names a template or a question. A template package
-  holds its template module, its declarations and its corpus, and
-  NOTHING ELSE: no helper module, no function of its own. A piece
-  that writes an engine input file is authoring; one that expands a
-  value into keywords or files is a composite on the wrapper, and it
-  carries only what the dictionary does not - a keyword the module
-  already has is stated by its name on the body, never re-mapped
-  through a named argument; one that reads a variable off a result is
-  a primitive; what the module writes is its output table, never a
-  template's choice; one that fetches is a fetcher and a DATA row
-  names it; one that fails is a module-level error. `helpers/` holds
-  ONLY a pure physics or numerics function none of those express - no
-  fetch, no geometry, no file - and what it cannot compute it refuses
-  by naming the input, knowing nothing about the run. A tool is `fetch`
-  or `derive`; a third kind invents a schism to justify. DERIVE is a
-  function over input, never a fetch: a standalone process that takes
-  a layer or a value and gives one back, useful on its own outside any
-  template, knowing nothing about slots. COERCION is what a slot does
-  to what it is handed so it fits - small, scoped to that slot, run on
-  ingestion, never exposed as a tool (a Point takes a pair or a named
-  pick; the Atmosphere composite turns a dew point into vapour
-  pressure and puts the series on the run's clock); a coercion may
-  call a derive, never a fetch. The line: would anyone call it without
-  the slot? Yes is a derive tool; no is that slot's coercion.
+- Each kind of code has one home; find it in the code and the design
+  page, and inherit it. Do not improvise structure.
 - GEOMETRY A CALLER STATES (a point, a polygon, a bbox), inside any input, is longitude/latitude (EPSG:4326)
   unless it names its CRS; the code reprojects it to the run's frame, never the caller.
 - SIMPLICITY: prefer the boring solution. Reuse an existing seam,
-  convention, or pattern before inventing anything. Before adding a
+  convention, library or pattern before inventing anything. Before adding a
   flag, mode, field, or knob: name who reads it - no reader, no
-  feature. Do not add abstraction, generality, or configuration for
-  futures nobody has asked for. Simplicity is never an excuse to skip
-  correctness, gates, or the honest error path.
+  feature. Simplicity is never an excuse to skip correctness, gates,
+  or the honest error path.
 - Comments state constraints the code cannot express - an invariant, a
   gotcha, an external-system behavior. Present tense, about THIS code.
-  Never: history, ADR/spec citations, attributions, milestones, dead
-  systems, or claims about other code you have not verified. If a
-  comment smells, suspect the code under it.
-- Docstring shape (docs/CONVENTIONS.md), guidance and not a gate:
-  three content lines for a function, a method or a class, five for a
-  module. LLM-facing tool docstrings are product material - rich,
-  front-loaded, citation-free. Private helpers get NOTHING unless a
-  non-obvious constraint exists - if one needs a paragraph, it needs a
-  better name or a split.
-- Names and structure carry meaning; documents carry knowledge
-  (docs/design per feature for structure and requirements,
-  commit messages for provenance). ASCII hyphens only; no emojis.
-- A decision is NATE's and lands as a dated entry in the rulings
-  record. What the repo carries is the CONSTRAINT - a line here, in
-  docs/CONVENTIONS.md or its docs/design page, or a comment at
-  the line it governs - never the argument for it. If your change
-  reshapes a feature, update its docs/design page in the same change.
+  Never: history, citations of specs or rulings, attributions,
+  milestones, or claims about code you have not verified.
+- Docstrings: guidance in docs/CONVENTIONS.md, not a gate. LLM-facing
+  tool docstrings are product material - rich, front-loaded,
+  citation-free.
+- ASCII hyphens only; no emojis.
+- A decision is NATE's. The repo carries the CONSTRAINT (a line in
+  docs/CONVENTIONS.md, a docs/design page, or a comment at the line it
+  governs), never the argument. If your change reshapes a feature,
+  update its docs/design page in the same change.
