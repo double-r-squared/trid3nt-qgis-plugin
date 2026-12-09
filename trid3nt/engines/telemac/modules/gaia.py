@@ -316,6 +316,7 @@ GAIA.APPENDABLE = (("each suspended class", (_SUSPENDED,)),)
 GAIA.MODULE_OUTPUT = MODULE_OUTPUT
 GAIA.PRINTOUTS = "VARIABLES_FOR_GRAPHIC_PRINTOUTS"
 GAIA.RESULT_FILE = RESULT_FILENAME
+GAIA.RESULT_FILES = ("RESULTS_FILE",)
 GAIA.composites(reads={"bed": ("gradation",),
                        "suspension": ("concentration_mgl",),
                        "dredging": ("measured", "settled", "actions",

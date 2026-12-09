@@ -7,6 +7,7 @@ import tempfile
 from dataclasses import replace
 from functools import cached_property
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
@@ -14,7 +15,7 @@ from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
-from trid3nt.inputs.slots import BED, DOMAIN, RAIN
+from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LEVEL, RAIN
 from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
 from trid3nt.mesh.tool import mesh_op, tool
 
@@ -31,7 +32,7 @@ from .modules import WRAPPERS
 from .modules.coupling import bare_coupling
 from .modules.sheet import TelemacSheet, stage
 from .workflow import (
-    _ALWAYS_READABLE, _DISPATCH as _DISPATCH, _SUPPLIED_MESH, Measured, TelemacWorkflow,
+    _ALWAYS_READABLE, _DISPATCH as _DISPATCH, _SUPPLIED_MESH, Measured, Placed, TelemacWorkflow,
     publish_outputs, run_sheet,
 )
 
@@ -63,17 +64,33 @@ def _channel_mesh(grade: float):
 
 CHANNEL_MESH = _channel_mesh(0.20)
 
+_MODULES = "trid3nt.engines.telemac.modules"
+_WRAPPER = f"{_MODULES}.telemac2d"
 
-def _measurements(values: Mapping[str, Any]) -> dict[str, Measured]:
+#: Where each name a template document may call or assign is imported from.
+VOCABULARY: Mapping[str, str] = MappingProxyType({
+    **dict.fromkeys(("Boundaries", "Infiltration", "Rating", "Sources", "Storm", "TracerNames"), _WRAPPER),
+    **dict.fromkeys(("GAIA", "WAQTEL", "mass_balance", "series"), _MODULES),
+    "CHANNEL_MESH": __name__,
+})
+
+
+def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
+    """What the run places and measures against its own world, read off the composites stated.
+
+    A point source enters at the ``release`` point, wet in the run it continues; an outlet rating reads the infiltration's land cover and the storm's rain."""
+    found: dict[str, Measured | Placed] = {}
+    if values.get("sources"):
+        found["source"] = Placed("source", point="release", label="Release point", continues=True)
     rating = values.get("rating")
-    if not rating or rating.get("measured") != "outlet":
-        return {}
-    storm, infiltration = values.get("storm") or {}, values.get("infiltration") or {}
-    return {"outlet": Measured(
-        "outlet", kind="rating",
-        reads={"landcover": infiltration.get("landcover"),
-               "rain": storm.get("rain")},
-        asked={"roughness": infiltration.get("table"), "unmapped": infiltration.get("unmapped")})}
+    if rating and rating.get("measured") == "outlet":
+        storm, infiltration = values.get("storm") or {}, values.get("infiltration") or {}
+        found["outlet"] = Measured(
+            "outlet", kind="rating",
+            reads={"landcover": infiltration.get("landcover"),
+                   "rain": storm.get("rain")},
+            asked={"roughness": infiltration.get("table"), "unmapped": infiltration.get("unmapped")})
+    return found
 
 
 class BareTelemacWorkflow(BareWorkflow):
@@ -88,6 +105,9 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="pour_point"),
             Input(name="curve_number").stated(),
             Input(name="steep_slope_correction", type=bool).stated(),
+            Input(name="release"),
+            Input(name="spill_duration_s"),
+            Input(name="decaying_substance").stated(),
             RESOLUTION,
             MAX_EDGE,
         ), (body.dictionary_dir(), body.MODULE), body.MODULE)
@@ -95,12 +115,14 @@ class BareTelemacWorkflow(BareWorkflow):
         return Interface(TelemacWorkflow, body, (*values,
             Input(DOMAIN, name="domain"),
             Input(BED, name="bed"),
+            Input(DISCHARGE, name="discharge"),
+            Input(LEVEL, name="level"),
             Input(name="rivers", geometry="polyline"),
             Input(name="landcover", geometry="raster"),
             Input(name="curve_numbers", geometry="raster"),
             Input(RAIN, name="rain"),
             EVENT_TIME, _SUPPLIED_MESH,
-        ), _measurements, attachments=frozenset({"coupling", "COUPLING_WITH"}))
+        ), _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY)
 
     def sheet_doc(self) -> str:
         body = self.steering

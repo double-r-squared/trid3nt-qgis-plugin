@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "Preset": {
+      "additionalProperties": false,
+      "description": "A keyword value this template opines, and why.",
+      "properties": {
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "reason"
+      ],
+      "title": "Preset",
+      "type": "object"
+    },
+    "TemplateSearch": {
+      "additionalProperties": false,
+      "description": "What the model reads to choose the template: the docstring blocks and the retrieval queries.",
+      "properties": {
+        "not_for": {
+          "default": "",
+          "title": "Not For",
+          "type": "string"
+        },
+        "queries": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Queries",
+          "type": "array"
+        },
+        "returns": {
+          "title": "Returns",
+          "type": "string"
+        },
+        "routing": {
+          "title": "Routing",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary",
+        "routing",
+        "returns",
+        "queries"
+      ],
+      "title": "TemplateSearch",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One template. ``model`` is the bare model it is values over; every other key assigns that model's declared names.",
+  "properties": {
+    "captions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Captions",
+      "type": "object"
+    },
+    "composites": {
+      "additionalProperties": true,
+      "title": "Composites",
+      "type": "object"
+    },
+    "inputs": {
+      "additionalProperties": true,
+      "title": "Inputs",
+      "type": "object"
+    },
+    "keywords": {
+      "additionalProperties": true,
+      "title": "Keywords",
+      "type": "object"
+    },
+    "mesh_recipe": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Mesh Recipe"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "outputs": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "presets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Preset"
+      },
+      "title": "Presets",
+      "type": "object"
+    },
+    "review_title": {
+      "title": "Review Title",
+      "type": "string"
+    },
+    "search": {
+      "$ref": "#/$defs/TemplateSearch"
+    },
+    "sensitivity": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Sensitivity",
+      "type": "array"
+    }
+  },
+  "required": [
+    "model",
+    "review_title",
+    "search"
+  ],
+  "title": "TemplateFile",
+  "type": "object"
+}

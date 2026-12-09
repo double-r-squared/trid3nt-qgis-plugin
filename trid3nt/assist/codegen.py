@@ -94,8 +94,7 @@ def _qualify_carrier_assignments(source: Source, model: Model) -> None:
 
     edits = []
     bodies = {name.partition(":")[0].strip().lower() for name in model._keywords if ":" in name}
-    if not bodies:
-        return
+    carrier = model._workflow.bodies()[:1]
     for statement in source.statements():
         assignment = _assignment(statement)
         if assignment is None:
@@ -103,9 +102,17 @@ def _qualify_carrier_assignments(source: Source, model: Model) -> None:
         name, _ = assignment
         if ":" in name:
             continue
+        target = statement.targets[0] if isinstance(statement, ast.Assign) else statement.target
         try:
             held = model._workflow.input(name)
         except DeclarativeError:
+            # A name two bodies of the run spell refuses bare, and the carrier's own spelling is what a statement without a qualifier meant.
+            try:
+                held = model._workflow.input(f"{carrier[0]}: {name}") if carrier else None
+            except DeclarativeError:
+                continue
+            if isinstance(held, Keyword) and held.carried:
+                edits.append((target, f"m[{f'{held.body.MODULE}: {held.name}'!r}]"))
             continue
         if not isinstance(held, Keyword) or not held.carried:
             continue
@@ -117,7 +124,6 @@ def _qualify_carrier_assignments(source: Source, model: Model) -> None:
             except DeclarativeError:
                 continue
             if isinstance(other, Keyword):
-                target = statement.targets[0] if isinstance(statement, ast.Assign) else statement.target
                 edits.append((target, f"m[{f'{held.body.MODULE}: {held.name}'!r}]"))
                 break
     source.replace(edits)

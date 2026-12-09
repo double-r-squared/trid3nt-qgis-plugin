@@ -45,3 +45,26 @@ def value_inputs(body: Any) -> tuple[Any, ...]:
 def row_inputs(body: Any) -> tuple[Any, ...]:
     """The rows of a workflow's one body, or of a body itself, in body order."""
     return tuple(row for row in body_of(getattr(body, "inputs", body)) if row.is_row)
+
+
+def template_tool(name: str) -> Any:
+    """The registered tool of a template, whose ``workflow`` is the declaration it runs."""
+    from trid3nt.entries import CATALOGS
+
+    return CATALOGS["template"][name].fn
+
+
+def replay_matches(monkeypatch: Any) -> None:
+    """Answer the generated script's standalone check with the deck the run just checked.
+
+    The check runs the script in a fresh process, where this process's stubs do not stand; a test that stubs the
+    stages asserts the replay's deck by stating it equals the planned one."""
+    from trid3nt.assist import codegen
+
+    planned = codegen.materialize
+
+    async def materialize(model: Any, form: Any) -> None:
+        monkeypatch.setattr(codegen, "_check", lambda source: (form.deck.sha256, None))
+        await planned(model, form)
+
+    monkeypatch.setattr(codegen, "materialize", materialize)

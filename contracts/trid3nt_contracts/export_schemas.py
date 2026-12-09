@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from . import collections, execution, message, tool_registry, ws
+from . import collections, execution, message, template_file, tool_registry, ws
 
 _EXPORTS: list[tuple[str, type[BaseModel]]] = [
     ("session_document", collections.SessionDocument),
@@ -25,6 +25,7 @@ _EXPORTS: list[tuple[str, type[BaseModel]]] = [
     ("atomic_tool_metadata", tool_registry.AtomicToolMetadata),
     ("message", message.Message),
     ("tool_declaration", message.ToolDeclaration),
+    ("template_file", template_file.TemplateFile),
 ]
 
 

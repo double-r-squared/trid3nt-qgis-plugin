@@ -19,6 +19,7 @@ from . import (
     payload_warning,
     processing_contracts,
     secrets,
+    template_file,
     tool_registry,
     ws,
 )
@@ -77,6 +78,7 @@ __all__ = [
     "payload_warning",
     "processing_contracts",
     "secrets",
+    "template_file",
     "tool_registry",
     "Message",
     "Part",

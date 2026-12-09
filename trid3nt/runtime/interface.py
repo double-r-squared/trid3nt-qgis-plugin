@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any, Callable, Collection, Mapping
 
 from trid3nt.errors import DeclarationError
@@ -31,6 +31,8 @@ class Interface:
     rows: tuple[Input, ...]
     extras: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None
     attachments: frozenset[str] = frozenset()
+    #: Where each callable and mesh recipe a template document names is imported from, by name.
+    vocabulary: Mapping[str, str] = MappingProxyType({})
 
     def row(self, name: str) -> Input | None:
         return next((row for row in self.rows if row.name == name), None)

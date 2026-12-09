@@ -42,8 +42,7 @@ class Source:
                 if (item := _assignment(stmt)) is not None for name, value in (item,)}
 
     def statements(self) -> list[ast.stmt]:
-        return [item for stmt in self.tree().body
-                for item in (stmt.body if _recipe_guard(stmt) else [stmt])]
+        return list(self.tree().body)
 
     def tree(self) -> ast.Module:
         try:
@@ -398,10 +397,6 @@ def _call_on(source: Source, site: Site | None, verb: str) -> ast.Call | None:
                     calls.append(call)
             call = fn.value if isinstance(fn, ast.Attribute) else None
     return calls[0] if len(calls) == 1 else None
-
-
-def _recipe_guard(stmt: ast.stmt) -> bool:
-    return isinstance(stmt, ast.If) and ast.unparse(stmt.test) == "'c' in globals()"
 
 
 def _insertion(line: int, offset: int) -> ast.expr:

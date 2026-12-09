@@ -95,18 +95,37 @@ _TWO_SITE = frozenset(("KINETIC_EXCHANGE_MODEL", "COEFFICIENT_OF_DISTRIBUTION_2"
 STEERING_FILENAME = "t2d_river.waqtel"
 
 
+#: The tracer-degradation law and coefficient a named substance word carries.
+DEGRADATION_PRESETS: dict[str, dict[str, float]] = {
+    "sewage": {"law": 1, "coef": 2.0},
+    "e. coli": {"law": 1, "coef": 2.0},
+    "e.coli": {"law": 1, "coef": 2.0},
+    "e coli": {"law": 1, "coef": 2.0},
+    "ecoli": {"law": 1, "coef": 2.0},
+    "coliform": {"law": 1, "coef": 2.0},
+    "coli": {"law": 1, "coef": 2.0},
+    "bacteria": {"law": 1, "coef": 2.0},
+    "bacterial": {"law": 1, "coef": 2.0},
+    "effluent": {"law": 1, "coef": 2.0},
+    "wastewater": {"law": 1, "coef": 2.0},
+    "die-off": {"law": 1, "coef": 2.0},
+    "decaying": {"law": 2, "coef": 0.35},
+    "half-life": {"law": 2, "coef": 0.35},
+}
+
+
 class _Waqtel(TelemacModule("waqtel")):  # type: ignore[misc]
     """The dictionary, plus the coupled bodies the carrier's ``coupling`` expands."""
 
     @classmethod
-    def degradation(cls, *, substance: Any, presets: Any) -> Mapping[str, Any]:
-        """First-order tracer degradation (process 17) over the carrier's tracers, from a named substance's preset row.
+    def degradation(cls, *, substance: Any, presets: Any = None) -> Mapping[str, Any]:
+        """First-order tracer degradation (process 17) over the carrier's tracers, from a named substance's preset row (the module's own table unless ``presets`` states one).
 
         A caller with its own rate states LAW OF TRACERS DEGRADATION and COEFFICIENT 1 by name. Given nothing, it states nothing.
         """
         return {**_body(_DEGRADATION,
                         degradation={"substance": substance,
-                                     "presets": presets}),
+                                     "presets": DEGRADATION_PRESETS if presets is None else presets}),
                 "given": [substance]}
 
     @classmethod

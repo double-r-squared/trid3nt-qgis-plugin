@@ -452,13 +452,13 @@ LANDCOVER_MANNING: dict[str, dict[int, tuple[float, str]]] = {
 }
 
 
-def Infiltration(*, landcover: Any, curve_numbers: Any, table: Any, unmapped: Any = None,  # noqa: N802
+def Infiltration(*, landcover: Any, curve_numbers: Any, table: Any = LANDCOVER_MANNING, unmapped: Any = None,  # noqa: N802
                  uniform_cn: Any, steep_slope_correction: Any,
                  antecedent_moisture: Any, initial_abstraction: Any
                  ) -> Mapping[str, Any]:
     """The infiltration surface: a curve number and a roughness at every node, read at the mesh's nodes at fill time.
 
-    ``curve_numbers`` is a GCN250 'average' (ARC II) layer read as CN2 at each node, a node it has no value under refusing by count unless ``uniform_cn`` states one for all; ``table`` maps a land-cover classification to its classes, each ``(Manning n, label)``, and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row, ``(Manning n, label)``, the run takes for it.
+    ``curve_numbers`` is a GCN250 'average' (ARC II) layer read as CN2 at each node, a node it has no value under refusing by count unless ``uniform_cn`` states one for all; ``table`` maps a land-cover classification to its classes, each ``(Manning n, label)`` (``LANDCOVER_MANNING`` unless stated), and the land cover's own classification picks the table or refuses; a node on a class outside it refuses by code unless ``unmapped`` states the row, ``(Manning n, label)``, the run takes for it.
     """
     return MappingProxyType({
         "mesh": "mesh", "landcover": landcover, "curve_numbers": curve_numbers,
@@ -826,6 +826,7 @@ T2D.SOLVE_SECONDS = solve_wall_seconds
 T2D.LISTING = LISTING
 T2D.PRINTOUTS = "VARIABLES_FOR_GRAPHIC_PRINTOUTS"
 T2D.CADENCE = "GRAPHIC_PRINTOUT_PERIOD"
+T2D.RESULT_FILES = ("RESTART_FILE",)
 T2D.TRACER = "T"
 T2D.ARMS = MappingProxyType({
     "SPEED_AND_DIRECTION_OF_WIND": "WIND",

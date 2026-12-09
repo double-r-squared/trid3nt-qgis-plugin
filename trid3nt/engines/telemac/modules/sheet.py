@@ -336,7 +336,7 @@ async def stage(sheet: TelemacSheet, *, run_id: str,
     written = await asyncio.to_thread(serialize, sheet, rundir, steering=steering, **options)
     return await stage_run(
         rundir, run_id, module=sheet.module, steering=written["steering"],
-        results=[*results, *kept], outputs=[*outputs, *kept],
+        results=[*results, *kept], outputs=list(dict.fromkeys([*outputs, *kept])),
         mesh_inputs=list(mesh_inputs), prefix=prefix, sheet=sheet.state(),
         result_basename=list(results)[0], server_facts=server_facts,
         check=check_staged_run,
