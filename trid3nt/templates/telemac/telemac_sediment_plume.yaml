@@ -1,12 +1,10 @@
 model: telemac2d
-review_title: Review the sediment-plume scenario
-inputs:
-  domain: {find: {data_class: hydrography, at: release, span_km: 6.0}}
+values:
+  domain: {find: {data_class: hydrography, at: {ref: release}, span_km: 6.0}}
   bed: {find: {data_class: bathymetry}}
   discharge: {find: {data_class: discharge series}}
   level: {find: {data_class: water level series}}
   spill_duration_s: 300.0
-keywords:
   GEOMETRY_FILE: domain.slf
   BOUNDARY_CONDITIONS_FILE: domain.cli
   RESULTS_FILE: r2d_domain.slf
@@ -16,7 +14,7 @@ keywords:
   MASS_LUMPING_ON_H: 1.0
   CONTINUITY_CORRECTION: true
   SOLVER: 1
-  SOLVER_ACCURACY: 1.0e-6
+  SOLVER_ACCURACY: 1.0e-06
   MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
   IMPLICITATION_FOR_DEPTH: 0.6
   IMPLICITATION_FOR_VELOCITY: 0.6
@@ -26,28 +24,19 @@ keywords:
   INITIAL_VALUES_OF_TRACERS: [0.0]
   WATER_DISCHARGE_OF_SOURCES: [8.0]
   VALUES_OF_THE_TRACERS_AT_THE_SOURCES: [100.0]
-presets:
-  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: "Strickler; the outflow stage is derived at this same roughness"}
-  FRICTION_COEFFICIENT: {value: 33.0, reason: "Strickler; the outflow stage is derived at this same roughness"}
-  GRAPHIC_PRINTOUT_PERIOD: {value: 100, reason: "in solver steps, not seconds"}
-composites:
-  tracer_names: {call: TracerNames, kwargs: {names: ["MARKER          MG/L"]}}
-  boundaries: {call: Boundaries, kwargs: {tracers: [0.0, 0.0]}}
-  sources: {call: Sources, kwargs: {window_s: spill_duration_s}}
+  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: Strickler; the outflow stage is derived at this same roughness}
+  FRICTION_COEFFICIENT: {value: 33.0, reason: Strickler; the outflow stage is derived at this same roughness}
+  GRAPHIC_PRINTOUT_PERIOD: {value: 100, reason: 'in solver steps, not seconds'}
+  tracer_names: {TracerNames: {names: [MARKER          MG/L]}}
+  boundaries: {Boundaries: {tracers: [0.0, 0.0]}}
+  sources: {Sources: {window_s: {ref: spill_duration_s}}}
   coupling:
-    - call: GAIA.suspended
-      kwargs:
-        geometry: domain.slf
-        boundary: domain.cli
-        concentration_mgl: 100.0
-        CLASSES_SEDIMENT_DIAMETERS: [3.0e-5]
-        SUSPENSION_TRANSPORT_FORMULA_FOR_ALL_SANDS: 3
-        SCHEME_FOR_ADVECTION_OF_SUSPENDED_SEDIMENTS: [1]
-        MASS_BALANCE: true
+  - {GAIA.suspended: {geometry: domain.slf, boundary: domain.cli, concentration_mgl: 100.0, CLASSES_SEDIMENT_DIAMETERS: [3.0e-05], SUSPENSION_TRANSPORT_FORMULA_FOR_ALL_SANDS: 3, SCHEME_FOR_ADVECTION_OF_SUSPENDED_SEDIMENTS: [1], MASS_BALANCE: true}}
+  review_title: Review the sediment-plume scenario
 outputs:
-  - {call: series, args: [T2], publish: chart}
-captions: {T2: suspended sediment concentration, discharge: a streamflow}
-sensitivity: [[suspended_sediment_concentration, peak], [cumul_bed_evol, peak]]
+  reads: [{chart: {series: [T2]}}]
+  captions: {T2: suspended sediment concentration, discharge: a streamflow}
+  sensitivity: [[suspended_sediment_concentration, peak], [cumul_bed_evol, peak]]
 search:
   summary: 'A SUSPENDED SEDIMENT plume in a body of water: it settles and deposits on the bed.'
   routing: 'THE tool for "sediment / silt / a turbidity plume released into the water, where

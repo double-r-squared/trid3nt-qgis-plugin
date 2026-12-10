@@ -43,15 +43,16 @@ def source(name: str) -> bytes | None:
     from trid3nt.assist.expansion import expand
 
     doc = document(name)
-    return expand(doc, _vocabulary(doc.model)).encode()
+    interface = _interface(doc.model)
+    return expand(doc, interface.vocabulary, [row.name for row in interface.rows]).encode()
 
 
-def _vocabulary(model: str) -> Any:
+def _interface(model: str) -> Any:
     entry = get(model)
     bare = getattr(getattr(entry, "fn", None), "workflow", None)
     if getattr(bare, "interface", None) is None:
         raise ValueError(f"{model!r} is not a bare model with an input interface.")
-    return bare.interface.vocabulary
+    return bare.interface
 
 
 def script_queries() -> dict[str, list[str]]:

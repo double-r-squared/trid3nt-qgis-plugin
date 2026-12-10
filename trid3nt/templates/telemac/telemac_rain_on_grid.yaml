@@ -1,7 +1,6 @@
 model: telemac2d
-review_title: Review the storm, the catchment and the mesh band
-inputs:
-  domain: {find: {data_class: hydrography, kind: basin, at: pour_point, span_km: 15.0}}
+values:
+  domain: {find: {data_class: hydrography, kind: basin, at: {ref: pour_point}, span_km: 15.0}}
   bed: {find: {data_class: terrain}}
   rivers: {find: {data_class: hydrography, geometry: polyline}}
   landcover: {find: {data_class: land cover}}
@@ -9,8 +8,7 @@ inputs:
   rain: {find: {data_class: precipitation series}}
   steep_slope_correction: false
   mesh_max_edge_m: 300.0
-mesh_recipe: CHANNEL_MESH
-keywords:
+  mesh_recipe: {CHANNEL_MESH: null}
   GEOMETRY_FILE: rog.slf
   BOUNDARY_CONDITIONS_FILE: rog.cli
   RESULTS_FILE: r2d_rog.slf
@@ -20,29 +18,31 @@ keywords:
   MASS_LUMPING_ON_H: 1.0
   CONTINUITY_CORRECTION: true
   SOLVER: 1
-  SOLVER_ACCURACY: 1.0e-6
+  SOLVER_ACCURACY: 1.0e-06
   MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 200
   IMPLICITATION_FOR_DEPTH: 0.6
   IMPLICITATION_FOR_VELOCITY: 0.6
   MASS_BALANCE: true
-presets:
-  GRAPHIC_PRINTOUT_PERIOD: {value: 900, reason: "in solver steps, not seconds"}
-  LISTING_PRINTOUT_PERIOD: {value: 900, reason: "in solver steps, not seconds"}
+  GRAPHIC_PRINTOUT_PERIOD: {value: 900, reason: 'in solver steps, not seconds'}
+  LISTING_PRINTOUT_PERIOD: {value: 900, reason: 'in solver steps, not seconds'}
   FREE_SURFACE_GRADIENT_COMPATIBILITY: {value: 0.9, reason: an overland sheet's surface follows the ground}
-  LAW_OF_BOTTOM_FRICTION: {value: 4, reason: "Manning: the infiltration table's roughness column is n"}
+  LAW_OF_BOTTOM_FRICTION: {value: 4, reason: 'Manning: the infiltration table''s roughness column is n'}
   RAINFALL_RUNOFF_MODEL: {value: 1, reason: SCS Curve Number}
-composites:
-  storm: {call: Storm, kwargs: {rain: rain, tracers: 0}}
+  storm: {Storm: {rain: {ref: rain}, tracers: 0}}
   infiltration:
-    call: Infiltration
-    kwargs: {landcover: landcover, curve_numbers: curve_numbers, uniform_cn: curve_number,
-      steep_slope_correction: steep_slope_correction, antecedent_moisture: 2, initial_abstraction: 1}
-  rating: {call: Rating, kwargs: {measured: outlet}}
+    Infiltration:
+      landcover: {ref: landcover}
+      curve_numbers: {ref: curve_numbers}
+      uniform_cn: {ref: curve_number}
+      steep_slope_correction: {ref: steep_slope_correction}
+      antecedent_moisture: 2
+      initial_abstraction: 1
+  rating: {Rating: {measured: outlet}}
+  review_title: Review the storm, the catchment and the mesh band
 outputs:
-  - {call: series, args: [FLUX], kwargs: {at: pour_point}, publish: chart}
-  - {call: series, args: [FLUX], kwargs: {at: pour_point}, publish: station}
-captions: {FLUX: outlet hydrograph}
-sensitivity: [[water_depth, peak], [outlet_hydrograph, peak]]
+  reads: [{chart: {series: [FLUX, {at: {ref: pour_point}}]}}, {station: {series: [FLUX, {at: {ref: pour_point}}]}}]
+  captions: {FLUX: outlet hydrograph}
+  sensitivity: [[water_depth, peak], [outlet_hydrograph, peak]]
 search:
   summary: How much RUNOFF a storm produces from the catchment a point drains, as an outlet
     hydrograph and a flood-depth map.

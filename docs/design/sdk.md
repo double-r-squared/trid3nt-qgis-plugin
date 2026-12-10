@@ -280,14 +280,17 @@ interpreter, with a time ceiling on `from trid3nt import case` and on making a m
 
 ## Templates
 
-A template is ONE yaml file under `trid3nt/templates/<engine>/`, named by the template: the bare model it
-is values over, its finds and literals per declared input, keyword values and presets (each preset with its
-reason), composites and outputs as named calls, the mesh recipe by name, and the search text (`search:`)
-the docstring and the retrieval corpus read. The yaml holds values only; `assist/expansion.py` writes the
-same statements from every document (the one rule set), and those statements are what registration loads, the
-lock pins and a generated `case.py` carries. The engine's interface owns the inputs a template may assign and
-its `vocabulary` names where each callable and mesh recipe imports from; the contract is
-`contracts/trid3nt_contracts/template_file.py`.
+A template is ONE yaml file under `trid3nt/templates/<engine>/`, named by the template, with the bare model
+it is values over (`model`) and three parts. `values` is one flat map, name -> value: a literal, a `find`, a
+`ref` to another value or an input of the engine (always marked, never a bare string), a `text` where a string
+would otherwise read as a name, or a thing the engine's vocabulary names with its own values; any value may carry
+a `reason`. There are no input, keyword, preset or composite categories: each is a value assigned to the model by
+its name. `outputs` is kept apart - the reads and how each is published, with the `captions` and `sensitivity`
+that describe them - and `search` is the text the docstring and the retrieval corpus read, never case.py. The
+yaml holds values only; `assist/expansion.py` writes the same statements from every document (the one rule set),
+and those statements are what registration loads, the lock pins and a generated `case.py` carries. The engine's
+interface owns the inputs a template may assign and its `vocabulary` names where each thing and mesh recipe
+imports from; the contract is `contracts/trid3nt_contracts/template_file.py`.
 
     path = c.export_template("telemac_rain_on_grid")
     # Edit the exported file, then open it as this case's model.

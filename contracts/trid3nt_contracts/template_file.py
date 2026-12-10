@@ -1,9 +1,10 @@
 """``TemplateFile`` - the one yaml document a template is.
 
-``trid3nt/templates/<engine>/<name>.yaml`` holds a bare model's values - finds, literals, keyword
-values and presets with their reasons, composites, outputs, the mesh recipe by name - and the search
-text that routes to it. It holds data only: a value is a literal, a ``find`` or a named ``call``,
-never a condition, a loop or an expression.
+``trid3nt/templates/<engine>/<name>.yaml`` holds a bare model's ``values`` (name -> value, one flat map),
+its ``outputs`` (what is published, with the captions and sensitivity that describe it) and the ``search``
+text that routes to it. A value is a literal, a ``find``, a ``ref`` to another value, a ``text`` that
+would otherwise read as one, or a thing the engine names, with its own values; any value may carry a
+``reason``. Data only: never a condition, a loop or an expression.
 """
 
 from __future__ import annotations
@@ -15,70 +16,90 @@ from pydantic import Field, field_validator, model_validator
 
 from .common import ContractModel
 
-__all__ = ["Preset", "TemplateSearch", "TemplateFile", "NODE_KEYS"]
+__all__ = ["Outputs", "TemplateSearch", "TemplateFile", "bare_references"]
 
-#: The keys a ``find`` node, a ``call`` node and an output node may carry; a mapping holding ``find`` or
-#: ``call`` is that node, so a literal mapping never uses either word as a key.
-NODE_KEYS: dict[str, frozenset[str]] = {
-    "find": frozenset({"find"}),
-    "call": frozenset({"call", "args", "kwargs", "publish"}),
-}
+#: Words a mapping key may not be: each one names a statement, not a value.
+_STATEMENTS = frozenset({"call", "args", "kwargs", "expr", "eval", "exec", "lambda"})
 
 
-def _name(value: str, what: str) -> str:
+def _name(value: Any, what: str) -> str:
     if not isinstance(value, str) or not value.isidentifier() or keyword.iskeyword(value):
         raise ValueError(f"{what} {value!r} is not a name")
     return value
 
 
-def _check(value: Any, where: str, *, publish: bool = False) -> None:
-    """Walk one value: a literal, a list, a mapping, or a ``find`` or ``call`` node."""
+def bare_references(value: Any, names: frozenset[str], own: str = "") -> list[str]:
+    """The strings in ``value`` that spell another value's name instead of marking a reference.
+
+    ``names`` are the values a reference may target; ``own`` is the value being read, whose own name
+    may appear in its text. A ``ref`` or ``text`` node is the marked form and is never counted.
+    """
+    if isinstance(value, str):
+        return [value] if value in names and value != own else []
+    if isinstance(value, list):
+        return [found for item in value for found in bare_references(item, names, own)]
+    if isinstance(value, dict):
+        if set(value) & {"ref", "text"}:
+            return []
+        return [found for item in value.values() for found in bare_references(item, names, own)]
+    return []
+
+
+def _check(value: Any, where: str, *, member: bool = False) -> None:
+    """Walk one value: a literal, a list, a mapping, or a ``find``, ``ref`` or ``text`` node."""
     if isinstance(value, list):
         for item in value:
             _check(item, where)
         return
+    if value is None:
+        if not member:
+            raise ValueError(f"{where}: a value is stated, not empty")
+        return
     if not isinstance(value, dict):
+        if not isinstance(value, (str, int, float, bool)):
+            raise ValueError(f"{where}: {type(value).__name__} is not a value")
         return
-    for head, allowed in NODE_KEYS.items():
-        if head not in value:
-            continue
-        extra = set(value) - allowed
-        if extra or (head == "call" and "publish" in value and not publish):
-            raise ValueError(f"{where}: a {head} node takes {sorted(allowed - ({'publish'} if not publish else set()))}, "
-                             f"not {sorted(extra or {'publish'})}")
-        if head == "find":
-            if not isinstance(value["find"], dict):
-                raise ValueError(f"{where}: find takes a mapping of search options")
-            for key, option in value["find"].items():
-                _name(key, f"{where}: find option")
-                _check(option, where)
+    for head, check in (("find", _find), ("ref", _ref), ("text", _text)):
+        if head in value:
+            if set(value) != {head}:
+                raise ValueError(f"{where}: a {head} node takes {head} alone, not {sorted(set(value) - {head})}")
+            check(value[head], where)
             return
-        call = value["call"]
-        if not isinstance(call, str) or not all(part.isidentifier() for part in call.split(".")):
-            raise ValueError(f"{where}: call {call!r} is not a dotted name")
-        if not isinstance(value.get("args", []), list):
-            raise ValueError(f"{where}: args is a list")
-        _check(value.get("args", []), where)
-        kwargs = value.get("kwargs", {})
-        if not isinstance(kwargs, dict):
-            raise ValueError(f"{where}: kwargs is a mapping")
-        for key, argument in kwargs.items():
-            _name(key, f"{where}: kwarg")
-            _check(argument, where)
-        if publish:
-            _name(value.get("publish", ""), f"{where}: publish")
-        return
     for key, item in value.items():
-        if not isinstance(key, (str, int, float)):
-            raise ValueError(f"{where}: a literal mapping key is a string or a number")
-        _check(item, where)
+        if isinstance(key, bool) or not isinstance(key, (str, int, float)):
+            raise ValueError(f"{where}: a mapping key is a string or a number")
+        if isinstance(key, str) and (key in _STATEMENTS or keyword.iskeyword(key)):
+            raise ValueError(f"{where}: {key!r} names a statement; a value holds no statements")
+        if key == "reason":
+            raise ValueError(f"{where}: a reason belongs to a whole value, not inside one")
+        _check(item, where, member=True)
 
 
-class Preset(ContractModel):
-    """A keyword value this template opines, and why."""
+def _find(options: Any, where: str) -> None:
+    if not isinstance(options, dict):
+        raise ValueError(f"{where}: find takes a mapping of search options")
+    for key, option in options.items():
+        _name(key, f"{where}: find option")
+        _check(option, where)
 
-    value: Any
-    reason: str = Field(min_length=1)
+
+def _ref(target: Any, where: str) -> None:
+    _name(target, f"{where}: a ref names a value, and")
+
+
+def _text(text: Any, where: str) -> None:
+    if not isinstance(text, str):
+        raise ValueError(f"{where}: text is a string")
+
+
+class Outputs(ContractModel):
+    """What the run publishes and what describes it."""
+
+    #: Each published read: ``{<how it is published>: <the read>}`` or ``{<how>: [<the read>, {values}]}``.
+    reads: list[dict[str, Any]] = Field(default_factory=list)
+    captions: dict[str, str] = Field(default_factory=dict)
+    #: ``[quantity, class]`` pairs the resolution sensitivity reads.
+    sensitivity: list[list[str]] = Field(default_factory=list)
 
 
 class TemplateSearch(ContractModel):
@@ -92,25 +113,12 @@ class TemplateSearch(ContractModel):
 
 
 class TemplateFile(ContractModel):
-    """One template. ``model`` is the bare model it is values over; every other key assigns that model's declared names."""
+    """One template: ``model`` is the bare model it is values over; ``values`` assigns that model's declared names."""
 
     model: str
-    review_title: str
-    #: Input name -> a ``find`` node, a ``call`` node or a literal.
-    inputs: dict[str, Any] = Field(default_factory=dict)
-    #: The engine's named mesh recipe.
-    mesh_recipe: str | None = None
-    #: Keyword name -> a literal value.
-    keywords: dict[str, Any] = Field(default_factory=dict)
-    #: Keyword name -> a value and the reason this template states it.
-    presets: dict[str, Preset] = Field(default_factory=dict)
-    #: Composite name -> a ``call`` node, or a list of them.
-    composites: dict[str, Any] = Field(default_factory=dict)
-    #: Each published read: a ``call`` node naming its builder and the method that publishes it.
-    outputs: list[dict[str, Any]] = Field(default_factory=list)
-    captions: dict[str, str] = Field(default_factory=dict)
-    #: ``[quantity, class]`` pairs the resolution sensitivity reads.
-    sensitivity: list[list[str]] = Field(default_factory=list)
+    #: Name -> a value, or ``{value: <a value>, reason: <why this template states it>}``.
+    values: dict[str, Any]
+    outputs: Outputs = Field(default_factory=Outputs)
     search: TemplateSearch
 
     @field_validator("model")
@@ -120,31 +128,28 @@ class TemplateFile(ContractModel):
 
     @model_validator(mode="after")
     def _values(self) -> "TemplateFile":
-        for section in (self.inputs, self.keywords, self.composites):
-            for key in section:
-                _name(key, "name")
-        for key, value in self.inputs.items():
-            _check(value, f"inputs.{key}")
-        for key, value in self.keywords.items():
-            _check(value, f"keywords.{key}")
-        for key, preset in self.presets.items():
-            _name(key, "preset")
-            _check(preset.value, f"presets.{key}")
-        for key, value in self.composites.items():
-            nodes = value if isinstance(value, list) else [value]
-            for node in nodes:
-                if not (isinstance(node, dict) and "call" in node):
-                    raise ValueError(f"composites.{key}: a composite is a call node or a list of them")
-                _check(node, f"composites.{key}")
-        for index, node in enumerate(self.outputs):
-            if "call" not in node or "publish" not in node:
-                raise ValueError(f"outputs[{index}]: an output names its call and how it is published")
-            _check(node, f"outputs[{index}]", publish=True)
-        overlap = (set(self.keywords) & set(self.presets)) | (set(self.keywords) & set(self.composites)) | (
-            set(self.presets) & set(self.composites))
-        if overlap:
-            raise ValueError(f"{sorted(overlap)} is stated twice")
-        for pair in self.sensitivity:
+        names = frozenset(self.values)
+        for key, held in self.values.items():
+            _name(key, "value")
+            where = f"values.{key}"
+            if isinstance(held, dict) and "reason" in held:
+                if set(held) != {"value", "reason"} or not isinstance(held["reason"], str) or not held["reason"].strip():
+                    raise ValueError(f"{where}: a reasoned value is {{value, reason}} with the reason stated")
+                held = held["value"]
+            _check(held, where)
+            for string in bare_references(held, names, key):
+                raise ValueError(f"{where}: {string!r} is the name of another value; mark it {{ref: {string}}}, "
+                                 f"or {{text: {string}}} when it is only text")
+        for index, entry in enumerate(self.outputs.reads):
+            where = f"outputs.reads[{index}]"
+            if len(entry) != 1:
+                raise ValueError(f"{where}: a read names how it is published and nothing else")
+            ((how, read),) = entry.items()
+            _name(how, f"{where}: how it is published")
+            _check(read, where)
+            for string in bare_references(read, names):
+                raise ValueError(f"{where}: {string!r} is the name of a value; mark it {{ref: {string}}}")
+        for pair in self.outputs.sensitivity:
             if len(pair) != 2:
                 raise ValueError("a sensitivity entry is [quantity, class]")
         return self

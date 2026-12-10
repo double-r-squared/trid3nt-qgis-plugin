@@ -1,6 +1,5 @@
 model: mf6_gwf
-review_title: Review the aquifer, its recharge and its drains
-inputs:
+values:
   domain: {find: {data_class: hydrography, kind: basin}}
   bed: {find: {data_class: terrain}}
   streams: {find: {data_class: hydrography, of: flowline network, geometry: polyline}}
@@ -8,81 +7,85 @@ inputs:
   river_areas: {find: {data_class: hydrography, of: river areas, geometry: polygon}}
   thickness: {find: {data_class: aquifer property, of: aquifer_saturated_thickness}}
   conductivity:
-    call: layered_conductivity
-    args:
-      - find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}
-      - find: {data_class: aquifer property, of: aquifer_layer_elevation}
+    layered_conductivity:
+    - {find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}}
+    - {find: {data_class: aquifer property, of: aquifer_layer_elevation}}
   water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
   recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
   observe: {find: {data_class: groundwater level, geometry: point}}
-mesh_recipe: BED_TRIANGLES
-keywords:
+  mesh_recipe: {BED_TRIANGLES: null}
   DISV_LENGTH_UNITS: meters
   TDIS_TIME_UNITS: days
   NPF_SAVE_FLOWS: true
   OC_HEAD_FILERECORD: gwf.hds
   OC_BUDGET_FILERECORD: gwf.cbc
   OC_SAVERECORD: [[HEAD, ALL], [BUDGET, ALL]]
-  Aquifer: {thickness: thickness, conductivity: conductivity, water_table: water_table}
-  Recharge: {geometry: domain, layer: 1, rate: recharge}
-  Wells: {geometry: well, layer: 1, rate: well_rate}
-presets:
-  Periods:
-    value: [[1.0, 1, 1.0]]
-    reason: "one steady period: no storage package, so the length marches nothing"
-  NPF_ICELLTYPE:
-    value: 1
-    reason: "an unconfined water table is the question"
+  Aquifer: {thickness: {ref: thickness}, conductivity: {ref: conductivity}, water_table: {ref: water_table}}
+  Recharge: {geometry: {ref: domain}, layer: 1, rate: {ref: recharge}}
+  Wells: {geometry: {ref: well}, layer: 1, rate: {ref: well_rate}}
+  Periods: {value: [[1.0, 1, 1.0]], reason: 'one steady period: no storage package, so the length marches nothing'}
+  NPF_ICELLTYPE: {value: 1, reason: an unconfined water table is the question}
   NAM_NEWTONOPTIONS:
     value: NEWTON
-    reason: "Under the standard formulation a convertible cell an iterate drops below its bottom goes dry and never rewets, and a steady water table dries whole; Newton-Raphson over measured terrain converges only under the complex solver preset"
+    reason: Under the standard formulation a convertible cell an iterate drops below its bottom goes dry and never rewets, and a steady water table dries whole; Newton-Raphson over measured terrain converges only under the complex solver preset
   IMS_COMPLEXITY:
     value: COMPLEX
-    reason: "Under the standard formulation a convertible cell an iterate drops below its bottom goes dry and never rewets, and a steady water table dries whole; Newton-Raphson over measured terrain converges only under the complex solver preset"
+    reason: Under the standard formulation a convertible cell an iterate drops below its bottom goes dry and never rewets, and a steady water table dries whole; Newton-Raphson over measured terrain converges only under the complex solver preset
   IMS_OUTER_DVCLOSE:
-    value: 1.0e-4
-    reason: "the preset's 0.1 m outer closure leaves a placed lake's budget open (71 percent short on the Des Moines lake); the published complex-preset stream model closes at 1e-4 over up to 2000 outer iterations (ex-gwf-sfr-p01b)"
+    value: 0.0001
+    reason: the preset's 0.1 m outer closure leaves a placed lake's budget open (71 percent short on the Des Moines lake); the published complex-preset stream model closes at 1e-4 over up to 2000 outer iterations (ex-gwf-sfr-p01b)
   IMS_OUTER_MAXIMUM:
     value: 2000
-    reason: "the preset's 0.1 m outer closure leaves a placed lake's budget open (71 percent short on the Des Moines lake); the published complex-preset stream model closes at 1e-4 over up to 2000 outer iterations (ex-gwf-sfr-p01b)"
+    reason: the preset's 0.1 m outer closure leaves a placed lake's budget open (71 percent short on the Des Moines lake); the published complex-preset stream model closes at 1e-4 over up to 2000 outer iterations (ex-gwf-sfr-p01b)
   Drains:
-    value: {geometry: streams, unless: stream_width, layer: 1, elevation: bed, conductance: drain_conductance}
-    reason: "at the land surface: a stream drains the aquifer wherever the head stands above its bed"
+    value:
+      geometry: {ref: streams}
+      unless: {ref: stream_width}
+      layer: 1
+      elevation: {ref: bed}
+      conductance: {ref: drain_conductance}
+    reason: 'at the land surface: a stream drains the aquifer wherever the head stands above its bed'
   Streams:
     value:
-      geometry: streams
-      when: stream_width
+      geometry: {ref: streams}
+      when: {ref: stream_width}
       layer: 1
-      name: streams
-      width: stream_width
+      name: {text: streams}
+      width: {ref: stream_width}
       slope: {field: slope}
-      bed_top: bed
-      bed_thickness: stream_bed_thickness
-      bed_conductivity: stream_bed_k
-      manning: stream_manning
-    reason: "where a width is stated the lines are routed streams at the same land surface, in place of the drains"
+      bed_top: {ref: bed}
+      bed_thickness: {ref: stream_bed_thickness}
+      bed_conductivity: {ref: stream_bed_k}
+      manning: {ref: stream_manning}
+    reason: where a width is stated the lines are routed streams at the same land surface, in place of the drains
   Lakes:
     value:
-      geometry: waterbodies
-      stage: {surface: bed}
-      bottom: lake_bottom
-      leakance: lake_leakance
+      geometry: {ref: waterbodies}
+      stage: {surface: {ref: bed}}
+      bottom: {ref: lake_bottom}
+      leakance: {ref: lake_leakance}
       name: lakes
-      into: {streams: streams, from_key: permanent_identifier, to_key: receives_from_waterbody, when: stream_width}
-    reason: "a lake stands at the flat water surface the bed paints inside its polygon; its bed leaks both ways\nwhere a width is stated, a lake drains into the line a flowline layer tagged by mark_lake_outlets leaves it by"
+      into:
+        streams: {text: streams}
+        from_key: permanent_identifier
+        to_key: receives_from_waterbody
+        when: {ref: stream_width}
+    reason: |-
+      a lake stands at the flat water surface the bed paints inside its polygon; its bed leaks both ways
+      where a width is stated, a lake drains into the line a flowline layer tagged by mark_lake_outlets leaves it by
   Rivers:
     value:
-      geometry: river_areas
-      flowlines: streams
+      geometry: {ref: river_areas}
+      flowlines: {ref: streams}
       layer: 1
-      stage: {surface: bed}
-      conductance: {leakance: river_leakance}
-      rbot: river_bottom
-    reason: "a river stands at the flat water surface the bed paints inside its polygon, and a drain in a cell it holds is not written"
+      stage: {surface: {ref: bed}}
+      conductance: {leakance: {ref: river_leakance}}
+      rbot: {ref: river_bottom}
+    reason: a river stands at the flat water surface the bed paints inside its polygon, and a drain in a cell it holds is not written
+  review_title: Review the aquifer, its recharge and its drains
 outputs:
-  - {call: mass_balance, publish: chart}
-  - {call: series, args: [HEAD], kwargs: {at: observe}, publish: note}
-captions: {mass_balance: water budget, HEAD: the water table at the observed well}
+  reads: [{chart: {mass_balance: {}}}, {note: {series: [HEAD, {at: {ref: observe}}]}}]
+  captions: {mass_balance: water budget, HEAD: the water table at the observed well}
 search:
   summary: The STEADY WATER TABLE of an unconfined aquifer under recharge, drained by its streams,
     with an optional pumping well.

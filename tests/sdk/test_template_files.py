@@ -1,29 +1,41 @@
-"""A template is one yaml document; every one expands and loads through the same rule set."""
+"""A template is one yaml document of values, outputs and search; every one expands and loads through the same rule set."""
 
 from __future__ import annotations
 
 import ast
+import copy
+import pathlib
 
 import pytest
 import yaml
 
 from trid3nt.assist.expansion import expand
 from trid3nt.entry_rows import FILE_TEMPLATES
-from trid3nt.templates import document, source
+from trid3nt.templates import _interface, document, source
 from trid3nt_contracts.template_file import TemplateFile
 
-_FIVE = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release",
-         "telemac_sediment_plume", "telemac_micropollutant_release")
+_NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
+          "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging")
+
+
+def _raw(name: str = "telemac_dye_release") -> dict:
+    return yaml.safe_load(FILE_TEMPLATES[name].read_text())
 
 
 def test_the_migrated_templates_are_exactly_the_yaml_files():
-    assert set(FILE_TEMPLATES) == set(_FIVE)
+    assert set(FILE_TEMPLATES) == set(_NAMES)
     for name, path in FILE_TEMPLATES.items():
         assert path.suffix == ".yaml" and path.stem == name
         assert [p.name for p in path.parent.glob(f"{name}*")] == [path.name]
 
 
-@pytest.mark.parametrize("name", _FIVE)
+@pytest.mark.parametrize("name", _NAMES)
+def test_a_yaml_is_its_model_its_values_its_outputs_and_its_search(name):
+    assert set(_raw(name)) <= {"model", "values", "outputs", "search"}
+    assert set(_raw(name)) >= {"model", "values", "search"}
+
+
+@pytest.mark.parametrize("name", _NAMES)
 def test_every_yaml_expands_into_flat_statements_and_registers(name):
     from trid3nt.templates import get
 
@@ -35,49 +47,123 @@ def test_every_yaml_expands_into_flat_statements_and_registers(name):
     assert workflow.name == name and workflow.template.__file__ == str(FILE_TEMPLATES[name])
 
 
-@pytest.mark.parametrize("name", _FIVE)
-def test_the_expansion_is_the_one_rule_set_of_the_engines_vocabulary(name):
+@pytest.mark.parametrize("name", _NAMES)
+def test_the_expansion_is_the_one_rule_set_of_the_engines_declarations(name):
     doc = document(name)
-    interface = __import__("trid3nt.templates", fromlist=["_vocabulary"])._vocabulary(doc.model)
-    assert expand(doc, interface).encode() == source(name)
+    interface = _interface(doc.model)
+    assert expand(doc, interface.vocabulary, [row.name for row in interface.rows]).encode() == source(name)
+
+
+@pytest.mark.parametrize("name", _NAMES)
+def test_every_value_is_assigned_once_by_its_name_and_every_reference_resolves(name):
+    doc = document(name)
+    statements = [line.split(" = ")[0] for line in source(name).decode().splitlines() if line.startswith("m.")]
+    assert [s for s in statements if s not in ("m.outputs", "m.captions", "m.sensitivity")] == [f"m.{n}" for n in doc.values]
+
+
+def test_the_expansion_knows_no_template():
+    root = pathlib.Path(FILE_TEMPLATES["telemac_rain_on_grid"]).parents[2]
+    text = (root / "assist" / "expansion.py").read_text() + (root / "templates" / "__init__.py").read_text()
+    assert not [name for name in _NAMES if name in text]
 
 
 def test_a_name_the_engine_does_not_list_refuses():
     doc = document("telemac_rain_on_grid")
     with pytest.raises(ValueError, match="vocabulary"):
-        expand(doc, {})
+        expand(doc, {}, [row.name for row in _interface(doc.model).rows])
+
+
+def test_a_reference_to_nothing_refuses_at_expansion():
+    doc = TemplateFile.model_validate(_raw() | {"values": {"x": {"ref": "nothing_declares_this"}}, "outputs": {}})
+    with pytest.raises(ValueError, match="names no value"):
+        expand(doc, {}, ["release"])
+    expand(TemplateFile.model_validate(_raw() | {"values": {"x": {"ref": "release"}}, "outputs": {}}), {}, ["release"])
+
+
+def test_a_bare_string_that_spells_an_engine_input_refuses_at_expansion():
+    doc = TemplateFile.model_validate(_raw() | {"values": {"x": {"find": {"at": "release"}}}, "outputs": {}})
+    with pytest.raises(ValueError, match="mark it"):
+        expand(doc, {}, ["release"])
 
 
 def test_the_registered_workflow_equals_the_loaded_expansion_of_each_yaml():
     from trid3nt.templates import get
     from trid3nt.workspace.template import load
 
-    for name in _FIVE:
+    for name in _NAMES:
         registered = get(name).fn.workflow
         again = load(source(name), FILE_TEMPLATES[name], name=name)
         assert [(r.name, repr(r.default)) for r in registered.inputs] == [(r.name, repr(r.default)) for r in again.inputs]
         assert repr(registered.template.STEERING.ASSERTED) == repr(again.template.STEERING.ASSERTED)
 
 
-def test_a_yaml_may_hold_only_values():
-    base = yaml.safe_load(FILE_TEMPLATES["telemac_rain_on_grid"].read_text())
+def test_a_marked_reference_expands_to_the_name_it_marks_and_a_text_stays_text():
+    text = source("modflow_water_table").decode()
+    assert "'geometry': 'streams'" in text and "'name': 'streams'" in text
+    assert "Sources(window_s='spill_duration_s')" in source("telemac_dye_release").decode()
+
+
+_BAD = {
+    "an unknown top-level key": lambda d: d.update(inputs={"x": 1}),
+    "a bare string naming another value": lambda d: d["values"].update(sources={"Sources": {"window_s": "spill_duration_s"}}),
+    "a ref with a second key": lambda d: d["values"].update(x={"ref": "domain", "also": 1}),
+    "a ref that is no name": lambda d: d["values"].update(x={"ref": "not a name"}),
+    "a find with a second key": lambda d: d["values"].update(x={"find": {"a": 1}, "b": 2}),
+    "a find that is no mapping": lambda d: d["values"].update(x={"find": "terrain"}),
+    "a text that is no string": lambda d: d["values"].update(x={"text": 3}),
+    "a call statement": lambda d: d["values"].update(x={"call": "Sources", "args": [1]}),
+    "a keyword as a key": lambda d: d["values"].update(x={"if": 1}),
+    "a reason inside a value": lambda d: d["values"].update(x={"a": 1, "reason": "why"}),
+    "a reasoned value without its reason": lambda d: d["values"].update(x={"value": 1, "reason": ""}),
+    "a reasoned value with a third key": lambda d: d["values"].update(x={"value": 1, "reason": "why", "also": 2}),
+    "an empty value": lambda d: d["values"].update(x=None),
+    "a value name that is no name": lambda d: d["values"].update({"two words": 1}),
+    "the old categories": lambda d: d.update(keywords={"SOLVER": 1}),
+    "a read that names two ways to publish": lambda d: d["outputs"]["reads"].append({"chart": {"series": ["T1"]}, "note": 1}),
+    "a sensitivity entry of three": lambda d: d["outputs"].update(sensitivity=[["a", "b", "c"]]),
+    "a bare name inside a read": lambda d: d["outputs"]["reads"].append({"chart": {"series": ["T1", {"at": "domain"}]}}),
+}
+
+
+@pytest.mark.parametrize("what", sorted(_BAD))
+def test_a_document_that_is_not_values_is_refused(what):
+    TemplateFile.model_validate(_raw())
+    bad = copy.deepcopy(_raw())
+    _BAD[what](bad)
+    with pytest.raises(ValueError):
+        TemplateFile.model_validate(bad)
+
+
+def test_a_value_may_carry_a_reason_and_a_text_may_spell_a_value_name():
+    base = _raw()
+    base["values"].update(x={"value": {"find": {"of": "terrain"}}, "reason": "why"}, y={"text": "domain"}, z={"ref": "domain"})
     TemplateFile.model_validate(base)
-    for bad in ({"inputs": {"x": {"find": {"a": 1}, "call": "f"}}},
-                {"keywords": {"1bad": 1}},
-                {"composites": {"x": 5}},
-                {"outputs": [{"call": "series"}]},
-                {"presets": {"X": {"value": 1}}}):
-        with pytest.raises(Exception):
-            TemplateFile.model_validate({**base, **bad})
+
+
+def test_a_value_may_name_itself_in_its_own_text():
+    base = _raw("modflow_water_table")
+    assert base["values"]["waterbodies"]["find"]["of"] == "waterbodies"
+    TemplateFile.model_validate(base)
 
 
 def test_no_template_package_holds_plumbing_for_a_migrated_template():
-    import pathlib
-
     root = pathlib.Path(FILE_TEMPLATES["telemac_rain_on_grid"]).parents[1]
     text = "\n".join(p.read_text() for p in root.rglob("*.py"))
-    for name in _FIVE:
+    for name in _NAMES:
         assert f'"{name}"' not in text and f"'{name}'" not in text
+    assert not [p for p in root.rglob("*") if p.name in ("corpus.yaml", "routing.yaml") and any(
+        n.split("telemac_")[-1] == p.parent.name for n in _NAMES)]
+
+
+def test_the_private_inputs_of_the_templates_are_the_engines():
+    import json
+
+    path = pathlib.Path(FILE_TEMPLATES["telemac_dye_release"]).parents[2] / "engines/telemac/modules/module_input/telemac2d.json"
+    section = json.loads(path.read_text())["inputs"]
+    assert not {"telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging"} & set(section)
+    assert {"sediment_gradation", "seed", "do_standard_mgl", "seed_point", "design_depth_m"} <= set(section["telemac2d"])
+    assert not [k for k in ("sediment_gradation", "seed", "do_standard_mgl", "design_depth_m", "dredge_end_s")
+                if "default" in section["telemac2d"][k]]
 
 
 def test_every_vocabulary_name_resolves_where_it_says():

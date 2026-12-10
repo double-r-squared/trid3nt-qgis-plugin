@@ -1,14 +1,16 @@
 """Expand a template's yaml into the case-script statements that declare the same model.
 
-Each key of the document maps to one rule below, the same for every template and engine; the
-engine only names where each callable and mesh recipe the document uses is imported from.
+One rule per kind of value, the same for every template and engine: a literal is itself, a ``find`` is
+the search, a ``ref`` or ``text`` is its string, and a mapping whose one key is a name in the engine's
+vocabulary is that thing with its own values. The engine only names where each such thing is imported
+from and which inputs it declares.
 """
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Any, Collection, Mapping
 
-from trid3nt_contracts.template_file import TemplateFile
+from trid3nt_contracts.template_file import TemplateFile, bare_references
 
 __all__ = ["expand"]
 
@@ -16,71 +18,97 @@ _WIDTH = 100
 _COMMENT = "#"
 
 
-def expand(doc: TemplateFile, vocabulary: Mapping[str, str]) -> str:
-    """The statements declaring ``doc``'s model, its imports first; a name the engine's vocabulary lacks refuses."""
-    used: dict[str, None] = {}
+def expand(doc: TemplateFile, vocabulary: Mapping[str, str], inputs: Collection[str] = ()) -> str:
+    """The statements declaring ``doc``'s model, its imports first; a name the engine does not declare refuses."""
+    writer = _Writer(vocabulary, frozenset(doc.values), frozenset(inputs))
     blocks: list[list[str]] = [[f"m = c.model({doc.model!r})"]]
-    blocks.append([f"m.{name} = {_render(value, used, 0, len(name) + 5)}" for name, value in doc.inputs.items()])
-    if doc.mesh_recipe is not None:
-        used[doc.mesh_recipe] = None
-        blocks.append([f"m.mesh_recipe = {doc.mesh_recipe}"])
-    blocks.append([f"m.{name} = {_render(value, used, 0, len(name) + 5)}" for name, value in doc.keywords.items()])
-    for name, preset in doc.presets.items():
-        blocks.append([*(f"{_COMMENT} {line}" for line in preset.reason.splitlines()),
-                       f"m.{name} = {_render(preset.value, used, 0, len(name) + 5)}"])
-    blocks.append([f"m.{name} = {_render(value, used, 0, len(name) + 5)}" for name, value in doc.composites.items()])
-    if doc.outputs:
-        blocks.append([f"m.outputs = {_outputs(doc.outputs, used)}"])
-    blocks.append([f"m.captions = {_render(doc.captions, used, 0, 13)}"] if doc.captions else [])
-    blocks.append([f"m.review_title = {doc.review_title!r}"])
-    if doc.sensitivity:
-        blocks.append([f"m.sensitivity = {tuple(tuple(pair) for pair in doc.sensitivity)!r}"])
-    return "\n".join(_imports(used, vocabulary) + ["", *_join(blocks)]) + "\n"
+    previous = False
+    for name, held in doc.values.items():
+        reason, value = (held["reason"], held["value"]) if isinstance(held, dict) and "reason" in held else ("", held)
+        for string in bare_references(value, writer.inputs - writer.values, name):
+            raise ValueError(f"values.{name}: {string!r} is the name of an input; mark it {{ref: {string}}}")
+        statement = [*(f"{_COMMENT} {line}" for line in reason.splitlines()),
+                     f"m.{name} = {writer.render(value, 0, len(name) + 5)}"]
+        if blocks[-1] != blocks[0] and not reason and not previous:
+            blocks[-1] += statement
+        else:
+            blocks.append(statement)
+        previous = bool(reason)
+    if doc.outputs.reads:
+        blocks.append([f"m.outputs = {writer.outputs(doc.outputs.reads)}"])
+    if doc.outputs.captions:
+        blocks.append([f"m.captions = {writer.render(doc.outputs.captions, 0, 13)}"])
+    if doc.outputs.sensitivity:
+        blocks.append([f"m.sensitivity = {tuple(tuple(pair) for pair in doc.outputs.sensitivity)!r}"])
+    lines = [line for index, block in enumerate(blocks) for line in ([""] if index else []) + block]
+    return "\n".join([*writer.imports(), "", *lines]) + "\n"
 
 
-def _join(blocks: list[list[str]]) -> list[str]:
-    lines: list[str] = []
-    for block in blocks:
-        if block:
-            lines += ([""] if lines else []) + block
-    return lines
+class _Writer:
+    def __init__(self, vocabulary: Mapping[str, str], values: frozenset[str], inputs: frozenset[str]):
+        self.vocabulary = vocabulary
+        self.values = values
+        self.inputs = inputs
+        self.used: dict[str, None] = {}
 
+    def imports(self) -> list[str]:
+        by_module: dict[str, list[str]] = {}
+        for name in self.used:
+            by_module.setdefault(self.vocabulary[name], []).append(name)
+        return [f"from {module} import {', '.join(sorted(names))}" for module, names in sorted(by_module.items())]
 
-def _imports(used: Mapping[str, None], vocabulary: Mapping[str, str]) -> list[str]:
-    by_module: dict[str, list[str]] = {}
-    for name in used:
-        if name not in vocabulary:
-            raise ValueError(f"{name!r} is not in the engine's vocabulary; it names {sorted(vocabulary)}.")
-        by_module.setdefault(vocabulary[name], []).append(name)
-    return [f"from {module} import {', '.join(sorted(names))}" for module, names in sorted(by_module.items())]
+    def outputs(self, reads: list[dict[str, Any]]) -> str:
+        items = []
+        for entry in reads:
+            ((how, body),) = entry.items()
+            read, *rest = body if isinstance(body, list) else [body]
+            items.append(f"{self._thing(read, 4, 0)}.{how}({', '.join(self._parts(rest, 4))})")
+        return "[\n" + "".join(f"    {item},\n" for item in items) + "]"
 
+    def render(self, value: Any, indent: int, offset: int) -> str:
+        """``indent`` is the column the statement's continuation lines sit at, ``offset`` what precedes this value on its line."""
+        if isinstance(value, dict) and "find" in value:
+            options = [f"{key}={self.render(item, indent + 4, len(key) + 1)}" for key, item in value["find"].items()]
+            return _fit("find(", options, ")", indent, offset)
+        if isinstance(value, dict) and "ref" in value:
+            if value["ref"] not in self.values | self.inputs:
+                raise ValueError(f"ref {value['ref']!r} names no value of the template and no input of the engine.")
+            return repr(value["ref"])
+        if isinstance(value, dict) and "text" in value:
+            return repr(value["text"])
+        if isinstance(value, dict) and self._declared(value):
+            return self._thing(value, indent, offset)
+        if isinstance(value, dict):
+            rows = [f"{self.render(key, 0, 0)}: {self.render(item, indent + 4, 0)}" for key, item in value.items()]
+            return _fit("{", rows, "}", indent, offset)
+        if isinstance(value, list):
+            return _fit("[", [self.render(item, indent + 4, 0) for item in value], "]", indent, offset)
+        return repr(value)
 
-def _outputs(nodes: list[dict[str, Any]], used: dict[str, None]) -> str:
-    items = [f"{_call(node, used, 4, 0)}.{node['publish']}()" for node in nodes]
-    return "[\n" + "".join(f"    {item},\n" for item in items) + "]"
+    def _declared(self, value: dict) -> bool:
+        return len(value) == 1 and next(iter(value)).split(".")[0] in self.vocabulary
 
+    def _thing(self, node: Any, indent: int, offset: int) -> str:
+        if not (isinstance(node, dict) and len(node) == 1):
+            raise ValueError(f"a read or a thing is one name with its values; got {node!r}.")
+        ((name, body),) = node.items()
+        head = name.split(".")[0]
+        if head not in self.vocabulary:
+            raise ValueError(f"{head!r} is not in the engine's vocabulary; it names {sorted(self.vocabulary)}.")
+        self.used[head] = None
+        if body is None:
+            return name
+        return _fit(f"{name}(", self._parts(body if isinstance(body, list) else [body], indent + 4), ")", indent, offset)
 
-def _call(node: Mapping[str, Any], used: dict[str, None], indent: int, offset: int) -> str:
-    name = node["call"]
-    used[name.split(".")[0]] = None
-    arguments = [_render(item, used, indent + 4, 0) for item in node.get("args", [])]
-    arguments += [f"{key}={_render(item, used, indent + 4, len(key) + 1)}" for key, item in node.get("kwargs", {}).items()]
-    return _fit(f"{name}(", arguments, ")", indent, offset)
+    def _parts(self, given: list[Any], indent: int) -> list[str]:
+        """Positional values, then a trailing mapping read as keyword values."""
+        stated = bool(given) and isinstance(given[-1], dict) and not self._plain(given[-1])
+        keywords = given[-1] if stated else {}
+        parts = [self.render(item, indent, 0) for item in (given[:-1] if stated else given)]
+        return parts + [f"{key}={self.render(item, indent, len(key) + 1)}" for key, item in keywords.items()]
 
-
-def _render(value: Any, used: dict[str, None], indent: int, offset: int) -> str:
-    """``indent`` is the column the statement's continuation lines sit at, ``offset`` what precedes this value on its line."""
-    if isinstance(value, dict) and "find" in value:
-        options = [f"{key}={_render(item, used, indent + 4, len(key) + 1)}" for key, item in value["find"].items()]
-        return _fit("find(", options, ")", indent, offset)
-    if isinstance(value, dict) and "call" in value:
-        return _call(value, used, indent, offset)
-    if isinstance(value, dict):
-        rows = [f"{_render(key, used, 0, 0)}: {_render(item, used, indent + 4, 0)}" for key, item in value.items()]
-        return _fit("{", rows, "}", indent, offset)
-    if isinstance(value, list):
-        return _fit("[", [_render(item, used, indent + 4, 0) for item in value], "]", indent, offset)
-    return repr(value)
+    def _plain(self, value: dict) -> bool:
+        return bool({"find", "ref", "text"} & set(value)) or self._declared(value)
 
 
 def _fit(opening: str, parts: list[str], closing: str, indent: int, offset: int) -> str:
