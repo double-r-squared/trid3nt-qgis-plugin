@@ -21,7 +21,7 @@ docstring: "Fetch a non-default 3DEP DEM resolution.\n\nWhat it does:\n    Pulls
   \ bbox required)\n        - ``\"2 arc-second\"`` (~60 m)\n        - ``\"5 meter\"`` (Alaska LiDAR mosaic).\n \
   \   max_tiles: Maximum number of TNM tiles allowed to intersect\n        the bbox. Default 10 (pfdf's default).\
   \ Range [1, 500] -- raise for larger 1 m / 1/9-arc-second mosaics; pfdf raises\n        if the live count exceeds\
-  \ this.\n\nReturns:\n    ``LayerURI`` pointing at a single-band COG in the cache bucket\n    ``s3://trid3nt-cache/cache/static-30d/3dep_extra/<key>.tif``.\n\
+  \ this.\n\nReturns:\n    ``LayerURI`` pointing at a single-band COG in the case's cache\n    ``s3://cache/cache/static-30d/3dep_extra/<key>.tif``.\n\
   \    ``layer_type=\"raster\"``, ``role=\"input\"``,\n ``units=\"meters\"`` (NAVD88 or\n    local vertical datum\
   \ depending on the resolution path; for v0.1\n    we report ``meters`` and surface CRS-level metadata in the COG\n\
   \    header rather than the LayerURI). Downstream tools consume the\n    COG as elevation input for slope / aspect\

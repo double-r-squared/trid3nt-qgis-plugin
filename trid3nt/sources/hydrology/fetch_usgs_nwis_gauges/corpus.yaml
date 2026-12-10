@@ -44,8 +44,8 @@ docstring: "Fetch REAL, OBSERVED USGS stream-gauge stations as a point FlatGeobu
   \ ``\"00060\"``\n        discharge into ``discharge_cfs`` / ``discharge_series``, ``\"00065\"``\n        gage\
   \ height into ``gage_height_ft`` / ``stage_series``,\n        ``\"00010\"`` WATER TEMPERATURE (deg C) into ``water_temp_c``\
   \ /\n        ``temp_series``. Omitted, the discharge-and-stage pair is read.\n        A code this tool reads into\
-  \ no column raises ``NwisInputError``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket:\n\
-  \    ``s3://trid3nt-cache/cache/dynamic-1h/usgs_nwis_gauges/<key>.fgb``\n    - ``layer_type=\"vector\"``, ``role=\"\
+  \ no column raises ``NwisInputError``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the case's cache:\n\
+  \    ``s3://cache/cache/dynamic-1h/usgs_nwis_gauges/<key>.fgb``\n    - ``layer_type=\"vector\"``, ``role=\"\
   primary\"`` ``units=\"mixed (cfs / ft)\"``.\n    - Geometry: Point at each gauge station's coordinates, EPSG:4326.\n\
   \    - ``bbox`` is set to the stations' extent so the client camera\n      auto-zooms (the layer renders via the\
   \ inline-GeoJSON vector path).\n    - Properties per station: the whole NWIS Site record under its own\n     \

@@ -19,7 +19,7 @@ docstring: "GCN250 global SCS curve-number raster for infiltration and runoff mo
   \ (str, default ``\"average\"``): SCS AMC condition.\n  ``\"dry\"`` = AMC-I (5-day antecedent below 1.4 in growing\
   \ season;\n  CN reduced ~10-20); ``\"average\"`` = AMC-II (design CN, default);\n  ``\"wet\"`` = AMC-III (5-day\
   \ antecedent above 2.1 in growing season;\n  CN raised ~10-15).\n\n**Returns:** A ``LayerURI`` pointing at a GeoTIFF\
-  \ in the cache bucket\n(``s3://trid3nt-cache/cache/static-30d/gcn250_curve_numbers/<key>.tif``).\n``layer_type=\"\
+  \ in the case's cache\n(``s3://cache/cache/static-30d/gcn250_curve_numbers/<key>.tif``).\n``layer_type=\"\
   raster\"``, ``role=\"primary\"``, ``units=\"curve_number\"``.\nEPSG:4326, int16 (0-100), nodata = 255, ~250 m\
   \ pixel size. Downstream\nhydraulic-model workflows should reproject to a metric CRS before\ningestion."
 caveats:

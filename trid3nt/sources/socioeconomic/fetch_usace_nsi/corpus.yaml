@@ -23,7 +23,7 @@ docstring: "USACE National Structure Inventory as a point FlatGeobuf -- building
   \ [-90, 90],\n        min < max on each axis. Span on each axis must be <= 1.0 degree\n        (NSI server-side\
   \ cap; oversized envelopes return 500). Example:\n        ``(-81.880, 26.620, -81.860, 26.660)`` for a Fort Myers\
   \ Beach\n        neighborhood (~0.02 deg, ~50-200 structures).\n\nReturns:\n    A ``LayerURI`` pointing at a FlatGeobuf\
-  \ of NSI Point features (one\n    per structure) at\n    ``s3://trid3nt-cache/cache/static-30d/usace_nsi/<key>.fgb``.\n\
+  \ of NSI Point features (one\n    per structure) at\n    ``s3://cache/cache/static-30d/usace_nsi/<key>.fgb``.\n\
   \    ``layer_type=\"vector\"``, ``role=\"primary\"``, ``units=None`` Each feature carries every field the NSI\
   \ returns under\n    the NSI's own name, among them:\n\n    - ``fd_id`` (int) -- NSI persistent feature ID.\n\
   \    - ``occtype`` (str) -- HAZUS occupancy class (``RES1``, ``RES3A``,\n      ``COM1``, ``IND1``, ``EDU1``, ...).\

@@ -21,7 +21,7 @@ docstring: "Fetch NOAA National Water Model streamflow as a point FlatGeobuf.\n\
   \ retention). For\n        ``short_range``, valid_time = cycle + forecast_hour, so the cycle\n        file is\
   \ computed as ``valid_time - forecast_hour``.\n    forecast_hour: Forecast lead in hours, 1-18 for ``short_range``;\n\
   \        ignored for ``analysis_assim`` (always 0). Default 0.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf\
-  \ in the cache bucket:\n    ``s3://trid3nt-cache/cache/dynamic-1h/nwm_streamflow/<key>.fgb``\n    - ``layer_type=\"\
+  \ in the case's cache:\n    ``s3://cache/cache/dynamic-1h/nwm_streamflow/<key>.fgb``\n    - ``layer_type=\"\
   vector\"``, ``role=\"primary\"`` ``units=\"m^3/s\"``.\n    - Geometry: Point at each NHDPlus reach centroid (LineString\
   \ midpoint\n      from NLDI), EPSG:4326.\n    - Properties per feature: ``feature_id`` (int, NHDPlus v2.1 COMID),\n\
   \      ``streamflow_cms`` (float, m^3/s), ``valid_time`` (ISO-8601 UTC),\n      ``product``. The ``feature_id``\

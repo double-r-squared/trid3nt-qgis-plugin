@@ -27,7 +27,7 @@ docstring: "Fetch river and stream flowline geometry for a bbox (OSM Overpass wa
   \ that dominate drained-agriculture / tiled-field landscapes), or\n  ``\"default\"`` / ``\"rivers\"`` / ``\"channels\"\
   `` (river+stream+canal).\n  ``ditch``/``drain`` are opt-in because they explode feature counts in\n  agricultural/urban\
   \ areas. Unknown tokens raise a typed input error.\n\n**Returns:**\nA ``LayerURI`` pointing at a FlatGeobuf of\
-  \ river/stream LineStrings in the\ncache bucket (``s3://trid3nt-cache/cache/static-30d/river_geometry/<key>.fgb``).\n\
+  \ river/stream LineStrings in the\ncache bucket (``s3://cache/cache/static-30d/river_geometry/<key>.fgb``).\n\
   ``layer_type=\"vector\"``, ``role=\"input\"``. The FlatGeobuf renders inline on\nthe map via the GeoJSON path\
   \ (``add_loaded_layer``). Properties per feature:\nevery OSM tag the way carries under its OSM name (``waterway``,\
   \ ``name``,\n``width``, ...) and ``osm_id`` (int)."

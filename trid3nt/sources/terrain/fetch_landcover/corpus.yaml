@@ -16,7 +16,7 @@ docstring: "Fetch landcover classification raster (NLCD or ESA WorldCover) for a
   ``): ``\"nlcd\"`` (default vintage)\n  or ``\"nlcd_YYYY\"`` (e.g. ``\"nlcd_2021\"``, ``\"nlcd_2019\"``,\n  ``\"nlcd_2016\"\
   ``) or ``\"esa_worldcover_2021\"`` (forward-looking). Bare\n  ``\"nlcd\"`` and ``\"nlcd_\"`` are accepted as aliases for\
   \ the default\n  vintage. Valid NLCD years: 2001, 2004, 2006, 2008, 2011, 2013, 2016,\n  2019, 2021.\n\n**Returns:**\nA\
-  \ ``LayerURI``: COG at ``s3://trid3nt-cache/cache/static-30d/landcover/<key>.tif``; ``units=\"nlcd_class_code\"``.\n``coverage_fraction``\
+  \ ``LayerURI``: COG at ``s3://cache/cache/static-30d/landcover/<key>.tif``; ``units=\"nlcd_class_code\"``.\n``coverage_fraction``\
   \ the share of the bbox holding a class, and\n``metadata_uri`` the response description the service answered with."
 caveats: []
 search_intents: []

@@ -19,7 +19,7 @@ docstring: "Fetch building footprints (polygons) for a bbox.\n\nUse this when: t
   Params:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n    source: ``\"osm\"`` (default, reliable\
   \ primary) or ``\"msft\"``\n        (best-effort fallback). The requested source is tried first; the\n       \
   \ tool falls back to the other on ``UpstreamAPIError``.\n\nReturns:\n    A ``LayerURI`` (``layer_type=\"vector\"\
-  ``) pointing at a FlatGeobuf in\n    the cache bucket:\n    ``s3://trid3nt-cache/cache/static-30d/buildings/<key>.fgb``.\n\
+  ``) pointing at a FlatGeobuf in\n    the case's cache:\n    ``s3://cache/cache/static-30d/buildings/<key>.fgb``.\n\
   \    The ``name`` and ``layer_id`` reflect the source actually used."
 caveats:
 - OSM Overpass building footprints (ways + multipolygon relations) intersecting the bbox, kept whole (never clipped)

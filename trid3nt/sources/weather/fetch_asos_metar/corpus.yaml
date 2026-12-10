@@ -26,8 +26,8 @@ docstring: "Fetch ASOS/METAR surface weather observations as a point FlatGeobuf.
   \ grown by this radius.\n    end_time: End of observation window as ISO-8601 date or datetime\n        (e.g. ``\"\
   2024-09-28\"``). Defaults to current UTC time when omitted.\n        Wide windows (> 30 days x many stations)\
   \ may produce large payloads\n        (> 25 MB); the payload-warning system will surface a confirmation\n    \
-  \    prompt before fetching.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket:\n   \
-  \ ``s3://trid3nt-cache/cache/dynamic-1h/asos_metar/<key>.fgb``\n    - ``layer_type=\"vector\"``, ``role=\"context\"\
+  \    prompt before fetching.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the case's cache:\n   \
+  \ ``s3://cache/cache/dynamic-1h/asos_metar/<key>.fgb``\n    - ``layer_type=\"vector\"``, ``role=\"context\"\
   ``, ``units=\"mixed\"``\n      (temperature in degF, wind in knots, pressure in inHg/hPa,\n      visibility in\
   \ miles -- standard ASOS/METAR units).\n    - Geometry: Point at each ASOS station's coordinates, EPSG:4326.\n\
   \    - Properties per observation: every column the IEM service holds,\n      under its own name: ``station``\

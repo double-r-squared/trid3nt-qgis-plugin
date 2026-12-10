@@ -20,7 +20,7 @@ docstring: "Fetch USFS canopy base height (CBH) or canopy bulk density (CBD) ras
   \ land.\n            Used by fire models as the height at which crown-fire\n            transition can begin.\n\
   \        ``\"cbd\"``: canopy bulk density, kg/m3 x 100 (S16 scaled\n            integer). Pixel 12 -> 0.12 kg/m3.\
   \ Value 0 = non-burnable.\n            Used by fire models to compute crown-fire rate of spread.\n\nReturns:\n\
-  \    ``LayerURI`` pointing at a GeoTIFF in the cache bucket:\n    ``s3://trid3nt-cache/cache/static-30d/usfs_canopy_fuels/<key>.tif``\n\
+  \    ``LayerURI`` pointing at a GeoTIFF in the case's cache:\n    ``s3://cache/cache/static-30d/usfs_canopy_fuels/<key>.tif``\n\
   \    The raster is ``layer_type=\"raster\"``, ``role=\"primary\"``, with\n    ``units`` set to ``\"m * 10\"``\
   \ for CBH or ``\"kg/m^3 * 100\"`` for CBD.\n    Downstream fire-spread models consume the raw S16 pixel values;\n\
   \    divide by 10 (CBH) or 100 (CBD) to get SI units.\n\nCross-tool dependencies:\n    - Paired with ``fetch_landfire_fuels``\

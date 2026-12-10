@@ -19,7 +19,7 @@ docstring: "Global Tide and Surge Model v3.0 Tier-2 coastal water-level fetcher.
   \ in EPSG:4326. Required;\n  ``supports_global_query=False`` -- global time-series is GB-scale.\n- ``start_date``:\
   \ ISO YYYY-MM-DD inclusive (see the coverage row for the window).\n- ``end_date``: ISO YYYY-MM-DD inclusive. Hard\
   \ cap 366 days from start.\n- ``output``: ``\"water_level\"`` (default, tide + surge; canonical\n  hydraulic model\
-  \ input) or ``\"surge_only\"`` (meteorological residual only).\n\n**Returns:**\n\n``LayerURI`` pointing at ``s3://trid3nt-cache/cache/static-30d/gtsm/<key>.fgb``.\n\
+  \ input) or ``\"surge_only\"`` (meteorological residual only).\n\n**Returns:**\n\n``LayerURI`` pointing at ``s3://cache/cache/static-30d/gtsm/<key>.fgb``.\n\
   FlatGeobuf, Point geometry (EPSG:4326), one feature per GTSM gauge.\nFeature attributes: ``gauge_id``, ``lon``,\
   \ ``lat``, ``time_start``,\n``time_end``, ``n_timesteps``, ``wl_min_m`` / ``wl_max_m`` / ``wl_mean_m``\n(m), ``output``,\
   \ ``series`` (JSON of ``{time, value}`` readings).\n``layer_type=\"vector\"``, ``role=\"primary\"``, ``units=\"\

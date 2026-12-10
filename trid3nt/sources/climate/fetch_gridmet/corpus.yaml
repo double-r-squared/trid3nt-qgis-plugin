@@ -20,7 +20,7 @@ docstring: "gridMET daily gridded meteorology.\n\nFetches a daily gridded meteor
   \ / ``rmax`` (daily min/max relative humidity, Percent),\n    ``pr`` (daily precipitation, mm),\n    ``srad``\
   \ (downward shortwave radiation, W m-2).\n  start_date: ISO YYYY-MM-DD; inclusive.\n  end_date: ISO YYYY-MM-DD;\
   \ inclusive. Must be <= today. Hard cap\n    366 days from start_date.\n\nReturns:\n  ``LayerURI`` pointing at\
-  \ a COG in the cache bucket\n  (``s3://trid3nt-cache/cache/static-30d/gridmet/<key>.tif``).\n  Single-band float32\
+  \ a COG in the case's cache\n  (``s3://cache/cache/static-30d/gridmet/<key>.tif``).\n  Single-band float32\
   \ EPSG:4326 raster, time-mean across the date\n  window, clipped to bbox. ``layer_type=\"raster\"``, ``role=\"\
   primary\"``,\n  ``units`` per variable.\n\nCross-tool dependencies:\n  Consumes admin polygons from ``fetch_administrative_boundaries_state, fetch_administrative_boundaries_county, fetch_administrative_boundaries_place, fetch_administrative_boundaries_cdp, fetch_administrative_boundaries_zcta``.\
   \ Feeds raster outputs to AOI\n  zonal stats and clips in the session, and fire-danger composers. Sibling\n  fetchers:\

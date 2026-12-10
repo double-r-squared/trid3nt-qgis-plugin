@@ -53,8 +53,8 @@ docstring: |-
     user-approved retry target).
 
   **Returns:**
-  A ``LayerURI`` pointing at a Cloud-Optimized GeoTIFF in the cache bucket
-  (``s3://trid3nt-cache/cache/static-30d/dem/<key>.tif``).
+  A ``LayerURI`` pointing at a Cloud-Optimized GeoTIFF in the case's cache
+  (``s3://cache/cache/static-30d/dem/<key>.tif``).
   CRS: the UTM zone of the AOI centre; units: meters above NAVD88.
   Fields consumed downstream: ``uri`` -> by hydraulic model setup and
   the QGIS plugin's native rendering;-> map rendering. The grid's extent, cell and

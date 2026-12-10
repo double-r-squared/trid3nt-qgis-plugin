@@ -29,7 +29,7 @@ docstring: "Fetch active National Weather Service alerts -- nationwide, or preci
   \ scope. Accepts\n  a 2-letter code (``\"TX\"``) or full name (``\"Texas\"``, case-insensitive).\n  None means\
   \ nationwide. Unrecognized values raise a non-retryable input\n  error (cities/counties are NOT valid -- geocode\
   \ or use\n  ``fetch_nws_event`` for those).\n\n**Returns:**\nA ``LayerURI`` pointing at a FlatGeobuf in the cache\
-  \ bucket:\n``s3://trid3nt-cache/cache/dynamic-1h/nws_alerts_conus/<key>.fgb``\ncontaining the alert polygons.\
+  \ bucket:\n``s3://cache/cache/dynamic-1h/nws_alerts_conus/<key>.fgb``\ncontaining the alert polygons.\
   \ Every property the NWS alert carries is\nkept under NWS's own name (``event``, ``headline``, ``description``,\n\
   ``severity``, ``urgency``, ``certainty``, ``effective``, ``onset``,\n``ends``, ``expires``, ``sent``, ``sender``,\
   \ ``senderName``, ``areaDesc``,\n``instruction``, ``response``, ``messageType``, ``status``, ``scope``,\n``geocode.SAME``,\

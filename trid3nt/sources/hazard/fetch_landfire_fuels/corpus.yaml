@@ -20,7 +20,7 @@ docstring: "Fetch LANDFIRE fuels and vegetation raster for a bounding box.\n\n**
   \ + 91/92/93/98/99 special classes),\n  ``\"fbfm13\"`` (Anderson 13; codes 1-13 + specials), ``\"cbh\"`` (canopy\n\
   \  base height, m x 10 scaled int), ``\"cbd\"`` (canopy bulk density,\n  kg/m^3 x 100 scaled int), ``\"cc\"``\
   \ (canopy cover, percent int),\n  ``\"ch\"`` (canopy height, m x 10 scaled int).\n\n**Returns:** A ``LayerURI``\
-  \ pointing at a GeoTIFF in the cache bucket\n(``s3://trid3nt-cache/cache/static-30d/landfire_fuels/<key>.tif``).\n\
+  \ pointing at a GeoTIFF in the case's cache\n(``s3://cache/cache/static-30d/landfire_fuels/<key>.tif``).\n\
   ``layer_type=\"raster\"``, ``role=\"primary\"``. ``units`` is populated for\ncontinuous canopy layers (``\"m *\
   \ 10\"`` / ``\"kg/m^3 * 100\"``), ``None``\nfor categorical fuel-model layers. EPSG:4326, 30 m native resolution."
 caveats:

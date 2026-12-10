@@ -14,7 +14,7 @@ docstring: "Fetch WorldPop gridded population for a bbox as a raster COG.\n\nUse
   \      ~4 GB upstream whole-country download per cache miss (WorldPop does not\n        support HTTP range requests),\
   \ so 100m is opt-in for its cost. Distinct\n        cache keys per resolution (100m vs 1km do not collide).\n\n\
   Returns:\n    A ``LayerURI`` (``layer_type=\"raster\"``, ``role=\"input\"``,\n    ``units=\"people\"``) pointing\
-  \ at a\n    single-band Cloud-Optimized GeoTIFF in the cache bucket\n    ``s3://trid3nt-cache/cache/static-30d/population/<key>.tif``\
+  \ at a\n    single-band Cloud-Optimized GeoTIFF in the case's cache\n    ``s3://cache/cache/static-30d/population/<key>.tif``\
   \ (units = people\n    per cell at the selected resolution).\n\nCross-tool dependencies:\n    - Downstream of:\
   \ ``geocode_location`` (provides the bbox).\n    - Upstream of: ``compute_exposure_summary`` (population-in-footprint\
   \ sum),\n      structural loss exposure, any population-at-risk workflow step.\n    - Pairs with: ``fetch_buildings``\

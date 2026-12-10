@@ -33,7 +33,7 @@ docstring: "Fetch RAWS fire-weather station observations as a point FlatGeobuf.\
   \ a nearer station.\n    end_time: End date as ISO-8601 string. Defaults to today (UTC).\n        Maximum window\
   \ is ``_MAX_DATE_RANGE_DAYS`` (14 days) per call.\n        Wider historical windows should be requested in separate\
   \ calls\n        to avoid large per-station fan-out.\n\n**Returns:**\n\n    ``LayerURI`` pointing at a FlatGeobuf\
-  \ in the cache bucket:\n    ``s3://trid3nt-cache/cache/dynamic-1h/raws_weather/<key>.fgb``\n    - ``layer_type=\"\
+  \ in the case's cache:\n    ``s3://cache/cache/dynamic-1h/raws_weather/<key>.fgb``\n    - ``layer_type=\"\
   vector\"``, ``role=\"context\"``, ``units=\"mixed\"``.\n    - Geometry: Point at each RAWS station's coordinates,\
   \ EPSG:4326.\n    - Properties per observation: every field the IEM network record of\n      the station states\
   \ (``sid``, ``sname``, ``state``, ``network``,\n      ``elevation`` (m), ``archive_begin``, ``wfo``, ``county``,\

@@ -30,7 +30,7 @@ docstring: "Fetch NOAA CO-OPS tide-station water levels, predictions or water te
   \  decomposing the observed signal into tide vs surge residual.\n        - ``\"water_temperature\"``: the observed\
   \ water temperature at the\n          gauge, in degrees Celsius, at the sensor's own 6-minute cadence and\n  \
   \        on no datum. Only SOME stations carry the sensor.\n\n**Returns:**\n    ``LayerURI`` pointing at a FlatGeobuf\
-  \ in the cache bucket:\n    ``s3://trid3nt-cache/cache/dynamic-1h/noaa_coops_tides/<key>.fgb``\n    Each feature\
+  \ in the case's cache:\n    ``s3://cache/cache/dynamic-1h/noaa_coops_tides/<key>.fgb``\n    Each feature\
   \ is a Point at the station location (EPSG:4326) with\n    attributes: the station catalog's whole record under\
   \ its own names (``id`` the 7-digit\n    CO-OPS ID, ``name``, ``lat``, ``lng``, ``state``, ...), then ``product``,\
   \ ``datum`` (always \"MLLW\"),\n    ``time_start`` / ``time_end`` (ISO-8601 UTC), ``n_timesteps`` (int),\n   \

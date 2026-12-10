@@ -29,7 +29,7 @@ docstring: "Copernicus ERA5 global reanalysis fetcher: historical hourly wind / 
   ``,\n  ``\"2m_temperature\"``, ``\"total_precipitation\"``, ``\"runoff\"``,\n  ``\"significant_height_of_combined_wind_waves_and_swell\"\
   ``. For any\n  non-directional wind question pass ``\"10m_wind_speed\"``.\n- ``start_date`` (str): ISO YYYY-MM-DD\
   \ inclusive.\n- ``end_date`` (str): ISO YYYY-MM-DD inclusive. Hard cap 366 days from start.\n\n**Returns:** A\
-  \ ``LayerURI`` pointing at a float32 COG in the cache bucket\n(``s3://trid3nt-cache/cache/static-30d/era5/<key>.tif``)\n\
+  \ ``LayerURI`` pointing at a float32 COG in the case's cache\n(``s3://cache/cache/static-30d/era5/<key>.tif``)\n\
   carrying the time-mean of the requested variable, clipped to bbox.\n``layer_type=\"raster\"``, ``role=\"primary\"\
   ``. Units: ``\"m s-1\"`` for\nwind, ``\"K\"`` for temperature, ``\"m\"`` for precipitation / runoff /\nwave height.\
   \ EPSG:4326."

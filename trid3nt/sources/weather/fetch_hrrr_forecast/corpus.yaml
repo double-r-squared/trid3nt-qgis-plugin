@@ -31,7 +31,7 @@ docstring: "NOAA HRRR 3 km short-term weather forecast -- Tier-1 fetcher.\n\nWha
   \      the +1 h slice (HRRR analysis-time slices live in a separate\n        ``_anl.zarr`` not exposed here).\
   \ Default ``1``.\n    cycle: optional ISO-8601 cycle timestamp like ``\"2026-06-09T00:00:00Z\"``\n        to pin\
   \ a specific cycle. Default ``None`` -> use the most recent\n        published cycle (walks backward up to 6 h\
-  \ from current UTC).\n\nReturns:\n    A ``LayerURI`` pointing at a COG in the cache bucket\n    ``s3://trid3nt-cache/cache/dynamic-1h/hrrr/<key>.tif``\n\
+  \ from current UTC).\n\nReturns:\n    A ``LayerURI`` pointing at a COG in the case's cache\n    ``s3://cache/cache/dynamic-1h/hrrr/<key>.tif``\n\
   \    carrying the requested variable's forecast slice, EPSG:4326,\n    float32, NaN nodata. ``layer_type=\"raster\"\
   ``, ``role=\"primary\"``,\n    ``units`` per the variable (``\"K\"``, ``\"m s-1\"``, ``\"kg m-2\"``).\n    Downstream\
   \ consumers (a session snippet or algorithm,\n    rainfall-runoff forcing composers) read the COG and treat it\

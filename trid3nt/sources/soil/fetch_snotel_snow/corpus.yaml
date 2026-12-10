@@ -17,7 +17,7 @@ docstring: "Fetch REAL, OBSERVED NRCS SNOTEL/SCAN snow stations as a point FlatG
   \ in EPSG:4326. The tool\n        fetches the active SNTL+SCAN catalog and filters to this bbox\n        client-side\
   \ (there is no service-side bbox parameter). Choose a\n        mountain region; lowland bboxes have no SNOTEL\
   \ coverage and raise\n        ``SnotelNoStationsError``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf\
-  \ in the cache bucket:\n    ``s3://trid3nt-cache/cache/dynamic-1h/snotel_snow/<key>.fgb``\n    - ``layer_type=\"\
+  \ in the case's cache:\n    ``s3://cache/cache/dynamic-1h/snotel_snow/<key>.fgb``\n    - ``layer_type=\"\
   vector\"``, ``role=\"primary\"``.\n    - Geometry: Point at each station's coordinates, EPSG:4326.\n    - ``bbox``\
   \ is set to the stations' extent so the client camera\n      auto-zooms (the layer renders via the inline-GeoJSON\
   \ vector path).\n    - Properties per station: every field the AWDB catalog states for\n      it, under its own\

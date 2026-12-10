@@ -35,7 +35,7 @@ docstring: "NOAA HRRR-Smoke 3 km smoke / aerosol forecast -- Tier-1 CONUS fetche
   \ in the ``fcst``\n        zarr). Default ``1``.\n    cycle: optional ISO-8601 cycle timestamp like\n        ``\"\
   2026-06-09T00:00:00Z\"`` to pin a specific cycle. Default\n        ``None`` -> use the most recent published cycle\
   \ (walks backward\n        up to 6 h from current UTC).\n\nReturns:\n    A ``LayerURI`` pointing at a COG in the\
-  \ cache bucket\n    ``s3://trid3nt-cache/cache/dynamic-1h/hrrr_smoke/<key>.tif``\n    carrying the requested variable's\
+  \ cache bucket\n    ``s3://cache/cache/dynamic-1h/hrrr_smoke/<key>.tif``\n    carrying the requested variable's\
   \ forecast slice, EPSG:4326,\n    float32, NaN nodata. ``layer_type=\"raster\"``, ``role=\"primary\"``,\n    ``units``\
   \ per the variable (``\"kg m-3\"``, ``\"kg m-2\"``, or ``\"1\"``).\n    Downstream consumers (a session snippet\
   \ or algorithm)\n    read the COG and treat it as a\n    single-band scalar field.\n\nCross-tool dependencies:\n\
