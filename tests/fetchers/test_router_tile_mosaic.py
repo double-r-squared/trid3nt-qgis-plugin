@@ -90,7 +90,7 @@ def test_stac_items_are_the_tiles_the_row_mosaics(monkeypatch):
                               (box(-124.2, 40.7, -124.1, 40.8), None)])
     seen = {}
 
-    def merged(sources, target_crs, bbox, *, source=""):
+    def merged(sources, target_crs, bbox, *, source="", datum=None):
         seen.update(sources=sources, target_crs=target_crs)
         return np.ones((2, 2), dtype="float32"), "T", target_crs, [True], np.zeros((2, 2), dtype="int32")
 
@@ -117,7 +117,7 @@ def _read_cached(monkeypatch, footprints, winner):
     _stac_items(monkeypatch, [(f, f"https://x/dem/{n}.tif") for n, f in enumerate(footprints)])
     calls = []
 
-    def merged(sources, target_crs, bbox, *, source=""):
+    def merged(sources, target_crs, bbox, *, source="", datum=None):
         calls.append(1)
         return (np.ones(winner.shape, dtype="float32"), from_origin(0.0, 1.0, 0.5, 0.5), "EPSG:4326",
                 [True] * len(sources), winner)
@@ -226,7 +226,50 @@ def test_the_tnm_item_query_returns_each_items_download_url(monkeypatch):
 
 
 def test_the_tile_mosaic_rows_declare_no_hook_and_no_helper_module():
-    for name, folder in (("fetch_etopo", "ocean"), ("fetch_regional_coastal_dem", "ocean")):
+    for name, folder in (("fetch_etopo", "ocean"), ("fetch_regional_coastal_dem", "ocean"), ("fetch_cudem", "ocean"),
+                         ("fetch_bluetopo", "ocean")):
         spec = get_spec(name)
         assert spec.ingest["access"] == "tile_mosaic" and spec.hooks is None
         assert sorted(p.name for p in Path(f"trid3nt/sources/{folder}/{name}").glob("*.py")) == ["__init__.py"]
+
+
+_NEARSHORE = (("fetch_cudem", "CUDEM", [-85.45, 29.80, -85.30, 29.95]),
+              ("fetch_bluetopo", "BLUETOPO", [-76.34, 36.93, -76.28, 36.98]))
+
+
+@pytest.mark.parametrize("name,prefix,bbox", _NEARSHORE)
+def test_a_tile_naming_another_datum_refuses_under_the_rows_own_code_and_the_reader_is_handed_the_declared_datum(
+        monkeypatch, name, prefix, bbox):
+    from trid3nt.sources._tile_mosaic import DatumMismatch
+
+    _stac_items(monkeypatch, [(box(*bbox), "https://x/dem/tile.tif")])
+    seen = {}
+
+    def merged(sources, target_crs, bbox, *, source="", datum=None):
+        seen["datum"] = datum
+        raise DatumMismatch("/vsicurl/https://x/dem/tile.tif states the vertical datum MSL height but the record declares NAVD88")
+
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", merged)
+    spec, params = _params(name, bbox=bbox)
+    with pytest.raises(RouterInputError, match="MSL height") as raised:
+        tile_mosaic.read(spec, params)
+    assert raised.value.error_code == f"{prefix}_DATUM_MISMATCH" and raised.value.retryable is False
+    assert seen["datum"] == "NAVD88"
+
+
+@pytest.mark.parametrize("name,prefix,bbox", _NEARSHORE)
+def test_an_aoi_no_published_tile_reaches_refuses_as_the_rows_coverage_gap_closed_by_its_hint(monkeypatch, name, prefix, bbox):
+    _stac_items(monkeypatch, [(box(-120.0, 40.7, -119.9, 40.8), "https://x/dem/far.tif")])
+    spec, params = _params(name, bbox=bbox)
+    with pytest.raises(RouterEmptyError, match="No other dataset was substituted") as raised:
+        tile_mosaic.read(spec, params)
+    assert raised.value.error_code == f"{prefix}_COVERAGE_GAP"
+
+
+@pytest.mark.parametrize("name,prefix,bbox", _NEARSHORE)
+def test_more_tiles_than_the_ceiling_refuses_the_ask_under_the_rows_input_code(monkeypatch, name, prefix, bbox):
+    _stac_items(monkeypatch, [(box(*bbox), f"https://x/{n}.tif") for n in range(65)])
+    spec, params = _params(name, bbox=bbox)
+    with pytest.raises(RouterInputError) as raised:
+        tile_mosaic.read(spec, params)
+    assert raised.value.error_code == f"{prefix}_INPUT_INVALID"

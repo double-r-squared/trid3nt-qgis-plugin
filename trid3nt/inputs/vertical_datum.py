@@ -14,7 +14,7 @@ from typing import Any, Mapping, Sequence
 __all__ = ["Alignment", "DatumError", "OFFSET_FETCH", "Offset", "align",
            "record_datum",
            "datum_of", "names_frame", "offset_ask", "offset_row", "one_datum",
-           "one_frame", "onto_frame", "published_offset"]
+           "one_frame", "onto_frame", "published_offset", "served_frames"]
 
 #: The fetch that measures one frame's zero against another's at a point. The runtime
 #: declares this row where a source publishes no shift of its own; nothing here calls
@@ -306,7 +306,7 @@ def offset_ask(source: Any, frame: Any, *, at: Any = None
     if published_offset(source) is not None:
         return None
     point = _point_of(source, at)
-    served = _served_frames()
+    served = served_frames()
     from_frame, to_frame = _as_served(here, served), _as_served(wanted, served)
     if point is None or not (from_frame and to_frame):
         return None
@@ -314,7 +314,7 @@ def offset_ask(source: Any, frame: Any, *, at: Any = None
             "to_frame": to_frame}
 
 
-def _served_frames() -> tuple[str, ...]:
+def served_frames() -> tuple[str, ...]:
     """The frames the offset fetch transforms between, as it names them."""
     from trid3nt.sources._router.registration import get_spec
 

@@ -8,7 +8,9 @@ bbox-clipped grid, last source wins. Only the tile PICK is a row's own."""
 # Raw heterogeneous tiles are NEVER merged directly (a mixed-CRS merge raises on orientation): each
 # source is reprojected from its own CRS and the LAST painted wins, so source order is precedence.
 # ``painted`` is what a caller reconciles a promised footprint against. A grid past the pixel
-# budget REFUSES naming the spacing that fits.
+# budget REFUSES naming the spacing that fits. Tiles paint coarsest cell first, so where two overlap the
+# finer measured cell wins. A tile whose header names a vertical frame other than the one the caller
+# declares refuses by name; a header that names none is the declared frame's.
 
 from __future__ import annotations
 
@@ -25,7 +27,9 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "VSICURL_ENV",
     "MosaicEmpty",
+    "DatumMismatch",
     "MAX_GRID_PX",
+    "stated_datums",
     "target_grid",
     "mosaic",
     "painted_mosaic",
@@ -37,6 +41,13 @@ class MosaicEmpty(FetchError):
     """No tile painted a cell of the AOI; a row translates it into its own coverage refusal."""
 
     error_code = "MOSAIC_EMPTY"
+    retryable = False
+
+
+class DatumMismatch(FetchError):
+    """A tile's header names a vertical frame other than the one the caller declared."""
+
+    error_code = "TILE_DATUM_MISMATCH"
     retryable = False
 
 
@@ -80,21 +91,12 @@ def _metres_per_unit(target_crs: str) -> float:
     return METRES_PER_DEGREE if CRS.from_user_input(target_crs).is_geographic else 1.0
 
 
-def target_grid(sources: list[str], target_crs: str,
-                bbox: tuple[float, float, float, float], *, source: str = "") -> Any:
+def _cells(sources: list[str], target_crs: str) -> list[float | None]:
+    """Each source's own cell in the target's units, ``None`` for one that would not open."""
     import rasterio
-    from rasterio.transform import from_origin
     from rasterio.warp import transform_bounds
 
-    west, south, east, north = bbox
-    t_west, t_south, t_east, t_north = transform_bounds(
-        "EPSG:4326", target_crs, west, south, east, north, densify_pts=21)
-    if not (t_east > t_west and t_north > t_south):
-        raise UpstreamAPIError(
-            f"degenerate AOI bounds in {target_crs}: "
-            f"({t_west}, {t_south}, {t_east}, {t_north})")
-
-    finest: float | None = None
+    cells: list[float | None] = []
     with rasterio.Env(**VSICURL_ENV):
         for src in sources:
             try:
@@ -109,13 +111,34 @@ def target_grid(sources: list[str], target_crs: str,
             except Exception as exc:  # noqa: BLE001 - skip an unreadable source
                 logger.warning("tile mosaic: could not probe the cell of %s: %s",
                                src, exc)
+                cells.append(None)
                 continue
-            if cell and cell > 0 and (finest is None or cell < finest):
-                finest = cell
+            cells.append(cell if cell and cell > 0 else None)
+    return cells
 
-    if finest is None or finest <= 0:
+
+def target_grid(sources: list[str], target_crs: str,
+                bbox: tuple[float, float, float, float], *, source: str = "") -> Any:
+    return _grid(_cells(sources, target_crs), target_crs, bbox, source)
+
+
+def _grid(cells: list[float | None], target_crs: str,
+          bbox: tuple[float, float, float, float], source: str) -> Any:
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform_bounds
+
+    west, south, east, north = bbox
+    t_west, t_south, t_east, t_north = transform_bounds(
+        "EPSG:4326", target_crs, west, south, east, north, densify_pts=21)
+    if not (t_east > t_west and t_north > t_south):
+        raise UpstreamAPIError(
+            f"degenerate AOI bounds in {target_crs}: "
+            f"({t_west}, {t_south}, {t_east}, {t_north})")
+
+    finest = min((cell for cell in cells if cell), default=None)
+    if finest is None:
         raise MosaicEmpty(
-            f"no tile of {len(sources)} stated a readable cell over {bbox!r}")
+            f"no tile of {len(cells)} stated a readable cell over {bbox!r}")
     # Cells, the bounds and the budget are in the target's own units; the refusal speaks metres.
     per_unit = _metres_per_unit(target_crs)
 
@@ -131,6 +154,49 @@ def target_grid(sources: list[str], target_crs: str,
     width = max(1, int(math.ceil((t_east - t_west) / finest)))
     height = max(1, int(math.ceil((t_north - t_south) / finest)))
     return from_origin(t_west, t_north, finest, finest), width, height
+
+
+def stated_datums(ds: Any) -> list[str]:
+    """What an open tile's own header says its vertical zero is.
+
+    The vertical part of its CRS and of a ``VERTICALDATUMWKT`` tag, by name and by datum name, and the frames
+    the offset fetch knows by name where its other tags mention one; ``[]`` where it states nothing."""
+    import re
+
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError
+
+    from trid3nt.inputs.vertical_datum import served_frames
+
+    tags = ds.tags() or {}
+    stated: list[str] = []
+    for wkt in (ds.crs.to_wkt() if ds.crs is not None else "", tags.get("VERTICALDATUMWKT", "")):
+        try:
+            crs = CRS.from_wkt(wkt) if wkt else None
+        except CRSError:
+            continue
+        if crs is None:
+            continue
+        crs = crs.source_crs if crs.is_bound else crs
+        for part in (crs.sub_crs_list if crs.is_compound else [crs]):
+            if part.is_vertical:
+                stated += [part.name] + ([part.datum.name] if part.datum is not None else [])
+    free = re.findall(r"[a-z]+|\d+", " ".join(f"{k} {v}" for k, v in tags.items() if k != "VERTICALDATUMWKT").lower())
+    for frame in served_frames():
+        run = re.findall(r"[a-z]+|\d+", frame.lower())
+        if any(free[i:i + len(run)] == run for i in range(len(free) - len(run) + 1)):
+            stated.append(frame)
+    return list(dict.fromkeys(stated))
+
+
+def _check_datum(ds: Any, tile: str, declared: str) -> None:
+    from trid3nt.inputs.vertical_datum import names_frame
+
+    stated = stated_datums(ds)
+    if stated and not any(names_frame(name, declared) for name in stated):
+        raise DatumMismatch(
+            f"{tile} states the vertical datum {' / '.join(stated)} but the record declares {declared}; "
+            "refusing to merge two zeros as one surface")
 
 
 def _cell_m(ds: Any) -> float:
@@ -189,9 +255,12 @@ def mosaic(sources: list[str], target_crs: str,
 
 
 def painted_mosaic(sources: list[str], target_crs: str,
-                   bbox: tuple[float, float, float, float], *, source: str = ""
+                   bbox: tuple[float, float, float, float], *, source: str = "", datum: str | None = None
                    ) -> tuple[Any, Any, str, list[bool], Any]:
-    """:func:`mosaic` plus ``winner``, an int32 grid of the index in ``sources`` that painted each cell (-1 where none did)."""
+    """:func:`mosaic` plus ``winner``, an int32 grid of the index in ``sources`` that painted each cell (-1 where none did).
+
+    Tiles paint coarsest measured cell first (cells within half a percent are one resolution; ties keep their order).
+    ``datum`` is the vertical frame the caller declares: a tile naming another refuses with :class:`DatumMismatch`."""
     import numpy as np
     import rasterio
     from rasterio.warp import Resampling, reproject
@@ -199,8 +268,10 @@ def painted_mosaic(sources: list[str], target_crs: str,
     if not sources:
         raise MosaicEmpty(f"{source or 'this source'}: no tile to merge")
 
-    dst_transform, width, height = target_grid(
-        sources, target_crs, bbox, source=source)
+    cells = _cells(sources, target_crs)
+    dst_transform, width, height = _grid(cells, target_crs, bbox, source)
+    finest = min((cell for cell in cells if cell), default=1.0)
+    order = sorted(range(len(sources)), key=lambda i: -round((cells[i] or 0.0) / finest, 2))
     grid = np.full((height, width), np.nan, dtype="float32")
     painted = [False] * len(sources)
     winner = np.full((height, width), -1, dtype="int32")
@@ -209,9 +280,12 @@ def painted_mosaic(sources: list[str], target_crs: str,
                    dst_transform.c + dst_transform.a * width, dst_transform.f)
 
     with rasterio.Env(**VSICURL_ENV):
-        for index, src in enumerate(sources):
+        for index in order:
+            src = sources[index]
             try:
                 with rasterio.open(src) as ds:
+                    if datum:
+                        _check_datum(ds, src, datum)
                     values, src_transform = _windowed(ds, target_cell_m, target_crs, grid_bounds)
                     if values is None:
                         continue
@@ -219,6 +293,8 @@ def painted_mosaic(sources: list[str], target_crs: str,
                         np.abs(values) >= np.float32(SENTINEL_ABS),
                         np.float32("nan"), values)
                     src_crs = ds.crs
+            except DatumMismatch:
+                raise
             except Exception as exc:  # noqa: BLE001 - skip an unreadable source
                 logger.warning("tile mosaic: skipping unreadable source %s: %s",
                                src, exc)

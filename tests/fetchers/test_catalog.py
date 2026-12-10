@@ -202,49 +202,6 @@ def test_item_results_are_cached_by_source_and_bbox(tmp_path, monkeypatch):
     assert len(calls) == 2
 
 
-def test_manifest_items_join_by_record_id(tmp_path, monkeypatch):
-    import requests
-    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("unexpected network")))
-    import geopandas as gpd
-    from shapely.geometry import box
-    root, cache = tmp_path / 'rows', tmp_path / 'index'
-    for name in ('tiles_a', 'tiles_b'):
-        path = _record(root, name, _box(0, 10))
-        record = yaml.safe_load(path.read_text())
-        record['items'] = {'kind': 'manifest', 'endpoint': 'data'}
-        path.write_text(yaml.safe_dump(record))
-    table = index(root=root, cache_dir=cache)
-    gpd.GeoDataFrame({'id': ['tiles_a', 'tiles_b'], 'footprint': [box(0, 0, 3, 1), box(0, 0, 8, 1)]}, geometry='footprint', crs='EPSG:4326').to_parquet(cache / 'items.parquet', index=False)
-    rows = {row['id']: row for row in search((0, 0, 10, 1), 'terrain', table=table)}
-    assert rows['tiles_a']['fraction'] == pytest.approx(.3, abs=1e-5)
-    assert rows['tiles_b']['fraction'] == pytest.approx(.8, abs=1e-5)
-
-
-def test_cudem_harvest_writes_published_tiles_and_preserves_other_sources(tmp_path, monkeypatch):
-    import geopandas as gpd
-    from shapely.geometry import box
-    from scripts import harvest_cudem_items as harvest
-    gpd.GeoDataFrame({'id': ['other'], 'footprint': [box(0, 0, 1, 1)]}, geometry='footprint', crs='EPSG:4326').to_parquet(tmp_path / 'items.parquet', index=False)
-    monkeypatch.setattr(harvest, '_manifest_urls', lambda timeout: ['https://example.com/ncei19_n39x00_w075x25_2014v1.tif'])
-    path, count = harvest.harvest(tmp_path)
-    frame = gpd.read_parquet(path)
-    assert count == 1
-    assert set(frame['id']) == {'other', 'fetch_cudem'}
-    assert frame[frame['id'] == 'fetch_cudem'].geometry.iloc[0].bounds == (-75.25, 38.75, -75.0, 39.0)
-
-
-def test_missing_manifest_is_undisclosed(tmp_path):
-    root = tmp_path / 'rows'
-    path = _record(root, 'manifest_missing', _box(0, 10))
-    record = yaml.safe_load(path.read_text())
-    record['items'] = {'kind': 'manifest', 'endpoint': 'data'}
-    path.write_text(yaml.safe_dump(record))
-    table = index(root=root, cache_dir=tmp_path / 'index')
-    row = search((0, 0, 10, 1), 'terrain', table=table)[0]
-    assert row['fraction'] is None
-    assert 'item manifest missing' in row['coverage_error']
-
-
 def test_tnm_query_pages_bbox_items_and_dates(tmp_path, monkeypatch):
     import requests
     from trid3nt.sources import catalog
@@ -377,3 +334,95 @@ def test_fetch_dem_ranks_above_fetch_3dep_extra_when_both_items_cover(monkeypatc
     choice, names = ranked_choice(need, rows)
     assert names[0] == 'fetch_dem'
     assert choice.picked == 'fetch_dem'
+
+
+def _urllist_response(monkeypatch, text):
+    import requests
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+    Response.text = text
+    monkeypatch.setattr(requests, 'get', lambda *a, **k: Response())
+
+
+def test_a_tile_list_names_each_tile_by_the_corner_its_filename_states(monkeypatch):
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    base = 'https://x/dem/'
+    names = ['ncei19_n30X00_w085X50_2019v1.tif', 'ncei19_n39x00_w075x25_2014v1.tif', 'ncei19_s10X50_e150X25_2020v1.tiff']
+    _urllist_response(monkeypatch, '\n'.join([base + n for n in names] + ['', base + 'readme.txt']))
+    spec = get_spec('fetch_cudem')
+    geometries, dates, links, raw = catalog._query_items(spec, (-85.45, 29.80, -85.30, 29.95))
+    assert [g.bounds for g in geometries] == [(-85.5, 29.75, -85.25, 30.0)] and dates == []
+    assert links == [base + names[0]] and raw == [{'url': base + names[0]}]
+    south_east = catalog._query_items(spec, (150.3, -10.7, 150.4, -10.6))
+    assert [g.bounds for g in south_east[0]] == [(150.25, -10.75, 150.5, -10.5)]
+
+
+def test_a_tile_list_line_that_names_no_corner_refuses_rather_than_dropping_the_tile(monkeypatch):
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    _urllist_response(monkeypatch, 'https://x/dem/ncei19_n30X00_w085X50_2019v1.tif\nhttps://x/dem/unnamed.tif')
+    with pytest.raises(ValueError, match='unnamed.tif'):
+        catalog._query_items(get_spec('fetch_cudem'), (-85.45, 29.80, -85.30, 29.95))
+    _urllist_response(monkeypatch, 'notes only')
+    with pytest.raises(ValueError, match='no raster URL'):
+        catalog._query_items(get_spec('fetch_cudem'), (-85.45, 29.80, -85.30, 29.95))
+
+
+def _scheme(tmp_path, monkeypatch, keys, truncated='false'):
+    """A listing that answers ``keys`` and a GeoPackage of three tiles - fine, coarse, undelivered - read where the newest key says."""
+    import geopandas as gpd
+    import requests
+    from shapely.geometry import box
+    from trid3nt.sources import catalog
+
+    frame = gpd.GeoDataFrame(
+        {'tile': ['FINE', 'COARSE', 'UNDELIVERED'],
+         'GeoTIFF_Link': ['https://x/FINE.tiff', 'https://x/COARSE.tiff', None],
+         'Resolution': ['4m', '16m', None],
+         'geometry': [box(-85.6, 30.0, -85.5, 30.1), box(-85.5, 30.0, -85.4, 30.1), box(-85.4, 30.0, -85.3, 30.1)]},
+        crs='EPSG:4326')
+    path = tmp_path / 'scheme.gpkg'
+    frame.to_file(path, driver='GPKG')
+    body = ''.join(f'<Contents><Key>{key}</Key></Contents>' for key in keys)
+    listing = (f'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>{truncated}</IsTruncated>'
+               f'{body}</ListBucketResult>').encode()
+    asked, read = [], []
+
+    class Response:
+        content = listing
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(requests, 'get', lambda url, **k: asked.append((url, k['params'])) or Response())
+    real = gpd.read_file
+    monkeypatch.setattr(catalog.gpd, 'read_file', lambda target, **k: read.append(target) or real(path, **k))
+    return asked, read
+
+
+def test_the_newest_scheme_geopackage_is_read_and_a_tile_defined_but_not_delivered_is_not_data(tmp_path, monkeypatch):
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    prefix = 'BlueTopo/_BlueTopo_Tile_Scheme/'
+    asked, read = _scheme(tmp_path, monkeypatch, [prefix + 'Scheme_20260101_000000.gpkg', prefix + 'Scheme_20261207_111654.gpkg', prefix + 'notes.txt'])
+    geometries, dates, links, raw = catalog._query_items(get_spec('fetch_bluetopo'), (-85.6, 30.0, -85.3, 30.1))
+    assert asked == [('https://noaa-ocs-nationalbathymetry-pds.s3.amazonaws.com/', {'list-type': '2', 'prefix': prefix})]
+    assert read == ['/vsicurl/https://noaa-ocs-nationalbathymetry-pds.s3.amazonaws.com/' + prefix + 'Scheme_20261207_111654.gpkg']
+    assert sorted(links) == ['https://x/COARSE.tiff', 'https://x/FINE.tiff'] and dates == []
+    assert all('geometry' not in item for item in raw) and {item['tile'] for item in raw} == {'FINE', 'COARSE'}
+    assert len(geometries) == 2
+
+
+def test_a_scheme_listing_with_no_geopackage_or_cut_short_refuses(tmp_path, monkeypatch):
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+    _scheme(tmp_path, monkeypatch, ['BlueTopo/_BlueTopo_Tile_Scheme/notes.txt'])
+    with pytest.raises(ValueError, match='no GeoPackage'):
+        catalog._query_items(get_spec('fetch_bluetopo'), (-85.6, 30.0, -85.3, 30.1))
+    _scheme(tmp_path, monkeypatch, ['BlueTopo/_BlueTopo_Tile_Scheme/a.gpkg'], truncated='true')
+    with pytest.raises(ValueError, match='truncated'):
+        catalog._query_items(get_spec('fetch_bluetopo'), (-85.6, 30.0, -85.3, 30.1))

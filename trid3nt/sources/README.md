@@ -56,6 +56,9 @@ A source may declare `items` to refine its collection footprint using the
 polygons its own endpoint publishes. The catalog unions intersecting items;
 a collection footprint only filters places and does not measure coverage. When
 the endpoint fails, coverage is undisclosed and the error is shown.
-CUDEM's item index is built with `venvs/agent/bin/python scripts/harvest_cudem_items.py`;
-without that index its item coverage is undisclosed. The output is stored beside
-the catalog index and can be rebuilt from the source manifest.
+An item format is one of `arcgis`, `arcgis-image`, `stac`, `tnm`, `urllist` (a published
+list of raster URLs whose filenames state each tile's corner) or `geopackage` (the newest
+tile-scheme GeoPackage under a prefix, a row counting only where it states a raster URL).
+A row declaring `ingest.access: tile_mosaic` reads the tiles those items link, coarsest cell
+first; a tile whose header names a vertical datum other than the record's `vertical_datum`
+refuses, and one that names none is the record's.

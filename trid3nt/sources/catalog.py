@@ -126,11 +126,7 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
             from trid3nt_contracts.source_spec import SourceSpec
             spec = SourceSpec.model_validate_json(raw)
             try:
-                if spec.items.kind == "manifest":
-                    directory = path.parent if path is not None else _catalog_dir()
-                    geometries, dates, *_ = _manifest_items(directory, spec.name)
-                else:
-                    geometries, dates, *_ = cached_items(spec, area.bounds)
+                geometries, dates, *_ = cached_items(spec, area.bounds)
                 latest = max((date for geometry, date in (dates or []) if geometry.intersects(area)),
                              key=_date_order, default=None)
                 footprint = unary_union([geometry for geometry in geometries if geometry.intersects(area)])
@@ -155,6 +151,10 @@ def _query_items(spec, bounds):
         return _query_stac(spec, bounds, url)
     if spec.items.format == "tnm":
         return _query_tnm(spec, bounds, url)
+    if spec.items.format == "urllist":
+        return _query_urllist(spec, bounds, url)
+    if spec.items.format == "geopackage":
+        return _query_geopackage(spec, bounds, url)
     params = {"f": "geojson", "where": "1=1",
               "geometry": ",".join(str(x) for x in bounds),
               "geometryType": "esriGeometryEnvelope", "inSR": "4326", "outSR": "4326",
@@ -259,19 +259,71 @@ def _date_order(value):
     return parsed.timestamp()
 
 
-def _catalog_dir():
-    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "trid3nt" / "catalog"
+def _query_urllist(spec, bounds, url):
+    """The published tile list, one raster URL per line; each tile's footprint is the square its filename names by its north-west corner."""
+    import re
+    import requests
+
+    items = spec.items
+    pattern = re.compile(items.name_pattern, re.IGNORECASE)
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+    area = box(*bounds)
+    geometries, links, raw = [], [], []
+    seen = 0
+    for line in response.text.splitlines():
+        link = line.strip()
+        if not link.lower().endswith((".tif", ".tiff")):
+            continue
+        seen += 1
+        found = pattern.search(link)
+        if found is None:
+            raise ValueError(f"tile {link} names no corner under {items.name_pattern}")
+        mark = re.compile(re.escape(items.name_decimal), re.IGNORECASE)
+        north, west = (float(mark.sub(".", found[axis])) for axis in ("lat", "lon"))
+        north, west = (-north if found["ns"].lower() == "s" else north), (-west if found["ew"].lower() == "w" else west)
+        footprint = box(west, north - items.tile_deg, west + items.tile_deg, north)
+        if footprint.intersects(area):
+            geometries.append(footprint)
+            links.append(link)
+            raw.append({"url": link})
+    if not seen:
+        raise ValueError(f"the tile list {url} holds no raster URL")
+    return geometries, [], links, raw
 
 
-def _manifest_items(directory, name):
-    path = directory / "items.parquet"
-    if not path.exists():
-        raise FileNotFoundError(f"item manifest missing: {path}; run the source harvest")
-    frame = gpd.read_parquet(path)
-    rows = frame[frame["id"] == name]
-    if rows.empty:
-        raise ValueError(f"item manifest has no rows for {name}")
-    return list(rows.geometry), [], [], []
+def _query_geopackage(spec, bounds, url):
+    """The newest GeoPackage under the endpoint's prefix is the tile scheme; a row with no link is a tile defined and not delivered, which is not data."""
+    import json
+    import xml.etree.ElementTree as ET
+    from urllib.parse import urlsplit
+    import requests
+
+    parts = urlsplit(url)
+    root = f"{parts.scheme}://{parts.netloc}/"
+    listing = requests.get(root, params={"list-type": "2", "prefix": parts.path.lstrip("/")}, timeout=60)
+    listing.raise_for_status()
+    document = ET.fromstring(listing.content)
+    if (document.findtext("{*}IsTruncated") or "").lower() == "true":
+        raise ValueError(f"the listing of {url} is truncated")
+    keys = sorted(key.text for key in document.iterfind(".//{*}Key") if key.text and key.text.lower().endswith(".gpkg"))
+    if not keys:
+        raise ValueError(f"no GeoPackage under {url}")
+    frame = gpd.read_file(f"/vsicurl/{root}{keys[-1]}", bbox=tuple(bounds))
+    area = box(*bounds)
+    field = spec.items.link_field
+    geometries, dates, links, raw = [], [], [], []
+    for _, row in frame.iterrows():
+        link, geometry = row.get(field), row.get("geometry")
+        if not link or geometry is None or geometry.is_empty or not geometry.intersects(area):
+            continue
+        geometries.append(geometry)
+        links.append(str(link))
+        raw.append(json.loads(row.drop("geometry").to_json(date_format="iso", default_handler=str)))
+        date = row.get(spec.items.datetime_field) if spec.items.datetime_field else None
+        if date is not None and str(date) not in ("", "NaT", "None"):
+            dates.append((geometry, str(date)))
+    return geometries, dates, links, raw
 
 
 def _query_tnm(spec, bounds, url):

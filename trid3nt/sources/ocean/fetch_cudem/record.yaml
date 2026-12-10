@@ -1,7 +1,11 @@
 id: fetch_cudem
 items:
-  kind: manifest
-  endpoint: data
+  kind: query
+  endpoint: item_index
+  format: urllist
+  name_pattern: ncei19_(?P<ns>[ns])(?P<lat>\d+X\d+)_(?P<ew>[we])(?P<lon>\d+X\d+)
+  name_decimal: X
+  tile_deg: 0.25
 types:
 - data_class: bathymetry
   extent:
@@ -39,6 +43,8 @@ access:
   endpoints:
     data:
       url: https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/
+    item_index:
+      url: https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/NCEI_ninth_Topobathy_2014_8483/urllist8483.txt
   auth:
     mode: none
   params:
@@ -49,17 +55,13 @@ access:
     target_crs:
       type: str
       schema_optional: true
-    timeout_s:
-      type: float
-      default: 120.0
   ingest:
-    access: library_delegate
-    delegate:
-      library: cudem_tile_index
-      timeout_s: 600.0
-  hooks:
-    delegate: cudem.read
-    delegate_validate: cudem.validate
+    access: tile_mosaic
+    tile_mosaic:
+      max_tiles: 64
+      retry_hint: 'No other dataset was substituted: switching is the user''s decision. The hosted collection omits stretches
+        of US coast and the Great Lakes, and the regional coastal DEM row or BlueTopo may reach this coast; the bed ladder
+        lays a coarser source under the part this one does not reach.'
   normalize:
     datum: NAVD88
   output:

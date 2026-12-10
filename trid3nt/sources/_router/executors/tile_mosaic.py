@@ -3,7 +3,9 @@
 A row declares where its tiles come from - the record's own ``items`` query, whose
 asset links the catalog returns, or a complete global ``grid`` named by a URL
 template - and this module windows, reprojects and merges them through the shared
-tile mosaic. A tile is data only where a published item or grid cell says so."""
+tile mosaic, coarsest cell first. A tile is data only where a published item or grid
+cell says so, and one that names a vertical frame other than the record's declared
+``vertical_datum`` refuses (``<PREFIX>_DATUM_MISMATCH``); one that names none is the declared frame's."""
 
 # ``ingest.tile_mosaic`` keys: ``grid`` {url_template, tile_deg} (absent: the row's ``items``), ``max_tiles``,
 # ``retry_hint`` (text closing every refusal that says no data was found or read - the retry the user may approve,
@@ -22,7 +24,7 @@ from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt.sources.cache import record_item_index, record_item_metadata
 
 from ..errors import router_empty_error, router_input_error, router_upstream_error
-from ..._tile_mosaic import MosaicEmpty, own_utm, painted_mosaic
+from ..._tile_mosaic import DatumMismatch, MosaicEmpty, own_utm, painted_mosaic
 
 logger = logging.getLogger("trid3nt.sources._router.executors.tile_mosaic")
 
@@ -121,7 +123,9 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
             "ceiling this row serves; narrow the bbox", spec.input_error_suffix)
     try:
         grid, transform, crs, painted, winner = painted_mosaic(
-            [f"/vsicurl/{url}" for url in urls], target_crs, bbox, source=spec.name)
+            [f"/vsicurl/{url}" for url in urls], target_crs, bbox, source=spec.name, datum=spec.vertical_datum)
+    except DatumMismatch as exc:
+        raise router_input_error(spec.error_code_prefix, str(exc), "DATUM_MISMATCH") from exc
     except MosaicEmpty as exc:
         raise router_empty_error(
             spec.error_code_prefix,

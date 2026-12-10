@@ -1,36 +1,32 @@
 id: fetch_cudem
 docstring: "Fetch NOAA NCEI CUDEM 1/9 arc-second nearshore topo-bathymetry for a bbox.\n\n**What it does:**\n  \
-  \  Resolves the AOI against the collection's published tile manifest, reads\n    every tile whose quarter-degree\
-  \ footprint intersects it, gates each one on\n    its vertical datum, and reprojects them onto one shared grid.\
-  \ Output is a\n    single-band float32 Cloud-Optimized GeoTIFF, NAVD88 metres, **positive-up**\n    (the sea floor\
-  \ is NEGATIVE) - byte-format identical to ``fetch_dem`` and\n    ``fetch_bluetopo`` so a terrain ingestion consumes\
-  \ it unchanged.\n\n    CUDEM 1/9 arc-second is NOAA's continuously updated DIGITAL ELEVATION MODEL\n    for the\
-  \ US coast, and its 1/9 arc-second tiles are the only ones that\n    integrate bathymetry WITH topography: one\
-  \ continuous surface from the dunes\n    to the nearshore.\n\n**When to use:**\n    - The nearshore bed under\
-  \ a coastal surge, run-up or wave question, where\n      about 3 m cells across the surf zone are what the answer\
-  \ turns on.\n    - A seamless land-plus-sea surface over one stretch of coast.\n    - User asks for \"CUDEM\"\
-  , \"nearshore topobathy\", \"the sea floor and the land\n      together\", or \"a DEM that includes the water\
-  \ depth\".\n\n**When NOT to use:**\n    - Inland terrain with no coast - use ``fetch_dem``; this collection has\
-  \ no\n      inland coverage.\n    - Open ocean or a deep basin - the tiles stop at the shelf. The global\n   \
-  \   relief row (``fetch_etopo``) is the bed out there.\n    - A coast the hosted collection omits - it refuses,\
-  \ and the regional\n      coastal DEM row or BlueTopo may reach it.\n\n**Parameters:**\n    bbox: ``(min_lon,\
-  \ min_lat, max_lon, max_lat)`` in EPSG:4326, on the US coast.\n    target_crs: output CRS (default: the UTM zone\
-  \ the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal grid is reprojected.\n\
-  \    timeout_s: tile-manifest\
-  \ download budget in seconds (default 120).\n\n**Returns:**\n    A ``LayerURI`` pointing at the merged COG in\
-  \ the cache bucket.\n    ``layer_type=\"raster\"``, ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n\
-  \    - ``CUDEM_INPUT_INVALID``: bad bbox, outside the US coastal envelope, or\n      more tiles than one request\
-  \ merges (retryable=False).\n    - ``CUDEM_COVERAGE_GAP``: no tile intersects the AOI, or the tiles painted\n\
-  \      none of it (retryable=False).\n    - ``CUDEM_DATUM_MISMATCH``: a tile states a tidal vertical datum\n \
-  \     (retryable=False).\n    - ``CUDEM_UPSTREAM_ERROR``: manifest download, tile read or merge failure\n    \
-  \  (retryable=True)."
+  \  Resolves the AOI against the collection's published tile list, reads\n    every tile whose quarter-degree footprint\
+  \ intersects it, gates each one on\n    its vertical datum, and reprojects them onto one shared grid. Output is\
+  \ a\n    single-band float32 Cloud-Optimized GeoTIFF, NAVD88 metres, **positive-up**\n    (the sea floor is NEGATIVE)\
+  \ - byte-format identical to ``fetch_dem`` and\n    ``fetch_bluetopo`` so a terrain ingestion consumes it unchanged.\n\
+  \n    CUDEM 1/9 arc-second is NOAA's continuously updated DIGITAL ELEVATION MODEL\n    for the US coast, and its\
+  \ 1/9 arc-second tiles are the only ones that\n    integrate bathymetry WITH topography: one continuous surface\
+  \ from the dunes\n    to the nearshore.\n\n**When to use:**\n    - The nearshore bed under a coastal surge, run-up\
+  \ or wave question, where\n      about 3 m cells across the surf zone are what the answer turns on.\n    - A seamless\
+  \ land-plus-sea surface over one stretch of coast.\n    - User asks for \"CUDEM\", \"nearshore topobathy\", \"\
+  the sea floor and the land\n      together\", or \"a DEM that includes the water depth\".\n\n**When NOT to use:**\n\
+  \    - Inland terrain with no coast - use ``fetch_dem``; this collection has no\n      inland coverage.\n    -\
+  \ Open ocean or a deep basin - the tiles stop at the shelf. The global\n      relief row (``fetch_etopo``) is\
+  \ the bed out there.\n    - A coast the hosted collection omits - it refuses, and the regional\n      coastal\
+  \ DEM row or BlueTopo may reach it.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in\
+  \ EPSG:4326, on the US coast.\n    target_crs: output CRS (default: the UTM zone the AOI's centre falls in). The\
+  \ NAVD88 vertical is\n        preserved; only the horizontal grid is reprojected.\n\n**Returns:**\n    A ``LayerURI``\
+  \ pointing at the merged COG in the cache bucket.\n    ``layer_type=\"raster\"``, ``role=\"input\"``, ``units=\"\
+  meters\"``.\n\n**Errors:**\n    - ``CUDEM_INPUT_INVALID``: bad bbox, or more tiles than one request merges\n \
+  \     (retryable=False).\n    - ``CUDEM_COVERAGE_GAP``: no tile intersects the AOI, or the tiles painted\n   \
+  \   none of it (retryable=False).\n    - ``CUDEM_DATUM_MISMATCH``: a tile states a vertical datum other than NAVD88\n\
+  \      (retryable=False).\n    - ``CUDEM_UPSTREAM_ERROR``: tile list read, tile read or merge failure\n      (retryable=True)."
 caveats:
-- The 1/9 arc-second tiles are the only CUDEM product integrating BOTH bathymetry and topography, so a tile carries
-  the land beside the sea floor - positive up, the sea floor NEGATIVE, NAVD88 metres.
-- The hosted collection is not continuous US coast. A bbox no tile intersects raises CUDEM_COVERAGE_GAP rather than
-  returning a surface built from something else; the bed ladder is what lays a coarser source under the part this
-  one does not reach.
-- A tile stating a TIDAL vertical datum raises CUDEM_DATUM_MISMATCH rather than merging two zeros as one surface.
-  A tile stating no vertical CS carries the collection's own NAVD88, which is what the row states.
+- The 1/9 arc-second tiles are the only CUDEM product integrating BOTH bathymetry and topography, so a tile carries the land
+  beside the sea floor - positive up, the sea floor NEGATIVE, NAVD88 metres.
+- The hosted collection is not continuous US coast. A bbox no tile intersects raises CUDEM_COVERAGE_GAP rather than returning
+  a surface built from something else; the bed ladder is what lays a coarser source under the part this one does not reach.
+- A tile stating a vertical datum other than NAVD88, a tidal one for instance, raises CUDEM_DATUM_MISMATCH rather than merging
+  two zeros as one surface. A tile stating no vertical CS carries the collection's own NAVD88, which is what the row states.
 intents: []
 search_intents: []

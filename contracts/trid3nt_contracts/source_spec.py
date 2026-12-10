@@ -8,6 +8,7 @@ through the identical pipeline and surfaces identically to a coded one.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import Field, model_validator
@@ -334,17 +335,30 @@ class DispatchSpec(ContractModel):
 class ItemSpec(ContractModel):
     """How the catalog obtains a source's item footprints."""
 
-    kind: Literal["query", "manifest"]
+    kind: Literal["query"]
     endpoint: str
-    format: Literal["arcgis", "arcgis-image", "stac", "tnm"] = "arcgis"
+    format: Literal["arcgis", "arcgis-image", "stac", "tnm", "urllist", "geopackage"] = "arcgis"
     collections: list[str] = Field(default_factory=list)
     dataset: str = ""
     datetime_field: str = ""
+    #: urllist: the filename's tile corner, as the named groups ``ns``, ``lat``, ``ew``, ``lon`` of a regex, its decimal
+    #: mark, and the tile's side in degrees; the corner is the north-west one.
+    name_pattern: str = ""
+    name_decimal: str = "."
+    tile_deg: float | None = Field(default=None, gt=0)
+    #: geopackage: the column holding a delivered tile's raster URL.
+    link_field: str = ""
 
     @model_validator(mode="after")
-    def _validate_tnm_dataset(self) -> "ItemSpec":
-        if self.kind == "query" and self.format == "tnm" and not self.dataset:
+    def _validate_format_fields(self) -> "ItemSpec":
+        if self.format == "tnm" and not self.dataset:
             raise ValueError("TNM item query requires a dataset")
+        if self.format == "urllist":
+            groups = re.compile(self.name_pattern).groupindex if self.name_pattern else {}
+            if not {"ns", "lat", "ew", "lon"} <= set(groups) or self.tile_deg is None:
+                raise ValueError("urllist items require a name_pattern naming groups ns, lat, ew, lon and a tile_deg")
+        if self.format == "geopackage" and not self.link_field:
+            raise ValueError("geopackage items require a link_field")
         return self
 
 

@@ -1,10 +1,7 @@
 """The bed rows and the ranked list they are laid in.
 
-Offline. Every network edge is a fixture: the BlueTopo tile scheme is a
-GeoPackage built here, the CUDEM manifest is a list of names, and a tile header
-is a stub whose only content is the datum string the gate reads. What is
-exercised is the DECISIONS - which source states what, what a partial cover
-reports, what a refusal names, and the order the sort lays them in.
+Offline. What is exercised is the DECISIONS - which source states what, what a
+partial cover reports, and the order the sort lays them in.
 """
 
 from __future__ import annotations
@@ -14,57 +11,6 @@ from pathlib import Path
 import pytest
 
 from trid3nt.sources import _tile_mosaic
-from trid3nt.sources.ocean.fetch_bluetopo import hooks as bt
-from trid3nt.sources.ocean.fetch_cudem import hooks as cu
-
-COASTAL_AOI = (-85.75, 29.55, -85.25, 30.20)
-
-
-
-
-@pytest.fixture()
-def tile_scheme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A tile scheme with one delivered 4 m tile, one 16 m tile, one undelivered."""
-    geopandas = pytest.importorskip("geopandas")
-    from shapely.geometry import box
-
-    frame = geopandas.GeoDataFrame(
-        {
-            "tile": ["FINE", "COARSE", "UNDELIVERED"],
-            "GeoTIFF_Link": [
-                "https://example.invalid/BlueTopo/FINE/FINE.tiff",
-                "https://example.invalid/BlueTopo/COARSE/COARSE.tiff",
-                None,
-            ],
-            "Resolution": ["4m", "16m", None],
-            "UTM": ["16", "16", None],
-            "Delivered_Date": ["2026-01-01", "2026-01-01", None],
-            "geometry": [
-                box(-85.6, 30.0, -85.5, 30.1),
-                box(-85.5, 30.0, -85.4, 30.1),
-                box(-85.4, 30.0, -85.3, 30.1),
-            ],
-        },
-        crs="EPSG:4326",
-    )
-    path = tmp_path / "scheme.gpkg"
-    frame.to_file(path, driver="GPKG")
-    monkeypatch.setattr(bt, "_tile_scheme_path", lambda **_kw: str(path))
-    return path
-
-
-def test_a_tile_row_with_no_delivered_link_is_not_data(tile_scheme: Path) -> None:
-    rows = bt.select_bluetopo_tiles((-85.6, 30.0, -85.3, 30.1))
-    assert [r["tile"] for r in sorted(rows, key=lambda r: r["tile"])] == [
-        "COARSE", "FINE"
-    ]
-
-
-def test_the_selected_tiles_run_coarsest_first_so_the_finest_paints_last(
-    tile_scheme: Path,
-) -> None:
-    rows = bt.select_bluetopo_tiles((-85.6, 30.0, -85.3, 30.1))
-    assert [r["resolution"] for r in rows] == ["16m", "4m"]
 
 
 def test_coverage_is_the_painted_bed_not_the_delivered_footprint() -> None:
@@ -111,119 +57,6 @@ def test_a_tile_window_holds_the_grid_and_one_source_cell_beyond_it() -> None:
     assert values.shape == (9, 9)
     assert transform.c == pytest.approx(0.0) and transform.f == pytest.approx(0.9)
     assert transform.c + values.shape[1] * transform.a >= 0.75 + 0.1 - 1e-9
-
-
-def test_an_aoi_no_delivered_tile_reaches_refuses_by_name(
-    tile_scheme: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    with pytest.raises(bt.BlueTopoCoverageGapError) as excinfo:
-        bt.read_bluetopo(None, {"bbox": (-80.0, 25.0, -79.9, 25.1)}, timeout_s=10.0)
-    assert excinfo.value.error_code == "BLUETOPO_COVERAGE_GAP"
-
-
-class _StubTile:
-    def __init__(self, wkt: str, vertical_tag: str) -> None:
-        self._wkt, self._tag = wkt, vertical_tag
-
-    def __enter__(self) -> "_StubTile":
-        return self
-
-    def __exit__(self, *_exc: object) -> bool:
-        return False
-
-    @property
-    def crs(self) -> "_StubTile":
-        return self
-
-    def to_wkt(self) -> str:
-        return self._wkt
-
-    def tags(self) -> dict[str, str]:
-        return {"VERTICALDATUMWKT": self._tag}
-
-
-def _stub_open(monkeypatch: pytest.MonkeyPatch, wkt: str, tag: str) -> None:
-    import rasterio
-
-    monkeypatch.setattr(rasterio, "open", lambda *_a, **_kw: _StubTile(wkt, tag))
-
-
-def test_a_tile_that_states_navd88_passes_the_datum_gate(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _stub_open(monkeypatch, 'COMPD_CS["NAD83 / UTM zone 16N + navd88"]',
-               'VERTCRS["navd88"]')
-    assert bt.assert_navd88_tile("/vsicurl/whatever.tiff") == "NAVD88"
-
-
-def test_a_tile_that_states_no_navd88_refuses_rather_than_merging(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _stub_open(monkeypatch, 'COMPD_CS["NAD83 / UTM zone 16N + MLLW"]', 'VERTCRS["mllw"]')
-    with pytest.raises(bt.BlueTopoDatumError) as excinfo:
-        bt.assert_navd88_tile("/vsicurl/whatever.tiff")
-    assert excinfo.value.error_code == "BLUETOPO_DATUM_MISMATCH"
-
-
-def test_the_envelope_names_the_layer_and_states_nothing_it_can_measure() -> None:
-    fields = bt.envelope_bluetopo(None, {"bbox": COASTAL_AOI}, None, None)
-    assert set(fields) == {"layer_id", "name"}
-    assert "NAVD88" in fields["name"]
-
-
-def test_the_tiles_that_painted_are_recorded_as_the_scheme_states_them(
-    monkeypatch: pytest.MonkeyPatch, tile_scheme: Path
-) -> None:
-    numpy = pytest.importorskip("numpy")
-    recorded: dict = {}
-    monkeypatch.setattr(bt, "assert_navd88_tile", lambda _p: "NAVD88")
-    monkeypatch.setattr(bt, "record_item_metadata",
-                        lambda items, footprints: recorded.update(items=items, footprints=footprints))
-    monkeypatch.setattr(bt, "mosaic", lambda sources, *_a, **_kw: (
-        numpy.full((4, 4), 3.0, dtype="float32"), None, "EPSG:4326", [True, False][:len(sources)]
-        + [False] * (len(sources) - 2)))
-    bt.read_bluetopo(None, {"bbox": (-85.6, 30.0, -85.3, 30.1)}, timeout_s=10.0)
-    assert len(recorded["items"]) == 1 == len(recorded["footprints"])
-    assert recorded["items"][0]["GeoTIFF_Link"] and "geometry" not in recorded["items"][0]
-
-
-def test_the_merge_is_handed_no_resolution_and_the_row_declares_none(
-    monkeypatch: pytest.MonkeyPatch, tile_scheme: Path
-) -> None:
-    """Resolution is the tiles' own: the row has no resolution_m param and the hook asks the merge for none."""
-    numpy = pytest.importorskip("numpy")
-    from trid3nt.sources._router.spec import load_spec_from_path
-
-    spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_bluetopo/record.yaml"))
-    assert "resolution_m" not in spec.params
-
-    passed: dict = {}
-    monkeypatch.setattr(bt, "assert_navd88_tile", lambda _p: "NAVD88")
-    monkeypatch.setattr(bt, "record_item_metadata", lambda *_a: None)
-    monkeypatch.setattr(
-        bt, "mosaic",
-        lambda sources, *_a, **kw: (passed.update(kw)
-                                    or (numpy.full((4, 4), 3.0, dtype="float32"),
-                                        None, "EPSG:4326",
-                                        [True] * len(sources))))
-
-    bt.read_bluetopo(None, {"bbox": (-85.6, 30.0, -85.3, 30.1)}, timeout_s=10.0)
-    assert passed == {"source": "fetch_bluetopo"}
-
-
-def test_the_bluetopo_spec_declares_the_delegate_hooks() -> None:
-    from trid3nt.sources._router.spec import load_spec_from_path
-
-    spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_bluetopo/record.yaml"))
-    assert spec.hooks is not None
-    assert spec.hooks.delegate == "bluetopo.read"
-    assert spec.hooks.delegate_validate == "bluetopo.validate"
-    assert spec.hooks.envelope == "bluetopo.envelope"
-    assert spec.normalize.datum == "NAVD88"
-
-
 
 
 #: Every source a recipe may hand ``set_bed``: the rows whose quantity IS bed
@@ -337,53 +170,6 @@ def test_the_lake_grid_publishes_its_own_fill_as_nodata(monkeypatch) -> None:
     with pytest.raises(RouterEmptyError) as raised:
         raster_cog.execute(spec, params)
     assert raised.value.error_code == "GREATLAKES_BATHYMETRY_EMPTY"
-
-
-#: A quarter-degree CUDEM tile name, which is where the footprint comes from.
-_CUDEM_TILE = "https://x/dem/ncei19_n30X00_w085X50_2019v1.tif"
-
-
-def test_a_cudem_tile_name_is_its_footprint() -> None:
-    """The quarter-degree square is read off the NW corner in the filename; a
-    name that carries no corner is a tile whose footprint nobody can state."""
-    assert cu.tile_box(_CUDEM_TILE) == pytest.approx(
-        (-85.5, 29.75, -85.25, 30.0))
-    assert cu.tile_box("https://x/dem/readme.tif") is None
-
-
-def test_only_the_tiles_that_touch_the_aoi_are_selected(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    far = "https://x/dem/ncei19_n42X00_w070X00_2019v1.tif"
-    monkeypatch.setattr(cu, "_manifest_urls", lambda _t: [_CUDEM_TILE, far])
-    assert cu.select_tiles((-85.45, 29.80, -85.30, 29.95)) == [_CUDEM_TILE]
-
-
-def test_an_aoi_no_cudem_tile_reaches_refuses_rather_than_serving_something_else(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(cu, "_manifest_urls", lambda _t: [_CUDEM_TILE])
-    with pytest.raises(cu.CudemCoverageGapError) as excinfo:
-        cu.read_cudem(None, {"bbox": (-80.0, 25.0, -79.9, 25.1)}, timeout_s=10.0)
-    assert excinfo.value.error_code == "CUDEM_COVERAGE_GAP"
-
-
-def test_a_cudem_tile_on_a_tidal_datum_refuses_rather_than_merging(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _stub_open(monkeypatch, 'COMPD_CS["NAD83 / UTM zone 16N + MLLW"]', "mllw")
-    with pytest.raises(cu.CudemDatumError) as excinfo:
-        cu.assert_navd88("/vsicurl/whatever.tif")
-    assert excinfo.value.error_code == "CUDEM_DATUM_MISMATCH"
-
-
-def test_a_cudem_tile_stating_no_vertical_cs_carries_the_collections_navd88(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The row states NAVD88 for the collection, so a tile that states nothing is
-    on it; only a tile stating a DIFFERENT zero is a mismatch."""
-    _stub_open(monkeypatch, 'PROJCS["NAD83 / UTM zone 16N"]', "")
-    assert cu.assert_navd88("/vsicurl/whatever.tif") is None
 
 
 def test_every_bed_row_states_a_cell_and_a_frame_the_offset_service_names() -> None:
