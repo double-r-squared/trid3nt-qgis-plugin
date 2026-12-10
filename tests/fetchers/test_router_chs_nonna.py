@@ -173,7 +173,7 @@ def test_the_request_goes_out_on_the_mosaics_own_frame(spec, answered):
     coverage's native frame, so the AOI is reprojected and the answer is asked
     for back on 4326."""
     asked = answered(_REACH_TIFF)
-    nonna.read(spec, {"bbox": list(REACH), "resolution_m": 10.0}, timeout_s=180.0)
+    nonna.read(spec, {"bbox": list(REACH)}, timeout_s=180.0)
     assert asked["CRS"] == "EPSG:3857"
     assert asked["RESPONSE_CRS"] == "EPSG:4326"
     assert asked["Coverage"] == "nonna:NONNA 10 Coverage"
@@ -185,14 +185,14 @@ def test_the_request_goes_out_on_the_mosaics_own_frame(spec, answered):
 
 def test_the_asked_spacing_is_the_lattice_the_request_is_sized_to(spec, answered):
     asked = answered(_REACH_TIFF)
-    nonna.read(spec, {"bbox": list(REACH), "resolution_m": 10.0}, timeout_s=180.0)
+    nonna.read(spec, {"bbox": list(REACH)}, timeout_s=180.0)
     assert (asked["WIDTH"], asked["HEIGHT"]) == ("98", "111")
 
 
 def test_the_excerpt_reads_as_an_elevation_under_water_not_a_depth(spec, answered):
     answered(_REACH_TIFF)
     arr, transform, crs = nonna.read(
-        spec, {"bbox": list(REACH), "resolution_m": 10.0}, timeout_s=180.0)
+        spec, {"bbox": list(REACH)}, timeout_s=180.0)
     finite = np.isfinite(arr)
     assert arr.shape == (12, 12) and str(crs) == "EPSG:4326"
     assert (transform * (0, 0)) == pytest.approx((-82.43, 42.97))
@@ -206,7 +206,7 @@ def test_the_excerpt_reads_as_an_elevation_under_water_not_a_depth(spec, answere
 def test_the_services_own_fill_becomes_an_absence_and_never_a_bed(spec, answered):
     answered(_REACH_TIFF)
     arr, _transform, _crs = nonna.read(
-        spec, {"bbox": list(REACH), "resolution_m": 10.0}, timeout_s=180.0)
+        spec, {"bbox": list(REACH)}, timeout_s=180.0)
     assert not (arr >= nonna.NODATA).any()
     # The west of this window is unsurveyed; read as a number it would be a
     # 3.4e38 m bed, and filled to zero it would be a bed at the datum plane.
@@ -218,15 +218,18 @@ def test_a_box_chs_surveyed_nothing_in_is_a_coverage_gap(spec, answered):
     the emptiness is read off the array."""
     answered(_UNSURVEYED_TIFF)
     with pytest.raises(RouterEmptyError) as excinfo:
-        nonna.read(spec, {"bbox": list(UNSURVEYED), "resolution_m": 10.0},
+        nonna.read(spec, {"bbox": list(UNSURVEYED)},
                    timeout_s=180.0)
     assert excinfo.value.error_code == "CHS_NONNA_COVERAGE_GAP"
 
 
+def test_the_row_asks_for_no_spacing_the_products_own_cell_is_fetched(spec):
+    assert "resolution_m" not in spec.params and nonna._native_cell(spec) == 10.0
+
+
 def test_a_bbox_past_the_services_budget_refuses_naming_the_bbox_that_fits(spec):
     with pytest.raises(PixelBudgetExceededError) as excinfo:
-        nonna.validate(spec, {"bbox": [-83.0, 42.0, -82.0, 43.0],
-                              "resolution_m": 10.0})
+        nonna.validate(spec, {"bbox": [-83.0, 42.0, -82.0, 43.0]})
     assert "at most 40 km" in str(excinfo.value)
 
 
@@ -279,7 +282,7 @@ def _wcs_client(monkeypatch, statuses: list[int], calls: list[int]):
 def test_a_wcs_503_is_retried_by_the_transport(spec, monkeypatch):
     calls: list[int] = []
     _wcs_client(monkeypatch, [503], calls)
-    nonna.read(spec, {"bbox": list(REACH), "resolution_m": 10.0}, timeout_s=180.0)
+    nonna.read(spec, {"bbox": list(REACH)}, timeout_s=180.0)
     assert len(calls) == 2
 
 
@@ -289,7 +292,7 @@ def test_a_lasting_wcs_failure_is_upstream_with_the_provider_message(spec, monke
     calls: list[int] = []
     _wcs_client(monkeypatch, [503] * 99, calls)
     with pytest.raises(RouterUpstreamError) as ei:
-        nonna.read(spec, {"bbox": list(REACH), "resolution_m": 10.0}, timeout_s=180.0)
+        nonna.read(spec, {"bbox": list(REACH)}, timeout_s=180.0)
     code, message = PipelineEmitter._classify_exception(None, ei.value)
     assert code == "UPSTREAM_API_ERROR" and "GeoServer is restarting" in message
     assert len(calls) > 1

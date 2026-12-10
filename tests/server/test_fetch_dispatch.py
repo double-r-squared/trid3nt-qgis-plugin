@@ -58,7 +58,7 @@ def world(monkeypatch):
         return None
 
     monkeypatch.setattr(confirm, "_maybe_gate_on_payload_warning", payload)
-    monkeypatch.setattr(confirm, "_gate_with_turn_memory", gate)
+    monkeypatch.setattr(confirm, "_gate_on_solver_confirm", gate)
     monkeypatch.setattr(emitter, "_reusable_fetch_layer", reuse)
     from trid3nt.render import layer_uri_emit
 

@@ -44,16 +44,11 @@ def test_a_global_ask_carries_no_bbox_and_still_round_trips() -> None:
     ) == p
 
 
-def test_the_asked_grid_rides_the_request_and_is_a_positive_spacing() -> None:
-    p = ws.LayerRequestPayload(
-        key="k", provider="gdal", uri=_URI, name="landcover",
-        bbox=(-114.0, 31.3, -109.0, 37.0), mode="materialise", resolution_m=300.0,
-    )
-    assert p.resolution_m == 300.0
+def test_a_request_asks_no_spacing_the_layer_keeps_its_own_grid() -> None:
     with pytest.raises(ValidationError):
         ws.LayerRequestPayload(
             key="k", provider="gdal", uri=_URI, name="landcover",
-            bbox=(0.0, 0.0, 1.0, 1.0), mode="materialise", resolution_m=0.0,
+            bbox=(-114.0, 31.3, -109.0, 37.0), mode="materialise", resolution_m=300.0,
         )
 
 

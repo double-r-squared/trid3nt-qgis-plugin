@@ -7,7 +7,6 @@ through the LAYER's own data provider, so a WCS, WMS or ArcGIS layer exports lik
 
 from __future__ import annotations
 
-import math
 import os
 from typing import Any, Optional, Tuple
 
@@ -24,10 +23,9 @@ class LayerExportError(Exception):
 def export_to_tempfile(
     layer: Any,
     bbox: Optional[Tuple[float, float, float, float]] = None,
-    resolution_m: Optional[float] = None,
 ) -> Tuple[str, str]:
     """Export ``layer`` to a temp file -> ``(local_path, kind)``, kind ``"vector"`` (GeoPackage) or ``"raster"`` (GeoTIFF).
-    ``bbox`` is EPSG:4326 (None = whole layer); a vector asked for ``resolution_m`` refuses.
+    ``bbox`` is EPSG:4326 (None = whole layer); a raster keeps the layer's own pixel size.
     An unsupported or unexportable layer raises; the caller deletes the file."""
     from qgis.core import QgsRasterLayer, QgsVectorLayer
 
@@ -36,14 +34,9 @@ def export_to_tempfile(
             "no active layer -- select a layer in the QGIS Layers panel first"
         )
     if isinstance(layer, QgsVectorLayer):
-        if resolution_m is not None:
-            raise LayerExportError(
-                f"'{layer.name()}' is a vector layer and has no pixel grid, so "
-                f"the asked {resolution_m} m spacing cannot be honoured"
-            )
         return _export_vector(layer, bbox), "vector"
     if isinstance(layer, QgsRasterLayer):
-        return _export_raster(layer, bbox, resolution_m), "raster"
+        return _export_raster(layer, bbox), "raster"
     raise LayerExportError(
         f"active layer '{layer.name()}' is not a vector or raster layer"
     )
@@ -91,18 +84,14 @@ def _windowed_vector(layer: Any, bbox: Optional[Tuple[float, float, float, float
     return extracted
 
 
-def _export_raster(
-    layer: Any,
-    bbox: Optional[Tuple[float, float, float, float]],
-    resolution_m: Optional[float],
-) -> str:
-    """Write the layer's own pixels over the asked window at the asked spacing."""
+def _export_raster(layer: Any, bbox: Optional[Tuple[float, float, float, float]]) -> str:
+    """Write the layer's own pixels over the asked window."""
     import tempfile
 
     from qgis.core import Qgis, QgsRasterFileWriter, QgsRasterPipe
 
     extent = _window_extent(layer, bbox)
-    columns, rows = _grid(layer, extent, resolution_m)
+    columns, rows = _grid(layer, extent)
     fd, path = tempfile.mkstemp(suffix=".tif", prefix="trid3nt_push_")
     os.close(fd)
     pipe = QgsRasterPipe()
@@ -140,14 +129,10 @@ def _window_extent(layer: Any, bbox: Optional[Tuple[float, float, float, float]]
     return transform.transformBoundingBox(asked)
 
 
-def _grid(layer: Any, extent: Any, resolution_m: Optional[float]) -> Tuple[int, int]:
-    """(columns, rows) over ``extent``: the asked spacing when one was asked for, otherwise the
-    layer's own pixel size."""
-    if resolution_m is None:
-        x_res = layer.rasterUnitsPerPixelX()
-        y_res = layer.rasterUnitsPerPixelY()
-    else:
-        x_res, y_res = _target_resolution(layer, extent, float(resolution_m))
+def _grid(layer: Any, extent: Any) -> Tuple[int, int]:
+    """(columns, rows) over ``extent`` at the layer's own pixel size."""
+    x_res = layer.rasterUnitsPerPixelX()
+    y_res = layer.rasterUnitsPerPixelY()
     if x_res <= 0.0 or y_res <= 0.0:
         raise LayerExportError(
             f"'{layer.name()}' reports no pixel size, so there is no grid to write"
@@ -156,43 +141,7 @@ def _grid(layer: Any, extent: Any, resolution_m: Optional[float]) -> Tuple[int, 
     rows = int(round(extent.height() / y_res))
     if columns < _MIN_PX or rows < _MIN_PX:
         raise LayerExportError(
-            f"the asked window over '{layer.name()}' is smaller than one pixel at "
-            f"this spacing ({columns} x {rows})"
+            f"the asked window over '{layer.name()}' is smaller than one pixel of "
+            f"its own grid ({columns} x {rows})"
         )
     return columns, rows
-
-
-def _target_resolution(
-    layer: Any, extent: Any, resolution_m: float
-) -> Tuple[float, float]:
-    """The asked spacing as ``(x, y)`` in the layer's CRS units: metres pass through; a geographic CRS converts each axis at the window's centre latitude; any other unit refuses by name."""
-    from qgis.core import QgsUnitTypes
-
-    crs = layer.crs()
-    units = crs.mapUnits()
-    if units == QgsUnitTypes.DistanceMeters:
-        return resolution_m, resolution_m
-    if not crs.isGeographic():
-        raise LayerExportError(
-            f"'{layer.name()}' is published in {crs.authid() or 'an unnamed CRS'}, "
-            f"whose units are {QgsUnitTypes.toString(units)}; a spacing asked in "
-            "metres cannot be honoured on that grid"
-        )
-    phi = math.radians((extent.yMinimum() + extent.yMaximum()) / 2.0)
-    per_degree_lat = (
-        111132.92
-        - 559.82 * math.cos(2 * phi)
-        + 1.175 * math.cos(4 * phi)
-        - 0.0023 * math.cos(6 * phi)
-    )
-    per_degree_lon = (
-        111412.84 * math.cos(phi)
-        - 93.5 * math.cos(3 * phi)
-        + 0.118 * math.cos(5 * phi)
-    )
-    if per_degree_lon <= 0.0:
-        raise LayerExportError(
-            f"'{layer.name()}' centres on a pole, where a degree of longitude is "
-            f"no distance at all; the asked {resolution_m} m has no grid there"
-        )
-    return resolution_m / per_degree_lon, resolution_m / per_degree_lat

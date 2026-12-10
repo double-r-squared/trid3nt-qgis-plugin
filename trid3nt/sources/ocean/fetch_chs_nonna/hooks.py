@@ -43,15 +43,20 @@ def _bbox(spec: SourceSpec, params: dict[str, Any]) -> tuple[float, ...]:
     return bbox
 
 
+def _native_cell(spec: SourceSpec) -> float:
+    """The product's own posting, the cell its coverage row states."""
+    return min(float(row.resolution_m) for row in spec.coverage if row.resolution_m)
+
+
 @_hooks.register_hook("chs_nonna.validate")
 def validate(spec: SourceSpec, params: dict[str, Any]) -> None:
     """Bbox shape and the service's per-axis pixel budget, before the cache and
-    before the network. The asked spacing is the spacing fetched, so a bbox that
-    does not fit refuses naming the spacing that would."""
+    before the network. The product's own cell is the cell fetched, so a bbox that
+    does not fit refuses naming the extent that would."""
     bbox = _bbox(spec, params)
     wcs = (spec.ingest or {}).get("wcs", {})
     enforce_pixel_budget(
-        bbox, float(params.get("resolution_m") or 10.0),
+        bbox, _native_cell(spec),
         budget_px=int(wcs.get("max_px", MAX_PX_PER_AXIS)), source=spec.name)
 
 
@@ -68,7 +73,7 @@ def read(spec: SourceSpec, params: dict[str, Any], *,
     bbox = _bbox(spec, params)
     native = str(wcs.get("request_crs", "EPSG:3857"))
     width_px, height_px = bbox_pixel_dims(
-        bbox, float(params.get("resolution_m") or 10.0),
+        bbox, _native_cell(spec),
         px_max=int(wcs.get("max_px", MAX_PX_PER_AXIS)))
     into_native = Transformer.from_crs(
         spec.normalize.crs, native, always_xy=True).transform

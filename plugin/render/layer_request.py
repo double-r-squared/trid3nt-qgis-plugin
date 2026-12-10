@@ -1,8 +1,8 @@
 """A ``layer-request`` from the agent, opened in THIS QGIS session.
 
 ``mode: open`` leaves the provider layer on the map and answers at once; ``mode:
-materialise`` exports it over the asked bbox (absent = whole layer) at the asked
-spacing and uploads it through the ingest route. An error is the provider's own text.
+materialise`` exports it over the asked bbox (absent = whole layer) at the layer's own
+pixel size and uploads it through the ingest route. An error is the provider's own text.
 """
 
 from __future__ import annotations
@@ -35,7 +35,6 @@ def run_layer_request(
         name = str(payload.get("name") or "layer")
         mode = str(payload.get("mode") or "")
         bbox = _bbox(payload.get("bbox"))
-        resolution_m = payload.get("resolution_m")
         credential = payload.get("credential") or None
         if credential:
             cfg_id = (broker or AuthBroker()).config_id(str(credential))
@@ -49,7 +48,7 @@ def run_layer_request(
         if mode == "materialise":
             return _response(
                 key,
-                uri=materialise(layer, bbox, key, base_url, case_id, resolution_m),
+                uri=materialise(layer, bbox, key, base_url, case_id),
             )
         return _response(key, error=f"unknown layer mode {mode!r}")
     except Exception:  # noqa: BLE001 -- the provider's own text IS the answer
@@ -121,12 +120,11 @@ def materialise(
     key: Any,
     base_url: str,
     case_id: str,
-    resolution_m: Optional[float] = None,
 ) -> str:
-    """Export the windowed layer at the asked spacing and upload it through the
+    """Export the windowed layer at its own pixel size and upload it through the
     ingest route; the staged object's uri is what the daemon reads the bytes back
     from."""
-    path, _kind = export_to_tempfile(layer, bbox, resolution_m)
+    path, _kind = export_to_tempfile(layer, bbox)
     try:
         with open(path, "rb") as handle:
             data = handle.read()

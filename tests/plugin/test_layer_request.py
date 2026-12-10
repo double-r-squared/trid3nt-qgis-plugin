@@ -68,7 +68,7 @@ class TestKeyedProviderRow(unittest.TestCase):
         lr.open_provider_layer = _open
         lr.add_to_map = lambda layer, bbox, iface: None
         lr.materialise = (
-            lambda layer, bbox, key, base_url, case_id, resolution_m=None:
+            lambda layer, bbox, key, base_url, case_id:
             "s3://cache/keyed.gpkg"
         )
         self.addCleanup(self._restore_seams)
@@ -213,7 +213,7 @@ class TestLayerRequestInQgis(unittest.TestCase):
         self.assertIn("[layer-request] mode materialise uploaded", proc.stdout)
         self.assertIn("[layer-request] an unopenable uri answers", proc.stdout)
         self.assertIn("[layer-request] an unknown mode is refused", proc.stdout)
-        self.assertIn("[layer-request] a raster materialised at 300 m", proc.stdout)
+        self.assertIn("[layer-request] a raster materialised over a bbox keeps its own", proc.stdout)
         self.assertIn("[layer-request] no bbox exported the whole layer", proc.stdout)
 
 

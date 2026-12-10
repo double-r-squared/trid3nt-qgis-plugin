@@ -16,8 +16,8 @@ __all__ = ["GateKind", "GateSpec", "LeverSpec"]
 
 
 #: What the gate guards. ``"solver"``: a model-supplied ``confirmed`` is stripped before gating and re-injected only
-#: on an explicit proceed. ``"fetch"``: ``confirmed`` is not in play, only the resolution lever is pinned.
-GateKind = Literal["solver", "fetch"]
+#: on an explicit proceed.
+GateKind = Literal["solver"]
 
 
 class LeverSpec(ContractModel):

@@ -104,7 +104,6 @@ async def _stream_model_reply(
     # mid-stream, and this turn must keep appending to its own lists.
     state.current_turn_narration = []
     state.current_turn_context_abort_note = None
-    state.gate_decisions_this_turn = {}
     turn_narration = state.current_turn_narration
     turn_history = state.chat_history
     turn_start = len(turn_history)

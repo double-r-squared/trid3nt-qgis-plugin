@@ -26,16 +26,3 @@ def test_session_operations_are_catalog_entries() -> None:
     assert {"native:slope", "native:clip", "native:buffer"} == set(CATALOGS["qgis"])
     assert CORE_FLOOR.isdisjoint(CATALOGS["qgis"])
 
-
-def test_gate_memory_key_bboxless_tool_uses_full_args() -> None:
-    """A gated tool with no bbox arg (e.g. the point-driven groundwater plume)
-    keys on the full normalized args dict, so ANY arg change gates fresh."""
-    from trid3nt_server import server
-
-    k1 = server._gate_memory_key(
-        "modflow_contaminant_plume", {"contaminant": "TCE", "release_rate_kg_s": 3.0}
-    )
-    k2 = server._gate_memory_key(
-        "modflow_contaminant_plume", {"contaminant": "TCE", "release_rate_kg_s": 3.1}
-    )
-    assert k1 != k2

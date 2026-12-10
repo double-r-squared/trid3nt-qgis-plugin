@@ -10,10 +10,7 @@
           "type": "string"
         },
         "kind": {
-          "enum": [
-            "solver",
-            "fetch"
-          ],
+          "const": "solver",
           "title": "Kind",
           "type": "string"
         },

@@ -98,8 +98,6 @@ class _ServerFacade(_ModuleType):
     def __getattr__(self, name: str):
         if name == "SOLVER_CONFIRM_TOOLS":
             return _gates_confirm._confirm_tools_by_kind("solver")
-        if name == "FETCH_CONFIRM_TOOLS":
-            return _gates_confirm._confirm_tools_by_kind("fetch")
         for _mod in _LEAF_MODULES:
             if name in _mod.__dict__:
                 return _mod.__dict__[name]

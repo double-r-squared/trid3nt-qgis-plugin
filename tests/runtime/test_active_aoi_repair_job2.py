@@ -49,10 +49,9 @@ def _cap_gate_waits(monkeypatch):
 
 
 async def _invoke_with_gate_proceed(ws, state, tool_name: str, params: dict):
-    """Invoke a fetcher, answering its fetch-confirm gate with ``proceed``.
+    """Invoke a fetcher, answering any gate it parks on with ``proceed``.
 
-    ``fetch_dem`` is in ``FETCH_CONFIRM_TOOLS`` and parks on the gate, so a background
-    approver replies; the layer then materializes and the reuse guard governs after it."""
+    A background approver replies; the layer then materializes and the reuse guard governs after it."""
 
     async def _watch() -> None:
         while True:

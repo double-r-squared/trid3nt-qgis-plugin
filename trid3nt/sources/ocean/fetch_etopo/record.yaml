@@ -48,9 +48,6 @@ access:
     target_crs:
       type: str
       schema_optional: true
-    resolution_m:
-      type: float
-      schema_optional: true
     surface:
       type: enum
       values:

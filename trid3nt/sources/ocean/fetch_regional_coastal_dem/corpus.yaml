@@ -14,10 +14,9 @@ docstring: "Fetch an NCEI regional coastal DEM - the finest published US coastal
   \ - it refuses, and the coarser bed\n      rows are what reach it.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat,\
   \ max_lon, max_lat)`` in EPSG:4326, inside a\n        published collection's footprint.\n    target_crs: output\
   \ CRS (default: the UTM zone the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal\
-  \ grid is reprojected.\n    timeout_s: item-collection read budget in seconds (default 120).\n\
-  \n**Returns:**\n    A ``LayerURI`` pointing at the merged COG in the cache bucket.\n    ``layer_type=\"raster\"\
-  ``, ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``REGIONAL_COASTAL_DEM_INPUT_INVALID``: bad\
-  \ bbox, or more items than one\n      request merges (retryable=False).\n    - ``REGIONAL_COASTAL_DEM_COVERAGE_GAP``:\
+  \ grid is reprojected.\n\n**Returns:**\n    A ``LayerURI`` pointing at the merged COG in the cache bucket.\n \
+  \   ``layer_type=\"raster\"``, ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``REGIONAL_COASTAL_DEM_INPUT_INVALID``:\
+  \ bad bbox, or more items than one\n      request merges (retryable=False).\n    - ``REGIONAL_COASTAL_DEM_COVERAGE_GAP``:\
   \ no collection reaches the AOI, or\n      the items painted none of it (retryable=False).\n    - ``REGIONAL_COASTAL_DEM_UPSTREAM_ERROR``:\
   \ item-collection read, item read\n      or merge failure (retryable=True)."
 caveats:

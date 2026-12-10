@@ -44,11 +44,6 @@ access:
       type: bbox
       required: true
       quantize: round_6dp
-    resolution_m:
-      type: float
-      default: 10.0
-      min: 10.0
-      max: 500.0
   hooks:
     delegate: chs_nonna.read
     delegate_validate: chs_nonna.validate

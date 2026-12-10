@@ -119,7 +119,6 @@ def test_a_windowed_ask_collapses_the_ocean_sentinel(spec, monkeypatch):
     out = _router.route(spec, {"bbox": list(_WESTERN_GHATS), "date": "2023-07"})
     assert out.uri.startswith("s3://")
     assert asked[-1].bbox == tuple(_WESTERN_GHATS)
-    assert asked[-1].resolution_m is None
 
     with MemoryFile(store["cog"]) as mem, mem.open() as ds:
         assert ds.nodata == -9999.0 and str(ds.dtypes[0]) == "float32"

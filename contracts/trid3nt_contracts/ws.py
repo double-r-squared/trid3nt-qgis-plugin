@@ -551,8 +551,6 @@ class LayerRequestPayload(ContractModel):
     name: str = Field(min_length=1, max_length=200)
     #: Camera on an opened overlay, export window on a materialised row; None is the whole layer.
     bbox: BBox | None = None
-    #: Pixel spacing in metres; None is the layer's grid. The export honours it.
-    resolution_m: float | None = Field(default=None, gt=0.0)
     mode: LayerMode
     #: Credential by name; the session attaches authcfg= so the key never reaches the daemon.
     #: A name nothing has stored is a refusal.

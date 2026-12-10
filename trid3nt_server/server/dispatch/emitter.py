@@ -276,7 +276,7 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
     """Apply the dispatch gates and emit transitions for a resolved entry or tool."""
     from trid3nt_harness.inputs.gate.confirm import (
         _gate_spec_for,
-        _gate_with_turn_memory,
+        _gate_on_solver_confirm,
         _maybe_gate_on_payload_warning,
     )
 
@@ -385,14 +385,13 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
 
     # Confirmation-before-consequence, driven by the tool's declared gate spec; membership IS that
     # spec's presence, never a name set. A model-supplied ``confirmed`` is STRIPPED for a solver
-    # gate (only an explicit user proceed injects it); the turn memory replays an earlier decision
-    # for a same-tool, same-bbox retry rather than hanging on a second gate.
+    # gate (only an explicit user proceed injects it).
     _gate_spec = _gate_spec_for(tool_name)
     if _gate_spec is not None and not isinstance(entry, _ReuseEntry):
         if _gate_spec.kind == "solver":
             params.pop("confirmed", None)
         params = await _through_gate(
-            _gate_with_turn_memory(websocket, state, tool_name, params),
+            _gate_on_solver_confirm(websocket, state, tool_name, params),
             lambda _approved: SolverConfirmationCancelledError(tool_name),
         )
 

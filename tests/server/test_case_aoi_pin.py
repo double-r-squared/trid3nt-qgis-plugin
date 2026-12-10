@@ -18,6 +18,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt_server import server
 from trid3nt import tools as agent_tools
+from trid3nt.entries import CATALOGS
 from trid3nt_harness.model.adapters.adapter import build_layers_present_note
 from trid3nt.store.cases import Persistence
 from trid3nt.workspace import cases as case_folders
@@ -101,7 +102,7 @@ def _stub_solver():
 
 @pytest.fixture()
 def _stub_fetch():
-    assert _FETCH_TOOL not in server.FETCH_CONFIRM_TOOLS, (
+    assert CATALOGS["source"][_FETCH_TOOL].metadata.gate_spec is None, (
         f"{_FETCH_TOOL} is now gated - pick a different unstubbed fetcher"
     )
     yield from _stub(_FETCH_TOOL, is_workflow=False, role="context")

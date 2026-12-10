@@ -130,14 +130,6 @@ class SessionState:
     # cooldown. The stream checks it before every dispatch; a tripped breaker raises and the result
     # summary surfaces a structured envelope the model narrates.
     circuit_breaker: ToolCircuitBreaker = field(default_factory=ToolCircuitBreaker)
-    # Per-TURN memory of gate decisions, keyed by tool name plus the rounded bbox, or the full
-    # normalized args when there is no bbox. Without it a retry with corrected non-bbox args would
-    # re-gate, and a local gate has no timeout, so the second gate would hang the turn. Only
-    # proceed and narrow-scope decisions are recorded (a cancel raises first, so a retry re-gates);
-    # values are the DELTA the gate applied, so a retry keeps its own corrected args.
-    gate_decisions_this_turn: dict[tuple[str, str], dict[str, Any]] = field(
-        default_factory=dict
-    )
     # In-chat model selector: the model id chosen by the user for the current turn. Updated on every
     # ``user-message`` that carries a non-None ``model_id``; persists across turns so consecutive
     # messages without one inherit the last-chosen model. ``None`` means the server default.

@@ -37,15 +37,19 @@ def test_plain_proceed_cancel_gate_needs_no_pin() -> None:
     assert gs.levers == ()
 
 
-def test_fetch_gate_with_lever_and_pin() -> None:
+def test_a_gate_with_lever_and_pin() -> None:
     gs = GateSpec(
-        kind="fetch",
-        estimate_provider="pkg.mod:estimate_fetch",
-        pin_provider="pkg.mod:pin_fetch",
-        levers=(LeverSpec(name="fetch resolution", param="resolution_m"),),
+        kind="solver",
+        estimate_provider="pkg.mod:estimate",
+        pin_provider="pkg.mod:pin",
+        levers=(LeverSpec(name="grid resolution", param="grid_resolution_m"),),
     )
-    assert gs.kind == "fetch"
-    assert gs.levers[0].param == "resolution_m"
+    assert gs.levers[0].param == "grid_resolution_m"
+
+
+def test_a_gate_kind_other_than_solver_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        GateSpec(kind="fetch", estimate_provider="pkg.mod:estimate")
 
 
 def test_lever_with_discrete_rungs() -> None:

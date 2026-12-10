@@ -236,14 +236,12 @@ def execute(spec: SourceSpec, params: dict[str, Any]) -> bytes:
     block = _block(spec)
     uri = build_uri(spec, params)
     bbox = params.get("bbox")
-    resolution_m = params.get("resolution_m")
     payload = LayerRequestPayload(
         key=row_key(spec, params),
         provider=str(block["provider"]),
         uri=uri,
         name=spec.name.removeprefix("fetch_"),
         bbox=bbox,
-        resolution_m=None if resolution_m is None else float(resolution_m),
         mode=str(block["mode"]),
         credential=block.get("credential") or None,
     )

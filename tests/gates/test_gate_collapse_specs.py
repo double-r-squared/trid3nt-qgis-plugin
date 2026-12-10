@@ -18,7 +18,6 @@ from trid3nt_harness.inputs.gate import confirm as _core
 #: mesh it built and mounts the mesher's own edit actions, which is a superset of
 #: what an approve-mesh card could offer.
 _EXPECTED_SOLVER: set[str] = set()
-_EXPECTED_FETCH: set[str] = set()
 
 
 # --- membership is derived from metadata --- #
@@ -38,9 +37,6 @@ def test_every_engine_template_is_mesh_gated() -> None:
 
 def test_derived_views_match_historical_sets() -> None:
     assert set(_core.SOLVER_CONFIRM_TOOLS) == _EXPECTED_SOLVER
-    assert set(_core.FETCH_CONFIRM_TOOLS) == _EXPECTED_FETCH
-    # a fetch is NOT a solve: the two lanes never overlap.
-    assert not (_core.FETCH_CONFIRM_TOOLS & _core.SOLVER_CONFIRM_TOOLS)
 
 
 # --- absence guard: the hand-wired literals are gone --- #
@@ -48,7 +44,7 @@ def test_derived_views_match_historical_sets() -> None:
 
 # --- providers import and are the right shape --- #
 
-@pytest.mark.parametrize("name", sorted(_EXPECTED_SOLVER | _EXPECTED_FETCH))
+@pytest.mark.parametrize("name", sorted(_EXPECTED_SOLVER))
 def test_declared_providers_import(name: str) -> None:
     gs = CATALOGS["source"][name].metadata.gate_spec
     est = resolve_provider(gs.estimate_provider)

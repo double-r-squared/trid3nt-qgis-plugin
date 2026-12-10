@@ -70,19 +70,6 @@
       "title": "Provider",
       "type": "string"
     },
-    "resolution_m": {
-      "anyOf": [
-        {
-          "exclusiveMinimum": 0.0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Resolution M"
-    },
     "uri": {
       "maxLength": 8192,
       "minLength": 1,

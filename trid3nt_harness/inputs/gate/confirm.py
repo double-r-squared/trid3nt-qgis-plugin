@@ -57,32 +57,8 @@ def _code_exec_approval_timeout_s() -> float:
     return setting("CODE_EXEC_APPROVAL_TIMEOUT_S")
 
 # Gate membership is DERIVED: a tool's ``GateSpec`` on its ``AtomicToolMetadata`` is the
-# one signal, and ``kind`` ('solver' | 'fetch') splits the two lanes: a solver strips a
-# model-supplied ``confirmed`` before gating and injects it only on an explicit proceed.
-
-
-def _gate_memory_key(tool_name: str, params: dict[str, Any]) -> tuple[str, str]:
-    """Turn-memory key for the solver-confirm / fetch-resolution gate.
-
-    The rounded bbox with the tool name, or the FULL normalized args when there is no bbox."""
-    # The bbox rounds to ~6 decimal degrees, the same quantization the fetch tools use
-    # for cache-key stability, so a retry of the SAME tool over the SAME AOI with a
-    # corrected non-bbox arg reuses the earlier decision instead of re-gating. Without a
-    # bbox the full-args key is the conservative default: any arg change gates fresh.
-    bbox = params.get("bbox")
-    if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
-        try:
-            bbox_key = tuple(round(float(v), 6) for v in bbox)
-            return (tool_name, repr(bbox_key))
-        except (TypeError, ValueError):
-            pass
-    import json as _json
-
-    try:
-        normalized = _json.dumps(params, sort_keys=True, default=str)
-    except TypeError:
-        normalized = repr(sorted(params.items(), key=lambda kv: kv[0]))
-    return (tool_name, normalized)
+# one signal; a solver gate strips a model-supplied ``confirmed`` before gating and injects
+# it only on an explicit proceed.
 
 
 def _gate_spec_for(tool_name: str) -> "GateSpec | None":
@@ -277,54 +253,6 @@ async def _gate_on_solver_confirm(
         websocket, state, tool_name, params, gate_spec,
         _warning_id_out=_warning_id_out,
     )
-
-async def _gate_with_turn_memory(
-    websocket: ServerConnection,
-    state: Any,
-    tool_name: str,
-    params: dict,
-) -> tuple[bool, dict]:
-    """``_gate_on_solver_confirm`` wrapped with per-turn decision memory.
-
-    A remembered decision replays its DELTA with no new card; another tool or bbox gates normally."""
-    gate_key = _gate_memory_key(tool_name, params)
-    remembered = state.gate_decisions_this_turn.get(gate_key)
-    if remembered is not None:
-        merged = {**params, **remembered["overrides"]}
-        logger.info(
-            "solver-confirm gate auto-applied from turn memory "
-            "session=%s tool=%s warning_id_prior=%s",
-            state.session_id,
-            tool_name,
-            remembered["warning_id"],
-        )
-        return True, merged
-
-    pre_gate_params = dict(params)
-    warning_id_box: dict[str, str] = {}
-    should_run, approved = await _gate_on_solver_confirm(
-        websocket, state, tool_name, params, _warning_id_out=warning_id_box
-    )
-    if not should_run:
-        return False, approved
-
-    prior_warning_id = warning_id_box.get("warning_id")
-    if prior_warning_id is not None:
-        # A real gate was sent and answered proceed/narrow_scope (a cancel returns
-        # should_run=False above and is never memoized, so a corrected retry after a
-        # cancel still gates fresh). Only the DELTA the gate applied is remembered, so a
-        # later retry keeps its own corrected non-bbox args.
-        overrides = {
-            k: v
-            for k, v in approved.items()
-            if k not in pre_gate_params or pre_gate_params[k] != v
-        }
-        state.gate_decisions_this_turn[gate_key] = {
-            "overrides": overrides,
-            "warning_id": prior_warning_id,
-        }
-    return True, approved
-
 
 
 async def _maybe_gate_on_payload_warning(
@@ -725,6 +653,4 @@ async def _handle_request_spatial_input(
 def __getattr__(name: str):
     if name == "SOLVER_CONFIRM_TOOLS":
         return _confirm_tools_by_kind("solver")
-    if name == "FETCH_CONFIRM_TOOLS":
-        return _confirm_tools_by_kind("fetch")
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
