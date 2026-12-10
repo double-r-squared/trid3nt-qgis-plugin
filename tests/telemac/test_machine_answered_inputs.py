@@ -6,13 +6,13 @@ from __future__ import annotations
 import pytest
 
 from trid3nt.engines.telemac.modules.gaia import _bed
-from trid3nt.templates.telemac.bed_scour import bed_scour
+from trid3nt.engines.telemac.modules.gaia import GRADATION_PRESETS
 from trid3nt.templates import get
 
 
 @pytest.mark.parametrize("workflow, names", [
     (get("telemac_rain_on_grid").fn.workflow, ("curve_number",)),
-    (bed_scour.telemac_bed_scour.workflow, ("sediment_gradation",)),
+    (get("telemac_bed_scour").fn.workflow, ("sediment_gradation",)),
 ])
 def test_an_input_the_machinery_answers_is_stated_only(workflow, names):
     for name in names:
@@ -21,14 +21,14 @@ def test_an_input_the_machinery_answers_is_stated_only(workflow, names):
 
 
 def test_a_release_point_the_machinery_cannot_place_stays_required():
-    assert bed_scour.INPUTS.release.required
+    assert get("telemac_bed_scour").fn.workflow.input("release").required
 
 
 def test_unstated_gradation_leaves_the_decks_single_class_and_stated_wins():
-    unstated, _ = _bed({"gradation": None, "presets": bed_scour.GRADATION_PRESETS})
+    unstated, _ = _bed({"gradation": None, "presets": GRADATION_PRESETS})
     assert unstated == {"CLASSES_TYPE_OF_SEDIMENT": ["NCO"]}
     stated, _ = _bed({"gradation": "sand_gravel_bimodal",
-                      "presets": bed_scour.GRADATION_PRESETS})
+                      "presets": GRADATION_PRESETS})
     assert stated["CLASSES_INITIAL_FRACTION"] == [0.5, 0.5]
     assert len(stated["CLASSES_SEDIMENT_DIAMETERS"]) == 2
 

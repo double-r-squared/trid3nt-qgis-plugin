@@ -15,11 +15,11 @@ NUTRIENT ENRICHMENT in a body of water: algal growth, nutrient drawdown and the 
 | row | produced by | what it is | datum |
 |---|---|---|---|
 | `domain` | matched on a need for hydrography | the closed polygon this run solves over, as a uri, a layer name or a drawn shape; unfilled, the run matches a source of hydrography. | - |
-| `line` | supplied by the caller | a polyline layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
 | `bed` | matched on a need for bathymetry | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of bathymetry. | - |
 | `discharge` | matched on a need for discharge series | the discharge series this run opens on: a layer of sites that report it, or the number itself; unfilled, the run matches a source of discharge series. | - |
-| `observe` | matched on a need for water quality sample | the water quality sample this run opens on: a layer of sites that report it, or the number itself; unfilled, the run matches a source of water quality sample. | - |
 | `level` | matched on a need for water level series | the water level series this run opens on: a layer of sites that report it, or the number itself; unfilled, the run matches a source of water level series. | - |
+| `line` | supplied by the caller | a polyline layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
+| `observe` | matched on a need for water quality sample | the water quality sample this run opens on: a layer of sites that report it, or the number itself; unfilled, the run matches a source of water quality sample. | - |
 | `banks` | supplied by the caller | Leave unset unless the user hands the water surface of the reach: a polygon layer the reach is cut square from, used as it is in place of the mapped water surface the run would fetch | - |
 | `mesh` | supplied by the caller | a mesh this case already built, as its uri or its layer name, solved on in place of the one the run would build; the user may state one; unstated, the run builds its own. | - |
 
@@ -31,7 +31,7 @@ The values the template declares. `desc` is what the model reads when it fills o
 |---|---|---|---|
 | `seed` | - | optional | Where on the channel the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. The stretch walked downstream of it is the water one pass is measured over; supply the domain polygon instead and this is not read |
 | `do_standard_mgl` | mg/L | 5.0 | The DO water-quality standard the water is judged against; 5 is a common warm-water aquatic-life criterion. It never reaches the deck: no keyword names a standard, and the oxygen profile carries it as a reference line |
-| `mesh_resolution_m` | m | optional | Target element edge length the domain is triangulated at; it also sets the CFL time step, so it is what decides whether a long window finishes |
+| `mesh_resolution_m` | m | optional | Target element edge or cell length the mesh is built at. The granularity is the USER's; a stated edge whose mesh would pass the MESH_MAX_NODES setting, or whose solve would pass SOLVE_BUDGET_S where that is set, refuses. Absent, the mesh takes the finest edge both allow, never finer than the finest data it stands on, and the notes state the edge and why |
 | `event_time` | - | required | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `vertical_frame` | - | NAVD88 | Vertical datum the bed's elevations are counted from, and with them the level over it. A source published on another frame reaches this one through a measured offset, and a pair nobody publishes an offset between refuses by name |
 | `reach_length_km` | km | optional | Leave unset unless the user names a reach length; the template's own span is used. How far downstream of the release or seed point the domain reaches, in km, greater than 0; the line's own end cuts a longer one short. A longer reach is a bigger mesh and a longer solve. This template reaches 12 km |

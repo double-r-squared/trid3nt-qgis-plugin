@@ -1,0 +1,89 @@
+model: telemac2d
+values:
+  domain:
+    value: {find: {data_class: hydrography, at: {ref: seed}, span_km: 12.0}}
+    reason: the reach is also the one pass the water grows algae over
+  line: {find: {geometry: polyline}}
+  bed: {find: {data_class: bathymetry}}
+  discharge: {find: {data_class: discharge series}}
+  observe: {find: {data_class: water quality sample}}
+  level: {find: {data_class: water level series}}
+  do_standard_mgl: 5.0
+  GEOMETRY_FILE: domain.slf
+  BOUNDARY_CONDITIONS_FILE: domain.cli
+  RESULTS_FILE: r2d_domain.slf
+  LISTING_PRINTOUT_PERIOD: 500
+  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: Strickler; the outflow stage is derived at this same roughness}
+  FRICTION_COEFFICIENT: {value: 33.0, reason: Strickler; the outflow stage is derived at this same roughness}
+  TYPE_OF_ADVECTION: [1, 5]
+  SUPG_OPTION: [0, 0]
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-06
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  GRAPHIC_PRINTOUT_PERIOD: {value: 3600, reason: 'in solver steps, not seconds'}
+  DURATION: 172800.0
+  INITIAL_VALUES_OF_TRACERS:
+    value: [2.0, 0.05, 0.02, 1.0, 0.5, 0.05, 2.0, 8.667]
+    reason: PHY (ug/L), then PO4, POR, NO3, NOR, NH4, organic load, O2 (mg/L)
+  boundaries: {Boundaries: {tracers: [2.0, 0.05, 0.02, 1.0, 0.5, 0.05, 2.0, 8.667]}}
+  coupling:
+    value:
+    - WAQTEL.eutrophication:
+        oxygen: true
+        WATER_TEMPERATURE: 22.0
+        SUNSHINE_FLUX_DENSITY_ON_WATER_SURFACE: 100.0
+        FORMULA_FOR_COMPUTING_CS: 1
+    reason: 'FORMULA FOR COMPUTING CS 1: oxygen saturation follows the stated water temperature'
+  review_title: Review the water this run is carrying
+outputs:
+  reads:
+  - {chart: [{profile: [T1, {along: {ref: line}}]}, {reference: {reference_line: [2.0, {label: entering}]}}]}
+  - {chart: [{profile: [T2, {along: {ref: line}}]}, {reference: {reference_line: [0.05, {label: entering}]}}]}
+  - {chart: [{profile: [T4, {along: {ref: line}}]}, {reference: {reference_line: [1.0, {label: entering}]}}]}
+  - chart:
+    - {profile: [T8, {along: {ref: line}}]}
+    - {reference: {reference_line: [{ref: do_standard_mgl}, {label: standard}]}}
+  - {chart: {series: [T1, {at: {ref: observe}}]}}
+  - {chart: {series: [T8, {at: {ref: observe}}]}}
+  captions:
+    T1: phyto biomass
+    T2: phosphate
+    T4: nitrate
+    T8: dissolved o2
+    discharge: a streamflow
+    level: a water-surface elevation
+    observe: a water temperature
+  sensitivity: [[dissolved_o2, location], [phyto_biomass, location]]
+search:
+  summary: 'NUTRIENT ENRICHMENT in a body of water: algal growth, nutrient drawdown and the oxygen response
+    over one pass through it.'
+  routing: 'THE tool for "what does this water do to its nutrient load", "how much algae grows down this
+    river", "eutrophication of this stream", "does the algal growth pull the oxygen down". Solves TELEMAC-2D
+    + WAQTEL EUTRO: phytoplankton growing on STATED nitrate and phosphate under stated light and temperature,
+    dying back, and the oxygen budget that drives. Answers the LONGITUDINAL change over one pass. Supply
+    the domain polygon, or `seed` a point on it. Opinions, as keywords: DURATION, INITIAL VALUES OF TRACERS
+    (eight, in process order), WATER TEMPERATURE, SUNSHINE FLUX DENSITY ON WATER SURFACE, GRAPHIC PRINTOUT
+    PERIOD.'
+  not_for: the oxygen sag below a WASTEWATER DISCHARGE (`telemac_do_sag`); a conservative plume that only
+    dilutes (`telemac_dye_release`); a SEASONAL bloom in standing water - this measures ONE PASS. Nutrients
+    are STATED
+  returns: 'On success the run''s record (a `LayerURI`): every variable its modules wrote - the eight
+    tracers the eutrophication process appends among them - styled on one mesh layer, animated where it
+    varies, plus the biomass and the oxygen along the water''s path as charts and their history where
+    the matched water-quality gauge stands. On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - what does this water do to its nitrate and phosphate load
+  - how much algal biomass grows down this stretch of river
+  - eutrophication here, nutrient enrichment driving phytoplankton growth
+  - does the algal growth pull the dissolved oxygen down
+  - model phytoplankton growth on nitrate and phosphate in this water body
+  - nutrient drawdown and chlorophyll response along this stream
+  - 'nutrient enrichment: nitrate, phosphate, light and water temperature'
+  - how low does oxygen go through this enriched water
+  - nitrogen and phosphorus limitation of algal growth down the river
+  - 'excess nutrients: biomass, ammonium, organic load and the oxygen budget'

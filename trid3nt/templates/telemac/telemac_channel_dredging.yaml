@@ -1,0 +1,103 @@
+model: telemac2d
+values:
+  domain: {find: {data_class: hydrography, at: {ref: seed_point}, span_km: 2.0}}
+  line: {find: {geometry: polyline}}
+  bed: {find: {data_class: channel survey}}
+  discharge: {find: {data_class: discharge series}}
+  dredge_area: {find: {geometry: polygon}}
+  dump_area: {find: {geometry: polygon}}
+  level: {find: {data_class: water level series}}
+  design_depth_m: 3.0
+  trigger_depth_m: 3.0
+  dredge_start_s: 0.0
+  dredge_end_s: 3000.0
+  dredge_repeat_s: 1800.0
+  dig_rate_m_per_s: 0.002
+  dump_rate_m_per_s: 0.002
+  min_volume_m3: 0.0
+  GEOMETRY_FILE: channel.slf
+  BOUNDARY_CONDITIONS_FILE: channel.cli
+  RESULTS_FILE: r2d_channel.slf
+  LISTING_PRINTOUT_PERIOD: 500
+  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: Strickler; the outflow stage is derived at this same roughness}
+  FRICTION_COEFFICIENT: {value: 33.0, reason: Strickler; the outflow stage is derived at this same roughness}
+  TYPE_OF_ADVECTION: [1, 5]
+  SUPG_OPTION: [0, 0]
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-06
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  GRAPHIC_PRINTOUT_PERIOD: {value: 100, reason: 'in solver steps, not seconds'}
+  DURATION: {value: 3600.0, reason: hydraulic seconds; the bed clock is this times the morphological factor}
+  ORIGINAL_DATE_OF_TIME: {value: [2000, 1, 1], reason: NESTOR dates every action against this origin}
+  ORIGINAL_HOUR_OF_TIME: [0, 0, 0]
+  boundaries: {Boundaries: {tracers: []}}
+  coupling:
+    value:
+    - GAIA.bed:
+        geometry: channel.slf
+        boundary: channel.cli
+        MASS_BALANCE: true
+        CLASSES_SEDIMENT_DIAMETERS: [0.0002]
+        LAYERS_INITIAL_THICKNESS: [5.0]
+        MORPHOLOGICAL_FACTOR: 10.0
+        dredging:
+          Dredging:
+            measured: dredge
+            actions:
+            - Dig:
+                field: {ref: dredge_area}
+                level: SECTIONS
+                start: {ref: dredge_start_s}
+                end: {ref: dredge_end_s}
+                repeat: {ref: dredge_repeat_s}
+                rate: {ref: dig_rate_m_per_s}
+                depth: {ref: design_depth_m}
+                crit_depth: {ref: trigger_depth_m}
+                min_volume: {ref: min_volume_m3}
+                dump: {ref: dump_area}
+                dump_rate: {ref: dump_rate_m_per_s}
+            origin: [2000, 1, 1, 0, 0, 0]
+    reason: the dig reads its levels off the authored profile file (SECTIONS), the opening water surface
+  review_title: Review the dredge, the bed and the mesh
+outputs:
+  reads: [{note: {mass_balance: {module: gaia}}}]
+  captions:
+    discharge: a streamflow
+    level: a water level
+    mass_balance: the sediment closure and the dredged and dumped volumes
+  sensitivity: [[cumul_bed_evol, peak]]
+search:
+  summary: 'MAINTENANCE DREDGING of a navigation channel: how much comes out, and what the bed does.'
+  routing: THE tool for "dredge this channel and tell me the volume" - a maintenance dredge of a fairway
+    or berth pocket held at a design depth, the spoil placed in a disposal area. TELEMAC-2D coupled with
+    GAIA, the dredger driven by NESTOR so what it moves is in the bed's mass balance. The channel is fetched
+    downstream of a point on it; its bed is the published USACE survey where one covers it, terrain elsewhere.
+    DURATION, MORPHOLOGICAL FACTOR, CLASSES SEDIMENT DIAMETERS and LAYERS INITIAL THICKNESS are the deck's
+    own, set by name. Returns the bed evolution and the dredged and dumped volumes; supply `seed_point`
+    and the two areas as polygons.
+  not_for: a bed that scours and re-deposits on its own, with no dredger (`telemac_bed_scour`); a SUSPENDED
+    plume settling onto an inert bed (`telemac_sediment_plume`); a dye or contaminant plume (`telemac_dye_release`);
+    an OIL slick (`telemac_oil_spill`)
+  returns: 'On success the run''s record (a `LayerURI`): every variable its modules wrote, styled on one
+    mesh layer, animated where it varies, the bed evolution in metres among them (deposition positive,
+    the dredged cut negative), and no read the template placed. On failure a dict with `status="error"`
+    + `error_code`.'
+  queries:
+  - how much material do we have to dredge out of the navigation channel to keep it at its design depth
+  - maintenance dredging volume for a fairway that has shoaled below its authorized depth
+  - dredge the shipping channel to a design draught and put the spoil in the disposal area, how many cubic
+    metres
+  - how often does this berth pocket have to be re-dredged and how much comes out each pass
+  - simulate a maintenance dredge campaign over a channel with a mobile bed
+  - where does the bed change when a dredger cuts the channel and dumps the spoil nearby
+  - channel deepening volume and the bed response in the disposal ground
+  - estimate dredging quantities for a navigation channel kept at a minimum clearance
+  - what happens to the bed if we dredge here and dump there
+  - dredged and dumped sediment volumes over a navigation channel under a steady flow
+  - dredge the approach channel into this harbour and tell me the spoil volume
+  - run a dredge campaign on the surveyed channel and show me the bed evolution

@@ -10,26 +10,12 @@ against the accepted mesh.
 
 from __future__ import annotations
 
-from pathlib import Path
-
-import yaml
-
-from trid3nt.engines.telemac.workflow import stated
-from seated import REACH, SEATED, row_inputs, value_inputs
+from seated import REACH, SEATED, row_inputs, template_tool, value_inputs
 from trid3nt.engines.telemac.modules import T2D
-from trid3nt.templates.telemac.bed_scour import (
-    bed_scour,
-)
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN
-from seated import value_inputs, row_inputs
 
-_MODULE = bed_scour
-#: The registered tool, found by what it CARRIES rather than by its name, so the
-#: question-class rename moves the module and this test moves with it.
-_WORKFLOW = next(value.workflow for value in vars(_MODULE).values()
-                 if getattr(value, "workflow", None) is not None)
-#: The package the corpus sits in, read off the module so a rename moves both.
-_PACKAGE = Path(_MODULE.__file__).parent
+_WORKFLOW = template_tool("telemac_bed_scour").workflow
+_MODULE = _WORKFLOW.template
 
 #: What the domain and twins waves took off this template: the keyword twins the
 #: module's dictionary already describes, the domain twins the slots replaced,
@@ -96,10 +82,8 @@ def test_the_seated_inputs_are_carried_and_no_baseline_param_is_restated():
     # itself are seated at the end, in the order the engine seats them, and
     # one it differs on keeps its own place and its own opinion of the value.
 
-    own = [prm.name for prm in value_inputs(_MODULE.INPUTS)]
     assert set(SEATED) <= set(declared)
-    seated = [name for name in SEATED if name not in own] + [REACH]
-    assert declared[-len(seated):] == seated
+    assert declared[-len(SEATED) - 1:] == [*SEATED, REACH]
     assert _DISSOLVED.isdisjoint(declared)
 
 
@@ -115,6 +99,7 @@ def test_the_bed_the_deck_states_is_gaias_own_keywords_on_the_coupled_body():
     assert slots["HIDING_FACTOR_FORMULA"] == 1
     assert slots["MORPHOLOGICAL_FACTOR"] == 10.0
     assert slots["bed"]["gradation"] == "sediment_gradation"
+    assert set(slots["bed"]["presets"]) == {"graded_sand", "poorly_sorted", "sand_gravel_bimodal", "fine_coarse_sand"}
 
 
 def test_the_marker_is_stated_as_the_four_source_keywords_by_name():
@@ -173,24 +158,21 @@ def test_every_slot_a_user_can_fill_reaches_the_wire():
 
 def test_the_only_published_read_is_the_placed_one_and_it_has_its_caption():
     """What the run WRITES is the module's own table. This template publishes
-    the marker's history and captions that; CAPTIONS also carries the sentence
+    the marker's history and captions that; the captions also carry the sentence
     for the one DATA row that states one, keyed by the row's own name."""
-    assert [primitive.variable for primitive in _MODULE.OUTPUTS] == ["T1"]
-    assert set(_MODULE.CAPTIONS) == {"T1", "discharge"}
+    reads, captions = _WORKFLOW._outputs()
+    assert [primitive.variable for primitive in reads] == ["T1"]
+    assert set(captions) == {"T1", "discharge"}
 
 
-def test_the_corpus_key_is_the_registered_name():
-    corpus = yaml.safe_load((_PACKAGE / "corpus.yaml").read_text(encoding="utf-8"))
-    assert list(corpus) == [_WORKFLOW.name]
-    assert all(phrase == phrase.strip() and phrase.isascii()
-               for phrase in corpus[_WORKFLOW.name])
+def test_the_template_is_one_yaml_file_and_nothing_beside_it():
+    """A template is its one yaml document: no module, no corpus or routing file."""
+    from trid3nt.entry_rows import FILE_TEMPLATES
+    from trid3nt.templates import document
 
-
-def test_the_routing_text_names_the_question_class_not_one_body_of_water():
-    """A bed scours under an estuary as readily as under a river, so the first
-    sentence of the routing text says the question, never the body."""
-    routing = yaml.safe_load(
-        (_PACKAGE / "routing.yaml").read_text(encoding="utf-8"))["routing"]
+    path = FILE_TEMPLATES["telemac_bed_scour"]
+    assert path.suffix == ".yaml" and not (path.parent / "bed_scour").exists()
+    routing = document("telemac_bed_scour").search.routing
     assert "reach" not in routing.split(".")[0]
     assert "supply `domain`" in routing
 
@@ -198,8 +180,9 @@ def test_the_routing_text_names_the_question_class_not_one_body_of_water():
 def test_the_routing_text_names_the_keywords_this_deck_has_opinions_about():
     """A user overrides an opinion by the keyword's own name, so the names have
     to be in the text the model routes on."""
-    routing = yaml.safe_load(
-        (_PACKAGE / "routing.yaml").read_text(encoding="utf-8"))["routing"]
+    from trid3nt.templates import document
+
+    routing = document("telemac_bed_scour").search.routing
     for keyword in ("DURATION", "MORPHOLOGICAL FACTOR", "CLASSES SEDIMENT",
                     "LAYERS INITIAL THICKNESS", "BED-LOAD TRANSPORT FORMULA"):
         assert keyword in routing, keyword

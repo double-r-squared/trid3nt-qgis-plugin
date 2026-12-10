@@ -66,13 +66,12 @@ def test_a_misspelled_input_in_a_recipe_is_refused_by_name_at_fill(monkeypatch):
 
 def test_a_misspelled_input_in_a_measurement_is_refused_by_name_at_fill(
         monkeypatch):
-    from trid3nt.templates.telemac.channel_dredging import (
-        channel_dredging as template)
+    template = _workflow("telemac_channel_dredging").template
 
-    monkeypatch.setattr(template, "_DREDGE", Measured(
+    monkeypatch.setattr(template, "dredge", Measured(
         "dredge", kind="dredge",
-        reads={**template._DREDGE.reads, "grade_depth_m": "design_dpeth_m"},
-        asked=template._DREDGE.asked))
+        reads={**template.dredge.reads, "grade_depth_m": "design_dpeth_m"},
+        asked=template.dredge.asked))
     _refused_at_fill(_workflow("telemac_channel_dredging"), "design_dpeth_m")
 
 
@@ -88,15 +87,13 @@ def test_a_misspelled_input_in_a_composite_is_refused_by_name_at_fill(
 
 
 def test_a_measurement_reads_a_template_input_by_name():
-    from trid3nt.templates.telemac.channel_dredging import (
-        channel_dredging as template)
-
     workflow = _workflow("telemac_channel_dredging")
+    template = workflow.template
     state = Fill(workflow=workflow, inputs=asyncio.run(
         resolve_params(value_inputs(workflow), {"design_depth_m": 7.5})))
     env = production(state)
     env.run.update(dredge_area="the fairway", dump_area="the dump site")
-    read = asyncio.run(_read_named(env, dict(template._DREDGE.reads)))
+    read = asyncio.run(_read_named(env, dict(template.dredge.reads)))
     assert read == {"areas": {"dredge_area": "the fairway",
                               "dump_area": "the dump site"},
                     "grade_depth_m": 7.5}

@@ -1,0 +1,79 @@
+model: telemac2d
+values:
+  domain: {find: {data_class: hydrography, at: {ref: release}, span_km: 6.0}}
+  bed: {find: {data_class: bathymetry}}
+  discharge: {find: {data_class: discharge series}}
+  level: {find: {data_class: water level series}}
+  spill_duration_s: 300.0
+  GEOMETRY_FILE: domain.slf
+  BOUNDARY_CONDITIONS_FILE: domain.cli
+  RESULTS_FILE: r2d_domain.slf
+  LISTING_PRINTOUT_PERIOD: 500
+  TYPE_OF_ADVECTION: [1, 5]
+  SUPG_OPTION: [0, 0]
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-06
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  NUMBER_OF_TRACERS: 1
+  INITIAL_VALUES_OF_TRACERS: [0.0]
+  WATER_DISCHARGE_OF_SOURCES: [8.0]
+  LAW_OF_BOTTOM_FRICTION: {value: 3, reason: Strickler; the outflow stage is derived at this same roughness}
+  FRICTION_COEFFICIENT: {value: 33.0, reason: Strickler; the outflow stage is derived at this same roughness}
+  DURATION: {value: 3600.0, reason: 'times the morphological factor, this hour is ten hours of bed'}
+  GRAPHIC_PRINTOUT_PERIOD: {value: 100, reason: 'in solver steps, not seconds'}
+  VALUES_OF_THE_TRACERS_AT_THE_SOURCES:
+    value: [100.0]
+    reason: the deposited fraction is read against this; the bed change is not
+  tracer_names: {TracerNames: {names: [MARKER          MG/L]}}
+  boundaries: {Boundaries: {tracers: [0.0]}}
+  sources: {Sources: {window_s: {ref: spill_duration_s}}}
+  coupling:
+  - GAIA.bed:
+      geometry: domain.slf
+      boundary: domain.cli
+      gradation: {ref: sediment_gradation}
+      CLASSES_SEDIMENT_DIAMETERS: [0.0001]
+      LAYERS_INITIAL_THICKNESS: [5.0]
+      HIDING_FACTOR_FORMULA: 1
+      MORPHOLOGICAL_FACTOR: 10.0
+      MASS_BALANCE: true
+  review_title: Review the mobile-bed scenario
+outputs:
+  reads: [{chart: {series: [T1]}}]
+  captions: {T1: marker concentration, discharge: a streamflow}
+  sensitivity: [[cumul_bed_evol, peak]]
+search:
+  summary: 'Bed SCOUR and DEPOSITION: a mobile bed under moving water.'
+  routing: 'THE tool for "where does the bed scour and where does it re-deposit" - erodible-bed morphodynamics
+    below a dam, weir or bridge, bedload under a flood, and how a GRADED mixture sorts and armors. TELEMAC-2D
+    + GAIA over the river reach it walks from the release point itself (`domain` only if the user supplies
+    one), its bed painted from a published channel survey where one covers it. Deck opinions, by keyword:
+    DURATION 3600 s, MORPHOLOGICAL FACTOR 10, CLASSES SEDIMENT DIAMETERS 2e-4 m, LAYERS INITIAL THICKNESS
+    5 m, BED-LOAD TRANSPORT FORMULA FOR ALL SANDS 1. Give `release`, or supply `domain`.'
+  not_for: a SUSPENDED plume settling onto an inert bed (`telemac_sediment_plume`); a conservative dye
+    or contaminant plume (`telemac_dye_release`); an OIL slick (`telemac_oil_spill`); a maintenance DREDGE
+    (`telemac_channel_dredging`); dissolved-oxygen sag (`telemac_do_sag`); rainfall-runoff flood depth
+    (`telemac_rain_on_grid`)
+  returns: 'On success the run''s record (a `LayerURI`): every variable its modules wrote, styled on one
+    mesh layer, animated where it varies, the bed evolution in metres among them (deposition positive,
+    scour negative), plus the marker series charted. On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - where does the bed scour below a dam, weir or bridge contraction and where does it re-deposit
+  - erodible-bed morphodynamics under a flood hydrograph, bed scour and deposition pattern
+  - how much does the channel bed erode and lower during a high flow, and where does the eroded sand redeposit
+  - bedload transport and bed evolution over a body of water, Meyer-Peter-Mueller scour and deposition
+    map
+  - mobile-bed scour depth below a hydraulic structure under a flood, sediment erosion and aggradation
+  - river bed scour and deposition along a reach under a flood, where the channel lowers and where the
+    sand builds back up
+  - how does a mixture of several grain sizes sort and segregate downstream versus a single grain size
+  - multi-class graded sediment bedload, fine and coarse grains sorting as the bed evolves
+  - bed surface armoring where fines winnow out of the scour zone under a flood, grain-size sorting
+  - downstream fining of a poorly-sorted sand-gravel mixture, differential grain mobility
+  - graded sediment budget, how a well-graded or bimodal grain mixture segregates along a channel
+  - scour and siltation in an estuary, harbour approach or navigation channel over a surveyed bed

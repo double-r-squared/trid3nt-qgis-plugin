@@ -15,7 +15,7 @@ from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
-from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LEVEL, RAIN
+from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LEVEL, LINE, OBSERVE, RAIN
 from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
 from trid3nt.mesh.tool import mesh_op, tool
 
@@ -71,6 +71,9 @@ _WRAPPER = f"{_MODULES}.telemac2d"
 VOCABULARY: Mapping[str, str] = MappingProxyType({
     **dict.fromkeys(("Boundaries", "Infiltration", "Rating", "Sources", "Storm", "TracerNames"), _WRAPPER),
     **dict.fromkeys(("GAIA", "WAQTEL", "mass_balance", "series"), _MODULES),
+    **dict.fromkeys(("Dig", "Dredging"), f"{_MODULES}.gaia"),
+    "profile": "trid3nt.runtime.primitives",
+    "reference_line": f"{_MODULES}.outputs",
     "CHANNEL_MESH": __name__,
 })
 
@@ -82,6 +85,9 @@ def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
     found: dict[str, Measured | Placed] = {}
     if values.get("sources"):
         found["source"] = Placed("source", point="release", label="Release point", continues=True)
+    for body in values.get("coupling") or ():
+        if dredging := (body.get("slots") or {}).get("dredging"):
+            found["dredge"] = _dredge(body["slots"], dredging)
     rating = values.get("rating")
     if rating and rating.get("measured") == "outlet":
         storm, infiltration = values.get("storm") or {}, values.get("infiltration") or {}
@@ -91,6 +97,15 @@ def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
                    "rain": storm.get("rain")},
             asked={"roughness": infiltration.get("table"), "unmapped": infiltration.get("unmapped")})
     return found
+
+
+def _dredge(bed: Mapping[str, Any], dredging: Mapping[str, Any]) -> Measured:
+    """The first dig's areas and grade depth, read off the run's inputs, and the stock of the bed it works."""
+    dig = dredging["actions"][0]
+    return Measured(
+        dredging["measured"], kind="dredge",
+        reads={"areas": {"dredge_area": dig["field"], "dump_area": dig["dump"]}, "grade_depth_m": dig["depth"]},
+        asked={"dug_area": dig["field"], "stock_m": bed["LAYERS_INITIAL_THICKNESS"][0]})
 
 
 class BareTelemacWorkflow(BareWorkflow):
@@ -108,6 +123,12 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="release"),
             Input(name="spill_duration_s"),
             Input(name="decaying_substance").stated(),
+            Input(name="sediment_gradation").stated(),
+            Input(name="seed").stated(),
+            Input(name="do_standard_mgl"),
+            Input(name="seed_point").stated(),
+            *(Input(name=name) for name in ("design_depth_m", "trigger_depth_m", "dredge_start_s", "dredge_end_s",
+                                           "dredge_repeat_s", "dig_rate_m_per_s", "dump_rate_m_per_s", "min_volume_m3")),
             RESOLUTION,
             MAX_EDGE,
         ), (body.dictionary_dir(), body.MODULE), body.MODULE)
@@ -119,6 +140,10 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(LEVEL, name="level"),
             Input(name="rivers", geometry="polyline"),
             Input(name="landcover", geometry="raster"),
+            Input(LINE, name="line"),
+            Input(OBSERVE, name="observe"),
+            Input(name="dredge_area", geometry="polygon"),
+            Input(name="dump_area", geometry="polygon"),
             Input(name="curve_numbers", geometry="raster"),
             Input(RAIN, name="rain"),
             EVENT_TIME, _SUPPLIED_MESH,

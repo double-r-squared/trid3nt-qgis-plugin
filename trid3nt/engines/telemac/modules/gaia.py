@@ -14,7 +14,7 @@ from ....runtime.module import Output, SlotRefused
 from .module import TelemacModule
 from .outputs import PRIMITIVES
 
-__all__ = ["GAIA", "GRAIN_UM_MAX", "GRAIN_UM_MIN", "MODULE_OUTPUT",
+__all__ = ["GAIA", "GRADATION_PRESETS", "GRAIN_UM_MAX", "GRAIN_UM_MIN", "MODULE_OUTPUT",
            "STEERING_FILENAME", "RESULT_FILENAME", "Backfill", "Bed", "Dig",
            "Dredging", "Dump", "SaveWaterLevel", "Suspension"]
 
@@ -42,6 +42,14 @@ STEERING_FILENAME = "gaia_domain.cas"
 # GAIA's own result SELAFIN, carrying CUMUL BED EVOL.
 RESULT_FILENAME = "gaia_domain.slf"
 
+
+#: The grain mixtures a gradation names, as fine-to-coarse ``[d50_um, fraction]`` pairs.
+GRADATION_PRESETS: dict[str, list[list[float]]] = {
+    "graded_sand": [[100.0, 0.34], [400.0, 0.33], [1000.0, 0.33]],
+    "poorly_sorted": [[80.0, 0.4], [300.0, 0.3], [1200.0, 0.3]],
+    "sand_gravel_bimodal": [[200.0, 0.5], [1800.0, 0.5]],
+    "fine_coarse_sand": [[120.0, 0.5], [800.0, 0.5]],
+}
 
 # The grain-size window the transport formulae are authored for, in microns.
 GRAIN_UM_MIN, GRAIN_UM_MAX = 5.0, 2000.0
@@ -92,11 +100,11 @@ class _Gaia(TelemacModule("gaia")):  # type: ignore[misc]
                       "suspension": Suspension(concentration_mgl=concentration_mgl)})
 
 
-def Bed(*, gradation: Any, presets: Any) -> Mapping[str, Any]:  # noqa: N802
-    """The bed's gradation: a preset name in ``presets``, or fine-to-coarse ``[d50_um, fraction]`` pairs.
+def Bed(*, gradation: Any, presets: Any = None) -> Mapping[str, Any]:  # noqa: N802
+    """The bed's gradation: a preset name in ``presets`` (``GRADATION_PRESETS`` unless stated), or fine-to-coarse ``[d50_um, fraction]`` pairs.
     Nothing leaves the deck's own class.
     """
-    return {"gradation": gradation, "presets": presets}
+    return {"gradation": gradation, "presets": GRADATION_PRESETS if presets is None else presets}
 
 
 def Suspension(*, concentration_mgl: Any) -> Mapping[str, Any]:  # noqa: N802

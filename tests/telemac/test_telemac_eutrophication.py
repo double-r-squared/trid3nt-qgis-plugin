@@ -17,7 +17,7 @@ from trid3nt.runtime.module import SlotRefused
 from trid3nt.runtime.primitives import OutputEmpty
 from trid3nt.engines.telemac.modules.outputs import Solved
 from trid3nt.inputs.slots import BED, DISCHARGE, LINE, OBSERVE
-from seated import value_inputs, row_inputs
+from seated import row_inputs, template_tool, value_inputs
 #: The two algal processes, their rows and the body, read off the wrapper that
 #: carries them.
 APPENDED = waqtel._APPENDED
@@ -237,12 +237,16 @@ def test_a_biomass_carrier_carries_five():
     assert tuple(row.name for row in sheet.tracers) == _BIOMASS_NAMES
 
 
-def _template():
-    from trid3nt.templates.telemac.eutrophication import (
-        eutrophication,
-    )
+def _plan():
+    return template_tool("telemac_eutrophication").workflow
 
-    return eutrophication
+
+def _template():
+    return _plan().template
+
+
+def _reads():
+    return _plan()._outputs()[0]
 
 
 def test_the_template_asks_for_the_oxygen_half():
@@ -279,16 +283,16 @@ def test_the_template_declares_no_tracer_of_its_own():
 
 def test_the_template_publishes_nothing_itself():
     """Every read it places is a chart; the modules' tables publish the rest."""
-    assert {p.publish for p in _template().OUTPUTS} == {"chart"}
+    assert {p.publish for p in _reads()} == {"chart"}
 
 
 def test_the_template_captions_exactly_what_it_placed():
-    """Every OUTPUTS read has a caption; a row's own caption, keyed by its
+    """Every read it places has a caption; a row's own caption, keyed by its
     name rather than a published variable, is additive beside it."""
-    template = _template()
-    placed = {p.variable for p in template.OUTPUTS}
-    assert placed <= set(template.CAPTIONS)
-    assert set(template.CAPTIONS) - placed == {"discharge", "level", "observe"}
+    placed = {p.variable for p in _reads()}
+    captions = _plan()._outputs()[1]
+    assert placed <= set(captions)
+    assert set(captions) - placed == {"discharge", "level", "observe"}
 
 
 def test_the_window_is_one_pass_rather_than_a_season():
@@ -313,7 +317,7 @@ def test_each_longitudinal_chart_draws_the_water_it_entered_on():
     template = _template()
     entering = template.STEERING.ASSERTED["INITIAL_VALUES_OF_TRACERS"]
     drawn = {}
-    for placed in template.OUTPUTS:
+    for placed in _reads():
         if placed.kind != "profile" or placed.reference is None:
             continue
         read = Profile(name=placed.variable, units="mg/L",
@@ -331,7 +335,7 @@ def test_each_longitudinal_chart_draws_the_water_it_entered_on():
 def test_the_charts_plot_the_biomass_the_nutrients_and_the_oxygen():
     """The longitudinal change is the question, so every tracer this template
     judges is charted ALONG the reach rather than watched at one node."""
-    charted = [p.variable for p in _template().OUTPUTS if p.kind == "profile"]
+    charted = [p.variable for p in _reads() if p.kind == "profile"]
     assert charted == ["T1", "T2", "T4", "T8"]
 
 
@@ -380,10 +384,6 @@ def test_a_carrier_declaring_no_tracer_counts_them_from_its_own_table():
 
 
 # -- the domain wave: three slots, seated levers, no restated plan ------------ #
-
-
-def _plan():
-    return _template().telemac_eutrophication.workflow
 
 
 def test_the_bed_is_a_class_the_match_composes():
@@ -459,8 +459,7 @@ def test_the_longitudinal_reads_are_taken_along_the_line_slot():
     the LINE slot is filled from it rather than the network being walked twice.
     A body of water whose producer measured none is asked for the line."""
 
-    template = _template()
-    along = {p.along for p in template.OUTPUTS if p.kind == "profile"}
+    along = {p.along for p in _reads() if p.kind == "profile"}
     assert along == {"line"}
     assert "centerline" not in {row.name for row in row_inputs(_plan())}
     assert {row.name for row in row_inputs(_plan()) if row.slot is LINE} == {"line"}
@@ -469,10 +468,6 @@ def test_the_longitudinal_reads_are_taken_along_the_line_slot():
 def test_the_stretch_the_producer_walks_is_the_templates_own_number():
     """The template states its opinion of how far the water runs as the domain row's span; the
     reach_length_km a call may state is the runtime's own input, seated, never declared here."""
-    from trid3nt.templates.telemac.eutrophication import (
-        eutrophication,
-    )
-
     assert "reach_length_km" in {prm.name for prm in value_inputs(_plan())}
     domain = {r.name: r for r in row_inputs(_plan())}["domain"]
-    assert domain.span_km == eutrophication._REACH_LENGTH_KM
+    assert domain.span_km == 12.0

@@ -10,22 +10,12 @@ measures them on top of the domain.
 
 from __future__ import annotations
 
-from pathlib import Path
-
-import yaml
-
-from trid3nt.engines.telemac.workflow import stated
-from seated import REACH, SEATED, row_inputs, value_inputs
-from trid3nt.templates.telemac.channel_dredging import (
-    channel_dredging,
-)
+from seated import REACH, SEATED, row_inputs, template_tool, value_inputs
+from trid3nt.engines.telemac.modules.gaia import GRADATION_PRESETS
 from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN
-from seated import value_inputs, row_inputs
 
-_WORKFLOW = channel_dredging.telemac_channel_dredging.workflow
-_STEERING = channel_dredging.STEERING
-#: The package the corpus sits in, read off the module so a rename moves both.
-_PACKAGE = Path(channel_dredging.__file__).parent
+_WORKFLOW = template_tool("telemac_channel_dredging").workflow
+_STEERING = _WORKFLOW.template.STEERING
 
 #: What the domain wave took off every template: the keyword twins the module's
 #: dictionary already describes, the domain twins the slots replaced, and the
@@ -53,7 +43,7 @@ def test_the_domain_is_one_need_row_asked_at_the_seed_point():
     domain = _rows()["domain"]
     assert domain.slot is DOMAIN and domain.data_class == "hydrography"
     assert domain.coercion["near"] == "seed_point"
-    assert domain.span_km == channel_dredging._REACH_LENGTH_KM
+    assert domain.span_km == 2.0
 
 
 def test_the_bed_is_one_need_row_the_stricter_class_the_match_composes():
@@ -82,11 +72,11 @@ def test_the_bed_the_dredger_cuts_is_stated_as_the_module_s_own_keywords():
     the deck wants IS the dictionary's own, so the deck states nothing."""
     slots = _STEERING.ASSERTED["coupling"][0]["slots"]
     assert slots["CLASSES_SEDIMENT_DIAMETERS"] == [2.0e-4]
-    assert slots["LAYERS_INITIAL_THICKNESS"] == [channel_dredging._BED_STOCK_M]
+    assert slots["LAYERS_INITIAL_THICKNESS"] == [5.0]
     assert "BED_LOAD_TRANSPORT_FORMULA_FOR_ALL_SANDS" not in slots
     assert slots["MORPHOLOGICAL_FACTOR"] == 10.0
     assert slots["MASS_BALANCE"] is True
-    assert slots["bed"] == {"gradation": None, "presets": None}
+    assert slots["bed"] == {"gradation": None, "presets": GRADATION_PRESETS}
 
 
 def test_the_seated_inputs_are_carried_and_no_baseline_param_is_restated():
@@ -95,10 +85,8 @@ def test_the_seated_inputs_are_carried_and_no_baseline_param_is_restated():
     # itself are seated at the end, in the order the engine seats them, and
     # one it differs on keeps its own place and its own opinion of the value.
 
-    own = [prm.name for prm in value_inputs(channel_dredging.INPUTS)]
     assert set(SEATED) <= set(declared)
-    seated = [name for name in SEATED if name not in own] + [REACH]
-    assert declared[-len(seated):] == seated
+    assert declared[-len(SEATED) - 1:] == [*SEATED, REACH]
     assert _DISSOLVED.isdisjoint(declared)
 
 
@@ -123,22 +111,32 @@ def test_a_dredge_releases_nothing_so_it_prescribes_no_tracer():
 
 
 def test_the_two_measured_rows_carry_their_noun_on_the_journal():
-    """CAPTIONS carries the sentence for the two DATA rows the run journal opens
+    """The captions carry the sentence for the two DATA rows the run journal opens
     on, keyed by the row's own name."""
-    captions = channel_dredging.CAPTIONS
+    captions = _WORKFLOW._outputs()[1]
     assert (captions["discharge"], captions["level"]) == ("a streamflow",
                                                           "a water level")
 
 
 def test_the_dredged_and_dumped_volumes_are_published_as_a_note():
-    (closure,) = channel_dredging.OUTPUTS
+    reads, captions = _WORKFLOW._outputs()
+    (closure,) = reads
     assert (closure.kind, closure.module, closure.publish) == (
         "mass_balance", "gaia", "note")
-    assert "dredged and dumped volumes" in channel_dredging.CAPTIONS["mass_balance"]
+    assert "dredged and dumped volumes" in captions["mass_balance"]
 
 
-def test_the_corpus_key_is_the_registered_name():
-    corpus = yaml.safe_load((_PACKAGE / "corpus.yaml").read_text(encoding="utf-8"))
-    assert list(corpus) == [_WORKFLOW.name]
-    assert all(phrase == phrase.strip() and phrase.isascii()
-               for phrase in corpus[_WORKFLOW.name])
+def test_the_dredge_is_measured_where_the_dig_names_its_areas_and_the_bed_its_stock():
+    """The measurement is read off the stated Dredging: the first dig's areas and grade depth,
+    and the stock of the bed it works, never a literal of the template."""
+    dredge = _WORKFLOW.template.dredge
+    assert dredge.kind == "dredge"
+    assert dredge.reads == {"areas": {"dredge_area": "dredge_area", "dump_area": "dump_area"},
+                            "grade_depth_m": "design_depth_m"}
+    assert dredge.asked == {"dug_area": "dredge_area", "stock_m": 5.0}
+
+
+def test_the_lever_defaults_are_the_templates_values_not_the_engines():
+    rows = {row.name: row for row in _WORKFLOW.inputs}
+    assert (rows["design_depth_m"].default, rows["dredge_end_s"].default, rows["dig_rate_m_per_s"].default) == (3.0, 3000.0, 0.002)
+    assert rows["seed_point"].stated_only

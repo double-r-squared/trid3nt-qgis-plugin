@@ -7118,103 +7118,6 @@
     }
   ],
   "inputs": {
-    "telemac_bed_scour": {
-      "release": {
-        "desc": "Where the marker enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the marker's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",
-        "type": "Point"
-      },
-      "spill_duration_s": {
-        "bounds": [
-          1.0,
-          86400.0
-        ],
-        "default": 300.0,
-        "desc": "Finite pulse injection window",
-        "units": "s"
-      },
-      "sediment_gradation": {
-        "desc": "Multi-class GRADED sediment: a preset name (graded_sand | poorly_sorted | sand_gravel_bimodal | fine_coarse_sand) or a list of [d50_um, fraction] pairs; a mixture sorts under a hiding factor",
-        "type": "list | str"
-      }
-    },
-    "telemac_channel_dredging": {
-      "seed_point": {
-        "desc": "A point ON the channel the dredge works in, as the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer. Geocode a place name first; the channel is fetched downstream of it and the levels every dredging action reads are stationed along the centerline that comes back with it",
-        "type": "Point"
-      },
-      "design_depth_m": {
-        "bounds": [
-          0.1,
-          40.0
-        ],
-        "default": 3.0,
-        "desc": "Depth the fairway is dredged TO, under the reference water surface the run opens at - the design draught plus its overdepth",
-        "units": "m"
-      },
-      "trigger_depth_m": {
-        "bounds": [
-          0.1,
-          40.0
-        ],
-        "default": 3.0,
-        "desc": "Depth at which a node is dredged: the bed is worked wherever it sits shallower than this under the reference surface. Equal to design_depth_m keeps the channel exactly at grade; SMALLER than it lets the channel shoal before the dredger returns, and a trigger DEEPER than the grade would mark a node for a cut that is above its own bed",
-        "units": "m"
-      },
-      "dredge_start_s": {
-        "bounds": [
-          0.0,
-          6048000.0
-        ],
-        "default": 0.0,
-        "desc": "When the first dredging pass begins, in seconds of the BED's own clock - the run's morphological time, DURATION x MORPHOLOGICAL FACTOR",
-        "units": "s"
-      },
-      "dredge_end_s": {
-        "bounds": [
-          1.0,
-          6048000.0
-        ],
-        "default": 3000.0,
-        "desc": "When the campaign stops, on the same bed clock: no further pass begins after it, and a pass already cutting runs on until it reaches grade",
-        "units": "s"
-      },
-      "dredge_repeat_s": {
-        "bounds": [
-          1.0,
-          6048000.0
-        ],
-        "default": 1800.0,
-        "desc": "Maintenance interval on the bed clock: how long after a pass starts the next one begins, if the channel has shoaled past trigger_depth_m again",
-        "units": "s"
-      },
-      "dig_rate_m_per_s": {
-        "bounds": [
-          1e-06,
-          1.0
-        ],
-        "default": 0.002,
-        "desc": "How fast the dredger lowers the bed, as metres of bed per second of SOLVER time at a working node - the plant's capacity, not a physical rate. A pass reports its volume only once it has reached grade, so this and the cut it has to make are what decide whether the run sees a completed pass at all",
-        "units": "m/s"
-      },
-      "dump_rate_m_per_s": {
-        "bounds": [
-          1e-06,
-          1.0
-        ],
-        "default": 0.002,
-        "desc": "How fast the spoil is laid into the dump area, as metres of bed per second of solver time at a receiving node; a pass is not finished until its spoil is placed",
-        "units": "m/s"
-      },
-      "min_volume_m3": {
-        "bounds": [
-          0.0,
-          10000000.0
-        ],
-        "default": 0.0,
-        "desc": "Least volume worth moving around a node before it is dredged at all; 0 works every node past the trigger",
-        "units": "m^3"
-      }
-    },
     "telemac_do_sag": {
       "outfall_coords": {
         "desc": "Where the discharge enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. On a river with no domain supplied it is also the seed the reach is walked downstream from",
@@ -7228,24 +7131,6 @@
         "default": 5.0,
         "desc": "The DO water-quality standard the sag is judged against; 5 is a common warm-water aquatic-life criterion",
         "units": "mg/L"
-      }
-    },
-    "telemac_eutrophication": {
-      "seed": {
-        "desc": "Where on the channel the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. The stretch walked downstream of it is the water one pass is measured over; supply the domain polygon instead and this is not read",
-        "type": "Point"
-      },
-      "do_standard_mgl": {
-        "bounds": [
-          0.0,
-          15.0
-        ],
-        "default": 5.0,
-        "desc": "The DO water-quality standard the water is judged against; 5 is a common warm-water aquatic-life criterion. It never reaches the deck: no keyword names a standard, and the oxygen profile carries it as a reference line",
-        "units": "mg/L"
-      },
-      "mesh_resolution_m": {
-        "desc": "Target element edge length the domain is triangulated at; it also sets the CFL time step, so it is what decides whether a long window finishes"
       }
     },
     "telemac_ice_cover": {
@@ -7327,6 +7212,90 @@
       },
       "decaying_substance": {
         "desc": "Name a substance whose tracer DECAYS - sewage | E. coli | coliform | bacteria | effluent | wastewater - and its narrated literature die-off is applied as a first-order sink on the plume; unstated, the tracer is conservative and nothing removes it"
+      },
+      "sediment_gradation": {
+        "desc": "Multi-class GRADED sediment: a preset name (graded_sand | poorly_sorted | sand_gravel_bimodal | fine_coarse_sand) or a list of [d50_um, fraction] pairs; a mixture sorts under a hiding factor",
+        "type": "list | str"
+      },
+      "seed": {
+        "desc": "Where on the channel the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. The stretch walked downstream of it is the water one pass is measured over; supply the domain polygon instead and this is not read",
+        "type": "Point"
+      },
+      "do_standard_mgl": {
+        "bounds": [
+          0.0,
+          15.0
+        ],
+        "desc": "The DO water-quality standard the water is judged against; 5 is a common warm-water aquatic-life criterion. It never reaches the deck: no keyword names a standard, and the oxygen profile carries it as a reference line",
+        "units": "mg/L"
+      },
+      "seed_point": {
+        "desc": "A point ON the channel the dredge works in, as the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer. Geocode a place name first; the channel is fetched downstream of it and the levels every dredging action reads are stationed along the centerline that comes back with it",
+        "type": "Point"
+      },
+      "design_depth_m": {
+        "bounds": [
+          0.1,
+          40.0
+        ],
+        "desc": "Depth the fairway is dredged TO, under the reference water surface the run opens at - the design draught plus its overdepth",
+        "units": "m"
+      },
+      "trigger_depth_m": {
+        "bounds": [
+          0.1,
+          40.0
+        ],
+        "desc": "Depth at which a node is dredged: the bed is worked wherever it sits shallower than this under the reference surface. Equal to design_depth_m keeps the channel exactly at grade; SMALLER than it lets the channel shoal before the dredger returns, and a trigger DEEPER than the grade would mark a node for a cut that is above its own bed",
+        "units": "m"
+      },
+      "dredge_start_s": {
+        "bounds": [
+          0.0,
+          6048000.0
+        ],
+        "desc": "When the first dredging pass begins, in seconds of the BED's own clock - the run's morphological time, DURATION x MORPHOLOGICAL FACTOR",
+        "units": "s"
+      },
+      "dredge_end_s": {
+        "bounds": [
+          1.0,
+          6048000.0
+        ],
+        "desc": "When the campaign stops, on the same bed clock: no further pass begins after it, and a pass already cutting runs on until it reaches grade",
+        "units": "s"
+      },
+      "dredge_repeat_s": {
+        "bounds": [
+          1.0,
+          6048000.0
+        ],
+        "desc": "Maintenance interval on the bed clock: how long after a pass starts the next one begins, if the channel has shoaled past trigger_depth_m again",
+        "units": "s"
+      },
+      "dig_rate_m_per_s": {
+        "bounds": [
+          1e-06,
+          1.0
+        ],
+        "desc": "How fast the dredger lowers the bed, as metres of bed per second of SOLVER time at a working node - the plant's capacity, not a physical rate. A pass reports its volume only once it has reached grade, so this and the cut it has to make are what decide whether the run sees a completed pass at all",
+        "units": "m/s"
+      },
+      "dump_rate_m_per_s": {
+        "bounds": [
+          1e-06,
+          1.0
+        ],
+        "desc": "How fast the spoil is laid into the dump area, as metres of bed per second of solver time at a receiving node; a pass is not finished until its spoil is placed",
+        "units": "m/s"
+      },
+      "min_volume_m3": {
+        "bounds": [
+          0.0,
+          10000000.0
+        ],
+        "desc": "Least volume worth moving around a node before it is dredged at all; 0 works every node past the trigger",
+        "units": "m^3"
       }
     },
     "telemac_rain_on_soil": {

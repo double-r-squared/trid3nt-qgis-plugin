@@ -8,11 +8,8 @@ FILE_TEMPLATES = {path.stem: path for path in sorted((Path(__file__).parent / "t
 TEMPLATES = (
     ("telemac_do_sag", "trid3nt.templates.telemac.do_sag.do_sag"),
     ("telemac_oil_spill", "trid3nt.templates.telemac.oil_spill.oil_spill"),
-    ("telemac_bed_scour", "trid3nt.templates.telemac.bed_scour.bed_scour"),
     ("telemac_water_temperature", "trid3nt.templates.telemac.water_temperature.water_temperature"),
-    ("telemac_eutrophication", "trid3nt.templates.telemac.eutrophication.eutrophication"),
     ("telemac_ice_cover", "trid3nt.templates.telemac.ice_cover.ice_cover"),
-    ("telemac_channel_dredging", "trid3nt.templates.telemac.channel_dredging.channel_dredging"),
     ("telemac_rain_on_soil", "trid3nt.templates.telemac.rain_on_soil.rain_on_soil"),
     ("artemis_harbor_agitation", "trid3nt.templates.telemac.agitation.agitation"),
     ("tomawac_nearshore_waves", "trid3nt.templates.telemac.nearshore_waves.nearshore_waves"),
