@@ -15,7 +15,8 @@ from trid3nt.templates import _interface, document, source
 from trid3nt_contracts.template_file import TemplateFile
 
 _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
-          "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging")
+          "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
+          "telemac_rain_on_soil")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:
@@ -58,7 +59,8 @@ def test_the_expansion_is_the_one_rule_set_of_the_engines_declarations(name):
 def test_every_value_is_assigned_once_by_its_name_and_every_reference_resolves(name):
     doc = document(name)
     statements = [line.split(" = ")[0] for line in source(name).decode().splitlines() if line.startswith("m.")]
-    assert [s for s in statements if s not in ("m.outputs", "m.captions", "m.sensitivity")] == [f"m.{n}" for n in doc.values]
+    assert [s for s in statements if s not in ("m.outputs", "m.captions", "m.sensitivity")] == [f"m.{n}" for n, value in doc.values.items()
+                                                                                       if not (isinstance(value, dict) and "fetch" in value and n not in {r.name for r in _interface(doc.model).rows})]
 
 
 def test_the_expansion_knows_no_template():
@@ -175,3 +177,34 @@ def test_every_vocabulary_name_resolves_where_it_says():
     for vocabulary in (telemac, modflow):
         for name, module in vocabulary.items():
             assert hasattr(importlib.import_module(module), name), name
+
+
+def test_chain_values_expand_and_validate_operations():
+    base = _raw() | {"values": {
+        "silt": {"find": {"data_class": {"text": "soil"}, "of": "silt"}, "fetch": {"source": "fetch_soilgrids"}},
+        "soil": {"find": {"data_class": {"text": "soil"}, "of": "sand"}, "fetch": {"source": "fetch_soilgrids"},
+                 "pipe": [{"green_ampt_parameters": {"silt": {"ref": "silt"}}}]},
+    }, "outputs": {}}
+    doc = TemplateFile.model_validate(base)
+    text = expand(doc, {"green_ampt_parameters": "trid3nt.routines.green_ampt_parameters"}, ["soil"])
+    assert "silt = find(data_class='soil', of='silt').fetch('fetch_soilgrids')" in text
+    assert "m.soil = find(data_class='soil', of='sand').fetch('fetch_soilgrids').pipe(green_ampt_parameters, silt=silt)" in text
+    with pytest.raises(ValueError, match="vocabulary"):
+        expand(doc, {}, ["soil"])
+    base["values"]["soil"]["pipe"][0]["green_ampt_parameters"]["silt"] = {"expr": "bad"}
+    with pytest.raises(ValueError):
+        TemplateFile.model_validate(base)
+
+
+def test_soil_chains_survive_case_script_expansion(tmp_path):
+    from trid3nt import case
+    from trid3nt.assist.codegen import _render_source
+    from trid3nt.workspace.model import Form
+
+    model = case(tmp_path).model("telemac_rain_on_soil")
+    text = _render_source(model, {}, Form({}, ready=False)).body.decode()
+    tree = ast.parse(text)
+    bindings = {node.targets[0].id for node in tree.body if isinstance(node, ast.Assign)
+                and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)}
+    assert {"silt", "clay", "carbon"} <= bindings
+    assert ".pipe(green_ampt_parameters, silt=silt, clay=clay, organic_carbon=carbon)" in text

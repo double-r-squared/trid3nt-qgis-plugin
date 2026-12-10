@@ -4,7 +4,7 @@ values:
   bed: {find: {data_class: terrain}}
   rivers: {find: {data_class: hydrography, geometry: polyline}}
   landcover: {find: {data_class: land cover}}
-  curve_numbers: {find: {data_class: soil, of: scs_curve_number}}
+  curve_numbers: {find: {data_class: {text: soil}, of: scs_curve_number}}
   rain: {find: {data_class: precipitation series}}
   steep_slope_correction: false
   mesh_max_edge_m: 300.0

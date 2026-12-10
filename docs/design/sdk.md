@@ -290,7 +290,7 @@ that describe them - and `search` is the text the docstring and the retrieval co
 yaml holds values only; `assist/expansion.py` writes the same statements from every document (the one rule set),
 and those statements are what registration loads, the lock pins and a generated `case.py` carries. The engine's
 interface owns the inputs a template may assign and its `vocabulary` names where each thing and mesh recipe
-imports from; the contract is `contracts/trid3nt_contracts/template_file.py`.
+imports from. A chain lists `find`, `fetch` (a source and request values) and optional `pipe` steps; each step names an engine-vocabulary operation and its values. A pipe reference to a prior intermediate chain uses that link as an operand; intermediate chains are local bindings. The contract is `contracts/trid3nt_contracts/template_file.py`.
 
     path = c.export_template("telemac_rain_on_grid")
     # Edit the exported file, then open it as this case's model.

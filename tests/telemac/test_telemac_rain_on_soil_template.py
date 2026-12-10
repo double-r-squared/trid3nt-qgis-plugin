@@ -74,7 +74,8 @@ def ros_run(monkeypatch, tmp_path):
 
     async def _fill(keywords=None, under_k=None, soil_value=_SOIL, **params):
         from trid3nt.engines.telemac.modules import fill
-        from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING
+        from seated import template_tool
+        STEERING = template_tool("telemac_rain_on_soil").workflow.template.STEERING
 
         if under_k is not None:
             under["s3://soil/k.tif"] = under_k
@@ -99,7 +100,9 @@ def ros_run(monkeypatch, tmp_path):
 def test_registered_with_the_soil_row_and_green_ampt_on_the_deck():
     from trid3nt.entries import CATALOGS
     TEMPLATE_ENTRIES = CATALOGS["template"]
-    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING, telemac_rain_on_soil
+    from seated import template_tool
+    telemac_rain_on_soil = template_tool("telemac_rain_on_soil")
+    STEERING = telemac_rain_on_soil.workflow.template.STEERING
 
     assert TEMPLATE_ENTRIES["telemac_rain_on_soil"].metadata.tier == "template"
     rows = {row.name: row for row in row_inputs(telemac_rain_on_soil.workflow)}
@@ -109,24 +112,13 @@ def test_registered_with_the_soil_row_and_green_ampt_on_the_deck():
 
 
 def _stated_template(monkeypatch):
-    """The template's own source with its green_ampt statement stating the row, loaded as a module of its own."""
-    import types
+    from seated import template_tool
 
-    import trid3nt.templates.telemac.rain_on_soil.rain_on_soil as template
-
-    source = pathlib.Path(template.__file__).read_text().replace(
-        "table=LANDCOVER_MANNING)", 'table=LANDCOVER_MANNING, unmapped=(0.045, "open-land"))')
-    assert "unmapped=(0.045" in source
-    monkeypatch.setattr("trid3nt.runtime.register_workflow", lambda *args, **kwargs: None)
-    module = types.ModuleType("_stated_rain_on_soil")
-    module.__file__ = template.__file__
-    sys_modules = __import__("sys").modules
-    sys_modules[module.__name__] = module
-    try:
-        exec(compile(source, template.__file__, "exec"), vars(module))  # noqa: S102 - the template's own text with one literal
-    finally:
-        del sys_modules[module.__name__]
-    return module
+    workflow = template_tool("telemac_rain_on_soil").workflow
+    template = workflow.template
+    values = dict(template.ASSIGNMENTS)
+    values["green_ampt"] = {**values["green_ampt"], "unmapped": (0.045, "open-land")}
+    return template.INTERFACE.build(workflow.metadata, template, values).template
 
 
 def test_a_row_stated_on_the_green_ampt_surface_reaches_the_outlet_rating_the_same_way(monkeypatch):
@@ -139,7 +131,7 @@ def test_a_row_stated_on_the_green_ampt_surface_reaches_the_outlet_rating_the_sa
     monkeypatch.setattr(nodes_mod, "sample_layer_at_nodes",
                         lambda layer, lonlat, interp="nearest", fill_holes=True: np.array([41.0, 73.0]))
     stated = _stated_template(monkeypatch)
-    asked = stated._OUTLET.asked
+    asked = stated.outlet.asked
     assert asked["unmapped"] == stated.STEERING.ASSERTED["green_ampt"]["unmapped"] == (0.045, "open-land")
     lonlat = np.array([[-83.4, 35.0], [-83.39, 35.0]])
     landcover = {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"}
@@ -150,17 +142,18 @@ def test_a_row_stated_on_the_green_ampt_surface_reaches_the_outlet_rating_the_sa
 
 
 def test_the_shipped_outlet_states_no_row_the_deck_does_not():
-    from trid3nt.templates.telemac.rain_on_soil import rain_on_soil as template
+    from seated import template_tool
+    template = template_tool("telemac_rain_on_soil").workflow.template
 
-    assert template._OUTLET.asked["unmapped"] is None
+    assert template.outlet.asked["unmapped"] is None
     assert template.STEERING.ASSERTED["green_ampt"]["unmapped"] is None
-    assert template._OUTLET.asked["roughness"] is template.STEERING.ASSERTED["green_ampt"]["table"]
+    assert template.outlet.asked["roughness"] is template.STEERING.ASSERTED["green_ampt"]["table"]
 
 
 def test_the_soil_row_declares_the_four_texture_branches():
-    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import INPUTS
+    from seated import template_tool
 
-    link = INPUTS.soil.default
+    link = template_tool("telemac_rain_on_soil").workflow.input("soil").default
     assert link.kind == "pipe" and link.action.__name__ == "green_ampt_parameters"
     assert link.parent.head.options["of"] == "sand"
     assert {name: branch.head.options["of"] for name, branch in link.args.items()} == {
@@ -176,7 +169,8 @@ async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch
     from trid3nt.runtime import fill
     from trid3nt.runtime.chains import Chains, bound
     from trid3nt.settings import bind_run, reset_run
-    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import telemac_rain_on_soil
+    from seated import template_tool
+    telemac_rain_on_soil = template_tool("telemac_rain_on_soil")
     from trid3nt.workspace.lock import Lock
 
     row = telemac_rain_on_soil.workflow.input("soil")
@@ -372,7 +366,8 @@ def card(monkeypatch, ros_run):
 
 def _asked(keywords=None):
     from trid3nt.runtime.review import ask_unstated
-    from trid3nt.templates.telemac.rain_on_soil.rain_on_soil import STEERING
+    from seated import template_tool
+    STEERING = template_tool("telemac_rain_on_soil").workflow.template.STEERING
     from trid3nt.engines.telemac.workflow import stated
 
     keywords = dict(keywords or {})

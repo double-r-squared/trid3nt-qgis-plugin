@@ -1,0 +1,161 @@
+model: telemac2d
+values:
+  domain:
+    find:
+      data_class: hydrography
+      kind: basin
+      at:
+        ref: pour_point
+      span_km: 15.0
+  bed:
+    find:
+      data_class: terrain
+  rivers:
+    find:
+      data_class: hydrography
+      geometry: polyline
+  landcover:
+    find:
+      data_class: land cover
+  silt:
+    find:
+      data_class:
+        text: soil
+      of: silt
+    fetch:
+      source: fetch_soilgrids
+      depth: 0-5cm
+      statistic: mean
+  clay:
+    find:
+      data_class:
+        text: soil
+      of: clay
+    fetch:
+      source: fetch_soilgrids
+      depth: 0-5cm
+      statistic: mean
+  carbon:
+    find:
+      data_class:
+        text: soil
+      of: organic_carbon
+    fetch:
+      source: fetch_soilgrids
+      depth: 0-5cm
+      statistic: mean
+  soil:
+    find:
+      data_class:
+        text: soil
+      of: sand
+    fetch:
+      source: fetch_soilgrids
+      depth: 0-5cm
+      statistic: mean
+    pipe:
+    - green_ampt_parameters:
+        silt:
+          ref: silt
+        clay:
+          ref: clay
+        organic_carbon:
+          ref: carbon
+  rain:
+    find:
+      data_class: precipitation series
+  mesh_max_edge_m: 300.0
+  mesh_recipe:
+    CHANNEL_MESH: null
+  GEOMETRY_FILE: rog.slf
+  BOUNDARY_CONDITIONS_FILE: rog.cli
+  RESULTS_FILE: r2d_rog.slf
+  DURATION: 43200.0
+  TYPE_OF_ADVECTION:
+  - 1
+  - 5
+  SUPG_OPTION:
+  - 0
+  - 0
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-06
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 200
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  GRAPHIC_PRINTOUT_PERIOD:
+    value: 900
+    reason: in solver steps, not seconds
+  LISTING_PRINTOUT_PERIOD:
+    value: 900
+    reason: in solver steps, not seconds
+  FREE_SURFACE_GRADIENT_COMPATIBILITY:
+    value: 0.9
+    reason: an overland sheet's surface follows the ground
+  LAW_OF_BOTTOM_FRICTION:
+    value: 4
+    reason: 'Manning: the land-cover table''s roughness column is n'
+  RAINFALL_RUNOFF_MODEL:
+    value: 3
+    reason: Green-Ampt
+  storm:
+    Storm:
+      rain:
+        ref: rain
+      tracers: 0
+  rating:
+    Rating:
+      measured: outlet
+  review_title: Review the storm, the soil, the catchment and the mesh band
+  green_ampt:
+    GreenAmpt:
+      soil:
+        ref: soil
+      landcover:
+        ref: landcover
+      table: {LANDCOVER_MANNING: null}
+outputs:
+  reads:
+  - chart:
+      series:
+      - FLUX
+      - at:
+          ref: pour_point
+  - station:
+      series:
+      - FLUX
+      - at:
+          ref: pour_point
+  captions:
+    FLUX: outlet hydrograph
+  sensitivity:
+  - - water_depth
+    - peak
+  - - outlet_hydrograph
+    - peak
+search:
+  summary: How much of a storm the SOIL takes in and how much RUNS OFF the catchment a point drains, by the soil's
+    texture, as an outlet hydrograph and a flood-depth map.
+  routing: THE tool for "how much of this storm infiltrates into the soil", "Green-Ampt infiltration runoff over
+    this catchment", "runoff by the soil texture". TELEMAC-2D RAIN-ON-GRID over the catchment traced upslope of
+    `pour_point` (or a basin handed as `domain`), meshed fine along its channels, GREEN-AMPT infiltration (RAINFALL-RUNOFF
+    MODEL 3) - conductivity per node from the SoilGrids texture under it, Manning n from land cover. SUCTION and
+    SATURATED WATER CONTENT are offered off the soil; INITIAL WATER CONTENT is always stated in keywords. For a
+    REAL event state `event_time`; else a design storm drives it.
+  not_for: a curve-number runoff (`telemac_rain_on_grid`); coastal or pluvial inundation depth; urban pipe drainage;
+    groundwater recharge
+  returns: 'On success the run''s record (a `LayerURI`): every variable its module wrote, styled on one mesh layer,
+    animated where it varies, plus the outlet hydrograph charted at the pour point and placed there as a station.
+    Applicability: SINGLE-STORM flash-flood events in small steep catchments. Infiltrated water is permanently lost,
+    so there is no baseflow and no inter-peak recovery. On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - how much of the storm infiltrates into the soil and how much runs off the catchment
+  - Green-Ampt infiltration rainfall-runoff on a real watershed with an outlet hydrograph
+  - runoff from a storm driven by the soil texture, sand silt and clay, rather than a curve number
+  - infiltration by the soil's hydraulic conductivity and wetting front suction during a flash flood
+  - does a sandy soil soak up this storm where a clay soil would flood, rain on the basin
+  - physically based infiltration from soil properties for a rain-on-grid flood of the valley
+  - outlet hydrograph from a past storm's real rainfall infiltrating by Green-Ampt into SoilGrids soil
+  - how wet the soil was before the storm changes the runoff, initial water content Green-Ampt

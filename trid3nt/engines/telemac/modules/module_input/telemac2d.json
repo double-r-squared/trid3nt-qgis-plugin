@@ -7298,19 +7298,6 @@
         "units": "m^3"
       }
     },
-    "telemac_rain_on_soil": {
-      "pour_point": {
-        "desc": "The catchment OUTLET, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer (geocode a place name first) - the point the runoff drains to. It decides which basin is modelled at all, so it is asked for (picked on the canvas or passed explicitly) and NEVER invented. It is snapped onto the traced channel, so a click beside the stream still delineates its basin",
-        "type": "Point"
-      },
-      "mesh_resolution_m": {
-        "desc": "Finest triangle edge, reached where the mesh refines toward the channel network. THE granularity lever: peak depth and flooded extent are resolution-bound classes and a coarse mesh reads both low"
-      },
-      "mesh_max_edge_m": {
-        "default": 300.0,
-        "desc": "Coarsest triangle edge, reached far from the channels on the hillslopes"
-      }
-    },
     "telemac_water_temperature": {
       "seed": {
         "desc": "Where on the channel the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. It seeds the reach the domain is cut from; supply the domain polygon - a lake, a pond, a harbour - instead and this is not read",

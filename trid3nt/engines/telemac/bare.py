@@ -15,7 +15,7 @@ from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
-from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LEVEL, LINE, OBSERVE, RAIN
+from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LEVEL, LINE, OBSERVE, RAIN, SOIL
 from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
 from trid3nt.mesh.tool import mesh_op, tool
 
@@ -69,9 +69,10 @@ _WRAPPER = f"{_MODULES}.telemac2d"
 
 #: Where each name a template document may call or assign is imported from.
 VOCABULARY: Mapping[str, str] = MappingProxyType({
-    **dict.fromkeys(("Boundaries", "Infiltration", "Rating", "Sources", "Storm", "TracerNames"), _WRAPPER),
+    **dict.fromkeys(("Boundaries", "GreenAmpt", "LANDCOVER_MANNING", "Infiltration", "Rating", "Sources", "Storm", "TracerNames"), _WRAPPER),
     **dict.fromkeys(("GAIA", "WAQTEL", "mass_balance", "series"), _MODULES),
     **dict.fromkeys(("Dig", "Dredging"), f"{_MODULES}.gaia"),
+    "green_ampt_parameters": "trid3nt.routines.green_ampt_parameters",
     "profile": "trid3nt.runtime.primitives",
     "reference_line": f"{_MODULES}.outputs",
     "CHANNEL_MESH": __name__,
@@ -90,7 +91,7 @@ def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
             found["dredge"] = _dredge(body["slots"], dredging)
     rating = values.get("rating")
     if rating and rating.get("measured") == "outlet":
-        storm, infiltration = values.get("storm") or {}, values.get("infiltration") or {}
+        storm, infiltration = values.get("storm") or {}, values.get("infiltration") or values.get("green_ampt") or {}
         found["outlet"] = Measured(
             "outlet", kind="rating",
             reads={"landcover": infiltration.get("landcover"),
@@ -146,6 +147,7 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="dump_area", geometry="polygon"),
             Input(name="curve_numbers", geometry="raster"),
             Input(RAIN, name="rain"),
+            Input(SOIL, name="soil").find("soil"),
             EVENT_TIME, _SUPPLIED_MESH,
         ), _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY)
 

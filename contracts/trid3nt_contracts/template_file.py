@@ -59,6 +59,30 @@ def _check(value: Any, where: str, *, member: bool = False) -> None:
         if not isinstance(value, (str, int, float, bool)):
             raise ValueError(f"{where}: {type(value).__name__} is not a value")
         return
+    if "find" in value and ("fetch" in value or "pipe" in value):
+        if set(value) - {"find", "fetch", "pipe"} or "fetch" not in value:
+            raise ValueError(f"{where}: a chain has find, fetch and optional pipe")
+        _find(value["find"], where)
+        fetch = value["fetch"]
+        if not isinstance(fetch, dict) or not isinstance(fetch.get("source"), str) or not fetch["source"]:
+            raise ValueError(f"{where}: fetch names a source and request values")
+        for key, item in fetch.items():
+            _name(key, f"{where}: fetch option")
+            _check(item, where)
+        steps = value.get("pipe", [])
+        if not isinstance(steps, list) or ("pipe" in value and not steps):
+            raise ValueError(f"{where}: pipe is a nonempty list")
+        for step in steps:
+            if not isinstance(step, dict) or len(step) != 1:
+                raise ValueError(f"{where}: a pipe step names one operation")
+            name, body = next(iter(step.items()))
+            _name(name, f"{where}: operation")
+            if not isinstance(body, dict):
+                raise ValueError(f"{where}: operation values are a mapping")
+            for key, item in body.items():
+                _name(key, f"{where}: operation option")
+                _check(item, where)
+        return
     for head, check in (("find", _find), ("ref", _ref), ("text", _text)):
         if head in value:
             if set(value) != {head}:

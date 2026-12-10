@@ -21,14 +21,23 @@ _COMMENT = "#"
 def expand(doc: TemplateFile, vocabulary: Mapping[str, str], inputs: Collection[str] = ()) -> str:
     """The statements declaring ``doc``'s model, its imports first; a name the engine does not declare refuses."""
     writer = _Writer(vocabulary, frozenset(doc.values), frozenset(inputs))
+    def chain(held: Any) -> bool:
+        value = held["value"] if isinstance(held, dict) and "reason" in held else held
+        return isinstance(value, dict) and "find" in value and "fetch" in value
+
+    writer.locals = {name for name, value in doc.values.items() if chain(value)} - writer.inputs
+    if writer.locals & (set(vocabulary) | {"m", "c", "find"}):
+        raise ValueError("A chain binding cannot shadow the model, find, or an engine vocabulary name.")
     blocks: list[list[str]] = [[f"m = c.model({doc.model!r})"]]
     previous = False
     for name, held in doc.values.items():
         reason, value = (held["reason"], held["value"]) if isinstance(held, dict) and "reason" in held else ("", held)
         for string in bare_references(value, writer.inputs - writer.values, name):
             raise ValueError(f"values.{name}: {string!r} is the name of an input; mark it {{ref: {string}}}")
+        target = name if name in writer.locals else f"m.{name}"
         statement = [*(f"{_COMMENT} {line}" for line in reason.splitlines()),
-                     f"m.{name} = {writer.render(value, 0, len(name) + 5)}"]
+                     f"{target} = {writer.render(value, 0, len(name) + 5)}"]
+        writer.written.add(name)
         if blocks[-1] != blocks[0] and not reason and not previous:
             blocks[-1] += statement
         else:
@@ -50,6 +59,9 @@ class _Writer:
         self.values = values
         self.inputs = inputs
         self.used: dict[str, None] = {}
+        self.locals: set[str] = set()
+        self.written: set[str] = set()
+        self.pipe_args = False
 
     def imports(self) -> list[str]:
         by_module: dict[str, list[str]] = {}
@@ -67,12 +79,34 @@ class _Writer:
 
     def render(self, value: Any, indent: int, offset: int) -> str:
         """``indent`` is the column the statement's continuation lines sit at, ``offset`` what precedes this value on its line."""
+        if isinstance(value, dict) and "find" in value and "fetch" in value:
+            result = self.render({"find": value["find"]}, indent, offset)
+            fetch = value["fetch"]
+            options = [repr(fetch["source"])] + [f"{key}={self.render(item, indent, 0)}"
+                                                   for key, item in fetch.items() if key != "source"]
+            result += ".fetch(" + ", ".join(options) + ")"
+            for step in value.get("pipe", []):
+                name, body = next(iter(step.items()))
+                if name not in self.vocabulary:
+                    raise ValueError(f"{name!r} is not in the engine's vocabulary")
+                self.used[name] = None
+                self.pipe_args = True
+                try:
+                    parts = [f"{key}={self.render(item, indent, 0)}" for key, item in body.items()]
+                finally:
+                    self.pipe_args = False
+                result += ".pipe(" + ", ".join([name, *parts]) + ")"
+            return result
         if isinstance(value, dict) and "find" in value:
             options = [f"{key}={self.render(item, indent + 4, len(key) + 1)}" for key, item in value["find"].items()]
             return _fit("find(", options, ")", indent, offset)
         if isinstance(value, dict) and "ref" in value:
             if value["ref"] not in self.values | self.inputs:
                 raise ValueError(f"ref {value['ref']!r} names no value of the template and no input of the engine.")
+            if self.pipe_args and value["ref"] in self.locals:
+                if value["ref"] not in self.written:
+                    raise ValueError(f"chain ref {value['ref']!r} must name a prior chain")
+                return value["ref"]
             return repr(value["ref"])
         if isinstance(value, dict) and "text" in value:
             return repr(value["text"])

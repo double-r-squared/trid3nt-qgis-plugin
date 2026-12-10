@@ -31,7 +31,7 @@ own boundary into the run.
 
 A case script can assign a deferred data chain to an input. The template supplies
 the recipe, the case script holds the editable declarations, and the lock records
-the fill. A Python variable holding a link can feed multiple inputs. Each shared
+the fill. A template yaml may state the same chain as `find`, `fetch`, and `pipe` values, with pipe operations named in the engine vocabulary and intermediate chains referenced by `{ref: name}`. A Python variable holding a link can feed multiple inputs. Each shared
 link is evaluated once within the fill.
 
 ```python

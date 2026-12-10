@@ -10,7 +10,6 @@ TEMPLATES = (
     ("telemac_oil_spill", "trid3nt.templates.telemac.oil_spill.oil_spill"),
     ("telemac_water_temperature", "trid3nt.templates.telemac.water_temperature.water_temperature"),
     ("telemac_ice_cover", "trid3nt.templates.telemac.ice_cover.ice_cover"),
-    ("telemac_rain_on_soil", "trid3nt.templates.telemac.rain_on_soil.rain_on_soil"),
     ("artemis_harbor_agitation", "trid3nt.templates.telemac.agitation.agitation"),
     ("tomawac_nearshore_waves", "trid3nt.templates.telemac.nearshore_waves.nearshore_waves"),
     ("tomawac_wave_driven_currents", "trid3nt.templates.telemac.wave_driven_currents.wave_driven_currents"),
