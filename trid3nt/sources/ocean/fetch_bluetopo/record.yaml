@@ -1,4 +1,9 @@
 id: fetch_bluetopo
+items:
+  kind: query
+  endpoint: item_index
+  format: geopackage
+  link_field: GeoTIFF_Link
 types:
 - data_class: bathymetry
   extent:
@@ -36,6 +41,8 @@ access:
   endpoints:
     data:
       url: https://noaa-ocs-nationalbathymetry-pds.s3.amazonaws.com/
+    item_index:
+      url: https://noaa-ocs-nationalbathymetry-pds.s3.amazonaws.com/BlueTopo/_BlueTopo_Tile_Scheme/
   auth:
     mode: none
   params:
@@ -46,18 +53,12 @@ access:
     target_crs:
       type: str
       schema_optional: true
-    timeout_s:
-      type: float
-      default: 120.0
   ingest:
-    access: library_delegate
-    delegate:
-      library: bluetopo_tile_scheme
-      timeout_s: 600.0
-  hooks:
-    delegate: bluetopo.read
-    delegate_validate: bluetopo.validate
-    envelope: bluetopo.envelope
+    access: tile_mosaic
+    tile_mosaic:
+      max_tiles: 64
+      retry_hint: 'No other dataset was substituted: switching is the user''s decision. Supply your own bed, or let the bed
+        ladder lay a source that reaches this water.'
   normalize:
     datum: NAVD88
   output:
