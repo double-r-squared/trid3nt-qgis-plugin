@@ -200,7 +200,7 @@ def test_a_recipe_builds_nothing(tmp_path):
 
 def test_editing_a_recipe_returns_a_new_frozen_one():
     first = _recipe()
-    second = first.appending(mesh_op("set_bed", source="fetch_cudem"))
+    second = first.appending(mesh_op("set_bed", source="noaa.ncei.cudem.one_9_arcsec"))
     third = second.appending(mesh_op("set_boundary_roles", outflow=[[0, 0], [1, 1]]))
     assert first.ops == ()
     assert [op.fn for op in third.ops] == ["set_bed", "set_boundary_roles"]
@@ -429,11 +429,11 @@ async def test_wire_ops_become_recipe_entries(monkeypatch, user_settings):
     with pytest.raises(MeshToolError):
         await TOOL_REGISTRY["build_mesh"].fn(
             mesher="reg_grid", bbox=(-75.8, 36.1, -75.7, 36.2), resolution_m=200.0,
-            ops=[{"fn": "set_bed", "source": "fetch_cudem",
+            ops=[{"fn": "set_bed", "source": "noaa.ncei.cudem.one_9_arcsec",
                   "interp": "bilinear"}])
     ops = seen["recipe"].ops
     assert [op.fn for op in ops] == ["set_bed"]
-    assert dict(ops[0].kwargs) == {"source": "fetch_cudem",
+    assert dict(ops[0].kwargs) == {"source": "noaa.ncei.cudem.one_9_arcsec",
                                    "interp": "bilinear"}
 
 

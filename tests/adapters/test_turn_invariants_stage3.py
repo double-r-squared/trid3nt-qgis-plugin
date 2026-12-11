@@ -96,11 +96,11 @@ async def test_silent_end_after_tool_results_gets_one_nudge(
     """Tool round then a fully-silent terminal round -> exactly ONE nudge."""
     monkeypatch.delenv("TRID3NT_TURN_INVARIANTS", raising=False)
     script = [
-        {"tool_call": {"name": "fetch_dem", "args": {"bbox": [0, 0, 1, 1]}}},
+        {"tool_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}}},
         {},  # silent terminal round (no text, no tool) -- replayed post-nudge
     ]
     sock, contents, rounds = await _drive(
-        monkeypatch, script, {"fetch_dem": {"status": "ok"}}, "get a DEM"
+        monkeypatch, script, {"usgs.three_dep.one_3_arcsec": {"status": "ok"}}, "get a DEM"
     )
     assert _nudge_count(contents) == 1, _content_texts(contents)
     # tool round + silent round + one nudged retry round == 3 (never more:
@@ -113,11 +113,11 @@ async def test_narrated_end_gets_no_nudge(_scripted, monkeypatch):
     """A turn that ends with real narration never nudges (no-fire)."""
     monkeypatch.delenv("TRID3NT_TURN_INVARIANTS", raising=False)
     script = [
-        {"tool_call": {"name": "fetch_dem", "args": {"bbox": [0, 0, 1, 1]}}},
+        {"tool_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}}},
         {"text": "Here is the DEM for your area."},
     ]
     sock, contents, rounds = await _drive(
-        monkeypatch, script, {"fetch_dem": {"status": "ok"}}, "get a DEM"
+        monkeypatch, script, {"usgs.three_dep.one_3_arcsec": {"status": "ok"}}, "get a DEM"
     )
     assert _nudge_count(contents) == 0
     assert rounds == 2
@@ -138,11 +138,11 @@ async def test_invariants_kill_switch(_scripted, monkeypatch):
     """TRID3NT_TURN_INVARIANTS=0 disables the nudge entirely."""
     monkeypatch.setenv("TRID3NT_TURN_INVARIANTS", "0")
     script = [
-        {"tool_call": {"name": "fetch_dem", "args": {"bbox": [0, 0, 1, 1]}}},
+        {"tool_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}}},
         {},
     ]
     sock, contents, rounds = await _drive(
-        monkeypatch, script, {"fetch_dem": {"status": "ok"}}, "get a DEM"
+        monkeypatch, script, {"usgs.three_dep.one_3_arcsec": {"status": "ok"}}, "get a DEM"
     )
     assert _nudge_count(contents) == 0
     assert rounds == 2
@@ -202,7 +202,7 @@ async def test_geocode_plus_fetch_turn_no_backstop(_scripted, monkeypatch):
     monkeypatch.delenv("TRID3NT_TURN_INVARIANTS", raising=False)
     script = [
         {"tool_call": {"name": "geocode_location", "args": {"query": "Tampa"}}},
-        {"tool_call": {"name": "fetch_dem", "args": {"bbox": [-82.6, 27.9, -82.3, 28.1]}}},
+        {"tool_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [-82.6, 27.9, -82.3, 28.1]}}},
         {"text": "DEM fetched for Tampa."},
     ]
     sock, contents, rounds = await _drive(
@@ -210,7 +210,7 @@ async def test_geocode_plus_fetch_turn_no_backstop(_scripted, monkeypatch):
         script,
         {
             "geocode_location": dict(_GEOCODE_RESULT),
-            "fetch_dem": {"status": "ok"},
+            "usgs.three_dep.one_3_arcsec": {"status": "ok"},
         },
         "show me elevation data for Tampa",
     )

@@ -28,13 +28,13 @@ def test_a_domain_row_is_one_slot_however_it_is_filled():
         domain = Input(DOMAIN).find(geometry="polygon")
 
     class FETCHED:
-        domain = Input(DOMAIN, producer=tool("fetch_nhd_waterbody_at_point", seed_point=[1.0, 2.0]))
+        domain = Input(DOMAIN, producer=tool("usgs.nhdplus_hr.nhdwaterbody.at_seed", seed_point=[1.0, 2.0]))
 
     drawn, fetched = declared(DRAWN)[0], declared(FETCHED)[0]
     assert drawn.slot == fetched.slot == DOMAIN
     # BOTH are on the wire: what the user hands in supersedes the producer.
     assert drawn.fills_from_user and fetched.fills_from_user
-    assert fetched.producer.runner == "fetch_nhd_waterbody_at_point"
+    assert fetched.producer.runner == "usgs.nhdplus_hr.nhdwaterbody.at_seed"
 
 
 def test_a_bed_row_takes_every_source_a_survey_arrives_in_but_a_mesh():
@@ -144,7 +144,7 @@ def test_a_malformed_ask_on_a_producer_row_refuses_rather_than_reading_absent(
     from trid3nt.runtime import fill
 
     class DATA:
-        survey = Input(tool("fetch_ehydro_surveys"))
+        survey = Input(tool("usace.ehydro.survey_data"))
 
     async def _refused(env, producer, label):
         raise router_input_error("EHYDRO", "31 surveys end on or after "
@@ -164,7 +164,7 @@ def test_a_malformed_value_handed_to_a_producer_rows_slot_refuses_too(monkeypatc
     from trid3nt.runtime import fill
 
     class DATA:
-        sample = Input(tool("fetch_usgs_water_quality"))
+        sample = Input(tool("wqp.water_quality_results"))
 
     async def _answered(env, producer, label):
         raise UserInputError("a reading is a number or a layer of sites",
@@ -182,7 +182,7 @@ def test_a_hard_producer_row_still_refuses_when_its_source_is_empty(monkeypatch)
     from trid3nt.runtime import fill
 
     class DATA:
-        sample = tool("fetch_usgs_water_quality")
+        sample = tool("wqp.water_quality_results")
 
     async def _empty(env, producer, label):
         raise RuntimeError("WQP_NO_SITES")
@@ -238,7 +238,7 @@ _SITES = {"type": "FeatureCollection", "features": [
 class _OBSERVED:
     """A row whose PRODUCER is a record and whose VALUE is one reading."""
 
-    observe = Input(OBSERVE, producer=tool("fetch_usgs_water_quality",
+    observe = Input(OBSERVE, producer=tool("wqp.water_quality_results",
                         characteristic="temperature"))
 
 

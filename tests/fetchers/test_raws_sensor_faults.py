@@ -1,4 +1,4 @@
-"""``fetch_raws_weather`` drops a reading no atmosphere could have produced.
+"""``iem.raws`` drops a reading no atmosphere could have produced.
 
 A relative humidity over saturation and a dew point above the air it was
 measured in are instrument faults, and a record that carries them drives a heat
@@ -14,12 +14,12 @@ from types import SimpleNamespace
 import pytest
 
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.weather.fetch_raws_weather import hooks as raws
+from trid3nt.sources.iem.raws import hooks as raws
 
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_raws_weather"]
+    return compose_specs_from_tree()["iem.raws"]
 
 
 def _station():

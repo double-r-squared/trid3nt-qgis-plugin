@@ -17,8 +17,8 @@ import pytest
 
 from trid3nt.sources import _slab2_grids as slab2
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_moment_tensor import hooks as tensor_hooks
-from trid3nt.sources.hazard.fetch_slab_geometry import hooks as slab_hooks
+from trid3nt.sources.usgs.comcat.moment_tensor import hooks as tensor_hooks
+from trid3nt.sources.usgs.slab2 import hooks as slab_hooks
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.helpers.scaling import RELATIONS, rupture_dimensions
 from trid3nt.engines.geoclaw.modules import GEO
@@ -29,7 +29,7 @@ _MWW = "us_20005j32_mww"
 
 
 def _record(event: str = "ecuador_2016") -> dict:
-    return tensor_hooks.record(get_spec("fetch_moment_tensor"), {"event_id": "e"},
+    return tensor_hooks.record(get_spec("usgs.comcat.moment_tensor"), {"event_id": "e"},
                                [(_FIX / "moment_tensor" / f"{event}_event.json").read_bytes()])
 
 
@@ -82,7 +82,7 @@ def test_the_slab_placement_takes_only_the_depth_from_the_interface(monkeypatch)
     """ISOLATED GATE: the real Ecuador tensor with its centroid moved onto the Cascadia excerpt."""
     tar = _FIX / "slab2" / "slab2_excerpt.tar.gz"
     monkeypatch.setattr(slab2, "archive_bytes", lambda spec: tar.read_bytes())
-    slab = slab_hooks.record(get_spec("fetch_slab_geometry"), {"bbox": [-126.2, 46.3, -123.6, 47.6]}, [])
+    slab = slab_hooks.record(get_spec("usgs.slab2"), {"bbox": [-126.2, 46.3, -123.6, 47.6]}, [])
     moved = _record()
     moved["solutions"][0]["centroid"] = {"longitude": -125.0, "latitude": 47.0, "depth_km": 21.5}
     read = slab2.sample(slab2.blocks_from_record(slab), -125.0, 47.0)

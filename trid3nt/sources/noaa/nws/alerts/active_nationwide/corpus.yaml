@@ -1,0 +1,52 @@
+id: noaa.nws.alerts.active_nationwide
+docstring: "Fetch active National Weather Service alerts -- nationwide, or precisely scoped to one US state.\n\n\
+  **What it does:** Calls ``api.weather.gov/alerts/active`` and returns the\nactive NWS alert polygons as a FlatGeobuf\
+  \ vector layer. Alerts that carry\nonly zone/county references (NULL inline geometry) have their affected zones\n\
+  resolved to real polygons (F88) so they actually draw on the map. With\n``area`` omitted it sweeps the entire\
+  \ US (typically ~500 features; the\nnationwide sweep resolves ~1700 zones and runs larger/slower, ~18 MB FGB at\n\
+  peak, paid once per cache hour). With ``area`` set to a US state (\"TX\" or\n\"Texas\") it applies NWS's precise\
+  \ server-side state filter (``?area=TX``) so\nONLY that state's alerts are returned -- never the surrounding states,\
+  \ and\nthe zone resolution stays small and fast. Optional client-side event-type\nfiltering narrows the result\
+  \ without issuing a new upstream call.\n\n**When to use:**\n- User asks for weather alerts in a SPECIFIC STATE\
+  \ (\"weather alerts for\n  Texas\") -- ALWAYS pass ``area=\"TX\"`` (2-letter code) or ``area=\"Texas\"``\n  (full\
+  \ name). Without ``area`` the result is nationwide and will render\n  alerts far outside the state the user asked\
+  \ about.\n- User asks \"show me every hurricane warning in America right now\" or\n  \"summarize today's severe\
+  \ weather nationwide\" -- omit ``area`` for the\n  single CONUS sweep (far cheaper than 50 state-level calls).\n\
+  - The Hazard Event Pipeline needs all active alerts matching a hazard\n  type (e.g. all Flash Flood Watches) without\
+  \ a known state.\n- Situational-awareness overlay for a multi-state or national dashboard.\n- To MODEL the flood\
+  \ that is HAPPENING NOW from an\n  active warning: filter to Flood Warning / Flash Flood Warning, take the\n \
+  \ highest-severity warning polygon as the AOI, pull the observed precip\n  (``noaa.mrms.qpe``), and run ``telemac_rain_on_grid``\
+  \ (observed-precip rainfall-runoff, not a\n  design storm).\n\n**When NOT to use:**\n- County- or bbox-scoped\
+  \ queries -- use ``noaa.nws.alerts.active_scoped`` with a 5-digit\n  county FIPS or a bbox; for sub-state areas of interest,\
+  \ clip the result\n  to the admin polygon from ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta`` rather than\n  trusting a rectangle.\n\
+  - Historical weather events -- NWS active-alerts is current-only (0-7 day\n  horizon); use ``noaa.ncei.storm_events``\
+  \ for historical data.\n- International alerts -- NWS covers US states, territories, and marine\n  zones only.\n\
+  \n**Parameters:**\n- ``event_types`` (list[str] | None, default None): Optional NWS event-type\n  filter. Examples:\
+  \ ``[\"Hurricane Warning\"]``, ``[\"Flood Warning\",\n  \"Flash Flood Watch\"]``. Filtering is case-sensitive\
+  \ Title Case (NWS\n  convention). None means return all active alert types.\n- ``status`` (str, default ``\"actual\"\
+  ``): NWS alert status. Valid values:\n  ``\"actual\"``, ``\"exercise\"``, ``\"system\"``, ``\"test\"``, ``\"draft\"\
+  ``.\n  Always use ``\"actual\"`` for production use.\n- ``area`` (str | None, default None): US state/territory\
+  \ scope. Accepts\n  a 2-letter code (``\"TX\"``) or full name (``\"Texas\"``, case-insensitive).\n  None means\
+  \ nationwide. Unrecognized values raise a non-retryable input\n  error (cities/counties are NOT valid -- geocode\
+  \ or use\n  ``noaa.nws.alerts.active_scoped`` for those).\n\n**Returns:**\nA ``LayerURI`` pointing at a FlatGeobuf in the cache\
+  \ bucket:\n``s3://cache/cache/dynamic-1h/nws_alerts_conus/<key>.fgb``\ncontaining the alert polygons.\
+  \ Every property the NWS alert carries is\nkept under NWS's own name (``event``, ``headline``, ``description``,\n\
+  ``severity``, ``urgency``, ``certainty``, ``effective``, ``onset``,\n``ends``, ``expires``, ``sent``, ``sender``,\
+  \ ``senderName``, ``areaDesc``,\n``instruction``, ``response``, ``messageType``, ``status``, ``scope``,\n``geocode.SAME``,\
+  \ ``geocode.UGC``, ``affectedZones``, ``parameters.*``\n...), a nested object as dotted names and a list as JSON\
+  \ text.\n``layer_type=\"vector\"``, ``role=\"primary\"``.\nCached for 1 hour (``dynamic-1h``), keyed per (status,\
+  \ area, event_types).\nA Tier 1 authoritative source."
+caveats:
+- LIVE NWS active-alerts snapshot (current-only, 0-7 days); nationwide by default or ?area=<state>. Alerts carrying
+  only zone/county references have their affected zones resolved to polygons (deduped, capped, best-effort); an
+  unresolvable alert keeps its row with NULL geometry. No API key.
+- 'model-callable, not matched: an active alert is not one of the seventeen data classes, so it carries no coverage
+  row'
+intents:
+- show me ALL active NWS alerts across the entire US
+- give me a national weather alert map for today
+- what are the most severe weather warnings anywhere in the country right now?
+- show me every hurricane and tropical storm warning in America
+- I want a CONUS-wide view of all active severe weather watches
+- show me the full nationwide NWS alert picture for this storm system
+search_intents: []

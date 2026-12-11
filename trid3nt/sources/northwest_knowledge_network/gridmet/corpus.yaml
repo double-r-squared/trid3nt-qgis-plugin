@@ -1,0 +1,36 @@
+id: northwest_knowledge_network.gridmet
+docstring: "gridMET daily gridded meteorology.\n\nFetches a daily gridded meteorological variable from the University\
+  \ of\nIdaho gridMET dataset (Abatzoglou 2013) over the requested bbox + date\nrange, averages across the time\
+  \ window, and emits a CRS-tagged COG.\nAccess is via the NKN THREDDS OPeNDAP aggregate, which subsets by time\
+  \ +\nbbox in a single wire call (<1 MB typical for a metro-scale request).\n\nUse this when:\n  - User asks for\
+  \ fire-weather / fuel-moisture\n    (\"fm100\", \"fm1000\", \"fuel moisture\", \"fire danger\").\n  - User asks\
+  \ for daily-aggregated weather over a historical\n    window (drought, precip, ET, temperature, humidity, wind\
+  \ speed).\n  - The wildfire pipeline needs *dynamic* moisture state to pair with\n    LANDFIRE *static* fuel models.\n\
+  \  - User asks for Palmer Drought Severity Index (pdsi).\n  - User asks for reference ET (pet) for water-balance\
+  \ computations.\n\nDo NOT use this for:\n  - A bbox off the coverage row's domain -- use ``copernicus.reanalysis_era5_single_levels``\n\
+  \    (global 0.25 deg).\n  - Sub-daily timesteps -- gridMET is daily; use ERA5 or HRRR,\n    or GOES for hourly\
+  \ / sub-hourly.\n  - Real-time / live forecast -- gridMET is a lagged daily analysis; use\n    NWS Alerts + HRRR\
+  \ for a live forecast.\n  - Radar precipitation -- use ``noaa.mrms.qpe`` (1 km gauge-corrected)\n    instead\
+  \ of gridMET ``pr`` (4 km PRISM-blended).\n  - Static fuel-model class / vegetation type -- use\n    ``landfire.lf2022.fuels``\
+  \ instead.\n  - Vector data of any kind.\n\nParameters:\n  bbox: ``(west, south, east, north)`` in EPSG:4326 decimal\
+  \ degrees.\n    Example: ``(-117.5, 33.5, -116.5, 34.5)`` (Riverside Co., CA).\n  variable: one of ``fm100`` (100-hr\
+  \ dead fuel moisture, Percent),\n    ``fm1000`` (1000-hr dead fuel moisture, Percent),\n    ``pet`` (reference\
+  \ ET, mm),\n    ``pdsi`` (Palmer Drought Severity Index, unitless),\n    ``tmmn`` / ``tmmx`` (daily min/max near-surface\
+  \ temperature, K),\n    ``vpd`` (vapor pressure deficit, kPa),\n    ``vs`` (10 m wind speed, m s-1),\n    ``rmin``\
+  \ / ``rmax`` (daily min/max relative humidity, Percent),\n    ``pr`` (daily precipitation, mm),\n    ``srad``\
+  \ (downward shortwave radiation, W m-2).\n  start_date: ISO YYYY-MM-DD; inclusive.\n  end_date: ISO YYYY-MM-DD;\
+  \ inclusive. Must be <= today. Hard cap\n    366 days from start_date.\n\nReturns:\n  ``LayerURI`` pointing at\
+  \ a COG in the case's cache\n  (``s3://cache/cache/static-30d/gridmet/<key>.tif``).\n  Single-band float32\
+  \ EPSG:4326 raster, time-mean across the date\n  window, clipped to bbox. ``layer_type=\"raster\"``, ``role=\"\
+  primary\"``,\n  ``units`` per variable.\n\nCross-tool dependencies:\n  Consumes admin polygons from ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``.\
+  \ Feeds raster outputs to AOI\n  zonal stats and clips in the session, and fire-danger composers. Sibling\n  fetchers:\
+  \ ``copernicus.reanalysis_era5_single_levels``\n  (global, hourly), ``landfire.lf2022.fuels`` (static\n  fuel-model class -- pair\
+  \ with gridMET for full moisture state),\n  ``noaa.mrms.qpe`` (1 km gauge-corrected radar precip).\n\nRaises:\n\
+  \  ``GRIDMETInputError``: bad bbox / variable / dates, or a bbox off the\n  coverage row.\n  ``GRIDMETNotAvailableError``:\
+  \ dates outside published coverage.\n  ``GRIDMETEmptyError``: bbox subset has no finite pixels.\n  ``GRIDMETUpstreamError``:\
+  \ THREDDS DAP failure (retryable)."
+caveats:
+- off the coverage row's domain -> copernicus.reanalysis_era5_single_levels
+- empty/out-of-coverage window -> GRIDMET_EMPTY (retryable=false); no fabricated pixels
+intents: []
+search_intents: []

@@ -236,7 +236,7 @@ def test_parts_blob_thinking_never_reaches_contents():
             "parts_blob": [
                 {"text": "the visible answer", "thinking": _SECRET},
                 {
-                    "function_call": {"name": "fetch_dem", "args": {}},
+                    "function_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {}},
                     "thinking": _SECRET,
                 },
             ],
@@ -254,7 +254,7 @@ def test_parts_blob_thinking_never_reaches_contents():
         for part in (content.parts or [])
         if part.call is not None
     ]
-    assert "fetch_dem" in fc_names
+    assert "usgs.three_dep.one_3_arcsec" in fc_names
 
 
 def test_rehydrate_chain_never_carries_thinking():

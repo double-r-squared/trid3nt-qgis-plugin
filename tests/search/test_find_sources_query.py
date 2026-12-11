@@ -66,7 +66,7 @@ async def test_legacy_sources_round_trip_from_search_handle(registry, name, edit
 @pytest.mark.asyncio
 async def test_flood_zones_ranks_the_fema_zones_source_in_the_top_three(registry):
     found = await find_sources(query="flood zones")
-    assert "fetch_fema_nfhl_zones" in [row["source"] for row in found["results"]][:3]
+    assert "fema.nfhl.flood_hazard_zones" in [row["source"] for row in found["results"]][:3]
     assert all(row["what"] and row["status"] for row in found["results"])
 
 
@@ -81,7 +81,7 @@ async def test_a_row_carries_what_the_source_is_what_it_takes_and_the_request_it
         found = await find_sources(query="flood zones", place=[-90.2, 29.9, -90.0, 30.0])
     finally:
         deactivate_registry(token)
-    row = next(r for r in found["results"] if r["source"] == "fetch_fema_nfhl_zones")
+    row = next(r for r in found["results"] if r["source"] == "fema.nfhl.flood_hazard_zones")
     assert row["what"] and row["status"] == "READY"
     assert row["box"] == [-90.2, 29.9, -90.0, 30.0]
     assert row["also accepts"].startswith("zone")
@@ -108,9 +108,9 @@ def test_every_source_is_among_the_rows_its_own_name_returns(registry, source_in
 def test_a_source_left_out_of_the_index_is_no_longer_found_by_its_phrasings(registry):
     import trid3nt_harness.tools.search.search_tools.search_tools as dd
 
-    snapshot = {name: entry for name, entry in registry.items() if name != "fetch_fema_nfhl_zones"}
+    snapshot = {name: entry for name, entry in registry.items() if name != "fema.nfhl.flood_hazard_zones"}
     index = dd._build_source_index(registry_snapshot=snapshot)
-    assert "fetch_fema_nfhl_zones" not in _ranked("flood zones", index)
+    assert "fema.nfhl.flood_hazard_zones" not in _ranked("flood zones", index)
 
 
 @pytest.mark.asyncio
@@ -123,6 +123,6 @@ async def test_neither_or_both_of_need_and_query_refuses_naming_both(args):
 def test_the_params_line_marks_required_enums_and_types(registry):
     from trid3nt.sources._router.registration import get_spec
 
-    assert params_line(get_spec("fetch_fema_nfhl_zones")).startswith("bbox*, zone")
-    lines = [params_line(get_spec(n)) for n in ("fetch_usgs_nwis_gauges", "fetch_nws_event")]
+    assert params_line(get_spec("fema.nfhl.flood_hazard_zones")).startswith("bbox*, zone")
+    lines = [params_line(get_spec(n)) for n in ("usgs.nwis.iv", "noaa.nws.alerts.active_scoped")]
     assert all(lines) and "*" in lines[0] + lines[1]

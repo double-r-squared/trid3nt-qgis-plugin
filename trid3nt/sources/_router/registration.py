@@ -195,7 +195,7 @@ def _promote(spec: SourceSpec, sig: inspect.Signature, annotations: dict[str, An
 
 
 def register_specs_from_tree(root: Path | None = None) -> list[str]:
-    """Walk ``fetchers/**/record.yaml``, promote each row and return the names; a failing row is logged and skipped."""
+    """Walk ``**/record.yaml``, promote each row and return the names; a failing row is logged and skipped."""
     registered: list[str] = []
     for spec in compose_specs_from_tree(root).values():
         try:
@@ -225,7 +225,7 @@ def get_spec(name: str) -> SourceSpec | None:
     path = _rows()[name]
     spec = load_spec_from_path(path)
     if spec.name != name:
-        raise SpecLoadError(f"{path}: the row is named {spec.name!r} but its directory is {name!r}")
+        raise SpecLoadError(f"{path}: the row is named {spec.name!r} but its folder path is {name!r}")
     _SPEC_REGISTRY[name] = spec
     return spec
 

@@ -1,0 +1,52 @@
+id: epa.airnow.aq_data
+docstring: "EPA AirNow current-hour air-quality / AQI / PM2.5 monitor observations as points.\n\nUse this (not openaq.locations)\
+  \ when the user names EPA AirNow or\nwants US/Canada/Mexico current-hour AQI. Call it even if no key is stored:\
+  \ the\nperson is asked for the key on a card, which is NOT a reason to route elsewhere.\n\nWhat it does:\n   \
+  \ Fetches the U.S. EPA AirNow current-hour air-quality observations for\n    every reporting monitor within ``bbox``\
+  \ as point features. Each point\n    carries the reporting parameter (PM2.5 / Ozone / PM10 / NO2 / SO2 /\n   \
+  \ CO), the AQI value + AQI category band, the raw concentration + unit,\n    and the monitor / reporting-agency\
+  \ identity. AirNow uses the\n    person's API key, asked for on a card when none is stored. It NEVER\n    fabricates\
+  \ a layer (AirNow has no public mirror).\n\nWhen to use:\n    - User asks about current air quality / AQI / smoke\
+  \ exposure in a\n      region (\"what's the air quality near the fire?\", \"show PM2.5\n      monitors around\
+  \ Los Angeles\").\n    - A fire / smoke-plume workflow (GOES/JPSS fire, FIRMS) needs the\n      ground-truth AQI\
+  \ monitors the plume is degrading -- overlay AirNow\n      points on the fire footprint.\n    - Damage / public-health\
+  \ context needs current pollutant levels at\n      permanent EPA monitors.\n\nWhen NOT to use:\n    - DO NOT use\
+  \ for FORECAST air quality -- this is current OBSERVED only;\n      AirNow has a separate forecast feed.\n   \
+  \ - DO NOT use for HISTORICAL air-quality archives -- use EPA AQS\n      (aqs.epa.gov) for multi-year time series.\n\
+  \    - DO NOT use for non-US/Canada/Mexico regions -- AirNow coverage is\n      North America.\n    - DO NOT use\
+  \ for a gridded/modeled smoke RASTER -- AirNow is point\n      monitors; use a satellite-derived smoke product\
+  \ for the plume.\n\nParameters:\n    bbox: REQUIRED ``(min_lon, min_lat, max_lon, max_lat)`` envelope in\n   \
+  \     EPSG:4326. Type: 4-float tuple, lon/lat ordered min-then-max on\n        each axis. Example: ``(-118.7,\
+  \ 33.7, -117.6, 34.3)`` for the Los\n        Angeles basin. AirNow's ``aq/data`` endpoint has NO global mode,\
+  \ so\n        a None bbox raises ``AirNowInputError`` (not a global sweep).\n    parameters: Optional pollutant\
+  \ filter. A single value or list,\n        case-insensitive, each one of ``\"PM25\"`` / ``\"PM10\"`` /\n     \
+  \   ``\"OZONE\"`` / ``\"NO2\"`` / ``\"SO2\"`` / ``\"CO\"`` (aliases ``\"PM2.5\"``\n        / ``\"O3\"`` accepted).\
+  \ Defaults to ``[\"PM25\",\"OZONE\",\"PM10\"]`` (the\n        primary criteria pollutants). Example: ``parameters=\"\
+  PM25\"`` for\n        wildfire-smoke focus.\n    monitor_type: AirNow ``monitorType``: ``0`` = permanent monitors\n\
+  \        (default), ``2`` = permanent + mobile. Other values are passed\n        through to AirNow.\n\nReturns:\n\
+  \    A ``LayerURI`` pointing at a FlatGeobuf in the cache bucket\n    ``s3://<cache>/cache/dynamic-1h/airnow_air_quality/<key>.fgb``\n\
+  \    containing ``Point`` geometries (EPSG:4326), ONE per\n    monitor-parameter (latest reading in the window),\
+  \ with every field\n    AirNow returns: ``Latitude``, ``Longitude``, ``UTC``, ``Parameter``,\n    ``Unit``, ``Value``,\
+  \ ``RawConcentration``, ``AQI``, ``Category``,\n    ``SiteName``, ``AgencyName``, ``FullAQSCode``, ``IntlAQSCode``,\
+  \ and\n    beside them ``ParameterName`` and ``AQICategoryName`` (the names of\n    ``Parameter`` and ``Category``).\
+  \ AirNow states no per-reading\n    accuracy. ``layer_type=\"vector\"``,\n    ``role=\"primary\"``, ``units=\"\
+  AQI\"``.\n\nCross-tool dependencies:\n    Consumes a bbox typically derived from ``geocode_location`` /\n    ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``\
+  \ or a fire footprint\n    (``nasa.firms.active_fire``). Pairs with\n    those fire layers for the smoke-exposure\
+  \ overlay.\n\nCache: ``dynamic-1h`` (AQI is a current-hour observation; the AirNow feed\nupdates hourly). Cache\
+  \ key includes the bbox (6dp), the parameter set, and\nthe current-hour window, so the next hour misses and re-fetches."
+caveats:
+- 'EPA AirNow current-hour AQI monitor observations (keyed: the person''s AirNow key). One point per monitor-parameter
+  (latest in a 3h window). US/Canada/Mexico. No key -> KEY_REQUIRED before the network, a key AirNow refuses ->
+  KEY_REJECTED; empty bbox -> honest header-only FGB.'
+- 'model-callable, not matched: air quality is not one of the seventeen data classes, so it carries no coverage
+  row'
+intents:
+- what is the current air quality near the wildfire
+- show PM2.5 AQI monitors around Los Angeles
+- current ozone and particulate air quality observations in a bbox
+- EPA AirNow air quality index points for smoke exposure
+- which air quality monitors are affected by the smoke plume
+- show me current AQI category at EPA monitors near this fire
+- real-time PM10 PM2.5 ozone NO2 SO2 readings for a region
+- air quality monitoring stations and their AQI in this area
+search_intents: []

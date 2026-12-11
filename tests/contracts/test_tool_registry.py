@@ -86,7 +86,7 @@ def test_atomic_tool_metadata_rejects_cacheable_without_source_class() -> None:
     """cacheable=True requires a non-empty ``source_class`` (bucket path)."""
     with pytest.raises(ValidationError) as exc_info:
         AtomicToolMetadata(
-            name="fetch_dem",
+            name="usgs.three_dep.one_3_arcsec",
             ttl_class="static-30d",
             cacheable=True,
             # source_class omitted
@@ -96,7 +96,7 @@ def test_atomic_tool_metadata_rejects_cacheable_without_source_class() -> None:
     # Empty string also rejected
     with pytest.raises(ValidationError):
         AtomicToolMetadata(
-            name="fetch_dem",
+            name="usgs.three_dep.one_3_arcsec",
             ttl_class="static-30d",
             cacheable=True,
             source_class="",
@@ -119,7 +119,7 @@ def test_atomic_tool_metadata_uncacheable_omits_source_class() -> None:
 def test_atomic_tool_metadata_defaults_cacheable_true() -> None:
     """cacheable defaults to True because the cacheable case is the common case."""
     meta = AtomicToolMetadata(
-        name="fetch_dem",
+        name="usgs.three_dep.one_3_arcsec",
         ttl_class="static-30d",
         source_class="dem",
     )
@@ -132,7 +132,7 @@ def test_atomic_tool_metadata_defaults_cacheable_true() -> None:
 def test_atomic_tool_metadata_json_roundtrip_idempotent() -> None:
     """Round-trip through real JSON serialize/deserialize is idempotent."""
     meta = AtomicToolMetadata(
-        name="fetch_buildings",
+        name="openstreetmap.buildings",
         ttl_class="static-30d",
         source_class="buildings",
         cacheable=True,
@@ -153,7 +153,7 @@ def test_atomic_tool_metadata_forbids_extra_fields() -> None:
     with pytest.raises(ValidationError):
         AtomicToolMetadata.model_validate(
             {
-                "name": "fetch_dem",
+                "name": "usgs.three_dep.one_3_arcsec",
                 "ttl_class": "static-30d",
                 "source_class": "dem",
                 "cacheable": True,
@@ -167,7 +167,7 @@ def test_atomic_tool_metadata_rejects_unknown_ttl_class() -> None:
     with pytest.raises(ValidationError):
         AtomicToolMetadata.model_validate(
             {
-                "name": "fetch_dem",
+                "name": "usgs.three_dep.one_3_arcsec",
                 "ttl_class": "static-90d",  # not one of the four
                 "source_class": "dem",
                 "cacheable": True,
@@ -187,7 +187,7 @@ def test_atomic_tool_metadata_payload_mb_estimator_name_defaults_none() -> None:
     chat-warning system unaffected.
     """
     meta = AtomicToolMetadata(
-        name="fetch_dem",
+        name="usgs.three_dep.one_3_arcsec",
         ttl_class="static-30d",
         source_class="dem",
     )
@@ -199,7 +199,7 @@ def test_atomic_tool_metadata_payload_mb_estimator_name_defaults_none() -> None:
 def test_atomic_tool_metadata_accepts_payload_mb_estimator_name() -> None:
     """Tools wire a callable name reference for the Wave-2 chat-warning gate."""
     meta = AtomicToolMetadata(
-        name="fetch_satellite_imagery",
+        name="cira.rammb_slider",
         ttl_class="dynamic-1h",
         source_class="goes",
         cacheable=True,
@@ -211,7 +211,7 @@ def test_atomic_tool_metadata_accepts_payload_mb_estimator_name() -> None:
 def test_atomic_tool_metadata_cacheable_with_payload_estimator() -> None:
     """The payload estimator composes with cacheable metadata."""
     meta = AtomicToolMetadata(
-        name="fetch_mrms_qpe",
+        name="noaa.mrms.qpe",
         ttl_class="dynamic-1h",
         source_class="mrms",
         cacheable=True,
@@ -223,7 +223,7 @@ def test_atomic_tool_metadata_cacheable_with_payload_estimator() -> None:
 def test_atomic_tool_metadata_wave15_fields_roundtrip_through_json() -> None:
     """The payload estimator round-trips through JSON."""
     meta = AtomicToolMetadata(
-        name="fetch_mrms_qpe",
+        name="noaa.mrms.qpe",
         ttl_class="dynamic-1h",
         source_class="mrms",
         cacheable=True,
@@ -274,7 +274,7 @@ def test_engine_tier_default_none_general() -> None:
     tier == "general" (registration is unchanged for every existing tool)."""
     # Cacheable path.
     meta_cacheable = AtomicToolMetadata(
-        name="fetch_dem",
+        name="usgs.three_dep.one_3_arcsec",
         ttl_class="static-30d",
         source_class="dem",
     )
@@ -334,7 +334,7 @@ def test_engine_slug_roundtrips() -> None:
 
     # engine=None round-trips too (the default for non-engine tools).
     meta_none = AtomicToolMetadata(
-        name="fetch_dem",
+        name="usgs.three_dep.one_3_arcsec",
         ttl_class="static-30d",
         source_class="dem",
     )

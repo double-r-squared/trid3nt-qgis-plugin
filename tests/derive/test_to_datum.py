@@ -29,7 +29,7 @@ def test_published_offset_is_a_visible_move_and_carries_provenance(tmp_path):
     assert result.vertical_datum == 'NAVD88'
     assert result.quantity == 'bed_elevation_m'
     assert any('survey' in note and '1.500' in note for note in result.notes)
-    assert find('terrain').fetch('fetch_dem').pipe(to_datum, 'NAVD88').args['target'] == 'NAVD88'
+    assert find('terrain').fetch('usgs.three_dep.one_3_arcsec').pipe(to_datum, 'NAVD88').args['target'] == 'NAVD88'
 
 
 def test_pipe_refuses_positional_arguments_without_named_parameters():
@@ -39,7 +39,7 @@ def test_pipe_refuses_positional_arguments_without_named_parameters():
         return value
 
     with pytest.raises(DeclarationError) as refused:
-        find('terrain').fetch('fetch_dem').pipe(unnamed, 'anything')
+        find('terrain').fetch('usgs.three_dep.one_3_arcsec').pipe(unnamed, 'anything')
     assert refused.value.error_code == 'CHAIN_ARGUMENTS'
 
 
@@ -176,7 +176,7 @@ def test_chain_run_frame_and_replay_preserve_the_offset(monkeypatch, tmp_path):
     scratch = c.root / 'cache' / 'datum-check'
     scratch.mkdir(parents=True)
     source = _source(tmp_path)
-    root = find('terrain').fetch('fetch_dem').pipe(to_datum, 'run')
+    root = find('terrain').fetch('usgs.three_dep.one_3_arcsec').pipe(to_datum, 'run')
     row = Input(BED, name='bed').find('terrain')
     env = fill._Env(run={'vertical_frame': 'NAVD88'}, data={})
     async def context(*args):
@@ -225,7 +225,7 @@ def test_a_measured_offset_is_applied_and_a_replay_reuses_the_kept_result_withou
     monkeypatch.setattr(datum_offset, 'datum_offset', measure)
     source = _source(tmp_path, datum='EGM2008', offset=None)
     c = case(tmp_path / 'case')
-    root = find('terrain').fetch('fetch_dem').pipe(to_datum, 'NAVD88', at=[-123.0, 45.0])
+    root = find('terrain').fetch('usgs.three_dep.one_3_arcsec').pipe(to_datum, 'NAVD88', at=[-123.0, 45.0])
     row = Input(BED, name='bed').find('terrain')
     env = fill._Env(run={'vertical_frame': 'NAVD88'}, data={})
     async def context(*args): return {}

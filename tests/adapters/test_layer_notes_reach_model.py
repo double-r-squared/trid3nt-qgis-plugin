@@ -19,11 +19,11 @@ def _layer(notes: list[str]) -> LayerURI:
 
 def test_a_fallback_note_reaches_the_model_payload():
     note = "3DEP had no tile here; Copernicus GLO-30 painted the whole extent. " * 4
-    payload = summarize_tool_result("fetch_dem", _layer([note, "second note"]))
+    payload = summarize_tool_result("usgs.three_dep.one_3_arcsec", _layer([note, "second note"]))
     assert payload["status"] == "ok"
     assert payload["notes"] == [note, "second note"]
 
 
 def test_a_layer_without_notes_adds_no_key():
-    payload = summarize_tool_result("fetch_dem", _layer([]))
+    payload = summarize_tool_result("usgs.three_dep.one_3_arcsec", _layer([]))
     assert "notes" not in payload

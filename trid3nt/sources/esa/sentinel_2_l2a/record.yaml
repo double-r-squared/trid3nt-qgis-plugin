@@ -1,0 +1,93 @@
+id: esa.sentinel_2_l2a
+stac_id: esa/sentinel-2-l2a
+types: []
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: s2_truecolor
+  error_prefix: S2_TRUECOLOR
+  shape: raster-cog
+  supports_global_query: false
+  empty_error_suffix: NO_IMAGERY
+  endpoints:
+    data:
+      url: https://planetarycomputer.microsoft.com/api/stac/v1
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    start_date:
+      type: iso_date
+      schema_optional: true
+    end_date:
+      type: iso_date
+      schema_optional: true
+    max_cloud_cover:
+      type: float
+      default: 30.0
+  gates:
+    max_bbox_deg2: 0.5
+  ingest:
+    access: stac
+    render: rgb
+    native_cell_m: 10.0
+    stac:
+      root: https://planetarycomputer.microsoft.com/api/stac/v1
+      collection: sentinel-2-l2a
+      sign: planetary_computer
+      datetime_window: true
+      default_window_days: 90
+      select:
+        mode: best
+        cloud_query: true
+        rank:
+        - by: cloud_cover
+    composite:
+      default_combo: truecolor
+      combos:
+        truecolor:
+          assets:
+          - B04
+          - B03
+          - B02
+          mask_asset: SCL
+          mask:
+            kind: classes
+            bad_classes:
+            - 0
+            - 1
+            - 3
+            - 8
+            - 9
+            - 10
+          transform:
+            kind: none
+          render:
+            kind: joint_stretch
+            lo_pct: 2.0
+            hi_pct: 98.0
+            span_floor: 1.0
+            nodata_rule: all_bands_zero
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: context
+    style:
+      kind: continuous
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 120.0
+    floor_mb: 0.5

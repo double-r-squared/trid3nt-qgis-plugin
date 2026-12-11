@@ -66,7 +66,7 @@ def test_all_hooks_registered():
 def test_the_declared_rows_name_no_parse_hook():
     """A row whose walk the field map states declares no parse hook: the switch
     would take the hook and the declaration would never be read."""
-    for name in ("fetch_nws_event", "fetch_usace_nsi"):
+    for name in ("noaa.nws.alerts.active_scoped", "usace.nsi"):
         assert _spec(name).hooks.parse_response is None
 
 
@@ -81,8 +81,8 @@ def test_duplicate_registration_raises():
 
 
 def test_register_spec_rejects_unknown_hook():
-    bad = _spec("fetch_tsunami_events").model_copy(
-        update={"hooks": _spec("fetch_tsunami_events").hooks.model_copy(update={"build_request": "ghost.hook"})}
+    bad = _spec("noaa.ncei.tsunamis").model_copy(
+        update={"hooks": _spec("noaa.ncei.tsunamis").hooks.model_copy(update={"build_request": "ghost.hook"})}
     )
     with pytest.raises(HookResolutionError):
         reg._validate_hooks(bad)
@@ -92,7 +92,7 @@ def test_register_spec_rejects_unknown_hook():
 
 def test_eq_request_is_a_declared_template():
     """The FDSN query is the ingest.request template over the validated params."""
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     assert spec.hooks is None                       # the row carries no source code
     params = _router_mod.validate_params(spec, {
         "bbox": [-122.5, 37.0, -120.0, 39.0], "start_date": "2019-07-04",
@@ -110,7 +110,7 @@ def test_eq_request_is_a_declared_template():
 def test_eq_unset_param_drops_its_key_and_window_defaults():
     """An unset param drops its key rather than sending "None", and the declared
     date_window fills the relative default window AFTER the cache key."""
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     params = _router_mod.validate_params(spec, {"min_magnitude": 2.5})
     q = http_json._plans(spec, params)[0].params
     assert "minlongitude" not in q and "maxlatitude" not in q
@@ -123,14 +123,14 @@ def test_eq_unset_param_drops_its_key_and_window_defaults():
     {"start_date": "not-a-date"},
 ])
 def test_eq_window_refusals(kw):
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     with pytest.raises(RouterInputError) as ei:
         http_json._plans(spec, _router_mod.validate_params(spec, kw))
     assert ei.value.error_code == "USGS_EARTHQUAKES_INPUT_ERROR"
 
 
 def test_eq_magnitude_range_is_a_param_gate():
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     with pytest.raises(RouterInputError) as ei:
         _router_mod.validate_params(spec, {"min_magnitude": 99.0})
     assert ei.value.error_code == "USGS_EARTHQUAKES_INPUT_ERROR"
@@ -151,7 +151,7 @@ _EQ_PROPERTIES = ["mag", "magType", "place", "time", "tsunami", "felt", "sig", "
 def test_eq_body_walk_keeps_the_feature_properties_and_produces_what_sits_outside_them():
     """The declared body walks features, builds the 2D point off the coordinate paths, keeps the
     feature's properties whole and produces the id at the top, the depth off the Z and the instants."""
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     feats = http_json._features(spec, {}, [_EQ_BODY])
     assert feats[0]["geometry"]["coordinates"] == [-121.0, 38.0]
     props = vector_fgb.apply_ingest_transforms(feats, spec, {})[0]["properties"]
@@ -164,7 +164,7 @@ def test_eq_body_walk_keeps_the_feature_properties_and_produces_what_sits_outsid
 
 
 def test_eq_declared_empty_and_row_cap():
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     with pytest.raises(RouterEmptyError) as ee:
         http_json._features(spec, {}, [json.dumps(
             {"type": "FeatureCollection", "features": []}).encode()])
@@ -176,7 +176,7 @@ def test_eq_declared_empty_and_row_cap():
 
 
 def test_eq_body_rejects_non_featurecollection():
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     with pytest.raises(RouterUpstreamError):
         http_json._features(spec, {}, [json.dumps({"type": "NotAFC"}).encode()])
 
@@ -184,7 +184,7 @@ def test_eq_body_rejects_non_featurecollection():
 def test_eq_non_finite_coordinates_are_dropped():
     """A feature the source cannot place is dropped by the declared geometry filter,
     never emitted at a fabricated origin."""
-    spec = _spec("fetch_usgs_earthquakes")
+    spec = _spec("usgs.comcat.earthquakes")
     body = json.dumps({"type": "FeatureCollection", "features": [
         {"id": "bad", "geometry": {"type": "Point", "coordinates": ["x", None]},
          "properties": {"mag": 1.0}},
@@ -196,7 +196,7 @@ def test_eq_non_finite_coordinates_are_dropped():
 
 
 def test_tsu_build_request_mode_page_bbox():
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     br = resolve_hook(spec.hooks.build_request)
     plans = br(spec, {"bbox": [135, 30, 150, 45], "min_year": 1900, "max_year": 2024, "observation_type": "runups", "page": 3})
     u = plans[0].url
@@ -209,7 +209,7 @@ def test_tsu_build_request_mode_page_bbox():
     ({"observation_type": "garbage"}, "TSUNAMI_EVENTS_INPUT_ERROR"),
 ])
 def test_tsu_build_request_input_errors(kw, code):
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     br = resolve_hook(spec.hooks.build_request)
     with pytest.raises(RouterInputError) as ei:
         br(spec, kw)
@@ -217,7 +217,7 @@ def test_tsu_build_request_input_errors(kw, code):
 
 
 def test_tsu_parse_events_and_runups():
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     pr = resolve_hook(spec.hooks.parse_response)
     ev = json.dumps({"items": [{"id": 7, "latitude": 38.3, "longitude": 142.4, "year": 2011,
         "causeCode": 1, "eqMagnitude": 9.1, "maxWaterHeight": 38.9, "deathsTotal": 18000, "numRunups": 5}]}).encode()
@@ -232,7 +232,7 @@ def test_tsu_parse_events_and_runups():
 
 
 def test_tsu_parse_empty_raises_no_events():
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     pr = resolve_hook(spec.hooks.parse_response)
     with pytest.raises(RouterEmptyError) as ee:
         pr(spec, {"observation_type": "events"}, [json.dumps({"items": []}).encode()])
@@ -240,7 +240,7 @@ def test_tsu_parse_empty_raises_no_events():
 
 
 def test_tsu_paging_loop_and_too_large(monkeypatch):
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     # 2-page response; page 1 declares totalPages=2. Executor concatenates.
     pages = {
         1: json.dumps({"totalItems": 2, "totalPages": 2, "items": [{"id": 1, "latitude": 38.0, "longitude": 142.0, "year": 2011, "causeCode": 1}]}).encode(),
@@ -265,13 +265,13 @@ def test_tsu_paging_loop_and_too_large(monkeypatch):
 
 
 def test_vol_request_is_the_two_declared_endpoints():
-    spec = _spec("fetch_usgs_volcano_alerts")
+    spec = _spec("usgs.hans.volcano_alerts")
     plans = http_json._plans(spec, {})
     assert len(plans) == 2 and "getMonitoredVolcanoes" in plans[0].url and "getUSVolcanoes" in plans[1].url
 
 
 def test_vol_execute_joins_and_serializes(monkeypatch):
-    spec = _spec("fetch_usgs_volcano_alerts")
+    spec = _spec("usgs.hans.volcano_alerts")
     alerts = json.dumps([{"vnum": "332010", "volcano_name": "Kilauea", "alert_level": "watch", "color_code": "orange", "obs_abbr": "hvo"}]).encode()
     coords = json.dumps([{"vnum": "332010", "volcano_name": "Kilauea", "latitude": 19.42, "longitude": -155.29, "elevation_meters": 1222, "region": "Hawaii"}]).encode()
     seq = iter([alerts, coords])
@@ -295,14 +295,14 @@ def test_vol_execute_joins_and_serializes(monkeypatch):
     ([json.dumps([{"vnum": "1", "alert_level": "watch"}]).encode(), b"[]"], {}),  # no coord join
 ])
 def test_vol_parse_honest_empty(bodies, params):
-    spec = _spec("fetch_usgs_volcano_alerts")
+    spec = _spec("usgs.hans.volcano_alerts")
     with pytest.raises(RouterEmptyError) as ee:
         resolve_hook(spec.hooks.parse_response)(spec, params, bodies)
     assert ee.value.error_code == "USGS_VOLCANO_ALERTS_NO_VOLCANOES"
 
 
 def test_vol_parse_bbox_filter_excludes():
-    spec = _spec("fetch_usgs_volcano_alerts")
+    spec = _spec("usgs.hans.volcano_alerts")
     alerts = json.dumps([{"vnum": "332010", "alert_level": "watch", "color_code": "orange"}]).encode()
     coords = json.dumps([{"vnum": "332010", "latitude": 19.42, "longitude": -155.29}]).encode()
     with pytest.raises(RouterEmptyError):
@@ -312,7 +312,7 @@ def test_vol_parse_bbox_filter_excludes():
 
 
 def test_nws_build_request_url_state_and_events():
-    spec = _spec("fetch_nws_event")
+    spec = _spec("noaa.nws.alerts.active_scoped")
     br = resolve_hook(spec.hooks.build_request)
     vp = _router_mod.validate_params(spec, {"area": "FL", "event_types": ["Flood Warning", "Coastal Flood Watch"]})
     u = br(spec, vp)[0].url
@@ -322,7 +322,7 @@ def test_nws_build_request_url_state_and_events():
 
 
 def test_nws_build_request_area_name_canonicalizes():
-    spec = _spec("fetch_nws_event")
+    spec = _spec("noaa.nws.alerts.active_scoped")
     br = resolve_hook(spec.hooks.build_request)
     vp = _router_mod.validate_params(spec, {"area": "Texas"})
     assert "area=TX" in br(spec, vp)[0].url
@@ -333,7 +333,7 @@ def test_nws_build_request_area_name_canonicalizes():
     ({"area": "12071"}, True),          # a FIPS builds a URL (NWS rejects it live -- twin defect)
 ])
 def test_nws_build_request_area_validation(kw, ok):
-    spec = _spec("fetch_nws_event")
+    spec = _spec("noaa.nws.alerts.active_scoped")
     br = resolve_hook(spec.hooks.build_request)
     vp = _router_mod.validate_params(spec, kw)
     if ok:
@@ -345,14 +345,14 @@ def test_nws_build_request_area_validation(kw, ok):
 
 
 def test_nws_bad_status_enum_input_invalid():
-    spec = _spec("fetch_nws_event")
+    spec = _spec("noaa.nws.alerts.active_scoped")
     with pytest.raises(RouterInputError) as ei:
         _router_mod.validate_params(spec, {"area": "FL", "status": "bogus"})
     assert ei.value.error_code == "NWS_EVENT_INPUT_INVALID"
 
 
 def test_nws_declared_walk_keeps_props_and_drops_null_geometry():
-    spec = _spec("fetch_nws_event")
+    spec = _spec("noaa.nws.alerts.active_scoped")
     body = json.dumps({"type": "FeatureCollection", "features": [
         {"geometry": {"type": "Polygon", "coordinates": [[[-81.0, 26.0], [-80.0, 26.0], [-80.0, 27.0], [-81.0, 26.0]]]},
          "properties": {"event": "Flood Warning", "severity": "Severe", "id": "urn:x:1",
@@ -367,7 +367,7 @@ def test_nws_declared_walk_keeps_props_and_drops_null_geometry():
 
 
 def test_nws_declared_walk_empty_and_bad_body():
-    spec = _spec("fetch_nws_event")
+    spec = _spec("noaa.nws.alerts.active_scoped")
     assert http_json._features(
         spec, {}, [json.dumps({"type": "FeatureCollection", "features": []}).encode()]) == []
     with pytest.raises(RouterUpstreamError) as ue:
@@ -378,7 +378,7 @@ def test_nws_declared_walk_empty_and_bad_body():
 
 
 def test_nsi_build_request_post_body():
-    spec = _spec("fetch_usace_nsi")
+    spec = _spec("usace.nsi")
     br = resolve_hook(spec.hooks.build_request)
     vp = _router_mod.validate_params(spec, {"bbox": [-81.88, 26.62, -81.86, 26.66]})
     plan = br(spec, vp)[0]
@@ -389,7 +389,7 @@ def test_nsi_build_request_post_body():
 
 
 def test_nsi_build_request_oversized_bbox_input_invalid():
-    spec = _spec("fetch_usace_nsi")
+    spec = _spec("usace.nsi")
     br = resolve_hook(spec.hooks.build_request)
     vp = _router_mod.validate_params(spec, {"bbox": [-100.0, 30.0, -97.0, 33.0]})  # >1 deg/axis
     with pytest.raises(RouterInputError) as ei:
@@ -398,7 +398,7 @@ def test_nsi_build_request_oversized_bbox_input_invalid():
 
 
 def test_nsi_declared_walk_keeps_every_field():
-    spec = _spec("fetch_usace_nsi")
+    spec = _spec("usace.nsi")
     body = json.dumps({"type": "FeatureCollection", "features": [
         {"geometry": {"type": "Point", "coordinates": [-81.87, 26.63]},
          "properties": {"fd_id": 7, "occtype": "RES1", "val_struct": 250000.0, "st_damcat": "RES"}},
@@ -412,7 +412,7 @@ def test_nsi_declared_walk_keeps_every_field():
 
 
 def test_nsi_message_body_and_empty():
-    spec = _spec("fetch_usace_nsi")
+    spec = _spec("usace.nsi")
     with pytest.raises(RouterUpstreamError) as ue:
         http_json._features(spec, {}, [json.dumps({"message": "boom"}).encode()])
     assert ue.value.error_code == "USACE_NSI_UPSTREAM_ERROR"
@@ -422,7 +422,7 @@ def test_nsi_message_body_and_empty():
 
 def test_nsi_post_transport_executor_end_to_end(monkeypatch):
     """The POST plan flows through http_json.execute (transport monkeypatched)."""
-    spec = _spec("fetch_usace_nsi")
+    spec = _spec("usace.nsi")
     fc = json.dumps({"type": "FeatureCollection", "features": [
         {"geometry": {"type": "Point", "coordinates": [-81.87, 26.63]},
          "properties": {"fd_id": 1, "occtype": "RES1", "val_struct": 100000.0}},

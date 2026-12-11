@@ -42,14 +42,14 @@ def _tool_no_bbox(location_query: str) -> dict:
 class TestAutofillHelper:
     def test_omitted_required_bbox_fills_from_active_aoi(self) -> None:
         out = autofill_missing_bbox(
-            "fetch_dem", {}, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", {}, _tool_required_bbox,
             active_aoi=ACTIVE_AOI, case_bbox=CASE_BBOX,
         )
         assert out["bbox"] == ACTIVE_AOI
 
     def test_case_bbox_fills_when_no_active_aoi(self) -> None:
         out = autofill_missing_bbox(
-            "fetch_dem", {}, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", {}, _tool_required_bbox,
             active_aoi=None, case_bbox=CASE_BBOX,
         )
         assert out["bbox"] == CASE_BBOX
@@ -57,7 +57,7 @@ class TestAutofillHelper:
     def test_explicit_arg_is_never_overridden(self) -> None:
         params = {"bbox": EXPLICIT}
         out = autofill_missing_bbox(
-            "fetch_dem", params, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", params, _tool_required_bbox,
             active_aoi=ACTIVE_AOI, case_bbox=CASE_BBOX,
         )
         assert out["bbox"] == EXPLICIT
@@ -66,7 +66,7 @@ class TestAutofillHelper:
     def test_optional_bbox_param_is_not_filled(self) -> None:
         """An optional bbox means the tool owns 'absent' semantics."""
         out = autofill_missing_bbox(
-            "fetch_nws_alerts_conus", {}, _tool_optional_bbox,
+            "noaa.nws.alerts.active_nationwide", {}, _tool_optional_bbox,
             active_aoi=ACTIVE_AOI, case_bbox=CASE_BBOX,
         )
         assert "bbox" not in out
@@ -89,7 +89,7 @@ class TestAutofillHelper:
     def test_invalid_active_aoi_falls_through_to_case_bbox(self) -> None:
         # Degenerate (min == max) and non-finite candidates are skipped.
         out = autofill_missing_bbox(
-            "fetch_dem", {}, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", {}, _tool_required_bbox,
             active_aoi=[-91.7, 41.9, -91.7, 42.0], case_bbox=CASE_BBOX,
         )
         assert out["bbox"] == CASE_BBOX
@@ -97,7 +97,7 @@ class TestAutofillHelper:
     def test_no_sources_leaves_params_unchanged(self) -> None:
         params: dict[str, Any] = {}
         out = autofill_missing_bbox(
-            "fetch_dem", params, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", params, _tool_required_bbox,
             active_aoi=None, case_bbox=None,
         )
         assert out is params
@@ -105,14 +105,14 @@ class TestAutofillHelper:
     def test_explicit_none_counts_as_omitted(self) -> None:
         """The model sometimes sends bbox=null — treat it as omitted."""
         out = autofill_missing_bbox(
-            "fetch_dem", {"bbox": None}, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", {"bbox": None}, _tool_required_bbox,
             active_aoi=ACTIVE_AOI, case_bbox=None,
         )
         assert out["bbox"] == ACTIVE_AOI
 
     def test_string_form_candidate_coerces(self) -> None:
         out = autofill_missing_bbox(
-            "fetch_dem", {}, _tool_required_bbox,
+            "usgs.three_dep.one_3_arcsec", {}, _tool_required_bbox,
             active_aoi="-91.7, 41.9, -91.6, 42.0", case_bbox=None,
         )
         assert out["bbox"] == ACTIVE_AOI
@@ -120,7 +120,7 @@ class TestAutofillHelper:
     def test_logs_one_line_when_it_fires(self, caplog) -> None:
         with caplog.at_level("INFO", logger="trid3nt_harness.tools.tool_arg_normalizer"):
             autofill_missing_bbox(
-                "fetch_dem", {}, _tool_required_bbox,
+                "usgs.three_dep.one_3_arcsec", {}, _tool_required_bbox,
                 active_aoi=ACTIVE_AOI, case_bbox=None,
             )
         hits = [r for r in caplog.records if "aoi-autofill" in r.getMessage()]

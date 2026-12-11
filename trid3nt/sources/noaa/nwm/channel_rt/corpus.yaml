@@ -1,0 +1,31 @@
+id: noaa.nwm.channel_rt
+docstring: "Fetch NOAA National Water Model (NWM) channel streamflow for stated NHDPlus reaches at a stated instant, as a\
+  \ table.\n\nWhat it does:\n    Reads the NWM ``channel_rt`` file (public noaa-nwm-pds S3, no key) of the product and instant\
+  \ asked for and returns one row per requested reach: ``feature_id`` (the NHDPlus COMID), ``streamflow`` (m3/s) and the model's\
+  \ other channel variables, each under its own name, with the file's ``time`` and ``reference_time``. The rows carry no geometry:\
+  \ put them on reaches with the ``join_by_key`` operation over the reaches of ``usgs.nldi.navigation`` (join ``nhdplus_comid``\
+  \ to ``feature_id``).\n\nWhen to use:\n    - MODELLED reach flow on the NHDPlus channel network (no gauge needed): a fluvial\
+  \ boundary discharge, an observed-vs-modelled check.\n    - \"what flow does the National Water Model give for these reaches\
+  \ at this hour\".\n\nWhen NOT to use:\n    - OBSERVED gauge flow - use ``usgs.nwis.iv``.\n    - A bbox of reaches:\
+  \ the reaches come from the NLDI record, not from this one.\n\nParameters:\n    feature_ids: list of NHDPlus COMIDs (reach\
+  \ ids). Required.\n    valid_time: ISO-8601 UTC instant (cut to its hour). Required; the bucket retains about thirty days.\n\
+  \    product: ``analysis_assim`` (default) or ``short_range`` (needs forecast_hour >= 1).\n    forecast_hour: 0 for analysis_assim;\
+  \ 1-18 for short_range.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf table (``layer_type=\"vector\"``, no geometry). A\
+  \ file the bucket does not hold (outside retention, not yet published) is an upstream error; reaches absent from the file\
+  \ are absent from the table."
+caveats:
+- A MODELLED flow, not an instrument record; the instant is stated by the caller and the file it names is read as published
+  (no latest-cycle default, no fallback cycle).
+- The rows carry no geometry; placing them on reaches is the join_by_key operation over an NLDI record.
+- 'model-callable, not matched: a table of reach flows places no site, so it states no coverage row; the join with its reaches
+  is what a run reads.'
+search_intents: []
+spec_intents:
+- show me NWM streamflow for these reaches at this hour
+- modelled river discharge for these NHDPlus COMIDs
+- what flow does the National Water Model give for this reach right now
+- National Water Model channel flow for the reaches of the Caloosahatchee
+- modelled streamflow for a fluvial flood boundary condition on these reaches
+- National Water Model short range forecast flow for these COMIDs
+- the National Water Model analysis streamflow at this time for these reaches
+- modelled upstream hydrograph for the compound flood model on these reaches

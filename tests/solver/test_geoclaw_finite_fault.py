@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_finite_fault import hooks
+from trid3nt.sources.usgs.comcat.finite_fault import hooks
 from trid3nt.engines.geoclaw.authoring.dtopo import SUBFAULT_FIELDS, finite_fault_subfaults
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO
@@ -27,7 +27,7 @@ _RUN = {"GEO_COORDINATE_SYSTEM": 2}
 
 
 def _record(name: str) -> dict:
-    spec = get_spec("fetch_finite_fault")
+    spec = get_spec("usgs.comcat.finite_fault")
     return hooks.record(spec, {"event_id": name}, [(_FIX / f"{name}.fsp").read_bytes()])
 
 

@@ -18,9 +18,9 @@ from trid3nt.sources._router.errors import RouterInputError, RouterError
 from trid3nt.sources._router.hooks import hrrr as H
 from trid3nt.sources._router.spec import load_spec_from_path
 
-_ROOT = Path(__file__).resolve().parents[2] / "trid3nt/sources/weather"
-SPEC_FC = load_spec_from_path(_ROOT / "fetch_hrrr_forecast/record.yaml")
-SPEC_SM = load_spec_from_path(_ROOT / "fetch_hrrr_smoke/record.yaml")
+_ROOT = Path(__file__).resolve().parents[2] / "trid3nt/sources"
+SPEC_FC = load_spec_from_path(_ROOT / "noaa/hrrr/record.yaml")
+SPEC_SM = load_spec_from_path(_ROOT / "noaa/hrrr_smoke/record.yaml")
 
 _FL = (-82.4, 26.3, -81.6, 26.9)  # Fort Myers / Lee County (in-CONUS)
 
@@ -46,9 +46,9 @@ def _da(values: np.ndarray):
 
 
 def test_spec_identity():
-    assert SPEC_FC.name == "fetch_hrrr_forecast" and SPEC_FC.source_class == "hrrr"
+    assert SPEC_FC.name == "noaa.hrrr" and SPEC_FC.source_class == "hrrr"
     assert SPEC_FC.error_code_prefix == "HRRR_FORECAST"
-    assert SPEC_SM.name == "fetch_hrrr_smoke" and SPEC_SM.source_class == "hrrr_smoke"
+    assert SPEC_SM.name == "noaa.hrrr_smoke" and SPEC_SM.source_class == "hrrr_smoke"
     assert SPEC_SM.error_code_prefix == "HRRR_SMOKE"
     for spec in (SPEC_FC, SPEC_SM):
         assert spec.shape == "raster-cog" and spec.output.layer_type == "raster"

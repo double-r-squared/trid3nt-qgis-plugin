@@ -180,7 +180,7 @@ async def _a_qgis_output(monkeypatch, tmp_path, store, session: str):
         dst.write(values, 1)
     monkeypatch.setattr(storage, "_CLIENT", store)
     registry = get_uri_registry(session)
-    registry.register_tool_result("fetch_dem", {
+    registry.register_tool_result("usgs.three_dep.one_3_arcsec", {
         "layer_id": "dem-1", "uri": "s3://bucket/dem.tif",
         "vertical_datum": "NAVD88", "quantity": "elevation",
         "datum_offset_m": 176.0, "datum_offset_frame": "IGLD85"})

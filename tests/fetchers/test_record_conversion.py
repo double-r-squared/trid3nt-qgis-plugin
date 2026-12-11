@@ -22,5 +22,5 @@ def test_spec_only_intents_are_not_discarded():
 
     source = Path(__file__).resolve().parents[2] / "trid3nt/sources"
     specs = compose_specs_from_tree(source)
-    assert specs["fetch_landcover"].corpus
-    assert specs["fetch_noaa_nwm_streamflow"].corpus
+    assert specs["mrlc.nlcd"].corpus
+    assert specs["noaa.nwm.channel_rt"].corpus

@@ -4,7 +4,7 @@
 `ancillary.zip` (ScienceBase item `6601d849d34e64ff1548e2ad`, Davis and Bristow 2024,
 https://doi.org/10.5066/P13ZDDVY, CC0-1.0), byte-identical to the archive's own and at the archive's own
 member paths (the last two under the archive's own scripts folder) - the three tables
-`fetch_usgs_model_head_targets` reads:
+`usgs.des_moines_mf6.head_targets` reads:
 
 - `pestfiles/tr_mf6_sim/input/pest_dmww_tr6.obs_data.csv` - the control file's observation table.
 - `run_model/output/DMWW_gw_wl_obs.csv` - the GeoSam and wetland wells' targets with their bores.

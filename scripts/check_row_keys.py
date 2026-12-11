@@ -5,7 +5,7 @@ an ArcGIS REST service document, an OGC capabilities document, an OpenAPI docume
 about a key. A row whose provider states a key is needed and whose ``auth.credential`` is absent fails the check. A
 provider that states nothing, or does not answer, is reported and never guessed about. Run it when a row is added.
 
-    venvs/agent/bin/python scripts/check_row_keys.py [fetch_<name> ...]
+    venvs/agent/bin/python scripts/check_row_keys.py [<publisher.dataset> ...]
 """
 
 from __future__ import annotations

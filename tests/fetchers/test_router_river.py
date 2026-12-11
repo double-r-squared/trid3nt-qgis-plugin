@@ -1,4 +1,4 @@
-"""``fetch_river_geometry``: the OSM waterway network in an AOI.
+"""``openstreetmap.waterways``: the OSM waterway network in an AOI.
 
 The row-driven surface: the PURE hooks - class-vocabulary resolution, the tag the
 library is asked for, the AOI clip and the honest empty - the area guardrail, and
@@ -23,12 +23,12 @@ from trid3nt.sources._router.errors import RouterInputError
 from trid3nt.sources._router.executors.vector_fgb import (
     features_to_fgb_bytes,
 )
-from trid3nt.sources.hydrology.fetch_river_geometry import hooks as river
+from trid3nt.sources.openstreetmap.waterways import hooks as river
 from trid3nt.sources._router.spec import load_spec_from_path
 
 RIVER_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/hydrology/fetch_river_geometry/record.yaml"
+    / "trid3nt/sources/openstreetmap/waterways/record.yaml"
 )
 
 # Kansas -- outside every old v0.1 HUC4 envelope (the exact case that used to
@@ -81,18 +81,18 @@ def test_river_promoted_as_router_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_river_geometry"]
+    entry = SOURCE_ENTRIES["openstreetmap.waterways"]
     assert entry.metadata.source_class == "river_geometry"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
-    assert entry.fn.__module__.endswith("_promoted.fetch_river_geometry")
+    assert entry.fn.__module__.endswith("_promoted.openstreetmap.waterways")
 
 
 def test_river_docstring_describes_osm_primary_and_dropped_leg():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = SOURCE_ENTRIES["fetch_river_geometry"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["openstreetmap.waterways"].fn.__doc__ or ""
     assert "Overpass" in doc
     assert "NHDPlus HR HUC4 region-download fallback leg was removed" in doc
 

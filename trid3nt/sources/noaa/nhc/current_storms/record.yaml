@@ -1,0 +1,59 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  cache:
+    ttl_class: dynamic-1h
+  endpoints:
+    nhc_current:
+      url: https://www.nhc.noaa.gov/CurrentStorms.json
+  error_prefix: STORM_TRACKS
+  ingest:
+    access: features
+    features:
+      index:
+        endpoint: nhc_current
+        lat: latitudeNumeric
+        link: forecastTrack.zipFile
+        lon: longitudeNumeric
+        match:
+          field: name
+          param: storm_name
+        records: activeStorms
+      read:
+        layer_suffix: _pts
+  normalize:
+    crs: EPSG:4326
+  output:
+    bbox_from_features:
+      pad: 0.5
+    emit_bbox: true
+    ext: fgb
+    layer_type: vector
+    role: primary
+    style:
+      kind: reference
+  params:
+    bbox:
+      quantize: round_6dp
+      schema_optional: true
+      type: bbox
+    storm_name:
+      schema_optional: true
+      type: str
+  payload_estimate:
+    features_per_sq_deg: 2.0
+    floor_mb: 0.01
+    kb_per_feature: 0.5
+    model: per_feature
+  schema_version: v1
+  shape: vector-fgb
+  source_class: storm_tracks
+  supports_global_query: false
+area_independent: null
+geometry: point
+id: noaa.nhc.current_storms
+stac_id: noaa/nhc/current-storms
+quantity: null
+types: []
+units: null

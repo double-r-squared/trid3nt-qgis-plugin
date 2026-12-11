@@ -47,7 +47,7 @@ def _linked(monkeypatch, path):
         return LayerURI(layer_id="bed", name="survey", uri=path, layer_type="raster", units="m")
 
     monkeypatch.setattr(fill, "_chain_fetch", fetch)
-    return find("terrain").fetch("fetch_dem")
+    return find("terrain").fetch("usgs.three_dep.one_3_arcsec")
 
 
 def test_a_spotty_bed_warns_with_its_observed_coverage_and_runs(monkeypatch, tmp_path):
@@ -91,7 +91,7 @@ def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(
     script = ("from pathlib import Path\nfrom trid3nt import case, find\n"
               "c = case(Path(__file__).parent, strict=True)\n"
               f"m = c.model('telemac_dye_release', **{_DYE!r})\n"
-              "m.bed = find('terrain').fetch('fetch_dem')  # measured survey\n").encode()
+              "m.bed = find('terrain').fetch('usgs.three_dep.one_3_arcsec')  # measured survey\n").encode()
     path.write_bytes(script)
     source = Source(path, script, script)
     m = source.model("telemac_dye_release")
@@ -101,7 +101,7 @@ def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(
     assert short.scope.slot == "bed" and short.scope.address == "bed.fetch.1"
     assert short.scope.region["type"] == "Polygon"
     assert [repair.operation for repair in short.repairs][-2:] == [INTERPOLATE, ACCEPT]
-    assert all(repair.source != "fetch_dem" for repair in short.repairs)
+    assert all(repair.source != "usgs.three_dep.one_3_arcsec" for repair in short.repairs)
 
     async def choose(**kwargs):
         options = kwargs["param_sheet"].rows[0].options
@@ -146,7 +146,7 @@ def test_a_ranked_merge_is_written_as_a_distinct_second_link(monkeypatch, tmp_pa
 
     _planned(monkeypatch)
     c = case(tmp_path / "merge", strict=True)
-    first, second = "fetch_dem", "fetch_copernicus_dem"
+    first, second = "usgs.three_dep.one_3_arcsec", "copernicus.cop_dem_glo_30"
     limited = _spotty(tmp_path / "limited.tif")
     complete = _spotty(tmp_path / "complete.tif", hole=(slice(0, 0), slice(0, 0)))
     rows = [(name, row) for name in (first, second) for row in get_spec(name).coverage]
@@ -238,7 +238,7 @@ def test_a_datum_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_pa
     script = ('from pathlib import Path\nfrom trid3nt import case, find\n'
               'c = case(Path(__file__).parent, strict=True)\n'
               f'm = c.model("telemac_dye_release", **{_DYE!r})\n'
-              'm.bed = find("terrain").fetch("fetch_dem")\n').encode()
+              'm.bed = find("terrain").fetch("usgs.three_dep.one_3_arcsec")\n').encode()
     path.write_bytes(script)
     source = Source(path, script, script)
     model = source.model('telemac_dye_release')
@@ -269,7 +269,7 @@ def test_a_depth_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_pa
     script = ('from pathlib import Path\nfrom trid3nt import case, find\n'
               'c = case(Path(__file__).parent, strict=True)\n'
               f'm = c.model("telemac_dye_release", **{_DYE!r})\n'
-              'm.bed = find("terrain").fetch("fetch_dem")\n').encode()
+              'm.bed = find("terrain").fetch("usgs.three_dep.one_3_arcsec")\n').encode()
     path.write_bytes(script)
     source = Source(path, script, script)
     model = source.model('telemac_dye_release')
@@ -284,7 +284,7 @@ def test_a_depth_shortfall_offers_and_writes_the_ranked_move(monkeypatch, tmp_pa
     assert planned.form.ready, planned
 
 
-@pytest.mark.parametrize(('bad_source', 'mode'), [('fetch_dem', 'auto'), ('fetch_copernicus_dem', 'review')])
+@pytest.mark.parametrize(('bad_source', 'mode'), [('usgs.three_dep.one_3_arcsec', 'auto'), ('copernicus.cop_dem_glo_30', 'review')])
 def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, bad_source, mode):
     from contextlib import nullcontext
     from trid3nt.assist.source import Source
@@ -309,8 +309,8 @@ def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, ba
               'from trid3nt.routines.merge_surfaces import merge_surfaces\n'
               'c = case(Path(__file__).parent, strict=True)\n'
               f'm = c.model("telemac_dye_release", **{_DYE!r})\n'
-              'm.bed = find("terrain").fetch("fetch_dem").pipe(merge_surfaces, '
-              'other=find("terrain").fetch("fetch_copernicus_dem"))\n').encode()
+              'm.bed = find("terrain").fetch("usgs.three_dep.one_3_arcsec").pipe(merge_surfaces, '
+              'other=find("terrain").fetch("copernicus.cop_dem_glo_30"))\n').encode()
     path.write_bytes(script)
     model = Source(path, script, script).model('telemac_dye_release')
     asked = []
@@ -326,7 +326,7 @@ def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, ba
     assert '.pipe(_trid3nt_to_datum' in written
     assert '# rank 1 of 1: align the vertical datum' in written
     merge = Source(path, path.read_bytes(), path.read_bytes()).model('telemac_dye_release')._chains['bed']
-    moved = merge.parent if bad_source == 'fetch_dem' else merge.args['other']
+    moved = merge.parent if bad_source == 'usgs.three_dep.one_3_arcsec' else merge.args['other']
     assert moved.action is to_datum
     if mode == 'review':
         assert len(asked) == 1 and asked[0].value == '1'

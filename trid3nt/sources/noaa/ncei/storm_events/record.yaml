@@ -1,0 +1,70 @@
+id: noaa.ncei.storm_events
+stac_id: noaa/ncei/storm-events
+types: []
+geometry: point
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: storm_events
+  shape: vector-fgb
+  supports_global_query: true
+  input_error_suffix: ARG_INVALID
+  endpoints:
+    data:
+      url: https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    year:
+      type: int
+      required: true
+      min: 1950
+      max: 2100
+    state:
+      type: str
+      required: false
+      schema_optional: true
+    event_types:
+      type: str_list
+      required: false
+      schema_optional: true
+    bbox:
+      type: bbox
+      required: false
+      schema_optional: true
+      quantize: round_6dp
+    begin_date:
+      type: str
+      required: false
+      schema_optional: true
+    end_date:
+      type: str
+      required: false
+      schema_optional: true
+  hooks:
+    resolve_build: storm_events_db.resolve_build
+    resolve_parse: storm_events_db.resolve_parse
+    build_request: storm_events_db.build_request
+    parse_response: storm_events_db.parse_response
+  fields:
+    site:
+      field: EVENT_ID
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: context
+    style:
+      kind: reference
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 49.0
+    kb_per_feature: 1.5
+    floor_mb: 0.001

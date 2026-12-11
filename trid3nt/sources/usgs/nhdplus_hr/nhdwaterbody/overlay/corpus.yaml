@@ -1,0 +1,34 @@
+id: usgs.nhdplus_hr.nhdwaterbody.overlay
+docstring: "USGS NHD waterbody polygons (lakes / ponds / reservoirs), added to the map.\n\nOpens NHDPlus HR open-water\
+  \ polygons as a live map overlay served by\nQGIS's own ArcGIS FeatureServer provider. KEY-FREE, US + territories,\n\
+  authoritative USGS National Hydrography Dataset.\n\n**When to use:**\n- \"Show the lakes / ponds / reservoirs\
+  \ here\", \"map the water bodies\",\n  \"which lakes are in this area\".\n- Visual context beside a hazard footprint.\n\
+  \n**When NOT to use:**\n- To COMPUTE with the polygons - intersect them with fields, an area\n  figure. The overlay\
+  \ is drawn from the service and its features never\n  reach the store; nothing downstream can read them.\n- ``usgs.nldi.navigation``\
+  \ -- that navigates the FLOWLINE (river/\n  stream LINE) network; this returns waterbody POLYGONS.\n- ``usfws.nwi.wetlands``\
+  \ -- that returns VEGETATED / classified wetlands;\n  this returns OPEN water.\n- Coastal shoreline (``fetch_osm_coastline``),\
+  \ stream gauges\n  (``usgs.nwis.iv``), or a modeled flood extent.\n\n**Parameters:**\n    bbox: ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n\n**Returns:**\n    A record naming what was opened: the\
+  \ provider, the service uri behind\n    the layer, the layer name and the bbox the map was taken to.\n**Error\
+  \ types:**\n    - ``NHD_WATERBODIESInputError``: bad bbox (retryable=False).\n    - ``NHD_WATERBODIESUpstreamError``:\
+  \ the provider's own text when it\n      cannot open the service (retryable=True).\n\nRequires a live QGIS session:\
+  \ the layer is opened in the user's QGIS, so a\nheadless or direct call refuses by name rather than returning\
+  \ nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- 'model-callable, not matched: a many-feature network layer is not the one domain a hydrography row returns, so
+  it carries no coverage row'
+- USGS NHD open-water polygons (lakes/ponds/reservoirs) via NHDPlus HR; vegetated wetlands -> usfws.nwi.wetlands
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- opens the PRIMARY NHDPlus HR service only; the medium-resolution mirror the fetch-and-store twin fell back to
+  has no place in a single provider-open call
+intents:
+- show me the lakes and ponds in this area
+- map the NHD waterbodies for this bbox
+- give me the reservoirs and lakes near here
+- which water bodies are inside this hazard footprint?
+- I need lake and pond polygons for this habitat overlay
+- fetch the open-water bodies for this watershed
+- show me the named lakes in this county
+- how many waterbodies does this plume footprint touch?
+search_intents: []

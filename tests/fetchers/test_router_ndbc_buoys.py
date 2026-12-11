@@ -1,4 +1,4 @@
-"""``fetch_ndbc_buoys``: one buoy's sea state, out of the file the window names.
+"""``noaa.ndbc.stdmet``: one buoy's sea state, out of the file the window names.
 
 The listing is what says which stations measure waves at all and where they
 float, so the slot's ask reaches the nearest one by NDBC's own id; the realtime
@@ -18,7 +18,7 @@ import pytest
 from trid3nt.sources._router.errors import (
     RouterEmptyError, RouterInputError)
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.ocean.fetch_ndbc_buoys import hooks as nb
+from trid3nt.sources.noaa.ndbc.stdmet import hooks as nb
 
 #: Recorded from ``GET https://www.ndbc.noaa.gov/activestations.xml`` (five of
 #: its 1353 stations: three wave buoys, a fixed CO-OPS platform carrying the
@@ -93,7 +93,7 @@ _AT_46001 = {"_station_id": "46001", "_station_name": "WESTERN GULF OF ALASKA",
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_ndbc_buoys"]
+    return compose_specs_from_tree()["noaa.ndbc.stdmet"]
 
 
 @pytest.fixture(scope="module")
@@ -263,7 +263,7 @@ def test_a_missing_file_is_an_empty_record_and_not_an_upstream_failure(spec):
 
 def test_the_source_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("wave series", "fetch_ndbc_buoys")
+    class_routes_to_the_match("wave series", "noaa.ndbc.stdmet")
 
 
 def test_the_rows_floor_is_the_first_measured_wave_and_not_a_files_existence(
@@ -295,8 +295,8 @@ async def test_a_1973_window_at_46001_lists_no_buoy(monkeypatch):
     monkeypatch.setitem(match._LISTED, "ndbc_buoys.stations", nb.stations())
     found = await find_sources("wave series", [-148.027, 56.296],
                                ["1973-06-01", "1973-06-08"])
-    assert all(row["source"] != "fetch_ndbc_buoys" for row in found["results"])
-    assert "fetch_ndbc_buoys" in found["sentence"]
+    assert all(row["source"] != "noaa.ndbc.stdmet" for row in found["results"])
+    assert "noaa.ndbc.stdmet" in found["sentence"]
     assert "reports from 1974-12-03" in found["sentence"]
 
 
@@ -314,5 +314,5 @@ def test_the_wave_slot_reads_the_recorded_table_through_the_row_and_the_height_a
     assert found.site_id == "44097" and found.site_name == "Block Island, RI  (154)"
     from trid3nt.inputs.fields import Measured, records
 
-    rec = records(layer, row.fields, source="fetch_ndbc_buoys")[0]
+    rec = records(layer, row.fields, source="noaa.ndbc.stdmet")[0]
     assert rec.accuracy == Measured(0.2, "m")

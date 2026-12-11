@@ -19,7 +19,7 @@ SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
-from trid3nt.sources.hydrology import _usgs_model_grid as grid
+from trid3nt.sources.usgs import _usgs_model_grid as grid
 from trid3nt.sources._router.hooks import usgs_model_thickness as MT
 from trid3nt.sources._router.hooks import usgs_model_water_table as MW
 
@@ -29,8 +29,8 @@ _DM_BBOX = [-93.6729, 41.6625, -93.6369, 41.6895]
 _EMPTY_BBOX = [-93.84, 41.60, -93.80, 41.63]
 _OCEAN_BBOX = [-122.7, 45.4, -122.5, 45.6]
 _SURVEY_FT = 1200.0 / 3937.0
-_ROWS = {"fetch_usgs_model_water_table_des_moines": "water_table_elevation",
-         "fetch_usgs_model_thickness_des_moines": "aquifer_saturated_thickness"}
+_ROWS = {"usgs.des_moines_mf6.water_table": "water_table_elevation",
+         "usgs.des_moines_mf6.thickness": "aquifer_saturated_thickness"}
 
 
 class _R:
@@ -80,7 +80,7 @@ def _read(cog: bytes):
 
 def _call(monkeypatch, name, bbox):
     seen = _wire(monkeypatch)
-    layer = SOURCE_ENTRIES[name.replace("_des_moines", "_jbcc") if bbox[0] > -80 else name].fn(bbox=bbox)
+    layer = SOURCE_ENTRIES[name.replace("des_moines_mf6", "jbcc_mf6") if bbox[0] > -80 else name].fn(bbox=bbox)
     return layer, _read(seen["uris"][layer.uri]), seen
 
 
@@ -152,20 +152,20 @@ def test_the_rows_are_registered_and_state_their_quantity(name):
 
 
 def test_the_water_table_states_its_datum_and_the_thickness_a_difference():
-    assert reg.get_spec("fetch_usgs_model_water_table_des_moines").coverage[0].datum == "NAVD88"
-    assert reg.get_spec("fetch_usgs_model_thickness_des_moines").coverage[0].datum is None
+    assert reg.get_spec("usgs.des_moines_mf6.water_table").coverage[0].datum == "NAVD88"
+    assert reg.get_spec("usgs.des_moines_mf6.thickness").coverage[0].datum is None
 
 
 @pytest.mark.parametrize("name", list(_ROWS))
 def test_the_rings_are_the_k_rows_rings(name):
-    k = reg.get_spec("fetch_usgs_model_k_des_moines").coverage[0].extent.rings
+    k = reg.get_spec("usgs.des_moines_mf6.k").coverage[0].extent.rings
     assert [list(map(list, r)) for r in reg.get_spec(name).coverage[0].extent.rings] == [
         list(map(list, r)) for r in k]
 
 
 def test_the_rows_state_a_finer_cell_than_the_zell_sanford_rows():
-    zell = reg.get_spec("fetch_water_table_depth").coverage[0].resolution_m
-    assert reg.get_spec("fetch_usgs_model_water_table_des_moines").coverage[0].resolution_m < zell
+    zell = reg.get_spec("usgs.conus_surficial_groundwater.water_table_depth").coverage[0].resolution_m
+    assert reg.get_spec("usgs.des_moines_mf6.water_table").coverage[0].resolution_m < zell
 
 
 def _check_cells(arr, tf, want, arch, slack=1e-3, shift=False):
@@ -194,9 +194,9 @@ def _check_cells(arr, tf, want, arch, slack=1e-3, shift=False):
 def test_every_cell_is_the_archives_head_and_thickness(monkeypatch, key, bbox, shifted):
     """The water table is the head of the topmost active layer in metres on NAVD88 (Cape Cod through the datum grids, Des
     Moines as published); the thickness is the head less the deepest active bottom, in the model's datum."""
-    layer, (head, tf), seen = _call(monkeypatch, "fetch_usgs_model_water_table_des_moines", bbox)
+    layer, (head, tf), seen = _call(monkeypatch, "usgs.des_moines_mf6.water_table", bbox)
     assert layer.units == "m" and layer.quantity == "water_table_elevation"
-    layer, (thick, tft), _ = _call(monkeypatch, "fetch_usgs_model_thickness_des_moines", bbox)
+    layer, (thick, tft), _ = _call(monkeypatch, "usgs.des_moines_mf6.thickness", bbox)
     assert layer.units == "m" and layer.quantity == "aquifer_saturated_thickness"
     arch = grid.ARCHIVES[key]
     want_head, want_thick, _ = _differences(key)
@@ -207,7 +207,7 @@ def test_every_cell_is_the_archives_head_and_thickness(monkeypatch, key, bbox, s
 
 def test_des_moines_head_carries_the_multiplier_its_initial_condition_states(monkeypatch):
     """dmww_tr6.ic reads the starting heads at FACTOR 1.001: the head is the record times it."""
-    _, (head, tf), _ = _call(monkeypatch, "fetch_usgs_model_water_table_des_moines", _DM_BBOX)
+    _, (head, tf), _ = _call(monkeypatch, "usgs.des_moines_mf6.water_table", _DM_BBOX)
     arch, heads, masks, _ = _arrays("des_moines")
     assert arch["head_factor"] == 1.001
     r, c = next((r, c) for r in range(head.shape[0]) for c in range(head.shape[1])
@@ -219,7 +219,7 @@ def test_des_moines_head_carries_the_multiplier_its_initial_condition_states(mon
 
 
 def test_jbcc_head_is_start_heads_in_feet_taken_to_metres_and_onto_navd88(monkeypatch):
-    _, (head, tf), _ = _call(monkeypatch, "fetch_usgs_model_water_table_des_moines", _CC_BBOX)
+    _, (head, tf), _ = _call(monkeypatch, "usgs.des_moines_mf6.water_table", _CC_BBOX)
     arch, heads, masks, _ = _arrays("jbcc")
     r, c = next((r, c) for r in range(head.shape[0]) for c in range(head.shape[1])
                 if not np.ma.is_masked(head[r, c]))
@@ -231,7 +231,7 @@ def test_jbcc_head_is_start_heads_in_feet_taken_to_metres_and_onto_navd88(monkey
 
 def test_a_cell_whose_layer_1_is_inactive_takes_the_head_of_the_topmost_active_layer(monkeypatch):
     """The water table where layer 1 is inactive lies in a deeper layer: that layer's record is the head, never a gap."""
-    _, (head, tf), _ = _call(monkeypatch, "fetch_usgs_model_water_table_des_moines", _DM_BBOX)
+    _, (head, tf), _ = _call(monkeypatch, "usgs.des_moines_mf6.water_table", _DM_BBOX)
     arch, heads, masks, _ = _arrays("des_moines")
     want, _, first = _differences("des_moines")
     assert (~first & np.isfinite(want)).any(), "the excerpt holds cells whose layer 1 is inactive"
@@ -247,8 +247,8 @@ def test_a_cell_whose_layer_1_is_inactive_takes_the_head_of_the_topmost_active_l
 
 def test_both_rows_measure_the_same_cells(monkeypatch):
     """One mask serves the water table and the thickness, so a run takes both from the model or neither."""
-    _, (head, _), _ = _call(monkeypatch, "fetch_usgs_model_water_table_des_moines", _DM_BBOX)
-    _, (thick, _), _ = _call(monkeypatch, "fetch_usgs_model_thickness_des_moines", _DM_BBOX)
+    _, (head, _), _ = _call(monkeypatch, "usgs.des_moines_mf6.water_table", _DM_BBOX)
+    _, (thick, _), _ = _call(monkeypatch, "usgs.des_moines_mf6.thickness", _DM_BBOX)
     assert np.array_equal(np.ma.getmaskarray(head), np.ma.getmaskarray(thick))
 
 
@@ -289,12 +289,12 @@ def test_an_aoi_outside_both_grids_refuses_naming_them(monkeypatch, name):
     assert "Des Moines MF6 MODFLOW covers 0% of the AOI" in str(ei.value)
 
 
-@pytest.mark.parametrize("name", list(_ROWS) + ["fetch_usgs_model_k_des_moines", "fetch_usgs_model_layers_des_moines"])
+@pytest.mark.parametrize("name", list(_ROWS) + ["usgs.des_moines_mf6.k", "usgs.des_moines_mf6.layers"])
 def test_an_aoi_a_grid_holds_only_in_part_is_the_rows_empty(monkeypatch, name):
     """A box that straddles the grid's edge is no wrong ask: the row is empty and the next source takes the run."""
     _wire(monkeypatch)
     with pytest.raises(RouterEmptyError) as ei:
-        SOURCE_ENTRIES[name.replace("_des_moines", "_jbcc")].fn(bbox=[-70.62, 41.59, -70.0, 41.68])
+        SOURCE_ENTRIES[name.replace("des_moines_mf6", "jbcc_mf6")].fn(bbox=[-70.62, 41.59, -70.0, 41.68])
     assert ei.value.error_code.endswith("_EMPTY")
     assert "Cape Cod JBCC MODFLOW covers" in str(ei.value)
 
@@ -309,12 +309,12 @@ def test_a_window_with_no_active_cell_is_the_rows_empty(monkeypatch, name):
 
 def test_one_archive_download_serves_both_rows(monkeypatch):
     seen = _wire(monkeypatch)
-    SOURCE_ENTRIES["fetch_usgs_model_water_table_des_moines"].fn(bbox=_DM_BBOX)
-    SOURCE_ENTRIES["fetch_usgs_model_thickness_des_moines"].fn(bbox=_DM_BBOX)
+    SOURCE_ENTRIES["usgs.des_moines_mf6.water_table"].fn(bbox=_DM_BBOX)
+    SOURCE_ENTRIES["usgs.des_moines_mf6.thickness"].fn(bbox=_DM_BBOX)
     assert seen["gets"] == 1
 
 
 @pytest.mark.parametrize("name", list(_ROWS))
 def test_found_through_its_class(class_routes_to_the_match, name):
     class_routes_to_the_match(
-        "groundwater level" if name == "fetch_usgs_model_water_table_des_moines" else "aquifer property", name)
+        "groundwater level" if name == "usgs.des_moines_mf6.water_table" else "aquifer property", name)

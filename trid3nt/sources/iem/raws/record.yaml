@@ -1,0 +1,146 @@
+id: iem.raws
+stac_id: iem/raws
+types:
+- data_class: weather forcing
+  extent:
+    kind: stations
+    note: Iowa Mesonet RAWS fire-weather network, US fire belt
+    discover: bbox
+geometry: point
+units: mixed
+quantity: null
+area_independent: null
+resolution_m: null
+vertical_datum: null
+provenance: measured
+window:
+  series: true
+  cadence: hourly observations, per-station-per-day enrich, best-effort
+reach_km: 60.0
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+- - - -172.0
+    - 51.0
+  - - -129.0
+    - 51.0
+  - - -129.0
+    - 72.0
+  - - -172.0
+    - 72.0
+- - - -161.0
+    - 18.0
+  - - -154.0
+    - 18.0
+  - - -154.0
+    - 23.0
+  - - -161.0
+    - 23.0
+- - - -68.5
+    - 17.0
+  - - -64.0
+    - 17.0
+  - - -64.0
+    - 19.0
+  - - -68.5
+    - 19.0
+- - - 144.0
+    - 13.0
+  - - 146.5
+    - 13.0
+  - - 146.5
+    - 21.0
+  - - 144.0
+    - 21.0
+- - - -171.5
+    - -15.0
+  - - -169.0
+    - -15.0
+  - - -169.0
+    - -13.0
+  - - -171.5
+    - -13.0
+access:
+  schema_version: v1
+  source_class: raws_weather
+  error_prefix: RAWS_WEATHER
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://mesonet.agron.iastate.edu/api/1/obhistory.json
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    start_time:
+      type: str
+      required: false
+      schema_optional: true
+    end_time:
+      type: str
+      required: false
+      schema_optional: true
+    search_radius_km:
+      type: float
+      default: 60.0
+      min: 0.0
+      max: 200.0
+  hooks:
+    resolve_build: raws_weather.resolve_build
+    resolve_parse: raws_weather.resolve_parse
+    build_request: raws_weather.build_request
+    parse_response: raws_weather.parse_response
+    enrich_plan: raws_weather.enrich_plan
+    enrich_merge: raws_weather.enrich_merge
+  ingest:
+    chained:
+      max_detail_fetches: 700
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: context
+    style:
+      kind: reference
+    emit_bbox: true
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 24.0
+    kb_per_feature: 0.65
+    floor_mb: 0.001
+  fields:
+    site:
+      field: sid
+    site_name:
+      field: sname
+    time:
+      field: utc_valid
+    air_temperature:
+      field: tmpf
+      unit: degF
+    dew_point:
+      field: dwpf
+      unit: degF
+    relative_humidity:
+      field: XRIRGZZ
+      unit: '%'
+    wind_speed:
+      field: sknt
+      unit: kt
+    wind_from:
+      field: drct
+      unit: degree

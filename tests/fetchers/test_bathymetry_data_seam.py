@@ -85,7 +85,7 @@ def test_the_lake_row_pins_one_product_of_the_mixed_mosaic() -> None:
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_greatlakes_bathymetry/"
+        "trid3nt/sources/noaa/ncei/great_lakes_bathymetry/"
         "record.yaml"))
     rule = spec.ingest["imageserver"]["export_query"]["mosaicRule"]
     assert "Name='greatlakes_lakedatum'" in rule
@@ -95,9 +95,9 @@ def test_the_lake_row_pins_one_product_of_the_mixed_mosaic() -> None:
 def test_the_bathymetry_sources_are_found_through_their_class(
         class_routes_to_the_match) -> None:
     """A covered fetcher carries no corpus: its class is the door."""
-    for fetcher in ("fetch_bluetopo", "fetch_greatlakes_bathymetry",
-                    "fetch_cudem", "fetch_etopo",
-                    "fetch_regional_coastal_dem", "fetch_ncei_tsunami_dem"):
+    for fetcher in ("noaa.ocs.bluetopo", "noaa.ncei.great_lakes_bathymetry",
+                    "noaa.ncei.cudem.one_9_arcsec", "noaa.ncei.etopo_2022",
+                    "noaa.ncei.regional_coastal_dem", "noaa.ncei.tsunami_inundation_dem"):
         class_routes_to_the_match("bathymetry", fetcher)
 
 
@@ -110,7 +110,7 @@ def _lake_spec():
     from trid3nt.sources._router.spec import load_spec_from_path
 
     return load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_greatlakes_bathymetry/"
+        "trid3nt/sources/noaa/ncei/great_lakes_bathymetry/"
         "record.yaml"))
 
 
@@ -178,9 +178,8 @@ def test_every_bed_row_states_a_cell_and_a_frame_the_offset_service_names() -> N
     from trid3nt.sources._router.spec import load_spec_from_path
 
     frames = {"navd88", "egm2008", "lwd_igld85"}
-    for row in ("fetch_cudem", "fetch_etopo", "fetch_regional_coastal_dem"):
-        spec = load_spec_from_path(Path(
-            f"trid3nt/sources/ocean/{row}/record.yaml"))
+    for row in ("noaa.ncei.cudem.one_9_arcsec", "noaa.ncei.etopo_2022", "noaa.ncei.regional_coastal_dem"):
+        spec = load_spec_from_path(Path("trid3nt/sources").joinpath(*row.split("."), "record.yaml"))
         coverage = next(c for c in spec.coverage if c.data_class == "bathymetry")
         assert coverage.resolution_m and coverage.resolution_m > 0
         assert (coverage.datum or "").lower() in frames
@@ -214,14 +213,14 @@ def test_the_bed_ladder_over_a_coastal_box_is_the_rows_in_the_sorts_own_order(
     from trid3nt.runtime.match import Need, match, sources_with_coverage
 
     laid = _bed_rank(-85.50, 29.90)
-    assert laid == ["fetch_ehydro_surveys", "fetch_bluetopo", "fetch_cudem",
-                    "fetch_etopo"]
+    assert laid == ["usace.ehydro.survey_data", "noaa.ocs.bluetopo", "noaa.ncei.cudem.one_9_arcsec",
+                    "noaa.ncei.etopo_2022"]
 
     terrain = match(
         Need(slot="bed terrain", data_class="terrain", lon=-85.50, lat=29.90,
              frame="NAVD88", mesh_m=50.0),
         sources_with_coverage())
-    assert terrain.picked == "fetch_dem"
+    assert terrain.picked == "usgs.three_dep.one_3_arcsec"
 
 
 def test_a_coast_with_a_regional_integration_ranks_it_above_the_coarser_beds(
@@ -229,8 +228,8 @@ def test_a_coast_with_a_regional_integration_ranks_it_above_the_coarser_beds(
     """Crescent City: CUDEM's hosted collection omits this coast and the CoNED
     integration covers it, and the sort says so without anyone naming a row."""
     laid = _bed_rank(-124.20, 41.75)
-    assert laid.index("fetch_regional_coastal_dem") < laid.index("fetch_bluetopo")
-    assert laid[-1] == "fetch_etopo"
+    assert laid.index("noaa.ncei.regional_coastal_dem") < laid.index("noaa.ocs.bluetopo")
+    assert laid[-1] == "noaa.ncei.etopo_2022"
 
 
 def test_the_alaskan_tsunami_dem_is_the_finest_bed_at_sand_point_on_mhw() -> None:
@@ -241,7 +240,7 @@ def test_the_alaskan_tsunami_dem_is_the_finest_bed_at_sand_point_on_mhw() -> Non
     from trid3nt.sources._router.spec import load_spec_from_path
 
     spec = load_spec_from_path(Path(
-        "trid3nt/sources/ocean/fetch_ncei_tsunami_dem/record.yaml"))
+        "trid3nt/sources/noaa/ncei/tsunami_inundation_dem/record.yaml"))
     rule = spec.ingest["imageserver"]["export_query"]["mosaicRule"]
     assert "VerticalDatum='MHW'" in rule
     assert '"sortField":"ZOrder","ascending":true' in rule
@@ -256,5 +255,5 @@ def test_the_alaskan_tsunami_dem_is_the_finest_bed_at_sand_point_on_mhw() -> Non
 def test_etopo_s_bathymetry_row_asks_for_the_sea_floor() -> None:
     from trid3nt.sources._router.registration import get_spec
 
-    row = next(r for r in get_spec("fetch_etopo").coverage if r.data_class == "bathymetry")
+    row = next(r for r in get_spec("noaa.ncei.etopo_2022").coverage if r.data_class == "bathymetry")
     assert row.ask == {"surface": "sea_floor"}

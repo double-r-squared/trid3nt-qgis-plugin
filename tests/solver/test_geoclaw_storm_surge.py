@@ -139,7 +139,7 @@ def test_the_run_fetches_the_named_storm_over_the_level_1_box_and_counts_from_it
     asked = _data(monkeypatch, run)
     notes = drain_notes(token)
 
-    assert asked == [("storm_tracks_fetch", "fetch_storm_tracks_ibtracs", {
+    assert asked == [("storm_tracks_fetch", "noaa.ncei.ibtracs", {
         "bbox": [-99.0, 8.0, -70.0, 32.0], "storm_name": "IKE", "start_year": 2008, "end_year": 2008,
         "purpose": "storm track"})]
     assert run["event_time"] == _fixes._LANDFALL and run["storm_tracks"]["features"]
@@ -171,5 +171,5 @@ def test_the_workflow_answers_for_the_storm_row_and_names_its_product():
 
     workflow = TEMPLATE_ENTRIES["geoclaw_storm_surge"].fn.workflow
 
-    assert workflow.input("storm_tracks_fetch").producer.runner == "fetch_storm_tracks_ibtracs"
+    assert workflow.input("storm_tracks_fetch").producer.runner == "noaa.ncei.ibtracs"
     assert "storm_tracks" in gw._PRODUCED and workflow.unnamed() == ()

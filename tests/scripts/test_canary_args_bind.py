@@ -106,9 +106,9 @@ def test_migratable_canaries_enter_the_case_lane(monkeypatch, name):
 def test_case_values_preserve_source_picks_and_engine_keywords():
     from dev.testing.case_lane import values_for_model
 
-    assert values_for_model({"wave": None, "picks": {"wave": "fetch_ndbc_buoys"},
+    assert values_for_model({"wave": None, "picks": {"wave": "noaa.ndbc.stdmet"},
                              "keywords": {"DURATION": 12}}) == {
-        "wave": {"source": "fetch_ndbc_buoys"}, "DURATION": 12}
+        "wave": {"source": "noaa.ndbc.stdmet"}, "DURATION": 12}
     with pytest.raises(ValueError, match="restart_clean"):
         values_for_model({"restart_clean": True})
 

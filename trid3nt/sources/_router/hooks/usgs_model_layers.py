@@ -22,7 +22,7 @@ from trid3nt_contracts.source_spec import SourceSpec
 
 from trid3nt.sources._router.hooks import FrameDegraded, FramePlan, register_hook
 from trid3nt.sources._router.transport import get_bytes
-from trid3nt.sources.hydrology import _usgs_model_grid as grid
+from trid3nt.sources.usgs import _usgs_model_grid as grid
 
 logger = logging.getLogger(__name__)
 

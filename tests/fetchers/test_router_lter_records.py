@@ -1,4 +1,4 @@
-"""``fetch_lter_records``: the metadata-and-entity reader through the router.
+"""``edi.lter_data_packages``: the metadata-and-entity reader through the router.
 
 Offline: a synthetic metadata body and a small delimited entity stand in for the
 resolve responses, monkeypatched by url, and the in-memory cache holds the record.
@@ -19,12 +19,12 @@ from trid3nt.sources._router.errors import (
     RouterInputError,
 )
 from trid3nt.sources._router.executors import http_json
-from trid3nt.sources.hydrology.fetch_lter_records import hooks as lr
+from trid3nt.sources.edi.lter_data_packages import hooks as lr
 from trid3nt.sources._router.spec import load_spec_from_path
 
 LTER_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/hydrology/fetch_lter_records/record.yaml"
+    / "trid3nt/sources/edi/lter_data_packages/record.yaml"
 )
 
 # A minimal EML with one dataTable (tab-delimited, 1 header line) carrying a Date,
@@ -122,9 +122,9 @@ def test_lter_promoted_as_record_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_lter_records"]
+    entry = SOURCE_ENTRIES["edi.lter_data_packages"]
     assert entry.metadata.source_class == "lter_records"
-    assert entry.fn.__module__.endswith("_promoted.fetch_lter_records")
+    assert entry.fn.__module__.endswith("_promoted.edi.lter_data_packages")
 
 
 def test_lter_shape_is_record():

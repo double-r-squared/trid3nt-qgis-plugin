@@ -159,7 +159,7 @@ def test_missing_api_key_raises_honestly(monkeypatch):
 
 def test_request_uses_adaptive_thinking_and_no_sampling_params(monkeypatch):
     monkeypatch.delenv("TRID3NT_ANTHROPIC_MODEL", raising=False)
-    kwargs = aa._build_message_kwargs([_user("hi")], [_decl("fetch_dem", "d")], "SYS", None)
+    kwargs = aa._build_message_kwargs([_user("hi")], [_decl("usgs.three_dep.one_3_arcsec", "d")], "SYS", None)
     assert kwargs["thinking"] == {"type": "adaptive"}
     # budget_tokens and every sampling param are 400s on this model family.
     assert "budget_tokens" not in json.dumps(kwargs)
@@ -189,7 +189,7 @@ def test_no_system_block_when_prompt_absent():
 
 def test_tool_descriptions_are_not_truncated():
     long_doc = "x" * 4000
-    tools = aa.tool_declarations_to_anthropic_tools([_decl("fetch_dem", long_doc)])
+    tools = aa.tool_declarations_to_anthropic_tools([_decl("usgs.three_dep.one_3_arcsec", long_doc)])
     assert tools[0]["description"] == long_doc
     schema = tools[0]["input_schema"]
     assert schema["type"] == "object"
@@ -207,7 +207,7 @@ def test_tool_use_and_result_ids_pair_and_coalesce():
             parts=[
                 Part(
                     call=ToolCall(
-                        name="fetch_dem", args={"bbox": "1,2,3,4"}
+                        name="usgs.three_dep.one_3_arcsec", args={"bbox": "1,2,3,4"}
                     )
                 )
             ],
@@ -217,7 +217,7 @@ def test_tool_use_and_result_ids_pair_and_coalesce():
             parts=[
                 Part(
                     response=ToolResponse(
-                        name="fetch_dem", result={"status": "ok"}
+                        name="usgs.three_dep.one_3_arcsec", result={"status": "ok"}
                     )
                 )
             ],
@@ -259,19 +259,19 @@ def test_empty_history_yields_synthetic_user_message():
 
 @pytest.mark.asyncio
 async def test_stream_yields_text_tool_call_and_usage(monkeypatch):
-    final = _final_message(tool_use=("fetch_dem", {"bbox": "1,2,3,4"}), cache_read=0)
+    final = _final_message(tool_use=("usgs.three_dep.one_3_arcsec", {"bbox": "1,2,3,4"}), cache_read=0)
     _install_client(
         monkeypatch,
         lambda _n: _FakeStream([_text_event("he"), _text_event("llo")], final),
     )
     events = [
         ev
-        async for ev in aa.stream_anthropic([_user("hi")], [_decl("fetch_dem", "d")], "SYS")
+        async for ev in aa.stream_anthropic([_user("hi")], [_decl("usgs.three_dep.one_3_arcsec", "d")], "SYS")
     ]
     assert [e.delta for e in events if isinstance(e, TextDeltaEvent)] == ["he", "llo"]
     calls = [e for e in events if isinstance(e, FunctionCallEvent)]
     assert len(calls) == 1
-    assert calls[0].name == "fetch_dem"
+    assert calls[0].name == "usgs.three_dep.one_3_arcsec"
     assert calls[0].args == {"bbox": "1,2,3,4"}
     assert calls[0].call_id == "toolu_abc"
     usage = [e for e in events if isinstance(e, UsageMetadataEvent)][0]
@@ -292,7 +292,7 @@ async def test_cache_read_tokens_surface_as_cache_hit(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_string_tool_input_is_json_parsed(monkeypatch):
-    final = _final_message(tool_use=("fetch_dem", {}))
+    final = _final_message(tool_use=("usgs.three_dep.one_3_arcsec", {}))
     final.content[-1].input = '{"bbox": "1,2,3,4"}'
     _install_client(monkeypatch, lambda _n: _FakeStream([], final))
     events = [ev async for ev in aa.stream_anthropic([_user("hi")], None, None)]

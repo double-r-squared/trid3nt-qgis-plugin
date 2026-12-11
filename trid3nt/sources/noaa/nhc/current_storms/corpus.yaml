@@ -1,0 +1,17 @@
+id: noaa.nhc.current_storms
+docstring: National Hurricane Center current tropical cyclone positions and forecast track points for storms under advisory.
+  An optional bbox filters current positions; an optional storm name narrows the result. If the forecast product cannot be
+  read, the source returns the current position. Use for active storms; historical storms are available from the IBTrACS source.
+caveats:
+- 'The NHC CurrentStorms.json live feed: each storm under advisory is one point at its current position (the feed''s record
+  verbatim), followed by the points of its 5-day forecast track read from the advisory''s zipped shapefile.'
+- 'Honest empty (never a fabricated layer): NHC is advising on zero storms (the common out-of-season state).'
+- 'model-callable, not matched: a tropical-cyclone track is not one of the seventeen data classes, so it carries no coverage
+  row'
+intents:
+- current NHC tropical cyclone forecast track points
+- find storm tracks nhc current for my study area
+- map storm tracks nhc current in the selected region
+- get the published storm tracks nhc current data
+- where can I find storm tracks nhc current records
+- search for storm tracks nhc current in this area

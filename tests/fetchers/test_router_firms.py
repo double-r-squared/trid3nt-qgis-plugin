@@ -1,4 +1,4 @@
-"""``fetch_firms_active_fire``: the keyed CSV fold.
+"""``nasa.firms.active_fire``: the keyed CSV fold.
 
 The map key rides IN the url path. Covered: missing-key parity through credential
 resolution, the area-endpoint url build for both the rolling and dated forms, the
@@ -18,7 +18,7 @@ from trid3nt.sources._router.executors import http_json
 from trid3nt.sources._router.executors.vector_fgb import (
     features_to_fgb_bytes,
 )
-from trid3nt.sources.hazard.fetch_firms_active_fire import hooks as fh
+from trid3nt.sources.nasa.firms.active_fire import hooks as fh
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _HEADER = (
@@ -40,7 +40,7 @@ def _synth_csv(n: int = 5, lat0: float = 37.5, lon0: float = -120.5) -> bytes:
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_firms_active_fire"]
+    return compose_specs_from_tree()["nasa.firms.active_fire"]
 
 
 def _read(fgb: bytes):
@@ -55,7 +55,7 @@ def _read(fgb: bytes):
 
 def test_spec_identity(spec):
     """ROW-IDENTITY: the flags pinned against the twin's AtomicToolMetadata."""
-    assert spec.name == "fetch_firms_active_fire"
+    assert spec.name == "nasa.firms.active_fire"
     assert spec.shape == "vector-fgb"
     assert spec.error_code_prefix == "FIRMS"
     assert spec.supports_global_query is False

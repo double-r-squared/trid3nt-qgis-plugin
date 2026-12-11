@@ -21,7 +21,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_sift_unit_sources import hooks as sift_hooks
+from trid3nt.sources.noaa.pmel.sift_unit_sources import hooks as sift_hooks
 from trid3nt.mesh.session import MeshSession
 from trid3nt.mesh.tool import tool
 from trid3nt.engines.geoclaw.authoring import grid_keywords
@@ -48,7 +48,7 @@ _SLIPS = template.STEERING.ASSERTED["SiftFault"]["slips"]
 
 
 def _record() -> dict:
-    spec = get_spec("fetch_sift_unit_sources")
+    spec = get_spec("noaa.pmel.sift_unit_sources")
     return sift_hooks.record(spec, {"names": list(_SLIPS)}, [_TABLE.read_bytes()])
 
 
@@ -62,7 +62,7 @@ def test_the_row_reads_the_named_unit_sources_of_the_table():
 
 
 def test_the_row_refuses_a_name_the_table_lacks_and_no_name_at_all():
-    spec = get_spec("fetch_sift_unit_sources")
+    spec = get_spec("noaa.pmel.sift_unit_sources")
 
     with pytest.raises(Exception, match="no unit source named 'acsza9999'"):
         sift_hooks.record(spec, {"names": ["acsza9999"]}, [_TABLE.read_bytes()])
@@ -258,7 +258,7 @@ def test_the_workflow_answers_for_its_own_fetch_rows_and_the_modules_keywords():
 
     with pytest.raises(Exception):
         workflow.input("sea_level_offset")
-    assert workflow.input("sift_unit_sources_fetch").producer.runner == "fetch_sift_unit_sources"
+    assert workflow.input("sift_unit_sources_fetch").producer.runner == "noaa.pmel.sift_unit_sources"
     assert workflow.input("CLAW_TFINAL").name == "CLAW_TFINAL"
     with pytest.raises(Exception):
         workflow.input("no_such_thing")
@@ -293,7 +293,7 @@ def test_a_stated_event_id_is_fetched_by_the_run_and_a_supplied_record_wins(monk
     supplied = _data_fetches(monkeypatch, own, {**held, "finite_fault": {"subfaults": [{"slip_m": 1.0}]}})
     inline = _data_fetches(monkeypatch, {**own, "FiniteFault": {**_EVENT, "finite_fault": {"subfaults": []}}}, dict(held))
 
-    assert asked == [("finite_fault_fetch", "fetch_finite_fault", {"event_id": "usp000hvnu"})]
+    assert asked == [("finite_fault_fetch", "usgs.comcat.finite_fault", {"event_id": "usp000hvnu"})]
     assert run["finite_fault"]["event_id"] == "usp000hvnu"
     assert supplied == [] and inline == []
 
@@ -305,7 +305,7 @@ def test_the_workflow_answers_for_the_finite_fault_row_and_names_its_product():
 
     workflow = TEMPLATE_ENTRIES["geoclaw_tsunami_inundation"].fn.workflow
 
-    assert workflow.input("finite_fault_fetch").producer.runner == "fetch_finite_fault"
+    assert workflow.input("finite_fault_fetch").producer.runner == "usgs.comcat.finite_fault"
     assert "finite_fault" in gw._PRODUCED
 
 
@@ -378,10 +378,10 @@ def test_a_template_with_no_placed_reads_publishes_the_module_table_alone(monkey
 
 
 def _fixture_record(name: str) -> dict:
-    from trid3nt.sources.hazard.fetch_finite_fault import hooks
+    from trid3nt.sources.usgs.comcat.finite_fault import hooks
 
     fix = Path(__file__).parents[1] / "fixtures" / "geoclaw" / "finite_fault"
-    return hooks.record(get_spec("fetch_finite_fault"), {"event_id": name}, [(fix / f"{name}.fsp").read_bytes()])
+    return hooks.record(get_spec("usgs.comcat.finite_fault"), {"event_id": name}, [(fix / f"{name}.fsp").read_bytes()])
 
 
 def test_the_rupture_ends_at_its_last_dtopo_instant_or_its_largest_rupture_plus_rise_time():

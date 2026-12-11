@@ -85,14 +85,14 @@ def test_measured_partial_ranks_above_collection_and_disjoint_is_excluded(monkey
     from trid3nt.sources import catalog
     from trid3nt.sources._router.registration import get_spec
     from shapely.geometry import box
-    spec = get_spec('fetch_3dep_extra')
-    monkeypatch.setattr(catalog, 'declared_specs', lambda: {'fetch_3dep_extra': spec})
+    spec = get_spec('usgs.three_dep.resolution_tiers')
+    monkeypatch.setattr(catalog, 'declared_specs', lambda: {'usgs.three_dep.resolution_tiers': spec})
     monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: ([box(0, 0, 3, 1)], [], []))
     catalog._item_cache.clear()
-    rows = [('collection', _surface(0, 10, 1)), ('fetch_3dep_extra', _surface(0, 10, 100)),
+    rows = [('collection', _surface(0, 10, 1)), ('usgs.three_dep.resolution_tiers', _surface(0, 10, 100)),
             ('miss', _surface(20, 21, 1))]
     choice, names = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)
-    assert names == ('fetch_3dep_extra', 'collection')
+    assert names == ('usgs.three_dep.resolution_tiers', 'collection')
     assert next(row for row in choice.rows if row.fetcher == 'miss').excluded.startswith('does not reach this place')
 
 
@@ -112,7 +112,7 @@ def test_published_image_item_ranks_above_small_survey_item(monkeypatch):
     from shapely.geometry import box
     from trid3nt.sources import catalog
     from trid3nt.sources._router.registration import get_spec
-    names = ('fetch_ncei_tsunami_dem', 'fetch_ehydro_surveys')
+    names = ('noaa.ncei.tsunami_inundation_dem', 'usace.ehydro.survey_data')
     specs = {name: get_spec(name) for name in names}
     monkeypatch.setattr(catalog, 'declared_specs', lambda: specs)
     monkeypatch.setattr(catalog, '_query_items', lambda spec, bounds: (

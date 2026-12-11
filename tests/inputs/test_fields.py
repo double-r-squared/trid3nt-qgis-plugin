@@ -38,7 +38,7 @@ def _fields(**stated):
 @pytest.fixture(scope="module")
 def wells():
     doc = json.loads((_FIXTURES / "usgs_field_measurements_des_moines.json").read_text())
-    return records(doc, _fields(**_FIELD_MEASUREMENTS), source="fetch_usgs_groundwater_levels",
+    return records(doc, _fields(**_FIELD_MEASUREMENTS), source="usgs.waterdata.field_measurements",
                    site_fields=("monitoring_location_id",))
 
 
@@ -60,14 +60,14 @@ def test_accuracy_reads_off_the_cited_table_where_the_procedure_has_a_row(wells)
     assert len(read) == 66 and set(read) == {Measured(0.01, "ft")}
     assert len(refused) == 119
     assert {exc.error_code for exc in refused} == {"FIELD_UNTABLED"}
-    assert "fetch_usgs_groundwater_levels at USGS-" in str(refused[0])
+    assert "usgs.waterdata.field_measurements at USGS-" in str(refused[0])
 
 
 def test_a_member_the_source_does_not_map_refuses_naming_source_and_member(wells):
     with pytest.raises(FieldError) as caught:
         wells[0].above
     assert caught.value.error_code == "FIELD_UNMAPPED"
-    assert "fetch_usgs_groundwater_levels" in str(caught.value) and "'above'" in str(caught.value)
+    assert "usgs.waterdata.field_measurements" in str(caught.value) and "'above'" in str(caught.value)
 
 
 def test_a_mapped_field_empty_on_the_record_refuses():
@@ -75,7 +75,7 @@ def test_a_mapped_field_empty_on_the_record_refuses():
         {"type": "Feature", "geometry": None,
          "properties": {"value": "", "unit_of_measure": "ft"}}]},
         _fields(value={"field": "value", "unit": {"field": "unit_of_measure"}}),
-        source="fetch_usgs_groundwater_levels")[0]
+        source="usgs.waterdata.field_measurements")[0]
     with pytest.raises(FieldError) as caught:
         rec.value
     assert caught.value.error_code == "FIELD_EMPTY"
@@ -90,7 +90,7 @@ def test_a_rule_is_the_larger_of_its_bound_and_its_fraction_of_the_value():
         {"type": "Feature", "geometry": None, "properties": row} for row in rows]},
         _fields(value={"field": "271977_00065", "unit": "ft"},
                 accuracy={"absolute": 0.01, "relative": 0.002, "unit": "ft", "cite": _TM_3A7}),
-        source="fetch_usgs_nwis_gauges", site_fields=("site_no",))
+        source="usgs.nwis.iv", site_fields=("site_no",))
     first = stage[0]
     assert first.value == Measured(11.26, "ft")
     assert first.accuracy.value == pytest.approx(0.002 * 11.26)

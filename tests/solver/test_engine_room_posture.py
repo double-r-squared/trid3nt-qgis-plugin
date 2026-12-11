@@ -169,7 +169,7 @@ def test_the_bed_spec_is_registered_and_pins_one_product_of_the_mosaic():
     the FRAME NAME the offset service converts, never the prose for it."""
     from trid3nt.sources._router.registration import get_spec
 
-    spec = get_spec("fetch_greatlakes_bathymetry")
+    spec = get_spec("noaa.ncei.great_lakes_bathymetry")
     assert spec is not None
     assert spec.ingest["access"] == "imageserver_export"
     assert spec.ingest["imageserver"]["service"] == "DEM_all"

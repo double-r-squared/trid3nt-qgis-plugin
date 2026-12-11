@@ -1,0 +1,65 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  cache:
+    ttl_class: static-30d
+  empty_error_suffix: EMPTY
+  endpoints:
+    des_moines_model:
+      url: https://www.sciencebase.gov/catalog/file/get/6601d849d34e64ff1548e2ad?f=__disk__be%2F60%2F44%2Fbe6044364e5897bfd556958e27867f28ee124f64
+  error_prefix: USGS_MODEL_LAYERS
+  hooks:
+    frame_bytes: usgs_model_layers.frame_bytes
+    frames_plan: usgs_model_layers.frames_plan
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    display_name: Aquifer model layer elevations (modelled)
+    emit_bbox: true
+    ext: tif
+    layer_type: raster
+    role: primary
+    style:
+      kind: continuous
+      units: m
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+  payload_estimate:
+    mb_per_sq_deg: 85.0
+    model: bbox_area
+  schema_version: v1
+  shape: animation_frames
+  source_class: usgs_model_layers
+  supports_global_query: false
+area_independent: null
+footprint:
+- - - -93.854022
+    - 41.817624
+  - - -93.577352
+    - 41.819348
+  - - -93.575291
+    - 41.588597
+  - - -93.850975
+    - 41.586887
+geometry: raster
+id: usgs.des_moines_mf6.layers
+stac_id: usgs/des-moines-mf6/layers
+provenance: modelled
+quantity: aquifer_layer_elevation
+reach_km: null
+resolution_m: 121.92
+types:
+- data_class: aquifer property
+  extent:
+    kind: surface
+    note: USGS Des Moines MF6 model grid
+units: m
+vertical_datum: NAVD88
+window:
+  latest: '2019-01-01'
+  series: false

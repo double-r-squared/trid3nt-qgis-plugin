@@ -24,12 +24,12 @@ from trid3nt.inputs.cloud import cloud
 from trid3nt.inputs.fields import FieldError, Record
 from trid3nt.inputs.observation import ObservationError
 from trid3nt.sources._router import registration
-from trid3nt.sources.weather.fetch_goes_cloud_cover import hooks as goes
+from trid3nt.sources.noaa.goes.abi_l2_acmc import hooks as goes
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "fetcher_fields"
 _SCAN = _FIXTURES / "goes19_acmc_conus_des_moines_crop.nc"
 _LISTING = json.loads((_FIXTURES / "goes19_acmc_listing_20261119_h20_h21.json").read_text())
-_SPEC = registration.get_spec("fetch_goes_cloud_cover")
+_SPEC = registration.get_spec("noaa.goes.abi_l2_acmc")
 _HOUR = datetime(2026, 11, 19, 21, tzinfo=timezone.utc)
 
 
@@ -192,13 +192,13 @@ def test_a_window_with_no_good_box_refuses_by_name(monkeypatch, tmp_path):
 
 # -- the ASOS fallback ---------------------------------------------------------------------------------------------- #
 
-_ASOS = registration.get_spec("fetch_asos_metar").fields
+_ASOS = registration.get_spec("iem.asos").fields
 _TABLE3 = {"CLR": (0.0, 5.0), "FEW": (5.0, 25.0), "SCT": (25.0, 50.0), "BKN": (50.0, 87.0), "OVC": (87.0, 100.0)}
 
 
 @pytest.mark.parametrize("code,range_pct", sorted(_TABLE3.items()))
 def test_asos_sky_cover_is_the_midpoint_of_table_3_in_octas_and_its_accuracy_half_the_range(code, range_pct):
-    record = Record({"skyc1": code}, _ASOS, source="fetch_asos_metar")
+    record = Record({"skyc1": code}, _ASOS, source="iem.asos")
     low, high = (p * 8.0 / 100.0 for p in range_pct)
     assert record.read("cloud_cover").value == pytest.approx((low + high) / 2.0)
     assert record.read("cloud_cover").unit == "octa"
@@ -208,7 +208,7 @@ def test_asos_sky_cover_is_the_midpoint_of_table_3_in_octas_and_its_accuracy_hal
 @pytest.mark.parametrize("code", ["SKC", "VV", "NCD", "ZZZ"])
 def test_a_sky_cover_code_outside_table_3_refuses_untabled(code):
     with pytest.raises(FieldError) as refused:
-        Record({"skyc1": code}, _ASOS, source="fetch_asos_metar").read("cloud_cover")
+        Record({"skyc1": code}, _ASOS, source="iem.asos").read("cloud_cover")
     assert refused.value.error_code == "FIELD_UNTABLED"
 
 
@@ -224,7 +224,7 @@ def _doc(features):
 def _read_cloud(doc, fields):
     token = run_notes.bind_notes()
     try:
-        found = cloud(doc, fields=fields, producer="fetch_asos_metar", near={"lon": -122.6, "lat": 45.6},
+        found = cloud(doc, fields=fields, producer="iem.asos", near={"lon": -122.6, "lat": 45.6},
                       at="2026-11-19T21:00:00Z", window_s=3600.0)
     finally:
         notes = run_notes.drain_notes(token)
@@ -283,17 +283,17 @@ def _ranked(lon, lat, opens="2026-11-19T21:00:00+00:00", until="2026-11-19T22:00
 
 def test_goes_ranks_first_for_cloud_cover_and_asos_is_the_next_survivor_over_des_moines():
     choice = _ranked(-93.6, 41.6)
-    assert [row.fetcher for row in choice.rows[:2]] == ["fetch_goes_cloud_cover", "fetch_asos_metar"]
-    assert choice.picked == "fetch_goes_cloud_cover"
+    assert [row.fetcher for row in choice.rows[:2]] == ["noaa.goes.abi_l2_acmc", "iem.asos"]
+    assert choice.picked == "noaa.goes.abi_l2_acmc"
 
 
 def test_a_place_outside_the_goes_sector_is_left_to_asos():
     choice = _ranked(-150.0, 61.2)
-    assert choice.picked == "fetch_asos_metar"
+    assert choice.picked == "iem.asos"
 
 
 def test_a_window_before_goes_holds_anything_is_left_to_asos():
-    assert _ranked(-93.6, 41.6, "2020-06-01T00:00:00+00:00", "2020-06-02T00:00:00+00:00").picked == "fetch_asos_metar"
+    assert _ranked(-93.6, 41.6, "2020-06-01T00:00:00+00:00", "2020-06-02T00:00:00+00:00").picked == "iem.asos"
 
 
 def test_the_goes_row_is_asked_by_the_point_and_the_window():

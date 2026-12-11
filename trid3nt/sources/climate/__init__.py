@@ -1,1 +1,1 @@
-"""Reanalysis, precipitation climatology, drought, normals fetchers."""
+"""The NOAA Atlas 14 design-storm lookup."""

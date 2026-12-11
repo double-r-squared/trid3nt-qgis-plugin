@@ -1,6 +1,6 @@
 """The storm file a sheet's Storm composite names, written by Clawpack's own ``Storm`` class.
 
-``storm_track`` turns the fixes ``fetch_storm_tracks_ibtracs`` returns for ONE storm into the SI
+``storm_track`` turns the fixes ``noaa.ncei.ibtracs`` returns for ONE storm into the SI
 rows the engine reads, counted in seconds from the run's reference instant; ``write_stormfiles``
 writes them in GeoClaw's storm format through Clawpack's writer, which omits a fix with no radius of
 maximum wind and gives a missing outer radius its 500 km default. A track with too few fixes left to span the run refuses.
@@ -52,7 +52,7 @@ def _fixes(doc: Any) -> list[dict[str, Any]]:
     for row in rows:
         row.update({name: next((row[c] for c in columns if row.get(c) is not None), None) for name, columns in _STRENGTH.items()})
     if not rows:
-        _refuse("STORM_UNSTATED", "the storm record holds no fix: Storm reads the points fetch_storm_tracks_ibtracs returns, "
+        _refuse("STORM_UNSTATED", "the storm record holds no fix: Storm reads the points noaa.ncei.ibtracs returns, "
                 "one per best-track fix.")
     storms = sorted({(row.get("SID"), row.get("NAME")) for row in rows}, key=str)
     if len(storms) != 1:

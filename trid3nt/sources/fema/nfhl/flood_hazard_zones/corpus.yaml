@@ -1,0 +1,37 @@
+id: fema.nfhl.flood_hazard_zones
+docstring: "FEMA NFHL regulatory flood-zone polygons, added to the map.\n\nOpens the FEMA Map Service Center National\
+  \ Flood Hazard Layer (NFHL,\nlayer 28) as a live map overlay served by QGIS's own ArcGIS FeatureServer\nprovider.\
+  \ Carries the FEMA flood-zone semantic columns (``FLD_ZONE``,\n``ZONE_SUBTY``, ``SFHA_TF``, ``STATIC_BFE``, ``V_DATUM``,\
+  \ ``DEPTH``,\n``VELOCITY``, ``DFIRM_ID``, ``SOURCE_CIT``, ``GFID``).\n\n**When to use:**\n- User asks for the\
+  \ FEMA flood map, the regulatory floodplain, the\n  100-year or 500-year floodplain, the Special Flood Hazard\
+  \ Area, FIRM\n  zones, NFIP / flood-insurance rate zones, or the Base Flood Elevation.\n- Visual regulatory-flood\
+  \ context beside a hazard or exposure layer.\n\n**When NOT to use:**\n- To COMPUTE with the zone polygons - intersect\
+  \ them with fields, count\n  area by class, feed a model. The overlay is drawn from the service and\n  its features\
+  \ never reach the store; nothing downstream can read them.\n- Real-time / current flood EXTENT (NFHL is a regulatory\
+  \ static product).\n- Flood-insurance claims, disaster declarations, storm-surge forecasts,\n  SLR projections\
+  \ - each is a separate source.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\
+  \ Required\n        -- NFHL does not support a global query.\n    zone: Optional exact ``FLD_ZONE`` match (e.g.\
+  \ ``\"VE\"``, ``\"AE\"``,\n        ``\"X\"``). Omit to draw every zone.\n\n**Returns:**\n    A record naming what\
+  \ was opened: the provider, the service uri behind\n    the layer, the layer name and the bbox the map was taken\
+  \ to.\n**Error types:**\n    - ``FEMA_NFHL_ZONESInputError``: bad bbox or zone (retryable=False).\n    - ``FEMA_NFHL_ZONESUpstreamError``:\
+  \ the provider's own text when it\n      cannot open the service (retryable=True).\n\nRequires a live QGIS session:\
+  \ the layer is opened in the user's QGIS, so a\nheadless or direct call refuses by name rather than returning\
+  \ nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- FEMA NFHL regulatory flood-zone polygons via the public MapServer (layer 28), opened as a live map overlay; QGIS
+  paginates the service itself so the deep-page / tile-refusal handling the old fetch body did no longer applies
+- zone is a single exact FLD_ZONE equality filter (e.g. AE, VE, X); a SFHA-vs-not distinction is a matter of the
+  layer's own style once opened, not a fetch-time filter
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- 'model-callable, not matched: regulatory flood-zone polygons, not one of the seventeen matched data classes'
+intents:
+- show me the FEMA flood map for Lee County
+- what is the 100-year floodplain near downtown Houston?
+- I want the Special Flood Hazard Area polygons for this zip code
+- give me NFIP flood insurance rate zones for this property
+- show me the regulatory floodplain boundaries in New Orleans
+- are there Zone AE or VE flood zones in this coastal area?
+- I need the FIRM zones for flood insurance underwriting in Miami
+- show me the Base Flood Elevation lines for this river corridor
+search_intents: []

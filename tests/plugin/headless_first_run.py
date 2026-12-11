@@ -177,7 +177,7 @@ if dock._case_id is None:
     qgs.exitQgis()
     sys.exit(2)
 
-# send the prompt through the dock's input. fetch_dem opts OUT of the
+# send the prompt through the dock's input. usgs.three_dep.one_3_arcsec opts OUT of the
 # server's deterministic auto-publish (raw input rasters are not
 # auto-rendered), so ask for the render explicitly; if the small model
 # still stops after the fetch, nudge once with a follow-up -- the same
@@ -198,7 +198,7 @@ while time.time() - t0 < 540:
         nudged = True
         dock.input_edit.setText(
             "Call the publish_layer tool now, passing the layer handle "
-            "that fetch_dem returned, to render the elevation layer."
+            "that usgs.three_dep.one_3_arcsec returned, to render the elevation layer."
         )
         dock._send()
         print("[first-run] no layer yet -- publish nudge sent", flush=True)

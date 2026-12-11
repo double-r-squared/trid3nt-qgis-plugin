@@ -34,7 +34,7 @@ def _frame(data: bytes) -> gpd.GeoDataFrame:
 def ibtracs(monkeypatch):
     """The IBTrACS row reading the recorded excerpt where it would reach the NCEI file."""
     monkeypatch.setattr(features, "_path", lambda _spec, _read, url: str(_IBTRACS))
-    return registration.get_spec("fetch_storm_tracks_ibtracs")
+    return registration.get_spec("noaa.ncei.ibtracs")
 
 
 def test_a_best_track_fix_keeps_every_column_the_publisher_wrote(ibtracs):
@@ -119,7 +119,7 @@ def _items(monkeypatch, rows):
         for day, sid, extent in rows]
     monkeypatch.setattr("trid3nt.sources.catalog.cached_items",
                         lambda _spec, _bounds: ([box(*extent) for _d, _s, extent in rows], [], [r["properties"]["sourcedatalocation"] for r in raw], raw))
-    return registration.get_spec("fetch_ehydro_surveys")
+    return registration.get_spec("usace.ehydro.survey_data")
 
 
 def _ids(units):
@@ -201,7 +201,7 @@ def test_a_package_without_the_declared_value_is_left_out_and_none_left_refuses(
 # ---------------------------------------------------------------- an index
 
 def test_each_index_record_is_a_position_and_the_package_it_links_is_read(monkeypatch, tmp_path):
-    spec = registration.get_spec("fetch_storm_tracks_nhc_current")
+    spec = registration.get_spec("noaa.nhc.current_storms")
     feed = {"activeStorms": [
         {"id": "al092026", "name": "Ida", "latitudeNumeric": 25.5, "longitudeNumeric": -88.1,
          "forecastTrack": {"zipFile": "https://example/al092026_5day_latest.zip"}},
@@ -219,7 +219,7 @@ def test_each_index_record_is_a_position_and_the_package_it_links_is_read(monkey
 
 
 def test_an_index_with_no_matching_record_refuses_by_name(monkeypatch):
-    spec = registration.get_spec("fetch_storm_tracks_nhc_current")
+    spec = registration.get_spec("noaa.nhc.current_storms")
     monkeypatch.setattr(features, "get_bytes", lambda *_a, **_k: (b'{"activeStorms": []}', "application/json", ""))
     with pytest.raises(RouterEmptyError) as quiet:
         features.execute(spec, {})
@@ -251,7 +251,7 @@ def _glm_granule(path, groups):
 
 
 def test_the_points_of_a_netcdf_dimension_are_rows_with_every_variable_and_the_bbox_clips(tmp_path, monkeypatch):
-    spec = registration.get_spec("fetch_glm_lightning")
+    spec = registration.get_spec("noaa.goes.glm")
     granule = _glm_granule(tmp_path / "g.nc", [(-81.5, 28.0, 2.0e-13), (-70.0, 28.0, 9.0e-13), (-81.0, 27.5, 3.0e-13)])
     monkeypatch.setattr(features, "locate", lambda _s, _p: [{"url": granule}])
     frame = _frame(features.execute(spec, {"bbox": (-82.5, 27.0, -80.5, 29.0), "window": ["2025-07-15T20:00:00Z", "2025-07-15T20:10:00Z"]}))
@@ -265,7 +265,7 @@ def test_a_netcdf_table_selects_its_rows_by_the_stated_ids_and_keeps_no_geometry
     import netCDF4
     import numpy as np
 
-    spec = registration.get_spec("fetch_noaa_nwm_streamflow")
+    spec = registration.get_spec("noaa.nwm.channel_rt")
     path = tmp_path / "channel_rt.nc"
     with netCDF4.Dataset(path, "w") as ds:
         ds.createDimension("feature_id", 4)
@@ -284,7 +284,7 @@ def test_a_netcdf_table_selects_its_rows_by_the_stated_ids_and_keeps_no_geometry
 
 
 def test_the_one_file_a_stated_instant_names_is_the_product_and_cycle_it_asks(monkeypatch):
-    spec = registration.get_spec("fetch_noaa_nwm_streamflow")
+    spec = registration.get_spec("noaa.nwm.channel_rt")
     (unit,) = features.locate(spec, {"product": "analysis_assim", "valid_time": "2026-12-10T12:34:00Z", "forecast_hour": 0})
     assert unit["url"].endswith("/nwm.20261210/analysis_assim/nwm.t12z.analysis_assim.channel_rt.tm00.conus.nc")
     (unit,) = features.locate(spec, {"product": "short_range", "valid_time": "2026-12-10T12:00:00Z", "forecast_hour": 6})
@@ -305,7 +305,7 @@ class _Bucket:
 def test_the_objects_of_a_bucket_whose_key_states_a_start_inside_the_window_are_read_in_order(monkeypatch):
     import fsspec
 
-    spec = registration.get_spec("fetch_glm_lightning")
+    spec = registration.get_spec("noaa.goes.glm")
     base = "noaa-goes19/GLM-L2-LCFA/2025/196/20/"
     bucket = _Bucket([f"{base}OR_GLM-L2-LCFA_G19_s20251962003200_e.nc", f"{base}OR_GLM-L2-LCFA_G19_s20251962000000_e.nc",
                       f"{base}OR_GLM-L2-LCFA_G19_s20251962012000_e.nc"])

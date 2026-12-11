@@ -1,4 +1,4 @@
-"""``fetch_buildings``: the Overpass footprints through the library delegate.
+"""``openstreetmap.buildings``: the Overpass footprints through the library delegate.
 
 The offline surfaces: row identity, the features parse (ways to polygons,
 relations to multipolygons, every tag kept, intersects rather than clip, junk
@@ -19,12 +19,12 @@ from shapely.geometry import Point, Polygon
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
 from trid3nt.sources._router.executors.vector_fgb import features_to_fgb_bytes
-from trid3nt.sources.socioeconomic.fetch_buildings import hooks as BH
+from trid3nt.sources.openstreetmap.buildings import hooks as BH
 from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_buildings/record.yaml"
+    / "trid3nt/sources/openstreetmap/buildings/record.yaml"
 )
 
 # An AOI wide enough to contain the synthetic footprints (~26.60-26.63, -81.87..-81.84).
@@ -78,7 +78,7 @@ def _to_gdf(b: bytes) -> gpd.GeoDataFrame:
 
 
 def test_spec_identity():
-    assert SPEC.name == "fetch_buildings" and SPEC.source_class == "buildings"
+    assert SPEC.name == "openstreetmap.buildings" and SPEC.source_class == "buildings"
     assert SPEC.error_code_prefix == "BUILDINGS"
     assert SPEC.shape == "vector-fgb" and SPEC.output.layer_type == "vector"
     assert SPEC.output.role == "input" and SPEC.output.style["kind"] == "reference"
@@ -159,4 +159,4 @@ def test_bbox_res10_quantized():
 
 def test_the_footprints_are_found_through_their_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("exposure", "fetch_buildings")
+    class_routes_to_the_match("exposure", "openstreetmap.buildings")

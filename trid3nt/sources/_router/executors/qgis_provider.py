@@ -240,7 +240,7 @@ def execute(spec: SourceSpec, params: dict[str, Any]) -> bytes:
         key=row_key(spec, params),
         provider=str(block["provider"]),
         uri=uri,
-        name=spec.name.removeprefix("fetch_"),
+        name=spec.name,
         bbox=bbox,
         mode=str(block["mode"]),
         credential=block.get("credential") or None,

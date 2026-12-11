@@ -21,8 +21,8 @@ from dataretrieval.nwis import _read_rdb
 from trid3nt.inputs.observation import Accuracy, Observation, observation
 from trid3nt.sources._router import registration
 from trid3nt.sources._router.executors.vector_fgb import apply_ingest_transforms
-from trid3nt.sources.hydrology.fetch_usgs_groundwater_levels import hooks as gw_hooks
-from trid3nt.sources.hydrology.fetch_usgs_nwis_gauges import hooks as nwis_hooks
+from trid3nt.sources.usgs.waterdata.field_measurements import hooks as gw_hooks
+from trid3nt.sources.usgs.nwis.iv import hooks as nwis_hooks
 from trid3nt.engines.pestpp import outputs, weights
 from trid3nt.engines.pestpp.authoring.control import TABLES, Observed, Parameter, write_control
 from trid3nt.engines.pestpp.errors import PestppError
@@ -30,7 +30,7 @@ from trid3nt.engines.pestpp.errors import PestppError
 _FIELDS = Path(__file__).resolve().parents[1] / "fixtures" / "fetcher_fields"
 _GLM = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp" / "glm"
 _TRIAL = Path(__file__).resolve().parents[2] / "workers" / "pestpp" / "telemac_trial.py"
-_NWIS, _GW = "fetch_usgs_nwis_gauges", "fetch_usgs_groundwater_levels"
+_NWIS, _GW = "usgs.nwis.iv", "usgs.waterdata.field_measurements"
 _FT = 0.3048
 
 

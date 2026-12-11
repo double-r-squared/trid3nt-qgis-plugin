@@ -1,0 +1,62 @@
+id: cira.rammb_slider
+docstring: "Satellite imagery over a time window: ordered RGB frames of ANY product the CIRA SLIDER viewer serves.\n\
+  \n**What it does:** Pulls the rendered RGB imagery CIRA/RAMMB SLIDER publishes for\na satellite, a sector and\
+  \ a product, across a UTC window, and returns an\nORDERED list of per-frame EPSG:4326 RGB COGs clipped to the\
+  \ AOI, each named\nwith its real UTC scan time. The frames render on the map and the scrubber\nanimates them.\
+  \ The cadence is the satellite's own: a geostationary bird scans\non a clock, so you set ``step_minutes``; a polar\
+  \ bird gives you the passes it\nflew, so you filter them with ``day_only``.\n\n**When to use:**\n- Any satellite\
+  \ timelapse: true colour, fire, dust, snow, water vapour, an\n  individual band -- geostationary minutes-to-hours,\
+  \ or polar over days.\n- A single frame: give one instant (or omit the window for the latest scan).\n- Live weather\
+  \ / fire / smoke context under a map, or a loop of an event.\n\n**When NOT to use:**\n- Raw radiances or brightness\
+  \ temperatures to compute on: these are rendered\n  pictures, so fetch the ABI archive and derive over it instead.\n\
+  - Fire pixel detections or perimeters: use the detection fetchers.\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required.\n- ``satellite`` (str, default ``\"goes-19\"``): a satellite\
+  \ the viewer serves --\n  ``\"goes-19\"`` (East), ``\"goes-18\"`` (West), ``\"himawari\"``, ``\"gk2a\"``, a\n\
+  \  Meteosat, ``\"jpss\"`` (the SNPP / NOAA-20 polar pass set). An unserved name is\n  refused with the list.\n\
+  - ``sector`` (str, default ``\"conus\"``): that satellite's sector slug. A sector\n  whose grid cannot be placed\
+  \ on the ground -- a steerable mesoscale box -- is\n  refused with the registered list.\n- ``product`` (str):\
+  \ the product AS THE SERVER NAMES IT -- e.g. ``\"geocolor\"``,\n  ``\"fire_temperature\"``, ``\"cira_natural_fire_color\"\
+  ``, ``\"band_13\"``,\n  ``\"cira_geocolor\"``. The allowed set is read from the server's own index at\n  call\
+  \ time; an unknown name is refused with the served list. Omitted, it is\n  that sector's default product.\n- ``start_utc``\
+  \ / ``end_utc`` (str): ISO-8601 UTC bounds. Equal bounds (or an\n  omitted ``start_utc``) mean ONE frame, the\
+  \ scan nearest that instant; omit\n  both for the latest scan.\n- ``step_minutes`` (int): GEOSTATIONARY only --\
+  \ the cadence to thin to.\n  Omitted, the sector's native cadence. Refused for a polar satellite.\n- ``day_only``\
+  \ (bool, default True): POLAR only -- keep passes in local\n  daylight at the AOI. Refused for a geostationary\
+  \ satellite.\n\n**Returns:** an ORDERED ``list[LayerURI]`` (ascending UTC), each a 3-band\nuint8 RGB COG (``layer_type=\"\
+  raster\"``, ``role=\"context\"``) named\n``\"<SAT> <product> step <N> <ISO>\"`` and stamped with its own validity\
+  \ window,\nwhich is what the scrubber plays.\n\nNOTE: a geostationary sector is registered through the satellite's\
+  \ own\nprojection, built from the parameters the server's index publishes for it, and a\nsub-window sector through\
+  \ a window measured against that same disk; a sector\nneither reaches is refused rather than guessed. An AOI with\
+  \ no imagery pixels\nraises a typed error."
+caveats:
+- 'model-callable, not matched: an imagery scene is not one of the classes a slot asks for, so it carries no coverage
+  row'
+- The satellite, sector and product vocabularies are read from the server's own index at call time; an unserved
+  name is refused with the list the server publishes, never silently substituted.
+- A sector is registered through the projection its pixels are linear in - the satellite's own geostationary projection
+  from the index's published parameters, or a sub-window measured against that disk - and reprojected out of it
+  onto the AOI; a sector neither reaches is refused rather than approximated.
+- The imagery is a RENDERED RGB picture, not radiances; anything computed from pixel values belongs on the raw archive
+  instead.
+- A frame with no imagery pixels over the AOI is dropped with a recorded degradation; a window where every frame
+  is empty raises a typed SATELLITE_IMAGERY_EMPTY.
+intents:
+- show me the current satellite image of the hurricane
+- display the current cloud cover over the wildfire area
+- I need current CONUS cloud imagery for the tropical cyclone
+- overlay the GOES water vapor channel on the map for synoptic context
+- show me the satellite view of this storm right now
+- I want GOES-19 infrared imagery for the storm approaching the coast
+- animate GOES GeoColor over this area for the last six hours
+- make a GOES satellite timelapse of the fire evolving over the afternoon
+- recreate the CIRA geostationary fire animation over this window at five minute cadence
+- build a scrubbable GOES fire temperature loop over this AOI and time range
+- give me the combined GeoFire loop where the active fire glows on the true-color scene
+- recreate the JPSS VIIRS Day Fire animation over a four-day window
+- animate the polar satellite passes over this area day by day
+- show every daytime VIIRS overpass of the fire as a scrubbable frame
+- animate the satellite imagery over this region and snap to whatever frames are available
+- what satellite frames are available over this window and what is their cadence
+- show the smoke plume evolving on satellite imagery over the afternoon
+- pull the Himawari or GOES imagery for this sector over this time range
+search_intents: []

@@ -1,6 +1,6 @@
 # green_ampt
 
-Recorded 2026-11-17 through `fetch_soilgrids` (ISRIC SoilGrids 2.0, depth 0-5cm, 40 x 40 cells at 0.0025 deg, EPSG:4326,
+Recorded 2026-11-17 through `isric.soilgrids` (ISRIC SoilGrids 2.0, depth 0-5cm, 40 x 40 cells at 0.0025 deg, EPSG:4326,
 percent, nodata -9999 where the model masks water), one file per fraction, nothing edited:
 
 - `baton_rouge_{sand,silt,clay}.tif` - bbox (-91.30, 30.30, -91.20, 30.40): silt loam, silty clay loam, silty clay.

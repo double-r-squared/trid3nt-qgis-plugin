@@ -54,7 +54,7 @@ def sift_subfaults(unit_sources: Mapping[str, Mapping[str, float]],
 
 
 def finite_fault_subfaults(record: Mapping[str, Any], kinematic: bool = False) -> list[dict[str, Any]]:
-    """The record ``fetch_finite_fault`` returns -> subfault statements in Clawpack's own SubFault names.
+    """The record ``usgs.comcat.finite_fault`` returns -> subfault statements in Clawpack's own SubFault names.
 
     Each published row is a subfault centre, so the specification is ``centroid``; kilometres
     become metres and the slip is the inversion's, with no rigidity or scaling applied.
@@ -88,7 +88,7 @@ PLACEMENTS = ("centroid", "slab")
 
 def moment_tensor_subfaults(record: Mapping[str, Any], *, solution: str, plane: int, relation: str, placement: str,
                             slab: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
-    """The record ``fetch_moment_tensor`` returns -> the one subfault its named solution, plane and scaling relation make.
+    """The record ``usgs.comcat.moment_tensor`` returns -> the one subfault its named solution, plane and scaling relation make.
 
     Length and width come from ``relation`` at the solution's Mw (Clawpack's definition of the scalar moment), the slip
     is M0 / (mu L W) with Clawpack's own SubFault rigidity, and strike, dip and rake are the stated plane's. ``placement``
@@ -119,7 +119,7 @@ def moment_tensor_subfaults(record: Mapping[str, Any], *, solution: str, plane: 
         from trid3nt.sources import _slab2_grids as slab2
 
         if not isinstance(slab, Mapping):
-            _refuse("MOMENT_TENSOR_PLACEMENT", "placement 'slab' reads the interface from the record fetch_slab_geometry returns: state slab.")
+            _refuse("MOMENT_TENSOR_PLACEMENT", "placement 'slab' reads the interface from the record usgs.slab2 returns: state slab.")
         try:
             depth_km = float(slab2.sample(slab2.blocks_from_record(slab), centroid["longitude"], centroid["latitude"])["depth_km"])
         except slab2.SlabError as exc:

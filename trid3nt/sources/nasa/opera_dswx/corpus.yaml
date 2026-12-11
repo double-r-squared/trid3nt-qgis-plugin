@@ -1,0 +1,42 @@
+id: nasa.opera_dswx
+docstring: "Fetch an OPERA Dynamic Surface Water Extent (DSWx) observation for a bbox.\n\n**What it does:** Searches\
+  \ the NASA Earthdata STAC catalog for the most recent\nOPERA DSWx scene covering ``bbox`` in the requested window,\
+  \ reads that scene's\nwater-classification band (``B01_WTR``) at 30 m, and returns a single-band\nuint8 Cloud-Optimized\
+  \ GeoTIFF with the product's own class palette baked in.\n``sensor=\"hls\"`` is the optical product (Harmonized\
+  \ Landsat/Sentinel-2, cloud\nlimited); ``sensor=\"s1\"`` is the Sentinel-1 SAR product, which sees through\ncloud\
+  \ and is the one that answers \"where was the water DURING the storm\".\n\nThis is an OBSERVED water extent, not\
+  \ a model result: it is the satellite's\nown classification of one overpass, so it is the natural comparison target\
+  \ for\na simulated flood extent and the natural input to a \"did this area actually\nflood\" question.\n\n**When\
+  \ to use:**\n- Observed inundation extent after a flood event (SAR for the cloudy days).\n- A validation layer\
+  \ for a modeled flood extent over the same AOI.\n- Seasonal / event water extent where a long-term statistic (JRC\
+  \ surface\n  water) is too coarse in time.\n\n**Requires an Earthdata Login.** The V1 products are served from\
+  \ an\nEDL-gated bucket. Without a ``~/.netrc`` entry for\n``urs.earthdata.nasa.gov`` this returns a typed refusal\
+  \ naming the file and\nthe host -- it never falls back to a different dataset.\n\n**Params:**\n- ``bbox`` (list[float],\
+  \ required): ``[min_lon, min_lat, max_lon, max_lat]``,\n  WGS84, at most 2 deg^2.\n- ``sensor`` (str): ``\"hls\"\
+  `` (default, optical) or ``\"s1\"`` (SAR).\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"\
+  `` bounds. Both\n  omitted -> the trailing 30 days.\n\n**Returns:** a ``LayerURI`` for a single-band uint8 COG\
+  \ of WTR class codes."
+caveats:
+- 'model-callable, not matched: an observed water extent is not hydrography a domain is read from, so it carries
+  no coverage row'
+- 'OPERA DSWx V1 assets are behind Earthdata Login: without a ~/.netrc machine entry for urs.earthdata.nasa.gov
+  this refuses by name (OPERA_DSWX_UPSTREAM_ERROR) rather than returning a fabricated layer; the cookie jar the
+  EDL redirect chain needs is configured by the executor''s read path'
+- the returned raster is the SCENE's classification, stamped with that scene's acquisition datetime -- an observation
+  at one instant, not a period composite; a window with no overpass -> OPERA_DSWX_NO_OBSERVATION
+- 'WTR class codes: 0 not-water, 1 open water, 2 partial surface water, 252 snow/ice, 253 cloud/cloud-shadow, 255
+  fill; the source''s own palette is baked into band 1'
+- published at 30 m on the MGRS/UTM grid (HLS optical and Sentinel-1 SAR alike); the AOI window is read at the source
+  cell and never sharpened -- there is no resolution lever on this source
+- AOI-scoped (<= 2 deg^2); DSWx-S1 has sparser coverage than DSWx-HLS over most of CONUS, so a short window over
+  an inland basin often has S1 scenes only near a recent acquisition
+intents:
+- observed flood extent from satellite for this area
+- where was the water actually standing after the storm
+- OPERA DSWx surface water extent for a bbox
+- radar water extent through the clouds during the flood
+- satellite observed inundation to compare against my model
+- did this neighborhood actually flood last week
+- Sentinel-1 SAR derived open water map for a basin
+- most recent surface water observation over this river reach
+search_intents: []

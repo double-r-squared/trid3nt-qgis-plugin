@@ -1,6 +1,6 @@
 # nhdplus_nldi
 
-What `fetch_nhdplus_nldi_navigate` wrote (NLDI flowlines tagged `nhdplus_comid`), copied byte for byte from the
+What `usgs.nldi.navigation` wrote (NLDI flowlines tagged `nhdplus_comid`), copied byte for byte from the
 object-store cache on 2026-11-13, nothing edited:
 
 - `etowah_release_dm_2km.fgb` - seed_point (-84.978229605, 34.207328998), direction DM, distance_km 2.0, re-recorded 2026-11-14 through the hook
@@ -17,7 +17,7 @@ Recorded from the NLDI API itself on 2026-11-13 (curl, the bytes as served):
 - `nwissite_USGS-02395000.json` - `GET /nldi/linked-data/nwissite/USGS-02395000`: the gauge on comid 6498944.
 - `linked_data_sources.json` - `GET /nldi/linked-data/`: the feature-source catalogue dataretrieval validates against.
 
-Recorded through `fetch_nhdplus_nldi_navigate` on 2026-11-13 and copied byte for byte from the object-store cache, nothing
+Recorded through `usgs.nldi.navigation` on 2026-11-13 and copied byte for byte from the object-store cache, nothing
 edited (the Willamette at Portland, all on the one 14 km flowline 23815040, digitized from its upstream end):
 
 - `willamette_release_um_3km.fgb` / `willamette_release_dm_3km.fgb` - seed_point (-122.669784, 45.518485), the
@@ -40,7 +40,7 @@ Recorded from the NLDI API itself on 2026-11-14 (the raw answers, through datare
   seed flowline alone; `missouri_dm_17_07km.json` / `missouri_um_17_07km.json` - navigation of 17.07 km (7 km plus the
   flowline's own length), four flowlines each.
 
-Copied byte for byte from the object-store cache on 2026-11-15, nothing edited (what `fetch_nhdplus_nldi_navigate` wrote for
+Copied byte for byte from the object-store cache on 2026-11-15, nothing edited (what `usgs.nldi.navigation` wrote for
 the Missouri calibration canary's asks, the release (-95.921233757, 41.257659140), reach 7 km):
 
 - `missouri_release_um_7km.fgb` / `missouri_release_dm_7km.fgb` - seed_point the release, direction UM / DM, distance_km 7.0

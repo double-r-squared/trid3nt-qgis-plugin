@@ -1,4 +1,4 @@
-"""``fetch_landcover``: NLCD read straight from the MRLC WCS, with a post-emit envelope.
+"""``mrlc.nlcd``: NLCD read straight from the MRLC WCS, with a post-emit envelope.
 
 Offline. The network edge is the one GetCoverage the ``landcover.read`` hook sends;
 every test hands it a raster body (isolated verification, not product data) and
@@ -25,14 +25,14 @@ from trid3nt.sources._fetch_common import (
 from trid3nt.sources._router import router as _router
 from trid3nt.sources._router.errors import RouterEmptyError, RouterUpstreamError
 from trid3nt.sources._router.transport import TransportUpstreamError
-from trid3nt.sources.terrain.fetch_landcover import hooks as lch
+from trid3nt.sources.mrlc.nlcd import hooks as lch
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _FORT_MYERS = [-81.95, 26.55, -81.80, 26.70]
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_landcover"]
+    return compose_specs_from_tree()["mrlc.nlcd"]
 
 
 def _synth_nlcd_bytes(bounds, arr: np.ndarray) -> bytes:
@@ -115,7 +115,7 @@ def _cache(monkeypatch):
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_landcover"
+    assert spec.name == "mrlc.nlcd"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "LANDCOVER"
     assert spec.source_class == "landcover"

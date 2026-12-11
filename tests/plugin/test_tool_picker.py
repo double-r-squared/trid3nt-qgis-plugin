@@ -41,7 +41,7 @@ class TestToolCandidatesParsing(unittest.TestCase):
         # never re-sorts).
         self.assertEqual(
             [c.tool_name for c in req.candidates],
-            ["probe_point", "assess_building_damage", "fetch_landcover"],
+            ["probe_point", "assess_building_damage", "mrlc.nlcd"],
         )
         self.assertEqual(
             req.candidates[0].summary,
@@ -150,7 +150,7 @@ class TestToolChoiceRoundTrip(unittest.TestCase):
         self.assertEqual(ev.data["stage_label"], "Data step")
         self.assertEqual(
             [c["tool_name"] for c in ev.data["candidates"]],
-            ["probe_point", "assess_building_damage", "fetch_landcover"],
+            ["probe_point", "assess_building_damage", "mrlc.nlcd"],
         )
 
     def test_pick_round_trip(self):

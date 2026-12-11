@@ -1,4 +1,4 @@
-"""``fetch_usgs_groundwater_levels`` asked a window: the dated field measurements inside it, or each well's mean.
+"""``usgs.waterdata.field_measurements`` asked a window: the dated field measurements inside it, or each well's mean.
 
 Read off a recorded real answer of the field-measurements collection over the Des Moines River ring."""
 
@@ -14,7 +14,7 @@ from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterInputError, RouterUpstreamError
 from trid3nt.sources._router.hooks import resolve_hook
 
-_SPEC = reg.get_spec("fetch_usgs_groundwater_levels")
+_SPEC = reg.get_spec("usgs.waterdata.field_measurements")
 _BODY = (Path(__file__).resolve().parents[1] / "fixtures" / "usgs_groundwater_levels"
          / "dm_field_measurements_2022q2.json").read_bytes()
 _BOX = [-93.6729, 41.6625, -93.6369, 41.6895]

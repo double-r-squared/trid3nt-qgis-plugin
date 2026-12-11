@@ -1,0 +1,132 @@
+id: noaa.dc_slr.scenarios
+stac_id: noaa/dc-slr/scenarios
+types: []
+geometry: null
+units: feet
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: noaa_slr_scenarios
+  error_prefix: NOAA_SLR_SCENARIOS
+  input_error_suffix: INPUT_INVALID
+  shape: record
+  supports_global_query: false
+  endpoints:
+    '0.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_0ft/MapServer/0
+    '0.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_0_5ft/MapServer/0
+    '1.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_1ft/MapServer/0
+    '1.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_1_5ft/MapServer/0
+    '2.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_2ft/MapServer/0
+    '2.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_2_5ft/MapServer/0
+    '3.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_3ft/MapServer/0
+    '3.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_3_5ft/MapServer/0
+    '4.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_4ft/MapServer/0
+    '4.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_4_5ft/MapServer/0
+    '5.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_5ft/MapServer/0
+    '5.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_5_5ft/MapServer/0
+    '6.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_6ft/MapServer/0
+    '6.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_6_5ft/MapServer/0
+    '7.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_7ft/MapServer/0
+    '7.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_7_5ft/MapServer/0
+    '8.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_8ft/MapServer/0
+    '8.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_8_5ft/MapServer/0
+    '9.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_9ft/MapServer/0
+    '9.5':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_9_5ft/MapServer/0
+    '10.0':
+      url: https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_10ft/MapServer/0
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    scenario_ft:
+      type: enum
+      required: false
+      default: 1.0
+      values:
+      - 0.0
+      - 0.5
+      - 1.0
+      - 1.5
+      - 2.0
+      - 2.5
+      - 3.0
+      - 3.5
+      - 4.0
+      - 4.5
+      - 5.0
+      - 5.5
+      - 6.0
+      - 6.5
+      - 7.0
+      - 7.5
+      - 8.0
+      - 8.5
+      - 9.0
+      - 9.5
+      - 10.0
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    endpoint_by_param:
+      param: scenario_ft
+      map:
+        0.0: '0.0'
+        0.5: '0.5'
+        1.0: '1.0'
+        1.5: '1.5'
+        2.0: '2.0'
+        2.5: '2.5'
+        3.0: '3.0'
+        3.5: '3.5'
+        4.0: '4.0'
+        4.5: '4.5'
+        5.0: '5.0'
+        5.5: '5.5'
+        6.0: '6.0'
+        6.5: '6.5'
+        7.0: '7.0'
+        7.5: '7.5'
+        8.0: '8.0'
+        8.5: '8.5'
+        9.0: '9.0'
+        9.5: '9.5'
+        10.0: '10.0'
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

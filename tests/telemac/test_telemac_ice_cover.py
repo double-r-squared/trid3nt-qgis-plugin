@@ -151,7 +151,7 @@ def _sheet(monkeypatch, **floor):
     record = weather(
         {"type": "FeatureCollection",
          "features": [_observation(hour) for hour in range(_WEEK_HOURS)]},
-        fields=get_spec("fetch_asos_metar").fields, near=_STATION, at=_OPENS, window_s=floor.get("DURATION", 604800.0))
+        fields=get_spec("iem.asos").fields, near=_STATION, at=_OPENS, window_s=floor.get("DURATION", 604800.0))
     return fill(template.STEERING, **floor,
                 params={"event_time": _OPENS}, settled={
         "TITLE": "DOMAIN", "TIME_STEP": 5.0, "INITIAL_CONDITIONS": "CONSTANT DEPTH",

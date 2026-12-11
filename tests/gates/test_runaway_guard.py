@@ -50,7 +50,7 @@ def test_the_turn_bounds_are_settings_and_the_watchdog_a_constant(user_settings)
 
 def test_loop_watchdog_trips_on_identical_repeats():
     wd = LoopWatchdog(threshold=3)
-    sig = [("fetch_dem", "h1")]
+    sig = [("usgs.three_dep.one_3_arcsec", "h1")]
     assert wd.record_round(sig) is None  # 1
     assert wd.record_round(sig) is None  # 2
     assert wd.record_round(sig) == ABORT_LOOP_WATCHDOG  # 3 -> trip
@@ -59,7 +59,7 @@ def test_loop_watchdog_trips_on_identical_repeats():
 
 def test_loop_watchdog_resets_on_progress_and_variation():
     wd = LoopWatchdog(threshold=3)
-    sig = [("fetch_dem", "h1")]
+    sig = [("usgs.three_dep.one_3_arcsec", "h1")]
     wd.record_round(sig)
     wd.record_round(sig)
     # A producing round (made_progress) resets the no-progress streak.
@@ -122,7 +122,7 @@ async def test_wall_clock_guard_aborts_a_slow_turn(monkeypatch, fake_llm, user_s
     from trid3nt_contracts import new_ulid
 
     fake_llm.on_call(
-        lambda i, _c: _fake_call_chunk("fetch_dem", {"bbox": [0, 0, 1, 1]}, f"c{i + 1}")
+        lambda i, _c: _fake_call_chunk("usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, f"c{i + 1}")
     )
 
     dispatched = 0
@@ -163,7 +163,7 @@ async def test_step_cap_guard_aborts_a_varied_runaway(monkeypatch, fake_llm, use
     # A different tool+args each round so the loop watchdog never trips --
     # only the STEP CAP can stop this runaway.
     fake_llm.on_call(
-        lambda i, _c: _fake_call_chunk("fetch_dem", {"n": i + 1}, f"c{i + 1}")
+        lambda i, _c: _fake_call_chunk("usgs.three_dep.one_3_arcsec", {"n": i + 1}, f"c{i + 1}")
     )
 
     dispatched = 0
@@ -195,7 +195,7 @@ async def test_zero_turn_seconds_is_no_wall_clock_limit(monkeypatch, fake_llm, u
     from trid3nt_contracts import new_ulid
 
     fake_llm.on_call(
-        lambda i, _c: _fake_call_chunk("fetch_dem", {"n": i + 1}, f"c{i + 1}")
+        lambda i, _c: _fake_call_chunk("usgs.three_dep.one_3_arcsec", {"n": i + 1}, f"c{i + 1}")
     )
     dispatched = 0
 
@@ -268,7 +268,7 @@ async def test_watchdog_reads_the_args_not_only_the_tool(monkeypatch, fake_llm):
         return {"ok": True}
 
     async def _run(args_for) -> list[str]:
-        fake_llm.on_call(lambda i, _c: _fake_call_chunk("fetch_dem", args_for(i), f"c{i + 1}"))
+        fake_llm.on_call(lambda i, _c: _fake_call_chunk("usgs.three_dep.one_3_arcsec", args_for(i), f"c{i + 1}"))
         sock = _FakeSocket()
         state = SessionState(session_id=new_ulid())
         with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_invoke), \

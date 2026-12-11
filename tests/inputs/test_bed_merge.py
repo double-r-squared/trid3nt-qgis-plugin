@@ -306,11 +306,11 @@ def test_a_fetched_layer_carries_the_datum_and_the_quantity_its_row_states():
 
     main._import_tools_registry()
     box = {"bbox": [-82.47, 42.88, -82.40, 42.99]}
-    chart = build_layer_uri(get_spec("fetch_chs_nonna"), box, "s3://b/c.tif")
+    chart = build_layer_uri(get_spec("chs.nonna_10"), box, "s3://b/c.tif")
     assert (chart.vertical_datum, chart.quantity) == ("lwd_igld85", "elevation")
-    terrain = build_layer_uri(get_spec("fetch_dem"), box, "s3://b/d.tif")
+    terrain = build_layer_uri(get_spec("usgs.three_dep.one_3_arcsec"), box, "s3://b/d.tif")
     assert (terrain.vertical_datum, terrain.quantity) == ("NAVD88", "elevation")
-    survey = build_layer_uri(get_spec("fetch_ehydro_surveys"), box, "s3://b/e.fgb")
+    survey = build_layer_uri(get_spec("usace.ehydro.survey_data"), box, "s3://b/e.fgb")
     assert survey.quantity == "depth_below_datum"
 
 
@@ -345,7 +345,7 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
     from trid3nt.routines.to_datum import to_datum
     from trid3nt.routines.to_elevation import to_elevation
 
-    spec = compose_specs_from_tree()["fetch_ehydro_surveys"]
+    spec = compose_specs_from_tree()["usace.ehydro.survey_data"]
     rows = gpd.GeoDataFrame(
         {"elevationDatum": ["CRD"] * 2, "elevationUOM": ["meter"] * 2, "Z_depth": [5.0, 5.0]},
         geometry=[Point(-122.67, 45.52), Point(-122.68, 45.53)], crs="EPSG:4326")
@@ -368,8 +368,8 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
     monkeypatch.setattr(qgis, "run_in_session", _session)
     monkeypatch.setattr(storage, "_CLIENT", fake_s3)
     registry = get_uri_registry("three-fields")
-    registry.register_tool_result("fetch_ehydro_surveys", fetched)
-    registry.register_tool_result("fetch_dem", _terrain())
+    registry.register_tool_result("usace.ehydro.survey_data", fetched)
+    registry.register_tool_result("usgs.three_dep.one_3_arcsec", _terrain())
     token = activate_registry(registry)
     try:
         gridded = asyncio.run(qgis.run_qgis_algorithm(

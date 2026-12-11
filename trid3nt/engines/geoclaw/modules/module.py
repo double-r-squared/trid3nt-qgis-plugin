@@ -214,7 +214,7 @@ def sift_fault(value: Any, *, run: Mapping[str, Any]
                ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """The rupture of a SIFT scenario as a dtopo file: SiftFault({unit_sources, slips, spacing, buffer, times}).
 
-    ``unit_sources`` is the record ``fetch_sift_unit_sources`` returns for the unit sources the scenario
+    ``unit_sources`` is the record ``noaa.pmel.sift_unit_sources`` returns for the unit sources the scenario
     names, ``slips`` the metres each slips by name, ``spacing`` and ``buffer`` the dtopo node spacing and
     the margin around the rupture in degrees, ``times`` the instants it is written at. Each unit source
     becomes a Fault subfault and the grid is the one Clawpack's ``create_dtopo_xy`` lays around them.
@@ -234,7 +234,7 @@ def sift_fault(value: Any, *, run: Mapping[str, Any]
     table = table.get("unit_sources") if isinstance(table, Mapping) else None
     slips = value["slips"]
     if not isinstance(table, Mapping) or not isinstance(slips, Mapping) or not slips:
-        _refuse("SIFT_UNSTATED", "SiftFault takes the record fetch_sift_unit_sources returns and a mapping "
+        _refuse("SIFT_UNSTATED", "SiftFault takes the record noaa.pmel.sift_unit_sources returns and a mapping "
                 "of unit-source name to slip in metres.")
     from ..authoring.dtopo import dtopo_axes, sift_subfaults
 
@@ -254,7 +254,7 @@ def finite_fault(value: Any, *, run: Mapping[str, Any]
                  ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """A real earthquake's published slip as a dtopo file: FiniteFault({finite_fault, spacing, buffer, times}).
 
-    ``finite_fault`` is the record ``fetch_finite_fault`` returns; each of its subfaults becomes a Fault subfault
+    ``finite_fault`` is the record ``usgs.comcat.finite_fault`` returns; each of its subfaults becomes a Fault subfault
     at the slip the inversion states, and ``spacing``, ``buffer`` and ``times`` are as SiftFault's. A rupture
     another composite already wrote refuses: one run has one rupture. ``event_id`` names the event whose record the
     workflow fetches when ``finite_fault`` is the name of a run value it holds nothing under; the composite reads
@@ -314,7 +314,7 @@ def slab_fault(value: Any, *, run: Mapping[str, Any]
                ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """A rupture on the real subduction interface as a dtopo file: SlabFault({slab, longitude, latitude, anchor, length, width, subfault_length, subfault_width, rake, slip, spacing, buffer, times}).
 
-    ``slab`` is the record ``fetch_slab_geometry`` returns over the rupture; the rectangle is ``length`` along strike
+    ``slab`` is the record ``usgs.slab2`` returns over the rupture; the rectangle is ``length`` along strike
     and ``width`` down dip in metres, anchored at the stated point as the midpoint of its top edge (``anchor`` 'top')
     or its centre ('centre'), and it must divide into whole subfaults of ``subfault_length`` x ``subfault_width``.
     Each subfault reads depth, strike and dip from Slab2 at its own centre; ``rake`` (degrees) and ``slip`` (metres)
@@ -358,10 +358,10 @@ def moment_tensor_fault(value: Any, *, run: Mapping[str, Any]
                         ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """A magnitude-only source as a rupture through a named published scaling relation: MomentTensorFault({moment_tensor, solution, plane, relation, placement, [slab], spacing, buffer, times}).
 
-    ``moment_tensor`` is the record ``fetch_moment_tensor`` returns; ``solution`` names one of its products by code,
+    ``moment_tensor`` is the record ``usgs.comcat.moment_tensor`` returns; ``solution`` names one of its products by code,
     ``plane`` (1 or 2) the nodal plane that ruptured and ``relation`` the published regression (see
     ``helpers/scaling.py``) that sizes it from the solution's Mw; none is picked. The rupture is one rectangle at the
-    published centroid (``placement`` 'centroid') or at the depth the ``slab`` record (``fetch_slab_geometry``) reads
+    published centroid (``placement`` 'centroid') or at the depth the ``slab`` record (``usgs.slab2``) reads
     at that centroid ('slab'), slipped uniformly M0 / (mu L W) with Clawpack's rigidity. A magnitude outside the
     relation's fitted range refuses. Static; ``spacing``, ``buffer`` and ``times`` are as SiftFault's."""
     if not isinstance(value, Mapping):
@@ -388,7 +388,7 @@ def moment_tensor_fault(value: Any, *, run: Mapping[str, Any]
     return keywords, _pointed(files, {"kind": "centroid", "subfault": 1})
 
 
-#: What one Storm statement carries: the points fetch_storm_tracks_ibtracs returns, and the name and season of the storm the workflow fetches them for.
+#: What one Storm statement carries: the points noaa.ncei.ibtracs returns, and the name and season of the storm the workflow fetches them for.
 _STORM = ("storm_tracks", "storm_name", "season")
 
 
@@ -396,7 +396,7 @@ def storm(value: Any, *, run: Mapping[str, Any]
           ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     """One real storm's track as the surge storm file: Storm({storm_tracks, storm_name, season}).
 
-    ``storm_tracks`` is the points document ``fetch_storm_tracks_ibtracs`` returns for one storm; ``storm_name`` and ``season``
+    ``storm_tracks`` is the points document ``noaa.ncei.ibtracs`` returns for one storm; ``storm_name`` and ``season``
     name that storm for the workflow's fetch. The fixes spanning CLAW_T0 to CLAW_TFINAL are written in GeoClaw's storm
     format in SI units, counted from the run's event_time (unstated, the storm's last landfall); Clawpack's writer omits
     a fix with no radius of maximum wind and gives one with no outer radius 500 km, both said on the review card. The wind model is SURGE_STORM_SPECIFICATION_TYPE's, by its name."""
@@ -407,7 +407,7 @@ def storm(value: Any, *, run: Mapping[str, Any]
         _refuse("STORM_UNSTATED", f"Storm states {', '.join(extra)}; it takes {', '.join(_STORM)}.")
     if value.get("storm_tracks") is None:
         _refuse("STORM_UNSTATED", "Storm states no storm_tracks: state the name and season of the storm, or hand it the "
-                "points fetch_storm_tracks_ibtracs returns.")
+                "points noaa.ncei.ibtracs returns.")
     if run.get("SURGE_STORM_FILE") is not None:
         _refuse("STORM_FILE_STATED", "SURGE_STORM_FILE is stated beside Storm: Storm states the storm file, so remove "
                 "the keyword or the composite.")

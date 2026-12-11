@@ -98,10 +98,10 @@ def main() -> int:
         )
         # Proof 2: a fetch that publishes + materializes a layer.
         _summarize(
-            "PROOF 2  !run fetch_dem(bbox=..., source=3dep)",
+            "PROOF 2  !run usgs.three_dep.one_3_arcsec(bbox=..., source=3dep)",
             _run(
                 client,
-                "!run fetch_dem(bbox=[-105.30, 39.99, -105.20, 40.05], source=\"3dep\")",
+                "!run usgs.three_dep.one_3_arcsec(bbox=[-105.30, 39.99, -105.20, 40.05], source=\"3dep\")",
             ),
         )
         # Proof 3: the typed unknown-tool error.

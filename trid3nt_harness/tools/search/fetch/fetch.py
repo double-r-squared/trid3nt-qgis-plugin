@@ -77,7 +77,7 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
         raise FetchArgError(
             f"{', '.join(repr(k) for k in stray)} goes inside "
             + ("edits: fetch('S1', edits={...})." if SOURCE_HANDLE_RE.match(named)
-               else "args: fetch(source='fetch_x', args={...}), or a find_sources row's handle: fetch('S1')."))
+               else "args: fetch(source='publisher.dataset', args={...}), or a find_sources row's handle: fetch('S1')."))
     if SOURCE_HANDLE_RE.match(named):
         if params.get("args"):
             raise FetchArgError(f"{named} takes edits={{...}}, not args: its request is already filled.")
@@ -86,7 +86,7 @@ def resolve_fetch(params: Mapping[str, Any], held: Any = None) -> tuple[str, dic
         if params.get("edits"):
             raise FetchArgError("edits change a find_sources row: pass its handle, e.g. fetch('S1', edits={...}).")
         sources = sorted(CATALOGS["source"])
-        name = named if named in sources else f"fetch_{named}"
+        name = named
         if name not in sources:
             near = difflib.get_close_matches(named, sources, n=_NEAREST, cutoff=0.5)
             raise FetchSourceError(

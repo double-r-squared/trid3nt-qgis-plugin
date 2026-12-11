@@ -20,9 +20,9 @@ _TYPED = "typed-test-key-4471"
 def main() -> int:
     app = QApplication(sys.argv)
     payload = {
-        "warning_id": "01J000000000000000000000AA", "tool_name": "fetch_airnow_air_quality",
+        "warning_id": "01J000000000000000000000AA", "tool_name": "epa.airnow.aq_data",
         "options": ["proceed", "narrow_scope", "cancel"], "recommendation": "key",
-        "param_sheet": {"workflow": "fetch_airnow_air_quality", "title": "EPA AirNow key is needed",
+        "param_sheet": {"workflow": "epa.airnow.aq_data", "title": "EPA AirNow key is needed",
                         "rows": [{"name": "airnow", "value": None, "secret": "required",
                                   "source_badge": "EPA AirNow"}]},
     }

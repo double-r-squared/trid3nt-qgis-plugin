@@ -1,4 +1,4 @@
-"""``fetch_storm_tracks_ibtracs`` and ``fetch_storm_tracks_nhc_current``: records of the fixes each publisher states.
+"""``noaa.ncei.ibtracs`` and ``noaa.nhc.current_storms``: records of the fixes each publisher states.
 
 The rows declare where their features come from (files stated over the ground they hold, an index of storms under advisory)
 and the clauses an ask states; the reading is the features executor's, tested beside it. What these rows state is that the
@@ -15,13 +15,13 @@ SOURCE_ENTRIES = CATALOGS["source"]
 
 
 def test_storm_tracks_registered_with_expected_metadata() -> None:
-    for name in ("fetch_storm_tracks_ibtracs", "fetch_storm_tracks_nhc_current"):
+    for name in ("noaa.ncei.ibtracs", "noaa.nhc.current_storms"):
         md = SOURCE_ENTRIES[name].metadata
         assert (md.ttl_class, md.source_class, md.cacheable) == ("dynamic-1h", "storm_tracks", True)
 
 
 def test_the_historical_row_states_its_files_over_the_ground_they_hold() -> None:
-    spec = get_spec("fetch_storm_tracks_ibtracs")
+    spec = get_spec("noaa.ncei.ibtracs")
     assert spec.hooks is None and spec.ingest["access"] == "features"
     files = spec.ingest["features"]["files"]
     assert {_file_name(f["url"]) for f in files} == {
@@ -32,7 +32,7 @@ def test_the_historical_row_states_its_files_over_the_ground_they_hold() -> None
 
 
 def test_the_active_row_reads_the_feed_and_the_points_layer_of_each_forecast() -> None:
-    spec = get_spec("fetch_storm_tracks_nhc_current")
+    spec = get_spec("noaa.nhc.current_storms")
     index = spec.ingest["features"]["index"]
     assert spec.hooks is None and (index["records"], index["link"]) == ("activeStorms", "forecastTrack.zipFile")
     assert spec.ingest["features"]["read"]["layer_suffix"] == "_pts"
@@ -44,7 +44,7 @@ def test_the_window_is_the_callers_and_a_missing_bbox_refuses_before_any_read() 
     from trid3nt.sources._router.errors import RouterInputError
 
     with pytest.raises(RouterInputError):
-        validate_params(get_spec("fetch_storm_tracks_ibtracs"), {"storm_name": "IKE"})
+        validate_params(get_spec("noaa.ncei.ibtracs"), {"storm_name": "IKE"})
 
 
 def _file_name(url: str) -> str:

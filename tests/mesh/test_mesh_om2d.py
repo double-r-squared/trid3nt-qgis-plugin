@@ -347,7 +347,7 @@ def test_a_library_op_after_the_bed_runs_in_its_own_call_over_the_current_mesh(
     _no_fetch_bed(monkeypatch)
     mesh = OM2D.build(_recipe(ops=[
         mesh_op("delete_boundary_faces"),
-        mesh_op("set_bed", source="fetch_cudem"),
+        mesh_op("set_bed", source="noaa.ncei.cudem.one_9_arcsec"),
         mesh_op("identify_ocean_boundary_sections", depth_threshold=-10.0)]))
 
     ops = [op for op, _cfg in sent["configs"]]
@@ -366,7 +366,7 @@ def test_a_recipe_that_never_asks_opens_no_boundary(monkeypatch, tmp_path):
     """An inland domain has no open boundary, which is an answer not an omission."""
     sent = _stub_om2d(monkeypatch, tmp_path)
     _no_fetch_bed(monkeypatch)
-    mesh = OM2D.build(_recipe(ops=[mesh_op("set_bed", source="fetch_cudem")]))
+    mesh = OM2D.build(_recipe(ops=[mesh_op("set_bed", source="noaa.ncei.cudem.one_9_arcsec")]))
     assert "open_boundary_sections" not in \
         mesh.meta["artifact"]["open_boundary_info"]
     assert mesh.meta["boundary_roles"] == {}
@@ -383,7 +383,7 @@ def test_an_op_that_renumbers_after_a_primitive_refuses_by_name(
     _no_fetch_bed(monkeypatch)
     with pytest.raises(MeshToolError) as excinfo:
         OM2D.build(_recipe(ops=[
-            mesh_op("set_bed", source="fetch_cudem"),
+            mesh_op("set_bed", source="noaa.ncei.cudem.one_9_arcsec"),
             mesh_op("laplacian2")]))
     assert excinfo.value.error_code == "MESH_OP_RENUMBERED_AFTER_BED"
     assert "laplacian2" in str(excinfo.value)

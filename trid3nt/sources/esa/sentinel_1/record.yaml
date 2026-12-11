@@ -1,0 +1,101 @@
+id: esa.sentinel_1
+stac_id: esa/sentinel-1
+types: []
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: sentinel1_sar
+  error_prefix: SENTINEL1
+  shape: raster-cog
+  supports_global_query: false
+  empty_error_suffix: NO_IMAGERY
+  endpoints:
+    data:
+      url: https://planetarycomputer.microsoft.com/api/stac/v1
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    start_date:
+      type: iso_date
+      schema_optional: true
+    end_date:
+      type: iso_date
+      schema_optional: true
+    polarization:
+      type: enum
+      values:
+      - vv
+      - vh
+      default: vv
+      lowercase: true
+      error_suffix: POLARIZATION_INVALID
+    collection:
+      type: str
+      default: sentinel-1-rtc
+  gates:
+    max_bbox_deg2: 0.5
+  ingest:
+    access: stac
+    render: float
+    native_cell_m: 10.0
+    stac:
+      root: https://planetarycomputer.microsoft.com/api/stac/v1
+      sign: planetary_computer
+      datetime_window: true
+      default_window_days: 90
+      select:
+        mode: coverage
+      param_error_suffix: COLLECTION_INVALID
+      collection_by_param:
+        param: collection
+        map:
+          sentinel-1-rtc: sentinel-1-rtc
+          sentinel-1-grd: sentinel-1-grd
+      product_aliases:
+        sentinel-1-rtc: sentinel-1-rtc
+        sentinel-1-grd: sentinel-1-grd
+        rtc: sentinel-1-rtc
+        grd: sentinel-1-grd
+        sentinel1-rtc: sentinel-1-rtc
+        sentinel1-grd: sentinel-1-grd
+        s1-rtc: sentinel-1-rtc
+        s1-grd: sentinel-1-grd
+      asset_by_param:
+        param: polarization
+        map:
+          vv: vv
+          vh: vh
+    transform:
+      log10_db: true
+    serialize:
+      nodata: -9999.0
+      dtype: float32
+  normalize:
+    crs: EPSG:4326
+    units_by_param:
+      param: polarization
+      map:
+        vv: VV gamma0 backscatter (dB)
+        vh: VH gamma0 backscatter (dB)
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    style:
+      kind: continuous
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 40.0
+    floor_mb: 0.25

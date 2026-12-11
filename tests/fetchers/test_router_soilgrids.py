@@ -1,4 +1,4 @@
-"""``fetch_soilgrids``: the projected-window access mode.
+"""``isric.soilgrids``: the projected-window access mode.
 
 The mosaic is windowed in ITS OWN projection - bounds transformed, densified and
 padded - then read through the coalescing transport, reprojected to degrees and
@@ -27,13 +27,13 @@ _BBOX = (-91.30, 30.30, -91.25, 30.35)
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_soilgrids"]
+    return compose_specs_from_tree()["isric.soilgrids"]
 
 
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_soilgrids"
+    assert spec.name == "isric.soilgrids"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "SOILGRIDS"
     assert spec.input_error_suffix == "INPUT_INVALID"
@@ -50,7 +50,7 @@ def test_spec_identity(spec):
 
 def test_metadata_flags_twin_identical(spec):
     m = synthesize_metadata(spec)
-    assert m.name == "fetch_soilgrids"
+    assert m.name == "isric.soilgrids"
     assert m.ttl_class == "static-30d"
     assert m.source_class == "soilgrids"
     assert m.cacheable is True

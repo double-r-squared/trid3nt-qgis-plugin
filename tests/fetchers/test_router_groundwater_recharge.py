@@ -1,4 +1,4 @@
-"""``fetch_groundwater_recharge``: two published recharge grids, each read as published from its release.
+"""``usgs.conus_groundwater_recharge``: two published recharge grids, each read as published from its release.
 
 Offline: the row identity, the per-source release and units, the region gate, the nodata honesty of each
 source, and the encodings the caveats CLAIM. The release reader itself is in test_router_release."""
@@ -25,7 +25,7 @@ _BBOX = [-93.70, 41.86, -93.20, 42.21]
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_groundwater_recharge"]
+    return compose_specs_from_tree()["usgs.conus_groundwater_recharge"]
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def published(monkeypatch, tmp_path):
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_groundwater_recharge"
+    assert spec.name == "usgs.conus_groundwater_recharge"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "RECHARGE"
     assert spec.input_error_suffix == "INPUT_INVALID"
@@ -56,7 +56,7 @@ def test_spec_identity(spec):
 
 def test_metadata_flags(spec):
     m = synthesize_metadata(spec)
-    assert m.name == "fetch_groundwater_recharge"
+    assert m.name == "usgs.conus_groundwater_recharge"
     assert m.source_class == "groundwater_recharge"
     assert m.ttl_class == "static-30d"
     assert m.cacheable is True
@@ -86,7 +86,7 @@ def test_the_spec_declares_how_its_raster_is_drawn(spec):
 
 def test_the_recharge_grid_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("aquifer property", "fetch_groundwater_recharge")
+    class_routes_to_the_match("aquifer property", "usgs.conus_groundwater_recharge")
 def test_each_source_reads_its_own_published_release_in_the_units_the_publisher_states(spec):
     rows = spec.ingest["release"]["by_param"]["map"]
     assert set(rows) == {"reitz_2017", "wolock_2003"}

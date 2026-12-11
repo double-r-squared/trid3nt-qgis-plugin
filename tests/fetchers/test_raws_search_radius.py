@@ -1,4 +1,4 @@
-"""``fetch_raws_weather``'s discovery radius: the request bbox grown by search_radius_km.
+"""``iem.raws``'s discovery radius: the request bbox grown by search_radius_km.
 
 A RAWS sits on a ridge tens of kilometres from the water a question is about, so the
 box stations are LOOKED FOR in is wider than the box asked about, and the stations are
@@ -12,7 +12,7 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.weather.fetch_raws_weather import hooks as raws
+from trid3nt.sources.iem.raws import hooks as raws
 
 #: The Willamette reach at Portland - a bbox with no RAWS in it at all.
 _REACH_BBOX = [-122.68697, 45.515863, -122.66549, 45.539677]
@@ -20,7 +20,7 @@ _REACH_BBOX = [-122.68697, 45.515863, -122.66549, 45.539677]
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_raws_weather"]
+    return compose_specs_from_tree()["iem.raws"]
 
 
 def _params(**over):

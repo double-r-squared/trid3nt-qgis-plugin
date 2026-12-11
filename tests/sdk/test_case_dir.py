@@ -32,7 +32,7 @@ _DYE = dict(
             "runs": [
                 {"type": "inflow", "start": [-122.6769, 45.5153], "end": [-122.6769, 45.5198]},
                 {"type": "outflow", "start": [-122.6615, 45.5153], "end": [-122.6615, 45.5198]}]},
-    bed={"source": "fetch_etopo"})
+    bed={"source": "noaa.ncei.etopo_2022"})
 
 #: One process of the case: the bed's fetch answered by a raster the script writes (or refused, to show none is
 #: made), the solve stopped once the deck is staged; it prints what was fetched, each staged deck and the lock.
@@ -127,12 +127,12 @@ def test_a_bare_name_is_that_directory_under_the_case_root_with_the_layout(tmp_p
 def test_a_replay_of_the_moved_case_in_a_fresh_process_fetches_nothing_and_stages_the_same_deck(first_run, tmp_path):
     """The replay is moved without its cache, so it builds the mesh again: the deck is the same bytes, geometry included."""
     root, first, persistence = first_run
-    assert first["fetched"] == ["fetch_etopo"] and first["ready"] and first["code"] == "STOPPED_AT_THE_DECK"
+    assert first["fetched"] == ["noaa.ncei.etopo_2022"] and first["ready"] and first["code"] == "STOPPED_AT_THE_DECK"
     lock = json.loads(first["lock"])
     (pin,) = lock["fetched"].values()
-    assert pin["source"] == "fetch_etopo" and all((root / path).is_file() for path in pin["files"])
+    assert pin["source"] == "noaa.ncei.etopo_2022" and all((root / path).is_file() for path in pin["files"])
     bed = lock["models"]["telemac_dye_release"]["inputs"]["bed"]
-    assert bed["source"] == "fetch_etopo" and bed["uri"].startswith("data/") and bed["sha256"] == sha256_of(root / bed["uri"])
+    assert bed["source"] == "noaa.ncei.etopo_2022" and bed["uri"].startswith("data/") and bed["sha256"] == sha256_of(root / bed["uri"])
     moved = tmp_path / "elsewhere" / "dye"
     shutil.copytree(root, moved, ignore=shutil.ignore_patterns("cache"))
     # The case stands only where it was moved to while the replay runs: nothing of it is read off the old place.
@@ -174,7 +174,7 @@ def test_a_pinned_file_gone_is_fetched_again_and_refused_where_its_bytes_differ(
     monkeypatch.setattr(router, "_keyed", fetch)
     from trid3nt.sources._router.registration import get_spec
 
-    spec = get_spec("fetch_etopo")
+    spec = get_spec("noaa.ncei.etopo_2022")
     with c.bound():
         first = router.route(spec, {"bbox": [0, 0, 1, 1], "purpose": "a control"})
     (pin,) = c.lock.data["fetched"].values()
@@ -240,7 +240,7 @@ def test_link_serves_the_tree_at_its_relative_paths_and_pack_brings_every_pin_ba
     from trid3nt.sources._router.registration import get_spec
 
     with c.bound():
-        router.route(get_spec("fetch_etopo"), {"bbox": [0, 0, 1, 1]})
+        router.route(get_spec("noaa.ncei.etopo_2022"), {"bbox": [0, 0, 1, 1]})
     served = _Served()
     monkeypatch.setattr(storage, "served_client", lambda: served)
     assert c.link("s3://bucket/cases/linked") == "s3://bucket/cases/linked"
@@ -277,7 +277,7 @@ def test_pack_replays_chain_checkpoints_at_their_case_relative_paths(tmp_path, m
     monkeypatch.setattr(storage, "served_client", lambda: served)
     monkeypatch.setattr(TelemacWorkflow, "prepare", Workflow.prepare)
     c = case(tmp_path / "original")
-    surface = find("terrain").fetch("fetch_dem").pipe(_chain_depth, to="inputs/depth")
+    surface = find("terrain").fetch("usgs.three_dep.one_3_arcsec").pipe(_chain_depth, to="inputs/depth")
     async def fake_source(*_args):
         return {"depth": 4}
 

@@ -1,4 +1,4 @@
-"""``fetch_noaa_coops_datums``: the nearest station publishing MHW AND NAVD88, and the tie it states.
+"""``noaa.coops.datums``: the nearest station publishing MHW AND NAVD88, and the tie it states.
 
 The catalog is read whole and the in-reach stations' datum pages read nearest-first, so a
 nearer station publishing only one of the two heights is passed over rather than substituted.
@@ -22,7 +22,7 @@ from trid3nt.sources._router.errors import (
 from trid3nt.sources._router.hooks import station_tie
 from trid3nt.sources._router.spec import compose_specs_from_tree
 from trid3nt.sources._router.transport.errors import TransportError
-from trid3nt.sources.ocean.fetch_noaa_coops_datums import hooks as datums
+from trid3nt.sources.noaa.coops.datums import hooks as datums
 
 #: The Chignik seed and the stations CO-OPS keeps within 600 km of it, at the
 #: coordinates the live catalog publishes. Sand Point is 0.1 km away and states
@@ -57,12 +57,12 @@ _PAGES = {
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_noaa_coops_datums"]
+    return compose_specs_from_tree()["noaa.coops.datums"]
 
 
 @pytest.fixture(scope="module")
 def offset_spec():
-    return compose_specs_from_tree()["fetch_noaa_coops_datums"]
+    return compose_specs_from_tree()["noaa.coops.datums"]
 
 
 class _Coops:

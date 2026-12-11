@@ -86,7 +86,7 @@ def served(tmp_path, monkeypatch):
 
 
 def _spec(archive, **release_keys):
-    base = get_spec("fetch_water_table_depth")
+    base = get_spec("usgs.conus_surficial_groundwater.water_table_depth")
     release_row = {"doi": _DOI, "citation": "Test, 2020", "archive": archive, "member": _MEMBER, **release_keys}
     return base.model_copy(update={"ingest": {"access": "release", "release": release_row}})
 
@@ -203,7 +203,7 @@ def test_a_window_past_the_cell_ceiling_refuses_naming_the_ceiling(served, monke
 
 def test_a_release_keyed_by_a_param_reads_the_release_that_param_names(served):
     archive, _, calls = served
-    spec = get_spec("fetch_groundwater_recharge")
+    spec = get_spec("usgs.conus_groundwater_recharge")
     spec = spec.model_copy(update={"ingest": {"access": "release", "release": {"by_param": {
         "param": "source", "map": {"reitz_2017": {"doi": _DOI, "archive": archive, "member": _MEMBER},
                                    "wolock_2003": {"doi": _DOI, "archive": archive, "member": "Output/absent.tif"}}}}}})
@@ -220,7 +220,7 @@ def test_the_store_is_the_releases_root_setting_else_the_config_home(tmp_path, m
     assert release.releases_root() == tmp_path / "elsewhere"
 
 
-@pytest.mark.parametrize("name", ["fetch_water_table_depth", "fetch_aquifer_transmissivity", "fetch_groundwater_recharge"])
+@pytest.mark.parametrize("name", ["usgs.conus_surficial_groundwater.water_table_depth", "usgs.conus_surficial_groundwater.transmissivity", "usgs.conus_groundwater_recharge"])
 def test_the_groundwater_records_read_a_published_release_and_name_no_object_store(name):
     spec = get_spec(name)
     assert spec.ingest["access"] == "release"

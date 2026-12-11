@@ -459,7 +459,7 @@ def test_a_need_and_a_producer_on_one_row_is_refused_at_declaration():
 
     with pytest.raises(DeclarationError, match="a row is satisfied one way"):
         class DATA:
-            bed = Input(BED, producer=tool("fetch_dem")).find("bathymetry")
+            bed = Input(BED, producer=tool("usgs.three_dep.one_3_arcsec")).find("bathymetry")
 
         declared(DATA)
 
@@ -736,7 +736,7 @@ def test_a_gauge_row_naming_no_point_takes_the_site_nearest_the_question_s_seed(
     order, whose first site here is Richland Creek 30 km up a tributary."""
     from trid3nt.sources._router.registration import get_spec
 
-    row = next(r for r in get_spec("fetch_usgs_nwis_gauges").coverage
+    row = next(r for r in get_spec("usgs.nwis.iv").coverage
                if r.data_class == need)
     env = fill._Env(run=dict(release=list(_ETOWAH_RELEASE),
                              event_time="2026-09-21T23:00:00Z"),

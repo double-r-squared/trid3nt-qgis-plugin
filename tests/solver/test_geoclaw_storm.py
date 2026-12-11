@@ -1,6 +1,6 @@
 """The Storm composite: one real storm's track as the surge storm file Clawpack's own writer makes.
 
-Offline. The fixes are rows of the IBTrACS v04r01 North Atlantic table for Hurricane Ike (2008) as fetch_storm_tracks_ibtracs
+Offline. The fixes are rows of the IBTrACS v04r01 North Atlantic table for Hurricane Ike (2008) as noaa.ncei.ibtracs
 returns them, every column as IBTrACS publishes it. Pinned: the file reads back through Clawpack's own ``Storm.read`` equal to the fixes in SI units; the run's
 seconds count from the stated event_time, else from the last landfall fix; a fix lacking the radius of maximum wind is
 omitted and one lacking the outer radius takes Clawpack's 500 km (both named on the track), a track left with fewer than

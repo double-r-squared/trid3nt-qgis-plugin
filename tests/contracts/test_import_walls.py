@@ -86,8 +86,8 @@ def test_the_registry_names_every_tool_and_imports_no_fetcher() -> None:
     modules, out = _loaded("""
         import trid3nt.tools as tools
         from trid3nt.entries import CATALOGS
-        OUT = {"names": len(tools.TOOL_REGISTRY), "source": "fetch_dem" in CATALOGS["source"],
-               "tool": "fetch_dem" in tools.TOOL_REGISTRY}
+        OUT = {"names": len(tools.TOOL_REGISTRY), "source": "usgs.three_dep.one_3_arcsec" in CATALOGS["source"],
+               "tool": "usgs.three_dep.one_3_arcsec" in tools.TOOL_REGISTRY}
         """)
     assert out == {"names": 10, "source": True, "tool": False}
     assert _fetcher_modules(modules) == []
@@ -98,11 +98,11 @@ def test_the_registry_names_every_tool_and_imports_no_fetcher() -> None:
 def test_reading_a_source_imports_only_that_source() -> None:
     modules, _ = _loaded("""
         from trid3nt.entries import CATALOGS
-        CATALOGS["source"]["fetch_landcover"]
+        CATALOGS["source"]["mrlc.nlcd"]
         """)
     hooks = {name for name in modules if name.endswith(".hooks") and name.startswith("trid3nt.sources.")
              and not name.startswith("trid3nt.sources._router.")}
-    assert hooks == {"trid3nt.sources.terrain.fetch_landcover.hooks"}
+    assert hooks == {"trid3nt.sources.mrlc.nlcd.hooks"}
     assert _engines(modules) == set()
 
 

@@ -21,7 +21,7 @@ from trid3nt_harness.tools.tool_arg_normalizer import (
 
 
 # as_bbox - a bbox double-encoded as a JSON string arrives with
-# LITERAL surrounding quote chars (observed live: fetch_fault_sources' first
+# LITERAL surrounding quote chars (observed live: gem.global_active_faults' first
 # call failed with `"\"-122.5,37.5,-121.5,38.5\""` -> "bbox must be [min_lon...]").
 # The coercer must peel the wrapping quotes before parsing.
 
@@ -292,7 +292,7 @@ def test_nws_conus_state_kwarg_maps_to_area() -> None:
         return None
 
     for wrong in ("state", "state_code", "state_name", "location", "region"):
-        out = normalize_args("fetch_nws_alerts_conus", {wrong: "Texas"}, fake_conus)
+        out = normalize_args("noaa.nws.alerts.active_nationwide", {wrong: "Texas"}, fake_conus)
         assert out == {"area": "Texas"}, f"{wrong!r} should map to area"
 
 
@@ -300,7 +300,7 @@ def test_nws_event_state_and_fips_kwargs_map_to_area() -> None:
     def fake_event(area=None, event_types=None, status="actual", message_type="alert"):  # type: ignore[no-untyped-def]
         return None
 
-    out = normalize_args("fetch_nws_event", {"state": "TX"}, fake_event)
+    out = normalize_args("noaa.nws.alerts.active_scoped", {"state": "TX"}, fake_event)
     assert out == {"area": "TX"}
-    out = normalize_args("fetch_nws_event", {"county_fips": "12071"}, fake_event)
+    out = normalize_args("noaa.nws.alerts.active_scoped", {"county_fips": "12071"}, fake_event)
     assert out == {"area": "12071"}

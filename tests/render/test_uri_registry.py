@@ -90,7 +90,7 @@ class TestRegistration:
             layer_type="vector",
             uri=REAL_NSI_FGB,
         )
-        new = reg.register_tool_result("fetch_usace_nsi", layer)
+        new = reg.register_tool_result("usace.nsi", layer)
         assert new == {NSI_LAYER_ID: REAL_NSI_FGB}
         assert reg.resolve_params("t", {"layer_uri": NSI_LAYER_ID}) == {
             "layer_uri": REAL_NSI_FGB
@@ -99,7 +99,7 @@ class TestRegistration:
     def test_dict_result_with_layer_id_uri_pair(self) -> None:
         reg = make_registry()
         reg.register_tool_result(
-            "fetch_usace_nsi",
+            "usace.nsi",
             {"layer_id": NSI_LAYER_ID, "uri": REAL_NSI_FGB, "feature_count": 9000},
         )
         assert _handles(reg) == [NSI_LAYER_ID]
@@ -163,19 +163,19 @@ class TestRegistration:
 class TestResolutionBranches:
     def test_branch1_exact_known_uri_passes_verbatim(self) -> None:
         reg = make_registry()
-        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="fetch_usace_nsi")
+        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="usace.nsi")
         out = reg.resolve_params("t", {"layer_uri": REAL_NSI_FGB})
         assert out["layer_uri"] == REAL_NSI_FGB
 
     def test_branch2_handle_substituted(self) -> None:
         reg = make_registry()
-        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="fetch_usace_nsi")
+        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="usace.nsi")
         out = reg.resolve_params("t", {"layer_uri": NSI_LAYER_ID})
         assert out["layer_uri"] == REAL_NSI_FGB
 
     def test_branch3_close_match_substituted_with_warning(self, caplog) -> None:
         reg = make_registry()
-        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="fetch_usace_nsi")
+        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="usace.nsi")
         with caplog.at_level("WARNING", logger="trid3nt.render.uri_registry"):
             out = reg.resolve_params(
                 "pelicun_damage_assessment",
@@ -190,7 +190,7 @@ class TestResolutionBranches:
         It carries the handle inventory rather than passing through to 404 or to the
         wrong object; a verbatim REGISTERED uri still passes."""
         reg = make_registry()
-        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="fetch_usace_nsi")
+        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="usace.nsi")
         invented = "s3://trid3nt-cache/cache/static-30d/totally/made_up.tif"
         with pytest.raises(UriResolutionError) as exc_info:
             reg.resolve_params("t", {"layer_uri": invented})
@@ -303,7 +303,7 @@ class TestHistoricalIncidents:
         """layer_uri carrying <layer_id>.fgb in the cache dir -> real hash."""
         reg = make_registry()
         reg.register_tool_result(
-            "fetch_usace_nsi",
+            "usace.nsi",
             LayerURI(
                 layer_id=NSI_LAYER_ID,
                 name="USACE NSI Structures",
@@ -357,7 +357,7 @@ class TestHistoricalIncidents:
         """The timestamp-shaped invented .fgb basename -> unique same-dir match."""
         reg = make_registry()
         reg.register_tool_result(
-            "fetch_usace_nsi",
+            "usace.nsi",
             LayerURI(
                 layer_id=NSI_LAYER_ID,
                 name="USACE NSI Structures",
@@ -376,14 +376,14 @@ class TestHistoricalIncidents:
         registry refuses to guess and rejects TYPED, listing both
         real handles so the model re-picks instead of eating a 404."""
         reg = make_registry()
-        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="fetch_usace_nsi")
+        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="usace.nsi")
         reg.record(
             "usace-nsi-tampa",
             uri=(
                 "s3://trid3nt-cache/cache/static-30d/usace_nsi/"
                 "ffffffffffffffffffffffffffffffff.fgb"
             ),
-            tool_name="fetch_usace_nsi",
+            tool_name="usace.nsi",
         )
         with pytest.raises(UriResolutionError) as exc_info:
             reg.resolve_params(
@@ -521,18 +521,18 @@ def test_resolvable_param_allowlist_excludes_server_owned_params() -> None:
 
 # 6. Small-model PLACEHOLDER resolution
 #
-# Local 8B models emit fetch_dem + publish_layer in the SAME iteration, passing
+# Local 8B models emit usgs.three_dep.one_3_arcsec + publish_layer in the SAME iteration, passing
 # stand-in strings as the consumer's layer_uri. Dispatch is sequential, so the
 # producer's real URI is already registered when the consumer resolves.
 # Observed live placeholder values are replayed verbatim below.
 
 DEM_LAYER_ID = "dem-3dep-10m--122.51-47.49--122.30-47.62"
 DEM_COG = (
-    "s3://trid3nt-cache/cache/static-30d/fetch_dem/"
+    "s3://trid3nt-cache/cache/static-30d/usgs.three_dep.one_3_arcsec/"
     "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d.tif"
 )
 DEM_COG_2 = (
-    "s3://trid3nt-cache/cache/static-30d/fetch_dem/"
+    "s3://trid3nt-cache/cache/static-30d/usgs.three_dep.one_3_arcsec/"
     "ffeeddccbbaa99887766554433221100.tif"
 )
 
@@ -541,7 +541,7 @@ class TestPlaceholderResolution:
     def _registry_with_dem(self) -> SessionUriRegistry:
         reg = make_registry()
         reg.register_tool_result(
-            "fetch_dem",
+            "usgs.three_dep.one_3_arcsec",
             LayerURI(
                 layer_id=DEM_LAYER_ID,
                 name="3DEP DEM 10m",
@@ -554,10 +554,10 @@ class TestPlaceholderResolution:
     @pytest.mark.parametrize(
         "placeholder",
         [
-            "LayerURI_from_fetch_dem",  # observed live (local 8B)
-            "<layer_uri_from_fetch_dem>",  # observed live (local 8B)
-            "fetch_dem_output",
-            "the layer from fetch_dem",
+            "LayerURI_from_usgs.three_dep.one_3_arcsec",  # observed live (local 8B)
+            "<layer_uri_from_usgs.three_dep.one_3_arcsec>",  # observed live (local 8B)
+            "usgs.three_dep.one_3_arcsec_output",
+            "the layer from usgs.three_dep.one_3_arcsec",
         ],
     )
     def test_observed_placeholder_shapes_resolve(self, placeholder: str) -> None:
@@ -569,21 +569,21 @@ class TestPlaceholderResolution:
         reg = self._registry_with_dem()
         with caplog.at_level("INFO", logger="trid3nt.render.uri_registry"):
             reg.resolve_params(
-                "publish_layer", {"layer_uri": "LayerURI_from_fetch_dem"}
+                "publish_layer", {"layer_uri": "LayerURI_from_usgs.three_dep.one_3_arcsec"}
             )
         hits = [r for r in caplog.records if "placeholder resolved" in r.getMessage()]
         assert hits, "expected the INFO placeholder-resolution telemetry line"
         msg = hits[0].getMessage()
         assert "tool=publish_layer" in msg
         assert "param=layer_uri" in msg
-        assert "'LayerURI_from_fetch_dem'" in msg
+        assert "'LayerURI_from_usgs.three_dep.one_3_arcsec'" in msg
         assert DEM_COG in msg
-        assert "producer=fetch_dem" in msg
+        assert "producer=usgs.three_dep.one_3_arcsec" in msg
 
     def test_ambiguous_multi_candidate_does_not_resolve(self) -> None:
         reg = self._registry_with_dem()
         reg.register_tool_result(
-            "fetch_dem",
+            "usgs.three_dep.one_3_arcsec",
             LayerURI(
                 layer_id="dem-3dep-10m--second-aoi",
                 name="3DEP DEM 10m (second AOI)",
@@ -591,7 +591,7 @@ class TestPlaceholderResolution:
                 uri=DEM_COG_2,
             ),
         )
-        placeholder = "LayerURI_from_fetch_dem"
+        placeholder = "LayerURI_from_usgs.three_dep.one_3_arcsec"
         out = reg.resolve_params("publish_layer", {"layer_uri": placeholder})
         assert out["layer_uri"] == placeholder  # refuse to guess between two DEMs
 
@@ -607,42 +607,42 @@ class TestPlaceholderResolution:
         # Even an s3:// path that NAMES the producing tool must not be
         # placeholder-substituted — it rejects typed like any other unknown
         # object-store path (substituting could mask real cross-case refs).
-        s3_foreign = "s3://some-users-bucket/fetch_dem/dem.tif"
+        s3_foreign = "s3://some-users-bucket/usgs.three_dep.one_3_arcsec/dem.tif"
         with pytest.raises(UriResolutionError):
             reg.resolve_params("publish_layer", {"layer_uri": s3_foreign})
 
     def test_unknown_tool_name_does_not_resolve(self) -> None:
         reg = self._registry_with_dem()
-        placeholder = "LayerURI_from_fetch_landcover"  # never produced anything
+        placeholder = "LayerURI_from_mrlc.nlcd"  # never produced anything
         out = reg.resolve_params("publish_layer", {"layer_uri": placeholder})
         assert out["layer_uri"] == placeholder
 
     def test_local_path_containing_tool_name_untouched(self) -> None:
         reg = self._registry_with_dem()
-        path = "/tmp/fetch_dem/out.tif"
+        path = "/tmp/usgs.three_dep.one_3_arcsec/out.tif"
         out = reg.resolve_params("publish_layer", {"layer_uri": path})
         assert out["layer_uri"] == path
 
     def test_two_distinct_matched_tools_do_not_resolve(self) -> None:
         reg = self._registry_with_dem()
         reg.register_tool_result(
-            "fetch_landcover",
+            "mrlc.nlcd",
             LayerURI(
                 layer_id="nlcd-2021",
                 name="NLCD 2021",
                 layer_type="raster",
-                uri="s3://trid3nt-cache/cache/static-30d/fetch_landcover/aa.tif",
+                uri="s3://trid3nt-cache/cache/static-30d/mrlc.nlcd/aa.tif",
             ),
         )
-        placeholder = "output of fetch_dem and fetch_landcover"
+        placeholder = "output of usgs.three_dep.one_3_arcsec and mrlc.nlcd"
         out = reg.resolve_params("publish_layer", {"layer_uri": placeholder})
         assert out["layer_uri"] == placeholder
 
     def test_nested_tool_name_prefers_longest_match(self) -> None:
         reg = self._registry_with_dem()
-        hires = "s3://trid3nt-cache/cache/static-30d/fetch_dem_hires/bb.tif"
+        hires = "s3://trid3nt-cache/cache/static-30d/usgs.three_dep.one_3_arcsec_hires/bb.tif"
         reg.register_tool_result(
-            "fetch_dem_hires",
+            "usgs.three_dep.one_3_arcsec_hires",
             LayerURI(
                 layer_id="dem-hires-1m",
                 name="Hi-res DEM",
@@ -651,12 +651,12 @@ class TestPlaceholderResolution:
             ),
         )
         out = reg.resolve_params(
-            "publish_layer", {"layer_uri": "LayerURI_from_fetch_dem_hires"}
+            "publish_layer", {"layer_uri": "LayerURI_from_usgs.three_dep.one_3_arcsec_hires"}
         )
         assert out["layer_uri"] == hires
         # The shorter name still resolves to ITS own unique layer.
         out = reg.resolve_params(
-            "publish_layer", {"layer_uri": "LayerURI_from_fetch_dem"}
+            "publish_layer", {"layer_uri": "LayerURI_from_usgs.three_dep.one_3_arcsec"}
         )
         assert out["layer_uri"] == DEM_COG
 
@@ -679,7 +679,7 @@ class TestReplaceFromLayers:
 
     def test_clear_drops_everything(self) -> None:
         reg = make_registry("sess-clear")
-        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="fetch_usace_nsi")
+        reg.record(NSI_LAYER_ID, uri=REAL_NSI_FGB, tool_name="usace.nsi")
         assert _handles(reg) == [NSI_LAYER_ID]
         assert reg.resolve_params("t", {"layer_uri": NSI_LAYER_ID})["layer_uri"] == (
             REAL_NSI_FGB
@@ -830,7 +830,7 @@ def test_a_layer_published_again_under_another_id_keeps_what_its_producer_said(
 
     reset_uri_registries_for_tests()
     registry = get_uri_registry("republish-summary")
-    registry.register_tool_result("fetch_chs_nonna", LayerURI(
+    registry.register_tool_result("chs.nonna_10", LayerURI(
         layer_id="chart-1", name="chart", layer_type="raster",
         uri="s3://b/chart.tif", vertical_datum="lwd_igld85",
         quantity="elevation"))

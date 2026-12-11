@@ -69,7 +69,7 @@ def test_the_catchment_question_states_its_domain_as_a_traced_basin():
     chain = _domain("telemac_rain_on_grid").default
     links = [chain.parent.parent.parent, chain.parent.parent, chain.parent, chain]
     assert [link.kind for link in links] == ["find", "fetch", "pipe", "pipe"]
-    assert chain.parent.parent.action == "fetch_dem"
+    assert chain.parent.parent.action == "usgs.three_dep.one_3_arcsec"
     assert chain.parent.action is condition_dem and chain.action is delineate_watershed
     assert links[0].head.options == {"data_class": "terrain", "at": "pour_point", "span_km": 15.0}
     assert chain.args["at"].name == "pour_point"
@@ -90,14 +90,14 @@ def test_a_place_on_a_flowline_takes_the_line_and_not_the_pond_beside_it():
     choice = match(Need(slot="domain", data_class="hydrography",
                         lon=-122.67, lat=45.52, of="flowline"),
                    sources_with_coverage())
-    assert choice.picked == "fetch_nhdplus_nldi_navigate"
+    assert choice.picked == "usgs.nldi.navigation"
     assert [row.fetcher for row in choice.rows if not row.excluded] == [
-        "fetch_nhdplus_nldi_navigate"]
+        "usgs.nldi.navigation"]
 
 
 def test_each_kind_picks_the_source_that_publishes_it():
-    assert _picked("flowline") == "fetch_nhdplus_nldi_navigate"
-    assert _picked("water surface") == "fetch_nhd_water_surface"
-    assert _picked("waterbody") == "fetch_nhd_waterbody_at_point"
+    assert _picked("flowline") == "usgs.nldi.navigation"
+    assert _picked("water surface") == "usgs.nhdplus_hr.nhdarea.at_seed"
+    assert _picked("waterbody") == "usgs.nhdplus_hr.nhdwaterbody.at_seed"
     # A basin is traced from a DEM by an operation, never published by a source.
     assert _picked("basin") == ""

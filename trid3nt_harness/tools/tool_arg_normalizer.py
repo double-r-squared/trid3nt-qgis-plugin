@@ -58,14 +58,14 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "location": "location_query",
     },
     # The LLM names the state freely; all land on "area" so the server-side ?area= filter engages instead of the CONUS sweep.
-    "fetch_nws_alerts_conus": {
+    "noaa.nws.alerts.active_nationwide": {
         "state": "area",
         "state_code": "area",
         "state_name": "area",
         "location": "area",
         "region": "area",
     },
-    "fetch_nws_event": {
+    "noaa.nws.alerts.active_scoped": {
         "state": "area",
         "state_code": "area",
         "state_name": "area",
@@ -74,7 +74,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "fips": "area",
         "county_fips": "area",
     },
-    "fetch_fema_nfhl_zones": {
+    "fema.nfhl.flood_hazard_zones": {
         # bbox aliases (common across all spatial tools)
         "bounding_box": "bbox",
         "extent": "bbox",
@@ -89,7 +89,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "flood_zone_filter": "zone_filter",
         "zone_types": "zone_filter",
     },
-    "fetch_hrrr_forecast": {
+    "noaa.hrrr": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -109,7 +109,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "cycle_time": "cycle",
         "model_run": "cycle",
     },
-    "fetch_noaa_nwm_streamflow": {
+    "noaa.nwm.channel_rt": {
         "comids": "feature_ids",
         "reach_ids": "feature_ids",
         "configuration": "product",
@@ -127,7 +127,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "hour": "forecast_hour",
         "lead_hour": "forecast_hour",
     },
-    "fetch_usace_levees_leveed_areas": {
+    "usace.nld.leveed_areas": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -137,7 +137,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "feature_type": "layer",
         "dataset": "layer",
     },
-    "fetch_usace_dams": {
+    "usace.nid": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -152,14 +152,14 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "min_height_feet": "min_height_ft",
         "height_min": "min_height_ft",
     },
-    "fetch_usace_nsi": {
+    "usace.nsi": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
         "region": "bbox",
         "area": "bbox",
     },
-    "fetch_asos_metar": {
+    "iem.asos": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -176,7 +176,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "datetime_end": "end_time",
         "time_end": "end_time",
     },
-    "fetch_gridmet": {
+    "northwest_knowledge_network.gridmet": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -198,7 +198,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "end_time": "end_date",
         "date_end": "end_date",
     },
-    "fetch_noaa_coops_tides": {
+    "noaa.coops.tides": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -219,7 +219,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "tide_product": "product",
         "measurement": "product",
     },
-    "fetch_noaa_slr_scenarios": {
+    "noaa.dc_slr.scenarios": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -231,7 +231,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "rise_ft": "scenario_ft",
         "feet": "scenario_ft",
     },
-    "fetch_gtsm_tide_surge": {
+    "copernicus.sis_water_level_change_timeseries_cmip6": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -251,7 +251,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "output_type": "output",
         "field": "output",
     },
-    "fetch_raws_weather": {
+    "iem.raws": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -268,7 +268,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "datetime_end": "end_time",
         "time_end": "end_time",
     },
-    "fetch_nhdplus_nldi_navigate": {
+    "usgs.nldi.navigation": {
         "point": "seed_point",
         "location": "seed_point",
         "coordinate": "seed_point",
@@ -290,7 +290,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "search_distance": "distance_km",
         "max_distance_km": "distance_km",
     },
-    "fetch_statsgo_soils": {
+    "usgs.statsgo": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -305,7 +305,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "http_timeout": "timeout_s",
         "request_timeout": "timeout_s",
     },
-    "fetch_hrrr_smoke": {
+    "noaa.hrrr_smoke": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -324,7 +324,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "cycle_time": "cycle",
         "model_run": "cycle",
     },
-    "fetch_3dep_extra": {
+    "usgs.three_dep.resolution_tiers": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",
@@ -342,7 +342,7 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "http_timeout": "timeout_s",
         "request_timeout": "timeout_s",
     },
-    "fetch_usfs_canopy_fuels": {
+    "landfire.lf2022.canopy_fuels": {
         "bounding_box": "bbox",
         "extent": "bbox",
         "bounds": "bbox",

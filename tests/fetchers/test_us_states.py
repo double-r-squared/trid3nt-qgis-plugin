@@ -76,7 +76,7 @@ def test_resolve_state_code_accepts(text: str, expected: str) -> None:
         "   ",
         "Houston",          # city, not a state
         "Lee County",       # county
-        "12071",            # FIPS — fetch_nws_event handles these separately
+        "12071",            # FIPS — noaa.nws.alerts.active_scoped handles these separately
         "Canada",           # not a US state
         "XX",               # not a valid code
         "Texa",             # typo — no fuzzy matching by design

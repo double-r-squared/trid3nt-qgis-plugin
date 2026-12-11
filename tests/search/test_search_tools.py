@@ -151,7 +151,7 @@ def test_tokenize_basic():
         "lee",
         "county",
     ]
-    assert _tokenize("fetch_nws_alerts_conus") == ["fetch_nws_alerts_conus"]
+    assert _tokenize("noaa.nws.alerts.active_nationwide") == ["noaa", "nws", "alerts", "active_nationwide"]
 
 
 def test_tokenize_handles_none_and_non_str():
@@ -291,13 +291,13 @@ def test_typo_wetlnds_routes_without_exact_corpus_queries(
     corpus = _load_corpus()
     stripped = [
         q
-        for q in corpus.get("fetch_nwi_wetlands", [])
+        for q in corpus.get("usfws.nwi.wetlands", [])
         if "wetland" not in q.lower()
     ]
-    assert stripped != corpus.get("fetch_nwi_wetlands", []), (
+    assert stripped != corpus.get("usfws.nwi.wetlands", []), (
         "expected to strip at least one 'wetland' corpus query"
     )
-    corpus["fetch_nwi_wetlands"] = stripped
+    corpus["usfws.nwi.wetlands"] = stripped
     corpus_file = tmp_path / "corpus_stripped.yaml"
     corpus_file.write_text(_yaml.safe_dump(corpus))
     monkeypatch.setenv("TRID3NT_TOOL_CORPUS_YAML", str(corpus_file))
@@ -426,5 +426,5 @@ def test_source_corpus_preserves_routing_query_scope():
     corpus = _load_corpus()
     assert "geocode_location" in corpus
     assert "lookup_precip_return_period" in corpus
-    assert "fetch_landcover" not in corpus
-    assert "fetch_noaa_nwm_streamflow" not in corpus
+    assert "mrlc.nlcd" not in corpus
+    assert "noaa.nwm.channel_rt" not in corpus

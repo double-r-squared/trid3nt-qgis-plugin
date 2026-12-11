@@ -1,0 +1,31 @@
+id: noaa.dc_slr.marsh_migration
+docstring: "NOAA Sea-Level-Rise MARSH-MIGRATION overlay for one level, added to the map.\n\nOpens NOAA OCM's SLR\
+  \ Viewer marsh-migration projection for one ``slr_ft``\nlevel as a live raster overlay served by QGIS's own ArcGIS\
+  \ MapServer\nprovider (the NOAA marsh-class symbology baked in: existing marsh,\nmigrated marsh, open water /\
+  \ drowned). The habitat-transition companion\nto ``noaa.dc_slr.scenarios`` and ``noaa.dc_slr.confidence``.\n\
+  \n**When to use:**\n- \"How does the marsh / coastal wetland migrate under 3 ft of sea-level\n  rise?\"\n- Habitat-transition\
+  \ visual context for conservation / wetland exposure.\n\n**When NOT to use:**\n- The inundation FOOTPRINT -> ``noaa.dc_slr.scenarios``.\
+  \ Mapping\n  CONFIDENCE -> ``noaa.dc_slr.confidence``.\n- Event-driven storm surge -> ``copernicus.sis_water_level_change_timeseries_cmip6``.\
+  \ Outside CONUS.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n\
+  \    slr_ft: One level, ``0`` to ``10`` ft in 0.5-ft steps. Defaults to\n        ``3.0``.\n\n**Returns:**\n  \
+  \  A record naming what was opened: the provider, the service uri behind\n    the layer, the layer name and the\
+  \ bbox the map was taken to.\n**Error types:**\n    - ``NOAA_SLR_RASTERInputError``: bad bbox or slr_ft (retryable=False).\n\
+  \    - ``NOAA_SLR_RASTERUpstreamError``: the provider's own text when it\n      cannot open the service (retryable=True).\n\
+  \nRequires a live QGIS session: the layer is opened in the user's QGIS, so a\nheadless or direct call refuses\
+  \ by name rather than returning nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- NOAA OCM SLR Viewer marsh-migration overlay (marsh_* MapServer) via QGIS's arcgismapserver provider, opened as
+  a live map overlay; existing marsh / migrated marsh / open water symbology baked into the service's own export
+- CONUS coastal product only; marsh migration is published at 0..10 ft in 0.5-ft steps
+- the layer is drawn by QGIS from the service, so it is on the map but not in the case store and no analysis reads
+  it
+- 'model-callable, not matched: a marsh-migration scenario surface answers no run window, so it carries no coverage
+  row'
+intents:
+- how does the marsh migrate under 3 feet of sea-level rise
+- show me the NOAA marsh-migration projection for this estuary
+- where do coastal wetlands shift or drown under 2 ft of SLR
+- give me the salt-marsh migration raster for this coastline
+- project the tidal marsh transition under a 6-foot sea-level-rise scenario
+- NOAA SLR viewer marsh layer at 1.5 feet for this bay
+search_intents: []

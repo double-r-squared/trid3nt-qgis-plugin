@@ -112,14 +112,14 @@ def test_a_processing_request_is_answered_on_the_driving_session(tmp_path):
 
 def test_a_run_that_borrows_nothing_never_starts_qgis(tmp_path):
     qgis = _session(tmp_path)
-    ws = _WS({"fetch_dem": [
+    ws = _WS({"usgs.three_dep.one_3_arcsec": [
         _msg("session-state", {"loaded_layers": [{"layer_id": "L1"}]}),
         _msg("tool-io", {"function_response": "{}"}),
         _msg("turn-complete", {})]})
-    ev = RunEvidence(tool="fetch_dem", args={}, session_id="S", case_id="C")
+    ev = RunEvidence(tool="usgs.three_dep.one_3_arcsec", args={}, session_id="S", case_id="C")
     asyncio.run(ws.send(json.dumps({"type": "dev-tool-invoke",
-                                    "payload": {"name": "fetch_dem"}})))
-    asyncio.run(_pump(ws, "S", LiveRun(tool="fetch_dem", args={},
+                                    "payload": {"name": "usgs.three_dep.one_3_arcsec"}})))
+    asyncio.run(_pump(ws, "S", LiveRun(tool="usgs.three_dep.one_3_arcsec", args={},
                                        case_title="t", timeout_s=20), ev, qgis))
     assert qgis.proc is None and ev.turn_complete and not ev.session_answers
 
@@ -137,7 +137,7 @@ def test_without_a_qgis_session_the_request_still_blocks_by_name():
 def test_the_before_steps_layer_lands_in_the_templates_case(tmp_path):
     qgis = _session(tmp_path)
     ws = _WS({
-        "fetch_ehydro_surveys": [
+        "usace.ehydro.survey_data": [
             _msg("tool-io", {"function_response": "{}"}),
             _msg("session-state", {"loaded_layers": [
                 {"layer_id": "L-soundings", "name": "soundings"}]}),
@@ -145,7 +145,7 @@ def test_the_before_steps_layer_lands_in_the_templates_case(tmp_path):
         "run_qgis_algorithm": _qgis_turn("R2")})
     run = LiveRun(tool="telemac_ice_cover", args={"bed": {"layer": "$bed"}},
                   case_title="t", timeout_s=20, before=(
-                      Before("soundings", "fetch_ehydro_surveys", {}),
+                      Before("soundings", "usace.ehydro.survey_data", {}),
                       Before("bed", "run_qgis_algorithm", {
                           "algorithm": "native:reprojectlayer",
                           "params": {"INPUT": "$soundings"}})))
@@ -169,10 +169,10 @@ def test_every_ehydro_matched_canary_states_a_chain_that_binds():
     for name in SURVEYED_BEDS:
         run = CANARIES[name]
         if name == "telemac_channel_dredging":
-            assert [s.tool for s in run.before] == ["fetch_ehydro_surveys"]
+            assert [s.tool for s in run.before] == ["usace.ehydro.survey_data"]
             assert run.args["bed"] == "$soundings"
             continue
-        assert [s.tool for s in run.before][:2] == ["fetch_ehydro_surveys", "grid_soundings"]
+        assert [s.tool for s in run.before][:2] == ["usace.ehydro.survey_data", "grid_soundings"]
         _refuse_unread_args(run.tool, run.args)
         made: dict = {}
         for step in run.before:

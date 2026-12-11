@@ -1,0 +1,49 @@
+id: usgs.nhdplus_hr.nhdwaterbody.at_seed
+docstring: "Fetch ONE NHD WATERBODY POLYGON from one seed point -> a lake, pond or reservoir as a model domain.\n\
+  \nWhat it does:\n    Queries the USGS NHD waterbody service around the seed and returns the ONE\n    body that\
+  \ seed names: the polygon the point falls inside, or - when it\n    falls on land - the nearest waterbody whose\
+  \ edge lies within\n    ``search_distance_km``. Beyond that distance it REFUSES by name, saying\n    which body\
+  \ was nearest and how far it was, rather than handing back a lake\n    the user did not mean. One row comes back,\
+  \ tagged ``part=\"waterbody\"``,\n    carrying the body's GNIS name and id. UP TO 2,000 km2: a seed on a Great\n\
+  \    Lake or any inland sea is refused by name with the area it found, because\n    the domain for a question\
+  \ on water that size is the bay, harbour or shore\n    section it is about, drawn on the canvas.\n\nWhen to use:\n\
+  \    - A lake, pond, reservoir or impoundment question needs a DOMAIN: hand the\n      polygon to ``build_mesh(extent=...)``.\
+  \ A closed body has no boundary\n      runs, and none are returned.\n    - The user names or points at a water\
+  \ body - \"model Lake Mead\", \"the pond\n      behind the dam here\", \"wind setup on this reservoir\". Geocode\
+  \ the name\n      with ``geocode_location`` and seed this with the point.\n    - You want the body's identity\
+  \ - its GNIS name and id - not every polygon\n      in a box.\n\nWhen NOT to use:\n    - DO NOT use for a stretch\
+  \ of RIVER - that is\n      ``usgs.nhdplus_hr.nhdarea.at_seed`` cut at the ends of a walk from\n      ``usgs.nldi.navigation``.\n\
+  \    - DO NOT use for a catchment - that is the ``delineate_watershed`` operation over ``usgs.three_dep.one_3_arcsec``.\n    - DO NOT use to map EVERY waterbody in an\
+  \ area - that is\n      ``usgs.nhdplus_hr.nhdwaterbody.overlay``, which takes a bbox and returns the set.\n    - DO NOT use for\
+  \ vegetated wetlands (``usfws.nwi.wetlands``), or for global\n      surface water (``jrc.jrc_gsw``).\n\
+  \nParameters:\n    seed_point: ``(lon, lat)`` in EPSG:4326, on the water or beside it.\n        Example, Lake\
+  \ Mead off Boulder Beach, NV: ``(-114.80, 36.06)``.\n    search_distance_km: how far from a seed on LAND a waterbody\
+  \ may be and\n        still be the one meant, default ``2.0``, range ``[0, 25]``. ``0``\n        demands the seed\
+  \ be inside the body.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326 carrying one polygon with\n\
+  \    every field the NHD service returns, lower-cased (``gnis_name`` null for\n    many small ponds, ``gnis_id``,\
+  \ ``permanent_identifier``, ``ftype`` 390\n    LakePond, 436 Reservoir, 361 Playa, 466 SwampMarsh, 493 Estuary,\
+  \ 378\n    IceMass, ``fcode``, ``reachcode``, ``areasqkm`` the source's own area,\n    ``fdate``, ``elevation``,\
+  \ ...), and beside them ``part`` and\n    ``seed_distance_km`` (0.0 when the seed is inside it).\n    ``layer_type=\"\
+  vector\"``, ``role=\"primary\"``.\n\nRendering: a VECTOR layer renders INLINE on the map automatically.\n\nCross-tool\
+  \ dependencies:\n    - Upstream: ``geocode_location`` for the seed from a lake's name.\n    - Composes WITH: ``build_mesh``\
+  \ (the polygon is its extent),\n      ``usgs.three_dep.one_3_arcsec`` and the bathymetry fetchers (the bed under it).\n    - Upstream\
+  \ data source: USGS National Hydrography Dataset.\n\nCache: ``ttl_class=\"static-30d\"``, keyed on the seed and\
+  \ the distance; mapped\nshorelines are multi-year stable.\n\nErrors:\n    - ``NHD_WATERBODY_INPUT_INVALID``: a\
+  \ malformed seed point, or a body past\n      the 2,000 km2 ceiling - the message names the body and its area.\n\
+  \    - ``NHD_WATERBODY_NO_WATERBODY``: nothing mapped near the seed, or the\n      nearest body is beyond ``search_distance_km``\
+  \ - the message names it and\n      its distance.\n    - ``NHD_WATERBODY_UPSTREAM_ERROR``: both NHD mirrors failed.\n\
+  \nTier-1 free. No API key."
+caveats:
+- 'ONE waterbody comes back, never a set: the body the seed stands IN, else the nearest one whose edge is within
+  search_distance_km, else a refusal naming the nearest body and how far away it is - the query looks three times
+  search_distance_km so that refusal can say what was there'
+- a seed inside several nested outlines takes the SMALLEST containing body, which is the one a person pointing at
+  that spot means
+- 'a body over 2,000 km2 REFUSES by name with the area it found: a mesh over it is a quarter of a million nodes
+  at a 100 m edge before the bed is painted, and a Great Lake is not a canvas domain - the refusal names the draw-the-outline
+  path'
+- the high-resolution service is primary and the medium-resolution service is its same-data mirror
+- open water only - lakes, ponds, reservoirs, playas, estuaries; a vegetated wetland is usfws.nwi.wetlands and a
+  river's mapped surface is usgs.nhdplus_hr.nhdarea.at_seed
+intents: []
+search_intents: []

@@ -21,7 +21,7 @@ def test_a_matched_row_is_asked_under_its_own_name():
     from trid3nt_contracts.coverage import SourceChoice
     from trid3nt.runtime.match import base_ask
 
-    choice = SourceChoice(slot="bed", data_class="bathymetry", picked="fetch_dem")
+    choice = SourceChoice(slot="bed", data_class="bathymetry", picked="usgs.three_dep.one_3_arcsec")
     assert base_ask(choice, "bed", None, None, None, None,
                     None)["purpose"] == "bed"
 

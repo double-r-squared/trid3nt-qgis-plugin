@@ -119,9 +119,9 @@ def test_the_kinds_each_declares_admit_what_it_reads_and_exclude_what_it_cannot(
 def test_a_source_of_points_is_found_compatible_with_the_gridding_through_its_declared_output():
     from trid3nt.sources._router.registration import get_spec
 
-    spec = get_spec("fetch_glm_lightning")
+    spec = get_spec("noaa.goes.glm")
     assert (spec.output.layer_type, spec.output.style["geometry"]) == ("vector", "point")
-    link = find("terrain").fetch("fetch_glm_lightning").pipe(grid_points, field="group_energy", cell=0.02, bounds=_BOUNDS)
+    link = find("terrain").fetch("noaa.goes.glm").pipe(grid_points, field="group_energy", cell=0.02, bounds=_BOUNDS)
     assert link_kind(link) == Kind("raster", frozenset())
 
 
@@ -133,7 +133,7 @@ def test_the_gridding_runs_as_a_link_that_replays_from_the_pinned_fetch(monkeypa
 
     source = _points(tmp_path, [(-81.51, 27.99, 2.0), (-80.51, 28.99, 7.0)])
     c = case(tmp_path / "case")
-    root = find("terrain").fetch("fetch_dem").pipe(grid_points, field="group_energy", cell=0.5, bounds=_BOUNDS)
+    root = find("terrain").fetch("usgs.three_dep.one_3_arcsec").pipe(grid_points, field="group_energy", cell=0.5, bounds=_BOUNDS)
     row = Input(BED, name="bed").find("terrain")
     env = fill._Env(run={"vertical_frame": "NAVD88"}, data={})
 

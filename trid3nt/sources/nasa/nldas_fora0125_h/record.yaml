@@ -1,0 +1,83 @@
+id: nasa.nldas_fora0125_h
+stac_id: nasa/nldas-fora0125-h
+types:
+- data_class: weather forcing
+  extent:
+    kind: surface
+    note: NLDAS-2 CONUS land-surface forcing grid (extends into southern Canada / northern Mexico past this stated
+      box, which the conus_only gate does not ask beyond)
+geometry: null
+units: per_variable
+quantity: land_surface_forcing
+area_independent: null
+resolution_m: 13915.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: true
+  earliest: '1979-01-02'
+  max_span_days: 92.0
+  cadence: hourly; NOT real-time, ends yesterday
+reach_km: null
+footprint:
+- - - -124.77
+    - 25.05
+  - - -67.06
+    - 25.05
+  - - -67.06
+    - 49.4
+  - - -124.77
+    - 49.4
+access:
+  schema_version: v1
+  source_class: nldas2_forcing
+  error_prefix: NLDAS2
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_HOURS
+  shape: record
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://hydro1.gesdisc.eosdis.nasa.gov/daac-bin/access/timeseries.cgi
+  vertical_datum: n/a (atmospheric forcing, not an elevation)
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: INPUT_INVALID
+    start_date:
+      type: iso_date
+      required: true
+      min_date: '1979-01-02'
+    end_date:
+      type: iso_date
+      required: true
+      max_range_days: 92
+    variables:
+      type: str_list
+      required: false
+      schema_optional: true
+  gates:
+    conus_only: true
+    max_bbox_deg2: 2.0
+  hooks:
+    record: nldas2_forcing.build_record
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_station
+    stations_per_sq_deg: 1.0
+    kb_per_station_per_day: 2.0
+    overhead_kb: 4.0
+    floor_mb: 0.02
+    ceil_mb: 4.0

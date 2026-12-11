@@ -35,9 +35,9 @@ def specs():
 
 
 @pytest.mark.parametrize("name,prefix,empty,cell", [
-    ("fetch_landsat_imagery", "LANDSAT", "NO_IMAGERY", 30.0),
-    ("fetch_sentinel2_truecolor", "S2_TRUECOLOR", "NO_IMAGERY", 10.0),
-    ("fetch_naip", "NAIP", "NO_COVERAGE", 1.0),
+    ("usgs.landsat_c2_l2", "LANDSAT", "NO_IMAGERY", 30.0),
+    ("esa.sentinel_2_l2a", "S2_TRUECOLOR", "NO_IMAGERY", 10.0),
+    ("usda.naip", "NAIP", "NO_COVERAGE", 1.0),
 ])
 def test_spec_identity(specs, name, prefix, empty, cell):
     s = specs[name]
@@ -55,7 +55,7 @@ def test_spec_identity(specs, name, prefix, empty, cell):
 
 def test_landsat_role_and_units_split(specs):
     """thermal LST is role=primary + deg-C units; RGB combos are context + no units."""
-    s = specs["fetch_landsat_imagery"]
+    s = specs["usgs.landsat_c2_l2"]
     thermal = router.build_layer_uri(
         s, router.validate_params(s, {"bbox": list(_BBOX), "band_combo": "thermal"}), "s3://x/t.tif")
     assert thermal.role == "primary"
@@ -71,9 +71,9 @@ def test_landsat_role_and_units_split(specs):
 
 
 @pytest.mark.parametrize("name,bad_bbox,code", [
-    ("fetch_landsat_imagery", [-100.0, 30.0, -98.0, 32.0], "LANDSAT_BBOX_INVALID"),
-    ("fetch_sentinel2_truecolor", [-100.0, 30.0, -98.0, 32.0], "S2_TRUECOLOR_BBOX_INVALID"),
-    ("fetch_naip", [-95.5, 29.5, -95.0, 30.0], "NAIP_BBOX_INVALID"),  # 0.25 deg^2 > 0.06
+    ("usgs.landsat_c2_l2", [-100.0, 30.0, -98.0, 32.0], "LANDSAT_BBOX_INVALID"),
+    ("esa.sentinel_2_l2a", [-100.0, 30.0, -98.0, 32.0], "S2_TRUECOLOR_BBOX_INVALID"),
+    ("usda.naip", [-95.5, 29.5, -95.0, 30.0], "NAIP_BBOX_INVALID"),  # 0.25 deg^2 > 0.06
 ])
 def test_bbox_area_gate(specs, name, bad_bbox, code):
     with pytest.raises(Exception) as ei:
@@ -87,13 +87,13 @@ def test_bbox_area_gate(specs, name, bad_bbox, code):
     ("lst", "thermal"), ("THERMAL", "thermal"), ("surface_temperature", "thermal"),
 ])
 def test_band_combo_alias_normalization(specs, raw, canon):
-    p = router.validate_params(specs["fetch_landsat_imagery"], {"bbox": list(_BBOX), "band_combo": raw})
+    p = router.validate_params(specs["usgs.landsat_c2_l2"], {"bbox": list(_BBOX), "band_combo": raw})
     assert p["band_combo"] == canon
 
 
 def test_bad_band_combo_typed_error(specs):
     with pytest.raises(Exception) as ei:
-        router.validate_params(specs["fetch_landsat_imagery"], {"bbox": list(_BBOX), "band_combo": "sepia"})
+        router.validate_params(specs["usgs.landsat_c2_l2"], {"bbox": list(_BBOX), "band_combo": "sepia"})
     assert getattr(ei.value, "error_code", "") == "LANDSAT_BAND_COMBO_INVALID"
 
 
@@ -176,7 +176,7 @@ def test_s2_truecolor_render(specs, tmp_path):
     item = _item("s2", {"B04": p_r, "B03": p_g, "B02": p_b, "SCL": p_s},
                  props={"eo:cloud_cover": 5.0})
     with _catalog([item]):
-        cog = stac_raster.execute(specs["fetch_sentinel2_truecolor"],
+        cog = stac_raster.execute(specs["esa.sentinel_2_l2a"],
                                   {"bbox": list(_BBOX), "max_cloud_cover": 30.0})
     arr, dt, ci0 = _decode(cog)
     assert arr.shape[0] == 3 and dt == "uint8"
@@ -194,7 +194,7 @@ def test_landsat_thermal_ramp(specs, tmp_path):
     item = _item("ls", {"lwir11": p_t, "qa_pixel": p_q},
                  props={"eo:cloud_cover": 3.0, "platform": "landsat-9"})
     with _catalog([item]):
-        cog = stac_raster.execute(specs["fetch_landsat_imagery"],
+        cog = stac_raster.execute(specs["usgs.landsat_c2_l2"],
                                   {"bbox": list(_BBOX), "band_combo": "thermal",
                                    "max_cloud_cover": 30.0, "include_legacy_landsat": False})
     arr, dt, ci0 = _decode(cog)
@@ -209,7 +209,7 @@ def test_naip_passthrough(specs, tmp_path):
     p_i = _write_cog(tmp_path, img, "uint8")
     item = _item("naip", {"image": p_i}, band_counts={"image": 4})
     with _catalog([item]):
-        cog = stac_raster.execute(specs["fetch_naip"], {"bbox": list(_BBOX)})
+        cog = stac_raster.execute(specs["usda.naip"], {"bbox": list(_BBOX)})
     arr, dt, ci0 = _decode(cog)
     assert arr.shape[0] == 3 and dt == "uint8"
     assert int(arr.max()) > 0                                # RGB passthrough, not all-black
@@ -221,7 +221,7 @@ def test_naip_all_black_is_no_coverage(specs, tmp_path):
     item = _item("naip", {"image": p_i}, band_counts={"image": 4})
     with _catalog([item]):
         with pytest.raises(Exception) as ei:
-            stac_raster.execute(specs["fetch_naip"], {"bbox": list(_BBOX)})
+            stac_raster.execute(specs["usda.naip"], {"bbox": list(_BBOX)})
     assert getattr(ei.value, "error_code", "") == "NAIP_NO_COVERAGE"
 
 
@@ -235,5 +235,5 @@ def test_s2_all_cloud_is_no_imagery(specs, tmp_path):
                  props={"eo:cloud_cover": 5.0})
     with _catalog([item]):
         with pytest.raises(Exception) as ei:
-            stac_raster.execute(specs["fetch_sentinel2_truecolor"], {"bbox": list(_BBOX)})
+            stac_raster.execute(specs["esa.sentinel_2_l2a"], {"bbox": list(_BBOX)})
     assert getattr(ei.value, "error_code", "") == "S2_TRUECOLOR_NO_IMAGERY"

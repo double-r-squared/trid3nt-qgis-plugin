@@ -70,7 +70,7 @@ def _err(name: str, raw: dict, url_map):
 
 
 @pytest.mark.parametrize("name", [
-    "fetch_nws_alerts_conus", "fetch_nws_river_forecast",
+    "noaa.nws.alerts.active_nationwide", "noaa.nwps.gauges",
 ])
 def test_spec_loads_and_hooks_resolve(name):
     from trid3nt.sources._router.hooks import has_hook
@@ -85,7 +85,7 @@ def test_spec_loads_and_hooks_resolve(name):
 
 
 def test_fetch_detail_set_dedup_cap_besteffort():
-    spec = _spec("fetch_nws_alerts_conus")
+    spec = _spec("noaa.nws.alerts.active_nationwide")
     calls = []
 
     def fake_get(_spec, plan):
@@ -129,7 +129,7 @@ def test_alerts_event_filter_and_inline_geometry():
         _alert("Flood Warning", geom={"type": "Point", "coordinates": [-80.0, 26.0]}),
         _alert("Heat Advisory", geom={"type": "Point", "coordinates": [-80.0, 26.0]}),
     ]}
-    gdf = _run("fetch_nws_alerts_conus", {"event_types": ["Flood Warning"], "status": "actual"},
+    gdf = _run("noaa.nws.alerts.active_nationwide", {"event_types": ["Flood Warning"], "status": "actual"},
                {"/alerts/active": fc})
     assert len(gdf) == 1 and gdf.iloc[0]["event"] == "Flood Warning"
 
@@ -140,7 +140,7 @@ def test_alerts_zone_enrichment_union_and_keep_null():
         _alert("Flood Warning", geom=None, zones=["https://api.weather.gov/zones/forecast/FLZ001"]),
         _alert("Flood Warning", geom=None, zones=["https://api.weather.gov/zones/forecast/FLZ999"]),  # unresolved
     ]}
-    gdf = _run("fetch_nws_alerts_conus", {"event_types": ["Flood Warning"]},
+    gdf = _run("noaa.nws.alerts.active_nationwide", {"event_types": ["Flood Warning"]},
                {"/alerts/active": fc,
                 "zones/forecast/FLZ001": {"geometry": zone_geom},
                 "zones/forecast/FLZ999": RouterUpstreamError("404")})
@@ -151,13 +151,13 @@ def test_alerts_zone_enrichment_union_and_keep_null():
 
 
 def test_alerts_bad_status_input_invalid():
-    e = _err("fetch_nws_alerts_conus", {"status": "bogus"}, {"/alerts/active": {"type": "FeatureCollection", "features": []}})
+    e = _err("noaa.nws.alerts.active_nationwide", {"status": "bogus"}, {"/alerts/active": {"type": "FeatureCollection", "features": []}})
     # status is a router enum -> validate_params rejects before the hook.
     assert isinstance(e, RouterInputError) and e.error_code == "NWS_CONUS_INPUT_INVALID"
 
 
 def test_alerts_bad_area_input_invalid():
-    e = _err("fetch_nws_alerts_conus", {"area": "Atlantis"}, {"/alerts/active": {"type": "FeatureCollection", "features": []}})
+    e = _err("noaa.nws.alerts.active_nationwide", {"area": "Atlantis"}, {"/alerts/active": {"type": "FeatureCollection", "features": []}})
     assert isinstance(e, RouterInputError) and e.error_code == "NWS_CONUS_INPUT_INVALID"
 
 
@@ -170,26 +170,26 @@ def _gauge(lid, lon=-91.0, lat=30.5):
 def test_river_bbox_no_gauges_is_an_empty_answer():
     """A box off a forecast reach is the source holding nothing there, not the
     caller asking wrong: a matched slot moves on to the next survivor."""
-    e = _err("fetch_nws_river_forecast", {"bbox": [-80.0, 24.0, -79.9, 24.1]},
+    e = _err("noaa.nwps.gauges", {"bbox": [-80.0, 24.0, -79.9, 24.1]},
              {"nwps/v1/gauges": {"gauges": []}})
     assert isinstance(e, RouterEmptyError) and e.error_code == "NWS_RIVER_FORECAST_NO_GAUGES"
 
 
 def test_river_bbox_too_large():
-    e = _err("fetch_nws_river_forecast", {"bbox": [-170.0, -80.0, 170.0, 80.0]},
+    e = _err("noaa.nwps.gauges", {"bbox": [-170.0, -80.0, 170.0, 80.0]},
              {"nwps/v1/gauges": {"gauges": []}})
     assert isinstance(e, RouterInputError) and e.error_code == "NWS_RIVER_FORECAST_BBOX_TOO_LARGE"
 
 
 def test_river_missing_selector_input_error():
-    e = _err("fetch_nws_river_forecast", {}, {"nwps": {"gauges": []}})
+    e = _err("noaa.nwps.gauges", {}, {"nwps": {"gauges": []}})
     assert isinstance(e, RouterInputError) and e.error_code == "NWS_RIVER_FORECAST_INPUT_ERROR"
 
 
 def test_river_threshold_enrichment_joins_stages():
     detail = {"flood": {"categories": {"action": {"stage": 5.0}, "minor": {"stage": 8.0},
                                         "moderate": {"stage": 10.0}, "major": {"stage": 12.0}}}}
-    gdf = _run("fetch_nws_river_forecast",
+    gdf = _run("noaa.nwps.gauges",
                {"bbox": [-91.5, 30.0, -90.0, 31.0], "include_thresholds": True},
                {"gauges/ABCI1": detail,  # detail (more specific) checked first
                 "v1/gauges": {"gauges": [_gauge("ABCI1")]}})
@@ -207,7 +207,7 @@ _STAGEFLOW = {"observed": {"data": [{"validTime": "2026-11-09T19:00:00Z", "prima
 
 
 def test_river_series_are_stamp_value_lines_per_quantity_with_the_gauge_zero():
-    gdf = _run("fetch_nws_river_forecast",
+    gdf = _run("noaa.nwps.gauges",
                {"bbox": [-91.5, 30.0, -90.0, 31.0], "include_series": True},
                {"stageflow": _STAGEFLOW, "gauges/ABCI1": {**_datums(("NGVD29", 1.55))},
                 "v1/gauges": {"gauges": [_gauge("ABCI1")]}})
@@ -221,7 +221,7 @@ def test_river_series_are_stamp_value_lines_per_quantity_with_the_gauge_zero():
 
 
 def test_river_gauge_zero_is_not_stated_when_the_record_lists_two_frames():
-    gdf = _run("fetch_nws_river_forecast",
+    gdf = _run("noaa.nwps.gauges",
                {"bbox": [-91.5, 30.0, -90.0, 31.0], "include_series": True},
                {"stageflow": _STAGEFLOW, "gauges/ABCI1": _datums(("NGVD29", 1.55), ("NAVD88", 1.2)),
                 "v1/gauges": {"gauges": [_gauge("ABCI1")]}})
@@ -233,15 +233,15 @@ def test_river_gauge_id_detail_mode():
     detail = {"lid": "CIDI4", "name": "gauge", "latitude": 30.5, "longitude": -91.0,
               "status": {"observed": {"primary": 3.0, "floodCategory": "action"}, "forecast": {}},
               "flood": {"categories": {"action": {"stage": 2.5}}}}
-    gdf = _run("fetch_nws_river_forecast", {"gauge_id": "CIDI4"},
+    gdf = _run("noaa.nwps.gauges", {"gauge_id": "CIDI4"},
                {"nwps/v1/gauges/CIDI4": detail})
     assert len(gdf) == 1
     assert gdf.iloc[0]["lid"] == "CIDI4" and gdf.iloc[0]["flood.categories.action.stage"] == 2.5
 
 
 
-from trid3nt.sources.hazard.fetch_openfema_disasters import hooks as _OF
-from trid3nt.sources.weather.fetch_storm_events_db import hooks as _SE
+from trid3nt.sources.fema.openfema.disaster_declarations_summaries import hooks as _OF
+from trid3nt.sources.noaa.ncei.storm_events import hooks as _SE
 
 
 def _decl(fips_state, fips_county, dnum, itype, dtype="DR", date="2020-06-01T00:00:00.000Z",
@@ -261,7 +261,7 @@ _RECORDED_RI = (__import__("pathlib").Path(__file__).parents[1] / "fixtures" / "
 
 def test_openfema_every_declaration_is_a_row_with_every_field():
     """The recorded Rhode Island answer: six rows in, six rows out, OpenFEMA's own fields, no geometry, no county aggregate."""
-    gdf = _run("fetch_openfema_disasters", {"state_code": "RI"}, {"fema.gov": _RECORDED_RI})
+    gdf = _run("fema.openfema.disaster_declarations_summaries", {"state_code": "RI"}, {"fema.gov": _RECORDED_RI})
     assert len(gdf) == 6 and gdf.geometry.isna().all()
     assert {"femaDeclarationString", "designatedArea", "fipsCountyCode", "hash"} <= set(gdf.columns)
     assert "county_fips" not in gdf.columns and "n_declarations" not in gdf.columns
@@ -269,25 +269,25 @@ def test_openfema_every_declaration_is_a_row_with_every_field():
 
 def test_openfema_a_statewide_declaration_is_a_row_like_any_other():
     fema = _fema_page([_decl("44", "000", 5000, "Drought"), _decl("44", "001", 4001, "Flood")])
-    gdf = _run("fetch_openfema_disasters", {"state_code": "RI"}, {"fema.gov": fema})
+    gdf = _run("fema.openfema.disaster_declarations_summaries", {"state_code": "RI"}, {"fema.gov": fema})
     assert sorted(gdf["fipsCountyCode"]) == ["000", "001"]
 
 
 def test_openfema_no_declaration_in_scope_is_the_typed_empty():
-    exc = _err("fetch_openfema_disasters", {"state_code": "RI"}, {"fema.gov": _fema_page([])})
+    exc = _err("fema.openfema.disaster_declarations_summaries", {"state_code": "RI"}, {"fema.gov": _fema_page([])})
     assert exc.error_code == "OPENFEMA_NO_DECLARATIONS"
     assert exc.retryable is False
 
 
 def test_openfema_a_bbox_selects_the_states_and_clips_nothing():
     fema = _fema_page([_decl("44", "001", 4001, "Flood"), _decl("44", "003", 4003, "Fire")])
-    gdf = _run("fetch_openfema_disasters", {"bbox": [-71.45, 41.55, -71.28, 41.72]}, {"fema.gov": fema})
+    gdf = _run("fema.openfema.disaster_declarations_summaries", {"bbox": [-71.45, 41.55, -71.28, 41.72]}, {"fema.gov": fema})
     assert set(gdf["fipsCountyCode"]) == {"001", "003"}
 
 
 def test_openfema_build_request_pages_at_the_declared_offset():
     """The selector hook states the filter; the declared pagination states the window."""
-    spec = _spec("fetch_openfema_disasters")
+    spec = _spec("fema.openfema.disaster_declarations_summaries")
     params = R.validate_params(spec, {"state_code": "RI"})
     plan = _OF.build_request(spec, {**params, "offset": 2000, "page_size": 1000})[0]
     assert plan.params["$skip"] == "2000" and plan.params["$top"] == "1000"
@@ -295,7 +295,7 @@ def test_openfema_build_request_pages_at_the_declared_offset():
 
 
 def test_openfema_input_errors():
-    spec = _spec("fetch_openfema_disasters")
+    spec = _spec("fema.openfema.disaster_declarations_summaries")
     for raw in ({}, {"state_code": "ZZ"}, {"state_code": "RI", "incident_type": "Frogs"},
                 {"state_code": "RI", "start_year": 1800},
                 {"bbox": [10.0, 10.0, 11.0, 11.0]}):
@@ -359,7 +359,7 @@ def _csv_gz(text=_CSV):
 
 
 def test_storm_resolve_picks_newest_processed_date():
-    spec = _spec("fetch_storm_events_db")
+    spec = _spec("noaa.ncei.storm_events")
 
     def fake_get(_spec, plan):
         return _INDEX_HTML
@@ -375,7 +375,7 @@ def test_storm_resolve_picks_newest_processed_date():
 
 
 def test_storm_resolve_missing_year_upstream():
-    spec = _spec("fetch_storm_events_db")
+    spec = _spec("noaa.ncei.storm_events")
 
     def fake_get(_spec, plan):
         return _INDEX_HTML
@@ -392,33 +392,33 @@ def test_storm_resolve_missing_year_upstream():
 
 
 def test_storm_state_and_event_filter():
-    gdf = _run_http("fetch_storm_events_db", {"year": 2022, "state": "OK", "event_types": ["Tornado"]},
+    gdf = _run_http("noaa.ncei.storm_events", {"year": 2022, "state": "OK", "event_types": ["Tornado"]},
                     {"d2022_c20240517": _csv_gz(), "csvfiles/": _INDEX_HTML})
     assert set(gdf["EVENT_ID"].astype(str)) == {"1"}
     assert gdf.iloc[0]["EVENT_TYPE"] == "Tornado"
 
 
 def test_storm_bbox_filter():
-    gdf = _run_http("fetch_storm_events_db", {"year": 2022, "bbox": [-98.0, 34.0, -95.0, 37.0]},
+    gdf = _run_http("noaa.ncei.storm_events", {"year": 2022, "bbox": [-98.0, 34.0, -95.0, 37.0]},
                     {"d2022_c20240517": _csv_gz(), "csvfiles/": _INDEX_HTML})
     # OK points (35.5,-97.5) + (36.1,-95.9) fall in bbox; FL point does not.
     assert set(gdf["EVENT_ID"].astype(str)) == {"1", "3"}
 
 
 def test_storm_empty_after_filter():
-    exc = _err_http("fetch_storm_events_db", {"year": 2022, "state": "RI"},
+    exc = _err_http("noaa.ncei.storm_events", {"year": 2022, "state": "RI"},
                     {"d2022_c20240517": _csv_gz(), "csvfiles/": _INDEX_HTML})
     assert exc.error_code == "STORM_EVENTS_EMPTY" and exc.retryable is False
 
 
 def test_storm_corrupt_gzip_upstream():
-    exc = _err_http("fetch_storm_events_db", {"year": 2022, "state": "OK"},
+    exc = _err_http("noaa.ncei.storm_events", {"year": 2022, "state": "OK"},
                     {"d2022_c20240517": b"not-a-gzip", "csvfiles/": _INDEX_HTML})
     assert exc.error_code == "STORM_EVENTS_UPSTREAM_ERROR"
 
 
 def test_storm_input_errors():
-    spec = _spec("fetch_storm_events_db")
+    spec = _spec("noaa.ncei.storm_events")
     # year out of range -> declarative ARG_INVALID.
     with pytest.raises(RouterInputError) as ei:
         R.validate_params(spec, {"year": 1800})
@@ -438,5 +438,5 @@ def _err_http(name, raw, url_map):
 
 
 def test_every_row_reads_its_moment_by_the_time_member_its_source_maps():
-    rows = _spec("fetch_nws_river_forecast").coverage
+    rows = _spec("noaa.nwps.gauges").coverage
     assert {row.fields["time"].field for row in rows} == {"status.forecast.validTime"}

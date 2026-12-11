@@ -1,0 +1,57 @@
+id: edi.lter_data_packages
+stac_id: edi/lter-data-packages
+types: []
+geometry: null
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: lter_records
+  error_prefix: LTER_RECORDS
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: record
+  endpoints:
+    data:
+      url: https://cn.dataone.org/cn/v2/resolve/
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    package_id:
+      type: str
+      required: true
+    entity:
+      type: str
+      schema_optional: true
+    date_col:
+      type: str
+      schema_optional: true
+    value_cols:
+      type: str_list
+      schema_optional: true
+    start_date:
+      type: iso_date
+      schema_optional: true
+    end_date:
+      type: iso_date
+      schema_optional: true
+  hooks:
+    resolve_build: lter_records.resolve_build
+    resolve_parse: lter_records.resolve_parse
+    build_request: lter_records.build_request
+    record: lter_records.build_record
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    floor_mb: 0.05
+    ceil_mb: 5.0
+    mb_per_sq_deg: 0.01

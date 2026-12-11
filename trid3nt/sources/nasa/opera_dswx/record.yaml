@@ -1,0 +1,92 @@
+id: nasa.opera_dswx
+stac_id: nasa/opera-dswx
+types: []
+geometry: raster
+units: opera_dswx_wtr_class_code
+quantity: surface_water_extent
+area_independent: null
+access:
+  schema_version: v1
+  source_class: opera_dswx
+  error_prefix: OPERA_DSWX
+  input_error_suffix: BBOX_INVALID
+  empty_error_suffix: NO_OBSERVATION
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://cmr.earthdata.nasa.gov/stac/POCLOUD
+  vertical_datum: n/a (surface-water classification, not an elevation)
+  auth:
+    mode: none
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    sensor:
+      type: enum
+      default: hls
+      lowercase: true
+      error_suffix: SENSOR_INVALID
+      values:
+      - hls
+      - s1
+      aliases:
+        harmonized_landsat_sentinel: hls
+        optical: hls
+        landsat: hls
+        sentinel-1: s1
+        sentinel1: s1
+        sar: s1
+        radar: s1
+    start_date:
+      type: iso_date
+      schema_optional: true
+    end_date:
+      type: iso_date
+      schema_optional: true
+  gates:
+    max_bbox_deg2: 2.0
+  ingest:
+    access: stac
+    render: mosaic
+    native_cell_m: 30.0
+    palette: passthrough
+    mosaic:
+      nodata: 255
+    stac:
+      root: https://cmr.earthdata.nasa.gov/stac/POCLOUD
+      sign: netrc:urs.earthdata.nasa.gov
+      resampling: nearest
+      datetime_window: true
+      default_window_days: 30
+      param_error_suffix: SENSOR_INVALID
+      collection_by_param:
+        param: sensor
+        map:
+          hls: OPERA_L3_DSWX-HLS_V1_1.0
+          s1: OPERA_L3_DSWX-S1_V1_1.0
+      product_aliases:
+        hls: hls
+        s1: s1
+      asset_suffix: _B01_WTR
+      select:
+        mode: latest
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    emit_bbox: true
+    style:
+      kind: classed
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 3.0
+    floor_mb: 0.2

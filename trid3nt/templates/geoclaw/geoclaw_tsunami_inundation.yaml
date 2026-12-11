@@ -14,7 +14,7 @@ values:
       region:
         ref: extent
     fetch:
-      source: fetch_etopo
+      source: noaa.ncei.etopo_2022
       surface: relief
   sea_level_datum:
     value: MHW

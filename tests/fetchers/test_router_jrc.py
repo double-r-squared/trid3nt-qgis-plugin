@@ -1,4 +1,4 @@
-"""``fetch_jrc_global_surface_water``: the STAC mosaic fold.
+"""``jrc.jrc_gsw``: the STAC mosaic fold.
 
 A continuous-value mosaic with per-band nodata and a PURE per-band colormap hook
 baked into the palette. Offline over local synthetic COGs wrapped in real catalog
@@ -18,7 +18,7 @@ from rasterio.io import MemoryFile
 
 from trid3nt.sources._router import router
 from trid3nt.sources._router.executors import stac_raster
-from trid3nt.sources.hydrology.fetch_jrc_global_surface_water import hooks as jrc_hook
+from trid3nt.sources.jrc.jrc_gsw import hooks as jrc_hook
 from trid3nt.sources._router.router import synthesize_metadata
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
@@ -28,13 +28,13 @@ _BBOX = (-91.30, 30.30, -91.00, 30.55)
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_jrc_global_surface_water"]
+    return compose_specs_from_tree()["jrc.jrc_gsw"]
 
 
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_jrc_global_surface_water"
+    assert spec.name == "jrc.jrc_gsw"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "JRC_GSW"
     assert spec.empty_error_suffix == "NO_COVERAGE"
@@ -48,7 +48,7 @@ def test_spec_identity(spec):
 
 def test_metadata_flags_twin_identical(spec):
     m = synthesize_metadata(spec)
-    assert m.name == "fetch_jrc_global_surface_water"
+    assert m.name == "jrc.jrc_gsw"
     assert m.ttl_class == "static-30d"
     assert m.source_class == "jrc_global_surface_water"
     assert m.cacheable is True

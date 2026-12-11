@@ -57,7 +57,7 @@ async def test_parent_with_three_substeps_emits_one_parent_three_children(
     async def workflow() -> str:
         # Inside emit_tool_call -> current_emitter() is bound; declare the plan.
         begin_substeps(emitter, 3)
-        for raw in ("fetch_cudem", "build_sfincs_deck", "publish_layer"):
+        for raw in ("noaa.ncei.cudem.one_9_arcsec", "build_sfincs_deck", "publish_layer"):
             async with substep(emitter, raw) as child_id:
                 assert child_id is not None
         return "ok"
@@ -82,7 +82,7 @@ async def test_parent_with_three_substeps_emits_one_parent_three_children(
     # The parent is top-level (no parent_step_id); each child links to it.
     assert parent["parent_step_id"] is None
     assert [c["tool_name"] for c in children] == [
-        "fetch_cudem",
+        "noaa.ncei.cudem.one_9_arcsec",
         "build_sfincs_deck",
         "publish_layer",
     ]
@@ -110,7 +110,7 @@ async def test_parent_breadcrumb_label_index_total_transitions(
 
     async def workflow() -> str:
         begin_substeps(emitter, 2)
-        for raw in ("fetch_dem", "run_solver"):
+        for raw in ("usgs.three_dep.one_3_arcsec", "run_solver"):
             async with substep(emitter, raw):
                 # Snapshot the parent's breadcrumb on the LIVE frame (the
                 # mark_running emit that just went out for this child).
@@ -129,9 +129,9 @@ async def test_parent_breadcrumb_label_index_total_transitions(
         name="Flood scenario", tool_name="model_flood_scenario", invoke=workflow
     )
 
-    # First child: label fetch_dem, index 1, total 2. Second: run_solver, 2/2.
+    # First child: label usgs.three_dep.one_3_arcsec, index 1, total 2. Second: run_solver, 2/2.
     assert breadcrumbs == [
-        ("fetch_dem", 1, 2),
+        ("usgs.three_dep.one_3_arcsec", 1, 2),
         ("run_solver", 2, 2),
     ]
 
@@ -154,7 +154,7 @@ async def test_begin_substeps_none_total_degrades_to_label_only(
 
     async def workflow() -> str:
         begin_substeps(emitter, None)  # plan unknown
-        async with substep(emitter, "fetch_cudem"):
+        async with substep(emitter, "noaa.ncei.cudem.one_9_arcsec"):
             parent = _last_steps(sink)[0]
             seen.append(
                 (
@@ -168,7 +168,7 @@ async def test_begin_substeps_none_total_degrades_to_label_only(
     await emitter.emit_tool_call(
         name="Coastal", tool_name="model_flood_scenario", invoke=workflow
     )
-    assert seen == [("fetch_cudem", 1, None)]
+    assert seen == [("noaa.ncei.cudem.one_9_arcsec", 1, None)]
 
 
 
@@ -183,7 +183,7 @@ async def test_failing_substep_marks_child_failed_not_parent_green(
 
     async def workflow() -> str:
         # Sibling 1 succeeds.
-        async with substep(emitter, "fetch_dem"):
+        async with substep(emitter, "usgs.three_dep.one_3_arcsec"):
             pass
         # Sibling 2 fails -> caught here so the parent can still complete.
         try:
@@ -200,7 +200,7 @@ async def test_failing_substep_marks_child_failed_not_parent_green(
     steps = _last_steps(sink)
     parent, child_ok, child_fail = steps[0], steps[1], steps[2]
 
-    assert child_ok["tool_name"] == "fetch_dem"
+    assert child_ok["tool_name"] == "usgs.three_dep.one_3_arcsec"
     assert child_ok["state"] == "complete"  # sibling stays green
 
     assert child_fail["tool_name"] == "run_solver"
@@ -244,7 +244,7 @@ async def test_substep_is_noop_when_no_emitter_bound() -> None:
     nothing; begin_substeps(None, ...) is a no-op. The verify/CI direct-call
     paths keep working unchanged."""
     ran = False
-    async with substep(None, "fetch_dem") as child_id:
+    async with substep(None, "usgs.three_dep.one_3_arcsec") as child_id:
         ran = True
         assert child_id is None
     assert ran
@@ -259,7 +259,7 @@ async def test_substep_noop_when_emitter_has_no_parent(
 ) -> None:
     """emitter.substep yields None + mints nothing when called OUTSIDE an
     emit_tool_call body (no top-level parent step bound)."""
-    async with emitter.substep("fetch_dem") as child_id:
+    async with emitter.substep("usgs.three_dep.one_3_arcsec") as child_id:
         assert child_id is None
     # No step was minted; no pipeline-state frame emitted.
     assert _pipeline_frames(sink) == []

@@ -203,7 +203,7 @@ async def test_a_closed_body_whose_level_slot_came_back_empty_refuses_by_name(
     try:
         journal.slot_choice(SourceChoice(
             slot="level", data_class="water level series", picked="",
-            rows=[SourceOption(fetcher="fetch_usbr_hydromet", kind="measured",
+            rows=[SourceOption(fetcher="usbr.rise.forebay_elevation", kind="measured",
                                excluded="no station within reach")],
             sentence="nothing measured this water's level here."))
         with pytest.raises(TelemacError) as excinfo:
@@ -212,7 +212,7 @@ async def test_a_closed_body_whose_level_slot_came_back_empty_refuses_by_name(
         journal.drain_choices(token)
     assert excinfo.value.error_code == "TELEMAC_LEVEL_UNMEASURED"
     assert "'level'" in str(excinfo.value)
-    assert "fetch_usbr_hydromet" in str(excinfo.value)
+    assert "usbr.rise.forebay_elevation" in str(excinfo.value)
 
 
 @pytest.mark.asyncio

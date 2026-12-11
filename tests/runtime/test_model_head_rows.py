@@ -10,8 +10,8 @@ from trid3nt.runtime.match import Need, ranked_choice, sources_with_coverage
 
 
 @pytest.mark.parametrize("name,data_class,quantity,alternative", [
-    ("water_table", "groundwater level", "water_table_elevation", "fetch_water_table_depth"),
-    ("conductivity", "aquifer property", "aquifer_hydraulic_conductivity", "fetch_aquifer_transmissivity"),
+    ("water_table", "groundwater level", "water_table_elevation", "usgs.conus_surficial_groundwater.water_table_depth"),
+    ("conductivity", "aquifer property", "aquifer_hydraulic_conductivity", "usgs.conus_surficial_groundwater.transmissivity"),
 ])
 def test_automatic_matching_excludes_other_physical_measures(name, data_class, quantity, alternative):
     need = Need(slot=name, data_class=data_class, of=quantity, lon=-100.0, lat=35.0,

@@ -178,7 +178,7 @@ def test_mode_open_returns_the_record_and_never_the_store(monkeypatch, loop_thre
     assert record["opened_in_session"] is True
     assert record["provider"] == "arcgisfeatureserver"
     assert session.asked[0].mode == "open"
-    assert session.asked[0].name == "demo_overlay"
+    assert session.asked[0].name == "fetch_demo_overlay"
 
 
 def test_a_public_row_names_no_credential(monkeypatch, loop_thread):
@@ -261,12 +261,12 @@ def test_the_drought_monitor_is_a_provider_row_in_mode_open() -> None:
     from trid3nt.sources._router.spec import compose_specs_from_tree
 
     specs = compose_specs_from_tree(Path(fetchers.__file__).resolve().parent)
-    spec = specs["fetch_us_drought_monitor"]
+    spec = specs["ndmc.us_drought_monitor"]
     assert spec.ingest["access"] == qgis_provider.ACCESS
     assert spec.ingest["qgis_provider"]["mode"] == "open"
     assert spec.hooks is None or not spec.hooks.model_dump(exclude_none=True)
     assert spec.output.layer_type == "record"
-    assert SOURCE_ENTRIES["fetch_us_drought_monitor"].metadata.cacheable is False
+    assert SOURCE_ENTRIES["ndmc.us_drought_monitor"].metadata.cacheable is False
     current = qgis_provider.build_uri(spec, {"bbox": _BBOX, "date": None})
     assert current.endswith("US_Drought_Intensity_v1/FeatureServer/3'")
     archive = qgis_provider.build_uri(spec, {"bbox": _BBOX, "date": "20210803"})
@@ -281,4 +281,4 @@ def test_the_drought_monitor_refuses_by_name_with_no_session(monkeypatch) -> Non
 
     monkeypatch.setattr(emission, "current_emitter", lambda: None)
     with pytest.raises(SessionUnavailableError, match="us_drought_monitor"):
-        SOURCE_ENTRIES["fetch_us_drought_monitor"].fn(bbox=_BBOX)
+        SOURCE_ENTRIES["ndmc.us_drought_monitor"].fn(bbox=_BBOX)

@@ -7,7 +7,7 @@ symptom, root cause, fix.
 
 ## MinIO hijacks public NOAA buckets
 
-**Symptom**: `fetch_glm_lightning`, `fetch_hrrr_forecast`, `fetch_hrrr_smoke` (and any other
+**Symptom**: `noaa.goes.glm`, `noaa.hrrr`, `noaa.hrrr_smoke` (and any other
 tool reading public AWS open-data buckets anonymously) fail with empty listings, Access
 Denied, or misleading "no data upstream" errors -- while the same tools work on cloud.
 

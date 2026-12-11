@@ -1,6 +1,6 @@
 # nhd_water_surface
 
-What `fetch_nhd_water_surface` wrote (NHDPlus HR NHDArea, StreamRiver and CanalDitch, `ftype` kept), copied byte for
+What `usgs.nhdplus_hr.nhdarea.at_seed` wrote (NHDPlus HR NHDArea, StreamRiver and CanalDitch, `ftype` kept), copied byte for
 byte from the object-store cache on 2026-11-13, nothing edited:
 
 - `etowah_release_2km.fgb` - seed (-84.978229605, 34.207328998), the Etowah release 224 m above USGS 02395000,

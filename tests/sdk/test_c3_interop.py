@@ -158,7 +158,7 @@ def test_sdk_pipe_roundtrip_on_fetched_raster(monkeypatch, tmp_path):
                         units='m', quantity='elevation', vertical_datum='NAVD88')
     monkeypatch.setattr(fill, '_chain_fetch', fetch)
     m = case(tmp_path / 'model').model('telemac_dye_release', **_DYE)
-    m.bed = find('terrain').fetch('fetch_dem').pipe(_raster_identity)
+    m.bed = find('terrain').fetch('usgs.three_dep.one_3_arcsec').pipe(_raster_identity)
     plan = m.run(plan=True)
     assert plan.form.ready, plan.form.refusal
     assert plan.form.verdicts['bed'].value.source['vertical_datum'] == 'NAVD88'

@@ -41,7 +41,7 @@ def _emitter() -> PipelineEmitter:
 
 def _spec(
     *,
-    name: str = "fetch_dem",
+    name: str = "usgs.three_dep.one_3_arcsec",
     source_class: str = "3dep",
     layer_type: str = "raster",
     vertical_datum: str | None = None,
@@ -154,7 +154,7 @@ async def test_vector_input_surfaced_on_loop():
                    loop=asyncio.get_running_loop())
     try:
         maybe_emit_input_on_fetch(
-            _spec(name="fetch_river_geometry", source_class="osm",
+            _spec(name="openstreetmap.waterways", source_class="osm",
                   layer_type="vector"),
             {}, _vector_layer(), visualize=None, purpose="river geometry",
         )
@@ -181,7 +181,7 @@ async def test_record_source_never_attempts():
                    loop=asyncio.get_running_loop())
     try:
         maybe_emit_input_on_fetch(
-            _spec(name="fetch_usgs_water_quality", layer_type="record"),
+            _spec(name="wqp.water_quality_results", layer_type="record"),
             {}, _raster_layer(), visualize=None, purpose=None,
         )
         await asyncio.sleep(0)
@@ -217,12 +217,12 @@ async def test_direct_dispatch_is_skipped():
     import asyncio
 
     emitter = _emitter()
-    tokens = _bind(emitter, dispatched="fetch_dem",  # == row.name -> direct
+    tokens = _bind(emitter, dispatched="usgs.three_dep.one_3_arcsec",  # == row.name -> direct
                    loop=asyncio.get_running_loop())
     try:
         with patch(_PUBLISH_LAYER_TARGET, side_effect=lambda **k: "s3://x"):
             maybe_emit_input_on_fetch(
-                _spec(name="fetch_dem"), {}, _raster_layer(),
+                _spec(name="usgs.three_dep.one_3_arcsec"), {}, _raster_layer(),
                 visualize=None, purpose=None,
             )
         await asyncio.sleep(0)

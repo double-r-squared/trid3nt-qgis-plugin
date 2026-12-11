@@ -1,4 +1,4 @@
-"""``fetch_satellite_imagery``, on the frames-list output shape.
+"""``cira.rammb_slider``, on the frames-list output shape.
 
 Covered: registration and metadata; the server index as the ONLY vocabulary, including
 the refusal that lists what the server serves; the one cadence branch - a step for
@@ -19,14 +19,14 @@ from trid3nt.sources._router.errors import (
     RouterInputError,
 )
 from trid3nt.sources._router.executors import animation_frames as EX
-from trid3nt.sources.imagery.fetch_satellite_imagery import hooks as SI
-from trid3nt.sources.imagery._satellite_slider import (
+from trid3nt.sources.cira.rammb_slider import hooks as SI
+from trid3nt.sources.cira._satellite_slider import (
     SliderEmptyError,
     ts_int_to_iso,
 )
 
 _BBOX = (-122.5, 39.5, -121.5, 40.5)
-_SPEC = reg.get_spec("fetch_satellite_imagery")
+_SPEC = reg.get_spec("cira.rammb_slider")
 
 #: The geostationary registration the index publishes for a full disk: where the bird
 #: sits, how far away, and the scan angle its disk subtends in zoom-0 pixels.
@@ -138,16 +138,16 @@ def stub(monkeypatch):
 def _run(stamps=None, **kw):
     if stamps is not None:
         stamps()
-    return SOURCE_ENTRIES["fetch_satellite_imagery"].fn(bbox=_BBOX, **kw)
+    return SOURCE_ENTRIES["cira.rammb_slider"].fn(bbox=_BBOX, **kw)
 
 
 def test_registered_and_spec_served():
-    assert "fetch_satellite_imagery" in SOURCE_ENTRIES
-    entry = SOURCE_ENTRIES["fetch_satellite_imagery"]
+    assert "cira.rammb_slider" in SOURCE_ENTRIES
+    entry = SOURCE_ENTRIES["cira.rammb_slider"]
     assert entry.metadata.source_class == "satellite_imagery"
     assert entry.metadata.ttl_class == "dynamic-1h"
     assert entry.metadata.cacheable is True
-    assert "fetch_satellite_imagery" in reg.registered_spec_names()
+    assert "cira.rammb_slider" in reg.registered_spec_names()
 
 
 def test_index_object_is_extracted_from_the_definition_file():
@@ -311,7 +311,7 @@ def test_honesty_floor_every_frame_degraded(stub, monkeypatch):
 
     monkeypatch.setattr(EX, "read_through", _rt)
     with pytest.raises(RouterEmptyError) as ei:
-        SOURCE_ENTRIES["fetch_satellite_imagery"].fn(
+        SOURCE_ENTRIES["cira.rammb_slider"].fn(
             bbox=_BBOX, satellite="goes-18", sector="conus", **_WINDOW
         )
     assert ei.value.error_code == "SATELLITE_IMAGERY_EMPTY"
@@ -319,7 +319,7 @@ def test_honesty_floor_every_frame_degraded(stub, monkeypatch):
 
 def test_bbox_none_raises_input_error(stub):
     with pytest.raises(RouterInputError):
-        SOURCE_ENTRIES["fetch_satellite_imagery"].fn(bbox=None)
+        SOURCE_ENTRIES["cira.rammb_slider"].fn(bbox=None)
 
 
 def test_is_daytime_pass_by_local_solar_hour():

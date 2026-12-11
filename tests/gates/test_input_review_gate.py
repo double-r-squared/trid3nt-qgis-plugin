@@ -39,7 +39,7 @@ def _entries() -> list[SyntheticInput]:
     return [
         SyntheticInput(param="dam_break_depth_m", value=44.2, units="m",
                        basis="producer",
-                       real_source_if_any="fetch_usace_dams"),
+                       real_source_if_any="usace.nid"),
         SyntheticInput(param="source_magnitude", value=8.0, units="Mw",
                        basis="template"),
     ]
@@ -88,7 +88,7 @@ def test_only_the_persons_setting_states_auto(monkeypatch, user_settings) -> Non
 def test_render_lines_one_per_input() -> None:
     lines = render_input_review_lines(_entries())
     assert lines == [
-        "dam_break_depth_m = 44.2 m [produced, fetch_usace_dams]",
+        "dam_break_depth_m = 44.2 m [produced, usace.nid]",
         "source_magnitude = 8.0 Mw [template value, not a site measurement]",
     ]
 

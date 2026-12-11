@@ -1,4 +1,4 @@
-"""``fetch_dem`` as a tile-mosaic router source over the TNM 1/3 arc-second items its record lists.
+"""``usgs.three_dep.one_3_arcsec`` as a tile-mosaic router source over the TNM 1/3 arc-second items its record lists.
 
 Offline. The network edges are the TNM item list (``catalog._query_items``) and the tiles
 (``rasterio.open`` of ``/vsicurl/<url>``, answered here by small GeoTIFFs on disk); what is
@@ -30,7 +30,7 @@ FORT_MYERS_BBOX = (-81.9, 26.55, -81.8, 26.68)
 _WA_STATE_BBOX = (-124.837922, 45.543029, -116.914037, 49.003324)
 _TILE_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n27w082/USGS_13_n27w082.tif"
 
-fetch_dem = CATALOGS["source"]["fetch_dem"].fn
+dem = CATALOGS["source"]["usgs.three_dep.one_3_arcsec"].fn
 
 
 def _elevation(lon, lat):
@@ -77,9 +77,9 @@ def tnm(monkeypatch, tmp_path):
 
 
 def _patch_copernicus_seam(monkeypatch, **mock_kw):
-    orig = CATALOGS["source"]["fetch_copernicus_dem"]
+    orig = CATALOGS["source"]["copernicus.cop_dem_glo_30"]
     spy = MagicMock(**mock_kw)
-    monkeypatch.setitem(CATALOGS["source"], "fetch_copernicus_dem",
+    monkeypatch.setitem(CATALOGS["source"], "copernicus.cop_dem_glo_30",
                         RegisteredTool(metadata=orig.metadata, fn=spy, module=orig.module))
     return spy
 
@@ -91,16 +91,16 @@ def _fake_copernicus_layer(bbox=None, **_kw):
 
 
 def test_the_record_reads_the_tnm_items_through_the_tile_mosaic_with_no_hook_of_its_own():
-    spec = get_spec("fetch_dem")
+    spec = get_spec("usgs.three_dep.one_3_arcsec")
     assert spec.ingest["access"] == "tile_mosaic" and spec.hooks is None
     assert spec.items.endpoint == "tnm" and spec.items.format == "tnm"
-    assert importlib.util.find_spec("trid3nt.sources.terrain.fetch_dem.hooks") is None
-    folder = Path("trid3nt/sources/terrain/fetch_dem")
+    assert importlib.util.find_spec("trid3nt.sources.usgs.three_dep.one_3_arcsec.hooks") is None
+    folder = Path("trid3nt/sources/usgs/three_dep/one_3_arcsec")
     assert sorted(p.name for p in folder.glob("*.py")) == ["__init__.py"]
 
 
 def test_fetch_dem_is_registered_with_static_30d():
-    entry = CATALOGS["source"]["fetch_dem"]
+    entry = CATALOGS["source"]["usgs.three_dep.one_3_arcsec"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "dem"
     assert entry.metadata.cacheable is True
@@ -108,7 +108,7 @@ def test_fetch_dem_is_registered_with_static_30d():
 
 def test_fetch_dem_reads_the_tile_onto_the_aois_own_utm_grid_at_its_own_cell(tnm, fake_s3):
     tnm((-81.95, 26.5, -81.75, 26.75), cell_deg=0.0001)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX)
+    layer = dem(bbox=FORT_MYERS_BBOX)
     assert type(layer) is LayerURI
     assert layer.layer_type == "raster" and layer.role == "input" and layer.units == "meters"
     assert layer.uri.startswith("s3://trid3nt-cache/cache/static-30d/dem/") and layer.uri.endswith(".tif")
@@ -134,21 +134,21 @@ def test_the_sidecar_names_the_tnm_item_that_painted_exactly_as_the_query_return
     from trid3nt.sources import metadata
 
     tnm((-82.0, 26.0, -81.0, 27.0))
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX)
+    layer = dem(bbox=FORT_MYERS_BBOX)
     held = metadata.sidecar(SimpleNamespace(metadata_uri=layer.metadata_uri))
     assert held["items"] == [{"title": "USGS 1/3 arc-second 0", "downloadURL": _TILE_URL, "vendor": {"kept": True}}]
 
 
 def test_a_bbox_past_the_continent_ceiling_refuses_by_its_own_code():
     with pytest.raises(RouterInputError, match="5000000") as raised:
-        fetch_dem(bbox=(-125.0, 24.0, -66.0, 50.0))
+        dem(bbox=(-125.0, 24.0, -66.0, 50.0))
     assert raised.value.error_code == "DEM_INPUT_INVALID"
 
 
 def test_a_grid_past_the_pixel_budget_refuses_naming_the_bbox_that_fits(tnm, fake_s3):
     tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.0001, sparse=True)
     with pytest.raises(PixelBudgetExceededError) as raised:
-        fetch_dem(bbox=_WA_STATE_BBOX)
+        dem(bbox=_WA_STATE_BBOX)
     message = str(raised.value)
     assert "resolution_m" not in message and "its native" in message and "km on its long axis" in message
     assert fake_s3.store == {}
@@ -156,14 +156,14 @@ def test_a_grid_past_the_pixel_budget_refuses_naming_the_bbox_that_fits(tnm, fak
 
 def test_the_same_state_over_coarse_tiles_serves(tnm, fake_s3):
     tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.01)
-    layer = fetch_dem(bbox=_WA_STATE_BBOX)
+    layer = dem(bbox=_WA_STATE_BBOX)
     assert layer.crs_authid.startswith("EPSG:326")
 
 
 def test_the_cache_key_is_the_asked_bbox():
     from trid3nt.sources._router.router import prospective_cache_key
 
-    spec = get_spec("fetch_dem")
+    spec = get_spec("usgs.three_dep.one_3_arcsec")
     asked = {"bbox": FORT_MYERS_BBOX}
     key = prospective_cache_key(spec, asked)
     assert key is not None
@@ -175,7 +175,7 @@ def test_an_aoi_no_tnm_item_reaches_refuses_as_a_coverage_gap_naming_the_coperni
     """A non-US AOI lists no 3DEP tile: the refusal names the global model as the user's retry and substitutes nothing."""
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
     with pytest.raises(RouterEmptyError) as raised:
-        fetch_dem(bbox=(7.0, 45.0, 8.0, 46.0))
+        dem(bbox=(7.0, 45.0, 8.0, 46.0))
     assert raised.value.error_code == "DEM_COVERAGE_GAP"
     assert 'source="copernicus"' in str(raised.value)
     spy.assert_not_called()
@@ -186,7 +186,7 @@ def test_an_item_list_that_cannot_be_read_stops_and_asks_rather_than_swapping_da
     monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: (_ for _ in ()).throw(OSError("503")))
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
     with pytest.raises(RouterUpstreamError) as raised:
-        fetch_dem(bbox=FORT_MYERS_BBOX)
+        dem(bbox=FORT_MYERS_BBOX)
     message = str(raised.value)
     assert raised.value.error_code == "DEM_UPSTREAM_ERROR" and raised.value.retryable is True
     assert 'source="copernicus"' in message and "lidar" in message.lower() and "radar" in message.lower()
@@ -197,7 +197,7 @@ def test_tiles_that_cannot_be_read_refuse_and_name_the_same_retry(tnm, monkeypat
     tnm((-82.0, 26.0, -81.0, 27.0), readable=False)
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
     with pytest.raises(RouterEmptyError) as raised:
-        fetch_dem(bbox=FORT_MYERS_BBOX)
+        dem(bbox=FORT_MYERS_BBOX)
     assert raised.value.error_code == "DEM_COVERAGE_GAP" and 'source="copernicus"' in str(raised.value)
     spy.assert_not_called()
     assert fake_s3.store == {}
@@ -214,7 +214,7 @@ def test_source_copernicus_is_served_verbatim_by_its_sibling_and_never_reads_a_t
     catalog._item_cache.clear()
     monkeypatch.setattr(catalog, "_query_items", lambda spec, bounds: pytest.fail("the TNM list must not be asked"))
     spy = _patch_copernicus_seam(monkeypatch, side_effect=_fake_copernicus_layer)
-    layer = fetch_dem(bbox=FORT_MYERS_BBOX, source=alias)
+    layer = dem(bbox=FORT_MYERS_BBOX, source=alias)
     spy.assert_called_once_with(bbox=FORT_MYERS_BBOX)
     assert "Copernicus GLO-30" in layer.name and "copernicus_dem" in layer.uri
     assert not any("/static-30d/dem/" in k for k in fake_s3.store), fake_s3.store

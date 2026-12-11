@@ -21,7 +21,7 @@ from rasterio.transform import from_bounds
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterError
 from trid3nt.sources._router.executors import raster_cog
-from trid3nt.sources.weather.fetch_mrms_qpe import hooks as mq
+from trid3nt.sources.noaa.mrms.qpe import hooks as mq
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _NODATA = -9999.0
@@ -31,7 +31,7 @@ _FLORIDA = (-82.0, 25.0, -80.0, 27.0)
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_mrms_qpe"]
+    return compose_specs_from_tree()["noaa.mrms.qpe"]
 
 
 
@@ -51,8 +51,8 @@ def test_spec_is_grib_object_with_resolve_hooks(spec):
 def test_promoted_tool_registered_under_twin_name():
     from trid3nt.entries import CATALOGS
 
-    assert "fetch_mrms_qpe" in CATALOGS["source"]
-    meta = CATALOGS["source"]["fetch_mrms_qpe"].metadata
+    assert "noaa.mrms.qpe" in CATALOGS["source"]
+    meta = CATALOGS["source"]["noaa.mrms.qpe"].metadata
     assert meta.ttl_class == "dynamic-1h"
     assert meta.source_class == "mrms_qpe"
     assert meta.cacheable is True

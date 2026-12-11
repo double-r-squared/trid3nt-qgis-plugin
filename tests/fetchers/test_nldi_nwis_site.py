@@ -12,7 +12,7 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hydrology.fetch_nhdplus_nldi_navigate import hooks
+from trid3nt.sources.usgs.nldi.navigation import hooks
 
 _NLDI = Path(__file__).resolve().parents[1] / "fixtures" / "nhdplus_nldi"
 _KINGSTON = _NLDI / "nwissite_USGS-02395000.json"
@@ -46,7 +46,7 @@ def nldi(monkeypatch):
 
 
 def test_a_gauge_starts_at_the_reach_the_index_lists_it_on(nldi):
-    found = hooks.features(get_spec("fetch_nhdplus_nldi_navigate"),
+    found = hooks.features(get_spec("usgs.nldi.navigation"),
                            {"nwis_site": "02395000", "direction": "DM", "distance_km": 0.0}, timeout_s=30.0)
     assert [f["properties"]["nhdplus_comid"] for f in found] == [6498944]
     assert not any("/comid/position" in url for url in nldi)
@@ -54,7 +54,7 @@ def test_a_gauge_starts_at_the_reach_the_index_lists_it_on(nldi):
 
 def test_a_site_the_index_does_not_hold_is_the_typed_empty(nldi):
     with pytest.raises(RouterEmptyError) as refused:
-        hooks.features(get_spec("fetch_nhdplus_nldi_navigate"),
+        hooks.features(get_spec("usgs.nldi.navigation"),
                        {"nwis_site": "9439221", "direction": "DM", "distance_km": 0.0}, timeout_s=30.0)
     assert refused.value.error_code == "NHDPLUS_NLDI_EMPTY"
     assert "USGS-9439221" in str(refused.value)

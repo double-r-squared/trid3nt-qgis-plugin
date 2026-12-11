@@ -1,0 +1,44 @@
+id: jrc.jrc_gsw
+docstring: "Fetch JRC Global Surface Water long-term statistics for a bbox.\n\n**What it does:** Searches the Microsoft\
+  \ Planetary Computer for the JRC\nGlobal Surface Water ``jrc-gsw`` 30 m items covering ``bbox``, warps+window-\n\
+  reads the requested ``band`` of each intersecting 10-degree tile to EPSG:4326\nat 30 m, mosaics them, and returns\
+  \ a single-band uint8 COG with a\nband-appropriate color ramp baked in. It renders on the map directly from\n\
+  the embedded palette (no rescale/colormap override).\n\nGSW is the European Commission JRC's 38-year (1984-2021)\
+  \ Landsat-derived\nsurface-water record reduced to per-pixel statistics -- the long-term\nBASELINE that answers\
+  \ \"is this water permanent or seasonal?\", \"where has\nwater EVER been (the flood envelope)?\", and \"is this\
+  \ lake growing or\nshrinking?\".\n\n**Bands** (``band`` parameter):\n- ``occurrence`` (default): 0..100 % of the\
+  \ time water was present over the\n  whole record. The flood-frequency / where-water-ever-was layer.\n- ``recurrence``:\
+  \ 0..100 % inter-annual recurrence (permanent water ~ 100 %,\n  seasonal lakes lower).\n- ``seasonality``: 0..12\
+  \ months of water per year (12 = permanent).\n- ``change``: 0..200 intensity of change in occurrence between the\n\
+  \  1984-1999 and 2000-2021 epochs (100 = no change, < 100 = loss, > 100 =\n  gain).\n\n**When to use:**\n- \"\
+  Show permanent vs seasonal water\" / \"where is water all year?\" -> default\n  ``occurrence`` (or ``seasonality``\
+  \ for the month count).\n- \"Where has the river EVER flooded?\" (the long-term flood envelope) ->\n  ``occurrence``.\n\
+  - \"Is this reservoir / lake shrinking?\" -> ``change``.\n- A long-term water BASELINE to compare against a current\
+  \ scene.\n\n**When NOT to use:**\n- Outlining water in ONE recent scene -> ``esa.sentinel_2_l2a``, then\n\
+  \  NDWI and ``gdal:polygonize`` over its bands in the session.\n- A modeled flood DEPTH surface -> a hydraulic\
+  \ model run (e.g.\n  ``telemac_rain_on_grid``).\n- FEMA regulatory flood ZONES -> ``fema.nfhl.flood_hazard_zones``.\n\
+  \n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. AOI-scoped\
+  \ (<= 2.0 deg^2).\n- ``band`` (str, optional): one of ``occurrence`` / ``recurrence`` /\n  ``seasonality`` / ``change``.\
+  \ Default ``occurrence``.\n\n**Returns:** A ``LayerURI`` (``layer_type=\"raster\"``, ``role=\"input\"``)\npointing\
+  \ at a single-band paletted COG in the ``static-30d`` /\n``jrc_global_surface_water`` cache prefix. The embedded\
+  \ palette renders the\nband's ramp directly (occurrence/recurrence white->blue, seasonality 12-step\nblue, change\
+  \ red->white->blue diverging).\n\n**Data source:** JRC Global Surface Water (European Commission Joint Research\n\
+  Centre) via the Microsoft Planetary Computer STAC (``jrc-gsw``).\n\nHonesty: no covering item, or an all-nodata\
+  \ mosaic (ocean / fully-dry AOI),\nraises a typed ``JrcSurfaceWaterNoCoverageError`` -- never a fabricated\nlayer."
+caveats:
+- 'model-callable, not matched: an observed water extent is not hydrography a domain is read from, so it carries
+  no coverage row'
+- JRC 38-year (1984-2021) Landsat surface-water statistics at 30 m; no covering item / all-nodata mosaic (ocean
+  / fully-dry AOI) -> JRC_GSW_NO_COVERAGE (never a fabricated layer)
+- AOI-scoped (<= 2.0 deg^2); the embedded per-band palette renders directly (occurrence/recurrence white->blue,
+  seasonality 12-step blue, change red->white->blue diverging)
+intents:
+- where is water permanent versus seasonal
+- long-term surface water occurrence frequency for this river
+- where has water ever been the flood envelope baseline
+- is this lake or reservoir shrinking or growing over the decades
+- how many months per year is this wetland flooded
+- JRC global surface water occurrence map
+- permanent vs intermittent water bodies in this floodplain
+- 30 year Landsat water history for this area
+search_intents: []

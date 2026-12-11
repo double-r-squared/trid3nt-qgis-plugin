@@ -55,7 +55,7 @@ def test_summarize_tool_result_dict_with_metrics():
 def test_summarize_tool_result_error_path():
     """A dispatch error becomes an error-shaped summary, not a raise."""
     err = RuntimeError("dem fetch upstream 503")
-    summary = summarize_tool_result("fetch_dem", None, error=err)
+    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=err)
     assert summary["status"] == "error"
     assert "503" in summary["message"]
     assert summary["error_type"] == "RuntimeError"
@@ -81,7 +81,7 @@ def test_summarize_tool_result_oversized_clipped():
     """A megabyte-sized result is clipped to the char budget, not sent raw."""
     # 50 KB string — well over the 4 KB budget.
     big = "x" * 50_000
-    summary = summarize_tool_result("fetch_buildings", {"geojson": big, "count": 1})
+    summary = summarize_tool_result("openstreetmap.buildings", {"geojson": big, "count": 1})
     encoded = json.dumps(summary)
     assert len(encoded) < 10_000, (
         f"summary not clipped: {len(encoded)} chars (budget = 4000)"
@@ -92,10 +92,10 @@ def test_summarize_tool_result_oversized_clipped():
 
 def test_summarize_tool_result_list_whole_inside_the_budget_truncated_past_it():
     """A list that fits the result budget is read whole; past it, a few items plus a count marker."""
-    summary = summarize_tool_result("fetch_nws_alerts_conus", {"items": list(range(100))})
+    summary = summarize_tool_result("noaa.nws.alerts.active_nationwide", {"items": list(range(100))})
     assert summary["result"]["items"] == list(range(100))
     nested = {"rows": [{"deep": {"deeper": [1, 2]}, "text": "x" * 300} for _ in range(40)]}
-    items = summarize_tool_result("fetch_nws_alerts_conus", nested)["result"]["rows"]
+    items = summarize_tool_result("noaa.nws.alerts.active_nationwide", nested)["result"]["rows"]
     # 5 items + 1 "more items" marker = 6.
     assert len(items) == 6
     assert "more items" in items[-1]
@@ -206,7 +206,7 @@ async def test_stream_model_reply_multi_turn_loop(fake_llm):
         "call-search",
     )
     turn3_chunk = _make_fake_chunk_with_function_call(
-        "fetch_fema_nfhl_zones",
+        "fema.nfhl.flood_hazard_zones",
         {"bbox": [-82.0, 26.5, -81.7, 26.8]},
         "call-nfhl",
     )
@@ -233,10 +233,10 @@ async def test_stream_model_reply_multi_turn_loop(fake_llm):
             # (server unions the ranked names into the visible gate).
             return {
                 "results": [
-                    {"tool_name": "fetch_fema_nfhl_zones", "score": 0.9},
+                    {"tool_name": "fema.nfhl.flood_hazard_zones", "score": 0.9},
                 ],
             }
-        if name == "fetch_fema_nfhl_zones":
+        if name == "fema.nfhl.flood_hazard_zones":
             return {
                 "layer_id": "nfhl-fort-myers",
                 "wms_url": "https://qgis.example.com/wms?LAYERS=nfhl-fort-myers",
@@ -278,7 +278,7 @@ async def test_stream_model_reply_multi_turn_loop(fake_llm):
     assert [name for (name, _) in dispatch_log] == [
         "geocode_location",
         "search_tools",
-        "fetch_fema_nfhl_zones",
+        "fema.nfhl.flood_hazard_zones",
     ], f"unexpected dispatch order: {dispatch_log}"
 
     # The flood-zone call received the bbox the model synthesized from the geocode
@@ -326,7 +326,7 @@ async def test_stream_model_reply_multi_turn_loop(fake_llm):
     assert turn4_call_names == [
         "geocode_location",
         "search_tools",
-        "fetch_fema_nfhl_zones",
+        "fema.nfhl.flood_hazard_zones",
     ], f"turn 4 function_call sequence wrong: {turn4_call_names}"
 
     # The terminal narrative text reached the wire as an agent-message-chunk.
@@ -362,7 +362,7 @@ async def test_stream_model_reply_tool_error_does_not_kill_loop(fake_llm):
     from trid3nt_server.server import SessionState
 
     turn1_chunk = _make_fake_chunk_with_function_call(
-        "fetch_dem", {"bbox": [-82.0, 26.5, -81.7, 26.8]}, "call-dem"
+        "usgs.three_dep.one_3_arcsec", {"bbox": [-82.0, 26.5, -81.7, 26.8]}, "call-dem"
     )
     turn2_chunk = _make_fake_chunk_with_text(
         "Couldn't load the DEM; trying a different region."
@@ -401,11 +401,11 @@ async def test_stream_model_reply_caps_runaway_loop(fake_llm):
     from trid3nt_server import server as agent_server
     from trid3nt_server.server import SessionState
 
-    # Dynamic source that ALWAYS emits the same fetch_dem call (identical
+    # Dynamic source that ALWAYS emits the same usgs.three_dep.one_3_arcsec call (identical
     # tool+args every round -> the loop watchdog trips on the repeat).
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": [0, 0, 1, 1]}, f"call-{i + 1}"
+            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, f"call-{i + 1}"
         )
     )
 
@@ -429,7 +429,7 @@ async def test_stream_model_reply_caps_runaway_loop(fake_llm):
         )
 
     # The runaway is fail-stopped FAST. Every round is the SAME
-    # tool+args (identical fetch_dem), so the LOOP WATCHDOG trips at
+    # tool+args (identical usgs.three_dep.one_3_arcsec), so the LOOP WATCHDOG trips at
     # loop_repeat_n() rounds - well before the MAX_TURN_STEPS cap
     # cap. (A varied-tool runaway hits the step cap instead - next test.)
     from trid3nt_harness.model.guards.runaway_guard import LOOP_REPEAT_N
@@ -768,7 +768,7 @@ async def test_turn_survives_client_ws_close_mid_dispatch(fake_llm):
     from trid3nt_server.server import SessionState
 
     turn1 = _make_fake_chunk_with_function_call(
-        "fetch_esri_landcover_10m", {"year": "2023"}, "call-lc"
+        "impact_observatory.io_lulc_annual_v02", {"year": "2023"}, "call-lc"
     )
     turn2 = _make_fake_chunk_with_text("Landcover fetched and published.")
     fake_llm.script([turn1, turn2])
@@ -801,7 +801,7 @@ async def test_turn_survives_client_ws_close_mid_dispatch(fake_llm):
         )
 
     # The tool completed and its result fed the SECOND model round.
-    assert dispatch_log == [("fetch_esri_landcover_10m", {"year": "2023"})]
+    assert dispatch_log == [("impact_observatory.io_lulc_annual_v02", {"year": "2023"})]
     assert len(fake_llm.calls) == 2, "turn did not run to completion"
 
     # The closing narration persisted (case-open replay backstop).

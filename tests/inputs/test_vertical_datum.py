@@ -61,13 +61,13 @@ def test_a_layer_states_its_own_datum_and_a_name_reads_its_row(
     from trid3nt_contracts.execution import LayerURI
     from trid3nt.inputs.vertical_datum import datum_of
 
-    _stating({"fetch_dem": "NAVD88"}, monkeypatch)
+    _stating({"usgs.three_dep.one_3_arcsec": "NAVD88"}, monkeypatch)
     survey = LayerURI(layer_id="s", name="the survey", layer_type="raster",
                       uri="s3://x/s.tif", vertical_datum="CRD")
     assert datum_of(survey) == "CRD"
-    assert datum_of("fetch_dem") == "NAVD88"
+    assert datum_of("usgs.three_dep.one_3_arcsec") == "NAVD88"
     with pytest.raises(DatumError) as caught:
-        one_datum(survey, "fetch_dem")
+        one_datum(survey, "usgs.three_dep.one_3_arcsec")
     assert caught.value.error_code == "DATUMS_DIFFER"
     assert "the survey" in str(caught.value) and "CRD" in str(caught.value)
 

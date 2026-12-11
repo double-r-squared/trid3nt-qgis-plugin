@@ -30,7 +30,7 @@ def specs():
 
 
 def _grid_cfg(specs):
-    return (specs["fetch_ghsl_population"].ingest or {})["fixed_tile_grid"]
+    return (specs["jrc.ghsl.ghs_pop_globe_r2023a"].ingest or {})["fixed_tile_grid"]
 
 
 def test_ghsl_grid_math_known_cities(specs):
@@ -81,7 +81,7 @@ def _patch_get_zip(monkeypatch, fn):
 
 
 def test_ghsl_fixed_tile_grid_happy(specs, monkeypatch):
-    spec = specs["fetch_ghsl_population"]
+    spec = specs["jrc.ghsl.ghs_pop_globe_r2023a"]
     g = _grid_cfg(specs)
     bbox = (3.30, 6.45, 3.45, 6.60)  # Lagos, inside R9_C19
     (r, c) = raster_cog._tile_grid_tiles(bbox, g)[0]
@@ -94,7 +94,7 @@ def test_ghsl_fixed_tile_grid_happy(specs, monkeypatch):
 
 
 def test_ghsl_all_negative_tile_is_empty(specs, monkeypatch):
-    spec = specs["fetch_ghsl_population"]
+    spec = specs["jrc.ghsl.ghs_pop_globe_r2023a"]
     g = _grid_cfg(specs)
     bbox = (3.30, 6.45, 3.45, 6.60)
     (r, c) = raster_cog._tile_grid_tiles(bbox, g)[0]
@@ -106,7 +106,7 @@ def test_ghsl_all_negative_tile_is_empty(specs, monkeypatch):
 
 
 def test_ghsl_missing_tile_is_empty(specs, monkeypatch):
-    spec = specs["fetch_ghsl_population"]
+    spec = specs["jrc.ghsl.ghs_pop_globe_r2023a"]
     bbox = (3.30, 6.45, 3.45, 6.60)
 
     def _boom(client, url, headers=None):
@@ -119,7 +119,7 @@ def test_ghsl_missing_tile_is_empty(specs, monkeypatch):
 
 
 def test_ghsl_input_errors(specs):
-    spec = specs["fetch_ghsl_population"]
+    spec = specs["jrc.ghsl.ghs_pop_globe_r2023a"]
     with pytest.raises(RouterError) as ei:
         router.validate_params(spec, {"bbox": [3.3, 6.4, 3.3, 6.5]})  # degenerate
     assert ei.value.error_code == "GHSL_POPULATION_INPUT_INVALID"

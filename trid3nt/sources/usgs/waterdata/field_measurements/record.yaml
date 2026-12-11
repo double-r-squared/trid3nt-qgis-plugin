@@ -1,0 +1,168 @@
+id: usgs.waterdata.field_measurements
+stac_id: usgs/waterdata/field-measurements
+types:
+- data_class: groundwater level
+  extent:
+    kind: stations
+    note: USGS groundwater monitoring wells over the US and its territories, discovered by bbox or by state
+    discover: bbox
+geometry: point
+units: ft (water level)
+quantity: null
+area_independent: null
+resolution_m: null
+vertical_datum: record
+provenance: measured
+window:
+  series: true
+  cadence: irregular field measurements
+  series_param: period_average
+reach_km: 25
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+- - - -172.0
+    - 51.0
+  - - -129.0
+    - 51.0
+  - - -129.0
+    - 72.0
+  - - -172.0
+    - 72.0
+- - - -161.0
+    - 18.0
+  - - -154.0
+    - 18.0
+  - - -154.0
+    - 23.0
+  - - -161.0
+    - 23.0
+- - - -68.5
+    - 17.0
+  - - -64.0
+    - 17.0
+  - - -64.0
+    - 19.0
+  - - -68.5
+    - 19.0
+- - - 144.0
+    - 13.0
+  - - 146.5
+    - 13.0
+  - - 146.5
+    - 21.0
+  - - 144.0
+    - 21.0
+- - - -171.5
+    - -15.0
+  - - -169.0
+    - -15.0
+  - - -169.0
+    - -13.0
+  - - -171.5
+    - -13.0
+access:
+  schema_version: v1
+  source_class: usgs_groundwater_levels
+  error_prefix: USGS_GROUNDWATER
+  empty_error_suffix: NO_WELLS
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-field-measurements/items
+    dated:
+      url: https://api.waterdata.usgs.gov/ogcapi/v0/collections/field-measurements/items
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    state_code:
+      type: str
+      schema_optional: true
+    bbox:
+      type: bbox
+      schema_optional: true
+      quantize: round_6dp
+    start_date:
+      type: str
+      schema_optional: true
+    end_date:
+      type: str
+      schema_optional: true
+    period_average:
+      type: bool
+      schema_optional: true
+  hooks:
+    build_request: usgs_groundwater_levels.build_request
+    parse_response: usgs_groundwater_levels.parse_response
+    enrich_plan: usgs_groundwater_levels.enrich_plan
+    enrich_merge: usgs_groundwater_levels.enrich_merge
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    bbox_from_features:
+      pad: 0.05
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 1.0
+    kb_per_feature: 1.6
+    floor_mb: 0.001
+  fields:
+    site:
+      field: site_no
+    site_name:
+      field: location.monitoring_location_name
+    value:
+      field: water_level
+      unit:
+        field: unit_of_measure
+    time:
+      field: datetime
+    datum:
+      field: vertical_datum
+    quantity:
+      field: parameter_code
+      table:
+        '72019': water_table_depth
+        '72150': groundwater_head
+        '62610': groundwater_head
+        '62611': groundwater_head
+      cite: 'USGS Water Data OGC API parameter-codes collection: 72019 Depth to water level, feet below land surface;
+        72150 Groundwater level above local mean sea level, feet; 62610 above NGVD 1929; 62611 above NAVD 1988.
+        61055 is not in that collection, so it has no row.'
+    depth:
+      field: location.well_constructed_depth
+      unit: ft
+    accuracy:
+      field: observing_procedure
+      table:
+        GW level, steel tape:
+          absolute: 0.01
+          unit: ft
+        GW level, calib steel tape:
+          absolute: 0.01
+          unit: ft
+        GW level, electric tape:
+          absolute: 0.01
+          unit: ft
+        GW level, calib electric tape:
+          absolute: 0.01
+          unit: ft
+      cite: 'Cunningham and Schalk 2011, USGS TM 1-A1 (Groundwater Technical Procedures): GWPD 1 p.5, a graduated
+        steel tape is commonly accurate to 0.01 foot; GWPD 4 p.33, a modern graduated electric tape commonly is
+        accurate to +/- 0.01 foot. A calibrated tape is the same tape. The other procedures (airline, pressure gage
+        or transducer, manometer, logs, estimated) state no number there.'

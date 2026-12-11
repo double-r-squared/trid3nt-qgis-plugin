@@ -28,12 +28,12 @@ def landcover_rows(layer: Any, lonlat: Any, table: Mapping[str, Mapping[Any, Any
         raise SlotRefused(
             "the land cover states no classification (its layer carries no units stamp), so its class codes "
             f"cannot be read against a roughness table; the tables are for {_known(table)}. "
-            "Use a land cover from a source that states its classification, such as fetch_landcover (NLCD).")
+            "Use a land cover from a source that states its classification, such as mrlc.nlcd (NLCD).")
     classes = table.get(str(classification))
     if classes is None:
         raise SlotRefused(
             f"no roughness table for {classification} land cover; the tables are for {_known(table)}. "
-            "Use an NLCD land cover (fetch_landcover).")
+            "Use an NLCD land cover (mrlc.nlcd).")
     rows = {int(code): tuple(row) for code, row in dict(classes).items()}
     # Holes stay NaN: filling one with the mean of the other codes names a class nothing observed. A NaN node reads as the nodata class 0.
     codes = [0 if not math.isfinite(float(code)) else int(round(float(code)))

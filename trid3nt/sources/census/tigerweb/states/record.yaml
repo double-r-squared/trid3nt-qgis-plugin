@@ -1,0 +1,88 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: static-30d
+  empty_error_suffix: EMPTY
+  endpoints:
+    state:
+      url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0
+  error_prefix: ADMIN_BOUNDARY
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        state: state
+      param: level
+    qgis_provider:
+      mode: materialise
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+    where_clauses:
+    - require:
+      - name
+      template: NAME='{name}'
+  input_error_suffix: ERROR
+  normalize:
+    crs: EPSG:4326
+  output:
+    emit_bbox: false
+    ext: fgb
+    layer_type: vector
+    role: context
+    style:
+      kind: reference
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    level:
+      type: enum
+      required: false
+      default: state
+      values:
+      - state
+    name:
+      default: null
+      required: false
+      type: str
+  payload_estimate:
+    ceil_mb: 20.0
+    floor_mb: 0.05
+    mb_per_sq_deg: 2.0
+    model: bbox_area
+  schema_version: v1
+  shape: vector-fgb
+  source_class: admin_boundaries
+  supports_global_query: false
+area_independent: null
+geometry: polygon
+id: census.tigerweb.states
+stac_id: census/tigerweb/states
+quantity: null
+types: []
+units: null
+service_description:
+  id: 0
+  name: States
+  geometryType: esriGeometryPolygon
+  extent:
+    xmin: -19951913.2278
+    ymin: -1643352.8198999986
+    xmax: 20021888.103200004
+    ymax: 11554348.350000001
+    spatialReference:
+      wkid: 102100
+      latestWkid: 3857
+      xyTolerance: 0.001
+      zTolerance: 2
+      mTolerance: 0.001
+      falseX: -21950603.294350002
+      falseY: -30241100
+      xyUnits: 144357470.0445541
+      falseZ: 0
+      zUnits: 1
+      falseM: -100000
+      mUnits: 10000

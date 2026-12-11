@@ -1,0 +1,27 @@
+id: jrc.ghsl.ghs_pop_globe_r2023a
+docstring: "Fetch JRC GHSL GHS-POP gridded population (persons/cell) for a bbox.\n\n**What it does:** Opens the\
+  \ European Commission JRC Global Human Settlement\nLayer GHS-POP product (residential population, release R2023A,\
+  \ epoch 2020,\n~100 m / 3 arcsecond, EPSG:4326) from the keyless JRC open-data archive.\nThe global grid is sliced\
+  \ into 10-degree ZIP-wrapped tiles; this tool maps\nthe bbox to its covering tiles and uses GDAL ``/vsizip//vsicurl/``\
+  \ HTTP\nbyte-range reads to fetch only the window covering the bbox, mosaicking\nacross tile boundaries when needed.\
+  \ Writes a single-band float32\npersons-per-cell Cloud-Optimized GeoTIFF (NaN nodata). Cached ``static-30d``.\n\
+  No API key or login required.\n\n**When to use:**\n- GLOBAL population exposure modeling outside the US, or as\
+  \ an independent\n  cross-check against ``meta.hrsl_general`` (Meta HRSL) and the WorldPop\n  branch of ``worldpop.population``\
+  \ -- GHS-POP uses a different built-up-area\n  disaggregation methodology.\n- \"How many people live inside this\
+  \ flood / surge / wildfire footprint?\" for\n  any non-US (or US) AOI, especially European, African, Asian, and\
+  \ South\n  American cities.\n- Population-density input for structural-loss exposure terms anywhere on Earth.\n\
+  \n**When NOT to use:**\n- Per-building occupancy (GHS-POP is gridded; combine ``openstreetmap.buildings``\n  footprints\
+  \ with this raster for building-level occupancy).\n- Sub-100 m / parcel-scale precision (HRSL ~30 m is finer;\
+  \ prefer it when\n  coverage and resolution both matter and the AOI is small).\n- Real-time counts (GHS-POP is\
+  \ a modeled epoch grid, not a live measurement).\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat,\
+  \ max_lon, max_lat)`` in EPSG:4326.\n  **Required** (``supports_global_query=False`` -- the global mosaic is\n\
+  \  ~12 GB). Example: ``(3.10, 6.35, 3.70, 6.75)`` for Lagos, Nigeria.\n- ``epoch`` (int): GHS-POP epoch year;\
+  \ default 2020 (the only wired epoch\n  in v0.1). Accepted for forward compatibility.\n\n**Returns:**\n``LayerURI(layer_type=\"\
+  raster\", role=\"primary\", units=\"persons_per_cell\")``\npointing at a COG (.tif). EPSG:4326, float32, NaN nodata,\
+  \ ~100 m pixels.\nTagged ``units=persons_per_cell`` and\n``source=JRC_GHS_POP_E2020_GLOBE_R2023A_4326_3ss``. Reuses\
+  \ the\n``population_density`` style preset (magma persons/cell ramp)."
+caveats:
+- JRC GHS-POP R2023A epoch 2020, ~100 m EPSG:4326; modeled gridded residential population (persons/cell), not a
+  live count. Global 10-deg ZIP tiles; whole-object per intersecting tile. bbox required (global mosaic ~12 GB).
+intents: []
+search_intents: []

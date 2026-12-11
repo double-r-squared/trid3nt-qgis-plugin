@@ -1,0 +1,21 @@
+id: copernicus.cop_dem_glo_30
+docstring: 'Copernicus GLO-30: a 30 m SURFACE elevation model (canopy and roofs are in it;
+
+  water reads about zero and it carries no bathymetry), read from the Microsoft
+
+  Planetary Computer STAC as a first-valid mosaic over ``bbox`` and returned as a
+
+  single-band float32 Cloud-Optimized GeoTIFF in metres on the EGM2008 geoid.
+
+
+  ``px_per_deg=3600`` returns the SOURCE pixels rather than a resample of them.
+
+  Its row says where it reaches and how it compares with the finer
+
+  alternatives; ``usgs.three_dep.one_3_arcsec(source="copernicus")`` resolves this same reader.'
+caveats:
+- GLO-30 is a SURFACE model (ocean reads ~0 m; no bathymetry); an off-globe / all-nodata window -> COPERNICUS_DEM_NO_COVERAGE
+  (never a fabricated layer)
+- AOI-scoped (<= 4 deg^2); a US AOI prefers the finer 3DEP via usgs.three_dep.one_3_arcsec
+intents: []
+search_intents: []

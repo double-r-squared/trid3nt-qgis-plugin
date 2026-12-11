@@ -378,8 +378,8 @@ def test_the_curve_number_row_asks_for_the_scs_curve_number_and_only_gcn250_publ
     assert (row.data_class, row.observes) == ("soil", "scs_curve_number")
     choice, eligible = ranked_choice(Need(slot="curve_numbers", data_class="soil", of=row.observes,
                                           aoi=(-83.5, 35.0, -83.4, 35.1)))
-    assert eligible == ("fetch_gcn250_curve_numbers",)
-    spec = compose_specs_from_tree()["fetch_gcn250_curve_numbers"]
+    assert eligible == ("figshare.gcn250",)
+    spec = compose_specs_from_tree()["figshare.gcn250"]
     assert spec.params["antecedent_moisture"].default == "average"
 
 

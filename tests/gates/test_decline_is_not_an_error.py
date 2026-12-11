@@ -203,8 +203,8 @@ def test_a_decline_does_not_consume_the_tools_retry_budget() -> None:
     declined past the threshold is still dispatchable."""
     breaker = ToolCircuitBreaker(threshold=2, cooldown_s=600.0)
     for _ in range(5):
-        breaker.record_failure("fetch_dem", SolverConfirmationCancelledError("fetch_dem"))
-    assert breaker.is_tripped("fetch_dem") is False
+        breaker.record_failure("usgs.three_dep.one_3_arcsec", SolverConfirmationCancelledError("usgs.three_dep.one_3_arcsec"))
+    assert breaker.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
 @pytest.mark.parametrize("tool_name,exc_type,code", DECLINES)

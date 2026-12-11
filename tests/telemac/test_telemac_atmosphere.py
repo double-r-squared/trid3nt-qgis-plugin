@@ -287,7 +287,7 @@ def test_the_airport_record_carries_every_column_an_ice_run_reads():
     """The dew point is measured rather than inverted out of a humidity, the sky
     cover is an observer's code, and neither is a column the fire network has."""
     text = _observed([_feature(_airport(hour)) for hour in range(0, 24)],
-                     columns=_ice_columns(), fields=get_spec("fetch_asos_metar").fields)
+                     columns=_ice_columns(), fields=get_spec("iem.asos").fields)
     assert text.splitlines()[1].split() == ["T", "TAIR", "TDEW", "WINDS",
                                             "CLDC", "RAINI"]
     assert _column(text, "TAIR")[0] == pytest.approx(-6.111, abs=1e-3)
@@ -301,7 +301,7 @@ def test_a_station_short_of_a_column_the_run_does_not_read_still_drives_it():
     station reporting no pressure still drives a module that reads none."""
     text = _observed([_feature(_airport(hour, mslp=None))
                       for hour in range(0, 24)], columns=_ice_columns(),
-                     fields=get_spec("fetch_asos_metar").fields)
+                     fields=get_spec("iem.asos").fields)
     assert len(text.splitlines()) == 3 + 22
 
 

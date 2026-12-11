@@ -1,4 +1,4 @@
-"""``fetch_noaa_nwm_streamflow``: a table of the model's streamflow for the stated reaches at a stated instant.
+"""``noaa.nwm.channel_rt``: a table of the model's streamflow for the stated reaches at a stated instant.
 
 The reaches are another record (NLDI); a join puts the two together. What this row states is the request, the file each
 product and instant names, and the members the table is read by; the reading is the features executor's."""
@@ -13,7 +13,7 @@ from trid3nt.sources._router.router import validate_params
 
 
 def test_the_record_states_the_reaches_and_the_instant_it_is_asked_for():
-    spec = get_spec("fetch_noaa_nwm_streamflow")
+    spec = get_spec("noaa.nwm.channel_rt")
     assert spec.hooks is None and spec.output.keep_null_geometry and spec.output.layer_type == "vector"
     assert (spec.params["feature_ids"].required, spec.params["valid_time"].required) == (True, True)
     assert "bbox" not in spec.params and spec.params["product"].values == ["analysis_assim", "short_range"]
@@ -22,7 +22,7 @@ def test_the_record_states_the_reaches_and_the_instant_it_is_asked_for():
 
 
 def test_the_members_a_reader_finds_the_values_by_are_the_files_own_names():
-    spec = get_spec("fetch_noaa_nwm_streamflow")
+    spec = get_spec("noaa.nwm.channel_rt")
     assert (spec.fields["site"].field, spec.fields["value"].field, spec.fields["value"].unit, spec.fields["time"].field) == (
         "feature_id", "streamflow", "m3/s", "time")
 
@@ -31,4 +31,4 @@ def test_the_members_a_reader_finds_the_values_by_are_the_files_own_names():
                                    {"feature_ids": [1.0], "valid_time": "x", "forecast_hour": 40}])
 def test_a_request_missing_what_names_the_rows_refuses_before_any_read(asked):
     with pytest.raises(RouterInputError):
-        validate_params(get_spec("fetch_noaa_nwm_streamflow"), asked)
+        validate_params(get_spec("noaa.nwm.channel_rt"), asked)

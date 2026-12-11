@@ -23,12 +23,12 @@ _BASE = Path(__file__).resolve().parents[2] / "trid3nt/sources"
 
 @pytest.fixture(scope="module")
 def era5_spec():
-    return load_spec_from_path(_BASE / "climate/fetch_era5_reanalysis/record.yaml")
+    return load_spec_from_path(_BASE / "copernicus/reanalysis_era5_single_levels/record.yaml")
 
 
 @pytest.fixture(scope="module")
 def gtsm_spec():
-    return load_spec_from_path(_BASE / "ocean/fetch_gtsm_tide_surge/record.yaml")
+    return load_spec_from_path(_BASE / "copernicus/sis_water_level_change_timeseries_cmip6/record.yaml")
 
 
 def _install_fake_cdsapi(monkeypatch, *, on_construct=None, on_retrieve=None):
@@ -90,7 +90,7 @@ def test_both_cds_specs_load_and_register():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    for name in ("fetch_era5_reanalysis", "fetch_gtsm_tide_surge"):
+    for name in ("copernicus.reanalysis_era5_single_levels", "copernicus.sis_water_level_change_timeseries_cmip6"):
         assert name in SOURCE_ENTRIES, f"{name} not registered (row fold)"
 
 

@@ -1,0 +1,74 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  cache:
+    ttl_class: live-no-cache
+  endpoints:
+    hazwaste:
+      url: https://geopub.epa.gov/arcgis/rest/services/NEPAssist/NEPAVELayersPublic_fgdb/MapServer/17
+  error_prefix: EPA_FRS
+  ingest:
+    access: qgis_provider
+    endpoint_by_param:
+      map:
+        hazwaste: hazwaste
+      param: facility_program
+    qgis_provider:
+      mode: open
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    ext: json
+    layer_type: record
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+    facility_program:
+      type: enum
+      required: false
+      default: hazwaste
+      values:
+      - hazwaste
+  payload_estimate:
+    floor_mb: 0.0
+    mb_per_sq_deg: 0.0
+    model: bbox_area
+  schema_version: v1
+  shape: record
+  source_class: epa_frs_facilities
+  supports_global_query: false
+area_independent: null
+geometry: null
+id: epa.frs_facilities.hazardous_waste
+stac_id: epa/frs-facilities/hazardous-waste
+quantity: null
+types: []
+units: null
+service_description:
+  id: 17
+  name: Hazardous waste
+  geometryType: esriGeometryPoint
+  extent:
+    ymin: -14.324976954060158
+    xmin: -176.6739872020329
+    ymax: 71.35589915213933
+    xmax: 179.25995358675175
+    spatialReference:
+      falseM: -100000
+      xyTolerance: 8.98315284119521e-09
+      mUnits: 10000
+      zUnits: 1
+      latestWkid: 4269
+      zTolerance: 2
+      wkid: 4269
+      xyUnits: 11258999068426.24
+      mTolerance: 0.001
+      falseX: -400
+      falseY: -400
+      falseZ: 0

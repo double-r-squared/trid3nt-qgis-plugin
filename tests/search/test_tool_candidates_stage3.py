@@ -64,15 +64,15 @@ def _candidate_envelopes(sock: _FakeSocket) -> list[dict]:
 #: A clear near-tie (relative margin ~0.2% < the 1% default threshold).
 _NEAR_TIE = [
     ("run_geoclaw", 0.0500),
-    ("fetch_tsunami_events", 0.0499),
+    ("noaa.ncei.tsunamis", 0.0499),
     ("probe_point", 0.0300),
 ]
 
 #: A confident ranking (relative margin 40%).
 _CONFIDENT = [
     ("probe_point", 0.0500),
-    ("fetch_cudem", 0.0300),
-    ("fetch_landcover", 0.0200),
+    ("noaa.ncei.cudem.one_9_arcsec", 0.0300),
+    ("mrlc.nlcd", 0.0200),
 ]
 
 

@@ -15,9 +15,9 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterInputError, RouterUpstreamError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.weather.fetch_nldas2_forcing import hooks as nldas2
+from trid3nt.sources.nasa.nldas_fora0125_h import hooks as nldas2
 
-_SPEC = compose_specs_from_tree()["fetch_nldas2_forcing"]
+_SPEC = compose_specs_from_tree()["nasa.nldas_fora0125_h"]
 _PARAMS = {"bbox": [-95.6, 29.6, -95.2, 30.0], "start_date": "2017-08-26",
            "end_date": "2017-08-27"}
 

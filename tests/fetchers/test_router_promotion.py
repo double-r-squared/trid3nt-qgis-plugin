@@ -22,12 +22,12 @@ from trid3nt.sources._router.spec import compose_specs_from_tree
 # The schema map is the ground truth captured from the hand-written twins BEFORE
 # deletion (properties + required set) -- the fold must reproduce it byte-for-byte.
 PROMOTED = {
-    "fetch_gridmet": {
+    "northwest_knowledge_network.gridmet": {
         "source_class": "gridmet",
         "properties": ["bbox", "end_date", "start_date", "variable"],
         "required": ["bbox", "end_date", "start_date", "variable"],
     },
-    "fetch_hifld_critical_infrastructure_hospitals": {
+    "hifld.hospitals": {
         "source_class": "hifld_critical_infrastructure",
         "properties": ["bbox", "facility_type"],
         "required": ["bbox"],
@@ -35,18 +35,18 @@ PROMOTED = {
         # row declares live-no-cache and the tool is not cacheable.
         "cacheable": False,
     },
-    "fetch_noaa_coops_tides": {
+    "noaa.coops.tides": {
         "source_class": "noaa_coops_tides",
         "properties": ["bbox", "end_date", "product", "start_date"],
         "required": ["bbox", "end_date", "start_date"],
     },
-    "fetch_esri_landcover_10m": {
+    "impact_observatory.io_lulc_annual_v02": {
         "source_class": "esri_landcover_10m",
         "properties": ["bbox", "year"],
         "required": ["bbox"],
     },
     # --- phase-2 wave-2: the ArcGIS FeatureServer/MapServer vector family ---
-    "fetch_nifc_fire_perimeters": {
+    "nifc.wfigs.interagency_perimeters_current": {
         "source_class": "nifc_perimeters",
         # status queried the "Current" service regardless of its value even
         # in the twin; the overlay row drops the dead param.
@@ -54,25 +54,25 @@ PROMOTED = {
         "required": ["bbox"],
         "cacheable": False,
     },
-    "fetch_hifld_transmission_lines": {
+    "hifld.electric_power_transmission_lines": {
         "source_class": "hifld_transmission_lines",
         "properties": ["bbox", "min_voltage_kv"],
         "required": ["bbox", "min_voltage_kv"],
         "cacheable": False,
     },
-    "fetch_mtbs_burn_severity": {
+    "mtbs.burn_severity_boundaries": {
         "source_class": "mtbs_burn_severity",
         "properties": ["bbox", "year_range"],
         "required": ["bbox", "year_range"],
         "cacheable": False,
     },
-    "fetch_nhd_waterbodies": {
+    "usgs.nhdplus_hr.nhdwaterbody.overlay": {
         "source_class": "nhd_waterbodies",
         "properties": ["bbox"],
         "required": ["bbox"],
         "cacheable": False,
     },
-    "fetch_us_drought_monitor": {
+    "ndmc.us_drought_monitor": {
         "source_class": "us_drought_monitor",
         "properties": ["bbox", "date"],
         "required": ["bbox", "date"],
@@ -81,7 +81,7 @@ PROMOTED = {
         "cacheable": False,
     },
     # --- USGS water-data family (dataretrieval-delegated) ---
-    "fetch_usgs_water_quality": {
+    "wqp.water_quality_results": {
         "source_class": "usgs_water_quality",
         # bbox + characteristic both carry defaults in the twin (bbox=None,
         # characteristic="Nitrate") -> both optional-in-schema (required=[]);
@@ -90,7 +90,7 @@ PROMOTED = {
         "properties": ["bbox", "characteristic", "valid_time"],
         "required": [],
     },
-    "fetch_nhdplus_nldi_navigate": {
+    "usgs.nldi.navigation": {
         "source_class": "nhdplus_nldi",
         # every param carries a default in the twin -> required=[]; the executor
         # enforces the seed_point/comid/nwis_site mutual-exclusion + CONUS + comid gate.
@@ -98,9 +98,9 @@ PROMOTED = {
         "required": [],
     },
     # --- station family (snapshot mode) ---
-    "fetch_noaa_coops_currents": {
+    "noaa.coops.currents": {
         "source_class": "noaa_coops_currents",
-        # twin sig: fetch_noaa_coops_currents(bbox, product="currents", **_extra) --
+        # twin sig: noaa.coops.currents(bbox, product="currents", **_extra) --
         # bbox required (no default), product optional (default="currents").
         "properties": ["bbox", "product"],
         "required": ["bbox"],
@@ -197,14 +197,14 @@ def _route(name: str, **params):
 )
 def test_wqp_input_validation(params: dict, code: str) -> None:
     with pytest.raises(RouterInputError) as exc:
-        _route("fetch_usgs_water_quality", **params)
+        _route("wqp.water_quality_results", **params)
     assert exc.value.error_code == code
     assert exc.value.retryable is False
 
 
 def test_wqp_characteristic_alias_resolves() -> None:
     """The friendly alias resolves to the canonical WQP name (LayerURI.units)."""
-    spec = _SPECS["fetch_usgs_water_quality"]
+    spec = _SPECS["wqp.water_quality_results"]
     from trid3nt.sources._router.router import validate_params
     p = validate_params(spec, dict(bbox=[-93.3, 41.9, -93.1, 42.1], characteristic="do"))
     assert p["characteristic"] == "Dissolved oxygen (DO)"  # alias-mapped
@@ -212,7 +212,7 @@ def test_wqp_characteristic_alias_resolves() -> None:
     assert p2["characteristic"] == "Arsenic"  # canonical passes through verbatim
 
 
-@pytest.mark.parametrize("name", ["fetch_usgs_water_quality", "fetch_nhdplus_nldi_navigate"])
+@pytest.mark.parametrize("name", ["wqp.water_quality_results", "usgs.nldi.navigation"])
 def test_the_dataretrieval_services_route_through_their_library_delegate(name):
     from trid3nt.sources._router import router
     spec = _SPECS[name]
@@ -237,7 +237,7 @@ def test_the_dataretrieval_services_route_through_their_library_delegate(name):
 )
 def test_nldi_input_validation(params: dict) -> None:
     with pytest.raises(RouterInputError) as exc:
-        _route("fetch_nhdplus_nldi_navigate", **params)
+        _route("usgs.nldi.navigation", **params)
     assert exc.value.error_code == "NHDPLUS_NLDI_INPUT_INVALID"
     assert exc.value.retryable is False
 
@@ -267,7 +267,7 @@ _CUR_NOW = _dt.datetime(2026, 6, 27, 23, 0, 0, tzinfo=_dt.timezone.utc)
 )
 def test_coops_currents_input_validation(params: dict, code: str) -> None:
     with pytest.raises(RouterInputError) as exc:
-        _route("fetch_noaa_coops_currents", **params)
+        _route("noaa.coops.currents", **params)
     assert exc.value.error_code == code
     assert exc.value.retryable is False
 

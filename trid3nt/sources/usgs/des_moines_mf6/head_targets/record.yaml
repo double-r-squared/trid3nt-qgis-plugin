@@ -1,0 +1,62 @@
+id: usgs.des_moines_mf6.head_targets
+stac_id: usgs/des-moines-mf6/head-targets
+types: []
+geometry: point
+units: m (water level elevation, NAVD88)
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: usgs_model_head_targets
+  error_prefix: USGS_MODEL_TARGETS
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    des_moines_ancillary:
+      url: https://www.sciencebase.gov/catalog/file/get/6601d849d34e64ff1548e2ad?f=__disk__21%2Fe6%2F2e%2F21e62e25debc961272ce66b9ef69eea4a08e4580
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    period:
+      type: str
+      schema_optional: true
+  hooks:
+    build_request: usgs_model_head_targets.build_request
+    parse_response: usgs_model_head_targets.parse_response
+  fields:
+    site:
+      field: site_id
+    datum:
+      field: vertical_datum
+    quantity:
+      field: quantity
+    value:
+      field: value
+      unit:
+        field: unit
+    time:
+      field: datetime
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    bbox_from_features:
+      pad: 0.02
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 2000.0
+    kb_per_feature: 0.3
+    floor_mb: 0.001

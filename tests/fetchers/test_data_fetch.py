@@ -17,14 +17,14 @@ import requests
 
 from trid3nt.entries import CATALOGS
 SOURCE_ENTRIES = CATALOGS["source"]
-# fetch_dem twin DELETED (library_delegate fold); its value-bearing
+# usgs.three_dep.one_3_arcsec twin DELETED (library_delegate fold); its value-bearing
 # tests migrated to test_router_dem.py.
-# fetch_buildings twin DELETED (buildings sidecar-write fold); its value-bearing
+# openstreetmap.buildings twin DELETED (buildings sidecar-write fold); its value-bearing
 # tests migrated to test_router_buildings.py.
 from trid3nt.sources.socioeconomic.geocode_location import geocode_location as geo_mod
-# fetch_population twin DELETED (WorldPop library_delegate fold; the half-built
+# worldpop.population twin DELETED (WorldPop library_delegate fold; the half-built
 # ACS leg dropped); its value-bearing WorldPop tests migrated to test_router_population.py.
-# fetch_river_geometry twin DELETED (river fold); its value-bearing tests
+# openstreetmap.waterways twin DELETED (river fold); its value-bearing tests
 # migrated to test_router_river.py.
 from trid3nt.sources.climate.lookup_precip_return_period import lookup_precip_return_period as pfd_mod
 from trid3nt.sources._fetch_common import (
@@ -124,14 +124,14 @@ def _route_cache_to_inmemory_s3(monkeypatch):
 
 
 def test_fetch_buildings_is_registered_with_static_30d():
-    entry = SOURCE_ENTRIES["fetch_buildings"]
+    entry = SOURCE_ENTRIES["openstreetmap.buildings"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "buildings"
     assert entry.metadata.cacheable is True
 
 
 def test_fetch_population_is_registered_with_static_30d():
-    entry = SOURCE_ENTRIES["fetch_population"]
+    entry = SOURCE_ENTRIES["worldpop.population"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "population"
     assert entry.metadata.cacheable is True
@@ -151,13 +151,13 @@ def test_registry_contains_job_0039_subset_after_eager_import():
     file's explicit ones fire; the startup-only surface is asserted at startup."""
     names = set(SOURCE_ENTRIES.keys())
     expected_subset = {
-        "fetch_dem",
-        "fetch_buildings",
-        "fetch_population",
+        "usgs.three_dep.one_3_arcsec",
+        "openstreetmap.buildings",
+        "worldpop.population",
         "geocode_location",
         # Row-driven surfaces:
-        "fetch_landcover",
-        "fetch_river_geometry",
+        "mrlc.nlcd",
+        "openstreetmap.waterways",
         "lookup_precip_return_period",
     }
     assert expected_subset.issubset(names), f"missing: {expected_subset - names}"
@@ -373,7 +373,7 @@ def test_geocode_user_gated_labels_pending_confirm(monkeypatch):
 from trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_period import (  # noqa: E402 — after main test surface
     lookup_precip_return_period,
 )
-# fetch_landcover FOLDED to a row-driven surface: the twin + its
+# mrlc.nlcd FOLDED to a row-driven surface: the twin + its
 # twin-internal tests (_fetch_nlcd_landcover_bytes / _landcover_bytes_to_cog /
 # _fix_nlcd_background_transparency / _clip_raster_bytes_to_bbox / cache-version
 # salt / overview generation) DELETED with the twin. Their value moved to
@@ -383,8 +383,8 @@ from trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_pe
 
 
 def test_fetch_landcover_is_registered_with_static_30d():
-    """Registration assertion: fetch_landcover (row-driven) keeps its metadata."""
-    entry = SOURCE_ENTRIES["fetch_landcover"]
+    """Registration assertion: mrlc.nlcd (row-driven) keeps its metadata."""
+    entry = SOURCE_ENTRIES["mrlc.nlcd"]
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.source_class == "landcover"
     assert entry.metadata.cacheable is True
@@ -392,7 +392,7 @@ def test_fetch_landcover_is_registered_with_static_30d():
 
 def test_fetch_landcover_docstring_records_access_tier():
     """Section F.1.1 docstring discipline: the access tier is named (carried verbatim)."""
-    doc = SOURCE_ENTRIES["fetch_landcover"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["mrlc.nlcd"].fn.__doc__ or ""
     assert "Access pattern:" in doc
     assert "Tier" in doc
 

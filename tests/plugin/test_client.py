@@ -353,9 +353,9 @@ class TestCaseAndChat(StubServerTestCase):
         client.connect()
         client.create_case("run test")
         client.send_dev_tool_invoke(
-            "fetch_dem",
+            "usgs.three_dep.one_3_arcsec",
             {"bbox": [-85.4, 29.9, -85.3, 30.0], "source": "3dep"},
-            raw_text='!run fetch_dem(bbox=[-85.4, 29.9, -85.3, 30.0], source="3dep")',
+            raw_text='!run usgs.three_dep.one_3_arcsec(bbox=[-85.4, 29.9, -85.3, 30.0], source="3dep")',
         )
         events = self._collect_until_turn_complete(client)
         kinds = [e.kind for e in events]
@@ -366,7 +366,7 @@ class TestCaseAndChat(StubServerTestCase):
 
         # The structured invocation reached the server verbatim.
         inv = self.server.dev_tool_invokes[-1]
-        self.assertEqual(inv["name"], "fetch_dem")
+        self.assertEqual(inv["name"], "usgs.three_dep.one_3_arcsec")
         self.assertEqual(inv["args"]["source"], "3dep")
         self.assertIn("raw_text", inv)
 

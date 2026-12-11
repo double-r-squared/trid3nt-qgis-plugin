@@ -131,7 +131,7 @@ async def _gate_on_confirm(
         return True, params
 
     if estimate.envelope is None:
-        # Estimate provider signalled NO gate needed (fetch_landcover already at
+        # Estimate provider signalled NO gate needed (mrlc.nlcd already at
         # its native grid): dispatch as-is.
         return True, params
 

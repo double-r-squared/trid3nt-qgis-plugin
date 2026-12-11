@@ -51,7 +51,7 @@ _BBOX = (-95.929416, 41.199796, -95.909204, 41.257726)
 def row_values():
     """The Missouri timed forcing and mesh, calibration manifest, and offline weather/rain/soil/wave variants."""
     gauge = _FIXTURES / "usgs_nwis_gauges" / "missouri_hwy370_2026-11-08_09.fgb"
-    source = get_spec("fetch_usgs_nwis_gauges")
+    source = get_spec("usgs.nwis.iv")
     fields = next(row.fields for row in source.coverage if row.data_class == "water level series")
     level = observation(str(gauge), fields=fields, at=_AT, window_s=3600, quantity="water level",
                         to_units="m", to_datum="NAVD88")

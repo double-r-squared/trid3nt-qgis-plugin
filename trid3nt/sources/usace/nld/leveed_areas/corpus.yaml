@@ -1,0 +1,24 @@
+id: usace.nld.leveed_areas
+docstring: 'Leveed_Areas: the publisher''s Leveed_Areas dataset for the requested
+  area. Use this source when the user asks for areas features or context. Give bbox
+  as (west, south, east, north) in longitude and latitude (EPSG:4326). The QGIS session
+  opens a live provider layer for map context; it does not materialise features for
+  analysis. The service is authoritative for its own coverage and attributes; the
+  request needs a live QGIS session.'
+caveats:
+- USACE National Levee Database (federally inspected levees) via a public ArcGIS FeatureServer,
+  opened as a live map overlay; layer=leveed_areas|system_routes|embankments
+- the layer is drawn by QGIS from the service, so its features are on the map but
+  not in the case store and no analysis reads them
+- US-only NLD; private / non-federal levees may not appear
+- 'model-callable, not matched: infrastructure lines/areas, not one of the seventeen
+  matched data classes'
+intents:
+- leveed areas usace levees
+- show leveed areas in the area
+- find leveed areas near the region
+- find Leveed Areas for my study area
+- map Leveed Areas in the selected region
+- get the published Leveed Areas data
+- where can I find Leveed Areas records
+- search for Leveed Areas in this area

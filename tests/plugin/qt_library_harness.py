@@ -47,13 +47,13 @@ assert data_class.child(0).text(0) == "raster (2)"
 print("[tree] subsystems and data classes painted")
 
 # The first subsystem is selected on load, and the detail pane follows the list.
-assert [i.name for i in window.shown_items] == ["fetch_dem", "fetch_landcover"]
-assert window.name_label.text() == "fetch_dem"
+assert [i.name for i in window.shown_items] == ["usgs.three_dep.one_3_arcsec", "mrlc.nlcd"]
+assert window.name_label.text() == "usgs.three_dep.one_3_arcsec"
 assert "elevation" in window.description_label.text()
 assert "source_class" in window.facts_label.text()
 assert window.copy_btn.isEnabled()
 window.entry_list.setCurrentRow(1)
-assert window.name_label.text() == "fetch_landcover"
+assert window.name_label.text() == "mrlc.nlcd"
 print("[browse] the middle list drives the detail pane")
 
 # A data class shows every row under it; a kind shows only its own.
@@ -61,7 +61,7 @@ tree.setCurrentItem(data_class)
 assert [i.name for i in window.shown_items] == ["3dep", "copernicus_dem"]
 assert window.name_label.text() == "3dep"
 facts = window.facts_label.text()
-assert "fetcher" in facts and "fetch_dem" in facts, facts
+assert "fetcher" in facts and "usgs.three_dep.one_3_arcsec" in facts, facts
 assert "resolution_m" in facts
 tree.setCurrentItem(data_class.child(0))
 assert [i.name for i in window.shown_items] == ["3dep", "copernicus_dem"]
@@ -82,7 +82,7 @@ window.search_edit.setText("  where is the water  ")
 window.search_btn.click()
 assert asked == ["where is the water"], asked
 window.set_hits("where is the water", parse_library_hits(SEARCH_BODY))
-assert [i.name for i in window.shown_items] == ["fetch_dem", "3dep"]
+assert [i.name for i in window.shown_items] == ["usgs.three_dep.one_3_arcsec", "3dep"]
 assert "score" in window.facts_label.text()
 assert "2 hit(s)" in window.status_label.text(), window.status_label.text()
 print("[search] the ranked hits replace the entry list")

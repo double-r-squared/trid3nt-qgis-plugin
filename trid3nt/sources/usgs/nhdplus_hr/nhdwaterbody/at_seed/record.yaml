@@ -1,0 +1,147 @@
+id: usgs.nhdplus_hr.nhdwaterbody.at_seed
+stac_id: usgs/nhdplus-hr/nhdwaterbody/at-seed
+types:
+- data_class: hydrography
+  vocabulary:
+    waterbody: waterbody
+  extent:
+    kind: surface
+    note: USGS NHD open water - lakes, ponds, reservoirs, playas, estuaries - over the US and its territories; a
+      vegetated wetland is not in it
+geometry: polygon
+units: null
+quantity: null
+area_independent: null
+resolution_m: 5.0
+vertical_datum: null
+provenance: measured
+window:
+  series: false
+  latest: '2023-01-01'
+reach_km: null
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+- - - -172.0
+    - 51.0
+  - - -129.0
+    - 51.0
+  - - -129.0
+    - 72.0
+  - - -172.0
+    - 72.0
+- - - -161.0
+    - 18.0
+  - - -154.0
+    - 18.0
+  - - -154.0
+    - 23.0
+  - - -161.0
+    - 23.0
+- - - -68.5
+    - 17.0
+  - - -64.0
+    - 17.0
+  - - -64.0
+    - 19.0
+  - - -68.5
+    - 19.0
+- - - 144.0
+    - 13.0
+  - - 146.5
+    - 13.0
+  - - 146.5
+    - 21.0
+  - - 144.0
+    - 21.0
+- - - -171.5
+    - -15.0
+  - - -169.0
+    - -15.0
+  - - -169.0
+    - -13.0
+  - - -171.5
+    - -13.0
+access:
+  schema_version: v1
+  source_class: nhd_waterbody_at_point
+  error_prefix: NHD_WATERBODY
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_WATERBODY
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://hydro.nationalmap.gov/arcgis/rest/services/NHDPlus_HR/MapServer/9/query
+      query:
+        where: 1=1
+        geometryType: esriGeometryEnvelope
+        inSR: '4326'
+        outSR: '4326'
+        spatialRel: esriSpatialRelIntersects
+        outFields: '*'
+        returnGeometry: 'true'
+        maxAllowableOffset: '0.00005'
+        resultRecordCount: '100'
+        f: geojson
+    medium:
+      url: https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/12/query
+      query:
+        where: 1=1
+        geometryType: esriGeometryEnvelope
+        inSR: '4326'
+        outSR: '4326'
+        spatialRel: esriSpatialRelIntersects
+        outFields: '*'
+        returnGeometry: 'true'
+        maxAllowableOffset: '0.00005'
+        resultRecordCount: '100'
+        f: geojson
+  endpoint_fallback:
+  - medium
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    seed_point:
+      type: point
+      required: true
+    search_distance_km:
+      type: float
+      default: 2.0
+      min: 0.0
+      max: 25.0
+  ingest:
+    http_source:
+      endpoint_fallback: true
+    properties:
+    - part
+    - seed_distance_km
+  hooks:
+    build_request: nhd_waterbody_at_point.build_request
+    parse_response: nhd_waterbody_at_point.parse_response
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    display_name: NHD waterbody
+    bbox_from_features:
+      pad: 0.002
+    style:
+      kind: reference
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_feature
+    kb_per_feature: 120.0
+    features_per_sq_deg: 1.0
+    floor_mb: 0.05
+    ceil_mb: 5.0

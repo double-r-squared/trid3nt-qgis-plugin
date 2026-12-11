@@ -188,7 +188,7 @@ make venv              # uv venv venvs/agent + uv pip install -e contracts -e .
 ```
 
 `wheels/` carries one PyPI-absent dependency (`pfdf`, read as a DATA library:
-`fetch_statsgo_soils` and the non-default 3DEP resolutions go through it) that
+`usgs.statsgo` and the non-default 3DEP resolutions go through it) that
 `make venv` installs via `--find-links`; do not delete it.
 
 ### 3. Docker images

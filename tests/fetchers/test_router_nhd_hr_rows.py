@@ -1,4 +1,4 @@
-"""``fetch_nhd_hr_waterbodies``, ``fetch_nhd_hr_river_areas`` and ``fetch_nhdplus_hr_flowline_network``: the box in, NHD features with their identity out.
+"""``usgs.nhdplus_hr.nhdwaterbody.features``, ``usgs.nhdplus_hr.nhdarea.features`` and ``usgs.nhdplus_hr.nhdflowline.features``: the box in, NHD features with their identity out.
 
 Offline. The driver read is replaced by recorded NHDPlus HR features (three
 waterbodies, four flowlines from the Des Moines box), so what is covered is the
@@ -46,26 +46,26 @@ def _query(spec) -> dict[str, str]:
 
 
 def test_waterbodies_ask_only_lakes_and_reservoirs_with_every_field(specs):
-    q = _query(specs["fetch_nhd_hr_waterbodies"])
+    q = _query(specs["usgs.nhdplus_hr.nhdwaterbody.features"])
     assert q["where"] == "ftype IN (390, 436)"
     assert q["outFields"] == "*"
     assert q["geometry"] == "-93.75,41.45,-93.45,41.7"
-    assert "MapServer/9/query" in specs["fetch_nhd_hr_waterbodies"].endpoints["data"].url
+    assert "MapServer/9/query" in specs["usgs.nhdplus_hr.nhdwaterbody.features"].endpoints["data"].url
 
 
 def test_river_areas_ask_only_the_river_and_canal_water_with_every_field(specs):
-    q = _query(specs["fetch_nhd_hr_river_areas"])
+    q = _query(specs["usgs.nhdplus_hr.nhdarea.features"])
     assert q["where"] == "ftype IN (460, 537)"
     assert q["outFields"] == "*"
-    assert "MapServer/8/query" in specs["fetch_nhd_hr_river_areas"].endpoints["data"].url
+    assert "MapServer/8/query" in specs["usgs.nhdplus_hr.nhdarea.features"].endpoints["data"].url
 
 
 def test_flowlines_ask_the_whole_network_with_topology(specs):
-    q = _query(specs["fetch_nhdplus_hr_flowline_network"])
+    q = _query(specs["usgs.nhdplus_hr.nhdflowline.features"])
     assert q["where"] == "1=1"
     assert q["outFields"] == "*"
     assert "MapServer/3/query" in \
-        specs["fetch_nhdplus_hr_flowline_network"].endpoints["data"].url
+        specs["usgs.nhdplus_hr.nhdflowline.features"].endpoints["data"].url
 
 
 def _driver(monkeypatch, fixture: str, capture: list | None = None):
@@ -82,9 +82,9 @@ def _driver(monkeypatch, fixture: str, capture: list | None = None):
 
 
 @pytest.mark.parametrize("name,fixture,columns", [
-    ("fetch_nhd_hr_waterbodies", "waterbodies.geojson", _WATERBODY_COLUMNS),
-    ("fetch_nhd_hr_river_areas", "river_areas.geojson", _RIVER_AREA_COLUMNS),
-    ("fetch_nhdplus_hr_flowline_network", "flowlines.geojson", _FLOWLINE_COLUMNS)])
+    ("usgs.nhdplus_hr.nhdwaterbody.features", "waterbodies.geojson", _WATERBODY_COLUMNS),
+    ("usgs.nhdplus_hr.nhdarea.features", "river_areas.geojson", _RIVER_AREA_COLUMNS),
+    ("usgs.nhdplus_hr.nhdflowline.features", "flowlines.geojson", _FLOWLINE_COLUMNS)])
 def test_every_feature_the_driver_read_reaches_the_file(
         specs, monkeypatch, name, fixture, columns):
     frame = _driver(monkeypatch, fixture)
@@ -100,7 +100,7 @@ def test_every_feature_the_driver_read_reaches_the_file(
 def test_a_read_that_reaches_the_ceiling_refuses_rather_than_truncating(
         specs, monkeypatch):
     frame = _driver(monkeypatch, "waterbodies.geojson")
-    spec = specs["fetch_nhd_hr_waterbodies"]
+    spec = specs["usgs.nhdplus_hr.nhdwaterbody.features"]
     spec = spec.model_copy(update={"gates": spec.gates.model_copy(
         update={"max_features": len(frame)})})
     with pytest.raises(RouterInputError) as excinfo:
@@ -113,14 +113,14 @@ def test_an_empty_box_refuses_by_name(specs, monkeypatch):
     import pyogrio
     monkeypatch.setattr(pyogrio, "read_dataframe", lambda *a, **k: frame.iloc[0:0])
     with pytest.raises(Exception) as excinfo:
-        vector_ogr.execute(specs["fetch_nhd_hr_waterbodies"], {"bbox": _BOX})
+        vector_ogr.execute(specs["usgs.nhdplus_hr.nhdwaterbody.features"], {"bbox": _BOX})
     assert excinfo.value.error_code == "NHD_HR_WATERBODIES_EMPTY"
 
 
 @pytest.mark.parametrize("word,geometry,name", [
-    ("waterbodies", "polygon", "fetch_nhd_hr_waterbodies"),
-    ("river areas", "polygon", "fetch_nhd_hr_river_areas"),
-    ("flowline network", "polyline", "fetch_nhdplus_hr_flowline_network")])
+    ("waterbodies", "polygon", "usgs.nhdplus_hr.nhdwaterbody.features"),
+    ("river areas", "polygon", "usgs.nhdplus_hr.nhdarea.features"),
+    ("flowline network", "polyline", "usgs.nhdplus_hr.nhdflowline.features")])
 def test_a_need_by_word_and_shape_is_answered_by_the_row(word, geometry, name):
     for lon, lat in ((None, None), (-93.6, 41.6)):
         choice = match(Need(slot="s", data_class="hydrography", of=word,
@@ -130,9 +130,9 @@ def test_a_need_by_word_and_shape_is_answered_by_the_row(word, geometry, name):
 
 
 @pytest.mark.parametrize("word,geometry,name", [
-    ("waterbodies", "polyline", "fetch_nhd_hr_waterbodies"),
-    ("river areas", "polyline", "fetch_nhd_hr_river_areas"),
-    ("flowline network", "polygon", "fetch_nhdplus_hr_flowline_network")])
+    ("waterbodies", "polyline", "usgs.nhdplus_hr.nhdwaterbody.features"),
+    ("river areas", "polyline", "usgs.nhdplus_hr.nhdarea.features"),
+    ("flowline network", "polygon", "usgs.nhdplus_hr.nhdflowline.features")])
 def test_the_wrong_shape_excludes_the_row(word, geometry, name):
     choice = match(Need(slot="s", data_class="hydrography", of=word,
                         geometry=geometry), sources_with_coverage())
@@ -140,14 +140,14 @@ def test_the_wrong_shape_excludes_the_row(word, geometry, name):
 
 
 def test_the_rows_are_found_through_their_class(class_routes_to_the_match):
-    class_routes_to_the_match("hydrography", "fetch_nhd_hr_waterbodies")
-    class_routes_to_the_match("hydrography", "fetch_nhd_hr_river_areas")
-    class_routes_to_the_match("hydrography", "fetch_nhdplus_hr_flowline_network")
+    class_routes_to_the_match("hydrography", "usgs.nhdplus_hr.nhdwaterbody.features")
+    class_routes_to_the_match("hydrography", "usgs.nhdplus_hr.nhdarea.features")
+    class_routes_to_the_match("hydrography", "usgs.nhdplus_hr.nhdflowline.features")
 
 
 @pytest.mark.parametrize("word,point_row", [
-    ("waterbody", "fetch_nhd_waterbody_at_point"),
-    ("flowline", "fetch_nhdplus_nldi_navigate")])
+    ("waterbody", "usgs.nhdplus_hr.nhdwaterbody.at_seed"),
+    ("flowline", "usgs.nldi.navigation")])
 def test_the_point_rows_keep_their_words_at_a_seed(word, point_row):
     choice = match(Need(slot="domain", data_class="hydrography", of=word,
                         lon=-123.21, lat=45.49), sources_with_coverage())

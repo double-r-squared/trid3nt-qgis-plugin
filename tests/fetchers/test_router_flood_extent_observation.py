@@ -1,4 +1,4 @@
-"""``fetch_flood_extent_observation``: the categorical tile-grid fold.
+"""``nasa.mcdwd_l3_f3_nrt``: the categorical tile-grid fold.
 
 Per-tile direct reads mosaic first-valid into a paletted COG, the pre-resolve walk
 puts the date into the cache key, and the post-emit envelope carries the class
@@ -15,7 +15,7 @@ from rasterio.io import MemoryFile
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.sources._router import router as _router
 from trid3nt.sources._router import transport as _transport
-from trid3nt.sources.hydrology.fetch_flood_extent_observation import hooks as feh
+from trid3nt.sources.nasa.mcdwd_l3_f3_nrt import hooks as feh
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _NODATA = 255
@@ -24,7 +24,7 @@ _BBOX = [-85.5, 29.5, -85.0, 30.0]  # inside MCDWD tile (h=9, v=6)
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_flood_extent_observation"]
+    return compose_specs_from_tree()["nasa.mcdwd_l3_f3_nrt"]
 
 
 def _tile_bounds(h: int, v: int) -> tuple[float, float, float, float]:
@@ -90,7 +90,7 @@ def _install(monkeypatch, store, tile_fn):
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_flood_extent_observation"
+    assert spec.name == "nasa.mcdwd_l3_f3_nrt"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "FLOOD_EXTENT"
     assert spec.source_class == "mcdwd_flood_extent"

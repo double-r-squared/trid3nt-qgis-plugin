@@ -1,4 +1,4 @@
-"""``fetch_usgs_model_head_targets`` over the real target tables of the Des Moines MF6 data release.
+"""``usgs.des_moines_mf6.head_targets`` over the real target tables of the Des Moines MF6 data release.
 
 The excerpt holds the archive's own three tables byte-identical, so the join, the period each target
 belongs to, the control file's value standing where its source table differs, the box and the refusals
@@ -17,7 +17,7 @@ from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
 from trid3nt.sources._router.hooks import resolve_hook
 
-_SPEC = reg.get_spec("fetch_usgs_model_head_targets")
+_SPEC = reg.get_spec("usgs.des_moines_mf6.head_targets")
 _ZIP = (Path(__file__).resolve().parents[1] / "fixtures" / "usgs_model_head_targets"
         / "dm_targets_excerpt.zip").read_bytes()
 #: The Des Moines model grid's own lon/lat envelope (the K row's coverage ring), every target inside it.
@@ -30,7 +30,7 @@ def _parse(**params):
 
 
 def test_the_row_is_served():
-    assert "fetch_usgs_model_head_targets" in SOURCE_ENTRIES
+    assert "usgs.des_moines_mf6.head_targets" in SOURCE_ENTRIES
     assert _SPEC is not None
 
 

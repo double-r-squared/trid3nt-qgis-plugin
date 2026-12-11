@@ -38,7 +38,7 @@ _DOMAIN = (-97.755, 30.26, -97.725, 30.285)
 _OTHER_DOMAIN = (-100.0, 40.0, -99.9, 40.1)
 
 _SOLVE_TOOL = "telemac_rain_on_grid"
-_FETCH_TOOL = "fetch_buildings"  # bbox-taking and NOT gated
+_FETCH_TOOL = "openstreetmap.buildings"  # bbox-taking and NOT gated
 
 
 class MockWebSocket:

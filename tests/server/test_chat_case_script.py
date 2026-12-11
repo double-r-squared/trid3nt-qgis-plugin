@@ -184,7 +184,7 @@ def test_point_probe_replays_as_the_existing_point_kind_and_pinned_banks(tmp_pat
     active.seeds["release"] = kind_under(str(banks), env.run["release"])
     active.banks = "s3://cache/banks.fgb"
     lock = Lock(store.root)
-    choices = {name: (SourceRequest("fetch_nhd_hr_river_areas", 1, 1, {}),)
+    choices = {name: (SourceRequest("usgs.nhdplus_hr.nhdarea.features", 1, 1, {}),)
                for name in ("domain_water", "domain_banks")}
     values, replay_choices, inputs = _declarations(lock, active, Deck(state), choices)
     seed = asyncio.run(point(values["release"]))
@@ -371,7 +371,7 @@ async def test_coverage_choice_is_expanded_before_the_deck_is_reviewed(tmp_path,
     source.write_text("from pathlib import Path\nfrom trid3nt import case, find\n"
                       "c = case(Path(__file__).parent, strict=True)\n"
                       f"m = c.model('telemac_dye_release', **{_DYE!r})\n"
-                      "m.bed = find('terrain').fetch('fetch_dem')  # survey\n")
+                      "m.bed = find('terrain').fetch('usgs.three_dep.one_3_arcsec')  # survey\n")
     raster = _spotty(tmp_path / "survey.tif")
     seen = []
 
@@ -457,10 +457,10 @@ def test_the_fetches_of_a_turn_are_pinned_in_the_case_and_replay_from_its_run_fo
     layer = LayerURI(layer_id="dem", name="dem", uri="s3://cache/dem.tif", layer_type="raster")
     host = script.Host(root, case_script._declarations, lambda capture, deck: archive(root, capture, deck))
     capture = script.Capture(dict(runpy.run_path(str(_SUPPORT))["_ZERO_FETCH"]), host.archive, host=host)
-    value = capture.fetch("fetch_dem", request, lambda: layer)
+    value = capture.fetch("usgs.three_dep.one_3_arcsec", request, lambda: layer)
     pinned = Path(value.uri).name
     assert value.uri == f"s3://data/{pinned}" and (root / "data" / pinned).read_bytes() == b"surface"
-    key = request_key("fetch_dem", request)
+    key = request_key("usgs.three_dep.one_3_arcsec", request)
     assert key in Lock(root).data["fetched"] and capture.fetched == [key]
 
     state = Fill(case(tmp_path / "scratch").model("telemac_dye_release")._workflow)
@@ -477,7 +477,7 @@ def test_the_fetches_of_a_turn_are_pinned_in_the_case_and_replay_from_its_run_fo
         raise AssertionError("the replay fetched again")
 
     shutil.copytree(run, tmp_path / "replay")
-    assert Lock(tmp_path / "replay").pin("fetch_dem", request, refused) == value
+    assert Lock(tmp_path / "replay").pin("usgs.three_dep.one_3_arcsec", request, refused) == value
 
 
 def test_publishing_a_run_keeps_the_log_the_run_opened_in_its_folder(tmp_path):

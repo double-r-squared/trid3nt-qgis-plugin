@@ -183,14 +183,14 @@ def test_every_vocabulary_name_resolves_where_it_says():
 
 def test_chain_values_expand_and_validate_operations():
     base = _raw() | {"values": {
-        "silt": {"find": {"data_class": {"text": "soil"}, "of": "silt"}, "fetch": {"source": "fetch_soilgrids"}},
-        "soil": {"find": {"data_class": {"text": "soil"}, "of": "sand"}, "fetch": {"source": "fetch_soilgrids"},
+        "silt": {"find": {"data_class": {"text": "soil"}, "of": "silt"}, "fetch": {"source": "isric.soilgrids"}},
+        "soil": {"find": {"data_class": {"text": "soil"}, "of": "sand"}, "fetch": {"source": "isric.soilgrids"},
                  "pipe": [{"green_ampt_parameters": {"silt": {"ref": "silt"}}}]},
     }, "outputs": {}}
     doc = TemplateFile.model_validate(base)
     text = expand(doc, {"green_ampt_parameters": "trid3nt.routines.green_ampt_parameters"}, ["soil"])
-    assert "silt = find(data_class='soil', of='silt').fetch('fetch_soilgrids')" in text
-    assert "m.soil = find(data_class='soil', of='sand').fetch('fetch_soilgrids').pipe(green_ampt_parameters, silt=silt)" in text
+    assert "silt = find(data_class='soil', of='silt').fetch('isric.soilgrids')" in text
+    assert "m.soil = find(data_class='soil', of='sand').fetch('isric.soilgrids').pipe(green_ampt_parameters, silt=silt)" in text
     with pytest.raises(ValueError, match="vocabulary"):
         expand(doc, {}, ["soil"])
     base["values"]["soil"]["pipe"][0]["green_ampt_parameters"]["silt"] = {"expr": "bad"}
@@ -279,7 +279,7 @@ def test_geoclaw_templates_are_values_over_the_geoclaw_interface(name):
 
 def test_the_deep_bed_is_a_chain_cut_to_the_extent_row_and_the_levels_are_the_templates():
     text = templates.source("geoclaw_storm_surge").decode()
-    assert "m.deep_bed = find(data_class='bathymetry', region=m.inputs.extent).fetch('fetch_etopo', surface='relief')" in text
+    assert "m.deep_bed = find(data_class='bathymetry', region=m.inputs.extent).fetch('noaa.ncei.etopo_2022', surface='relief')" in text
     assert "m.level1_cell_m = 27830.0" in text
     workflow = templates.get("geoclaw_tsunami_inundation").fn.workflow
     assert workflow.input("level1_cell_m").default == 7421.333333333333
@@ -291,11 +291,11 @@ def test_the_deep_bed_is_a_chain_cut_to_the_extent_row_and_the_levels_are_the_te
 
 def test_a_find_region_names_an_input_of_the_engine():
     doc = TemplateFile.model_validate(_raw("geoclaw_storm_surge") | {"values": {
-        "deep_bed": {"find": {"data_class": "bathymetry", "region": {"ref": "nothing"}}, "fetch": {"source": "fetch_etopo"}}}})
+        "deep_bed": {"find": {"data_class": "bathymetry", "region": {"ref": "nothing"}}, "fetch": {"source": "noaa.ncei.etopo_2022"}}}})
     with pytest.raises(ValueError, match="find region"):
         expand(doc, {}, ["deep_bed", "extent"])
     doc = TemplateFile.model_validate(_raw("geoclaw_storm_surge") | {"values": {
-        "deep_bed": {"find": {"data_class": "bathymetry", "region": "extent"}, "fetch": {"source": "fetch_etopo"}}}})
+        "deep_bed": {"find": {"data_class": "bathymetry", "region": "extent"}, "fetch": {"source": "noaa.ncei.etopo_2022"}}}})
     with pytest.raises(ValueError):
         expand(doc, {}, ["deep_bed", "extent"])
 
@@ -305,7 +305,7 @@ def test_a_chain_keeps_the_geometry_its_row_declares():
     from trid3nt.inputs.input import Input, find
 
     row = Input(name="deep_bed", geometry="raster")
-    piped = find("bathymetry").fetch("fetch_etopo").pipe(lambda value: value)
+    piped = find("bathymetry").fetch("noaa.ncei.etopo_2022").pipe(lambda value: value)
     assert isinstance(piped, Link) and piped.terminal(row).bind(row).geometry == "raster"
 
 

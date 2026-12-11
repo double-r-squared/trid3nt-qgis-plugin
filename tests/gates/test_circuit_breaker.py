@@ -52,32 +52,32 @@ def test_below_threshold_not_tripped():
     """Fewer failures than threshold → breaker stays closed."""
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
     for _ in range(2):  # 2 < 3
-        cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is False
+        cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
 def test_at_threshold_trips_breaker():
     """Exactly threshold failures → breaker opens."""
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
     for _ in range(3):
-        cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+        cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
 
 def test_above_threshold_still_tripped():
     """More than threshold failures → breaker remains open."""
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
     for _ in range(5):
-        cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+        cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
 
 def test_cooldown_remaining_positive_when_tripped():
     """``cooldown_remaining_s`` returns a positive value while tripped."""
     cb = ToolCircuitBreaker(threshold=1, cooldown_s=60.0)
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
-    remaining = cb.cooldown_remaining_s("fetch_dem")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
+    remaining = cb.cooldown_remaining_s("usgs.three_dep.one_3_arcsec")
     assert 0 < remaining <= 60.0
 
 
@@ -86,11 +86,11 @@ def test_cooldown_remaining_positive_when_tripped():
 def test_cooldown_expiry_auto_closes_breaker():
     """After the cooldown window elapses, is_tripped returns False."""
     cb = ToolCircuitBreaker(threshold=1, cooldown_s=0.05)  # 50ms cooldown
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
     # Wait for the cooldown to expire.
     time.sleep(0.1)
-    assert cb.is_tripped("fetch_dem") is False
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
 def test_cooldown_expiry_resets_failure_counter():
@@ -101,26 +101,26 @@ def test_cooldown_expiry_resets_failure_counter():
     """
     cb = ToolCircuitBreaker(threshold=2, cooldown_s=0.05)
     # Trip the breaker (2 failures).
-    cb.record_failure("fetch_dem")
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
     # Wait for cooldown.
     time.sleep(0.1)
-    assert cb.is_tripped("fetch_dem") is False
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
     # One more failure should NOT re-trip (counter reset to 0, so only 1/2).
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is False
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
 def test_cooldown_remaining_zero_for_non_tripped_tool():
     """``cooldown_remaining_s`` returns 0.0 for a tool that is not tripped."""
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
-    assert cb.cooldown_remaining_s("fetch_dem") == 0.0
+    assert cb.cooldown_remaining_s("usgs.three_dep.one_3_arcsec") == 0.0
     # Also for a tool with some failures but below threshold.
-    cb.record_failure("fetch_dem")
-    assert cb.cooldown_remaining_s("fetch_dem") == 0.0
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.cooldown_remaining_s("usgs.three_dep.one_3_arcsec") == 0.0
 
 
 
@@ -128,29 +128,29 @@ def test_cooldown_remaining_zero_for_non_tripped_tool():
 def test_success_resets_failure_counter():
     """A success clears consecutive_failures; subsequent failures restart the count."""
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
-    cb.record_failure("fetch_dem")
-    cb.record_failure("fetch_dem")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
     # Not yet tripped (2 < 3).
-    assert cb.is_tripped("fetch_dem") is False
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
     # Success resets the counter.
-    cb.record_success("fetch_dem")
+    cb.record_success("usgs.three_dep.one_3_arcsec")
 
     # Two more failures — should NOT trip (counter was reset to 0 after success).
-    cb.record_failure("fetch_dem")
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is False
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
     # Third failure after the reset — now trips (0 + 1 + 1 + 1 = 3).
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
 
 def test_success_on_clean_tool_is_noop():
     """record_success on a tool with no prior failures is a no-op."""
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
-    cb.record_success("fetch_dem")  # must not raise
-    assert cb.is_tripped("fetch_dem") is False
+    cb.record_success("usgs.three_dep.one_3_arcsec")  # must not raise
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
 
@@ -162,13 +162,13 @@ def test_the_breaker_trips_at_its_one_threshold_and_cools_for_its_one_cooldown()
 
 def test_circuit_breaker_error_shape():
     """``CircuitBreakerError`` carries the FR-AS-11 typed-exception contract."""
-    err = CircuitBreakerError("fetch_dem", 45.3)
+    err = CircuitBreakerError("usgs.three_dep.one_3_arcsec", 45.3)
     assert CircuitBreakerError.error_code == "CIRCUIT_BREAKER_TRIPPED"
     assert CircuitBreakerError.retryable is False
-    assert err.tool_name == "fetch_dem"
+    assert err.tool_name == "usgs.three_dep.one_3_arcsec"
     assert err.cooldown_remaining_s == 45.3
     assert "45" in str(err)  # cooldown seconds in message
-    assert "fetch_dem" in str(err)
+    assert "usgs.three_dep.one_3_arcsec" in str(err)
 
 
 def test_circuit_breaker_error_is_runtime_error():
@@ -220,9 +220,9 @@ def test_record_failure_on_tripped_breaker_does_not_reset_clock():
 def test_multiple_tools_are_independent():
     """Tripping the breaker for one tool does not affect another."""
     cb = ToolCircuitBreaker(threshold=2, cooldown_s=60.0)
-    cb.record_failure("fetch_dem")
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
     # A different tool is still clean.
     assert cb.is_tripped("fetch_wdpa") is False
@@ -264,10 +264,10 @@ def test_breaker_does_not_trip_on_client_arg_errors():
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
     # Fire WAY more than the threshold of arg errors.
     for _ in range(10):
-        cb.record_failure("fetch_storm_events_db", _FakeArgError("bad state"))
-    assert cb.is_tripped("fetch_storm_events_db") is False
+        cb.record_failure("noaa.ncei.storm_events", _FakeArgError("bad state"))
+    assert cb.is_tripped("noaa.ncei.storm_events") is False
     # The counter must not have advanced at all.
-    assert cb._consecutive_failures.get("fetch_storm_events_db", 0) == 0
+    assert cb._consecutive_failures.get("noaa.ncei.storm_events", 0) == 0
 
 
 def test_breaker_does_not_trip_on_untyped_value_error():
@@ -302,18 +302,18 @@ def test_arg_errors_do_not_block_subsequent_upstream_trip():
     cb = ToolCircuitBreaker(threshold=3, cooldown_s=60.0)
     # 5 arg errors — no effect.
     for _ in range(5):
-        cb.record_failure("fetch_storm_events_db", _FakeArgError("Oklahoma"))
-    assert cb.is_tripped("fetch_storm_events_db") is False
-    assert cb._consecutive_failures.get("fetch_storm_events_db", 0) == 0
+        cb.record_failure("noaa.ncei.storm_events", _FakeArgError("Oklahoma"))
+    assert cb.is_tripped("noaa.ncei.storm_events") is False
+    assert cb._consecutive_failures.get("noaa.ncei.storm_events", 0) == 0
 
     # Now 2 real upstream failures — still below threshold (3), because the
     # arg errors did NOT pre-load the counter.
-    cb.record_failure("fetch_storm_events_db", _FakeUpstreamError("503"))
-    cb.record_failure("fetch_storm_events_db", _FakeUpstreamError("503"))
-    assert cb.is_tripped("fetch_storm_events_db") is False
+    cb.record_failure("noaa.ncei.storm_events", _FakeUpstreamError("503"))
+    cb.record_failure("noaa.ncei.storm_events", _FakeUpstreamError("503"))
+    assert cb.is_tripped("noaa.ncei.storm_events") is False
     # Third real upstream failure trips it.
-    cb.record_failure("fetch_storm_events_db", _FakeUpstreamError("503"))
-    assert cb.is_tripped("fetch_storm_events_db") is True
+    cb.record_failure("noaa.ncei.storm_events", _FakeUpstreamError("503"))
+    assert cb.is_tripped("noaa.ncei.storm_events") is True
 
 
 def test_record_failure_no_error_arg_counts_legacy_behaviour():

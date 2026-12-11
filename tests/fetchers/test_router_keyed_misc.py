@@ -24,8 +24,8 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 _F = Path("trid3nt/sources")
 _SPECS = {
-    "fetch_climate_normals": _F / "climate/fetch_climate_normals/record.yaml",
-    "fetch_usgs_groundwater_levels": _F / "hydrology/fetch_usgs_groundwater_levels/record.yaml",
+    "noaa.ncei.us_climate_normals": _F / "noaa/ncei/us_climate_normals/record.yaml",
+    "usgs.waterdata.field_measurements": _F / "usgs/waterdata/field_measurements/record.yaml",
 }
 
 
@@ -60,7 +60,7 @@ def test_spec_served_under_twin_name(name):
 
 
 def test_climate_normals_inventory_filter_and_empty():
-    spec = _spec("fetch_climate_normals")
+    spec = _spec("noaa.ncei.us_climate_normals")
     inv = ("USW00093230  37.6200 -122.3600   2.0 CA SAN FRANCISCO INTL AP" + " " * 40 + "\n").encode()
     feats = _hook("climate_normals.parse_response")(spec, router.validate_params(spec, {"bbox": [-122.5, 37.5, -122.2, 37.8]}), [inv])
     assert len(feats) == 1 and feats[0]["properties"]["sid"] == "USW00093230"
@@ -70,7 +70,7 @@ def test_climate_normals_inventory_filter_and_empty():
 
 
 def test_climate_normals_enrich_merge_and_drop():
-    spec = _spec("fetch_climate_normals")
+    spec = _spec("noaa.ncei.us_climate_normals")
     inv = ("USW00093230  37.6200 -122.3600   2.0 CA SF" + " " * 40 + "\n").encode()
     params = router.validate_params(spec, {"bbox": [-122.5, 37.5, -122.2, 37.8]})
     feats = _hook("climate_normals.parse_response")(spec, params, [inv])
@@ -87,7 +87,7 @@ def test_climate_normals_enrich_merge_and_drop():
 
 
 def test_groundwater_selector_and_no_wells_and_join():
-    spec = _spec("fetch_usgs_groundwater_levels")
+    spec = _spec("usgs.waterdata.field_measurements")
     assert _err(_hook("usgs_groundwater_levels.build_request"), spec, router.validate_params(spec, {})).error_code == "USGS_GROUNDWATER_INPUT_ERROR"
     assert _err(_hook("usgs_groundwater_levels.build_request"), spec, router.validate_params(spec, {"state_code": "ZZ"})).error_code == "USGS_GROUNDWATER_INPUT_ERROR"
     params = router.validate_params(spec, {"bbox": [-99.0, 38.0, -98.0, 39.0]})

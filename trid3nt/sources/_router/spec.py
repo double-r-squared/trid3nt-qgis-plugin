@@ -1,6 +1,6 @@
 """Source-spec loader: schema validation, co-located corpus pickup, tree walk.
 
-``fetchers/**/record.yaml`` validates into a :class:`SourceSpec` keyed by name; a row without
+``<publisher>/**/record.yaml`` validates into a :class:`SourceSpec` keyed by name; a row without
 inline ``corpus`` phrasings has them lifted from the sibling ``corpus.yaml``."""
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from pydantic import ValidationError
 
 from trid3nt_contracts.coverage import PER_RECORD
 from trid3nt_contracts.source_spec import SourceSpec
+
+from ..declared import source_name
 
 logger = logging.getLogger(
     "trid3nt.sources._router.spec"
@@ -151,8 +153,13 @@ def load_spec_from_path(path: Path) -> SourceSpec:
     if not isinstance(raw, dict):
         raise SpecLoadError(f"{path}: top-level YAML must be a mapping")
 
+    stac_id = raw.get("stac_id")
+    if stac_id is not None and raw.get("id") != source_name(stac_id):
+        raise SpecLoadError(f"{path}: id {raw.get('id')!r} is not the dotted name of stac_id {stac_id!r} "
+                            f"({source_name(stac_id)!r})")
     access = dict(raw.get("access") or {})
     access["name"] = raw.get("id")
+    access["stac_id"] = stac_id
     normalize = dict(access.get("normalize") or {})
     for field in ("units", "quantity"):
         if raw.get(field) is not None:
@@ -190,7 +197,7 @@ def load_spec_from_path(path: Path) -> SourceSpec:
 
 
 def compose_specs_from_tree(root: Path | None = None) -> dict[str, SourceSpec]:
-    """Walk ``fetchers/**/record.yaml`` and return ``{name: SourceSpec}``; a malformed row is logged and skipped, a duplicate ``name`` is last-wins."""
+    """Walk ``**/record.yaml`` and return ``{name: SourceSpec}``; a malformed row is logged and skipped, a duplicate ``name`` is last-wins."""
     base = Path(root) if root is not None else _fetchers_root()
     composed: dict[str, SourceSpec] = {}
     for spath in sorted(base.rglob("record.yaml")):

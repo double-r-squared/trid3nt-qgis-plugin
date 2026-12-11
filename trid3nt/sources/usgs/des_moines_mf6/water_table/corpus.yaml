@@ -1,0 +1,10 @@
+id: usgs.des_moines_mf6.water_table
+docstring: USGS Des Moines MF6 model water table. Supply a bounding box covered by
+  the published model grid.
+intents:
+- Des Moines MF6 USGS MODFLOW water table model grid aquifer
+- find usgs model water table des moines for my study area
+- map usgs model water table des moines in the selected region
+- get the published usgs model water table des moines data
+- where can I find usgs model water table des moines records
+- search for usgs model water table des moines in this area

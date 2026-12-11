@@ -1,4 +1,4 @@
-"""``fetch_osm_features``: one Overpass interpreter, four feature classes.
+"""``openstreetmap.features``: one Overpass interpreter, four feature classes.
 
 Each class owns its own tag vocabulary, clip-or-whole rule and property shape,
 which is what these OFFLINE tests exercise against synthetic frames shaped
@@ -25,12 +25,12 @@ from trid3nt.sources._router.errors import (
 from trid3nt.sources._router.executors.vector_fgb import (
     features_to_fgb_bytes,
 )
-from trid3nt.sources.socioeconomic.fetch_osm_features import hooks as osm
+from trid3nt.sources.openstreetmap.features import hooks as osm
 from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_osm_features/record.yaml"
+    / "trid3nt/sources/openstreetmap/features/record.yaml"
 )
 
 _FORT_MYERS = (-82.0, 26.5, -81.8, 26.7)
@@ -76,11 +76,11 @@ def test_promoted_as_router_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_osm_features"]
+    entry = SOURCE_ENTRIES["openstreetmap.features"]
     assert entry.metadata.source_class == "osm_features"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
-    assert entry.fn.__module__.endswith("_promoted.fetch_osm_features")
+    assert entry.fn.__module__.endswith("_promoted.openstreetmap.features")
 
 
 # --- roads ------------------------------------------------------------------

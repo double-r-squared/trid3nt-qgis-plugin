@@ -1,0 +1,26 @@
+id: usgs.nhdplus_hr.nhdarea.features
+docstring: "Fetch every wide river and canal in a box -> NHD polygons with their identity.\n\nWhat it does:\n  \
+  \  Queries USGS NHDPlus HR NHDArea (layer 8) over the box, keeps FType 460\n    StreamRiver and 537 CanalDitch,\
+  \ and pages past the service's 2000-record\n    cap. Each polygon is the river's water surface, bank to bank,\
+  \ and carries\n    ``nhdplusid``, ``permanent_identifier``, ``ftype``, ``fcode``,\n    ``gnis_name`` and ``areasqkm``.\n\
+  \nWhen to use:\n    - A model needs the wide rivers of an area as geometry: rivers a\n      groundwater model\
+  \ holds as river cells over their measured area.\n    - You need the SET of river polygons in a box, not those\
+  \ around one seed.\n\nWhen NOT to use:\n    - DO NOT use for the water surface around ONE seed - ``usgs.nhdplus_hr.nhdarea.at_seed``.\n\
+  \    - DO NOT use for the centreline or the stream NETWORK - ``usgs.nhdplus_hr.nhdflowline.features``.\n    - DO\
+  \ NOT use for lakes, ponds or reservoirs - ``usgs.nhdplus_hr.nhdwaterbody.features``.\n    - DO NOT use for a river's STAGE\
+  \ or depth: NHD publishes neither.\n\nParameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n\
+  \nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326 of polygons.\n    ``layer_type=\"vector\"``, ``role=\"\
+  primary\"``.\n\nCache: ``ttl_class=\"static-30d\"``, keyed on the box.\n\nErrors:\n    - ``NHD_HR_RIVER_AREAS_INPUT_INVALID``:\
+  \ a malformed box.\n    - ``NHD_HR_RIVER_AREAS_EMPTY``: no river or canal polygon in the box.\n    - ``NHD_HR_RIVER_AREAS_UPSTREAM_ERROR``:\
+  \ the NHD service failed.\n\nTier-1 free. No API key."
+caveats:
+- StreamRiver and CanalDitch only (NHD FType 460 and 537); the dams, locks and bridges NHDArea also maps are structures
+  on the water and are not published
+- every polygon intersecting the box comes back WHOLE and unsimplified, so a river reaches well past the box
+- 'the NHD `elevation` column is deliberately not published: it is null on rivers and states no datum, so it is
+  not a stage'
+- a channel too narrow for NHD to map a surface has no polygon here; its flowline is in the flowline network
+- the box is the run's own; more than 50000 polygons in it refuses by name rather than truncating
+- CONUS, Alaska, Hawaii and Puerto Rico (NHDPlus HR)
+intents: []
+search_intents: []

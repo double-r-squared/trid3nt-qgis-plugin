@@ -166,7 +166,7 @@ def _tie(lon: float, lat: float, source: str, target: str) -> dict[str, Any]:
     from trid3nt.sources._router.registration import get_spec
 
     return station_tie.tie_for_offset(
-        get_spec("fetch_noaa_coops_datums"), {"point": [lon, lat], "from_frame": source, "to_frame": target})
+        get_spec("noaa.coops.datums"), {"point": [lon, lat], "from_frame": source, "to_frame": target})
 
 
 def _tidal_of(source: str, target: str) -> str:

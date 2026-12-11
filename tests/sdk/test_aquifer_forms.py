@@ -11,8 +11,8 @@ from trid3nt_contracts.execution import LayerURI
 
 
 @pytest.mark.parametrize(('source', 'quantity'), [
-    ('fetch_usgs_model_k_des_moines', 'aquifer_hydraulic_conductivity'),
-    ('fetch_usgs_model_layers_des_moines', 'aquifer_layer_elevation'),
+    ('usgs.des_moines_mf6.k', 'aquifer_hydraulic_conductivity'),
+    ('usgs.des_moines_mf6.layers', 'aquifer_layer_elevation'),
 ])
 def test_des_moines_frame_source_can_be_pinned(monkeypatch, source, quantity):
     from trid3nt.runtime.match import Need
@@ -40,8 +40,8 @@ def test_pair_and_form(monkeypatch, tmp_path):
     c=case(tmp_path/'case')
     scratch=c.root/'cache'/'pair-probe'
     scratch.mkdir(parents=True)
-    a=find('aquifer property',of='aquifer_hydraulic_conductivity').fetch('fetch_usgs_model_k_des_moines')
-    b=find('aquifer property',of='aquifer_layer_elevation').fetch('fetch_usgs_model_layers_des_moines')
+    a=find('aquifer property',of='aquifer_hydraulic_conductivity').fetch('usgs.des_moines_mf6.k')
+    b=find('aquifer property',of='aquifer_layer_elevation').fetch('usgs.des_moines_mf6.layers')
     root=layered_conductivity(a,b)
     row=Input(CONDUCTIVITY,name='conductivity').find('aquifer property',of='aquifer_hydraulic_conductivity')
     async def context(*a): return {}
@@ -58,7 +58,7 @@ def test_pair_and_form(monkeypatch, tmp_path):
     monkeypatch.setattr(fill,'_chain_feedback',lambda *a:None)
     with c.bound():
         from trid3nt.store import objects
-        for name in ('fetch_usgs_model_k_des_moines','fetch_usgs_model_layers_des_moines'):
+        for name in ('usgs.des_moines_mf6.k','usgs.des_moines_mf6.layers'):
             objects.client().put_object(Bucket='cache',Key=name+'.tif',Body=b'synthetic raster bytes')
         graph=Chains(c.lock,'model',{'conductivity':root},{},scratch)
         result=asyncio.run(graph.resolve(None,row,root))
@@ -77,7 +77,7 @@ def test_pair_and_form(monkeypatch, tmp_path):
         assert again['surfaces'][0].model_layer == result['surfaces'][0].model_layer
     assert result['layers'][0].model_layer == 1
     assert result['surfaces'][0].model_layer == 1
-    assert result['layers'][0].uri != 's3://cache/fetch_usgs_model_k_des_moines.tif'
+    assert result['layers'][0].uri != 's3://cache/usgs.des_moines_mf6.k.tif'
 
 
 def test_alternative_form_becomes_one_link(tmp_path):
@@ -90,7 +90,7 @@ def test_alternative_form_becomes_one_link(tmp_path):
 
 def test_typed_find_resolves_in_the_case_graph(monkeypatch, tmp_path):
     m=case(tmp_path/'case').model('modflow_water_table')
-    m.conductivity=Transmissivity(find('aquifer property',of='aquifer_transmissivity').fetch('fetch_aquifer_transmissivity'))
+    m.conductivity=Transmissivity(find('aquifer property',of='aquifer_transmissivity').fetch('usgs.conus_surficial_groundwater.transmissivity'))
     root=m._chains['conductivity']
     scratch=m._case.root/'cache'/'form-probe'; scratch.mkdir(parents=True)
     async def context(*a): return {}
@@ -150,11 +150,11 @@ def test_missing_source_preserves_an_explicit_alternative_link(monkeypatch, tmp_
 
     monkeypatch.setattr(Model, '_filling', filling)
     model = case(tmp_path / 'case').model('modflow_water_table')
-    model.conductivity = Transmissivity(find('aquifer property', of='aquifer_transmissivity').fetch('fetch_aquifer_transmissivity'))
+    model.conductivity = Transmissivity(find('aquifer property', of='aquifer_transmissivity').fetch('usgs.conus_surficial_groundwater.transmissivity'))
     model.run(plan=True)
     script = (tmp_path / 'case' / 'case.py').read_text()
     assert 'Transmissivity(' in script
-    assert 'fetch_aquifer_transmissivity' in script
+    assert 'usgs.conus_surficial_groundwater.transmissivity' in script
 
 
 def test_layered_input_pins_each_stated_file(tmp_path):

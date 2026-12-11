@@ -1,0 +1,10 @@
+id: usgs.jbcc_mf6.thickness
+docstring: USGS Cape Cod JBCC model thickness. Supply a bounding box covered by the
+  published model grid.
+intents:
+- Cape Cod JBCC USGS MODFLOW thickness model grid aquifer
+- find usgs model thickness jbcc for my study area
+- map usgs model thickness jbcc in the selected region
+- get the published usgs model thickness jbcc data
+- where can I find usgs model thickness jbcc records
+- search for usgs model thickness jbcc in this area

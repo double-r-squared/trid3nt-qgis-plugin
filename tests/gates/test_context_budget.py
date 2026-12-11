@@ -103,7 +103,7 @@ class TestEstimator:
         messages = [{"role": "user", "content": "x" * 40}]
         assert estimate_tokens_for_messages(messages) > 0
         assert estimate_tokens_for_messages([]) == 0
-        tools = [{"type": "function", "function": {"name": "fetch_dem"}}]
+        tools = [{"type": "function", "function": {"name": "usgs.three_dep.one_3_arcsec"}}]
         assert estimate_tokens_for_tools(tools) > 0
         assert estimate_tokens_for_tools(None) == 0
         assert estimate_tokens_for_tools([]) == 0
@@ -170,8 +170,8 @@ class TestCompactionLadder:
         big_response = {"data": "y" * 2000}
         rows = [
             user_content("please fetch the DEM"),
-            fc_content("fetch_dem", {"bbox": [0, 0, 1, 1]}),
-            fr_content("fetch_dem", big_response),
+            fc_content("usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}),
+            fr_content("usgs.three_dep.one_3_arcsec", big_response),
         ]
         tail = [user_content("case state note"), user_content("current question")]
         contents = rows + tail

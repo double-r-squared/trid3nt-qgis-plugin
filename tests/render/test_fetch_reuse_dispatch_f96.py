@@ -37,7 +37,7 @@ def _cap_gate_waits(monkeypatch):
 async def _auto_proceed_fetch_gate():
     """Answer the fetch-resolution gate with ``proceed`` as each card appears.
 
-    ``fetch_dem`` parks on the gate before the fetcher runs, and these exercise the
+    ``usgs.three_dep.one_3_arcsec`` parks on the gate before the fetcher runs, and these exercise the
     REUSE guard rather than the gate, so a background approver lets it through."""
 
     async def _watch() -> None:
@@ -89,7 +89,7 @@ def _cache_uri(tool_name: str, params: dict) -> str:
 
 @pytest.fixture(autouse=True)
 def _stub_fetch_dem(monkeypatch):
-    name = "fetch_dem"
+    name = "usgs.three_dep.one_3_arcsec"
     original = CATALOGS["source"].get(name)
     _FETCHES.clear()
     reset_uri_registries_for_tests()
@@ -133,14 +133,14 @@ async def test_bare_followup_reuses_loaded_layer() -> None:
     state = server.SessionState(session_id=new_ulid())
 
     first = await server._invoke_tool_via_emitter(
-        ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}}
+        ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}}
     )
     assert isinstance(first, LayerURI)
     assert len(_FETCHES) == 1
 
     # Bare follow-up: no bbox -> fills from the Case AOI -> the same cache key
     # the loaded layer carries -> short-circuit, no re-fetch.
-    second = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {}})
+    second = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {}})
     assert len(_FETCHES) == 1, "bare follow-up wrongly re-fetched"
     _assert_reused(second)
 
@@ -149,11 +149,11 @@ async def test_bare_followup_reuses_loaded_layer() -> None:
 async def test_explicit_case_aoi_refetch_reuses() -> None:
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
+    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     assert len(_FETCHES) == 1
 
     again = await server._invoke_tool_via_emitter(
-        ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}}
+        ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}}
     )
     assert len(_FETCHES) == 1, "explicit same-AOI re-fetch wrongly ran"
     _assert_reused(again)
@@ -163,11 +163,11 @@ async def test_explicit_case_aoi_refetch_reuses() -> None:
 async def test_different_aoi_refetches() -> None:
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
+    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     assert len(_FETCHES) == 1
 
     larger = {"bbox": [-97.5, 40.0, -96.0, 41.5]}
-    res = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": larger})
+    res = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": larger})
     assert len(_FETCHES) == 2, "different AOI was wrongly short-circuited"
     assert isinstance(res, LayerURI)
 
@@ -176,10 +176,10 @@ async def test_different_aoi_refetches() -> None:
 async def test_force_refetch_bypasses_guard() -> None:
     ws = FakeWS()
     state = server.SessionState(session_id=new_ulid())
-    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
+    await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     assert len(_FETCHES) == 1
 
     forced = {"bbox": list(_CASE_AOI), "force_refetch": True}
-    res = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": forced})
+    res = await server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": forced})
     assert len(_FETCHES) == 2, "force_refetch did not bypass the reuse guard"
     assert isinstance(res, LayerURI)

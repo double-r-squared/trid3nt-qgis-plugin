@@ -1,0 +1,29 @@
+id: noaa.nws.aorc_v1_1_1km
+docstring: "NOAA AORC v1.1 historical hourly precipitation -- the AOI-mean hyetograph forcing series.\n\n**What\
+  \ it does:** Opens the public NOAA Analysis of Record for Calibration\n(AORC) v1.1 per-year Zarr store on AWS\
+  \ (anonymous), selects the request bbox and\nhour window, and averages the ~800 m (30 arc-second) hourly total\
+  \ precipitation\n(``APCP_surface``, mm) over the AOI into a HYETOGRAPH: the hourly precip series\nplus the window\
+  \ accumulation. It is the historical precipitation forcing for\nevents BEFORE the MRMS archive.\n\n**When to use:**\n\
+  - Rain-on-grid / rainfall-runoff FORCING for a historical storm on a small\n  basin: the AOI-mean hyetograph is\
+  \ the standard spatially-uniform precip input\n  for a watershed hydrologic/hydraulic run (e.g. calibrating an\
+  \ outlet-discharge\n  replication against a gauge record from 2014-2019).\n- \"How much rain fell over <basin>\
+  \ during the <year> storm, hour by hour?\"\n- Precipitation where ``noaa.mrms.qpe`` has no coverage.\n- A globally-consistent,\
+  \ gauge-and-analysis-blended hourly precip record used to\n  drive the National Water Model retrospective (AORC\
+  \ is that forcing).\n\n**When NOT to use:**\n- Real-time / recent (< ~10 days) precipitation -- AORC runs a ~10-day\n\
+  \  publication lag; use ``noaa.mrms.qpe`` (CONUS, ~2 h latency, gauge-corrected)\n  or ``noaa.hrrr``.\n\
+  - A SPATIAL precipitation raster / map layer -- this returns an AOI-MEAN series\n  (a forcing hyetograph), not\
+  \ a gridded field; for a gauge-corrected accumulation\n  COG use ``noaa.mrms.qpe``.\n- Design-storm return periods\
+  \ -- use ``lookup_precip_return_period`` (Atlas 14).\n\n**Parameters:**\n- ``bbox`` (list[float]): ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` EPSG:4326, the\n  AOI averaged into the hyetograph. Capped at 2.0 deg^2 (a\n  forcing\
+  \ series is a small-basin query).\n- ``start_date`` (str): ISO ``YYYY-MM-DD`` inclusive.\n- ``end_date`` (str):\
+  \ ISO ``YYYY-MM-DD`` inclusive (window ends at that day's\n  23:00). Capped at 92 days from ``start_date``.\n\n\
+  **Returns:** a JSON dict with ``variable`` (``APCP_surface``), ``units`` (``mm``),\n``bbox``, ``start`` / ``end``,\
+  \ ``n_hours``, ``n_cells``, ``times`` (ISO hourly),\n``precip_mm`` (the AOI-mean hyetograph), ``total_mm`` (window\
+  \ accumulation),\n``peak_mm_per_hr`` + ``peak_time``, and ``cell_accumulation_mm`` (per-cell window\ntotal min/max/mean).\
+  \ Cached ``static-30d``."
+caveats:
+- 'Complements noaa.mrms.qpe (MRMS QPE Pass2 starts ~2020-10): AORC is the pre-2020 / any-historical-year forcing.'
+- Returns an AOI-MEAN hyetograph (a rain-on-grid forcing series), not a spatial raster; a large bbox x long window
+  is a slow streamed read.
+intents: []
+search_intents: []

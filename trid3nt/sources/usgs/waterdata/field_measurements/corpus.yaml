@@ -1,0 +1,63 @@
+id: usgs.waterdata.field_measurements
+docstring: "Fetch REAL, OBSERVED USGS groundwater monitoring wells as a point FlatGeobuf.\n\nRetrieves active USGS\
+  \ groundwater monitoring wells and their LATEST\nwater-level reading -- depth-to-water (pcode 72019, ft below\
+  \ land surface)\nand/or groundwater elevation (62611/62610/72150, ft) -- from the modernized\nUSGS Water Data\
+  \ OGC API (the machine API behind ``waterdata.usgs.gov``, which\nreplaced the decommissioned ``nwis/gwlevels``\
+  \ service). Returns one Point\nfeature per well-level reading at the well's coordinates, carrying the latest\n\
+  value, its parameter code, unit, vertical datum and reading timestamp. This\nis the canonical OBSERVED groundwater-head\
+  \ source -- the field/instrument\nrecord of how deep the water table is, NOT a model estimate.\n\nWhen to use:\n\
+  \    - The user asks for USGS groundwater wells / monitoring wells, \"water\n      table\", \"depth to water\"\
+  , \"groundwater levels\", \"observed heads\", or\n      \"well water-level readings\" (e.g. \"show me the groundwater\
+  \ monitoring\n      wells in the High Plains aquifer\", \"where are the wells near this farm\n      and how deep\
+  \ is the water table\", \"plot the observed groundwater\n      levels in central Kansas\").\n    - You need the\
+  \ actual measured groundwater head at instrumented wells -- the real instrument record -- to map, annotate, or\
+  \ ground-truth.\n    - Cross-checking / calibrating a MODELED groundwater head field\n      against the observed\
+  \ monitoring-well network (\"observed\n      vs modeled heads\").\n\nWhen NOT to use:\n    - MODELED groundwater\
+  \ heads / drawdown / a contaminant plume are not\n      currently modeled here. This tool supplies the OBSERVED\
+  \ comparison points.\n    - SURFACE-water stream gauges (discharge / gage height at river\n      stations) --\
+  \ use ``usgs.nwis.iv`` (the observed stream-gauge\n      companion). This tool is the GROUNDWATER (subsurface\
+  \ well) network.\n    - Soil-moisture / shallow vadose-zone water content -- that is a different\n      measurement;\
+  \ this is the saturated-zone water table.\n\nWindow (optional): ``start_date`` and ``end_date`` (ISO dates) read\
+  \ the DATED field measurements inside\nit instead of the latest; ``period_average=True`` returns each well's mean\
+  \ over that window, one\npoint per well and parameter, with ``reading_count``.\n\nSpatial selector (pass EXACTLY\
+  \ ONE):\n    state_code: Optional 2-letter USPS state/territory code (e.g. ``\"KS\"``,\n        ``\"CA\"``, ``\"\
+  FL\"``). PREFER THIS for state-level asks. Mapped\n        internally to the FIPS code the OGC API's ``state_code``\
+  \ filter\n        expects.\n    bbox: Optional ``(west, south, east, north)`` in EPSG:4326 for an\n        area-of-interest\
+  \ query (a farm, aquifer sub-region, or county). The\n        OGC API places NO area limit on bbox, so any sub-state\
+  \ extent is\n        accepted.\n    When both are given, ``state_code`` wins. When neither is given,\n    ``GwInputError``\
+  \ is raised.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket.\n    - ``layer_type=\"\
+  vector\"``, ``role=\"primary\"`` ``units=\"ft (water level)\"``.\n    - Geometry: Point at each well's coordinates,\
+  \ EPSG:4326.\n    - ``bbox`` is set to the wells' extent so the client camera auto-zooms\n      (the layer renders\
+  \ via the inline-GeoJSON vector path).\n    - Properties per reading: the whole field measurement under the\n\
+  \      service's own names (``parameter_code`` 72019 / 72150 / 62610 /\n      62611 / 61055, ``value`` as text,\
+  \ ``unit_of_measure``,\n      ``vertical_datum`` (\"NAVD88\", \"NGVD29\", or \"Local Assumed Datum\"),\n     \
+  \ ``time``, ``observing_procedure`` (the method: steel tape, electric\n      tape, airline, logs, ...), ``qualifier``,\
+  \ ``approval_status``, ...),\n      ``site_no`` (NWIS site number), ``water_level`` (the value parsed,\n     \
+  \ null if not parseable) and ``datetime`` (the reading's ISO-8601\n      timestamp), then the well's whole monitoring-locations\
+  \ record as\n      ``location.<field>`` (``location.monitoring_location_name``,\n      ``location.well_constructed_depth``\
+  \ in ft, ``location.national_aquifer_code``,\n      ``location.altitude``, ``location.altitude_accuracy``, ...),\
+  \ absent where\n      the join found none. A depth-to-water reading (72019) is ft below land\n      surface; the\
+  \ others are elevations on ``vertical_datum``.\n\nFallback behaviour (data-source fallback norm -- primary ->\
+  \ honest typed\nerror): the latest-field-measurements collection is the primary (observed\nreadings). The monitoring-locations\
+  \ join (for well name / aquifer / depth) is\na best-effort ENRICHMENT -- a failure there leaves names blank but\
+  \ never\naborts. If the primary returns zero readings in scope, ``GwNoWellsError`` is\nraised -- never an empty\
+  \ success-shaped layer.\n\nCache: ``ttl_class=\"dynamic-1h\"``, ``source_class=\"usgs_groundwater_levels\"``.\n\
+  Cache key is SHA-256 of the resolved selector (``state_code`` or\nbbox-rounded-6dp), so identical-scope calls\
+  \ within the hour reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n    \
+  \  (derive a bbox or surface a state from a place name BEFORE this call),\n      ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``\
+  \ (state/county framing).\n    - Upstream data source: USGS Water Data OGC API\n      (api.waterdata.usgs.gov/ogcapi/v0\
+  \ -- latest-field-measurements +\n      monitoring-locations).\n\nErrors:\n    - ``GwInputError``: no selector\
+  \ / bad bbox / bad state code\n      (retryable=False).\n    - ``GwUpstreamError``: USGS network failure / HTTP\
+  \ 5xx / bad body\n      (retryable=True).\n    - ``GwNoWellsError``: no groundwater wells with a reading in scope\n\
+  \      (retryable=False).\n\nTier-1 free. No API key."
+caveats:
+- USGS Water Data OGC API observed groundwater monitoring wells + their latest water-level reading (depth-to-water
+  / groundwater elevation) as points. Pass EXACTLY ONE of state_code (USPS) or bbox (state wins). No wells with
+  a reading in scope -> a typed USGS_GROUNDWATER_NO_WELLS error, never a fabricated layer.
+- Asked a window (start_date and end_date, ISO dates), every field measurement DATED inside it is one point, the
+  window reaching back OBSERVATION_WINDOW_DAYS before start_date so every reading that may speak for a moment is
+  read; with period_average, each well's readings of one parameter over the window alone are ONE point - their mean,
+  stamped at start_date, with reading_count and period_end. More readings than one page holds refuse (USGS_GROUNDWATER_UPSTREAM_ERROR)
+  rather than return part of them.
+intents: []
+search_intents: []

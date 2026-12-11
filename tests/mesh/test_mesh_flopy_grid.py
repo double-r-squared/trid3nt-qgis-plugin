@@ -357,7 +357,7 @@ def test_a_primitive_after_the_build_runs_over_the_mesh_that_came_back(
         monkeypatch, tmp_path):
     _stub(monkeypatch, tmp_path)
     _post_bed(monkeypatch)
-    mesh = FLOPY.build(_recipe(ops=[mesh_op("set_bed", source="fetch_cudem")]))
+    mesh = FLOPY.build(_recipe(ops=[mesh_op("set_bed", source="noaa.ncei.cudem.one_9_arcsec")]))
     assert mesh.has_bed and mesh.bed.tolist() == [-4.0] * 4
 
 

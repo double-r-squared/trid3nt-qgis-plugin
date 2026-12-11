@@ -33,7 +33,7 @@ def fetched(tmp_path, monkeypatch):
     from trid3nt.sources._router.executors import features
     from trid3nt.sources._router.executors.vector_fgb import features_to_fgb_bytes
 
-    spec = registration.get_spec("fetch_ehydro_surveys")
+    spec = registration.get_spec("usace.ehydro.survey_data")
     points = gpd.read_file(_PACKAGES / f"{_SURVEY}_SurveyPoint_head60.fgb").to_crs(4326)
     data = features_to_fgb_bytes(
         [{"type": "Feature", "geometry": g.__geo_interface__, "properties": p}
@@ -94,7 +94,7 @@ def test_the_declarative_chain_states_the_run_frame_and_the_published_shift_as_p
     c = case(tmp_path / "case")
     with c.bound():
         layer = fetch()
-        root = (find("terrain").fetch("fetch_ehydro_surveys").pipe(grid_soundings).pipe(to_elevation)
+        root = (find("terrain").fetch("usace.ehydro.survey_data").pipe(grid_soundings).pipe(to_elevation)
                 .pipe(to_datum, "NAVD88", at=[-122.67, 45.52]))
         row = Input(BED, name="bed").find("terrain")
         env = fill._Env(run={"vertical_frame": "NAVD88"}, data={})

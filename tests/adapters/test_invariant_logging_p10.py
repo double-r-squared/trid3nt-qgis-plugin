@@ -144,7 +144,7 @@ async def test_skip_reasons_logged_on_narrated_multi_tool_turn(
         {"tool_call": {"name": "geocode_location", "args": {"query": "Peoria"}}},
         {
             "tool_call": {
-                "name": "fetch_dem",
+                "name": "usgs.three_dep.one_3_arcsec",
                 "args": {"bbox": [-89.65, 40.64, -89.52, 40.75]},
             }
         },
@@ -155,7 +155,7 @@ async def test_skip_reasons_logged_on_narrated_multi_tool_turn(
             script,
             {
                 "geocode_location": dict(_GEOCODE_RESULT),
-                "fetch_dem": {"status": "ok"},
+                "usgs.three_dep.one_3_arcsec": {"status": "ok"},
             },
             P10_PROMPT,
         )

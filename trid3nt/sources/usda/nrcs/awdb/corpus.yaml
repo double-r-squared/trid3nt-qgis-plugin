@@ -1,0 +1,61 @@
+id: usda.nrcs.awdb
+docstring: "Fetch REAL, OBSERVED NRCS SNOTEL/SCAN snow stations as a point FlatGeobuf.\n\nRetrieves active USDA\
+  \ NRCS SNOTEL (snow telemetry) and SCAN snow stations\ninside a bbox plus their LATEST Snow Water Equivalent (SWE,\
+  \ inches) and snow\ndepth (inches), from the NRCS Air-Water Database (AWDB) REST API behind the\nNational Water\
+  \ and Climate Center. Returns one Point feature per station at\nthe station's coordinates, carrying the latest\
+  \ reading. This is the\ncanonical **observed** mountain-snowpack source for western US water supply.\n\nWhen to\
+  \ use:\n    - The user asks for SNOTEL stations, snow water equivalent / SWE, snow\n      depth, snowpack, or\
+  \ \"snow telemetry\" sites in a region\n      (e.g. \"show me the SNOTEL snow stations in the Colorado Rockies\
+  \ and\n      their current snow water equivalent\", \"where are the snowpack gauges\n      in the Sierra Nevada\"\
+  , \"map SWE at the snow stations near Tahoe\").\n    - You need actual measured SWE/depth at instrumented sites\
+  \ for a\n      mountain water-supply or snowmelt-runoff question.\n\nWhen NOT to use:\n    - Gridded snow-cover\
+  \ imagery / fractional snow cover -> a raster product\n      (e.g. MODIS/VIIRS snow), NOT this point-station tool.\n\
+  \    - Stream discharge / gage height -> ``usgs.nwis.iv`` (observed)\n      or ``noaa.nwm.channel_rt``\
+  \ (modeled).\n    - Precipitation / design-storm forcing -> ``noaa.mrms.qpe`` or\n      ``lookup_precip_return_period``.\n\
+  \    - Global / non-mountain-US snow -> not covered (SNOTEL is a western-US +\n      Alaska + scattered eastern\
+  \ SCAN network; supports_global_query=False).\n\nSpatial selector:\n    bbox: Required ``(west, south, east, north)``\
+  \ in EPSG:4326. The tool\n        fetches the active SNTL+SCAN catalog and filters to this bbox\n        client-side\
+  \ (there is no service-side bbox parameter). Choose a\n        mountain region; lowland bboxes have no SNOTEL\
+  \ coverage and raise\n        ``SnotelNoStationsError``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf\
+  \ in the case's cache:\n    ``s3://cache/cache/dynamic-1h/snotel_snow/<key>.fgb``\n    - ``layer_type=\"\
+  vector\"``, ``role=\"primary\"``.\n    - Geometry: Point at each station's coordinates, EPSG:4326.\n    - ``bbox``\
+  \ is set to the stations' extent so the client camera\n      auto-zooms (the layer renders via the inline-GeoJSON\
+  \ vector path).\n    - Properties per station: every field the AWDB catalog states for\n      it, under its own\
+  \ name: ``stationTriplet`` (NRCS station triplet, e.g.\n      ``\"335:CO:SNTL\"``), ``stationId``, ``name``, ``stateCode``,\n\
+  \      ``networkCode`` (``SNTL`` or ``SCAN``), ``elevation`` (ft), ``latitude``,\n      ``longitude``, ``countyName``,\
+  \ ``huc``, ``shefId``, ``beginDate``,\n      ``endDate``, ... (a list as JSON text); and, for each of the two\n\
+  \      elements ``WTEQ`` (snow water equivalent) and ``SNWD`` (snow depth),\n      the latest reading the data\
+  \ service holds in the trailing ten days:\n      ``WTEQ.value`` / ``SNWD.value`` (null if not reported; 0.0 in\
+  \ the\n      off-season is a HONEST reading, not a gap), ``WTEQ.date`` /\n      ``SNWD.date`` (ISO date of that\
+  \ reading), and the element's own record\n      as ``WTEQ.stationElement.*`` (``storedUnitCode`` - the unit the\
+  \ value\n      is in, ``dataPrecision``, ``durationName``, ``beginDate``, ...).\n      Values and dates are null\
+  \ when only locations are available.\n\nFallback behaviour (data-source fallback norm -> honest typed error):\
+  \ the\nstations metadata fetch is the spatial primary. If zero SNTL/SCAN stations\nfall inside the bbox, ``SnotelNoStationsError``\
+  \ is raised -- never an empty\nsuccess-shaped layer. If stations exist but the DATA service is unreachable,\n\
+  the tool degrades to station LOCATIONS with null readings (locations are\nstill useful) rather than failing the\
+  \ whole layer. An off-season SWE/depth\nof 0.0 is reported honestly; a no-data sample is reported as null.\n\n\
+  Cache: ``ttl_class=\"dynamic-1h\"``, ``source_class=\"snotel_snow\"``. Cache key\nis SHA-256 of the bbox-rounded-6dp,\
+  \ so identical-scope calls within the hour\nreuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
+  \      (derive a bbox from a mountain place name BEFORE this call),\n      ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``\
+  \ (state/county framing).\n    - Cross-checks: ``usgs.nwis.iv`` (downstream snowmelt\n      discharge),\
+  \ ``usgs.three_dep.one_3_arcsec`` / terrain tools (snowpack-by-elevation).\n    - Upstream data source: NRCS AWDB REST\n      (wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations\
+  \ + /data).\n\nErrors:\n    - ``SnotelInputError``: no bbox / bad bbox (retryable=False).\n    - ``SnotelUpstreamError``:\
+  \ NRCS network failure / HTTP 5xx / bad body\n      (retryable=True).\n    - ``SnotelNoStationsError``: no SNOTEL/SCAN\
+  \ stations in the bbox\n      (retryable=False).\n\n\nTier-1 free. No API key. ``supports_global_query=False``\
+  \ (US mountains)."
+caveats:
+- 'model-callable, not matched: snow water equivalent is not a precipitation series, so it carries no coverage row'
+- NRCS SNOTEL/SCAN observed snow stations (AWDB REST); single catalog GET bbox-filtered client-side then ONE batched
+  multi-station data GET for latest SWE (WTEQ) + snow depth (SNWD). Western-US mountains + Alaska + scattered eastern
+  SCAN. Off-season 0.0 is honest, not a gap; DATA-unreachable degrades to station locations with null readings.
+  No stations in bbox -> SNOTEL_NO_STATIONS.
+intents:
+- show me the SNOTEL snow stations in the colorado rockies and their current snow water equivalent
+- where are the snowpack gauges in the sierra nevada and how much SWE do they have
+- map the snow water equivalent at the SNOTEL stations near lake tahoe
+- current snow depth at the NRCS snow telemetry sites in the wasatch mountains
+- plot the SNOTEL stations in this bbox with their latest swe in inches
+- what is the observed snowpack at the automated snow stations in the cascades
+- give me the snow water equivalent and snow depth at the SNOTEL gauges upstream of this basin
+- list the active SNOTEL snow stations in alaska with their elevation and SWE
+search_intents: []

@@ -15,7 +15,7 @@ from trid3nt_contracts.source_spec import SourceSpec
 from ..._router.errors import router_empty_error, router_upstream_error
 from trid3nt.sources._router.hooks import FrameDegraded, register_hook
 from trid3nt.sources._router.transport import get_bytes
-from trid3nt.sources.hydrology import _usgs_model_grid as grid
+from trid3nt.sources.usgs import _usgs_model_grid as grid
 
 __all__ = ["read_head"]
 

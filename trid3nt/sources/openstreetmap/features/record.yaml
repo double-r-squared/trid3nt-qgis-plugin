@@ -1,0 +1,113 @@
+id: openstreetmap.features
+stac_id: openstreetmap/features
+types:
+- data_class: hydrography
+  ask:
+    feature: coastline
+  vocabulary:
+    coastline: coastline
+  extent:
+    kind: surface
+    note: OpenStreetMap natural=coastline ways, global and keyless; an inland place has none, which is a fact about
+      the place
+geometry: line
+units: null
+quantity: null
+area_independent: null
+resolution_m: null
+vertical_datum: null
+provenance: measured
+window:
+  series: false
+reach_km: null
+footprint:
+- - - -180.0
+    - -90.0
+  - - 180.0
+    - -90.0
+  - - 180.0
+    - 90.0
+  - - -180.0
+    - 90.0
+access:
+  schema_version: v1
+  source_class: osm_features
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_FEATURES
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://overpass-api.de/api/interpreter
+    kumi:
+      url: https://overpass.kumi.systems/api/interpreter
+    coffee:
+      url: https://overpass.private.coffee/api/interpreter
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    feature:
+      type: enum
+      required: true
+      values:
+      - roads
+      - pois
+      - coastline
+      - breakwaters
+    road_classes:
+      type: str_list
+      default:
+      - motorway
+      - motorway_link
+      - primary
+      - primary_link
+      - secondary
+      - tertiary
+      - trunk
+      - trunk_link
+    tag:
+      type: str
+      schema_optional: true
+    amenity:
+      type: str
+      schema_optional: true
+    category:
+      type: str
+      schema_optional: true
+    value:
+      type: str
+      schema_optional: true
+    structure_type:
+      type: str_list
+      default:
+      - breakwater
+      - groyne
+  hooks:
+    delegate: osm_features.delegate
+    delegate_validate: osm_features.validate
+  ingest:
+    delegate:
+      library: osmnx
+      timeout_s: 180
+    properties:
+    - osm_id
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: context
+    style:
+      kind: reference
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 400.0
+    kb_per_feature: 2.0
+    floor_mb: 0.01

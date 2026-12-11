@@ -490,7 +490,7 @@ class TestStreamOpenai:
         """Multiple tool calls at different indices are all emitted."""
         chunks = [
             self._make_tool_call_chunk(0, "call_1", "geocode", '{"query": "Austin"}'),
-            self._make_tool_call_chunk(1, "call_2", "fetch_dem", '{"bbox": [1,2,3,4]}'),
+            self._make_tool_call_chunk(1, "call_2", "usgs.three_dep.one_3_arcsec", '{"bbox": [1,2,3,4]}'),
             self._make_final_empty_chunk(),
         ]
         events = await self._collect_events(chunks)
@@ -498,7 +498,7 @@ class TestStreamOpenai:
         assert len(fc_events) == 2
         names = {e.name for e in fc_events}
         assert "geocode" in names
-        assert "fetch_dem" in names
+        assert "usgs.three_dep.one_3_arcsec" in names
 
     @pytest.mark.asyncio
     async def test_no_tool_declarations_sends_no_tools(self):

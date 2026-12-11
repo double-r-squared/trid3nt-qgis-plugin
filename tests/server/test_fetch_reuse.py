@@ -67,19 +67,19 @@ def test_the_predicted_key_is_the_one_the_source_would_land_under() -> None:
     """The prediction runs the source's own pre-cache-key resolve, so two
     spellings of one request - the default stated and the default left out -
     land on one key, the key the fetch itself computes."""
-    spec = get_spec("fetch_landcover")
+    spec = get_spec("mrlc.nlcd")
     stated = prospective_cache_key(spec, {"dataset": "NLCD", "bbox": AOI})
     omitted = prospective_cache_key(spec, {"bbox": AOI})
     assert stated is not None and stated == omitted
     # A source whose key depends on a resolve round trip does not predict, and
     # neither does a frames list - one key per frame, no single address.
-    assert prospective_cache_key(get_spec("fetch_mrms_qpe"), {"bbox": AOI}) is None
-    assert prospective_cache_key(get_spec("fetch_satellite_imagery"),
+    assert prospective_cache_key(get_spec("noaa.mrms.qpe"), {"bbox": AOI}) is None
+    assert prospective_cache_key(get_spec("cira.rammb_slider"),
                                  {"bbox": AOI}) is None
 
 
 def test_a_cached_artifacts_uri_reads_back_as_its_dataset_and_key() -> None:
-    uri, key = _fetch_uri("fetch_buildings", {"bbox": AOI})
+    uri, key = _fetch_uri("openstreetmap.buildings", {"bbox": AOI})
     assert parse_cache_path(uri) == ("buildings", key)
     # A run's own product is not a fetched artifact and carries no key.
     assert parse_cache_path("s3://trid3nt-runs/r7/depth_peak.tif") is None
@@ -88,9 +88,9 @@ def test_a_cached_artifacts_uri_reads_back_as_its_dataset_and_key() -> None:
 
 def test_the_registry_records_the_key_a_landed_fetch_was_addressed_by() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s1", layer, "fetch_buildings")
-    _, key = _fetch_uri("fetch_buildings", {"bbox": AOI})
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s1", layer, "openstreetmap.buildings")
+    _, key = _fetch_uri("openstreetmap.buildings", {"bbox": AOI})
     reg = get_uri_registry("s1")
     assert reg.handle_for_cache_key(key) == "L-buildings"
     assert reg._records["L-buildings"].dataset == "buildings"
@@ -100,56 +100,56 @@ def test_the_registry_records_the_key_a_landed_fetch_was_addressed_by() -> None:
 
 def test_a_repeat_fetch_of_the_same_area_reuses_the_landed_layer() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s2", layer, "fetch_buildings")
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s2", layer, "openstreetmap.buildings")
     state = _state("s2", [layer])
-    reused = _reusable_fetch_layer(state, "fetch_buildings", {"bbox": AOI})
+    reused = _reusable_fetch_layer(state, "openstreetmap.buildings", {"bbox": AOI})
     assert reused is not None
     assert (reused.layer_id, reused.uri) == (layer.layer_id, layer.uri)
 
 
 def test_a_different_area_is_different_data_and_re_fetches() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s3", layer, "fetch_buildings")
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s3", layer, "openstreetmap.buildings")
     state = _state("s3", [layer])
-    assert _reusable_fetch_layer(state, "fetch_buildings", {"bbox": OTHER_AOI}) is None
+    assert _reusable_fetch_layer(state, "openstreetmap.buildings", {"bbox": OTHER_AOI}) is None
 
 
 def test_a_different_source_never_answers_for_another() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s4", layer, "fetch_buildings")
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s4", layer, "openstreetmap.buildings")
     state = _state("s4", [layer])
-    assert _reusable_fetch_layer(state, "fetch_landcover", {"bbox": AOI}) is None
+    assert _reusable_fetch_layer(state, "mrlc.nlcd", {"bbox": AOI}) is None
 
 
 def test_a_tool_that_is_not_a_declared_source_never_reuses() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s5", layer, "fetch_buildings")
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s5", layer, "openstreetmap.buildings")
     state = _state("s5", [layer])
     assert _reusable_fetch_layer(state, "probe_point", {"bbox": AOI}) is None
 
 
 def test_a_layer_no_longer_on_the_case_does_not_answer_a_fetch() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s6", layer, "fetch_buildings")
-    assert _reusable_fetch_layer(_state("s6", []), "fetch_buildings", {"bbox": AOI}) is None
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s6", layer, "openstreetmap.buildings")
+    assert _reusable_fetch_layer(_state("s6", []), "openstreetmap.buildings", {"bbox": AOI}) is None
 
 
 def test_a_request_that_cannot_validate_has_no_key_and_never_reuses() -> None:
     reset_uri_registries_for_tests()
-    layer = _landed("fetch_buildings", {"bbox": AOI})
-    _register("s7", layer, "fetch_buildings")
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
+    _register("s7", layer, "openstreetmap.buildings")
     state = _state("s7", [layer])
-    assert _reusable_fetch_layer(state, "fetch_buildings", {"bbox": "nonsense"}) is None
-    assert _reusable_fetch_layer(state, "fetch_buildings", {}) is None
+    assert _reusable_fetch_layer(state, "openstreetmap.buildings", {"bbox": "nonsense"}) is None
+    assert _reusable_fetch_layer(state, "openstreetmap.buildings", {}) is None
 
 
 def test_the_case_state_note_tags_a_fetched_layer_with_its_dataset() -> None:
-    layer = _landed("fetch_buildings", {"bbox": AOI})
+    layer = _landed("openstreetmap.buildings", {"bbox": AOI})
     note = build_layers_present_note([layer.model_dump(mode="json")], case_bbox=AOI)
     assert note is not None
     assert "INPUT[buildings]" in note

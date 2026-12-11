@@ -88,7 +88,7 @@ def test_a_source_dropped_from_the_catalog_takes_its_document_with_it(monkeypatc
 
     sources = CATALOGS["source"]
     count = len(sources)
-    monkeypatch.delitem(sources, "fetch_fema_nfhl_zones")
+    monkeypatch.delitem(sources, "fema.nfhl.flood_hazard_zones")
     smaller = dd._build_index()
     assert smaller.tool_names.count(FIND_SOURCES) == len(_class_corpus()) + count
 

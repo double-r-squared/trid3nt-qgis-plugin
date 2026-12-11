@@ -1,0 +1,42 @@
+id: landfire.lf2022.canopy_fuels
+docstring: "Fetch USFS canopy base height (CBH) or canopy bulk density (CBD) raster for a bbox.\n\nFetches a 30\
+  \ m LANDFIRE LF2022 canopy-fuel raster for the requested area.\nCBH (canopy base height) and CBD (canopy bulk\
+  \ density) are the two canopy\nstructural inputs required by surface-to-crown fire transition models\n(FlamMap,\
+  \ FARSITE, FSim). CBH quantifies how close to the ground\nthe tree canopy begins; CBD quantifies how densely packed\
+  \ the canopy fuel\nmass is. Together they determine whether a surface fire can transition to a\ncrown fire and\
+  \ how fast the crown fire runs.\n\nWhen to use:\n    - User asks for canopy base height, canopy fuel loading,\
+  \ canopy bulk\n      density, or crown fuel structure for an area.\n    - Agent needs CBH or CBD as input to a\
+  \ wildfire-spread or crown-fire\n      model (FlamMap, FARSITE, FSim, QUIC-Fire).\n    - User asks about spotting\
+  \ potential, torching probability, or\n      crown-fire transition risk for a forested area.\n    - Workflow needs\
+  \ to assess how the forest canopy structure affects\n      fire behaviour above the surface fuel bed.\n\nWhen\
+  \ NOT to use:\n    - DO NOT use for surface fuel models (Anderson 13 or Scott-Burgan 40):\n      use ``landfire.lf2022.fuels``\
+  \ with ``layer=\"fbfm40\"`` or\n      ``layer=\"fbfm13\"`` instead.\n    - DO NOT use for active fire perimeters\
+  \ or current fire detections:\n      use ``nifc.wfigs.interagency_perimeters_current`` or ``nasa.firms.active_fire``.\n    -\
+  \ DO NOT use for historic burn severity or burned-area boundaries:\n      use ``mtbs.burn_severity_boundaries``.\n\
+  Parameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n        Required (``supports_global_query=False``;\
+  \ see the row).\n        Example for San Diego fire country:\n        ``(-117.5, 32.5, -117.0, 33.0)``.\n    layer:\
+  \ Which canopy-fuel layer to fetch:\n        ``\"cbh\"`` (default): canopy base height, metres x 10 (S16\n   \
+  \         scaled integer). Pixel 50 -> 5.0 m height. Value 0 =\n            non-burnable / open water; 1 = non-burnable\
+  \ land.\n            Used by fire models as the height at which crown-fire\n            transition can begin.\n\
+  \        ``\"cbd\"``: canopy bulk density, kg/m3 x 100 (S16 scaled\n            integer). Pixel 12 -> 0.12 kg/m3.\
+  \ Value 0 = non-burnable.\n            Used by fire models to compute crown-fire rate of spread.\n\nReturns:\n\
+  \    ``LayerURI`` pointing at a GeoTIFF in the case's cache:\n    ``s3://cache/cache/static-30d/usfs_canopy_fuels/<key>.tif``\n\
+  \    The raster is ``layer_type=\"raster\"``, ``role=\"primary\"``, with\n    ``units`` set to ``\"m * 10\"``\
+  \ for CBH or ``\"kg/m^3 * 100\"`` for CBD.\n    Downstream fire-spread models consume the raw S16 pixel values;\n\
+  \    divide by 10 (CBH) or 100 (CBD) to get SI units.\n\nCross-tool dependencies:\n    - Paired with ``landfire.lf2022.fuels``\
+  \ (``layer=\"fbfm40\"`` or\n      ``\"fbfm13\"``) to assemble the full 13-layer FARSITE / FlamMap\n      canopy-fuel\
+  \ input deck.\n    - Consumed by the fire-spread workflow alongside surface fuel models,\n      DEM (``usgs.three_dep.one_3_arcsec``),\
+  \ and weather forcing (``noaa.hrrr``\n      or ``iem.raws``) for crown-fire modelling.\n \
+  \   - Can be intersected with ``nifc.wfigs.interagency_perimeters_current`` to assess\n      whether active fire is entering\
+  \ a high-CBD / low-CBH area.\n\nRaises:\n    ``USFSCanopyFuelsLayerError``: ``layer`` not in ``{\"cbh\", \"cbd\"\
+  }``;\n        non-retryable.\n    ``USFSCanopyFuelsBboxError``: bbox malformed / out of range /\n        degenerate;\
+  \ non-retryable.\n    ``USFSCanopyFuelsUpstreamError``: LANDFIRE ImageServer network failure,\n        HTTP non-200,\
+  \ JSON error envelope, or non-TIFF body; retryable.\n    ``USFSCanopyFuelsEmptyError``: all-nodata raster -- outside\
+  \ LANDFIRE\n        coverage (see the row); non-retryable.\n\nCache: ``static-30d``. LANDFIRE LF2022 is a static\
+  \ product;\nthe 30-day window is well inside the publication cadence. Cache key:\nSHA-256 of ``(layer, bbox-rounded-to-6dp,\
+  \ year=\"2022\")``. A future\nLF2023 upgrade is a cache-key bump, not silent staleness."
+caveats:
+- 30 m LANDFIRE LF2022 canopy base height / bulk density via ImageServer exportImage; an all-nodata raster (outside
+  the covered extent, see the coverage row) -> USFS_CANOPY_FUELS_EMPTY (never a fabricated layer)
+intents: []
+search_intents: []

@@ -38,7 +38,7 @@ def test_warning_envelope_round_trips_through_json() -> None:
     wid = new_ulid()
     env = PayloadWarningEnvelopePayload(
         warning_id=wid,
-        tool_name="fetch_hrrr_forecast",
+        tool_name="noaa.hrrr",
         tool_args={"bbox": [-82.5, 26.5, -82.0, 27.0], "bands": ["reflectivity"]},
         estimated_mb=87.3,
         threshold_mb=WARNING_THRESHOLD_MB_DEFAULT,
@@ -121,7 +121,7 @@ def test_warning_rejects_duplicate_options() -> None:
     with pytest.raises(ValidationError):
         PayloadWarningEnvelopePayload(
             warning_id=new_ulid(),
-            tool_name="fetch_dem",
+            tool_name="usgs.three_dep.one_3_arcsec",
             tool_args={"bbox": [0, 0, 1, 1]},
             estimated_mb=50.0,
             threshold_mb=25.0,
@@ -135,7 +135,7 @@ def test_warning_rejects_empty_options() -> None:
     with pytest.raises(ValidationError):
         PayloadWarningEnvelopePayload(
             warning_id=new_ulid(),
-            tool_name="fetch_dem",
+            tool_name="usgs.three_dep.one_3_arcsec",
             tool_args={"bbox": [0, 0, 1, 1]},
             estimated_mb=50.0,
             threshold_mb=25.0,
@@ -149,7 +149,7 @@ def test_warning_hard_cap_shape_omits_proceed() -> None:
     remain."""
     env = PayloadWarningEnvelopePayload(
         warning_id=new_ulid(),
-        tool_name="fetch_hrrr_forecast",
+        tool_name="noaa.hrrr",
         tool_args={"bbox": [-100, 30, -90, 40]},
         estimated_mb=HARD_CAP_MB_DEFAULT + 1.0,
         threshold_mb=HARD_CAP_MB_DEFAULT,
@@ -171,7 +171,7 @@ def test_warning_rejects_negative_estimated_mb() -> None:
     with pytest.raises(ValidationError):
         PayloadWarningEnvelopePayload(
             warning_id=new_ulid(),
-            tool_name="fetch_dem",
+            tool_name="usgs.three_dep.one_3_arcsec",
             tool_args={},
             estimated_mb=-1.0,
             threshold_mb=25.0,
@@ -184,7 +184,7 @@ def test_warning_rejects_negative_threshold_mb() -> None:
     with pytest.raises(ValidationError):
         PayloadWarningEnvelopePayload(
             warning_id=new_ulid(),
-            tool_name="fetch_dem",
+            tool_name="usgs.three_dep.one_3_arcsec",
             tool_args={},
             estimated_mb=10.0,
             threshold_mb=-1.0,
@@ -197,7 +197,7 @@ def test_warning_recommendation_is_length_capped() -> None:
     with pytest.raises(ValidationError):
         PayloadWarningEnvelopePayload(
             warning_id=new_ulid(),
-            tool_name="fetch_dem",
+            tool_name="usgs.three_dep.one_3_arcsec",
             tool_args={},
             estimated_mb=50.0,
             threshold_mb=25.0,
@@ -307,7 +307,7 @@ def test_time_scale_absent_by_default_back_compat() -> None:
     """A warning without a time_scale block defaults to None (back-compat)."""
     env = PayloadWarningEnvelopePayload(
         warning_id=new_ulid(),
-        tool_name="fetch_dem",
+        tool_name="usgs.three_dep.one_3_arcsec",
         tool_args={},
         estimated_mb=50.0,
         threshold_mb=25.0,
@@ -419,7 +419,7 @@ def test_param_sheet_round_trips_through_json() -> None:
 def test_a_warning_envelope_carries_no_param_sheet_by_default() -> None:
     """Back-compatible: every non-form gate is unchanged."""
     env = PayloadWarningEnvelopePayload(
-        warning_id=new_ulid(), tool_name="fetch_dem", estimated_mb=30.0,
+        warning_id=new_ulid(), tool_name="usgs.three_dep.one_3_arcsec", estimated_mb=30.0,
         threshold_mb=25.0, recommendation="narrow the bbox",
     )
     assert env.param_sheet is None

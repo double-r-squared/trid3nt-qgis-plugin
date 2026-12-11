@@ -338,7 +338,7 @@ def test_pipeline_state_cancelled_is_distinct_terminal(session_id: str) -> None:
     payload = ws.PipelineStatePayload(
         pipeline_id=new_ulid(),
         steps=[
-            ws.PipelineStep(step_id=new_ulid(), name="fetch DEM", tool_name="fetch_dem", state="complete"),
+            ws.PipelineStep(step_id=new_ulid(), name="fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", state="complete"),
             ws.PipelineStep(step_id=new_ulid(), name="run solver", tool_name="run_solver", state="cancelled"),
         ],
     )
@@ -361,7 +361,7 @@ def test_pipeline_step_duration_ms_wire_roundtrip(session_id: str) -> None:
     payload = ws.PipelineStatePayload(
         pipeline_id=new_ulid(),
         steps=[
-            ws.PipelineStep(step_id=new_ulid(), name="fetch DEM", tool_name="fetch_dem", state="running"),
+            ws.PipelineStep(step_id=new_ulid(), name="fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", state="running"),
             ws.PipelineStep(
                 step_id=new_ulid(),
                 name="run solver",
@@ -393,7 +393,7 @@ def test_pipeline_step_role_defaults_to_tool_back_compat() -> None:
     Batch binding — proving the new fields keep every existing payload identical.
     """
     step = ws.PipelineStep(
-        step_id=new_ulid(), name="fetch DEM", tool_name="fetch_dem", state="running"
+        step_id=new_ulid(), name="fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", state="running"
     )
     assert step.role == "tool"
     assert step.batch_job_id is None
@@ -408,7 +408,7 @@ def test_pipeline_step_compute_card_carries_batch_binding(session_id: str) -> No
         pipeline_id=new_ulid(),
         steps=[
             ws.PipelineStep(
-                step_id=new_ulid(), name="fetch DEM", tool_name="fetch_dem", state="complete"
+                step_id=new_ulid(), name="fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", state="complete"
             ),
             ws.PipelineStep(
                 step_id=new_ulid(),
@@ -462,7 +462,7 @@ def test_pipeline_step_substep_fields_default_none_back_compat() -> None:
     breadcrumb, proving the four new fields keep every existing payload identical.
     """
     step = ws.PipelineStep(
-        step_id=new_ulid(), name="fetch DEM", tool_name="fetch_dem", state="running"
+        step_id=new_ulid(), name="fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", state="running"
     )
     assert step.parent_step_id is None
     assert step.substep_label is None
@@ -482,14 +482,14 @@ def test_pipeline_step_child_carries_parent_step_id(session_id: str) -> None:
                 name="Model coastal flood",
                 tool_name="model_flood_scenario",
                 state="running",
-                substep_label="fetch_cudem",
+                substep_label="noaa.ncei.cudem.one_9_arcsec",
                 substep_index=2,
                 substep_total=7,
             ),
             ws.PipelineStep(
                 step_id=new_ulid(),
-                name="fetch_cudem",
-                tool_name="fetch_cudem",
+                name="noaa.ncei.cudem.one_9_arcsec",
+                tool_name="noaa.ncei.cudem.one_9_arcsec",
                 state="running",
                 parent_step_id=parent_id,
             ),
@@ -499,7 +499,7 @@ def test_pipeline_step_child_carries_parent_step_id(session_id: str) -> None:
     steps = dumped["payload"]["steps"]
     # Parent: top-level, breadcrumb populated.
     assert steps[0]["parent_step_id"] is None
-    assert steps[0]["substep_label"] == "fetch_cudem"
+    assert steps[0]["substep_label"] == "noaa.ncei.cudem.one_9_arcsec"
     assert steps[0]["substep_index"] == 2
     assert steps[0]["substep_total"] == 7
     # Child: nested under the parent, no breadcrumb of its own.
@@ -747,7 +747,7 @@ def test_every_a3_a4_a4b_payload_round_trips(session_id: str) -> None:
         # — tool payload-warning envelopes
         "tool-payload-warning": lambda: ws.PayloadWarningEnvelopePayload(
             warning_id=new_ulid(),
-            tool_name="fetch_dem",
+            tool_name="usgs.three_dep.one_3_arcsec",
             tool_args={},
             estimated_mb=50.0,
             threshold_mb=25.0,

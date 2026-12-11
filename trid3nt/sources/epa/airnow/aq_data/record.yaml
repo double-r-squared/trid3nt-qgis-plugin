@@ -1,0 +1,68 @@
+id: epa.airnow.aq_data
+stac_id: epa/airnow/aq-data
+types: []
+geometry: point
+units: AQI
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: airnow_air_quality
+  error_prefix: AIRNOW
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://www.airnowapi.org/aq/data/
+  auth:
+    mode: api_key_env
+    credential:
+      name: airnow
+      label: EPA AirNow
+      env_var: TRID3NT_AIRNOW_API_KEY
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    parameters:
+      type: str_list
+      required: false
+      schema_optional: true
+    monitor_type:
+      type: int
+      required: false
+      default: 0
+  hooks:
+    build_request: airnow_air_quality.build_request
+    parse_response: airnow_air_quality.parse_response
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    emit_bbox: false
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 5.13
+    kb_per_feature: 0.5
+    floor_mb: 0.001
+  fields:
+    site:
+      field: FullAQSCode
+    site_name:
+      field: SiteName
+    time:
+      field: UTC
+    quantity:
+      field: Parameter
+    value:
+      field: Value
+      unit:
+        field: Unit

@@ -1,4 +1,4 @@
-"""``fetch_nhd_waterbody_at_point``: one seed in, the ONE body it names out.
+"""``usgs.nhdplus_hr.nhdwaterbody.at_seed``: one seed in, the ONE body it names out.
 
 The envelope is the seed grown past the allowed distance so a refusal can say what was
 there; the pick is the body the seed stands in, else the nearest inside the allowance.
@@ -12,7 +12,7 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.hydrology.fetch_nhd_waterbody_at_point import hooks as wb
+from trid3nt.sources.usgs.nhdplus_hr.nhdwaterbody.at_seed import hooks as wb
 
 #: Walden Pond, Concord MA - a small named body the seed can stand in or beside.
 _SEED = [-71.3395, 42.4380]
@@ -20,7 +20,7 @@ _SEED = [-71.3395, 42.4380]
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_nhd_waterbody_at_point"]
+    return compose_specs_from_tree()["usgs.nhdplus_hr.nhdwaterbody.at_seed"]
 
 
 def _params(**over):
@@ -149,4 +149,4 @@ def test_the_mirrors_upper_case_columns_read_the_same(spec):
 
 def test_the_waterbody_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("hydrography", "fetch_nhd_waterbody_at_point")
+    class_routes_to_the_match("hydrography", "usgs.nhdplus_hr.nhdwaterbody.at_seed")

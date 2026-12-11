@@ -26,11 +26,11 @@ from trid3nt.sources._router.hooks import (
     has_hook,
     resolve_hook,
 )
-from trid3nt.sources.hydrology.fetch_high_water_marks import hooks as hwm
+from trid3nt.sources.usgs.stn.high_water_marks import hooks as hwm
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _SPECS = compose_specs_from_tree()
-_HWM = _SPECS["fetch_high_water_marks"]
+_HWM = _SPECS["usgs.stn.high_water_marks"]
 
 # One event body, and the record list the STN client returns: two marks inside a
 # small FL bbox, one outside, one missing coords (skipped).
@@ -100,8 +100,8 @@ def test_hwm_spec_declares_the_envelope():
 def test_envelope_is_strict_no_op_for_priors():
     """Only the folds that declare an envelope hook state fields over the router's own; every other row leaves it unset."""
     envelope_folds = {
-        "fetch_high_water_marks", "fetch_fault_sources",
-        "fetch_landcover", "fetch_flood_extent_observation",
+        "usgs.stn.high_water_marks", "gem.global_active_faults",
+        "mrlc.nlcd", "nasa.mcdwd_l3_f3_nrt",
     }
     with_env = {s.name for s in _SPECS.values() if s.hooks is not None and s.hooks.envelope}
     assert with_env == envelope_folds

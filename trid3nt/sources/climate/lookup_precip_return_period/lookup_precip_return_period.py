@@ -176,7 +176,7 @@ def _fetch_atlas14_pfds_bytes(lat: float, lon: float) -> bytes:
         raise PrecipForcingUnavailableError(
             f"NOAA Atlas 14 has no project area over (lat={lat}, lon={lon}), and no machine-readable "
             f"point source exists for the older NOAA Atlas 2 that covers parts of the western US. "
-            f"Supply observed precipitation through the forcing_raster_uri path (fetch_mrms_qpe, "
+            f"Supply observed precipitation through the forcing_raster_uri path (noaa.mrms.qpe, "
             f"ERA5 or gridMET to a precip COG), or choose a point inside an Atlas 14 project area."
         )
     return body.encode("utf-8")

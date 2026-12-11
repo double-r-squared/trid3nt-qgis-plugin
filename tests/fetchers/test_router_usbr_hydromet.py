@@ -1,4 +1,4 @@
-"""``fetch_usbr_hydromet``: a station CODE resolved through RISE's own catalog.
+"""``usbr.rise.forebay_elevation``: a station CODE resolved through RISE's own catalog.
 
 The listing carries every coded location, so the slot's ask names the nearest
 station by its code; the location search decides the station on that code and
@@ -14,7 +14,7 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.hydrology.fetch_usbr_hydromet import hooks as uh
+from trid3nt.sources.usbr.rise.forebay_elevation import hooks as uh
 
 #: Recorded from ``GET /rise/api/location?itemsPerPage=100&page=1`` (trimmed to
 #: three locations: two coded, one stating no code at all).
@@ -100,7 +100,7 @@ _RESULT_BODY = json.dumps({"meta": {"totalItems": 2, "itemsPerPage": 2000}, "dat
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_usbr_hydromet"]
+    return compose_specs_from_tree()["usbr.rise.forebay_elevation"]
 
 
 def test_the_source_states_no_datum_of_its_own_because_each_station_states_one(spec):
@@ -262,7 +262,7 @@ def test_an_empty_window_refuses_as_empty(spec):
 
 def test_the_source_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("water level series", "fetch_usbr_hydromet")
+    class_routes_to_the_match("water level series", "usbr.rise.forebay_elevation")
 
 
 def test_the_elevation_reads_through_the_row_with_the_zero_each_station_states_and_no_accuracy(spec, monkeypatch):
@@ -278,7 +278,7 @@ def test_the_elevation_reads_through_the_row_with_the_zero_each_station_states_a
     layer = {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": feature["geometry"], "properties": {**feature["properties"], **feature["produced"]}}]}
     row = spec.coverage[0]
-    found = observation(layer, fields=row.fields, producer="fetch_usbr_hydromet", at="2024-06-04T20:00:00Z")
+    found = observation(layer, fields=row.fields, producer="usbr.rise.forebay_elevation", at="2024-06-04T20:00:00Z")
     assert found.value == 303.36 and found.units == "ft" and found.datum == "NGVD29"
     assert found.site_name == "Henry Hagg Lake and Scoggins Dam (SCO)"
     assert found.accuracy.value is None and found.accuracy.unread == "FIELD_UNMAPPED"

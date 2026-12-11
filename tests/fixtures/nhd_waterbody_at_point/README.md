@@ -1,6 +1,6 @@
 # nhd_waterbody_at_point
 
-What `fetch_nhd_waterbody_at_point` wrote (the one NHD waterbody the seed stands in, `ftype` kept), copied byte for
+What `usgs.nhdplus_hr.nhdwaterbody.at_seed` wrote (the one NHD waterbody the seed stands in, `ftype` kept), copied byte for
 byte from the object-store cache on 2026-11-13, nothing edited; search_distance_km at its default 2.0:
 
 - `hagg_lake.fgb` - seed (-123.221649, 45.485595), the Hagg Lake canaries' seed (cache key

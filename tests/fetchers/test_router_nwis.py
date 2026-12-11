@@ -19,14 +19,14 @@ from dataretrieval.exceptions import HTTPError, ServiceUnavailable
 from trid3nt.sources._router import hooks, registration
 from trid3nt.sources._router.executors import http_json
 from trid3nt.sources._router.transport import errors as terrors
-from trid3nt.sources.hydrology.fetch_usgs_nwis_gauges import (
+from trid3nt.sources.usgs.nwis.iv import (
     hooks as nwis_hooks)
 
 
 @pytest.fixture(scope="module")
 def spec():
-    s = registration.get_spec("fetch_usgs_nwis_gauges")
-    assert s is not None, "fetch_usgs_nwis_gauges must be row-served"
+    s = registration.get_spec("usgs.nwis.iv")
+    assert s is not None, "usgs.nwis.iv must be row-served"
     return s
 
 
@@ -85,8 +85,8 @@ def test_nwis_registered_and_spec_served(spec):
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    assert "fetch_usgs_nwis_gauges" in SOURCE_ENTRIES
-    assert "_promoted" in SOURCE_ENTRIES["fetch_usgs_nwis_gauges"].module
+    assert "usgs.nwis.iv" in SOURCE_ENTRIES
+    assert "_promoted" in SOURCE_ENTRIES["usgs.nwis.iv"].module
     assert spec.error_code_prefix == "NWIS_GAUGES"
     assert spec.empty_error_suffix == "NO_STATIONS"
 
@@ -299,7 +299,7 @@ def test_a_transport_404_carries_its_own_non_retryable_verdict(spec, monkeypatch
         raise terrors.TransportNotFound("object not found (HTTP 404)", body=None)
 
     monkeypatch.setattr(http_json, "_get_raw", _raise)
-    bare = registration.get_spec("fetch_noaa_coops_tides")
+    bare = registration.get_spec("noaa.coops.tides")
     with pytest.raises(Exception) as ei:
         http_json._get(bare, hooks.RequestPlan(url="https://example.invalid/x"))
     assert ei.value.error_code.endswith("_UPSTREAM_ERROR")
@@ -388,7 +388,7 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     from trid3nt.sources._router.errors import router_upstream_error
 
     async def _raise(_socket, _state, entry, args):
-        assert entry.metadata.name == "fetch_usgs_nwis_gauges"
+        assert entry.metadata.name == "usgs.nwis.iv"
         assert args == {}
         raise router_upstream_error("NWIS_GAUGES", "NetworkError: Could not reach waterservices.usgs.gov")
 
@@ -403,7 +403,7 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     sock = _Socket()
     await emitter._dispatch_tool_and_persist(sock, SessionState(session_id=new_ulid()),
                                              "fetch",
-                                             {"source": "fetch_usgs_nwis_gauges", "args": {}}, "!run")
+                                             {"source": "usgs.nwis.iv", "args": {}}, "!run")
     [err] = [m["payload"] for m in sock.sent if m.get("type") == "error"]
     assert err["error_code"] == "UPSTREAM_API_ERROR" and err["retryable"] is True
     assert err["message"] == ("[NWIS_GAUGES_UPSTREAM_ERROR] NetworkError: "

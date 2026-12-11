@@ -1,0 +1,85 @@
+id: usgs.conus_surficial_groundwater.water_table_depth
+stac_id: usgs/conus-surficial-groundwater/water-table-depth
+types:
+- data_class: groundwater level
+  extent:
+    kind: surface
+    note: the published Zell & Sanford (2020) CONUS depth-to-water grid; the same envelope as gates.conus_bbox
+geometry: raster
+units: m
+quantity: water_table_depth
+area_independent: null
+resolution_m: 250.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2020-01-01'
+reach_km: null
+footprint:
+- - - -127.873333
+    - 23.235556
+  - - -65.362222
+    - 23.235556
+  - - -65.362222
+    - 51.546667
+  - - -127.873333
+    - 51.546667
+access:
+  schema_version: v1
+  source_class: water_table_depth
+  error_prefix: WATER_TABLE
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://www.sciencebase.gov/catalog/file/get/631405c5d34e36012efa3190
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  gates:
+    conus_only: true
+    conus_bbox:
+    - -127.873333
+    - 23.235556
+    - -65.362222
+    - 51.546667
+  ingest:
+    access: release
+    release:
+      doi: 10.5066/P91LFFN1
+      citation: 'Zell, W.O., and Sanford, W.E., 2020, MODFLOW 6 models used to simulate the long-term average surficial groundwater system for the contiguous United States: U.S. Geological Survey data release, https://doi.org/10.5066/P91LFFN1'
+      archive:
+        name: Output_CONUS_trans_dtw.zip
+        url: https://www.sciencebase.gov/catalog/file/get/631405c5d34e36012efa3190?f=__disk__3b%2Fa3%2F73%2F3ba373573a407d90329925e56a1c82e55daadbe1
+        sha256: 9ed179b3ccf98c67961f66bf929104fbac5759db0a8541dc54ad4183f9594cfe
+      member: Output_CONUS_trans_dtw/conus_MF6_SS_Unconfined_250_dtw.tif
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    emit_bbox: true
+    style:
+      kind: continuous
+      ramp: rdylbu_r
+      units: m
+      scale:
+        policy: fixed
+        range:
+        - 0
+        - 50
+        transform: linear
+    display_name: Water table depth (modelled)
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.81
+    floor_mb: 0.01

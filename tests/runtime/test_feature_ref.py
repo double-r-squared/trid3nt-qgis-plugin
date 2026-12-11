@@ -80,8 +80,8 @@ async def test_the_need_carries_the_kind_the_template_stated() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("slot, data_class, reads", [
-    (WEATHER, "weather forcing", {"fetch_asos_metar", "fetch_raws_weather"}),
-    (RAIN, "precipitation series", {"fetch_aorc_precip"}),
+    (WEATHER, "weather forcing", {"iem.asos", "iem.raws"}),
+    (RAIN, "precipitation series", {"noaa.nws.aorc_v1_1_1km"}),
 ])
 async def test_a_slot_asks_only_the_sources_its_ingestion_reads(
         slot, data_class, reads) -> None:

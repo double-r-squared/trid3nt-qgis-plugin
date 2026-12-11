@@ -1,0 +1,24 @@
+id: usace.nld.embankments
+docstring: 'Embankments: the publisher''s Embankments dataset for the requested area.
+  Use this source when the user asks for embankments features or context. Give bbox
+  as (west, south, east, north) in longitude and latitude (EPSG:4326). The QGIS session
+  opens a live provider layer for map context; it does not materialise features for
+  analysis. The service is authoritative for its own coverage and attributes; the
+  request needs a live QGIS session.'
+caveats:
+- USACE National Levee Database (federally inspected levees) via a public ArcGIS FeatureServer,
+  opened as a live map overlay; layer=leveed_areas|system_routes|embankments
+- the layer is drawn by QGIS from the service, so its features are on the map but
+  not in the case store and no analysis reads them
+- US-only NLD; private / non-federal levees may not appear
+- 'model-callable, not matched: infrastructure lines/areas, not one of the seventeen
+  matched data classes'
+intents:
+- embankments usace levees
+- show embankments in the area
+- find embankments near the region
+- find Embankments for my study area
+- map Embankments in the selected region
+- get the published Embankments data
+- where can I find Embankments records
+- search for Embankments in this area

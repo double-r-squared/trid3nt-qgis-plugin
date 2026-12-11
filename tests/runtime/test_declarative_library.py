@@ -304,7 +304,7 @@ def test_one_author_word_declares_every_producer():
     and both carry the same modifiers."""
     from trid3nt.runtime import Producer
 
-    fetcher, builder = tool("fetch_dem"), tool("build_mesh")
+    fetcher, builder = tool("usgs.three_dep.one_3_arcsec"), tool("build_mesh")
     assert type(fetcher) is type(builder) is Producer
 
 
@@ -335,7 +335,7 @@ def test_one_body_names_values_and_rows_alike_and_keeps_their_order():
     class INPUTS:
         depth_m = Input(default=1.0, bounds=(0.0, 9.0), desc="a depth")
         armed = Input(type=bool, desc="a flag")
-        dem = tool("fetch_dem", source="3dep")
+        dem = tool("usgs.three_dep.one_3_arcsec", source="3dep")
         walls = Input().find(geometry="polyline")
 
     rows = declared(INPUTS)

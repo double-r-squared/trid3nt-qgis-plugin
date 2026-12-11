@@ -61,7 +61,7 @@ def fetched(monkeypatch):
     return calls
 
 
-def _find(source="fetch_dem", **request):
+def _find(source="usgs.three_dep.one_3_arcsec", **request):
     return find("terrain").fetch(source, **request)
 
 
@@ -93,9 +93,9 @@ def test_a_named_source_outside_its_coverage_keeps_its_refusal(monkeypatch):
     monkeypatch.setattr(fill, "sources_with_coverage", discover)
     row = type("Row", (), {"data_class": "terrain", "name": "bed"})()
     with pytest.raises(DeclarationError) as refused:
-        asyncio.run(fill._chain_request(None, row, "fetch_dem", {}, {}, unchanged=False))
+        asyncio.run(fill._chain_request(None, row, "usgs.three_dep.one_3_arcsec", {}, {}, unchanged=False))
     assert refused.value.error_code == "DATA_NEED_UNMATCHED"
-    assert "fetch_dem" in str(refused.value)
+    assert "usgs.three_dep.one_3_arcsec" in str(refused.value)
 
 
 @pytest.mark.parametrize(("ordinal", "required"), [("select(1)", False), ("", False), ("select(1)", True)])
@@ -111,16 +111,16 @@ def test_fetch_selection_expands_before_calling_the_selected_source(model, monke
         f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
         f"m.bed = find('terrain').fetch({ordinal})  # keep this note\n"
     )
-    spec = get_spec("fetch_dem")
+    spec = get_spec("usgs.three_dep.one_3_arcsec")
     if required:
         spec = spec.model_copy(update={"params": {**spec.params, "sample": ParamSpec(type="int", required=True)}})
-        monkeypatch.setitem(_SPEC_REGISTRY, "fetch_dem", spec)
-    rows = [("fetch_dem", row) for row in spec.coverage]
+        monkeypatch.setitem(_SPEC_REGISTRY, "usgs.three_dep.one_3_arcsec", spec)
+    rows = [("usgs.three_dep.one_3_arcsec", row) for row in spec.coverage]
     monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
     fetched = []
 
     async def fetch(_env, _decl, source, request):
-        assert "fetch('fetch_dem')" in path.read_text()
+        assert "fetch('usgs.three_dep.one_3_arcsec')" in path.read_text()
         fetched.append(source)
         return 4.0
 
@@ -131,11 +131,11 @@ def test_fetch_selection_expands_before_calling_the_selected_source(model, monke
     planned = namespace["m"].run(plan=True)
     if required:
         assert planned.code == "CASE_VALUE_REQUIRED", planned
-        assert "fetch('fetch_dem', sample=...)" in path.read_text()
+        assert "fetch('usgs.three_dep.one_3_arcsec', sample=...)" in path.read_text()
         assert fetched == []
     else:
         assert planned.form.ready, planned
-        assert fetched == ["fetch_dem"]
+        assert fetched == ["usgs.three_dep.one_3_arcsec"]
     assert "# keep this note" in path.read_text()
     assert "# rank 1 of 1:" in path.read_text()
 
@@ -151,13 +151,13 @@ def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, mo
         f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
         "m.bed = find('terrain').fetch(select(1)).pipe(select(3))  # keep this note\n"
     )
-    rows = [("fetch_dem", row) for row in get_spec("fetch_dem").coverage]
+    rows = [("usgs.three_dep.one_3_arcsec", row) for row in get_spec("usgs.three_dep.one_3_arcsec").coverage]
     monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
     fetched, applied = [], []
     call = fill.call
 
     async def fetch(_env, _decl, source, request):
-        assert "fetch('fetch_dem').pipe(_trid3nt_interpolate_surface" in path.read_text()
+        assert "fetch('usgs.three_dep.one_3_arcsec').pipe(_trid3nt_interpolate_surface" in path.read_text()
         fetched.append(source)
         return 4.0
 
@@ -174,7 +174,7 @@ def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, mo
     exec(compile(script, str(path), "exec"), namespace)
     planned = namespace["m"].run(plan=True, settings={"FILL_MAX_DISTANCE": 17})
     assert planned.form.ready, planned
-    assert fetched == ["fetch_dem"]
+    assert fetched == ["usgs.three_dep.one_3_arcsec"]
     assert applied[0]["max_distance"] == 17
     assert "max_distance=17  # from settings: FILL_MAX_DISTANCE" in path.read_text()
     assert "# keep this note" in path.read_text()
@@ -187,7 +187,7 @@ def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, mo
 
 
 def test_case_fill_records_the_link_and_reuses_its_kept_result(model, fetched):
-    model.bed = find("terrain").fetch("fetch_dem", source="3dep").pipe(_depth, to=Path("bed.json"))
+    model.bed = find("terrain").fetch("usgs.three_dep.one_3_arcsec", source="3dep").pipe(_depth, to=Path("bed.json"))
     assert model.run(plan=True).form.ready
     assert model.run(plan=True).form.ready
     assert len(fetched) == 1
@@ -239,14 +239,14 @@ def test_request_edits_keep_the_pin_until_its_fetch_record_is_cleared(model, fet
     model.bed = _find("").pipe(_depth)
     assert model.run(plan=True).form.ready
     first = fetched[-1][0]
-    available = [row for row in available if row[0] == "fetch_copernicus_dem"]
+    available = [row for row in available if row[0] == "copernicus.cop_dem_glo_30"]
     model.bed = _find("", bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth)
     assert model.run(plan=True).form.ready
     assert len(fetched) == 2 and fetched[-1][0] == first
     with Lock.edited(c.root) as lock:
         lock.data["chains"]["models"][_TEMPLATE]["links"].pop("bed.fetch.1")
     assert model.run(plan=True).form.ready
-    assert len(fetched) == 3 and fetched[-1][0] == "fetch_copernicus_dem" != first
+    assert len(fetched) == 3 and fetched[-1][0] == "copernicus.cop_dem_glo_30" != first
 
 
 def test_linked_keyword_uses_its_output_digest_and_shared_parent(model, fetched):
@@ -542,7 +542,7 @@ def test_missing_link_argument_names_the_shared_branch_consumers(model, fetched,
         "def depth(record, *, offset):\n"
         "    unused = {'payload': ...}\n"
         "    return record['depth'] + offset\n"
-        "original = find('terrain').fetch('fetch_dem')\n"
+        "original = find('terrain').fetch('usgs.three_dep.one_3_arcsec')\n"
         "branch = original.pipe(depth, offset=...)\n"
         "m.bed = branch\n"
         "m.level = branch\n"
@@ -567,7 +567,7 @@ def test_auto_writes_the_watershed_fixit_and_retries_the_link(model, fetched):
         "    if at == [0, 0]:\n"
         "        raise WatershedPointNotViableError((-122.6, 45.5, 10))\n"
         "    return record['depth']\n"
-        "branch = find('terrain').fetch('fetch_dem')\n"
+        "branch = find('terrain').fetch('usgs.three_dep.one_3_arcsec')\n"
         "m.bed = branch.pipe(delineate, at=[0, 0])\n"
     )
     path.write_text(text)
@@ -623,7 +623,7 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
               "from tests.sdk.test_chains import _depth_after_slope\n"
               "c = case(Path(__file__).parent)\n"
               f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
-              "terrain = find('terrain').fetch('fetch_dem')\n"
+              "terrain = find('terrain').fetch('usgs.three_dep.one_3_arcsec')\n"
               "measured = terrain.qgis(select(1), Z_FACTOR=1.0)  # keep me\n"
               "m.bed = measured.pipe(_depth_after_slope)\n").encode()
     path.write_bytes(recipe)

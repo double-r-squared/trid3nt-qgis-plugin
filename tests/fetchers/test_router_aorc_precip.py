@@ -1,4 +1,4 @@
-"""``fetch_aorc_precip``: the hyetograph record through the router.
+"""``noaa.nws.aorc_v1_1_1km``: the hyetograph record through the router.
 
 Offline: a synthetic dataset stands in for the archive year store at its open
 seam, and the in-memory cache injector holds the record. Covered: the row
@@ -21,12 +21,12 @@ from trid3nt.sources._router.errors import (
     RouterInputError,
     RouterNotAvailableError,
 )
-from trid3nt.sources.weather.fetch_aorc_precip import hooks as ap
+from trid3nt.sources.noaa.nws.aorc_v1_1_1km import hooks as ap
 from trid3nt.sources._router.spec import load_spec_from_path
 
 AORC_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/weather/fetch_aorc_precip/record.yaml"
+    / "trid3nt/sources/noaa/nws/aorc_v1_1_1km/record.yaml"
 )
 
 # Coweeta fork bbox (the proof AOI).
@@ -85,10 +85,10 @@ def test_aorc_promoted_as_record_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_aorc_precip"]
+    entry = SOURCE_ENTRIES["noaa.nws.aorc_v1_1_1km"]
     assert entry.metadata.source_class == "aorc_precip"
     assert entry.metadata.ttl_class == "static-30d"
-    assert entry.fn.__module__.endswith("_promoted.fetch_aorc_precip")
+    assert entry.fn.__module__.endswith("_promoted.noaa.nws.aorc_v1_1_1km")
 
 
 def test_aorc_shape_is_record():

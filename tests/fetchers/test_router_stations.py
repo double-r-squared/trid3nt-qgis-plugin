@@ -27,11 +27,11 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 _FETCHERS = Path("trid3nt/sources")
 _SPECS = {
-    "fetch_asos_metar": _FETCHERS / "weather/fetch_asos_metar/record.yaml",
-    "fetch_raws_weather": _FETCHERS / "weather/fetch_raws_weather/record.yaml",
-    "fetch_snotel_snow": _FETCHERS / "soil/fetch_snotel_snow/record.yaml",
-    "fetch_airnow_air_quality": _FETCHERS / "weather/fetch_airnow_air_quality/record.yaml",
-    "fetch_openaq_measurements": _FETCHERS / "weather/fetch_openaq_measurements/record.yaml",
+    "iem.asos": _FETCHERS / "iem/asos/record.yaml",
+    "iem.raws": _FETCHERS / "iem/raws/record.yaml",
+    "usda.nrcs.awdb": _FETCHERS / "usda/nrcs/awdb/record.yaml",
+    "epa.airnow.aq_data": _FETCHERS / "epa/airnow/aq_data/record.yaml",
+    "openaq.locations": _FETCHERS / "openaq/locations/record.yaml",
 }
 
 
@@ -58,7 +58,7 @@ def test_spec_served_under_twin_name(name):
 
 
 def test_asos_resolve_discovers_and_parses_obs():
-    spec = _spec("fetch_asos_metar")
+    spec = _spec("iem.asos")
     geo = json.dumps({"features": [
         {"id": "RSW", "geometry": {"coordinates": [-81.75, 26.53]}, "properties": {"sname": "FT MYERS"}},
         {"id": "APF", "geometry": {"coordinates": [-81.77, 26.15]}, "properties": {"sname": "NAPLES"}},
@@ -82,7 +82,7 @@ def test_asos_resolve_discovers_and_parses_obs():
 
 
 def test_asos_no_stations_raises_empty():
-    spec = _spec("fetch_asos_metar")
+    spec = _spec("iem.asos")
     empty = json.dumps({"features": []}).encode()
     raw = {"bbox": [-30.0, 10.0, -20.0, 20.0], "start_time": "2024-09-26", "end_time": "2024-09-27"}
     params = router.validate_params(spec, raw)
@@ -93,7 +93,7 @@ def test_asos_no_stations_raises_empty():
 
 
 def test_asos_future_start_rejected():
-    spec = _spec("fetch_asos_metar")
+    spec = _spec("iem.asos")
     raw = {"bbox": [-82.5, 25.8, -81.0, 27.5], "start_time": "2099-01-01"}
     params = router.validate_params(spec, raw)
     with patch.object(cr, "_get", lambda s, p: b"{}"), patch.object(http_json, "_get", lambda s, p: b"{}"):
@@ -105,7 +105,7 @@ def test_asos_future_start_rejected():
 
 
 def test_raws_enrich_expands_and_best_effort_survives():
-    spec = _spec("fetch_raws_weather")
+    spec = _spec("iem.raws")
     geo = json.dumps({"features": [
         {"id": "CISC1", "geometry": {"coordinates": [-120.3, 38.9]},
          "properties": {"sid": "CISC1", "sname": "CALDOR RAWS", "elevation": 1800, "state": "CA",
@@ -139,7 +139,7 @@ def test_raws_enrich_expands_and_best_effort_survives():
 
 
 def test_raws_no_stations_raises_empty():
-    spec = _spec("fetch_raws_weather")
+    spec = _spec("iem.raws")
     geo = json.dumps({"features": [
         {"id": "NOTRAWS", "geometry": {"coordinates": [-120.3, 38.9]}, "properties": {"sname": "AIRPORT"}},
     ]}).encode()
@@ -163,7 +163,7 @@ def _snotel_catalog():
 
 
 def test_snotel_merge_and_degrade_to_locations():
-    spec = _spec("fetch_snotel_snow")
+    spec = _spec("usda.nrcs.awdb")
     data = json.dumps([
         {"stationTriplet": "335:CO:SNTL", "data": [
             {"stationElement": {"elementCode": "WTEQ"}, "values": [{"value": "0.0", "date": "2026-01-10"}, {"value": "12.5", "date": "2026-01-11"}]},
@@ -198,7 +198,7 @@ def test_snotel_merge_and_degrade_to_locations():
 
 
 def test_snotel_no_stations_raises():
-    spec = _spec("fetch_snotel_snow")
+    spec = _spec("usda.nrcs.awdb")
     raw = {"bbox": [-80.0, 25.0, -79.0, 26.0]}  # Florida: no SNOTEL
     params = router.validate_params(spec, raw)
     def offline(_spec, _plan):
@@ -214,7 +214,7 @@ def test_snotel_no_stations_raises():
 
 def test_openaq_paging_and_sensor_join(monkeypatch):
     monkeypatch.setenv("TRID3NT_OPENAQ_API_KEY", "test-openaq-key")
-    spec = _spec("fetch_openaq_measurements")
+    spec = _spec("openaq.locations")
     loc = json.dumps({"results": [
         {"id": 101, "name": "A", "country": {"code": "IN"}, "coordinates": {"longitude": 77.1, "latitude": 28.6},
          "sensors": [{"id": 9001, "parameter": {"name": "pm25", "displayName": "PM2.5", "units": "ug/m3"}}]},
@@ -245,8 +245,8 @@ def test_openaq_paging_and_sensor_join(monkeypatch):
 @pytest.mark.parametrize(
     "name,env,code",
     [
-        ("fetch_airnow_air_quality", "TRID3NT_AIRNOW_API_KEY", "KEY_REQUIRED"),
-        ("fetch_openaq_measurements", "TRID3NT_OPENAQ_API_KEY", "KEY_REQUIRED"),
+        ("epa.airnow.aq_data", "TRID3NT_AIRNOW_API_KEY", "KEY_REQUIRED"),
+        ("openaq.locations", "TRID3NT_OPENAQ_API_KEY", "KEY_REQUIRED"),
     ],
 )
 def test_keyed_missing_key_refuses_pre_network(name, env, code, monkeypatch):
@@ -264,7 +264,7 @@ def test_keyed_missing_key_refuses_pre_network(name, env, code, monkeypatch):
 
 @pytest.mark.parametrize(
     "name,code",
-    [("fetch_airnow_air_quality", "AIRNOW_INPUT_ERROR"), ("fetch_openaq_measurements", "OPENAQ_INPUT_INVALID")],
+    [("epa.airnow.aq_data", "AIRNOW_INPUT_ERROR"), ("openaq.locations", "OPENAQ_INPUT_INVALID")],
 )
 def test_keyed_bad_bbox_input_error(name, code):
     spec = _spec(name)
@@ -275,7 +275,7 @@ def test_keyed_bad_bbox_input_error(name, code):
 
 def _coops_spec():
     return load_spec_from_path(
-        _FETCHERS / "ocean/fetch_noaa_coops_tides/record.yaml")
+        _FETCHERS / "noaa/coops/tides/record.yaml")
 
 
 def test_the_water_temperature_row_is_counted_from_nothing_and_asks_its_own_product():
@@ -342,7 +342,7 @@ def _station_client(monkeypatch, statuses: list[int], calls: list[int]):
 def test_a_station_catalog_503_is_retried_by_the_transport(monkeypatch):
     calls: list[int] = []
     st = _station_client(monkeypatch, [503], calls)
-    spec = load_spec_from_path(_FETCHERS / "ocean/fetch_greatlakes_water_level/record.yaml")
+    spec = load_spec_from_path(_FETCHERS / "noaa/coops/great_lakes_water_level/record.yaml")
     st._discover_stations(spec, (-83.0, 41.0, -81.0, 43.0))
     assert len(calls) == 2
 
@@ -352,7 +352,7 @@ def test_a_lasting_station_catalog_failure_is_upstream_with_the_provider_message
     from trid3nt.sources._router.errors import RouterUpstreamError
     calls: list[int] = []
     st = _station_client(monkeypatch, [503] * 99, calls)
-    spec = load_spec_from_path(_FETCHERS / "ocean/fetch_greatlakes_water_level/record.yaml")
+    spec = load_spec_from_path(_FETCHERS / "noaa/coops/great_lakes_water_level/record.yaml")
     with pytest.raises(RouterUpstreamError) as ei:
         st._discover_stations(spec, (-83.0, 41.0, -81.0, 43.0))
     code, message = PipelineEmitter._classify_exception(None, ei.value)

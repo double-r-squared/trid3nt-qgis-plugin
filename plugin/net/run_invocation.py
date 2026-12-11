@@ -19,11 +19,12 @@ USAGE = (
     "!run <tool>(arg=value, ...)  or  !run <tool> {\"arg\": value}  -- invoke a "
     "tool directly (same call the model makes). "
     "Examples: !run geocode_location(query=\"Boulder, Colorado\")  |  "
-    "!run fetch_dem(bbox=[-85.4, 29.9, -85.3, 30.0], source=\"3dep\"). "
+    "!run usgs.three_dep.one_3_arcsec(bbox=[-85.4, 29.9, -85.3, 30.0], source=\"3dep\"). "
     "To find a name, open the Library panel and search it."
 )
 
-_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+#: A tool name, or a source's dotted name (``publisher.dataset.layer``).
+_IDENT = r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
 _JSON_FORM = re.compile(r"^(" + _IDENT + r")\s+(\{.*\})$", re.DOTALL)
 _BARE_NAME = re.compile(r"^" + _IDENT + r"$")
 
@@ -56,6 +57,17 @@ def is_run_prefix(text: str) -> bool:
 
 def _syntax_error(detail: str) -> RunInvocation:
     return RunInvocation(error=f"{detail}\n\n{USAGE}")
+
+
+def _dotted(node: ast.expr) -> Optional[str]:
+    """The name an identifier or an attribute chain of identifiers spells, else None."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    return ".".join([node.id, *reversed(parts)])
 
 
 def parse_run_invocation(text: str) -> Optional[RunInvocation]:
@@ -92,13 +104,13 @@ def parse_run_invocation(text: str) -> Optional[RunInvocation]:
         return _syntax_error(f"could not parse tool call: {exc.msg}")
 
     node = tree.body
-    if isinstance(node, ast.Name):
+    if (called := _dotted(node)) is not None:
         # A name with odd whitespace can land here: treat as a bare call.
-        return RunInvocation(name=node.id, args={})
+        return RunInvocation(name=called, args={})
     if not isinstance(node, ast.Call):
         return _syntax_error("expected a tool call like tool(arg=value, ...)")
-    if not isinstance(node.func, ast.Name):
-        return _syntax_error("the tool name must be a plain identifier")
+    if (called := _dotted(node.func)) is None:
+        return _syntax_error("the tool name must be a plain identifier or a dotted path of identifiers")
     if node.args:
         return _syntax_error(
             "positional args are not supported -- use keyword args "
@@ -115,4 +127,4 @@ def parse_run_invocation(text: str) -> Optional[RunInvocation]:
                 f"argument {kw.arg!r} must be a literal value "
                 "(string, number, list, dict, bool, or null)"
             )
-    return RunInvocation(name=node.func.id, args=args)
+    return RunInvocation(name=called, args=args)

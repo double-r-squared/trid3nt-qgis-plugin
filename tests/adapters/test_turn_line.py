@@ -110,7 +110,7 @@ async def test_turn_loop_writes_one_turn_line_and_one_tool_call_line(
     count and a null error_class, and one tool_call line for the dispatch."""
     set_script(
         [
-            {"tool_call": {"name": "fetch_dem", "args": {"bbox": [0, 0, 1, 1]}}},
+            {"tool_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}}},
             {"text": "Here is the DEM."},
         ]
     )
@@ -135,7 +135,7 @@ async def test_turn_loop_writes_one_turn_line_and_one_tool_call_line(
     assert rec["error_class"] is None
     assert rec["turn_wall_ms"] is not None and rec["turn_wall_ms"] >= 0
     calls = _lines(caplog, "tool_call")
-    assert [c["tool_name"] for c in calls] == ["fetch_dem"]
+    assert [c["tool_name"] for c in calls] == ["usgs.three_dep.one_3_arcsec"]
     assert calls[0]["turn_id"] == rec["turn_id"]
     assert calls[0]["success"] is True
 

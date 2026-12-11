@@ -16,7 +16,7 @@ MO_10_OML_20260930_CS_517 (CENWO, blank datum, no elevation file stated), MO_01_
 MO_11_OMM_20240507_CS_609_617_5 (CENWO, blank datum, depths on the date of survey, no `_FULL.XYZ`; recorded 2026-11-15).
 
 `missouri_omaha_survey_footprints.fgb` - the two `part = 'survey'` rows (the packages' own footprint polygons) of what
-`fetch_ehydro_surveys` returned over the box [-95.945, 41.19, -95.895, 41.265] on 2026-11-16 (cache key
+`usace.ehydro.survey_data` returned over the box [-95.945, 41.19, -95.895, 41.265] on 2026-11-16 (cache key
 f89d0cfbd71a6b771970ca86738cb017): MO_11_OMM_20260416_CS_614_621 and MO_11_OMM_20260415_CS_606_614; the 28279 sounding rows left out.
 
 `WR_03_WR3_20260218_CS.XML` and `WR_03_WR3_20260218_CS_SurveyPoint_head60.fgb` - recorded 2026-12-10 from the CENWP Willamette River package

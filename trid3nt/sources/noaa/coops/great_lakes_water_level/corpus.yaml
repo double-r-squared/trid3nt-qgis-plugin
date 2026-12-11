@@ -1,0 +1,35 @@
+id: noaa.coops.great_lakes_water_level
+docstring: "Fetch the OBSERVED Great Lakes water level at NOAA CO-OPS gauges as a FlatGeobuf.\n\n**What it does:**\n\
+  \    Retrieves the observed water-level record from the NOAA CO-OPS Data API\n    for every Great Lakes gauge\
+  \ in a bbox, on each lake's own LOW WATER DATUM\n    (LWD) - the same zero the NCEI Great Lakes bathymetric grids\
+  \ are charted\n    on. One Point feature per station carrying the full record inline as\n    ``series`` (JSON\
+  \ of the API's own readings), plus min / max / mean.\n\n**When to use:**\n    - The lake's SURFACE ELEVATION for\
+  \ a model that stands on lake-datum\n      bathymetry: the initial free surface of a lake or harbour basin.\n\
+  \    - User asks \"how high is Lake Superior / Michigan / Erie right now\", \"what\n      was the lake level during\
+  \ that storm\", \"the observed water level at this\n      Great Lakes harbour\".\n\n**When NOT to use:**\n   \
+  \ - A US OCEAN coast (tides, MLLW) -> ``noaa.coops.tides``.\n    - River discharge -> ``noaa.nwm.channel_rt``\
+  \ or the USGS gauges.\n    - The lake BED -> ``noaa.ncei.great_lakes_bathymetry``.\n\n**Parameters:**\n    bbox: ``(min_lon,\
+  \ min_lat, max_lon, max_lat)`` EPSG:4326 over one of the\n        Great Lakes. Demo AOI (Marquette Lower Harbor,\
+  \ Lake Superior):\n        ``(-87.39234, 46.52812, -87.36788, 46.55021)`` -> station 9099018.\n    start_date:\
+  \ ISO ``YYYY-MM-DD``, inclusive.\n    end_date: ISO ``YYYY-MM-DD``, inclusive; at most 31 days from the start.\n\
+  \n**Returns:**\n    A ``LayerURI`` pointing at the cached FlatGeobuf. One Point per station\n    carrying the\
+  \ station catalog's whole record under its own names (``id``,\n    ``name``, ``lat``, ``lng``, ``state``, ...),\
+  \ then ``datum``\n    (``\"LWD\"``), ``time_start`` / ``time_end``, ``n_timesteps``,\n    ``wl_min_m`` / ``wl_max_m``\
+  \ / ``wl_mean_m`` and ``series`` (JSON of the\n    readings ``{t, v, s, f, q}``: time, metres, 1-s sample deviation,\
+  \ flags, quality). ``layer_type=\"vector\"``, ``units=\"m (LWD)\"``.\n\n**Errors:**\n    - ``GREATLAKES_WATER_LEVEL_INPUT_INVALID``:\
+  \ bad bbox or dates (retryable=False).\n    - ``GREATLAKES_WATER_LEVEL_UPSTREAM``: the API failed (retryable=True).\n\
+  \    - ``GREATLAKES_WATER_LEVEL_EMPTY``: no Great Lakes gauge in the bbox, or\n      none published for the window\
+  \ (retryable=False).\n\n**Vertical datum:**\n    Each lake's own Low Water Datum. The station metadata endpoint\
+  \ lists\n    exactly one datum for these gauges, ``GL_LWD``, and this tool asks the\n    data endpoint for it\
+  \ by name. It is NOT NAVD88, NOT IGLD85 and NOT mean\n    sea level; a level here and an orthometric elevation\
+  \ need a stated offset\n    before they can be read together."
+caveats:
+- A bbox holding no Great Lakes gauge returns GREATLAKES_WATER_LEVEL_EMPTY (retryable=false) rather than a level
+  from another basin.
+- The datum is each lake's own LOW WATER DATUM, which is the same zero the NCEI Great Lakes bathymetric grids are
+  charted on, so a level from here and a bed from noaa.ncei.great_lakes_bathymetry are counted from one statement and
+  need no offset between them.
+- This tool asks the data endpoint for the LWD datum by name, never a different reference. For US ocean tide levels
+  use noaa.coops.tides (MLLW).
+intents: []
+search_intents: []

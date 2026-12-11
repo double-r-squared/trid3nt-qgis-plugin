@@ -350,6 +350,6 @@ def test_reconstruct_run_signature() -> None:
     assert server._reconstruct_run_signature("geocode_location", {}) == (
         "!run geocode_location"
     )
-    sig = server._reconstruct_run_signature("fetch_dem", {"bbox": [1, 2]})
-    assert sig.startswith("!run fetch_dem ")
-    assert json.loads(sig[len("!run fetch_dem "):]) == {"bbox": [1, 2]}
+    sig = server._reconstruct_run_signature("usgs.three_dep.one_3_arcsec", {"bbox": [1, 2]})
+    assert sig.startswith("!run usgs.three_dep.one_3_arcsec ")
+    assert json.loads(sig[len("!run usgs.three_dep.one_3_arcsec "):]) == {"bbox": [1, 2]}

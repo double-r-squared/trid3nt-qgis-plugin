@@ -54,7 +54,7 @@ def test_tool_not_found_error_shape_base_attributes():
 
 def test_tool_not_found_error_instance_carries_tool_name():
     """Instance message contains the unknown tool name."""
-    err = ToolNotFoundError("fetch_volcano_lava", ["fetch_dem", "fetch_buildings"])
+    err = ToolNotFoundError("fetch_volcano_lava", ["usgs.three_dep.one_3_arcsec", "openstreetmap.buildings"])
     assert "fetch_volcano_lava" in str(err)
 
 
@@ -67,14 +67,14 @@ def test_tool_not_found_error_valid_tools_capped_at_20():
 
 def test_tool_not_found_error_valid_tools_shorter_list():
     """valid_tools hint of <20 entries is retained as-is."""
-    short_list = ["fetch_dem", "fetch_buildings", "geocode_location"]
+    short_list = ["usgs.three_dep.one_3_arcsec", "openstreetmap.buildings", "geocode_location"]
     err = ToolNotFoundError("bad_tool", short_list)
     assert err.valid_tools == short_list
 
 
 def test_tool_not_found_error_is_json_serializable():
     """str(err) round-trips through JSON (used in summarize_tool_result)."""
-    err = ToolNotFoundError("bad_tool", ["fetch_dem"])
+    err = ToolNotFoundError("bad_tool", ["usgs.three_dep.one_3_arcsec"])
     message = str(err)[:500]
     # Should not raise when embedded in a JSON dict.
     encoded = json.dumps({"message": message})
@@ -83,7 +83,7 @@ def test_tool_not_found_error_is_json_serializable():
 
 def test_tool_not_found_error_classify_error_harvests_attributes():
     """``_classify_error`` harvests error_code + retryable from ToolNotFoundError."""
-    err = ToolNotFoundError("bad_tool", ["fetch_dem"])
+    err = ToolNotFoundError("bad_tool", ["usgs.three_dep.one_3_arcsec"])
     code, retryable = _classify_error(err)
     assert code == "TOOL_NOT_FOUND"
     assert retryable is False
@@ -130,7 +130,7 @@ async def test_invoke_tool_via_emitter_no_longer_returns_none_for_unknown_tool()
 
 def test_summarize_tool_result_tool_not_found_emits_error_envelope():
     """ToolNotFoundError fed to summarize_tool_result emits full structured envelope."""
-    err = ToolNotFoundError("bad_tool", ["fetch_dem", "geocode_location"])
+    err = ToolNotFoundError("bad_tool", ["usgs.three_dep.one_3_arcsec", "geocode_location"])
     summary = summarize_tool_result("bad_tool", None, error=err)
     assert summary["status"] == "error"
     assert summary["error_code"] == "TOOL_NOT_FOUND"
@@ -143,7 +143,7 @@ def test_summarize_tool_result_tool_not_found_emits_error_envelope():
 
 def test_summarize_tool_result_tool_not_found_is_json_serializable():
     """The error envelope must round-trip through json.dumps without raising."""
-    err = ToolNotFoundError("nonexistent_tool", ["fetch_dem"])
+    err = ToolNotFoundError("nonexistent_tool", ["usgs.three_dep.one_3_arcsec"])
     summary = summarize_tool_result("nonexistent_tool", None, error=err)
     encoded = json.dumps(summary)
     decoded = json.loads(encoded)

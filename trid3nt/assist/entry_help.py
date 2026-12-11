@@ -6,6 +6,7 @@ from typing import Any
 
 from trid3nt.entries import CATALOGS
 from trid3nt.errors import DeclarationError
+from trid3nt.sources.declared import source_node
 from trid3nt.tools import register_tool
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
@@ -35,7 +36,8 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
          limit: int = 12) -> dict[str, Any]:
     """Describe one catalog entry, its parameters and declared kinds, or read a module's keyword dictionary.
 
-    Use template:name, source:name, routine:name or qgis:name, or a unique bare name.
+    Use template:name, source:name, routine:name or qgis:name, or a unique bare name. A source name is a dotted
+    path (publisher.dataset.layer); a source prefix (source:usgs) lists the sources and prefixes beneath it.
     Use module:name or settings for dictionaries with optional keyword or query.
     """
     from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
@@ -48,9 +50,13 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
     if kind not in CATALOGS:
         name = asked
         matches = [key for key, records in CATALOGS.items() if name in records]
+        if not matches and source_node(name) is not None:
+            matches = ["source"]
         if len(matches) != 1:
             raise DeclarationError("Use a qualified catalog entry name.", error_code="ENTRY_HELP_NAME")
         kind, = matches
+    if kind == "source" and name not in CATALOGS["source"] and (node := source_node(name)) is not None:
+        return {"name": name, "kind": kind, **node}
     if kind not in CATALOGS or name not in CATALOGS[kind]:
         raise DeclarationError("No such catalog entry.", error_code="ENTRY_HELP_NAME")
     indexed = CATALOGS[kind][name]
@@ -61,6 +67,7 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
 
         result["output"] = _wire(source_kind(name))
         if (spec := get_spec(name)) is not None:
+            result["stac_id"] = spec.stac_id
             result["parameters"] = {key: value.model_dump(mode="json") for key, value in spec.params.items()}
             result["coverage"] = [row.model_dump(mode="json") for row in spec.coverage]
     elif kind == "routine":

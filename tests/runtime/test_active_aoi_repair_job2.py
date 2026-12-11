@@ -212,9 +212,9 @@ def _cache_uri(tool_name: str, params: dict) -> str:
 
 @pytest.fixture()
 def _stub_fetch_dem():
-    """Launch-counting ``fetch_dem`` stub landing a DEM layer at the cache
+    """Launch-counting ``usgs.three_dep.one_3_arcsec`` stub landing a DEM layer at the cache
     address a real fetch of the same params would."""
-    name = "fetch_dem"
+    name = "usgs.three_dep.one_3_arcsec"
     original = CATALOGS["source"].get(name)
     _FETCHES.clear()
     reset_uri_registries_for_tests()
@@ -261,7 +261,7 @@ def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
     # First fetch at the Case AOI: the DEM layer lands on the map (the
     # fetch-confirm gate is answered 'proceed' via the harness approver).
     first = asyncio.run(
-        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
+        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     )
     assert isinstance(first, LayerURI)
     assert len(_FETCHES) == 1
@@ -269,7 +269,7 @@ def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
     # Bare follow-up: NO bbox -> fills from the Case AOI via the real cache ->
     # the loaded layer's own cache key answers it -> short-circuit.
     second = asyncio.run(
-        server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {}})
+        server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {}})
     )
     assert len(_FETCHES) == 1, (
         "bare follow-up re-fetched a duplicate - the real _turn_case_bbox did "
@@ -294,12 +294,12 @@ def test_bare_followup_refetches_without_case_bbox(
     assert _turn_case_bbox(state) is None
 
     asyncio.run(
-        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "fetch_dem", "args": {"bbox": list(_CASE_AOI)}})
+        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     )
     assert len(_FETCHES) == 1
 
     # Bare follow-up with no AOI anchor: nothing fills the slot, so the tool is
     # called without one and refuses rather than guessing an area.
     with pytest.raises(TypeError):
-        asyncio.run(server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "fetch_dem", "args": {}}))
+        asyncio.run(server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {}}))
     assert len(_FETCHES) == 1

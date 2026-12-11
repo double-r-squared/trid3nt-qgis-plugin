@@ -583,7 +583,7 @@ as a warning. A mesh node without an elevation still refuses with `MESH_BED_UNPA
 uses the DEM cell containing the EPSG:4326 point. A miss names the nearest viable cell
 and a basin touching the DEM edge refuses as truncated.
 
-A catchment is traced, never fetched: the template states `find(terrain, at=pour_point).fetch(fetch_dem)
+A catchment is traced, never fetched: the template states `find(terrain, at=pour_point).fetch("usgs.three_dep.one_3_arcsec")
 .pipe(condition_dem).pipe(delineate_watershed, at=ref("pour_point"))` as its domain. A link argument is a value;
 `ref(name)` names a model input and is read off the run where the link runs, so the lock holds the point it read.
 
@@ -651,11 +651,17 @@ transfer. The reviewed chat run archives `assimilate.py` and its lock.
 
 The SDK exposes `trid3nt.help(entry)`. Qualify a name with `template:`,
 `source:`, `routine:` or `qgis:` where catalogs overlap. Template help reads
-declared inputs. Source help reads parameters, output and coverage. Routine help
+declared inputs. Source help reads parameters, output, coverage and the publisher's `stac_id`. Routine help
 reads declared input and output kinds. QGIS session entries expose their
 declared availability and leave unresolved output kinds unknown. Use
 `help("module:telemac2d", keyword="FRICTION COEFFICIENT")` for a module or
-`help("settings")` for run settings. `m.help()` reads values and origins on a
+`help("settings")` for run settings. A source is named for its publisher: the dotted path
+`publisher.dataset[.layer]` of its folder under `trid3nt/sources/`, every segment a valid identifier, and the row states
+the publisher's own id verbatim as `stac_id` (`usgs/3dep/1-3-arcsec` is `usgs.three_dep.one_3_arcsec`; per segment
+lowercase, each run of non-alphanumerics one `_`, a leading digit spelled out). A prefix is a node read off the rows:
+`help("source:usgs")` lists the sources and prefixes beneath it and `help("source:")` the publishers. A URL, DOI or
+ScienceBase id is a field of the row, never its name, and a version is in a name only where the publisher's id carries
+one. `m.help()` reads values and origins on a
 particular model.
 
 `link.help()` lists operations compatible with the output declared for the link.

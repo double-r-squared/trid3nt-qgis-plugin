@@ -1,4 +1,4 @@
-"""``fetch_statsgo_soils`` through the library-delegate raster mode.
+"""``usgs.statsgo`` through the library-delegate raster mode.
 
 Covered: the pre-cache region validate hook, the field enum, the delegate's
 array-to-COG serialization with its all-NaN empty, the payload gate, and the
@@ -27,7 +27,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 STATSGO_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/soil/fetch_statsgo_soils/record.yaml"
+    / "trid3nt/sources/usgs/statsgo/record.yaml"
 )
 
 _KANSAS = (-95.30, 39.00, -95.20, 39.10)  # small in-CONUS AOI
@@ -60,7 +60,7 @@ def test_statsgo_promoted_as_library_delegate_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_statsgo_soils"]
+    entry = SOURCE_ENTRIES["usgs.statsgo"]
     assert entry.metadata.source_class == "statsgo_soils"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -74,7 +74,7 @@ def test_statsgo_docstring_carried_verbatim():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = SOURCE_ENTRIES["fetch_statsgo_soils"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["usgs.statsgo"].fn.__doc__ or ""
     assert "STATSGO" in doc and "K-factor" in doc
 
 

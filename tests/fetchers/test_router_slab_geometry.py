@@ -21,7 +21,7 @@ import pytest
 
 from trid3nt.sources import _slab2_grids as slab2
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_slab_geometry import hooks
+from trid3nt.sources.usgs.slab2 import hooks
 
 _TAR = Path(__file__).parents[1] / "fixtures" / "geoclaw" / "slab2" / "slab2_excerpt.tar.gz"
 
@@ -47,7 +47,7 @@ def _raw(zone: str, lon: float, lat: float) -> tuple[float, float, float]:
 
 
 def _fetch(**params) -> dict:
-    return hooks.record(get_spec("fetch_slab_geometry"), params, [])
+    return hooks.record(get_spec("usgs.slab2"), params, [])
 
 
 @pytest.mark.parametrize("lon,lat", [(-124.5, 47.1), (-125.0, 47.0), (-123.6, 46.4)])

@@ -7,7 +7,7 @@ from trid3nt.sources.catalog import index, search
 
 
 def _record(root, name, rings, data_class="terrain", geometry="polygon"):
-    path = root / name / "record.yaml"
+    path = root.joinpath(*name.split("."), "record.yaml")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump({
         "id": name, "geometry": geometry,
@@ -257,15 +257,15 @@ def test_tnm_bad_bbox_is_undisclosed(tmp_path, monkeypatch):
 def test_3dep_item_query_matches_reader_dataset():
     from trid3nt.sources._router.spec import load_spec_from_path
     from pathlib import Path
-    spec = load_spec_from_path(Path('trid3nt/sources/terrain/fetch_3dep_extra/record.yaml'))
+    spec = load_spec_from_path(Path('trid3nt/sources/usgs/three_dep/resolution_tiers/record.yaml'))
     assert spec.items.dataset == 'National Elevation Dataset (NED) 1 arc-second Current'
 
 
 def test_nhd_feature_records_have_no_item_query():
     from pathlib import Path
     from trid3nt.sources._router.spec import load_spec_from_path
-    for name in ('fetch_nhd_hr_river_areas', 'fetch_nhd_hr_waterbodies'):
-        spec = load_spec_from_path(Path('trid3nt/sources/hydrology') / name / 'record.yaml')
+    for name in ('usgs.nhdplus_hr.nhdarea.features', 'usgs.nhdplus_hr.nhdwaterbody.features'):
+        spec = load_spec_from_path(Path('trid3nt/sources').joinpath(*name.split('.'), 'record.yaml'))
         assert spec.items is None
 
 
@@ -301,15 +301,15 @@ def test_imageserver_item_footprints_use_export_filter_and_preserve_holes(tmp_pa
 def test_published_bathymetry_items_are_declared():
     from pathlib import Path
     from trid3nt.sources._router.spec import load_spec_from_path
-    for name in ('fetch_ncei_tsunami_dem', 'fetch_greatlakes_bathymetry', 'fetch_regional_coastal_dem'):
-        spec = load_spec_from_path(Path('trid3nt/sources/ocean') / name / 'record.yaml')
+    for name in ('noaa.ncei.tsunami_inundation_dem', 'noaa.ncei.great_lakes_bathymetry', 'noaa.ncei.regional_coastal_dem'):
+        spec = load_spec_from_path(Path('trid3nt/sources').joinpath(*name.split('.'), 'record.yaml'))
         assert spec.items is not None and spec.items.kind == 'query'
 
 
 def test_fetch_dem_items_are_the_third_arc_second_product():
     from pathlib import Path
     from trid3nt.sources._router.spec import load_spec_from_path
-    spec = load_spec_from_path(Path('trid3nt/sources/terrain/fetch_dem/record.yaml'))
+    spec = load_spec_from_path(Path('trid3nt/sources/usgs/three_dep/one_3_arcsec/record.yaml'))
     assert spec.items.format == 'tnm'
     assert spec.items.dataset == 'National Elevation Dataset (NED) 1/3 arc-second Current'
     assert spec.endpoints[spec.items.endpoint].url == 'https://tnmaccess.nationalmap.gov/'
@@ -320,7 +320,7 @@ def test_fetch_dem_ranks_above_fetch_3dep_extra_when_both_items_cover(monkeypatc
     from trid3nt.runtime.match import Need, ranked_choice
     from trid3nt.sources import catalog
     from trid3nt.sources._router.registration import get_spec
-    specs = {name: get_spec(name) for name in ('fetch_dem', 'fetch_3dep_extra')}
+    specs = {name: get_spec(name) for name in ('usgs.three_dep.one_3_arcsec', 'usgs.three_dep.resolution_tiers')}
     monkeypatch.setattr(catalog, 'declared_specs', lambda: specs)
     class Response:
         def raise_for_status(self):
@@ -332,8 +332,8 @@ def test_fetch_dem_ranks_above_fetch_3dep_extra_when_both_items_cover(monkeypatc
     rows = [(name, row) for name, spec in specs.items() for row in spec.coverage]
     need = Need(slot='ground', data_class='terrain', aoi=(-93.6729, 41.6625, -93.6369, 41.6895), mesh_m=20)
     choice, names = ranked_choice(need, rows)
-    assert names[0] == 'fetch_dem'
-    assert choice.picked == 'fetch_dem'
+    assert names[0] == 'usgs.three_dep.one_3_arcsec'
+    assert choice.picked == 'usgs.three_dep.one_3_arcsec'
 
 
 def _urllist_response(monkeypatch, text):
@@ -353,7 +353,7 @@ def test_a_tile_list_names_each_tile_by_the_corner_its_filename_states(monkeypat
     base = 'https://x/dem/'
     names = ['ncei19_n30X00_w085X50_2019v1.tif', 'ncei19_n39x00_w075x25_2014v1.tif', 'ncei19_s10X50_e150X25_2020v1.tiff']
     _urllist_response(monkeypatch, '\n'.join([base + n for n in names] + ['', base + 'readme.txt']))
-    spec = get_spec('fetch_cudem')
+    spec = get_spec('noaa.ncei.cudem.one_9_arcsec')
     geometries, dates, links, raw = catalog._query_items(spec, (-85.45, 29.80, -85.30, 29.95))
     assert [g.bounds for g in geometries] == [(-85.5, 29.75, -85.25, 30.0)] and dates == []
     assert links == [base + names[0]] and raw == [{'url': base + names[0]}]
@@ -366,10 +366,10 @@ def test_a_tile_list_line_that_names_no_corner_refuses_rather_than_dropping_the_
     from trid3nt.sources._router.registration import get_spec
     _urllist_response(monkeypatch, 'https://x/dem/ncei19_n30X00_w085X50_2019v1.tif\nhttps://x/dem/unnamed.tif')
     with pytest.raises(ValueError, match='unnamed.tif'):
-        catalog._query_items(get_spec('fetch_cudem'), (-85.45, 29.80, -85.30, 29.95))
+        catalog._query_items(get_spec('noaa.ncei.cudem.one_9_arcsec'), (-85.45, 29.80, -85.30, 29.95))
     _urllist_response(monkeypatch, 'notes only')
     with pytest.raises(ValueError, match='no raster URL'):
-        catalog._query_items(get_spec('fetch_cudem'), (-85.45, 29.80, -85.30, 29.95))
+        catalog._query_items(get_spec('noaa.ncei.cudem.one_9_arcsec'), (-85.45, 29.80, -85.30, 29.95))
 
 
 def _scheme(tmp_path, monkeypatch, keys, truncated='false'):
@@ -409,7 +409,7 @@ def test_the_newest_scheme_geopackage_is_read_and_a_tile_defined_but_not_deliver
     from trid3nt.sources._router.registration import get_spec
     prefix = 'BlueTopo/_BlueTopo_Tile_Scheme/'
     asked, read = _scheme(tmp_path, monkeypatch, [prefix + 'Scheme_20260101_000000.gpkg', prefix + 'Scheme_20261207_111654.gpkg', prefix + 'notes.txt'])
-    geometries, dates, links, raw = catalog._query_items(get_spec('fetch_bluetopo'), (-85.6, 30.0, -85.3, 30.1))
+    geometries, dates, links, raw = catalog._query_items(get_spec('noaa.ocs.bluetopo'), (-85.6, 30.0, -85.3, 30.1))
     assert asked == [('https://noaa-ocs-nationalbathymetry-pds.s3.amazonaws.com/', {'list-type': '2', 'prefix': prefix})]
     assert read == ['/vsicurl/https://noaa-ocs-nationalbathymetry-pds.s3.amazonaws.com/' + prefix + 'Scheme_20261207_111654.gpkg']
     assert sorted(links) == ['https://x/COARSE.tiff', 'https://x/FINE.tiff'] and dates == []
@@ -422,7 +422,7 @@ def test_a_scheme_listing_with_no_geopackage_or_cut_short_refuses(tmp_path, monk
     from trid3nt.sources._router.registration import get_spec
     _scheme(tmp_path, monkeypatch, ['BlueTopo/_BlueTopo_Tile_Scheme/notes.txt'])
     with pytest.raises(ValueError, match='no GeoPackage'):
-        catalog._query_items(get_spec('fetch_bluetopo'), (-85.6, 30.0, -85.3, 30.1))
+        catalog._query_items(get_spec('noaa.ocs.bluetopo'), (-85.6, 30.0, -85.3, 30.1))
     _scheme(tmp_path, monkeypatch, ['BlueTopo/_BlueTopo_Tile_Scheme/a.gpkg'], truncated='true')
     with pytest.raises(ValueError, match='truncated'):
-        catalog._query_items(get_spec('fetch_bluetopo'), (-85.6, 30.0, -85.3, 30.1))
+        catalog._query_items(get_spec('noaa.ocs.bluetopo'), (-85.6, 30.0, -85.3, 30.1))

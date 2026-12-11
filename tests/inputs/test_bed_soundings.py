@@ -121,7 +121,7 @@ def test_each_sounding_is_counted_in_the_unit_its_own_point_states(tmp_path, mon
     """A survey's points state their unit beside the value; the grid lays metres, every point converted by its own word."""
     from trid3nt.sources._router.registration import get_spec
 
-    spec = get_spec("fetch_ehydro_surveys")
+    spec = get_spec("usace.ehydro.survey_data")
     monkeypatch.setattr("trid3nt.inputs.fields.produced_by", lambda _layer: (spec.name, dict(spec.fields)))
     features = [
         {"type": "Feature", "geometry": {"type": "Point", "coordinates": [_LON + j * _STEP, _LAT]},
@@ -147,7 +147,7 @@ def _fetched_survey(tmp_path, monkeypatch):
     from trid3nt.sources._router.executors.vector_fgb import features_to_fgb_bytes
     import geopandas as gpd
 
-    spec = registration.get_spec("fetch_ehydro_surveys")
+    spec = registration.get_spec("usace.ehydro.survey_data")
     recorded = gpd.read_file(__import__("pathlib").Path(__file__).parents[1] / "fixtures" / "ehydro"
                              / "SP_01_SPH_20261015_CS_2026_180_HF_SurveyPoint_head20.fgb")
     # The recorded head holds one place twenty times: its fields stay as published, the soundings are laid along a line.
@@ -168,8 +168,8 @@ def test_a_fetched_survey_grids_with_no_registry_active_by_the_map_its_sidecar_n
     c = case(tmp_path / "case")
     with c.bound():
         layer = _fetched_survey(tmp_path, monkeypatch)
-        assert layer.metadata_uri and producer(layer) == "fetch_ehydro_surveys"
-        assert sidecar(layer)["source"] == "fetch_ehydro_surveys"
+        assert layer.metadata_uri and producer(layer) == "usace.ehydro.survey_data"
+        assert sidecar(layer)["source"] == "usace.ehydro.survey_data"
         gridded = grid_soundings(layer)
         with rasterio.open(gridded.uri) as src:
             values = src.read(1)
@@ -191,7 +191,7 @@ def test_the_same_survey_grids_through_a_chain_whose_value_carries_the_pointer_b
     c = case(tmp_path / "case")
     with c.bound():
         layer = _fetched_survey(tmp_path, monkeypatch)
-        root = find("terrain").fetch("fetch_ehydro_surveys").pipe(grid_soundings)
+        root = find("terrain").fetch("usace.ehydro.survey_data").pipe(grid_soundings)
         row = Input(BED, name="bed").find("terrain")
         env = fill._Env(run={"vertical_frame": "NAVD88"}, data={})
 

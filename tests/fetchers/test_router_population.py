@@ -1,4 +1,4 @@
-"""``fetch_population`` through the library-delegate raster mode.
+"""``worldpop.population`` through the library-delegate raster mode.
 
 The source returns 200 to a range request, so the delegate downloads the object
 once and windows it rather than reading it remotely. Covered with that: the
@@ -23,12 +23,12 @@ from trid3nt.sources._router.errors import (
     RouterUpstreamError,
 )
 from trid3nt.sources._router.executors import library_delegate, raster_cog
-from trid3nt.sources.socioeconomic.fetch_population import hooks as worldpop
+from trid3nt.sources.worldpop.population import hooks as worldpop
 from trid3nt.sources._router.spec import load_spec_from_path
 
 POP_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_population/record.yaml"
+    / "trid3nt/sources/worldpop/population/record.yaml"
 )
 
 FORT_MYERS_BBOX = (-81.92, 26.55, -81.80, 26.68)  # small in-USA AOI
@@ -95,7 +95,7 @@ def test_population_promoted_as_library_delegate_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_population"]
+    entry = SOURCE_ENTRIES["worldpop.population"]
     assert entry.metadata.source_class == "population"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -113,7 +113,7 @@ def test_population_signature_matches_twin():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    p = inspect.signature(SOURCE_ENTRIES["fetch_population"].fn).parameters
+    p = inspect.signature(SOURCE_ENTRIES["worldpop.population"].fn).parameters
     assert list(p) == ["bbox", "dataset", "target_resolution_m", "_extra_ignored"]
     assert p["dataset"].default == "worldpop_2020"
     assert p["target_resolution_m"].default == 1000
@@ -123,7 +123,7 @@ def test_population_docstring_is_worldpop_only():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = SOURCE_ENTRIES["fetch_population"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["worldpop.population"].fn.__doc__ or ""
     assert "WorldPop" in doc
     # The ACS leg is dropped; the doc names only the WorldPop surface.
     assert "Census" not in doc
@@ -148,7 +148,7 @@ def test_acs_request_never_reaches_network(monkeypatch):
 
     monkeypatch.setattr(worldpop.requests, "get", _no_net)
     with pytest.raises(RouterInputError):
-        SOURCE_ENTRIES["fetch_population"].fn(bbox=list(FORT_MYERS_BBOX), dataset="acs_2022")
+        SOURCE_ENTRIES["worldpop.population"].fn(bbox=list(FORT_MYERS_BBOX), dataset="acs_2022")
 
 
 

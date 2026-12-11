@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_earthquake_epicentre import hooks
+from trid3nt.sources.usgs.comcat.origin import hooks
 
 _EVENT = Path(__file__).parents[1] / "fixtures" / "geoclaw" / "earthquake_epicentre" / "kamchatka_2025_event.json"
 
 
 def test_the_epicentre_is_the_records_preferred_origin():
-    rec = hooks.record(get_spec("fetch_earthquake_epicentre"), {"event_id": "us6000qw60"}, [_EVENT.read_bytes()])
+    rec = hooks.record(get_spec("usgs.comcat.origin"), {"event_id": "us6000qw60"}, [_EVENT.read_bytes()])
 
     assert (rec["longitude"], rec["latitude"], rec["depth_km"]) == (160.2395, 52.4948, 35.0)
     assert rec["origin_time"] == "2025-07-29T23:24:52.483000Z" and rec["time"] == 1753831492483
@@ -27,7 +27,7 @@ def test_the_epicentre_is_the_records_preferred_origin():
 
 
 def test_a_record_without_a_point_and_an_unstated_event_refuse_by_name():
-    spec = get_spec("fetch_earthquake_epicentre")
+    spec = get_spec("usgs.comcat.origin")
     body = json.loads(_EVENT.read_text())
     body["geometry"]["coordinates"] = [160.2395, None, 35]
 

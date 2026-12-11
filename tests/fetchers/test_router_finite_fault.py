@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_finite_fault import hooks
+from trid3nt.sources.usgs.comcat.finite_fault import hooks
 
 _FIX = Path(__file__).parents[1] / "fixtures" / "geoclaw" / "finite_fault"
 
 
 def _record(name: str) -> dict:
-    spec = get_spec("fetch_finite_fault")
+    spec = get_spec("usgs.comcat.finite_fault")
     return hooks.record(spec, {"event_id": name, "_fsp_url": "u", "_fsp_code": "c", "_fsp_updated_ms": 7},
                         [(_FIX / f"{name}.fsp").read_bytes()])
 
@@ -46,7 +46,7 @@ def test_a_single_segment_file_takes_strike_dip_from_mech_and_counts_rows_not_ns
 
 
 def test_the_event_record_resolves_to_the_newest_product_with_a_complete_inversion():
-    spec = get_spec("fetch_finite_fault")
+    spec = get_spec("usgs.comcat.finite_fault")
     body = (_FIX / "chignik_event_products.json").read_bytes()
     resolved = hooks.resolve_parse(spec, {"event_id": "ak0219neiszm"}, [body])
 
@@ -58,7 +58,7 @@ def test_the_event_record_resolves_to_the_newest_product_with_a_complete_inversi
 
 
 def test_an_event_with_no_finite_fault_file_refuses_naming_it():
-    spec = get_spec("fetch_finite_fault")
+    spec = get_spec("usgs.comcat.finite_fault")
     none = json.dumps({"properties": {"products": {"origin": [{}]}}}).encode()
     nofile = json.dumps({"properties": {"products": {"finite-fault": [{"contents": {"FFM.geojson": {"url": "x"}}}]}}}).encode()
 
@@ -71,7 +71,7 @@ def test_an_event_with_no_finite_fault_file_refuses_naming_it():
 
 def test_a_file_missing_a_value_the_parse_needs_refuses_by_name():
     text = (_FIX / "kamchatka_2025.fsp").read_text()
-    spec = get_spec("fetch_finite_fault")
+    spec = get_spec("usgs.comcat.finite_fault")
     cut_sizes = "\n".join(line for line in text.splitlines() if "Dx =" not in line)
     short_row = text.replace("  52.7932  162.0123  203.1413", "  52.7932  162.0123", 1)
 

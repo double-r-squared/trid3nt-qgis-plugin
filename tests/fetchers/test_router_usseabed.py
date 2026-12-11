@@ -1,4 +1,4 @@
-"""``fetch_usseabed``: the bbox packager's one form field, and the ext table it
+"""``usgs.usseabed``: the bbox packager's one form field, and the ext table it
 answers -- covered offline over a recorded package ZIP, with the sentinel
 columns proven nulled rather than read as -99."""
 
@@ -12,7 +12,7 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.ocean.fetch_usseabed import hooks as us
+from trid3nt.sources.usgs.usseabed import hooks as us
 
 _HEADER = ("latitude,longitude,waterdepth,obsvntop,obsvnbot,locnname,datasetkey,"
            "locnkey,obsvnkey,device,datatypes,gravel,sand,mud,clay,grainsze,"
@@ -36,7 +36,7 @@ def _zip(rows: list[str] = None, member: str = "us9_ext.csv") -> bytes:
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_usseabed"]
+    return compose_specs_from_tree()["usgs.usseabed"]
 
 
 def test_the_source_states_no_vertical_datum(spec):
@@ -111,4 +111,4 @@ def test_a_body_that_is_not_a_zip_is_an_upstream_error(spec):
 
 def test_usseabed_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("bed material", "fetch_usseabed")
+    class_routes_to_the_match("bed material", "usgs.usseabed")

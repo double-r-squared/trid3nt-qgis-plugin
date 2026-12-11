@@ -1,0 +1,60 @@
+id: usgs.hans.volcano_alerts
+docstring: "Fetch the CURRENT USGS volcano alert levels as a point FlatGeobuf.\n\nUse this (not usgs.comcat.earthquakes,\
+  \ and go past geocode_location) when you want CURRENT USGS VOLCANO alert levels.\n\nRetrieves the current volcanic-alert\
+  \ status of every monitored US volcano\nfrom the USGS Volcano Hazards Program HANS public API and returns one\
+  \ Point\nfeature per volcano at its summit, carrying the four-stage Volcano Alert\nLevel (``NORMAL`` / ``ADVISORY``\
+  \ / ``WATCH`` / ``WARNING``) and the ICAO\nAviation Color Code (``GREEN`` / ``YELLOW`` / ``ORANGE`` / ``RED``),\
+  \ plus\nsummit elevation, region, and the responsible observatory. This is the\ncanonical OBSERVED volcanic-unrest\
+  \ status -- each observatory's current call\non its volcanoes -- NOT a probabilistic eruption-hazard model.\n\n\
+  When to use:\n    - The user asks for the current volcano alert status / \"which volcanoes\n      are at watch/warning\"\
+  \ / \"is any volcano erupting\" / \"volcano alert\n      levels\" / \"aviation color codes\" (e.g. \"show me volcanoes\
+  \ on alert\",\n      \"what is Kilauea's alert level\", \"any Alaska volcanoes acting up\",\n      \"map the Cascade\
+  \ volcanoes and their status\").\n    - You need the real current alert state -- the observatory record -- to\n\
+  \      map, count, or annotate.\n    - Providing volcanic context for an ashfall / aviation / hazard\n      discussion\
+  \ (\"which volcanoes are currently elevated?\").\n\nWhen NOT to use:\n    - PROBABILISTIC eruption HAZARD or ashfall-dispersion\
+  \ modeling -- this\n      tool returns the current alert STATUS, not a modeled hazard surface.\n    - Historical\
+  \ eruption catalogs / Holocene eruption records -- this is the\n      CURRENT alert snapshot only.\n    - Earthquakes\
+  \ (use ``usgs.comcat.earthquakes``); a volcano's seismicity\n      is not returned here, only its summary alert\
+  \ level.\n    - Non-US volcanoes -- the USGS monitored list covers the US volcano-\n      observatory network\
+  \ (Alaska/Aleutians, Hawaii, Cascades, western\n      CONUS, and a few Pacific/Mariana islands).\n\nParameters:\n\
+  \    bbox: Optional ``(west, south, east, north)`` in EPSG:4326 to restrict\n        to an area of interest (a\
+  \ region or state). When omitted the query\n        is a GLOBAL all-US snapshot (``supports_global_query=True``)\
+  \ -- the\n        monitored list is tiny/bounded (~70 volcanoes). Filtering is done\n        in-process (HANS\
+  \ has no server-side spatial query). Derive a bbox\n        from a place name with ``geocode_location`` or\n \
+  \       ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta`` first for area-scoped asks.\n        Example: ``bbox=(-156.5, 18.8,\
+  \ -154.5, 20.5)`` for the Hawaiian\n        volcanoes (Kilauea, Mauna Loa, Mauna Kea, Hualalai).\n\nReturns:\n\
+  \    ``LayerURI`` pointing at a FlatGeobuf in the cache bucket. Geometry:\n    Point at each summit, EPSG:4326.\
+  \ ``layer_type=\"vector\"``,\n    ``role=\"primary\"`` (the client colors\n      the marker by ``alert.color_code``\
+  \ / ``alert.alert_level``), ``units=\"alert level\"``.\n    ``bbox`` is set to the volcanoes' extent so the camera\
+  \ auto-zooms.\n    Properties per volcano: both HANS records, whole, under HANS's own\n    names - the alert record\
+  \ as ``alert.<field>`` (``alert.vnum``,\n    ``alert.alert_level`` \"NORMAL\" | \"ADVISORY\" | \"WATCH\" | \"\
+  WARNING\",\n    ``alert.color_code`` \"GREEN\" | \"YELLOW\" | \"ORANGE\" | \"RED\",\n    ``alert.sent_utc``, ``alert.obs_abbr``,\
+  \ ``alert.notice_url``,\n    ``alert.notice_data``, ...) and the geographic record as\n    ``us_volcano.<field>``\
+  \ (``us_volcano.volcano_name``,\n    ``us_volcano.region``, ``us_volcano.elevation_meters``,\n    ``us_volcano.nvews_threat``\
+  \ threat class, ``us_volcano.volcano_url``,\n    ``us_volcano.icao_coordinates``, ...) - and beside them ``alert_rank``\n\
+  \    (0=NORMAL .. 3=WARNING; -1 if unknown -- for styling) and ``color_rank``\n    (0=GREEN .. 3=RED; -1 if unknown\
+  \ -- for styling).\n\nHonest-empty path (data-source fallback norm -- primary -> honest typed\nerror): a bbox\
+  \ that contains no monitored US volcano is a legitimate \"no\nvolcanoes here\" answer, not a success -- so ``VolcanoAlertsNoVolcanoesError``\n\
+  is raised (never an empty success-shaped layer).\n\nCache: ``ttl_class=\"dynamic-1h\"``, ``source_class=\"usgs_volcano_alerts\"\
+  ``.\nCache key is SHA-256 of the bbox (rounded 6dp) or ``null`` for global, so\nidentical-scope calls within the\
+  \ hour reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n      (derive a\
+  \ bbox from a place name BEFORE this call),\n      ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta`` (state/region framing),\n\
+  \      ``usgs.comcat.earthquakes`` (volcano-related seismicity nearby).\n    - Upstream data source: USGS Volcano\
+  \ Hazards Program HANS public API\n      (volcanoes.usgs.gov/hans-public/api/volcano/...).\n\nErrors:\n    - ``VolcanoAlertsInputError``:\
+  \ bad bbox shape / out-of-range coordinates\n      (retryable=False).\n    - ``VolcanoAlertsUpstreamError``: USGS\
+  \ HANS network failure / HTTP error\n      / bad body (retryable=True).\n    - ``VolcanoAlertsNoVolcanoesError``:\
+  \ no monitored volcano matched the\n      scope (retryable=False).\n\n\nTier-1 free. No API key. ``supports_global_query=True``."
+caveats:
+- OBSERVED current USGS HANS volcano alert levels (not a probabilistic eruption-hazard model); a bbox with no monitored
+  volcano -> honest USGS_VOLCANO_ALERTS_NO_VOLCANOES, never an empty layer.
+- 'model-callable, not matched: current alert-level points, not one of the seventeen matched data classes'
+intents:
+- current volcano alert levels
+- which volcanoes are at watch or warning
+- volcano aviation color code map
+- is Kilauea erupting alert status
+- show Alaska Aleutian volcanoes on alert
+- Cascade Range volcano alert levels
+- USGS volcano hazards current activity
+- map volcanoes by alert level normal advisory watch warning
+search_intents: []

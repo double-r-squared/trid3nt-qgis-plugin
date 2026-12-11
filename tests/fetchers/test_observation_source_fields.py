@@ -23,12 +23,12 @@ from trid3nt.inputs.observation import observation
 from trid3nt.sources._router import registration
 from trid3nt.sources._router.executors.vector_fgb import (
     apply_ingest_transforms, features_to_fgb_bytes)
-from trid3nt.sources.hydrology.fetch_usgs_groundwater_levels import hooks as gw_hooks
-from trid3nt.sources.hydrology.fetch_usgs_nwis_gauges import hooks as nwis_hooks
+from trid3nt.sources.usgs.waterdata.field_measurements import hooks as gw_hooks
+from trid3nt.sources.usgs.nwis.iv import hooks as nwis_hooks
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "fetcher_fields"
-_NWIS = "fetch_usgs_nwis_gauges"
-_GW = "fetch_usgs_groundwater_levels"
+_NWIS = "usgs.nwis.iv"
+_GW = "usgs.waterdata.field_measurements"
 
 
 def _row(source: str, data_class: str):

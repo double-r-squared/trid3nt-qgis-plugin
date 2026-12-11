@@ -17,7 +17,7 @@ from trid3nt.sources._router.hooks import hyriver
 from trid3nt.sources._router.spec import compose_specs_from_tree
 from trid3nt.sources._router.transport import client as transport_client
 
-_SPEC = compose_specs_from_tree()["fetch_high_water_marks"]
+_SPEC = compose_specs_from_tree()["usgs.stn.high_water_marks"]
 
 
 def test_data_passes_through():

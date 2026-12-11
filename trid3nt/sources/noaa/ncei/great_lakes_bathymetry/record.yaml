@@ -1,0 +1,139 @@
+id: noaa.ncei.great_lakes_bathymetry
+stac_id: noaa/ncei/great-lakes-bathymetry
+items:
+  kind: query
+  endpoint: data
+  format: arcgis-image
+  datetime_field: DateCompleted
+types:
+- data_class: bathymetry
+  extent:
+    kind: surface
+    note: the gridded LAKES one outline each - Superior, Michigan, Huron, Erie, St. Clair, Ontario - and not the
+      rivers between them
+geometry: raster
+units: meters
+quantity: elevation
+area_independent: null
+resolution_m: 90.0
+vertical_datum: LWD_IGLD85
+provenance: measured
+window:
+  series: false
+  latest: '2019-01-01'
+reach_km: null
+footprint:
+- - - -92.2
+    - 46.4
+  - - -84.3
+    - 46.4
+  - - -84.3
+    - 49.1
+  - - -92.2
+    - 49.1
+- - - -88.1
+    - 41.5
+  - - -84.7
+    - 41.5
+  - - -84.7
+    - 46.2
+  - - -88.1
+    - 46.2
+- - - -84.8
+    - 43.0
+  - - -79.7
+    - 43.0
+  - - -79.7
+    - 46.4
+  - - -84.8
+    - 46.4
+- - - -83.55
+    - 41.35
+  - - -78.8
+    - 42.0
+  - - -78.8
+    - 43.0
+  - - -80.0
+    - 42.75
+  - - -82.6
+    - 42.15
+  - - -83.3
+    - 42.25
+- - - -82.95
+    - 42.28
+  - - -82.4
+    - 42.28
+  - - -82.4
+    - 42.7
+  - - -82.95
+    - 42.7
+- - - -79.9
+    - 43.1
+  - - -76.0
+    - 43.1
+  - - -76.0
+    - 44.4
+  - - -79.9
+    - 44.4
+access:
+  schema_version: v1
+  source_class: greatlakes_bathymetry
+  shape: raster-cog
+  supports_global_query: false
+  error_prefix: GREATLAKES_BATHYMETRY
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  endpoints:
+    data:
+      url: https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    px_per_deg:
+      type: float
+      default: 1800.0
+      min: 60.0
+      max: 12000.0
+    max_px_per_side:
+      type: int
+      default: 3000
+      min: 64
+      max: 4000
+  ingest:
+    access: imageserver_export
+    imageserver:
+      service: DEM_all
+      px_min: 64
+      px_per_deg: 1800.0
+      px_max: 3000
+      export_query:
+        bboxSR: '4326'
+        imageSR: '4326'
+        format: tiff
+        pixelType: F32
+        f: image
+        mosaicRule: '{"mosaicMethod":"esriMosaicNorthwest","where":"Name=''greatlakes_lakedatum''"}'
+      fill_value: 0.0
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    style:
+      kind: continuous
+      ramp: gray
+      units: m
+    emit_bbox: true
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 12.0
+    floor_mb: 0.05
+    ceil_mb: 60.0

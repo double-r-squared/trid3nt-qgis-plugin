@@ -156,7 +156,7 @@ def _fn_usfs_canopy_fuels(
 
 
 
-_NFHL = "fetch_fema_nfhl_zones"
+_NFHL = "fema.nfhl.flood_hazard_zones"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -183,7 +183,7 @@ def test_fema_nfhl_zone_filter_alias(alias: str) -> None:
 
 
 
-_HRRR = "fetch_hrrr_forecast"
+_HRRR = "noaa.hrrr"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -216,7 +216,7 @@ def test_hrrr_forecast_cycle_alias(alias: str) -> None:
 
 
 
-_NWM = "fetch_noaa_nwm_streamflow"
+_NWM = "noaa.nwm.channel_rt"
 
 
 @pytest.mark.parametrize("alias", ["comids", "reach_ids"])
@@ -249,7 +249,7 @@ def test_nwm_streamflow_forecast_hour_alias(alias: str) -> None:
 
 
 
-_LEVEES = "fetch_usace_levees_leveed_areas"
+_LEVEES = "usace.nld.leveed_areas"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -267,7 +267,7 @@ def test_usace_levees_layer_alias(alias: str) -> None:
 
 
 
-_DAMS = "fetch_usace_dams"
+_DAMS = "usace.nid"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds", "region", "area"])
@@ -278,7 +278,7 @@ def test_usace_dams_bbox_alias(alias: str) -> None:
 
 
 
-_NSI = "fetch_usace_nsi"
+_NSI = "usace.nsi"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds", "region", "area"])
@@ -289,7 +289,7 @@ def test_usace_nsi_bbox_alias(alias: str) -> None:
 
 
 
-_ASOS = "fetch_asos_metar"
+_ASOS = "iem.asos"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -316,7 +316,7 @@ def test_asos_metar_end_time_alias(alias: str) -> None:
 
 
 
-_GRIDMET = "fetch_gridmet"
+_GRIDMET = "northwest_knowledge_network.gridmet"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -350,7 +350,7 @@ def test_gridmet_end_date_alias(alias: str) -> None:
 
 
 
-_COOPS = "fetch_noaa_coops_tides"
+_COOPS = "noaa.coops.tides"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -384,7 +384,7 @@ def test_noaa_coops_product_alias(alias: str) -> None:
 
 
 
-_SLR = "fetch_noaa_slr_scenarios"
+_SLR = "noaa.dc_slr.scenarios"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -403,7 +403,7 @@ def test_noaa_slr_scenario_ft_alias(alias: str) -> None:
 
 
 
-_GTSM = "fetch_gtsm_tide_surge"
+_GTSM = "copernicus.sis_water_level_change_timeseries_cmip6"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -437,7 +437,7 @@ def test_gtsm_output_alias(alias: str) -> None:
 
 
 
-_RAWS = "fetch_raws_weather"
+_RAWS = "iem.raws"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -464,7 +464,7 @@ def test_raws_weather_end_time_alias(alias: str) -> None:
 
 
 
-_NLDI = "fetch_nhdplus_nldi_navigate"
+_NLDI = "usgs.nldi.navigation"
 
 
 @pytest.mark.parametrize("alias", ["point", "location", "coordinate", "coordinates", "lat_lon", "latlon"])
@@ -497,7 +497,7 @@ def test_nhdplus_nldi_distance_km_alias(alias: str) -> None:
 
 
 
-_STATSGO = "fetch_statsgo_soils"
+_STATSGO = "usgs.statsgo"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -522,7 +522,7 @@ def test_statsgo_soils_timeout_alias(alias: str) -> None:
 
 
 
-_HRRR_SMOKE = "fetch_hrrr_smoke"
+_HRRR_SMOKE = "noaa.hrrr_smoke"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -555,7 +555,7 @@ def test_hrrr_smoke_cycle_alias(alias: str) -> None:
 
 
 
-_3DEP = "fetch_3dep_extra"
+_3DEP = "usgs.three_dep.resolution_tiers"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
@@ -587,7 +587,7 @@ def test_3dep_extra_timeout_alias(alias: str) -> None:
 
 
 
-_CANOPY = "fetch_usfs_canopy_fuels"
+_CANOPY = "landfire.lf2022.canopy_fuels"
 
 
 @pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])

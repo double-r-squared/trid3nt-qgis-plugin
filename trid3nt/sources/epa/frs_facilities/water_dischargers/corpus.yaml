@@ -1,0 +1,25 @@
+id: epa.frs_facilities.water_dischargers
+docstring: 'Water dischargers: the publisher''s Water dischargers dataset for the
+  requested area. Use this source when the user asks for water features or context.
+  Give bbox as (west, south, east, north) in longitude and latitude (EPSG:4326). The
+  QGIS session opens a live provider layer for map context; it does not materialise
+  features for analysis. The service is authoritative for its own coverage and attributes;
+  the request needs a live QGIS session.'
+caveats:
+- EPA Facility Registry Service program-interest points via the public NEPAssist MapServer,
+  opened as a live map overlay; facility_program selects ONE program layer (tri/water/hazwaste/air/brownfields/superfund)
+  - the prior 'frs' union of five layers into one output has no single-uri equivalent,
+  so a caller wanting all five opens each program in turn
+- the layer is drawn by QGIS from the service, so its features are on the map but
+  not in the case store and no analysis reads them
+- 'model-callable, not matched: exposure-facility points, not one of the seventeen
+  matched data classes'
+intents:
+- water epa frs facilities
+- show water in the area
+- find water near the region
+- find Water dischargers for my study area
+- map Water dischargers in the selected region
+- get the published Water dischargers data
+- where can I find Water dischargers records
+- search for Water dischargers in this area

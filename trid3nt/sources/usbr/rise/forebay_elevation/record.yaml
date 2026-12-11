@@ -1,0 +1,95 @@
+id: usbr.rise.forebay_elevation
+stac_id: usbr/rise/forebay-elevation
+types:
+- data_class: water level series
+  extent:
+    kind: stations
+    note: USBR Bureau of Reclamation reservoirs and dams across the 17 western states its regions operate in; a
+      river reach with no Reclamation project has no station on it at all
+    read_from: usbr_hydromet.stations
+geometry: point
+units: ft
+quantity: forebay_elevation
+area_independent: null
+resolution_m: null
+vertical_datum: record
+provenance: measured
+window:
+  series: true
+  max_span_days: 1830.0
+  cadence: daily samples
+reach_km: 20
+footprint:
+- - - -125.0
+    - 26.0
+  - - -94.0
+    - 26.0
+  - - -94.0
+    - 49.0
+  - - -125.0
+    - 49.0
+access:
+  schema_version: v1
+  source_class: usbr_hydromet
+  error_prefix: USBR_HYDROMET
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_RECORD
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    location:
+      url: https://data.usbr.gov/rise/api/location
+    host:
+      url: https://data.usbr.gov
+    result:
+      url: https://data.usbr.gov/rise/api/result
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    station:
+      type: str
+      required: true
+    start_date:
+      type: iso_date
+      required: true
+    end_date:
+      type: iso_date
+      required: true
+      max_range_days: 1830
+  hooks:
+    resolve_build: usbr_hydromet.resolve_build
+    resolve_parse: usbr_hydromet.resolve_parse
+    build_request: usbr_hydromet.build_request
+    parse_response: usbr_hydromet.parse_response
+  normalize:
+    crs: EPSG:4326
+    datum: null
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    display_name: USBR reservoir forebay elevation
+    style:
+      kind: reference
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_station
+    overhead_kb: 30.0
+    floor_mb: 0.03
+  fields:
+    site:
+      field: _id
+    site_name:
+      field: locationName
+    datum:
+      field: verticalDatum._id
+    value:
+      field: forebay_elevation_ft
+      unit: ft
+    series:
+      field: series
+      time_key: dateTime
+      value_key: result
+      unit: ft

@@ -94,11 +94,11 @@ async def test_circuit_breaker_trips_on_third_failure_and_short_circuits_fourth(
 
     invoke_call_count = {"n": 0}
 
-    # Every round requests fetch_dem (identical tool+args -> the loop watchdog
+    # Every round requests usgs.three_dep.one_3_arcsec (identical tool+args -> the loop watchdog
     # eventually fail-stops the runaway after the breaker has tripped).
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": [0, 0, 1, 1]}, f"call-{i}"
+            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, f"call-{i}"
         )
     )
 
@@ -160,13 +160,13 @@ async def test_circuit_breaker_trips_on_third_failure_and_short_circuits_fourth(
 
 def test_summarize_circuit_breaker_error_emits_wave49_envelope():
     """``summarize_tool_result`` emits the typed envelope for CircuitBreakerError."""
-    err = CircuitBreakerError("fetch_dem", 55.0)
-    summary = summarize_tool_result("fetch_dem", None, error=err)
+    err = CircuitBreakerError("usgs.three_dep.one_3_arcsec", 55.0)
+    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=err)
     assert summary["status"] == "error"
     assert summary["error_code"] == "CIRCUIT_BREAKER_TRIPPED"
     assert summary["retryable"] is False
     assert summary["error_type"] == "CircuitBreakerError"
-    assert "fetch_dem" in summary["message"]
+    assert "usgs.three_dep.one_3_arcsec" in summary["message"]
     # Legacy alias preserved.
     assert "error" not in summary
 
@@ -185,18 +185,18 @@ def test_summarize_circuit_breaker_error_is_json_serializable():
 def test_circuit_breaker_success_after_auto_close_resets_counter():
     """After cooldown expiry, record_success resets counter to clean slate."""
     cb = ToolCircuitBreaker(threshold=2, cooldown_s=0.05)
-    cb.record_failure("fetch_dem")
-    cb.record_failure("fetch_dem")
-    assert cb.is_tripped("fetch_dem") is True
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    cb.record_failure("usgs.three_dep.one_3_arcsec")
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
     # Wait for cooldown to expire.
     time.sleep(0.1)
-    assert cb.is_tripped("fetch_dem") is False
+    assert cb.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
     # Success should be a clean reset.
-    cb.record_success("fetch_dem")
-    assert cb._consecutive_failures.get("fetch_dem", 0) == 0
-    assert cb._cooldown_until.get("fetch_dem") is None
+    cb.record_success("usgs.three_dep.one_3_arcsec")
+    assert cb._consecutive_failures.get("usgs.three_dep.one_3_arcsec", 0) == 0
+    assert cb._cooldown_until.get("usgs.three_dep.one_3_arcsec") is None
 
 
 
@@ -208,11 +208,11 @@ def test_circuit_breaker_is_per_session():
 
     # Trip the breaker in session A.
     for _ in range(3):
-        state_a.circuit_breaker.record_failure("fetch_dem")
+        state_a.circuit_breaker.record_failure("usgs.three_dep.one_3_arcsec")
 
-    assert state_a.circuit_breaker.is_tripped("fetch_dem") is True
+    assert state_a.circuit_breaker.is_tripped("usgs.three_dep.one_3_arcsec") is True
     # Session B is completely clean.
-    assert state_b.circuit_breaker.is_tripped("fetch_dem") is False
+    assert state_b.circuit_breaker.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
 # Oklahoma-tornado bug: arg errors through the full server path
@@ -240,7 +240,7 @@ async def test_arg_errors_through_server_do_not_trip_breaker(fake_llm):
     def _next_turn(_i, _c):
         if invoke_count["n"] < N_BAD + 1:
             return _make_fake_chunk_with_function_call(
-                "fetch_storm_events_db",
+                "noaa.ncei.storm_events",
                 {"year": 2013, "state": "Oklahoma"},
                 f"call-{invoke_count['n']}",
             )
@@ -273,9 +273,9 @@ async def test_arg_errors_through_server_do_not_trip_breaker(fake_llm):
         )
 
     # The breaker must NEVER have tripped despite N_BAD > threshold arg errors.
-    assert state.circuit_breaker.is_tripped("fetch_storm_events_db") is False
+    assert state.circuit_breaker.is_tripped("noaa.ncei.storm_events") is False
     assert state.circuit_breaker._consecutive_failures.get(
-        "fetch_storm_events_db", 0
+        "noaa.ncei.storm_events", 0
     ) == 0, "arg errors must not load the trip counter"
     # The corrected call (N_BAD+1) was reached — the breaker never blocked it.
     assert invoke_count["n"] >= N_BAD + 1, (
@@ -298,19 +298,19 @@ async def test_circuit_breaker_error_not_counted_as_additional_failure(fake_llm)
     state = SessionState(session_id=new_ulid())
     threshold = state.circuit_breaker.threshold
     for _ in range(threshold):
-        state.circuit_breaker.record_failure("fetch_dem")
-    assert state.circuit_breaker.is_tripped("fetch_dem") is True
+        state.circuit_breaker.record_failure("usgs.three_dep.one_3_arcsec")
+    assert state.circuit_breaker.is_tripped("usgs.three_dep.one_3_arcsec") is True
 
     # Record the original deadline.
-    deadline_before = state.circuit_breaker._cooldown_until.get("fetch_dem")
+    deadline_before = state.circuit_breaker._cooldown_until.get("usgs.three_dep.one_3_arcsec")
 
-    # Two more turns where the model keeps trying fetch_dem, both short-circuited.
+    # Two more turns where the model keeps trying usgs.three_dep.one_3_arcsec, both short-circuited.
     invoked = {"n": 0}
 
-    # Rounds 0,1 request fetch_dem (short-circuited); round 2 narrates.
+    # Rounds 0,1 request usgs.three_dep.one_3_arcsec (short-circuited); round 2 narrates.
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": [0, 0, 1, 1]}, f"call-{i + 1}"
+            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, f"call-{i + 1}"
         )
         if i < 2
         else _make_fake_chunk_with_text("The DEM service is unavailable.")
@@ -339,7 +339,7 @@ async def test_circuit_breaker_error_not_counted_as_additional_failure(fake_llm)
     # The deadline should be unchanged (no extra record_failure calls that would
     # normally reset it to a later time... but since record_failure returns
     # early when already tripped, the deadline is preserved as-is).
-    deadline_after = state.circuit_breaker._cooldown_until.get("fetch_dem")
+    deadline_after = state.circuit_breaker._cooldown_until.get("usgs.three_dep.one_3_arcsec")
     assert deadline_before == deadline_after, (
         "Deadline was mutated by extra record_failure calls on already-tripped breaker"
     )

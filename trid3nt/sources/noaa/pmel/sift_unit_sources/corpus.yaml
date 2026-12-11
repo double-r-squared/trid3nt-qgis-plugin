@@ -1,0 +1,32 @@
+id: noaa.pmel.sift_unit_sources
+docstring: "NOAA SIFT tsunami unit sources by name -> the subfault geometry of a scenario's building blocks.\n\n\
+  What it does:\n    Reads NOAA PMEL's published SIFT unit-source table and returns the rows named:\n    each is\
+  \ one rectangular subfault (100 km x 50 km) with its position, strike,\n    dip, depth and rake, at a unit slip.\
+  \ A scenario earthquake is a slip in metres\n    on each unit source it names; the Okada displacement of the sum\
+  \ is its\n    sea-floor deformation.\n\nWhen to use:\n    - A published tsunami scenario names SIFT unit sources\
+  \ and the slip on each\n      (\"ASCE_SIFT_Region2: acsza57 35 m, acszb57 35 m ...\"), and the run needs their\n\
+  \      subfaults to make the initial sea-floor deformation.\n    - \"which SIFT unit sources lie along the Cascadia\
+  \ subduction zone\".\n\nWhen NOT to use:\n    - A rupture described by a finite-fault model or by its own fault\
+  \ parameters: state\n      those subfaults directly.\n    - A historical event's slip distribution: this table\
+  \ has unit slips only.\n\nParameters:\n    names: the unit-source names to read, such as ``[\"acsza57\", \"acszb57\"\
+  ]``; a name\n        the table does not hold refuses naming it.\n\nReturns:\n    a JSON-compatible dict with ``unit_sources``\
+  \ (name to ``longitude`` east degrees,\n    ``latitude``, ``slip_m``, ``strike``, ``dip``, ``depth_km``, ``length_km``,\n\
+  \    ``width_km``, ``rake``) and ``source``.\n\nCross-tool dependencies:\n    - Composes WITH: the GeoClaw ``SiftFault``\
+  \ composite.\n    - Upstream data source: NOAA PMEL SIFT / ComMIT (https://sift.pmel.noaa.gov/ComMIT/).\n\nCache:\
+  \ ``ttl_class=\"static-30d\"``.\n\nErrors:\n    - ``SIFT_INPUT_INVALID``: no name, or a name the table does not\
+  \ hold.\n    - ``SIFT_UPSTREAM_ERROR``: the table could not be read.\n\nTier-1 free. No API key."
+caveats:
+- 'model-callable, not matched: a unit source is a scenario''s building block and never a measurement a slot matches,
+  so it carries no coverage row'
+- longitude is east longitude (0 to 360) as NOAA publishes it; subtract 360 to read it west of Greenwich
+- length, width and depth are kilometres, slip is the unit slip in metres, strike, dip and rake are degrees; the
+  depth is that of the subfault's top edge
+- 'the table gives each unit source''s geometry only: how much it slips in a scenario, and the rigidity the moment
+  is computed with, are the scenario''s'
+intents:
+- NOAA SIFT tsunami unit sources for a Cascadia subduction zone scenario
+- the subfault geometry of SIFT unit source acsza57
+- which fault patches does the ASCE tsunami scenario slip
+- get the unit source table for a tsunami earthquake scenario by name
+- NOAA PMEL propagation database unit sources strike dip depth and rake
+search_intents: []

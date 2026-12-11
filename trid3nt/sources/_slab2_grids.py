@@ -156,7 +156,7 @@ def blocks_from_record(record: Mapping[str, Any]) -> list[Zone]:
                      np.array(z["lats"], dtype=float), grid(z["depth_km"]), grid(z["strike"]), grid(z["dip"]))
                 for z in zones]
     except (KeyError, TypeError, ValueError) as exc:
-        raise SlabError(f"the slab record is not the one fetch_slab_geometry returns: {exc!r}") from exc
+        raise SlabError(f"the slab record is not the one usgs.slab2 returns: {exc!r}") from exc
 
 
 def _read(zone: Zone, lon: float, lat: float) -> tuple[float, float, float] | None:

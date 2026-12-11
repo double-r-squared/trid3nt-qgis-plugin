@@ -351,7 +351,7 @@ def test_the_gauge_row_says_which_column_carries_a_temperature() -> None:
     import trid3nt_server.main as main
 
     main._import_tools_registry()
-    row = next(r for r in registration.get_spec("fetch_usgs_nwis_gauges").coverage
+    row = next(r for r in registration.get_spec("usgs.nwis.iv").coverage
                if r.data_class == "water quality sample")
     gauge = {"type": "Feature",
              "geometry": {"type": "Point", "coordinates": [-122.67, 45.51]},
@@ -397,7 +397,7 @@ def test_a_reading_is_stamped_by_the_time_member_its_source_maps() -> None:
     reading is dated by the mapped field, lifted by the row's zero, and read at the moment asked."""
     from trid3nt.sources._router.registration import get_spec
 
-    row = next(r for r in get_spec("fetch_nws_river_forecast").coverage
+    row = next(r for r in get_spec("noaa.nwps.gauges").coverage
                if r.data_class == "water level series")
     gauge = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-122.67, 45.51]},
              "properties": {"lid": "PRTO3", "fcst_stage_ft": 6.1, "gauge_datum_ft": 10.0,
@@ -445,9 +445,9 @@ def test_a_usgs_gauge_is_named_by_its_site_no() -> None:
              / "etowah_bbox_2026-09-21.fgb")
     from trid3nt.sources._router import registration
 
-    row = next(r for r in registration.get_spec("fetch_usgs_nwis_gauges").coverage
+    row = next(r for r in registration.get_spec("usgs.nwis.iv").coverage
                if r.data_class == "water level series")
     found = observation(str(layer), near=[-84.978229605, 34.207328998], fields=row.fields,
-                        producer="fetch_usgs_nwis_gauges", at="2026-09-21T23:00:00Z")
+                        producer="usgs.nwis.iv", at="2026-09-21T23:00:00Z")
     assert found.site_name == "ETOWAH RIVER NEAR KINGSTON,GA"
     assert found.site_id == "02395000"

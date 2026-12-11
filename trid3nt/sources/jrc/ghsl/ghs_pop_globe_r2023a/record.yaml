@@ -1,0 +1,90 @@
+id: jrc.ghsl.ghs_pop_globe_r2023a
+stac_id: jrc/ghsl/ghs-pop-globe-r2023a
+types:
+- data_class: exposure
+  extent:
+    kind: surface
+    note: the JRC GHS-POP R2023A global grid, the same envelope its own tile grid states
+geometry: raster
+units: persons_per_cell
+quantity: null
+area_independent: null
+resolution_m: 100.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2020-01-01'
+reach_km: null
+footprint:
+- - - -180.0
+    - -60.0
+  - - 180.0
+    - -60.0
+  - - 180.0
+    - 84.0
+  - - -180.0
+    - 84.0
+access:
+  schema_version: v1
+  source_class: ghsl_population
+  error_prefix: GHSL_POPULATION
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: EMPTY
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/GHS_POP_E2020_GLOBE_R2023A_4326_3ss/V1-0/
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    epoch:
+      type: int
+      required: false
+      default: 2020
+      min: 2020
+      max: 2020
+  ingest:
+    access: fixed_tile_grid
+    fixed_tile_grid:
+      tile_deg: 10.0
+      lon_offset: -0.00791625
+      top_offset: -0.900417
+      coverage_bbox:
+      - -180.0
+      - -60.0
+      - 180.0
+      - 84.0
+      max_pixels: 60000000
+      negative_is_nodata: true
+      url_template: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/GHS_POP_E2020_GLOBE_R2023A_4326_3ss/V1-0/tiles/GHS_POP_E2020_GLOBE_R2023A_4326_3ss_V1_0_R{r}_C{c}.zip
+      member_template: GHS_POP_E2020_GLOBE_R2023A_4326_3ss_V1_0_R{r}_C{c}.tif
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    style:
+      kind: continuous
+      ramp: magma
+      units: people/km^2
+      scale:
+        policy: fixed
+        range:
+        - 0
+        - 250
+        transform: linear
+    emit_bbox: true
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 4.0
+    floor_mb: 0.2

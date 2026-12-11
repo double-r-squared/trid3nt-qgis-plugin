@@ -1,4 +1,4 @@
-"""``fetch_wfigs_incident``: a record-returning fold.
+"""``nifc.wfigs.incident_locations``: a record-returning fold.
 
 The PURE hooks - state and pad validation, the token-OR clause build, the ordered
 two-endpoint plans and the best-feature discovery record - plus the short-circuit
@@ -20,12 +20,12 @@ from trid3nt.sources._router.errors import (
     RouterInputError,
 )
 from trid3nt.sources._router.executors import http_json
-from trid3nt.sources.hazard.fetch_wfigs_incident import hooks as wfh
+from trid3nt.sources.nifc.wfigs.incident_locations import hooks as wfh
 from trid3nt.sources._router.spec import load_spec_from_path
 
 WFIGS_SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/hazard/fetch_wfigs_incident/record.yaml"
+    / "trid3nt/sources/nifc/wfigs/incident_locations/record.yaml"
 )
 _CURRENT = WFIGS_SPEC.endpoints["current"].url
 _YTD = WFIGS_SPEC.endpoints["year_to_date"].url
@@ -104,11 +104,11 @@ def test_wfigs_promoted_as_router_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_wfigs_incident"]
+    entry = SOURCE_ENTRIES["nifc.wfigs.incident_locations"]
     assert entry.metadata.source_class == "wfigs_incident"
     assert entry.metadata.ttl_class == "dynamic-1h"
     assert entry.metadata.cacheable is True
-    assert entry.fn.__module__.endswith("_promoted.fetch_wfigs_incident")
+    assert entry.fn.__module__.endswith("_promoted.nifc.wfigs.incident_locations")
 
 
 def test_wfigs_shape_is_record():

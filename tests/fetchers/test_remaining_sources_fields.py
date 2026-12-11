@@ -55,9 +55,9 @@ def _tags(row):
 # ---------------------------------------------------------------- faults
 
 def test_a_fault_keeps_the_gem_record_whole_and_produces_the_parsed_kinematics():
-    from trid3nt.sources.hazard.fetch_fault_sources import hooks as faults
+    from trid3nt.sources.gem.global_active_faults import hooks as faults
 
-    spec = _spec("fetch_fault_sources")
+    spec = _spec("gem.global_active_faults")
     found = faults.parse_response(spec, {"bbox": [-122.6, 37.2, -121.6, 38.0]}, [_bytes("gem_faults_excerpt.geojson")])
     diablo = next(f for f in found if f["properties"]["name"] == "Mount Diablo Thrust")
     assert diablo["properties"]["net_slip_rate"] == "(1.55,0.8,2.22)"
@@ -71,9 +71,9 @@ def test_a_fault_keeps_the_gem_record_whole_and_produces_the_parsed_kinematics()
 
 
 def test_a_fault_the_source_gives_no_rake_is_kept_with_every_field_and_the_reason():
-    from trid3nt.sources.hazard.fetch_fault_sources import hooks as faults
+    from trid3nt.sources.gem.global_active_faults import hooks as faults
 
-    spec = _spec("fetch_fault_sources")
+    spec = _spec("gem.global_active_faults")
     (ardrossan,) = faults.parse_response(spec, {"bbox": [138.0, -34.0, 138.5, -33.5]}, [_bytes("gem_faults_excerpt.geojson")])
     assert ardrossan["properties"]["reference"] == "Fault_slip_rates_A.doc"
     assert "average_rake" in ardrossan["produced"]["dropped_reason"] and ardrossan["produced"]["rake_deg"] is None
@@ -82,9 +82,9 @@ def test_a_fault_the_source_gives_no_rake_is_kept_with_every_field_and_the_reaso
 # ---------------------------------------------------------------- tsunamis
 
 def test_a_tsunami_event_keeps_every_field_ncei_returns():
-    from trid3nt.sources.hazard.fetch_tsunami_events import hooks as tsunami
+    from trid3nt.sources.noaa.ncei.tsunamis import hooks as tsunami
 
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     found = tsunami.parse_response(spec, {"observation_type": "events"}, [_bytes("ncei_tsunami_events_2011.json")])
     tohoku = next(f for f in found if f["properties"]["id"] == 5413)
     assert tohoku["properties"]["deathsTotal"] == 18423 and tohoku["properties"]["damageMillionsDollars"] == 220136.6
@@ -96,9 +96,9 @@ def test_a_tsunami_event_keeps_every_field_ncei_returns():
 
 
 def test_a_tsunami_runup_keeps_its_distance_and_source_fields():
-    from trid3nt.sources.hazard.fetch_tsunami_events import hooks as tsunami
+    from trid3nt.sources.noaa.ncei.tsunamis import hooks as tsunami
 
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     found = tsunami.parse_response(spec, {"observation_type": "runups"}, [_bytes("ncei_tsunami_runups_2011.json")])
     assert found[0]["properties"]["distFromSource"] == pytest.approx(243.13139693547646)
     assert found[0]["properties"]["sourceCauseCode"] == 1 and found[0]["properties"]["area"] == "MIYAGI"
@@ -108,9 +108,9 @@ def test_a_tsunami_runup_keeps_its_distance_and_source_fields():
 # ---------------------------------------------------------------- volcanoes
 
 def test_a_volcano_keeps_both_hans_records_whole_and_produces_its_ranks():
-    from trid3nt.sources.hazard.fetch_usgs_volcano_alerts import hooks as volcano
+    from trid3nt.sources.usgs.hans.volcano_alerts import hooks as volcano
 
-    spec = _spec("fetch_usgs_volcano_alerts")
+    spec = _spec("usgs.hans.volcano_alerts")
     found = volcano.parse_response(spec, {}, [_bytes("hans_monitored_volcanoes.json"), _bytes("hans_us_volcanoes.json")])
     assert len(found) == 3
     first = found[0]
@@ -130,7 +130,7 @@ def test_the_ibtracs_excerpt_keeps_every_column_and_an_ehydro_item_its_whole_ind
     from trid3nt.sources._router.executors import features
 
     monkeypatch.setattr(features, "_path", lambda _s, _r, _u: str(_FIX / "ibtracs_idalia_2023_excerpt.csv"))
-    _data, frame = _written_bytes(features.execute(_spec("fetch_storm_tracks_ibtracs"), {"bbox": (-90.0, 16.0, -80.0, 30.0)}))
+    _data, frame = _written_bytes(features.execute(_spec("noaa.ncei.ibtracs"), {"bbox": (-90.0, 16.0, -80.0, 30.0)}))
     assert len(frame) == 9 and {"DIST2LAND", "WMO_AGENCY", "TRACK_TYPE"} <= set(frame.columns)
     assert not {"wind_kt", "pres_mb", "category_label"} & set(frame.columns)
     item = json.loads(_bytes("ehydro_index_feature.json"))["features"][0]
@@ -159,9 +159,9 @@ def _inside(body):
 
 @pytest.mark.parametrize("name,mirror", [("nhd_waterbody_hr.json", "hr"), ("nhd_waterbody_medium.json", "medium")])
 def test_a_waterbody_keeps_the_nhd_record_whole_under_one_spelling_of_its_names(name, mirror):
-    from trid3nt.sources.hydrology.fetch_nhd_waterbody_at_point import hooks as wb
+    from trid3nt.sources.usgs.nhdplus_hr.nhdwaterbody.at_seed import hooks as wb
 
-    spec = _spec("fetch_nhd_waterbody_at_point")
+    spec = _spec("usgs.nhdplus_hr.nhdwaterbody.at_seed")
     body = _bytes(name)
     (feature,) = wb.parse_response(spec, {"seed_point": _inside(body), "search_distance_km": 2.0}, [body])
     props = feature["properties"]
@@ -179,12 +179,12 @@ def test_a_waterbody_keeps_the_nhd_record_whole_under_one_spelling_of_its_names(
 def test_a_flowline_keeps_the_properties_nldi_serves(monkeypatch):
     import dataretrieval.nldi as nldi
 
-    from trid3nt.sources.hydrology.fetch_nhdplus_nldi_navigate import hooks as walk
+    from trid3nt.sources.usgs.nldi.navigation import hooks as walk
 
     served = json.loads(_bytes("nldi_flowlines_comid13294314.json"))
     monkeypatch.setattr(nldi, "_query_nldi", lambda url, query: served)
     monkeypatch.setattr(nldi, "_AVAILABLE_DATA_SOURCES", None)
-    found = walk.features(_spec("fetch_nhdplus_nldi_navigate"), {"comid": 13294314, "direction": "DM", "distance_km": 3.0},
+    found = walk.features(_spec("usgs.nldi.navigation"), {"comid": 13294314, "direction": "DM", "distance_km": 3.0},
                           timeout_s=30.0)
     assert found[0]["properties"] == served["features"][0]["properties"] == {"nhdplus_comid": 13294314}
 
@@ -192,11 +192,11 @@ def test_a_flowline_keeps_the_properties_nldi_serves(monkeypatch):
 # ---------------------------------------------------------------- OSM
 
 def test_a_river_way_keeps_every_osm_tag_it_carries(monkeypatch):
-    from trid3nt.sources.hydrology.fetch_river_geometry import hooks as rivers
+    from trid3nt.sources.openstreetmap.waterways import hooks as rivers
 
     frame = _osm("waterway")
     monkeypatch.setattr(rivers, "overpass_features", lambda *_a, **_k: frame)
-    found = rivers.delegate(_spec("fetch_river_geometry"), {"bbox": [-95.95, 41.23, -95.90, 41.27]}, timeout_s=1.0)
+    found = rivers.delegate(_spec("openstreetmap.waterways"), {"bbox": [-95.95, 41.23, -95.90, 41.27]}, timeout_s=1.0)
     assert found
     for feature in found:
         way = feature["produced"]["osm_id"]
@@ -206,11 +206,11 @@ def test_a_river_way_keeps_every_osm_tag_it_carries(monkeypatch):
 
 
 def test_a_building_keeps_every_osm_tag_and_states_its_ids(monkeypatch):
-    from trid3nt.sources.socioeconomic.fetch_buildings import hooks as buildings
+    from trid3nt.sources.openstreetmap.buildings import hooks as buildings
 
     frame = _osm("buildings")
     monkeypatch.setattr(buildings, "overpass_features", lambda *_a, **_k: frame)
-    found = buildings.features(_spec("fetch_buildings"), {"bbox": [-95.936, 41.255, -95.931, 41.259]}, timeout_s=1.0)
+    found = buildings.features(_spec("openstreetmap.buildings"), {"bbox": [-95.936, 41.255, -95.931, 41.259]}, timeout_s=1.0)
     assert found
     for feature in found:
         ident = feature["produced"]["osm_id"]
@@ -222,9 +222,9 @@ def test_a_building_keeps_every_osm_tag_and_states_its_ids(monkeypatch):
 
 
 def test_osm_roads_points_and_edges_keep_their_tags(monkeypatch):
-    from trid3nt.sources.socioeconomic.fetch_osm_features import hooks as osmf
+    from trid3nt.sources.openstreetmap.features import hooks as osmf
 
-    spec = _spec("fetch_osm_features")
+    spec = _spec("openstreetmap.features")
     roads = _osm("roads")
     monkeypatch.setattr(osmf, "overpass_features", lambda *_a, **_k: roads)
     found = osmf.delegate(spec, {"feature": "roads", "bbox": [-95.936, 41.255, -95.931, 41.259],
@@ -245,7 +245,7 @@ def test_osm_roads_points_and_edges_keep_their_tags(monkeypatch):
 
 
 def test_the_osm_source_declares_no_column_projection():
-    assert "properties_by_param" not in (_spec("fetch_osm_features").ingest or {})
+    assert "properties_by_param" not in (_spec("openstreetmap.features").ingest or {})
 
 
 # ---------------------------------------------------------------- field boundaries
@@ -253,9 +253,9 @@ def test_the_osm_source_declares_no_column_projection():
 def test_a_field_keeps_every_column_of_the_fiboa_file(monkeypatch):
     import fsspec
 
-    from trid3nt.sources.socioeconomic.fetch_field_boundaries import hooks as fields
+    from trid3nt.sources.fiboa.field_boundaries import hooks as fields
 
-    spec = _spec("fetch_field_boundaries")
+    spec = _spec("fiboa.field_boundaries")
 
     class _Fs:
         def open(self, url):
@@ -272,9 +272,9 @@ def test_a_field_keeps_every_column_of_the_fiboa_file(monkeypatch):
 # ---------------------------------------------------------------- usSEABED
 
 def test_a_seabed_sample_keeps_every_column_with_the_services_sentinels_null():
-    from trid3nt.sources.ocean.fetch_usseabed import hooks as seabed
+    from trid3nt.sources.usgs.usseabed import hooks as seabed
 
-    spec = _spec("fetch_usseabed")
+    spec = _spec("usgs.usseabed")
     found = seabed.parse_response(spec, {}, [_bytes("usseabed_chesapeake_ext_excerpt.zip")])
     assert len(found) == 12
     first = found[0]["properties"]
@@ -290,9 +290,9 @@ def test_a_seabed_sample_keeps_every_column_with_the_services_sentinels_null():
 
 def test_a_bed_sample_keeps_the_station_record_and_every_result_row(monkeypatch):
     from trid3nt.sources._router.hooks import dataretrieval
-    from trid3nt.sources.hydrology.fetch_nwis_bed_material import hooks as bed
+    from trid3nt.sources.wqp.bed_material import hooks as bed
 
-    spec = _spec("fetch_nwis_bed_material")
+    spec = _spec("wqp.bed_material")
     sites = pd.read_csv(_FIX / "wqp_bed_material_sites.csv")
     results = pd.read_csv(_FIX / "wqp_bed_material_results.csv")
     monkeypatch.setattr(dataretrieval, "retrieve",
@@ -315,9 +315,9 @@ def test_a_bed_sample_keeps_the_station_record_and_every_result_row(monkeypatch)
 
 def test_an_lter_entity_keeps_every_column_in_the_window():
     """The entity is the documented delimited shape stated by hand: EDI's service answers no public request from this host."""
-    from trid3nt.sources.hydrology.fetch_lter_records import hooks as lter
+    from trid3nt.sources.edi.lter_data_packages import hooks as lter
 
-    spec = _spec("fetch_lter_records")
+    spec = _spec("edi.lter_data_packages")
     text = "\n".join(["Date\tSite\tDischarge\tDischarge_flag\tNote",
                       "2020-01-01\tA\t1.5\tok\tfirst", "2020-01-02\tA\t2.5\tok\t", "2020-01-03\tB\tNA\tbad\tlast"])
     record = lter.build_record(spec, {"package_id": "knb-lter-cwt.3037.19", "_delimiter": "\t", "_skip": 1,
@@ -331,9 +331,9 @@ def test_an_lter_entity_keeps_every_column_in_the_window():
 # ---------------------------------------------------------------- epicentre and moment tensor
 
 def test_the_epicentre_record_keeps_every_event_property_and_the_origin_products():
-    from trid3nt.sources.hazard.fetch_earthquake_epicentre import hooks as epicentre
+    from trid3nt.sources.usgs.comcat.origin import hooks as epicentre
 
-    record = epicentre.record(_spec("fetch_earthquake_epicentre"), {"event_id": "us6000qw60"},
+    record = epicentre.record(_spec("usgs.comcat.origin"), {"event_id": "us6000qw60"},
                               [_bytes("comcat_event_us6000qw60.json")])
     assert (record["mag"], record["magType"], record["status"], record["alert"], record["sig"]) == (8.8, "mww", "reviewed", "red", 2114)
     assert record["time"] == 1753831492483 and record["origin_time"] == "2025-07-29T23:24:52.483000Z"
@@ -344,9 +344,9 @@ def test_the_epicentre_record_keeps_every_event_property_and_the_origin_products
 
 
 def test_a_moment_tensor_solution_keeps_its_product_and_the_numbers_read_off_it():
-    from trid3nt.sources.hazard.fetch_moment_tensor import hooks as tensor
+    from trid3nt.sources.usgs.comcat.moment_tensor import hooks as tensor
 
-    record = tensor.record(_spec("fetch_moment_tensor"), {"event_id": "us6000qw60"}, [_bytes("comcat_event_us6000qw60.json")])
+    record = tensor.record(_spec("usgs.comcat.moment_tensor"), {"event_id": "us6000qw60"}, [_bytes("comcat_event_us6000qw60.json")])
     (solution,) = record["solutions"]
     assert solution["properties"]["derived-magnitude-type"] and solution["updateTime"] > 0
     assert solution["status"] and "contents" in solution and solution["type"] == "moment-tensor"
@@ -358,9 +358,9 @@ def test_a_moment_tensor_solution_keeps_its_product_and_the_numbers_read_off_it(
 # ---------------------------------------------------------------- FEMA declarations
 
 def test_the_declarations_are_returned_whole_with_no_county_aggregate():
-    from trid3nt.sources.hazard.fetch_openfema_disasters import hooks as fema
+    from trid3nt.sources.fema.openfema.disaster_declarations_summaries import hooks as fema
 
-    spec = _spec("fetch_openfema_disasters")
+    spec = _spec("fema.openfema.disaster_declarations_summaries")
     found = fema.parse_response(spec, {"state_code": "RI"}, [_bytes("openfema_declarations_ri.json")])
     raw = json.loads(_bytes("openfema_declarations_ri.json"))["DisasterDeclarationsSummaries"]
     assert len(found) == len(raw) == 6

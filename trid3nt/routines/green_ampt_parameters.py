@@ -137,7 +137,7 @@ def _read(layer: Any, name: str, scratch: str, units: tuple[str, ...] = ("percen
         raise OpsError(
             "GREEN_AMPT_FRACTION_MISSING",
             f"green_ampt_parameters needs the {name} raster as well as {', '.join(f for f in _FRACTIONS if f != name)}; "
-            f"fetch {name} (fetch_soilgrids with soil_property={name}) and name the layer it produced.")
+            f"fetch {name} (isric.soilgrids with soil_property={name}) and name the layer it produced.")
     if isinstance(layer, str):
         found = lookup_layer_for_handle(layer)
         if found is None:
@@ -244,7 +244,7 @@ def _silt(cells: Any, fractions: dict[str, Any], carbon: Any, values: dict[str, 
         return 0
     if carbon is None:
         note(f"{count} cells are the texture class silt, which Table 2 has no row for; their Saxton and Rawls (2006) values "
-             "need the soil's organic matter, and no organic carbon raster was given (fetch_soilgrids soil_property=soc "
+             "need the soil's organic matter, and no organic carbon raster was given (isric.soilgrids soil_property=soc "
              "over the same box and depth), so they are left nodata.")
         return 0
     organic_matter = carbon[0] / 10.0 * OM_PER_OC
@@ -275,7 +275,7 @@ async def green_ampt_parameters(sand: Any = None, silt: Any = None, clay: Any = 
     sand silt clay", "classify the soil texture and give me infiltration parameters", "effective porosity of this soil".
     New case layers; the inputs are not changed.
 
-    `sand`, `silt` and `clay` are case layer ids of percent rasters on ONE grid, as fetch_soilgrids returns them
+    `sand`, `silt` and `clay` are case layer ids of percent rasters on ONE grid, as isric.soilgrids returns them
     (soil_property sand, silt, clay at the same bbox and depth). Each cell takes its USDA texture class from the three
     fractions as given, and that class's mean parameters (Rawls, Brakensiek and Miller 1983). Silt-class cells, which
     that table lacks, take Saxton and Rawls (2006) and need `organic_carbon` (soil_property soc, g/kg, same grid).

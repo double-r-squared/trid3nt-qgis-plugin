@@ -68,8 +68,8 @@ def test_called_tools_only_add(warm_index):
 
 
 def test_a_data_source_a_case_accrued_is_never_declared_again(warm_index):
-    res = retrieve_visible_tools("show me the lightning over the storm", {"fetch_dem", "probe_point"}, DEFAULT_K)
-    assert "probe_point" in res and "fetch_dem" not in res
+    res = retrieve_visible_tools("show me the lightning over the storm", {"usgs.three_dep.one_3_arcsec", "probe_point"}, DEFAULT_K)
+    assert "probe_point" in res and "usgs.three_dep.one_3_arcsec" not in res
 
 
 def test_deterministic(warm_index):
@@ -210,20 +210,20 @@ _RECALL_FIXTURE = [
 
 #: A question in a data source's own words: it routes to the door, and the door's query names the source.
 _SOURCE_RECALL_FIXTURE = [
-    ("show me the lightning over this storm from GOES", "fetch_glm_lightning"),
-    ("total cloud cover over this lake from the GOES satellite cloud mask", "fetch_goes_cloud_cover"),
-    ("fetch high resolution aerial imagery for this area", "fetch_naip"),
-    ("get the NOAA SIFT unit sources for a tsunami earthquake scenario", "fetch_sift_unit_sources"),
-    ("the USGS slip model of the 2011 Tohoku earthquake by event id", "fetch_finite_fault"),
-    ("how much did each patch of the fault slip in the Kamchatka 2025 earthquake", "fetch_finite_fault"),
-    ("USGS moment tensor nodal planes and scalar moment of the 2025 Kamchatka earthquake", "fetch_moment_tensor"),
-    ("strike dip rake and centroid depth of a real earthquake by event id", "fetch_moment_tensor"),
-    ("where did the 2025 Kamchatka earthquake start, its catalogue epicentre", "fetch_earthquake_epicentre"),
-    ("hypocentre depth and origin time of a real earthquake by ComCat event id", "fetch_earthquake_epicentre"),
-    ("what is mean high water above NAVD88 at the nearest tide station", "fetch_noaa_coops_datums"),
-    ("find a CO-OPS station publishing both NAVD88 and MHW near this point", "fetch_noaa_coops_datums"),
-    ("what are the depth, strike and dip of the Cascadia subduction interface", "fetch_slab_geometry"),
-    ("how deep is the subduction slab under this point for a hypothetical megathrust earthquake", "fetch_slab_geometry"),
+    ("show me the lightning over this storm from GOES", "noaa.goes.glm"),
+    ("total cloud cover over this lake from the GOES satellite cloud mask", "noaa.goes.abi_l2_acmc"),
+    ("fetch high resolution aerial imagery for this area", "usda.naip"),
+    ("get the NOAA SIFT unit sources for a tsunami earthquake scenario", "noaa.pmel.sift_unit_sources"),
+    ("the USGS slip model of the 2011 Tohoku earthquake by event id", "usgs.comcat.finite_fault"),
+    ("how much did each patch of the fault slip in the Kamchatka 2025 earthquake", "usgs.comcat.finite_fault"),
+    ("USGS moment tensor nodal planes and scalar moment of the 2025 Kamchatka earthquake", "usgs.comcat.moment_tensor"),
+    ("strike dip rake and centroid depth of a real earthquake by event id", "usgs.comcat.moment_tensor"),
+    ("where did the 2025 Kamchatka earthquake start, its catalogue epicentre", "usgs.comcat.origin"),
+    ("hypocentre depth and origin time of a real earthquake by ComCat event id", "usgs.comcat.origin"),
+    ("what is mean high water above NAVD88 at the nearest tide station", "noaa.coops.datums"),
+    ("find a CO-OPS station publishing both NAVD88 and MHW near this point", "noaa.coops.datums"),
+    ("what are the depth, strike and dip of the Cascadia subduction interface", "usgs.slab2"),
+    ("how deep is the subduction slab under this point for a hypothetical megathrust earthquake", "usgs.slab2"),
 ]
 
 

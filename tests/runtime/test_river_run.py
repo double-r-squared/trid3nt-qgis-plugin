@@ -31,11 +31,11 @@ _WILLAMETTE_PORTLAND = [-122.669784, 45.518485]
 
 #: What each row answered for the asks below, recorded.
 _ANSWERS = {
-    ("fetch_nhd_water_surface", (-84.978229605, 34.207328998)): _SURFACE / "etowah_release_2km.fgb",
-    ("fetch_nhd_water_surface", (-84.72, 34.166)): _SURFACE / "allatoona_lake_3km.fgb",
-    ("fetch_nhdplus_nldi_navigate", (-84.978229605, 34.207328998)):
+    ("usgs.nhdplus_hr.nhdarea.at_seed", (-84.978229605, 34.207328998)): _SURFACE / "etowah_release_2km.fgb",
+    ("usgs.nhdplus_hr.nhdarea.at_seed", (-84.72, 34.166)): _SURFACE / "allatoona_lake_3km.fgb",
+    ("usgs.nldi.navigation", (-84.978229605, 34.207328998)):
         _FIXTURES / "nhdplus_nldi" / "etowah_release_dm_2km.fgb",
-    ("fetch_nhd_waterbody_at_point", (-84.72, 34.166)): _BODIES / "allatoona_lake.fgb",
+    ("usgs.nhdplus_hr.nhdwaterbody.at_seed", (-84.72, 34.166)): _BODIES / "allatoona_lake.fgb",
 }
 
 
@@ -89,7 +89,7 @@ def test_a_bare_release_in_a_river_meshes_the_reach_walked_downstream(asked):
     env = fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={})
     found = asyncio.run(fill._matched(env, _domain_row(2.0)))
     assert [runner for runner, _ in asked] == [
-        "fetch_nhd_water_surface", "fetch_nhd_water_surface", "fetch_nhdplus_nldi_navigate"]
+        "usgs.nhdplus_hr.nhdarea.at_seed", "usgs.nhdplus_hr.nhdarea.at_seed", "usgs.nldi.navigation"]
     assert asked[2][1]["distance_km"] == 2.0
     assert "centerline" in found.companions
     assert sorted(run.type for run in found.runs) == ["inflow", "outflow"]
@@ -125,7 +125,7 @@ def test_plan_declares_the_domain_without_its_internal_asides(asked, monkeypatch
     assert "m.domain " in script
     assert "domain_water" not in script and "domain_banks" not in script
     assert [runner for runner, _ in asked] == [
-        "fetch_nhd_water_surface", "fetch_nhd_water_surface", "fetch_nhdplus_nldi_navigate"]
+        "usgs.nhdplus_hr.nhdarea.at_seed", "usgs.nhdplus_hr.nhdarea.at_seed", "usgs.nldi.navigation"]
 
 
 def test_strict_plan_replays_asides_with_the_domains_permission(asked, monkeypatch, tmp_path):
@@ -194,8 +194,8 @@ def test_internal_aside_fetch_replays_through_the_case_lock(monkeypatch, tmp_pat
             assert calls == calls_before
             assert len(pinned) == 2
             assert set(env.choices) == set(again.choices) == {"domain"}
-            assert env.sources["domain_water"] == again.sources["domain_water"] == "fetch_nhd_water_surface"
-            assert env.sources["domain_banks"] == again.sources["domain_banks"] == "fetch_nhd_water_surface"
+            assert env.sources["domain_water"] == again.sources["domain_water"] == "usgs.nhdplus_hr.nhdarea.at_seed"
+            assert env.sources["domain_banks"] == again.sources["domain_banks"] == "usgs.nhdplus_hr.nhdarea.at_seed"
     finally:
         reset_domain(token)
 
@@ -205,7 +205,7 @@ def test_a_bare_point_on_a_reservoir_on_a_river_is_a_lake_run(asked):
     env = fill._Env(run={"release": list(_ALLATOONA_LAKE)}, data={})
     row = _domain_row(3.0)
     assert asyncio.run(fill._kind_of_the_water_under(env, row)).kind == "waterbody"
-    assert [runner for runner, _ in asked] == ["fetch_nhd_water_surface", "fetch_nhd_waterbody_at_point"]
+    assert [runner for runner, _ in asked] == ["usgs.nhdplus_hr.nhdarea.at_seed", "usgs.nhdplus_hr.nhdwaterbody.at_seed"]
 
 
 @pytest.mark.parametrize("kind_hint", [None, "river"])
@@ -215,7 +215,7 @@ def test_a_lake_run_s_domain_is_the_waterbody_it_stands_in(asked, kind_hint):
     env = fill._Env(run={"release": seed}, data={})
     found = asyncio.run(fill._matched(env, _domain_row(3.0)))
     assert [runner for runner, _ in asked] == [
-        "fetch_nhd_water_surface", "fetch_nhd_waterbody_at_point", "fetch_nhd_waterbody_at_point"]
+        "usgs.nhdplus_hr.nhdarea.at_seed", "usgs.nhdplus_hr.nhdwaterbody.at_seed", "usgs.nhdplus_hr.nhdwaterbody.at_seed"]
     from shapely.geometry import Point, shape
 
     from trid3nt.inputs.geometry import read_geometry_doc
@@ -225,7 +225,7 @@ def test_a_lake_run_s_domain_is_the_waterbody_it_stands_in(asked, kind_hint):
     # The 3 km search box is smaller than the mapped reservoir.
     assert shape(found.geometry).area == pytest.approx(lake.area, rel=1e-3)
     assert "centerline" not in found.companions
-    assert not any(runner == "fetch_nhdplus_nldi_navigate" for runner, _ in asked)
+    assert not any(runner == "usgs.nldi.navigation" for runner, _ in asked)
 
 
 def test_a_typed_pick_is_read_and_the_water_under_it_never_asked(asked):
@@ -265,7 +265,7 @@ def test_auto_refuses_a_river_run_whose_reach_nobody_states(asked, mode):
     assert refused.value.error_code == "REACH_LENGTH_UNSTATED"
     assert "reach_length_km is unstated" in str(refused.value)
     # NLDI's own default walk is never taken in its place.
-    assert [runner for runner, _ in asked] == ["fetch_nhd_water_surface"]
+    assert [runner for runner, _ in asked] == ["usgs.nhdplus_hr.nhdarea.at_seed"]
     assert mode["cards"] == []
 
 
@@ -278,7 +278,7 @@ def test_a_person_reviewing_is_asked_the_reach_and_the_river_is_walked_that_far(
     assert row.name == "reach_length_km" and row.value is None and row.units == "km"
     assert "walked downstream" in row.desc
     assert env.run["reach_length_km"] == 2.0
-    assert [kw["distance_km"] for runner, kw in asked if runner == "fetch_nhdplus_nldi_navigate"] == [2.0]
+    assert [kw["distance_km"] for runner, kw in asked if runner == "usgs.nldi.navigation"] == [2.0]
     assert "centerline" in found.companions
 
 

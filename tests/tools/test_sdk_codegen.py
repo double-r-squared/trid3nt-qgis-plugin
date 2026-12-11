@@ -136,7 +136,7 @@ def test_case_plan_reads_an_earlier_routine_output(monkeypatch, tmp_path, kind, 
 @pytest.mark.parametrize(("values", "code"), [
     ({"spill_duration_s": -1}, "GATE_INPUT_REQUIRED"),
     ({"bed": {"source": "fetch_unregistered"}}, "DATA_NEED_UNMATCHED"),
-    ({"bed": {"source": "fetch_dem", "bbox": [0]}}, "DEM_INPUT_INVALID"),
+    ({"bed": {"source": "usgs.three_dep.one_3_arcsec", "bbox": [0]}}, "DEM_INPUT_INVALID"),
 ])
 def test_invalid_lines_refuse_without_a_script(tmp_path, values, code):
     from trid3nt.assist.codegen import check_lines
@@ -152,10 +152,10 @@ def test_fetched_input_renders_its_named_request_and_rank(tmp_path):
 
     options = {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]}
     form = Form({}, ready=True, deck=Staged("RUN", {}, "from-harness"), checked=True,
-                choices={"bed": (SourceRequest("fetch_dem", 2, 3, options),)})
+                choices={"bed": (SourceRequest("usgs.three_dep.one_3_arcsec", 2, 3, options),)})
     script = codegen.check_lines("modflow_water_table", {}, form, case_dir=tmp_path)
     assert script.check_code == "CODEGEN_LINE_CHECKED"
-    assert f"m.bed = {{'source': 'fetch_dem', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
+    assert f"m.bed = {{'source': 'usgs.three_dep.one_3_arcsec', 'bbox': {options['bbox']!r}}}  # ranked 2 of 3" in script.text
 
 
 @pytest.mark.parametrize("replay_digest", ["from-harness", "different"])
@@ -171,7 +171,7 @@ def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, 
     async def filled(self, warning):
         state = Fill(self._workflow, model=self._named())
         production(state).choices["bed"] = [SourceRequest(
-            "fetch_dem", 2, 3, {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]})]
+            "usgs.three_dep.one_3_arcsec", 2, 3, {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]})]
         return state, Staged("RUN", {}, "from-harness"), None
 
     monkeypatch.setattr(Model, "_filling", filled)
@@ -220,16 +220,16 @@ def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path
         "event_time": "2022-05-02T19:00:00Z", "mesh_resolution_m": 100.0,
     }
     sources = {
-        "bed": ("fetch_dem", {"uri": "synthetic/bed.tif", "units": "m"}),
-        "thickness": ("fetch_usgs_model_thickness_des_moines", 10.0),
-        "conductivity": ("fetch_usgs_model_k_des_moines", {"layers": [{"model_layer": 1}],
+        "bed": ("usgs.three_dep.one_3_arcsec", {"uri": "synthetic/bed.tif", "units": "m"}),
+        "thickness": ("usgs.des_moines_mf6.thickness", 10.0),
+        "conductivity": ("usgs.des_moines_mf6.k", {"layers": [{"model_layer": 1}],
                                                   "surfaces": [{"model_layer": 0}, {"model_layer": 1}]}),
-        "water_table": ("fetch_usgs_model_water_table_des_moines", 10.0),
-        "recharge": ("fetch_groundwater_recharge", 0.1),
-        "streams": ("fetch_nhdplus_hr_flowline_network", {"uri": "synthetic/streams.fgb"}),
-        "waterbodies": ("fetch_nhd_hr_waterbodies", {"uri": "synthetic/lakes.fgb"}),
-        "river_areas": ("fetch_nhd_hr_river_areas", {"uri": "synthetic/rivers.fgb"}),
-        "observe": ("fetch_usgs_groundwater_levels", {"at": [-93.65, 41.67]}),
+        "water_table": ("usgs.des_moines_mf6.water_table", 10.0),
+        "recharge": ("usgs.conus_groundwater_recharge", 0.1),
+        "streams": ("usgs.nhdplus_hr.nhdflowline.features", {"uri": "synthetic/streams.fgb"}),
+        "waterbodies": ("usgs.nhdplus_hr.nhdwaterbody.features", {"uri": "synthetic/lakes.fgb"}),
+        "river_areas": ("usgs.nhdplus_hr.nhdarea.features", {"uri": "synthetic/rivers.fgb"}),
+        "observe": ("usgs.waterdata.field_measurements", {"at": [-93.65, 41.67]}),
     }
     produce = fill._produce
 
@@ -513,7 +513,7 @@ def test_materialize_returns_standalone_error_details(monkeypatch, tmp_path):
 
     async def filled(self, warning):
         state = Fill(self._workflow, model=self._named())
-        production(state).choices["bed"] = [SourceRequest("fetch_dem", 1, 1, {})]
+        production(state).choices["bed"] = [SourceRequest("usgs.three_dep.one_3_arcsec", 1, 1, {})]
         return state, Staged("RUN", {}, "offline-deck"), None
 
     monkeypatch.setattr(Model, "_filling", filled)

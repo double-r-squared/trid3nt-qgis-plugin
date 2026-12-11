@@ -14,13 +14,13 @@ from pathlib import Path
 import pytest
 
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_moment_tensor import hooks
+from trid3nt.sources.usgs.comcat.moment_tensor import hooks
 
 _FIX = Path(__file__).parents[1] / "fixtures" / "geoclaw" / "moment_tensor"
 
 
 def _record(name: str, event: str = "e") -> dict:
-    return hooks.record(get_spec("fetch_moment_tensor"), {"event_id": event}, [(_FIX / f"{name}_event.json").read_bytes()])
+    return hooks.record(get_spec("usgs.comcat.moment_tensor"), {"event_id": event}, [(_FIX / f"{name}_event.json").read_bytes()])
 
 
 def test_every_solution_is_returned_with_both_planes_the_moment_and_the_derived_centroid():
@@ -47,7 +47,7 @@ def test_a_product_without_a_derived_origin_carries_no_centroid_and_one_without_
     props = body["properties"]["products"]["moment-tensor"][0]["properties"]
     for key in ("derived-latitude", "derived-longitude", "derived-depth"):
         del props[key]
-    spec = get_spec("fetch_moment_tensor")
+    spec = get_spec("usgs.comcat.moment_tensor")
 
     assert hooks.record(spec, {"event_id": "e"}, [json.dumps(body).encode()])["solutions"][0]["centroid"] is None
     del props["scalar-moment"]
@@ -60,7 +60,7 @@ def test_a_product_without_a_derived_origin_carries_no_centroid_and_one_without_
 
 
 def test_an_event_without_a_tensor_and_an_unstated_event_refuse_naming_the_event():
-    spec = get_spec("fetch_moment_tensor")
+    spec = get_spec("usgs.comcat.moment_tensor")
     none = json.dumps({"properties": {"products": {"origin": [{}]}}}).encode()
 
     with pytest.raises(Exception, match="event 'us7000none' holds no moment-tensor product"):

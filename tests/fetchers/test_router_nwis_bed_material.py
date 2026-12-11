@@ -1,4 +1,4 @@
-"""``fetch_nwis_bed_material``: the Result/Station join and its three drops.
+"""``wqp.bed_material``: the Result/Station join and its three drops.
 
 The Result service reports one row per grain-size class with the class as free
 text and no coordinates; the Station service carries the site's location and its
@@ -13,12 +13,12 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.hydrology.fetch_nwis_bed_material import hooks as nb
+from trid3nt.sources.wqp.bed_material import hooks as nb
 
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_nwis_bed_material"]
+    return compose_specs_from_tree()["wqp.bed_material"]
 
 
 def _params(**over):
@@ -130,7 +130,7 @@ def test_read_with_no_surviving_sample_refuses_by_name(spec, monkeypatch):
 
 def test_the_source_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("bed material", "fetch_nwis_bed_material")
+    class_routes_to_the_match("bed material", "wqp.bed_material")
 
 
 def test_a_reset_on_the_station_call_and_a_503_on_the_result_call_are_each_tried_again(spec, monkeypatch):

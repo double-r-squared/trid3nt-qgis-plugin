@@ -1,4 +1,4 @@
-"""``fetch_nhd_water_surface``: a seed and a radius in, the mapped banks out.
+"""``usgs.nhdplus_hr.nhdarea.at_seed``: a seed and a radius in, the mapped banks out.
 
 Offline. The one step the grammar cannot say is the envelope, so that is what is
 covered here - the box the seed and the radius make, narrowed by latitude so it
@@ -17,7 +17,7 @@ from trid3nt.sources._router.executors import http_json
 from trid3nt.sources._router.executors.vector_fgb import (
     apply_ingest_transforms)
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.hydrology.fetch_nhd_water_surface import (
+from trid3nt.sources.usgs.nhdplus_hr.nhdarea.at_seed import (
     hooks as ws)
 
 #: The Willamette at Portland - a river wide enough for NHD to map its surface.
@@ -26,7 +26,7 @@ _SEED = [-122.6735, 45.5175]
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_nhd_water_surface"]
+    return compose_specs_from_tree()["usgs.nhdplus_hr.nhdarea.at_seed"]
 
 
 def _params(**over):
@@ -72,7 +72,7 @@ def test_a_wider_radius_asks_a_wider_box(spec):
 
 def test_the_water_surface_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("hydrography", "fetch_nhd_water_surface")
+    class_routes_to_the_match("hydrography", "usgs.nhdplus_hr.nhdarea.at_seed")
 
 
 def _polygon(x: float = 0.0) -> dict:

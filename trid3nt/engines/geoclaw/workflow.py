@@ -125,7 +125,7 @@ def _processes(run: Mapping[str, Any], module: str) -> int:
 
 #: Whether the real event's catalogue epicentre is drawn beside the rupture: 'fetch' reads it, unstated or 'none' draws none.
 _CATALOGUE = Input(name="catalogue_epicentre", type=str, desc=(
-    "'fetch' marks the real event's USGS catalogue epicentre (its preferred origin, read by fetch_earthquake_epicentre for the "
+    "'fetch' marks the real event's USGS catalogue epicentre (its preferred origin, read by usgs.comcat.origin for the "
     "ComCat event the run's FiniteFault or MomentTensorFault names) beside the rupture; unstated or 'none', no catalogue "
     "point is drawn.")).stated()
 
@@ -386,9 +386,9 @@ class GeoclawWorkflow(Workflow):
 
     def _fetches(self) -> Mapping[str, str]:
         """The data rows this workflow declares for itself, by row name -> the tool each reads."""
-        return {"sift_unit_sources_fetch": "fetch_sift_unit_sources",
-                "finite_fault_fetch": "fetch_finite_fault", "storm_tracks_fetch": "fetch_storm_tracks_ibtracs",
-                "catalogue_epicentre_fetch": "fetch_earthquake_epicentre"}
+        return {"sift_unit_sources_fetch": "noaa.pmel.sift_unit_sources",
+                "finite_fault_fetch": "usgs.comcat.finite_fault", "storm_tracks_fetch": "noaa.ncei.ibtracs",
+                "catalogue_epicentre_fetch": "usgs.comcat.origin"}
 
     def check(self) -> None:
         """Refuse at import what this template cannot run on: one domain, one bed, a mesh ask."""
@@ -644,7 +644,7 @@ class GeoclawWorkflow(Workflow):
             journal_note(f"the sea level opens at {offset.metres:+.3f} m on {frame}: {self.template.SEA_LEVEL_DATUM} is {offset.note}.")
         rupture = own["SiftFault"] if "SiftFault" in own else steering.ASSERTED.get("SiftFault")
         if rupture is not None and rupture["slips"] and run.get("sift_unit_sources") is None:
-            run["sift_unit_sources"] = await _fetch(env, "sift_unit_sources_fetch", "fetch_sift_unit_sources",
+            run["sift_unit_sources"] = await _fetch(env, "sift_unit_sources_fetch", "noaa.pmel.sift_unit_sources",
                                                     names=list(rupture["slips"]))
         track = own["Storm"] if "Storm" in own else steering.ASSERTED.get("Storm")
         if isinstance(track, Mapping) and isinstance(track.get("storm_tracks"), str) and run.get(track["storm_tracks"]) is None:
@@ -652,7 +652,7 @@ class GeoclawWorkflow(Workflow):
         finite = own["FiniteFault"] if "FiniteFault" in own else steering.ASSERTED.get("FiniteFault")
         if isinstance(finite, Mapping) and finite.get("event_id") and isinstance(finite.get("finite_fault"), str) \
                 and run.get(finite["finite_fault"]) is None:
-            run[finite["finite_fault"]] = await _fetch(env, "finite_fault_fetch", "fetch_finite_fault",
+            run[finite["finite_fault"]] = await _fetch(env, "finite_fault_fetch", "usgs.comcat.finite_fault",
                                                        event_id=finite["event_id"])
 
     async def _catalogue(self, env: Any, own: Mapping[str, Any], steering: type) -> dict[str, Any] | None:
@@ -668,7 +668,7 @@ class GeoclawWorkflow(Workflow):
             raise GeoclawError(f"{_CATALOGUE.name} 'fetch' reads the epicentre of a real event, and the run's rupture names none: "
                                "state a FiniteFault or MomentTensorFault of a ComCat event, or catalogue_epicentre 'none'.",
                                error_code="GEOCLAW_EPICENTRE_NO_EVENT")
-        record = await _fetch(env, "catalogue_epicentre_fetch", "fetch_earthquake_epicentre", event_id=event)
+        record = await _fetch(env, "catalogue_epicentre_fetch", "usgs.comcat.origin", event_id=event)
         return {"type": "Feature", "properties": {
                     "kind": "catalogue epicentre", "event_id": record["event_id"], "depth_m": record["depth_km"] * 1000.0,
                     "time": record["origin_time"], "magnitude": record.get("mag"), "magnitude_type": record.get("magType")},
@@ -690,7 +690,7 @@ class GeoclawWorkflow(Workflow):
                                "track the run is driven by.", error_code="GEOCLAW_STORM_UNSTATED")
         facts = run["mesh"]["artifact"].probes["claw_grid"]
         (west, south), (east, north) = facts["lower"], facts["upper"]
-        layer = await _fetch(env, "storm_tracks_fetch", "fetch_storm_tracks_ibtracs", bbox=[west, south, east, north], storm_name=name,
+        layer = await _fetch(env, "storm_tracks_fetch", "noaa.ncei.ibtracs", bbox=[west, south, east, north], storm_name=name,
                              start_year=int(season), end_year=int(season), purpose="storm track")
         run[statement["storm_tracks"]] = layer
         if run.get(EVENT_TIME.name) is None:

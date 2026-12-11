@@ -1,4 +1,4 @@
-"""``fetch_fault_sources``: the constant-cache fold with an emptiness variant.
+"""``gem.global_active_faults``: the constant-cache fold with an emptiness variant.
 
 The whole-world document is downloaded once and AOI-filtered in the parse hook,
 so a zero-fault AOI returns a record and a non-empty one a typed result. The
@@ -17,7 +17,7 @@ import pytest
 from trid3nt.sources._router.executors.vector_fgb import (
     features_to_fgb_bytes,
 )
-from trid3nt.sources.hazard.fetch_fault_sources import hooks as fsh
+from trid3nt.sources.gem.global_active_faults import hooks as fsh
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
 _SF_BBOX = [-122.55, 37.45, -122.15, 37.90]
@@ -55,7 +55,7 @@ _PAYLOAD = json.dumps(_FIXTURE).encode()
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_fault_sources"]
+    return compose_specs_from_tree()["gem.global_active_faults"]
 
 
 def _read(fgb: bytes):
@@ -69,7 +69,7 @@ def _read(fgb: bytes):
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_fault_sources"
+    assert spec.name == "gem.global_active_faults"
     assert spec.shape == "vector-fgb"
     assert spec.error_code_prefix == "FAULT_SOURCES"
     assert spec.source_class == "gem_active_faults"

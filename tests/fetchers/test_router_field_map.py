@@ -47,7 +47,7 @@ def test_template_drops_the_key_whose_param_is_unset():
 
 def test_paginated_offset_stops_on_a_short_page():
     """A full page continues at the next offset; a short page ends the walk."""
-    spec = _spec("fetch_openfema_disasters")
+    spec = _spec("fema.openfema.disaster_declarations_summaries")
     params = R.validate_params(spec, {"state_code": "RI"})
     pages = [
         json.dumps({"DisasterDeclarationsSummaries": [{"fipsStateCode": "44"}] * 1000}).encode(),
@@ -68,7 +68,7 @@ def test_paginated_offset_stops_on_a_short_page():
 
 
 def test_paginated_offset_stops_at_the_row_cap():
-    spec = _spec("fetch_openfema_disasters")
+    spec = _spec("fema.openfema.disaster_declarations_summaries")
     params = R.validate_params(spec, {"state_code": "RI"})
     full = json.dumps({"DisasterDeclarationsSummaries": [{"fipsStateCode": "44"}] * 1000}).encode()
     calls = []
@@ -87,7 +87,7 @@ def test_paginated_offset_stops_at_the_row_cap():
 
 def test_paginated_page_style_walks_the_reported_count():
     """The page style reads its page count off body 1 and stops there."""
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     params = R.validate_params(spec, {"bbox": [135, 30, 150, 45], "observation_type": "runups"})
     seen: list[int] = []
 
@@ -104,7 +104,7 @@ def test_paginated_page_style_walks_the_reported_count():
 
 
 def test_paginated_page_style_refuses_past_the_cap():
-    spec = _spec("fetch_tsunami_events")
+    spec = _spec("noaa.ncei.tsunamis")
     params = R.validate_params(spec, {"bbox": [135, 30, 150, 45], "observation_type": "runups"})
 
     def fake(_spec, plan):
@@ -121,7 +121,7 @@ def test_paginated_page_style_refuses_past_the_cap():
 
 def test_declared_empty_turns_a_status_into_the_honest_zero():
     """A 404 over the declared body substring IS this source's zero, not a failure."""
-    spec = _with_ingest("fetch_usgs_earthquakes", empty={
+    spec = _with_ingest("usgs.comcat.earthquakes", empty={
         "message": "no events in scope", "code": "NO_EVENTS",
         "on_status": [404], "body_contains": "no sites found"})
 
@@ -138,7 +138,7 @@ def test_declared_empty_turns_a_status_into_the_honest_zero():
 
 
 def test_a_status_the_declaration_does_not_name_stays_upstream():
-    spec = _with_ingest("fetch_usgs_earthquakes", empty={
+    spec = _with_ingest("usgs.comcat.earthquakes", empty={
         "message": "no events in scope", "on_status": [404], "body_contains": "no sites found"})
 
     def fake(plan):

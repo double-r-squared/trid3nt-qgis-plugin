@@ -1,4 +1,4 @@
-"""``fetch_opera_dswx``: the surface-water-extent products.
+"""``nasa.opera_dswx``: the surface-water-extent products.
 
 The bucket is login-gated, so these pin the row identity, the param surface and the
 REFUSAL that names the credential file and the host it is wanted for."""
@@ -17,11 +17,11 @@ _BBOX = [-82.2, 26.8, -81.8, 27.2]
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_opera_dswx"]
+    return compose_specs_from_tree()["nasa.opera_dswx"]
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_opera_dswx"
+    assert spec.name == "nasa.opera_dswx"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "OPERA_DSWX"
     assert spec.empty_error_suffix == "NO_OBSERVATION"

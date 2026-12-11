@@ -385,7 +385,7 @@ def test_the_journal_names_the_rung_that_ACTUALLY_painted_the_bed(tmp_path):
                      resolution_m=100.0, ops=()),
         workdir=tmp_path)
     assert "bed_source" not in session.recipe_lines()[-1]
-    painted = "fetch_cudem: cudem_nearshore 89%, etopo_bathy_base 11%"
+    painted = "noaa.ncei.cudem.one_9_arcsec: cudem_nearshore 89%, etopo_bathy_base 11%"
     session._mesh = Mesh(points=None, cells=None, crs_authid="EPSG:4326",
                          meta={"bed_source": painted})
     assert session.recipe_lines()[-1]["bed_source"] == painted
@@ -410,7 +410,7 @@ def test_the_note_reads_the_same_from_a_layer_and_from_a_dict():
 def test_the_bed_card_states_the_datum_and_the_acquisition_of_its_source():
     """A bed the user is shown to refine is a bed they may stitch another source
     onto, and what the two are compared on is the metadata of the rows."""
-    card = P._provenance("fetch_cudem",
+    card = P._provenance("noaa.ncei.cudem.one_9_arcsec",
                          {"uri": "s3://b/x.tif", "notes": [],
                           "reference_time": "2019-06-01T00:00:00Z"})
     assert "datum NAVD88" in card
@@ -419,21 +419,21 @@ def test_the_bed_card_states_the_datum_and_the_acquisition_of_its_source():
 
 def test_a_row_that_states_no_datum_is_not_a_bed():
     with pytest.raises(MeshToolError) as excinfo:
-        P._refuse_undated_source("fetch_nhd_waterbodies")
+        P._refuse_undated_source("usgs.nhdplus_hr.nhdwaterbody.overlay")
     assert excinfo.value.error_code == "MESH_BED_DATUM_UNSTATED"
-    assert "fetch_nhd_waterbodies" in str(excinfo.value)
+    assert "usgs.nhdplus_hr.nhdwaterbody.overlay" in str(excinfo.value)
     # a row that states one passes, and nothing is invented for one that is not
     # a registered source at all.
-    P._refuse_undated_source("fetch_cudem")
+    P._refuse_undated_source("noaa.ncei.cudem.one_9_arcsec")
 
 
 def test_the_bed_card_names_the_source_and_carries_its_note():
-    plain = P._provenance("fetch_cudem", {"uri": "s3://b/x.tif",
+    plain = P._provenance("noaa.ncei.cudem.one_9_arcsec", {"uri": "s3://b/x.tif",
                                           "notes": []})
-    noted = P._provenance("fetch_cudem", {"uri": "s3://b/x.tif",
+    noted = P._provenance("noaa.ncei.cudem.one_9_arcsec", {"uri": "s3://b/x.tif",
                                           "notes": ["swapped"]})
-    assert plain.startswith("fetch_cudem [")
-    assert noted.startswith("fetch_cudem (swapped) [")
+    assert plain.startswith("noaa.ncei.cudem.one_9_arcsec [")
+    assert noted.startswith("noaa.ncei.cudem.one_9_arcsec (swapped) [")
 
 
 def _flowline_collection(order):

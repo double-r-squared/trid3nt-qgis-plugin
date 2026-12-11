@@ -1,0 +1,80 @@
+id: chs.nonna_10
+stac_id: chs/nonna-10
+types:
+- data_class: bathymetry
+  extent:
+    kind: surface
+    note: the Great Lakes and the connecting channels between them - the St. Marys, the St. Clair, the Detroit and
+      the Niagara - which is the water CHS counts chart datum from IGLD85 on
+geometry: raster
+units: meters
+quantity: elevation
+area_independent: null
+resolution_m: 10.0
+vertical_datum: lwd_igld85
+provenance: measured
+window:
+  series: false
+  latest: '2026-04-01'
+reach_km: null
+footprint:
+- - - -92.5
+    - 41.0
+  - - -74.5
+    - 41.0
+  - - -74.5
+    - 49.5
+  - - -92.5
+    - 49.5
+access:
+  schema_version: v1
+  source_class: chs_nonna
+  error_prefix: CHS_NONNA
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: COVERAGE_GAP
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://nonna-geoserver.data.chs-shc.ca/geoserver/wcs
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  hooks:
+    delegate: chs_nonna.read
+    delegate_validate: chs_nonna.validate
+  ingest:
+    access: library_delegate
+    delegate:
+      library: chs_nonna_wcs
+      timeout_s: 180.0
+    wcs:
+      coverage: nonna:NONNA 10 Coverage
+      version: 1.0.0
+      image_format: GeoTIFF
+      request_crs: EPSG:3857
+      max_px: 4000
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    display_name: CHS NONNA-10 bathymetry (chart datum)
+    style:
+      kind: continuous
+      ramp: gray
+      units: m
+    emit_bbox: true
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 182.0
+    floor_mb: 0.05
+    ceil_mb: 70.0

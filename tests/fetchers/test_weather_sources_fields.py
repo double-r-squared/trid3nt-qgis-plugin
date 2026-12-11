@@ -26,17 +26,17 @@ from trid3nt.inputs.observation import ObservationError
 from trid3nt.inputs.weather import weather
 from trid3nt.sources._router import registration
 from trid3nt.sources._router.executors.vector_fgb import features_to_fgb_bytes
-from trid3nt.sources.climate.fetch_climate_normals import hooks as normals
-from trid3nt.sources.soil.fetch_snotel_snow import hooks as snotel
-from trid3nt.sources.weather.fetch_airnow_air_quality import hooks as airnow
-from trid3nt.sources.weather.fetch_asos_metar import hooks as asos
-from trid3nt.sources.weather.fetch_openaq_measurements import hooks as openaq
-from trid3nt.sources.weather.fetch_raws_weather import hooks as raws
-from trid3nt.sources.weather.fetch_storm_events_db import hooks as storms
+from trid3nt.sources.noaa.ncei.us_climate_normals import hooks as normals
+from trid3nt.sources.usda.nrcs.awdb import hooks as snotel
+from trid3nt.sources.epa.airnow.aq_data import hooks as airnow
+from trid3nt.sources.iem.asos import hooks as asos
+from trid3nt.sources.openaq.locations import hooks as openaq
+from trid3nt.sources.iem.raws import hooks as raws
+from trid3nt.sources.noaa.ncei.storm_events import hooks as storms
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "fetcher_fields"
-_SOURCES = ("fetch_asos_metar", "fetch_raws_weather", "fetch_openaq_measurements", "fetch_airnow_air_quality",
-            "fetch_snotel_snow", "fetch_climate_normals", "fetch_storm_events_db")
+_SOURCES = ("iem.asos", "iem.raws", "openaq.locations", "epa.airnow.aq_data",
+            "usda.nrcs.awdb", "noaa.ncei.us_climate_normals", "noaa.ncei.storm_events")
 
 
 def _spec(name):
@@ -59,13 +59,13 @@ def _layer(spec, features):
 
 
 def _asos(text=None):
-    spec = _spec("fetch_asos_metar")
+    spec = _spec("iem.asos")
     body = text if text is not None else (_FIXTURES / "asos_kpdx_kvuo_20241001.csv").read_text()
     return spec, asos.parse_response(spec, {}, [body.encode()])
 
 
 def _raws_features(spec=None):
-    spec = spec or _spec("fetch_raws_weather")
+    spec = spec or _spec("iem.raws")
     station = json.loads((_FIXTURES / "raws_network_anec1.json").read_text())
     stations = [{"sid": station["id"], "lon": station["geometry"]["coordinates"][0],
                  "lat": station["geometry"]["coordinates"][1], "record": station["properties"]}]
@@ -83,7 +83,7 @@ def test_no_weather_source_states_an_accuracy(name):
 
 
 def test_asos_asks_the_service_for_every_variable_it_holds():
-    plans = asos.build_request(_spec("fetch_asos_metar"), {
+    plans = asos.build_request(_spec("iem.asos"), {
         "_station_ids": ["PDX"], "start_time": "2024-10-01T00:00:00Z", "end_time": "2024-10-01T03:00:00Z"})
     assert plans[0].params["data"] == ["all"]
 
@@ -146,7 +146,7 @@ def test_a_station_whose_every_sky_cover_is_untabled_keeps_its_weather_and_is_sh
 
 
 def test_the_sky_cover_table_cites_where_its_codes_come_from():
-    cover = _spec("fetch_asos_metar").fields["cloud_cover"]
+    cover = _spec("iem.asos").fields["cloud_cover"]
     assert cover.unit == "octa" and "ASOS User's Guide" in cover.cite and "Table 3" in cover.cite
 
 
@@ -221,7 +221,7 @@ _OPENAQ_LATEST = {"datetime": {"utc": "2026-11-20T06:00:00Z", "local": "2026-11-
 
 def test_openaq_keeps_the_location_the_latest_reading_and_its_sensor_whole_and_reads_members_off_them():
     """The documented OpenAQ v3 shapes, stated by hand: no key is stored on this host, so no answer is recorded."""
-    spec = _spec("fetch_openaq_measurements")
+    spec = _spec("openaq.locations")
     feat = {"type": "Feature", "geometry": None, "properties": {"_station": _OPENAQ_LOCATION}}
     body = json.dumps({"results": [_OPENAQ_LATEST]}).encode()
     rows = openaq.enrich_merge(spec, {"bbox": [77.0, 28.5, 77.6, 28.8]}, [feat], {"loc:2178": SimpleNamespace(body=body)})
@@ -229,7 +229,7 @@ def test_openaq_keeps_the_location_the_latest_reading_and_its_sensor_whole_and_r
     assert {"id", "name", "locality", "country.code", "owner.name", "isMobile", "coordinates.latitude",
             "datetimeFirst.utc", "instruments", "sensors", "latest.value", "latest.datetime.utc", "latest.sensorsId",
             "sensor.parameter.name", "sensor.parameter.units", "sensor.parameter.displayName"} <= set(frame.columns)
-    (rec,) = records(layer, spec.fields, source="fetch_openaq_measurements")
+    (rec,) = records(layer, spec.fields, source="openaq.locations")
     assert rec.value == Measured(188.5, "ug/m3") and rec.quantity == "pm25"
     assert rec.site_name == "Delhi - Anand Vihar" and rec.time == "2026-11-20T06:00:00Z"
 
@@ -242,19 +242,19 @@ _AIRNOW = {"Latitude": 34.0667, "Longitude": -118.2275, "UTC": "2026-11-20T18:00
 
 def test_airnow_keeps_every_field_it_returns_and_states_the_names_of_its_codes_beside_them():
     """The documented AirNow aq/data verbose shape, stated by hand: no key is stored on this host."""
-    spec = _spec("fetch_airnow_air_quality")
+    spec = _spec("epa.airnow.aq_data")
     older = {**_AIRNOW, "UTC": "2026-11-20T17:00", "Value": 9.0}
     rows = airnow.parse_response(spec, {}, [json.dumps([older, _AIRNOW]).encode()])
     assert len(rows) == 1 and rows[0]["properties"] == _AIRNOW
     assert rows[0]["produced"] == {"ParameterName": "PM2.5 (fine particulate matter)", "AQICategoryName": "Moderate"}
     layer, frame = _layer(spec, rows)
     assert set(_AIRNOW) | {"ParameterName", "AQICategoryName"} <= set(frame.columns)
-    (rec,) = records(layer, spec.fields, source="fetch_airnow_air_quality")
+    (rec,) = records(layer, spec.fields, source="epa.airnow.aq_data")
     assert rec.value == Measured(14.2, "UG/M3") and rec.read("site") == "060371103" and rec.quantity == "PM25"
 
 
 def test_snotel_keeps_the_catalog_record_and_each_element_s_latest_reading_and_record():
-    spec = _spec("fetch_snotel_snow")
+    spec = _spec("usda.nrcs.awdb")
     catalog = (_FIXTURES / "snotel_stations_or_20240301.json").read_bytes()
     params = {"bbox": [-117.5, 45.0, -117.0, 45.5]}
     feats = snotel.parse_response(spec, params, [catalog])
@@ -268,12 +268,12 @@ def test_snotel_keeps_the_catalog_record_and_each_element_s_latest_reading_and_r
     assert props["WTEQ.value"] == 13.3 and props["WTEQ.date"] == "2024-03-04"
     assert props["SNWD.value"] == 51.0 and props["SNWD.stationElement.storedUnitCode"] == "in"
     assert props["WTEQ.stationElement.dataPrecision"] == 1
-    (rec,) = records(layer, spec.fields, source="fetch_snotel_snow")
+    (rec,) = records(layer, spec.fields, source="usda.nrcs.awdb")
     assert rec.read("site") == "302:OR:SNTL" and rec.site_name == "Aneroid Lake #2"
 
 
 def test_snotel_with_its_data_service_down_still_states_every_element_column_null():
-    spec = _spec("fetch_snotel_snow")
+    spec = _spec("usda.nrcs.awdb")
     feats = snotel.parse_response(spec, {"bbox": [-117.5, 45.0, -117.0, 45.5]},
                                   [(_FIXTURES / "snotel_stations_or_20240301.json").read_bytes()])
     rows = snotel.enrich_merge(spec, {}, feats, {})
@@ -283,7 +283,7 @@ def test_snotel_with_its_data_service_down_still_states_every_element_column_nul
 
 
 def _normals_rows():
-    spec = _spec("fetch_climate_normals")
+    spec = _spec("noaa.ncei.us_climate_normals")
     inventory = (_FIXTURES / "normals_inventory_excerpt.txt").read_bytes()
     params = {"bbox": [-122.7, 45.5, -122.5, 45.7]}
     feats = normals.parse_response(spec, params, [inventory])
@@ -302,7 +302,7 @@ def test_the_normals_keep_the_whole_annual_row_under_ncei_s_own_names():
     assert not any(value == -9999.0 for value in props.values())
     layer, frame = _layer(spec, rows)
     assert len(frame.columns) > 600
-    (rec,) = records(layer, spec.fields, source="fetch_climate_normals")
+    (rec,) = records(layer, spec.fields, source="noaa.ncei.us_climate_normals")
     assert rec.read("site") == "USW00024229"
 
 
@@ -312,7 +312,7 @@ def test_a_gap_ncei_writes_as_minus_9999_is_null_rather_than_a_temperature():
 
 
 def _storm_rows(**params):
-    spec = _spec("fetch_storm_events_db")
+    spec = _spec("noaa.ncei.storm_events")
     blob = (_FIXTURES / "storm_events_oregon_2023.csv.gz").read_bytes()
     return spec, storms.parse_response(spec, {"year": 2023, **params}, [blob])
 
@@ -328,5 +328,5 @@ def test_storm_events_keep_every_column_of_the_details_file_as_ncei_publishes_it
     assert isinstance(props["BEGIN_LAT"], float) and props["EVENT_NARRATIVE"]
     layer, frame = _layer(spec, rows)
     assert len(frame.columns) >= 51
-    assert {rec.read("site") for rec in records(layer, spec.fields, source="fetch_storm_events_db")} == {
+    assert {rec.read("site") for rec in records(layer, spec.fields, source="noaa.ncei.storm_events")} == {
         row["properties"]["EVENT_ID"] for row in rows}

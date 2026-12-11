@@ -1,6 +1,6 @@
 # etopo
 
-What `fetch_etopo` wrote (NOAA ETOPO 2022 15 arc-second surface, EGM2008, on the box's own UTM grid), copied byte
+What `noaa.ncei.etopo_2022` wrote (NOAA ETOPO 2022 15 arc-second surface, EGM2008, on the box's own UTM grid), copied byte
 for byte from the object-store cache on 2026-11-12, nothing edited:
 
 - `etowah_bbox.tif` - the box [-85.240008, 33.991712, -84.727005, 34.423822] around the Etowah River between Kingston

@@ -156,7 +156,7 @@ def _stage_dem(dem_uri: Any, tmpdir: str, notes: list[str]) -> str:
     if not isinstance(dem_uri, str) or not dem_uri.strip():
         raise HydrologyInputError(
             "dem_uri is required: fetch a DEM over the area first "
-            "(fetch_copernicus_dem for a geographic 30 m grid, fetch_dem for 3DEP) "
+            "(copernicus.cop_dem_glo_30 for a geographic 30 m grid, usgs.three_dep.one_3_arcsec for 3DEP) "
             "and pass its uri."
         )
     local = _stage_uri_local(dem_uri, tmpdir, "dem")

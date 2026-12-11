@@ -49,8 +49,8 @@ def _fixtures_are_the_layers_their_fetchers_wrote(monkeypatch):
     """A recorded layer is the product of the fetcher whose folder holds it, so it reads by that source's map."""
     from trid3nt.render import uri_registry
 
-    made = {"usgs_nwis_gauges": "fetch_usgs_nwis_gauges", "nws_river_forecast": "fetch_nws_river_forecast",
-            "noaa_nwm_streamflow": "fetch_noaa_nwm_streamflow"}
+    made = {"usgs_nwis_gauges": "usgs.nwis.iv", "nws_river_forecast": "noaa.nwps.gauges",
+            "noaa_nwm_streamflow": "noaa.nwm.channel_rt"}
     monkeypatch.setattr(uri_registry, "producer_of_handle", raising=False,
                         value=lambda handle: made.get(Path(str(handle)).parent.name))
 
@@ -65,7 +65,7 @@ def asked(monkeypatch):
     calls: list[dict] = []
 
     async def _runner(runner, kwargs, label):
-        assert runner == "fetch_nhdplus_nldi_navigate", runner
+        assert runner == "usgs.nldi.navigation", runner
         calls.append(dict(kwargs))
         if "nwis_site" in kwargs:
             assert kwargs["distance_km"] == 0.0
@@ -89,7 +89,7 @@ def _env(water, release=_ETOWAH_RELEASE, reach_km=24.0, at="2026-09-21T23:00:00Z
 
 
 def _read(env, slot, need, gauges=_GAUGES):
-    row = next(r for r in get_spec("fetch_usgs_nwis_gauges").coverage if r.data_class == need)
+    row = next(r for r in get_spec("usgs.nwis.iv").coverage if r.data_class == need)
     gauge = dataclasses.replace(Input(slot).find(need), name=slot.name)
     return asyncio.run(fill._ingested(env, gauge, str(gauges), row))
 
@@ -164,7 +164,7 @@ def asked_willamette(monkeypatch):
     calls: list[dict] = []
 
     async def _runner(runner, kwargs, label):
-        assert runner == "fetch_nhdplus_nldi_navigate", runner
+        assert runner == "usgs.nldi.navigation", runner
         calls.append(dict(kwargs))
         if "nwis_site" in kwargs:
             assert kwargs == {"nwis_site": "14211720", "direction": "DM", "distance_km": 0.0}
@@ -284,7 +284,7 @@ def asked_missouri(monkeypatch):
     calls: list[dict] = []
 
     async def _runner(runner, kwargs, label):
-        assert runner == "fetch_nhdplus_nldi_navigate", runner
+        assert runner == "usgs.nldi.navigation", runner
         calls.append(dict(kwargs))
         if "nwis_site" in kwargs:
             assert kwargs["direction"] == "DM" and kwargs["distance_km"] == 0.0

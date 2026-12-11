@@ -1,0 +1,53 @@
+id: noaa.goes.abi
+docstring: "Fetch RAW GOES ABI bands over an AOI as one multi-band COG per time step.\n\n**What it does:** lists\
+  \ the ``ABI-L2-MCMIPC`` objects - the Cloud and Moisture\nImagery multi-band CONUS product, which carries all\
+  \ sixteen ABI channels in one\nnetCDF at a common 2 km grid - on the anonymous public ``noaa-goesNN`` S3 archive,\n\
+  keeps the archived scan nearest each ``step_minutes`` instant in the window, and\nwrites the bands you asked for\
+  \ onto one EPSG:4326 grid over the AOI. Each output\nband carries its ABI band number, its wavelength and its\
+  \ unit in the band\ndescription: bands 1-6 are reflectance factors (dimensionless 0-1), bands 7-16 are\nbrightness\
+  \ temperatures in kelvin. Values are the CF-unscaled physical numbers, not\na stretched picture.\n\n**When to\
+  \ use:**\n- You want the NUMBERS: a brightness temperature, a reflectance, a band difference.\n- You are feeding\
+  \ a derive that computes over bands - a true-colour composite, an\n  active-fire split-window discriminator, a\
+  \ cloud or moisture index.\n- You want a historical window: the archive reaches back over the whole\n  operational\
+  \ record of the bird, unlike a recent-frames imagery server.\n\n**When NOT to use:**\n- You want a RENDERED product\
+  \ to look at - GeoColor, Fire Temperature, an air-mass\n  or dust RGB. Those are rendered by the imagery server;\
+  \ ask\n  ``cira.rammb_slider`` for the product by name.\n- You want point fire detections from a polar sensor\n\
+  \  (``nasa.firms.active_fire``).\n\n**Parameters:**\n- ``bbox`` (list): ``[min_lon, min_lat, max_lon, max_lat]``\
+  \ EPSG:4326. Required.\n- ``bands`` (list[int]): the ABI band numbers to return, 1-16, ascending in the\n  output.\
+  \ Required - there is no default band, because which band answers the\n  question is the question. 1 = 0.47 um\
+  \ blue, 2 = 0.64 um red, 3 = 0.86 um veggie\n  NIR, 4 = 1.37 um cirrus, 5 = 1.6 um snow/ice, 6 = 2.2 um cloud\
+  \ particle size,\n  7 = 3.9 um shortwave window, 8/9/10 = 6.2/6.9/7.3 um water vapour, 11 = 8.4 um\n  cloud-top\
+  \ phase, 12 = 9.6 um ozone, 13 = 10.3 um clean longwave window,\n  14 = 11.2 um longwave window, 15 = 12.3 um\
+  \ dirty longwave window, 16 = 13.3 um\n  carbon dioxide.\n- ``satellite`` (str): ``goes-18`` (West, default),\
+  \ ``goes-19`` (East),\n  ``goes-16`` (the historical East).\n- ``start_utc`` / ``end_utc`` (str): ISO-8601 UTC\
+  \ window bounds, e.g.\n  ``\"2026-09-10T19:00:00Z\"``. Omitted, the most recent hour is used.\n- ``step_minutes``\
+  \ (int): the spacing between returned frames, default 10. The\n  CONUS scan cadence is 5 minutes, so a smaller\
+  \ step returns the native scans and\n  a larger one thins them; the archived scan NEAREST each step instant is\
+  \ taken.\n\n**Returns:** an ORDERED ``list[LayerURI]`` (ascending UTC), each a multi-band\nfloat32 COG over the\
+  \ AOI, bands in ascending ABI band order, named\n``\"GOES ABI bands <list> step <N> <ISO> (<SAT>)\"``. A window\
+  \ with no archived\nobjects, or an AOI entirely off the sector, raises a typed error - it never emits\na blank\
+  \ frame."
+caveats:
+- 'model-callable, not matched: a satellite radiance scene is not one of the classes a slot asks for, so it carries
+  no coverage row'
+- Raw ABI-L2-MCMIPC bands from the anonymous public noaa-goes S3 archive in physical units - reflectance factor
+  for bands 1-6, kelvin for bands 7-16 - at the product's common 2 km grid; each band's number, wavelength and unit
+  are in its band description.
+- The MCMIPC product covers the CONUS sector only, so an AOI outside the scanned sector of that bird raises a typed
+  GOES_ABI_EMPTY error rather than an empty frame.
+- Nothing is computed from the radiances here; a composite or a detection is a derive over the returned layer.
+- A window with no archived objects raises a typed GOES_ABI_EMPTY error; a single off-disk or upstream-failed frame
+  is recorded and skipped.
+intents:
+- get me the raw GOES ABI bands over this area as numbers not a picture
+- fetch ABI band 7 and band 14 brightness temperatures for this bbox last hour
+- I need the 3.9 micron and 11.2 micron channels from GOES for a fire check
+- download the visible ABI bands 1 2 3 over this AOI every 20 minutes
+- raw GOES multi-band imagery in kelvin and reflectance for a band difference
+- pull the GOES ABI archive for this window so I can compute a composite myself
+- give me the ABI channels over this fire for the last hour at ten minute steps
+- the multi-band GOES file for this bbox, I want to do the band math myself
+- historical GOES ABI radiances for a past afternoon over this county
+- the imagery server only keeps recent frames, pull the GOES archive for this older window
+- build a scrubber over a past date from the raw GOES archive, not just the recent frames
+search_intents: []

@@ -136,7 +136,7 @@ async def test_a_wrapper_that_does_not_translate_emits_the_layer_twice(world, mo
     from trid3nt import tools as agent_tools
 
     asked, stub = world
-    name = "fetch_nhd_hr_waterbodies"
+    name = "usgs.nhdplus_hr.nhdwaterbody.features"
     stub(name)
     source_fn = CATALOGS["source"][name].fn
     wrapper = "fetch_wrapper_test"
@@ -160,19 +160,21 @@ async def test_a_source_the_registry_serves_but_a_template_is_not_fetchable():
 async def test_an_unknown_source_and_an_unknown_argument_are_refused_by_name_with_the_nearest():
     from trid3nt_harness.tools.search.fetch import FetchArgError, FetchSourceError
 
-    with pytest.raises(FetchSourceError, match="fetch_fema_nfhl_zones"):
+    with pytest.raises(FetchSourceError, match="fema.nfhl.flood_hazard_zones"):
         await _dispatch("fetch", {"source": "fetch_femaa_nfhl_zones", "args": {}})
-    with pytest.raises(FetchArgError, match="'zones' is not a parameter of fetch_fema_nfhl_zones; did you mean 'zone'"):
-        await _dispatch("fetch", {"source": "fetch_fema_nfhl_zones", "args": {"bbox": [0, 0, 1, 1], "zones": "A"}})
+    with pytest.raises(FetchArgError, match="'zones' is not a parameter of fema.nfhl.flood_hazard_zones; did you mean 'zone'"):
+        await _dispatch("fetch", {"source": "fema.nfhl.flood_hazard_zones", "args": {"bbox": [0, 0, 1, 1], "zones": "A"}})
     with pytest.raises(FetchArgError, match="goes inside args"):
-        await _dispatch("fetch", {"source": "fetch_fema_nfhl_zones", "bbox": [0, 0, 1, 1]})
+        await _dispatch("fetch", {"source": "fema.nfhl.flood_hazard_zones", "bbox": [0, 0, 1, 1]})
 
 
-def test_the_source_name_is_taken_without_its_prefix_and_args_may_arrive_as_text():
-    from trid3nt_harness.tools.search.fetch import resolve_fetch
+def test_the_source_is_named_in_full_and_args_may_arrive_as_text():
+    from trid3nt_harness.tools.search.fetch import FetchSourceError, resolve_fetch
 
-    name, kwargs = resolve_fetch({"source": "fema_nfhl_zones", "args": '{"bbox": [0, 0, 1, 1]}'})
-    assert (name, kwargs) == ("fetch_fema_nfhl_zones", {"bbox": [0, 0, 1, 1]})
+    name, kwargs = resolve_fetch({"source": "fema.nfhl.flood_hazard_zones", "args": '{"bbox": [0, 0, 1, 1]}'})
+    assert (name, kwargs) == ("fema.nfhl.flood_hazard_zones", {"bbox": [0, 0, 1, 1]})
+    with pytest.raises(FetchSourceError, match="no source named 'nfhl_zones'"):
+        resolve_fetch({"source": "nfhl_zones"})
 
 
 @pytest.mark.asyncio
@@ -182,7 +184,7 @@ async def test_a_handle_find_sources_held_is_sent_as_the_row_showed(world, monke
     from importlib import import_module
 
     asked, stub = world
-    name = "fetch_nws_river_forecast"
+    name = "noaa.nwps.gauges"
     stub(name)
     monkeypatch.setattr(import_module("trid3nt_harness.tools.search.find_sources.find_sources"),
                         "sources_with_coverage", lambda: [(name, row) for row in get_spec(name).coverage])

@@ -36,7 +36,7 @@ def test_explicit_move_converts_values_and_preserves_datum(tmp_path):
         assert bed(result, frame='NAVD88').source == result
     assert result.vertical_datum == 'NAVD88'
     assert result.quantity == 'bed_elevation_m'
-    assert find('bathymetry').fetch('fetch_dem').pipe(to_elevation).action is to_elevation
+    assert find('bathymetry').fetch('usgs.three_dep.one_3_arcsec').pipe(to_elevation).action is to_elevation
 
 
 def test_move_refuses_an_elevation(tmp_path):

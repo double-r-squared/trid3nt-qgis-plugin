@@ -1,0 +1,81 @@
+id: usgs.statsgo
+stac_id: usgs/statsgo
+types:
+- data_class: soil
+  extent:
+    kind: surface
+    note: USGS STATSGO 1:250,000 soil survey, CONUS only
+geometry: raster
+units: null
+quantity: null
+area_independent: null
+resolution_m: 1000.0
+vertical_datum: null
+provenance: measured
+window:
+  series: false
+reach_km: null
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.5
+    - 24.0
+  - - -66.5
+    - 49.5
+  - - -125.0
+    - 49.5
+access:
+  schema_version: v1
+  source_class: statsgo_soils
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://www.sciencebase.gov/catalog/
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    field:
+      type: enum
+      values:
+      - KFFACT
+      - THICK
+      default: KFFACT
+  ingest:
+    access: library_delegate
+    delegate:
+      library: pfdf
+      timeout_s: 60.0
+  gates:
+    conus_only: true
+    conus_bbox:
+    - -125.0
+    - 24.0
+    - -66.5
+    - 49.5
+  hooks:
+    delegate: pfdf_statsgo.read
+  normalize:
+    crs: EPSG:4326
+    units_by_param:
+      param: field
+      map:
+        KFFACT: inches per hour
+        THICK: inches
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    style:
+      kind: continuous
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 1.5
+    floor_mb: 0.05

@@ -1,0 +1,70 @@
+access:
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; agent@trid3nt.dev)
+  cache:
+    ttl_class: static-30d
+  empty_error_suffix: EMPTY
+  endpoints:
+    jbcc_model:
+      url: https://www.sciencebase.gov/catalog/file/get/631405ded34e36012efa3476?f=__disk__0f%2F7e%2F50%2F0f7e50aa9965d7d1ebb3261e6070e35b6857bd89
+  error_prefix: USGS_MODEL_WATER_TABLE
+  hooks:
+    delegate: usgs_model_water_table.read
+  ingest:
+    access: library_delegate
+    delegate:
+      library: usgs_model_archive
+      timeout_s: 120.0
+  input_error_suffix: INPUT_INVALID
+  normalize:
+    crs: EPSG:4326
+  output:
+    display_name: Water table elevation (USGS model)
+    emit_bbox: true
+    ext: tif
+    layer_type: raster
+    role: primary
+    style:
+      kind: continuous
+      ramp: rdylbu_r
+      units: m
+  params:
+    bbox:
+      quantize: round_6dp
+      required: true
+      type: bbox
+  payload_estimate:
+    mb_per_sq_deg: 2.5
+    model: bbox_area
+  schema_version: v1
+  shape: raster-cog
+  source_class: usgs_model_water_table
+  supports_global_query: false
+area_independent: null
+footprint:
+- - - -70.720992
+    - 41.805502
+  - - -70.13421
+    - 41.799982
+  - - -70.140988
+    - 41.481685
+  - - -70.724858
+    - 41.487178
+geometry: raster
+id: usgs.jbcc_mf6.water_table
+stac_id: usgs/jbcc-mf6/water-table
+provenance: modelled
+quantity: water_table_elevation
+reach_km: null
+resolution_m: 121.92
+types:
+- data_class: groundwater level
+  extent:
+    kind: surface
+    note: USGS Cape Cod JBCC model grid
+units: m
+vertical_datum: NAVD88
+window:
+  latest: '2019-01-01'
+  series: false

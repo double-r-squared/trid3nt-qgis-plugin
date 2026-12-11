@@ -162,7 +162,7 @@ def kind_under(water: Any, seed: Any) -> str:
 
 #: The fetch that walks the NHDPlus network: a river run's main stem from its release, and a
 #: gauge's own reach off NLDI's NWIS index. The runtime declares these rows; nothing here calls it.
-REACH_FETCH = "fetch_nhdplus_nldi_navigate"
+REACH_FETCH = "usgs.nldi.navigation"
 
 
 def flowline_ids(layer: Any) -> frozenset[int]:

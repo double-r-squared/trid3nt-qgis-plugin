@@ -4,7 +4,7 @@ CO-OPS states each water-level station's datum heights above its own Station Dat
 publishing BOTH NAVD88 and a tidal frame (MHW and its kin) measures the tie the local PROJ grids cannot -
 they carry no tidal surface - and this module finds it: the station catalog read whole, the in-reach
 stations ordered by great-circle distance, each datums page read until one carries the pair asked for.
-``fetch_noaa_coops_datums`` resolves the tie strictly and refuses when none exists; the datum offset resolves it
+``noaa.coops.datums`` resolves the tie strictly and refuses when none exists; the datum offset resolves it
 best-effort as VDatum's fallback, never failing a pair VDatum itself can answer. The resolved tie is shaped as::
 
     {"station_id", "station_name", "lon", "lat", "distance_km",
@@ -197,7 +197,7 @@ def search_note(params: dict[str, Any], tidal: str) -> str:
 
 
 def tie_at(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
-    """``fetch_noaa_coops_datums``' pre-resolve: the nearest in-reach station publishing MHW AND NAVD88, or a typed refusal.
+    """``noaa.coops.datums``' pre-resolve: the nearest in-reach station publishing MHW AND NAVD88, or a typed refusal.
 
     The search runs before the cache key so a resolved tie and an unresolved point never share an
     entry; every failure here is typed on this row rather than left for a later phase to guess."""

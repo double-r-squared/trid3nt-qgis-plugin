@@ -1,0 +1,32 @@
+id: nifc.wfigs.interagency_perimeters_current
+docstring: "Current NIFC WFIGS wildland fire perimeter polygons, added to the map.\n\nOpens the National Interagency\
+  \ Fire Center (NIFC) WFIGS Interagency\nPerimeters Current layer as a live overlay served by QGIS's own ArcGIS\n\
+  FeatureServer provider (federal + state + tribal agency data fused).\n\n**When to use:**\n- \"Show every active\
+  \ wildfire in California right now.\"\n- Wildfire hazard-context overlay on a population or air-quality layer.\n\
+  \n**When NOT to use:**\n- To COMPUTE with the fire attributes - intersect them with fields, feed\n  a model. The\
+  \ overlay is drawn from the service and its features never\n  reach the store; nothing downstream can read them.\n\
+  - Historical wildfire perimeters (NIFC \"Current\" only carries active\n  incidents; use ``mtbs.burn_severity_boundaries``).\
+  \ Fire-danger or\n  fire-weather forecasts. Satellite thermal anomaly detections (use\n  ``nasa.firms.active_fire``).\n\
+  \n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n\n**Returns:**\n\
+  \    A record naming what was opened: the provider, the service uri behind\n    the layer, the layer name and\
+  \ the bbox the map was taken to.\n**Error types:**\n    - ``NIFC_FIREInputError``: bad bbox (retryable=False).\n\
+  \    - ``NIFC_FIREUpstreamError``: the provider's own text when it cannot\n      open the service (retryable=True).\n\
+  \nRequires a live QGIS session: the layer is opened in the user's QGIS, so a\nheadless or direct call refuses\
+  \ by name rather than returning nothing.\n\n``supports_global_query=True``. No API key required."
+caveats:
+- current active NIFC WFIGS perimeters only via a public ArcGIS FeatureServer, opened as a live map overlay (historic
+  fires -> mtbs.burn_severity_boundaries)
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- US-only; the status filter the old fetch body accepted queried the same 'Current' service regardless of its value
+  and is dropped
+- 'model-callable, not matched: active-fire perimeter polygons, not one of the seventeen matched data classes'
+intents:
+- show me the active wildfire perimeters in California
+- what is the current size and containment of all active megafires?
+- give me the live fire boundary for the Park Fire in Northern California
+- I need the current NIFC fire polygon for this incident
+- show me every active wildfire in the western US right now
+- fetch the WFIGS fire perimeter for this incident by name
+- what percent contained is the biggest fire in New Mexico?
+search_intents: []

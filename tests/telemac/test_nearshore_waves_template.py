@@ -76,7 +76,7 @@ def test_the_buoys_are_what_answers_the_sea_state_row():
                         lon=-75.75, lat=36.18,
                         opens="2026-02-10T12:00:00Z",
                         until="2026-02-10T13:00:00Z"), sources_with_coverage())
-    assert choice.picked == "fetch_ndbc_buoys"
+    assert choice.picked == "noaa.ndbc.stdmet"
 
 
 def test_the_boundary_keywords_read_the_slot_by_name():

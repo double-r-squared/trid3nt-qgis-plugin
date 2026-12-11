@@ -27,7 +27,7 @@ _SPECS = compose_specs_from_tree()
 @pytest.fixture
 def spec() -> SourceSpec:
     # A source whose ingest states no column map and no pinned header: the writer alone decides the columns.
-    return _SPECS["fetch_usgs_groundwater_levels"].model_copy(update={"ingest": {}})
+    return _SPECS["usgs.waterdata.field_measurements"].model_copy(update={"ingest": {}})
 
 
 def _written(features, spec):
@@ -86,7 +86,7 @@ def test_a_produced_name_the_source_already_uses_refuses_naming_it(spec):
 
 
 def test_a_row_reads_by_its_sources_map_and_restates_only_what_differs():
-    stated = _SPECS["fetch_usgs_nwis_gauges"].model_dump(exclude_none=True)
+    stated = _SPECS["usgs.nwis.iv"].model_dump(exclude_none=True)
     stated["fields"] = {"time": {"field": "datetime"}, "value": {"field": "discharge_cfs", "unit": "ft3/s"}}
     stage = next(row for row in stated["coverage"] if row["data_class"] == "water level series")
     stage["fields"] = {"value": {"field": "gage_height_ft", "unit": "ft"}}

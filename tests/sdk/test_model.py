@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from trid3nt import case
+from trid3nt.entries import CATALOGS
 from trid3nt.errors import DeclarativeError
 from trid3nt.store.journal import read_records
 from trid3nt.runtime import fill as fill_mod
@@ -80,7 +81,7 @@ def test_with_no_walk_registered_an_unstated_sourced_input_refuses_naming_the_ra
     domain = form["domain"]
     assert not form.ready and form.refusal[0] == "DATA_SOURCE_UNSTATED" and called == []
     assert domain.state == "rejected" and domain.code == "DATA_SOURCE_UNSTATED" and "domain" in domain.reason
-    assert domain.remedies and all(name.startswith("fetch_") for name in domain.remedies)
+    assert domain.remedies and all(name in CATALOGS["source"] for name in domain.remedies)
     assert form["release"].state == "accepted" and form["release"].origin.value == "user"
     assert form["spill_duration_s"].state == "defaulted" and form["spill_duration_s"].origin.value == "template"
 

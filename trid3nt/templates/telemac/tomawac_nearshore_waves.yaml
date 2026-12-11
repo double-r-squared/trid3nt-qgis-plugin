@@ -96,7 +96,7 @@ search:
     TIME STEP, NUMBER OF TIME STEP, the spectral grid, DEPTH-INDUCED BREAKING DISSIPATION. Supply the window, `seed`,
     and `event_time`.'
   not_for: agitation behind a breakwater, which is phase-resolving (`artemis_harbor_agitation`); storm surge or
-    the water level itself; the buoy record alone (`fetch_ndbc_buoys`)
+    the water level itself; the buoy record alone (`noaa.ndbc.stdmet`)
   returns: 'On success the run''s record (a `LayerURI`): every variable TOMAWAC wrote, styled on one mesh layer
     and animated, plus the height, the period, the direction and the spectrum charted at the matched buoy''s site.
     A coast the swell reaches calmly charts a small height and no breaking, which is what that place did in that

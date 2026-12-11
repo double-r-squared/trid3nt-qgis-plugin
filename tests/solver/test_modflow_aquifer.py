@@ -630,8 +630,8 @@ def _ring_frames(monkeypatch):
     monkeypatch.setattr(ML, "get_bytes", get_bytes)
     monkeypatch.setattr(cache_mod, "read_through", inner_rt)
     monkeypatch.setattr(EX, "read_through", outer_rt)
-    k = CATALOGS["source"]["fetch_usgs_model_k_des_moines"].fn(bbox=_DM_BBOX)
-    surfaces = CATALOGS["source"]["fetch_usgs_model_layers_des_moines"].fn(bbox=_DM_BBOX)
+    k = CATALOGS["source"]["usgs.des_moines_mf6.k"].fn(bbox=_DM_BBOX)
+    surfaces = CATALOGS["source"]["usgs.des_moines_mf6.layers"].fn(bbox=_DM_BBOX)
     return k, surfaces, held
 
 
@@ -646,7 +646,7 @@ def test_a_fetched_layered_model_is_read_by_depth_at_a_cell(monkeypatch, tmp_pat
     from trid3nt.engines.modflow.authoring.griddata import frame_of, place
 
     k_layers, surface_layers, held = _ring_frames(monkeypatch)
-    datum = reg.get_spec("fetch_usgs_model_layers_des_moines").vertical_datum
+    datum = reg.get_spec("usgs.des_moines_mf6.layers").vertical_datum
     assert datum == "NAVD88"
 
     def artifact(layer, number, units):

@@ -1,4 +1,4 @@
-"""``fetch_chs_nonna``: CHS NONNA-10, the bed under the Canadian channels.
+"""``chs.nonna_10``: CHS NONNA-10, the bed under the Canadian channels.
 
 Offline. The network edge is one recorded GetCoverage body over the St. Clair
 River at Port Huron and one over Canadian Lake St. Clair, where CHS has surveyed
@@ -23,7 +23,7 @@ from trid3nt.sources._router.errors import (
     RouterEmptyError, RouterInputError)
 from trid3nt.sources._router.spec import (
     SpecLoadError, compose_specs_from_tree, load_spec, served_frames)
-from trid3nt.sources.ocean.fetch_chs_nonna import hooks as nonna
+from trid3nt.sources.chs.nonna_10 import hooks as nonna
 from trid3nt.runtime.match import Need, match
 
 #: Port Huron, on the St. Clair River where it leaves Lake Huron.
@@ -107,7 +107,7 @@ _UNSURVEYED_TIFF = base64.b64decode("".join((
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_chs_nonna"]
+    return compose_specs_from_tree()["chs.nonna_10"]
 
 
 @pytest.fixture(scope="module")
@@ -249,17 +249,17 @@ def test_the_bed_ladder_at_port_huron_lists_nonna_by_its_cell(row):
     choice = match(
         Need(slot="bed", data_class="bathymetry", lon=PORT_HURON[0],
              lat=PORT_HURON[1], frame="lwd_igld85", mesh_m=20.0),
-        [("fetch_bluetopo", surface(2.0, "navd88")),
-         ("fetch_chs_nonna", row),
-         ("fetch_greatlakes_bathymetry", surface(90.0, "lwd_igld85"))])
+        [("noaa.ocs.bluetopo", surface(2.0, "navd88")),
+         ("chs.nonna_10", row),
+         ("noaa.ncei.great_lakes_bathymetry", surface(90.0, "lwd_igld85"))])
     assert [r.fetcher for r in choice.rows] == [
-        "fetch_bluetopo", "fetch_chs_nonna", "fetch_greatlakes_bathymetry"]
+        "noaa.ocs.bluetopo", "chs.nonna_10", "noaa.ncei.great_lakes_bathymetry"]
     assert choice.rows[1].datum == "lwd_igld85"
 
 
 def test_the_source_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("bathymetry", "fetch_chs_nonna")
+    class_routes_to_the_match("bathymetry", "chs.nonna_10")
 
 
 def _wcs_client(monkeypatch, statuses: list[int], calls: list[int]):

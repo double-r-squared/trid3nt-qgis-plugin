@@ -1,0 +1,24 @@
+id: hifld.hospitals
+docstring: 'Hospitals: the publisher''s Hospitals dataset for the requested area.
+  Use this source when the user asks for hospitals features or context. Give bbox
+  as (west, south, east, north) in longitude and latitude (EPSG:4326). The QGIS session
+  opens a live provider layer for map context; it does not materialise features for
+  analysis. The service is authoritative for its own coverage and attributes; the
+  request needs a live QGIS session.'
+caveats:
+- HIFLD critical-infrastructure points via a public ArcGIS FeatureServer per facility_type,
+  opened as a live map overlay; one facility_type per call, no cross-type union
+- the layer is drawn by QGIS from the service, so its features are on the map but
+  not in the case store and no analysis reads them
+- US-only HIFLD
+- 'model-callable, not matched: critical-infrastructure points, not one of the seventeen
+  matched data classes'
+intents:
+- hospitals hifld critical infrastructure
+- show hospitals in the area
+- find hospitals near the region
+- find Hospitals for my study area
+- map Hospitals in the selected region
+- get the published Hospitals data
+- where can I find Hospitals records
+- search for Hospitals in this area

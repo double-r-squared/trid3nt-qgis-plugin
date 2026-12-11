@@ -85,7 +85,7 @@ async def test_replace_not_reconcile_full_snapshot(
     await emitter.mark_running(s1)
     await emitter.mark_complete(s1)
 
-    s2 = await emitter.add_step(name="Fetch DEM", tool_name="fetch_dem")
+    s2 = await emitter.add_step(name="Fetch DEM", tool_name="usgs.three_dep.one_3_arcsec")
 
     frames = _pipeline_frames(sink)
     last = frames[-1]
@@ -103,7 +103,7 @@ async def test_error_path_failed_step_carries_code_and_message(
     """``mark_failed`` populates the D.6 failure fields. Truncation to 512
     chars is enforced. SCREAMING_SNAKE_CASE shape is checked by the
     PipelineStepSummary validator."""
-    step_id = await emitter.add_step(name="Fetch DEM", tool_name="fetch_dem")
+    step_id = await emitter.add_step(name="Fetch DEM", tool_name="usgs.three_dep.one_3_arcsec")
     await emitter.mark_running(step_id)
 
     long_message = "x" * 1000  # > 512 cap
@@ -200,7 +200,7 @@ async def test_emit_tool_call_layer_uri_return_funnels_to_loaded_layers(
         return layer
 
     result = await emitter.emit_tool_call(
-        name="Fetch DEM", tool_name="fetch_dem", invoke=fake_tool
+        name="Fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", invoke=fake_tool
     )
     assert result is layer
     assert any(f["type"] == "session-state" for f in sink.frames)
@@ -337,7 +337,7 @@ async def test_cancel_propagation_emits_cancelled_state(
 
     with pytest.raises(asyncio.CancelledError):
         await emitter.emit_tool_call(
-            name="Long fetch", tool_name="fetch_dem", invoke=cancelling_tool
+            name="Long fetch", tool_name="usgs.three_dep.one_3_arcsec", invoke=cancelling_tool
         )
     frames = _pipeline_frames(sink)
     last_state = frames[-1]["payload"]["steps"][-1]["state"]
@@ -356,7 +356,7 @@ async def test_error_classifier_buckets_known_exception_types(
 
     with pytest.raises(ConnectionError):
         await emitter.emit_tool_call(
-            name="Fetch", tool_name="fetch_dem", invoke=boom
+            name="Fetch", tool_name="usgs.three_dep.one_3_arcsec", invoke=boom
         )
     snap = emitter.current_snapshot()
     assert snap is not None
@@ -472,7 +472,7 @@ async def test_failed_stamps_duration_ms(
     t_fail = datetime(2026, 6, 10, 12, 0, 5, 500_000, tzinfo=timezone.utc)  # +5.5s
     _stub_clock(emitter, [t0, t_run, t_fail])
 
-    step_id = await emitter.add_step(name="fetch_dem", tool_name="fetch_dem")
+    step_id = await emitter.add_step(name="usgs.three_dep.one_3_arcsec", tool_name="usgs.three_dep.one_3_arcsec")
     await emitter.mark_running(step_id)
     await emitter.mark_failed(step_id, error_code="UPSTREAM_API_ERROR", error_message="503")
 
@@ -495,7 +495,7 @@ async def test_cancelled_stamps_duration_ms(
     t_cancel = datetime(2026, 6, 10, 12, 0, 12, tzinfo=timezone.utc)  # +12s
     _stub_clock(emitter, [t0, t_run, t_cancel])
 
-    step_id = await emitter.add_step(name="long_fetch", tool_name="fetch_dem")
+    step_id = await emitter.add_step(name="long_fetch", tool_name="usgs.three_dep.one_3_arcsec")
     await emitter.mark_running(step_id)
     await emitter.mark_cancelled(step_id)
 
@@ -552,7 +552,7 @@ async def test_emit_tool_call_stamps_duration_end_to_end(
     async def tool() -> str:
         return "ok"
 
-    await emitter.emit_tool_call(name="fetch_dem", tool_name="fetch_dem", invoke=tool)
+    await emitter.emit_tool_call(name="usgs.three_dep.one_3_arcsec", tool_name="usgs.three_dep.one_3_arcsec", invoke=tool)
     last = _pipeline_frames(sink)[-1]["payload"]["steps"][-1]
     assert last["state"] == "complete"
     assert last["duration_ms"] is not None
@@ -578,7 +578,7 @@ async def test_emit_byte_identical_with_seam_for_passing_layers(
     sink_seam = _CapturingSink()
     em_seam = PipelineEmitter(session_id=session_id, sink=sink_seam)
     await em_seam.emit_tool_call(
-        name="Fetch DEM", tool_name="fetch_dem", invoke=lambda: layer
+        name="Fetch DEM", tool_name="usgs.three_dep.one_3_arcsec", invoke=lambda: layer
     )
     seam_session = [f for f in sink_seam.frames if f["type"] == "session-state"]
     assert seam_session, "seam path emitted no session-state"
@@ -791,10 +791,10 @@ async def test_emit_tool_io_error_flag(
 ) -> None:
     """A typed-error function_response is flagged ``is_error`` so the web styles
     the response block red without re-parsing the JSON."""
-    step_id = await emitter.add_step(name="Fetch fires", tool_name="fetch_firms_active_fire")
+    step_id = await emitter.add_step(name="Fetch fires", tool_name="nasa.firms.active_fire")
     await emitter.emit_tool_io(
         step_id=step_id,
-        tool_name="fetch_firms_active_fire",
+        tool_name="nasa.firms.active_fire",
         raw_args={"bbox": [0, 0, 1, 1]},
         function_response={
             "status": "error",
@@ -913,7 +913,7 @@ async def test_mark_complete_survives_dead_socket(
 ) -> None:
     """J-B-part-i: ``mark_complete`` on a dead socket still flips to
     ``complete`` (green card) without raising."""
-    step_id = await emitter.add_step(name="Fetch", tool_name="fetch_dem")
+    step_id = await emitter.add_step(name="Fetch", tool_name="usgs.three_dep.one_3_arcsec")
     await emitter.mark_running(step_id)
     emitter._sink = _ClosingSink()
 
@@ -1019,7 +1019,7 @@ async def test_running_emit_swallows_connection_closed_but_records_state(
 
     Symmetric with the terminal path: the running frame is lost on the dead socket
     but the in-memory state survives, so a later rebind can replay it in full."""
-    step_id = await emitter.add_step(name="Setup", tool_name="fetch_dem")
+    step_id = await emitter.add_step(name="Setup", tool_name="usgs.three_dep.one_3_arcsec")
 
     # Swap in a dead-socket sink ONLY for the running emit (add_step already
     # emitted its pending frame on the live sink).
@@ -1050,7 +1050,7 @@ async def test_running_emit_propagates_non_connection_errors(
     async def _broken_sink(text: str) -> None:
         raise ValueError("serialization bug, not a dead socket")
 
-    step_id = await emitter.add_step(name="Setup", tool_name="fetch_dem")
+    step_id = await emitter.add_step(name="Setup", tool_name="usgs.three_dep.one_3_arcsec")
     emitter._sink = _broken_sink
 
     with pytest.raises(ValueError, match="serialization bug"):
@@ -1066,7 +1066,7 @@ async def test_rebind_sink_open_pipeline_replays_all_steps_mixed_states(
     All ids come back in their current state, a mix of complete and running, rather
     than only the last terminal card."""
     # Three steps: a completed setup child, a completed dispatch, a running sim.
-    setup_id = await emitter.add_step(name="Fetch DEM", tool_name="fetch_dem")
+    setup_id = await emitter.add_step(name="Fetch DEM", tool_name="usgs.three_dep.one_3_arcsec")
     await emitter.mark_running(setup_id)
     await emitter.mark_complete(setup_id)
 

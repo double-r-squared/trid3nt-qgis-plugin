@@ -178,7 +178,7 @@ async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch
     missing = set()
 
     async def fetch(_env, _row, source, request):
-        assert source == "fetch_soilgrids"
+        assert source == "isric.soilgrids"
         fraction = request["soil_property"]
         seen[fraction] = dict(request)
         if fraction in missing:
@@ -243,9 +243,9 @@ def test_a_soil_need_reaches_soilgrids_alone_asking_the_property_in_its_own_word
 
     rows = {name: row for name, row in match_mod.sources_with_coverage() if row.data_class == "soil"}
     need = match_mod.Need(slot="soil", data_class="soil", of="sand", lon=-83.4, lat=35.05)
-    assert {name for name, row in rows.items() if not match_mod.excluded(need, row, name)} == {"fetch_soilgrids"}
-    monkeypatch.setattr(match_mod, "picked_row", lambda _choice: rows["fetch_soilgrids"])
-    choice = SimpleNamespace(picked="fetch_soilgrids")
+    assert {name for name, row in rows.items() if not match_mod.excluded(need, row, name)} == {"isric.soilgrids"}
+    monkeypatch.setattr(match_mod, "picked_row", lambda _choice: rows["isric.soilgrids"])
+    choice = SimpleNamespace(picked="isric.soilgrids")
     assert match_mod.ask_for(choice, {}, None, None, {"of": "organic_carbon"})["soil_property"] == "soc"
     assert match_mod.ask_for(choice, {}, None, None, {"of": "sand"})["soil_property"] == "sand"
 

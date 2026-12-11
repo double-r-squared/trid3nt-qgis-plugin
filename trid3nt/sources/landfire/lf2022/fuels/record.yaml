@@ -1,0 +1,115 @@
+id: landfire.lf2022.fuels
+stac_id: landfire/lf2022/fuels
+types:
+- data_class: fuels
+  extent:
+    kind: surface
+    note: LANDFIRE LF2022, the CONUS mosaic this fetcher's service_by_param map names; the wider LF2022 program
+      also ships AK/HI/PRVI mosaics this fetcher does not yet dispatch to
+geometry: raster
+units: null
+quantity: landfire_fuels
+area_independent: null
+resolution_m: 30.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2022-01-01'
+reach_km: null
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+access:
+  schema_version: v1
+  source_class: landfire_fuels
+  error_prefix: LANDFIRE_FUELS
+  empty_error_suffix: EMPTY
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2022
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      error_suffix: BBOX_INVALID
+    layer:
+      type: enum
+      default: fbfm40
+      values:
+      - fbfm40
+      - fbfm13
+      - cbh
+      - cbd
+      - cc
+      - ch
+      error_suffix: LAYER_INVALID
+  ingest:
+    access: imageserver_export
+    imageserver:
+      service_by_param:
+        param: layer
+        map:
+          fbfm40: LF2022_FBFM40_CONUS
+          fbfm13: LF2022_FBFM13_CONUS
+          cbh: LF2022_CBH_CONUS
+          cbd: LF2022_CBD_CONUS
+          cc: LF2022_CC_CONUS
+          ch: LF2022_CH_CONUS
+      native_cell_m: 30.0
+      px_min: 16
+      px_max: 4096
+      export_query:
+        bboxSR: '4326'
+        format: tiff
+        pixelType: S16
+        imageSR: '4326'
+        f: image
+      nodata_sentinel: -32768
+      zero_is_nodata: true
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+    units_by_param:
+      param: layer
+      map:
+        cbh: m * 10
+        cbd: kg/m^3 * 100
+        cc: percent
+        ch: m * 10
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    emit_bbox: false
+    style:
+      kind: classed
+      by_param:
+        param: layer
+        map:
+          cbh:
+            kind: continuous
+          cbd:
+            kind: continuous
+          cc:
+            kind: continuous
+          ch:
+            kind: continuous
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.5
+    floor_mb: 0.05

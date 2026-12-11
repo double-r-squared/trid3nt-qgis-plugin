@@ -1,0 +1,38 @@
+id: noaa.mrms.qpe
+docstring: "Fetch NOAA MRMS accumulated QPE (gauge-corrected precipitation) as a COG.\n\n**What it does:** Downloads\
+  \ a NOAA MRMS MultiSensor QPE Pass2 grib2.gz from\nthe public ``noaa-mrms-pds`` S3 bucket (anonymous access),\
+  \ decompresses and\ndecodes it with rasterio, collapses MRMS sentinels (-3 no-precip, -1 missing)\nto GeoTIFF\
+  \ nodata (-9999), optionally clips to bbox, reprojects to EPSG:4326,\nand writes a deflate-compressed Cloud-Optimized\
+  \ GeoTIFF. Pass2 is\ngauge-corrected (~2 h delayed) at 0.01 deg (~1 km) resolution. Tier-1\nfree, no API key required.\
+  \ Picks the most-recent available timestamp at call\ntime when ``valid_time`` is omitted; records the resolved\
+  \ timestamp in the\nreturned ``LayerURI`` metadata.\n\n**When to use:**\n\n- Pluvial-flood forcing precipitation\
+  \ for a rainfall-runoff model (``telemac_rain_on_grid``) -- MRMS QPE\n  Pass2 is a reference forcing product (GMD\
+  \ 2025). Typical\n  call for Case 3 (Idaho NWS flood warning):\n  ``noaa.mrms.qpe(bbox=warning_polygon_bbox,\
+  \ accumulation=\"24h\")``.\n- Rainfall-runoff analysis and storm characterization (\"how much rain fell\n  in\
+  \ 24 hours over the watershed?\").\n- Near-real-time precipitation context: omit ``valid_time`` to fetch the\n\
+  \  most recently published file (~2 h behind current).\n- Feeding ``telemac_rain_on_grid`` as the real-\n  precip\
+  \ forcing branch for Case 3 (composers).\n\n**When NOT to use:**\n\n- Historical return-period precipitation (design\
+  \ storms) -- use\n  ``lookup_precip_return_period`` (NOAA Atlas 14 PFDS).\n- Sub-hourly accumulations -- MRMS\
+  \ publishes ``1h`` (01H) as the finest window.\n\n**Parameters:**\n\n- ``bbox``: ``(min_lon, min_lat, max_lon,\
+  \ max_lat)`` EPSG:4326. Required for\n  Case 3 usage; when ``None``, returns the full grid (~3500x7000 px).\n\
+  \  ``supports_global_query=True`` is retained for the full-grid\n  path (``bbox=None``).\n- ``accumulation``:\
+  \ preferred values ``\"1h\"``, ``\"6h\"``, ``\"24h\"``\n  (default), ``\"72h\"`` - the standard Case 3 window.\
+  \ Also accepts\n  ``\"3h\"``, ``\"12h\"``, ``\"48h\"`` and the original uppercase S3 tokens\n  (``\"01H\"``, ``\"\
+  06H\"``, ``\"24H\"``, ``\"72H\"``, etc.) for backward\n  compatibility. Unknown values raise ``MRMSQPEInputError``.\n\
+  - ``valid_time``: ISO-8601 UTC string, e.g. ``\"2017-08-27T12:00:00Z\"``.\n  When ``None``, fetches the most recent\
+  \ published file. When provided,\n  resolves to the nearest-earlier published hour within a 24 h walkback\n  (Pass2\
+  \ is delayed ~2 h). Raises ``MRMSQPENotAvailableError`` if no\n  file exists in that window.\n\n**Returns:**\n\
+  \n``LayerURI`` pointing at\n``s3://cache/cache/dynamic-1h/mrms_qpe/<key>.tif``.\nGeoTIFF: float32, EPSG:4326,\
+  \ deflate-compressed, tiled 256x256,\nnodata=-9999. Band 1 description ``\"precipitation_mm\"``; GeoTIFF tags\n\
+  ``units=\"mm\"``, ``valid_time``, ``source=\"NOAA MRMS MultiSensor QPE Pass2\"``.\n``layer_type=\"raster\"``,\
+  \ ``role=\"primary\"``, ``units=\"mm\"``.\nThe ``name`` field embeds ``valid_time=<ISO-timestamp>`` (\nprovenance\
+  \ requirement) since LayerURI has no freeform metadata dict\n(schema extra=\"forbid\").\n\nRaises: ``MRMSQPEInputError``\
+  \ (bad params), ``MRMSQPEUpstreamError``\n(S3 / grib2 failure, retryable), ``MRMSQPENotAvailableError`` (no published\n\
+  file in walkback window), ``MRMSQPEEmptyError`` (bbox outside coverage)."
+caveats:
+- the S3 key is resolved by an S3 list-objects walk (latest file / nearest-earlier hour within a 24 h walkback);
+  MRMS sentinels (-3 no-precip, -1 missing) collapse to nodata -9999.
+- a bbox outside (-130,20,-60,55) -> MRMS_QPE_EMPTY. global precip -> copernicus.reanalysis_era5_single_levels; design-storm return
+  periods -> lookup_precip_return_period.
+intents: []
+search_intents: []

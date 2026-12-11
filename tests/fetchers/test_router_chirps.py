@@ -1,4 +1,4 @@
-"""``fetch_chirps_precipitation``: the borrowed gdal provider over a gzip object.
+"""``chc.chirps``: the borrowed gdal provider over a gzip object.
 
 The pre-resolve names the object the archive publishes for the asked date and
 period, and refuses a malformed, pre-record or future date before anything is
@@ -24,14 +24,14 @@ from trid3nt.sources._router.errors import (
 )
 from trid3nt.sources._router.executors import qgis_provider as qp
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.climate.fetch_chirps_precipitation import hooks as ch
+from trid3nt.sources.chc.chirps import hooks as ch
 
 _WESTERN_GHATS = [72.0, 15.0, 78.0, 21.0]
 
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_chirps_precipitation"]
+    return compose_specs_from_tree()["chc.chirps"]
 
 
 def _exported(arr: np.ndarray) -> bytes:

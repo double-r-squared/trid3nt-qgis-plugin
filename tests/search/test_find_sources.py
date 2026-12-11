@@ -190,8 +190,8 @@ async def test_the_gauges_and_the_portal_both_measure_a_sample_at_portland():
     found = await find_sources("water quality sample", PORTLAND_BOX,
                                ["2026-09-17T00:00:00Z", "2026-09-20T00:00:00Z"])
     named = [row["source"] for row in found["results"]]
-    assert "fetch_usgs_nwis_gauges" in named and "fetch_usgs_water_quality" in named
-    assert named.index("fetch_usgs_nwis_gauges") < named.index("fetch_usgs_water_quality")
+    assert "usgs.nwis.iv" in named and "wqp.water_quality_results" in named
+    assert named.index("usgs.nwis.iv") < named.index("wqp.water_quality_results")
 
 
 @pytest.mark.asyncio
@@ -203,13 +203,13 @@ async def test_a_bed_asked_for_off_the_oregon_coast_excludes_the_lakes_by_name()
     """
     found = await find_sources("bathymetry", OREGON_SHELF_BOX)
     dropped = {line.split(":", 1)[0]: line for line in found["not reaching"]}
-    assert "does not reach this place" in dropped["fetch_chs_nonna"]
-    assert "the Great Lakes and the connecting channels" in dropped["fetch_chs_nonna"]
+    assert "does not reach this place" in dropped["chs.nonna_10"]
+    assert "the Great Lakes and the connecting channels" in dropped["chs.nonna_10"]
     named = [row["source"] for row in found["results"]]
-    assert "fetch_bluetopo" in named and "fetch_cudem" in named
+    assert "noaa.ocs.bluetopo" in named and "noaa.ncei.cudem.one_9_arcsec" in named
     # The global relief MODEL reaches everywhere and still ranks under every
     # measured row, so the coarse bed is offered and never picked first.
-    assert named[-1] == "fetch_etopo"
+    assert named[-1] == "noaa.ncei.etopo_2022"
 
 
 @pytest.mark.asyncio
@@ -223,7 +223,7 @@ async def test_the_gauge_row_is_called_by_the_code_its_vocabulary_names():
     need = Need(slot="observe", data_class="water quality sample",
                 lon=-122.67, lat=45.51, of="TEMPERATURE",
                 opens="2026-09-17T00:00:00Z", until="2026-09-20T00:00:00Z",
-                pick="fetch_usgs_nwis_gauges")
+                pick="usgs.nwis.iv")
     choice = match(need, sources_with_coverage())
     ask = ask_for(choice, base_ask(choice, "observe", PORTLAND_BOX,
                                    need.lon, need.lat, need.opens, need.until),
@@ -319,12 +319,14 @@ async def test_handles_never_repeat_within_a_case_even_after_it_is_reopened(worl
 
 
 @pytest.mark.asyncio
-async def test_an_unknown_handle_refuses_and_the_declarative_form_still_calls_by_name(world, case):
+async def test_an_unknown_handle_refuses_and_the_declarative_form_calls_by_the_full_name(world, case):
     world([("fetch_survey", surface())])
     with pytest.raises(FetchSourceError, match="no row S9 in this case"):
         resolve_fetch({"source": "S9"}, case)
-    assert resolve_fetch({"source": "survey", "args": {"bbox": [0, 0, 1, 1]}}) == (
+    assert resolve_fetch({"source": "fetch_survey", "args": {"bbox": [0, 0, 1, 1]}}) == (
         "fetch_survey", {"bbox": [0, 0, 1, 1]})
+    with pytest.raises(FetchSourceError, match="no source named 'survey'"):
+        resolve_fetch({"source": "survey"})
 
 
 @pytest.mark.asyncio

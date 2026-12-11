@@ -53,7 +53,7 @@ _PIPELINE = [
 ]
 
 _SCRIPT = [
-    {"text": "fetching", "tool_call": {"name": "fetch", "args": {"source": "fetch_dem"}}},
+    {"text": "fetching", "tool_call": {"name": "fetch", "args": {"source": "usgs.three_dep.one_3_arcsec"}}},
     {"text": "analyzing", "tool_call": {"name": "run_solver", "args": {}}},
     {"text": "done."},
 ]
@@ -128,7 +128,7 @@ async def test_auto_mode_emits_no_per_round_waves(monkeypatch, user_setting):
 
 def test_stage_label_from_candidate_categories_plurality():
     slc = agent_server._stage_label_for_candidates
-    assert slc([("fetch_dem", 1.0), ("fetch_landcover", 0.9), ("run_solver", 0.8)]) == "acquisition"
+    assert slc([("usgs.three_dep.one_3_arcsec", 1.0), ("mrlc.nlcd", 0.9), ("run_solver", 0.8)]) == "acquisition"
     assert slc([("run_solver", 1.0), ("run_qgis_algorithm", 0.9), ("run_pyqgis", 0.8)]) == "analysis"
     assert slc([("generate_chart", 1.0), ("generate_chart", 0.9), ("open_case_in_qgis", 0.8)]) == "visualization"
 
@@ -137,7 +137,7 @@ def test_stage_label_ties_break_to_earliest_stage():
     slc = agent_server._stage_label_for_candidates
     # one per stage -> tie -> earliest pipeline stage wins.
     assert slc(
-        [("fetch_dem", 1.0), ("run_solver", 0.8), ("generate_chart", 0.7)]
+        [("usgs.three_dep.one_3_arcsec", 1.0), ("run_solver", 0.8), ("generate_chart", 0.7)]
     ) == "acquisition"
 
 

@@ -1,0 +1,46 @@
+id: usace.ehydro.survey_data
+docstring: "Fetch USACE eHydro CHANNEL SURVEY soundings for a bbox -> the measured bed.\n\nWhat it does:\n    Looks the bbox\
+  \ up in the USACE eHydro survey index (one ArcGIS layer over\n    every published survey), picks the surveys that COVER\
+  \ it - newest first\n    over each part of the bbox no newer survey reached - and reads the soundings\n    out of each survey's\
+  \ own package (its geodatabase SurveyPoint class). One\n    layer of points comes back, every sounding as the package holds\
+  \ it under its\n    own names: the depth ``Z_depth``, the ``elevationDatum`` it is counted from\n    and the ``elevationUOM``\
+  \ it is measured in, stated by each point.\n\nWhen to use:\n    - A river, harbour or navigation-channel model needs a REAL\
+  \ surveyed bed:\n      this is the measured channel, at metre scale, where a 10 m DEM makes the\n      channel a puddle.\n\
+  \    - \"how deep is the channel here\", \"the latest dredging survey\", \"the\n      surveyed bathymetry for this reach\"\
+  .\n    - Handed to the BED slot, which turns the points into the bed raster a\n      mesh is draped on.\n\nWhen NOT to use:\n\
+  \    - DO NOT use for open-coast or shelf bathymetry - use ``noaa.ocs.bluetopo``\n      or ``noaa.ncei.cudem.one_9_arcsec``; eHydro maps dredged\
+  \ channels only.\n    - DO NOT use for land elevation - use ``usgs.three_dep.one_3_arcsec``.\n    - DO NOT treat the values as elevations:\
+  \ they are depths below the\n      survey's stated datum, positive downward.\n\nParameters:\n    bbox: ``(min_lon, min_lat,\
+  \ max_lon, max_lat)`` in EPSG:4326. Surveys\n        INTERSECTING it are read whole, so a survey can reach well past\n \
+  \       the window.\n    since: optional ISO date. Absent, EVERY published survey over the bbox is\n        ranked by date\
+  \ and the newest one over each part of it is taken, up to\n        twelve packages - so an old pass is used where nothing\
+  \ newer measured\n        that ground. Present, only surveys ending on or after it are\n        considered, which is how\
+  \ a bed is compared against an earlier one.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf of points in EPSG:4326: the package's\
+  \ own\n    ``SurveyPoint`` row (``Z_depth``, ``elevationDatum``, ``elevationUOM``,\n    ``SurveyId``, ``surveyPointElev``,\
+  \ ``Z_use``, ...). The layer states the\n    datum every point states. The index record of each survey used and its\n  \
+  \  package's metadata text stay in the layer's sidecar, as the district\n    published them. ``layer_type=\"vector\"``.\n\
+  \nRendering: a VECTOR layer renders INLINE on the map automatically.\n\nCross-tool dependencies:\n    - Composes WITH: ``usgs.nhdplus_hr.nhdarea.at_seed``\
+  \ (the water the survey is read\n      over), ``usgs.three_dep.one_3_arcsec`` (the banks the survey does not measure).\n    - Upstream data\
+  \ source: USACE eHydro\n      (https://navigation.usace.army.mil/Survey/Hydro).\n\nCache: ``ttl_class=\"semi-static-7d\"\
+  ``; districts publish a given channel every\nfew weeks to months.\n\nErrors:\n    - ``EHYDRO_BBOX_INVALID`` / ``EHYDRO_INPUT_INVALID``:\
+  \ a malformed bbox, a\n      bbox over the area gate, or an unparseable ``since``; also a package\n      that carries no\
+  \ ``Z_depth``.\n    - ``EHYDRO_EMPTY``: no survey intersects the bbox, none since the stated\n      date, none covering\
+  \ enough of it to add a bed, or every package refused.\n    - ``EHYDRO_UPSTREAM_ERROR``: the index or the survey package\
+  \ failed.\n\nTier-1 free. No API key."
+caveats:
+- the soundings are DEPTHS BELOW the survey's own stated datum, positive down, in the unit each point states - not elevations;
+  the datum is on every point and is a local project datum on many rivers (Columbia River Datum on the Willamette) or a chart
+  datum on the lakes (IGLD85 depths hang below the Low Water Datum, LWD_IGLD85), so a bed built from these needs a deliberate
+  datum shift (to_datum) and a depth-to-elevation step (to_elevation)
+- a point that states no vertical datum or no unit of measure is refused where it is aligned, by name, rather than given one
+- a package that cannot be read is left out of the layer and the run is told which and why; the other packages over the extent
+  are kept, and the fetch refuses only when every package does
+- the surveys are picked by COVERAGE, newest first over each part of the bbox nothing newer reached, up to twelve packages
+  - so a reach whose southern half was last surveyed years ago comes back with that older pass beside the recent ones
+- '``since`` is a filter the caller states, for comparing one dredging against another; unstated, age only RANKS the surveys
+  and never drops one'
+- the shift a district's project datum publishes against a national frame is a sentence in its package's metadata, kept verbatim
+  in the layer's sidecar and read where the datum is moved
+- a question that asks for this class is asking for the maintained channel rather than for the water around it
+intents: []
+search_intents: []

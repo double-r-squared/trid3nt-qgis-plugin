@@ -1,0 +1,178 @@
+id: mrlc.nlcd
+stac_id: mrlc/nlcd
+types:
+- data_class: land cover
+  extent:
+    kind: surface
+    note: NLCD, CONUS L48 only
+geometry: raster
+units: nlcd_class_code
+quantity: null
+area_independent: null
+resolution_m: 30.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2021-01-01'
+  cadence: ~2-3 yr epochs
+reach_km: null
+footprint:
+- - - -125.0
+    - 24.0
+  - - -66.0
+    - 24.0
+  - - -66.0
+    - 50.0
+  - - -125.0
+    - 50.0
+access:
+  schema_version: v1
+  source_class: landcover
+  error_prefix: LANDCOVER
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://www.mrlc.gov/geoserver/mrlc_display/wcs
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+      schema_optional: true
+    dataset:
+      type: str
+      required: false
+      default: nlcd_2021
+  gates:
+    max_bbox_km2: 5000000.0
+  ingest:
+    access: library_delegate
+    delegate:
+      library: mrlc_wcs
+      timeout_s: 180.0
+    wcs:
+      version: 1.0.0
+      image_format: GeoTIFF
+      max_px: 4000
+      nodata_sentinel: 0
+      coverage_by_year:
+        2001: mrlc_display:NLCD_2001_Land_Cover_L48
+        2004: mrlc_display:NLCD_2004_Land_Cover_L48
+        2006: mrlc_display:NLCD_2006_Land_Cover_L48
+        2008: mrlc_display:NLCD_2008_Land_Cover_L48
+        2011: mrlc_display:NLCD_2011_Land_Cover_L48
+        2013: mrlc_display:NLCD_2013_Land_Cover_L48
+        2016: mrlc_display:NLCD_2016_Land_Cover_L48
+        2019: mrlc_display:NLCD_2019_Land_Cover_L48
+        2021: mrlc_display:NLCD_2021_Land_Cover_L48
+    serialize:
+      nodata: 255
+      dtype: uint8
+  hooks:
+    delegate: landcover.read
+    pre_resolve: landcover.pre_resolve
+    envelope: landcover.envelope
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    style:
+      kind: classed
+      classes:
+      - - 11
+        - 11
+        - '#476ba0'
+        - Open Water
+      - - 12
+        - 12
+        - '#d1ddf9'
+        - Perennial Ice/Snow
+      - - 21
+        - 21
+        - '#ddc9c9'
+        - Developed, Open Space
+      - - 22
+        - 22
+        - '#d89382'
+        - Developed, Low Intensity
+      - - 23
+        - 23
+        - '#ed0000'
+        - Developed, Medium Intensity
+      - - 24
+        - 24
+        - '#aa0000'
+        - Developed, High Intensity
+      - - 31
+        - 31
+        - '#b2ada3'
+        - Barren Land (Rock/Sand/Clay)
+      - - 32
+        - 32
+        - '#f9f9f9'
+        - Unconsolidated Shore
+      - - 41
+        - 41
+        - '#68aa63'
+        - Deciduous Forest
+      - - 42
+        - 42
+        - '#1c6330'
+        - Evergreen Forest
+      - - 43
+        - 43
+        - '#b5c98e'
+        - Mixed Forest
+      - - 51
+        - 51
+        - '#b0973d'
+        - Dwarf Scrub (AK only)
+      - - 52
+        - 52
+        - '#ccba7c'
+        - Shrub/Scrub
+      - - 71
+        - 71
+        - '#e2e2c1'
+        - Grasslands/Herbaceous
+      - - 72
+        - 72
+        - '#d1d182'
+        - Sedge/Herbaceous (AK only)
+      - - 73
+        - 73
+        - '#99c246'
+        - Lichens (AK only)
+      - - 74
+        - 74
+        - '#82ba9e'
+        - Moss (AK only)
+      - - 81
+        - 81
+        - '#dbd83d'
+        - Pasture/Hay
+      - - 82
+        - 82
+        - '#aa7028'
+        - Cultivated Crops
+      - - 90
+        - 90
+        - '#bad8ea'
+        - Woody Wetlands
+      - - 95
+        - 95
+        - '#70a3ba'
+        - Emergent Herbaceous Wetlands
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 2.0
+    floor_mb: 0.1

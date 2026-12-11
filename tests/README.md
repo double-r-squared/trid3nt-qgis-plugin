@@ -15,7 +15,7 @@ rest and make up the sixth slice.
 | `credentials/` | credential resolution, the access-token gate and the connect handshake | 4 | 50 |
 | `derive/` | the derive tools (the coverage operations among them), the two session tools | 5 | 64 |
 | `render/` | the emitter, the uri registry, publication, the format set, charts | 35 | 431 |
-| `fetchers/` | the fetch router, its executors, hooks and fallbacks | 89 | 2436 |
+| `fetchers/` | the fetch router, its executors, hooks, fallbacks and the publisher-folder source names | 90 | 2759 |
 | `gates/` | the gates, a declined card at each of them, the key card and the retry after it, the code-exec approval gate, the context budget, the circuit breaker | 21 | 306 |
 | `inputs/` | the typed inputs: a Point, an Extent, a Shape, the domain with the companions its producer measured, the bed it reads as elevations on the run's own vertical frame, the boundary runs, the line a placed read follows, the observation a run opens on and the weather, rain and sea state a record measured, each from every form it arrives in, the user-input normalizers under them, a user's own file adopted as a layer, and a finished run of the case, named or taken from the case | 30 | 377 |
 | `mesh/` | the meshers, the mesh gate, topology, the bed over the one source it takes, the runs that prescribe a role and the shoreline the domain's own edge is | 11 | 294 |
@@ -45,12 +45,12 @@ instance fixtures, and nothing else has one.
 
 Six slices by subsystem, each its own foreground invocation, from the repo root:
 
-    make test-fetchers        # tests/fetchers                                                                              2798
-    make test-spatial         # tests/derive tests/render tests/mesh                                         878
-    make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk                                  3751
-    make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/scripts       1372
-    make test-model-surface   # tests/adapters tests/tools                                                                   629
-    make test-packages        # tests/contracts tests/plugin                                                                  795
+    make test-fetchers        # tests/fetchers                                                                              2759
+    make test-spatial         # tests/derive tests/render tests/mesh                                         894
+    make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk                                  3892
+    make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/scripts       1352
+    make test-model-surface   # tests/adapters tests/tools                                                                   630
+    make test-packages        # tests/contracts tests/plugin                                                                  801
 
 The source-text guards - history markers, dead references, the package maps,
 the template pages, banner comments, import walls, wiring pins, retired names,

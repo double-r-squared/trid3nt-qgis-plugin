@@ -1,4 +1,4 @@
-"""``fetch_asos_metar``'s discovery radius: the request bbox grown by search_radius_km.
+"""``iem.asos``'s discovery radius: the request bbox grown by search_radius_km.
 
 An airport stands where a runway fits rather than on the water a question is
 about, so the box stations are LOOKED FOR in is wider than the box asked about.
@@ -13,7 +13,7 @@ import pytest
 
 from trid3nt.sources._router.errors import RouterEmptyError
 from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.weather.fetch_asos_metar import hooks as asos
+from trid3nt.sources.iem.asos import hooks as asos
 
 #: The Willamette reach at Portland - a bbox with no ASOS station in it at all.
 _REACH_BBOX = [-122.68697, 45.515863, -122.66549, 45.539677]
@@ -24,7 +24,7 @@ _PDX = ("PDX", -122.5975, 45.5887)
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_asos_metar"]
+    return compose_specs_from_tree()["iem.asos"]
 
 
 def _params(**over):

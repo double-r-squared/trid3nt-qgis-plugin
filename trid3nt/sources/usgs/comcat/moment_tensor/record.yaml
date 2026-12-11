@@ -1,0 +1,41 @@
+id: usgs.comcat.moment_tensor
+stac_id: usgs/comcat/moment-tensor
+types: []
+geometry: null
+units: m
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: moment_tensor
+  error_prefix: MOMENT_TENSOR
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: NO_PRODUCT
+  shape: record
+  supports_global_query: false
+  endpoints:
+    event:
+      url: https://earthquake.usgs.gov/fdsnws/event/1/query
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    event_id:
+      type: str
+      required: true
+  hooks:
+    build_request: moment_tensor.build_request
+    record: moment_tensor.record
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+    emit_bbox: false
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.001
+    floor_mb: 0.001
+    ceil_mb: 0.01

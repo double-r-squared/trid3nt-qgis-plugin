@@ -16,11 +16,11 @@ SOURCE_ENTRIES = CATALOGS["source"]
 from trid3nt.sources._router import registration as reg
 from trid3nt.sources._router.errors import RouterInputError
 from trid3nt.sources._router.executors import animation_frames as EX
-from trid3nt.sources.imagery import _goes_archive_core as core
-from trid3nt.sources.imagery.fetch_goes_abi import hooks as ABI
+from trid3nt.sources.noaa import _goes_archive_core as core
+from trid3nt.sources.noaa.goes.abi import hooks as ABI
 
 _BBOX = [-108.0, 45.2, -107.2, 45.9]
-_SPEC = reg.get_spec("fetch_goes_abi")
+_SPEC = reg.get_spec("noaa.goes.abi")
 _WINDOW = ("2026-09-14T20:20:00Z", "2026-09-14T21:20:00Z")
 
 
@@ -54,18 +54,18 @@ def _stub_archive(monkeypatch):
 
 
 def test_registered_on_the_frames_shape():
-    assert "fetch_goes_abi" in SOURCE_ENTRIES
+    assert "noaa.goes.abi" in SOURCE_ENTRIES
     assert _SPEC is not None
     assert _SPEC.shape == "animation_frames"
     assert _SPEC.source_class == "goes_abi"
     assert _SPEC.error_code_prefix == "GOES_ABI"
-    assert SOURCE_ENTRIES["fetch_goes_abi"].fn.__annotations__["return"] is list
+    assert SOURCE_ENTRIES["noaa.goes.abi"].fn.__annotations__["return"] is list
 
 
 def test_signature_is_the_addressing_params_only():
     import inspect
 
-    params = inspect.signature(SOURCE_ENTRIES["fetch_goes_abi"].fn).parameters
+    params = inspect.signature(SOURCE_ENTRIES["noaa.goes.abi"].fn).parameters
     assert list(params) == [
         "bbox", "bands", "satellite", "start_utc", "end_utc", "step_minutes",
         "_extra_ignored",
@@ -79,7 +79,7 @@ def test_no_product_or_threshold_param_survives():
 
 
 def test_step_keeps_one_scan_per_step_instant(_stub_archive):
-    layers = SOURCE_ENTRIES["fetch_goes_abi"].fn(
+    layers = SOURCE_ENTRIES["noaa.goes.abi"].fn(
         bbox=_BBOX, bands=[7, 14], start_utc=_WINDOW[0], end_utc=_WINDOW[1],
         step_minutes=20)
     assert [l.name.split(" step ")[1].split(" ")[1] for l in layers] == [
@@ -89,14 +89,14 @@ def test_step_keeps_one_scan_per_step_instant(_stub_archive):
 
 
 def test_step_finer_than_the_cadence_returns_the_native_scans(_stub_archive):
-    layers = SOURCE_ENTRIES["fetch_goes_abi"].fn(
+    layers = SOURCE_ENTRIES["noaa.goes.abi"].fn(
         bbox=_BBOX, bands=[7], start_utc=_WINDOW[0], end_utc=_WINDOW[1],
         step_minutes=1)
     assert len(layers) == len(_stub_archive)
 
 
 def test_frames_declare_a_playable_sequence(_stub_archive):
-    layers = SOURCE_ENTRIES["fetch_goes_abi"].fn(
+    layers = SOURCE_ENTRIES["noaa.goes.abi"].fn(
         bbox=_BBOX, bands=[7, 14], start_utc=_WINDOW[0], end_utc=_WINDOW[1],
         step_minutes=20)
     windows = [(l.valid_from, l.valid_to) for l in layers]
@@ -125,14 +125,14 @@ def test_band_descriptions_state_number_wavelength_and_quantity():
 
 def test_an_unknown_band_number_is_refused_pre_network():
     with pytest.raises(RouterInputError) as caught:
-        SOURCE_ENTRIES["fetch_goes_abi"].fn(bbox=_BBOX, bands=[7, 17])
+        SOURCE_ENTRIES["noaa.goes.abi"].fn(bbox=_BBOX, bands=[7, 17])
     assert caught.value.error_code == "GOES_ABI_INPUT_INVALID"
     assert caught.value.retryable is False
 
 
 def test_a_degenerate_bbox_is_refused_pre_network():
     with pytest.raises(RouterInputError) as caught:
-        SOURCE_ENTRIES["fetch_goes_abi"].fn(
+        SOURCE_ENTRIES["noaa.goes.abi"].fn(
             bbox=[-100.0, 40.0, -100.0, 41.0], bands=[7])
     assert caught.value.error_code == "GOES_ABI_INPUT_INVALID"
 
@@ -141,7 +141,7 @@ def test_a_backwards_window_is_refused(monkeypatch):
     monkeypatch.setattr(
         core, "_list_archive_keys_in_window", lambda *a, **k: [_scan(0)])
     with pytest.raises(RouterInputError):
-        SOURCE_ENTRIES["fetch_goes_abi"].fn(
+        SOURCE_ENTRIES["noaa.goes.abi"].fn(
             bbox=_BBOX, bands=[7], start_utc=_WINDOW[1], end_utc=_WINDOW[0])
 
 
@@ -150,7 +150,7 @@ def test_an_empty_window_raises_the_typed_empty_error(monkeypatch):
 
     monkeypatch.setattr(core, "_list_archive_keys_in_window", lambda *a, **k: [])
     with pytest.raises(RouterEmptyError) as caught:
-        SOURCE_ENTRIES["fetch_goes_abi"].fn(
+        SOURCE_ENTRIES["noaa.goes.abi"].fn(
             bbox=_BBOX, bands=[7], start_utc=_WINDOW[0], end_utc=_WINDOW[1])
     assert caught.value.error_code == "GOES_ABI_EMPTY"
 

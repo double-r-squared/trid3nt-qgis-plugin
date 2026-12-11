@@ -510,7 +510,7 @@ class SessionUriRegistry:
             raise UriResolutionError(param_name, value, self._inventory_text(tool_name))
 
         # Placeholder resolution for a model that emits producer and consumer in one iteration with a stand-in like
-        # 'LayerURI_from_fetch_dem'. Calls dispatch sequentially, so the producer's uri is registered by then; only a
+        # 'LayerURI_from_<tool_name>'. Calls dispatch sequentially, so the producer's uri is registered by then; only a
         # non-uri-shaped, non-path string naming exactly one producing tool with exactly one distinct uri resolves.
         placeholder_hit = self._resolve_placeholder(v)
         if placeholder_hit is not None:
@@ -562,7 +562,7 @@ class SessionUriRegistry:
                 by_producer.setdefault(rec.tool_name, []).append(rec)
         matched = [name for name in by_producer if name.lower() in lowered]
         if len(matched) > 1:
-            # Nested tool names: drop a match that is a substring of a longer one ('fetch_dem' loses to 'fetch_dem_hires').
+            # Nested tool names: drop a match that is a substring of a longer one.
             matched = [
                 n
                 for n in matched

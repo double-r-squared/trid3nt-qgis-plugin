@@ -144,20 +144,20 @@ def test_global_query_scope_audit():
 
     # Tools that legitimately run global/CONUS-wide with no bbox.
     expected_global_capable = {
-        "fetch_nws_alerts_conus",       # /alerts/active CONUS sweep (this job)
-        "fetch_era5_reanalysis",        # ERA5 is a global reanalysis grid
-        "fetch_mrms_qpe",               # CONUS radar QPE mosaic
-        "fetch_nifc_fire_perimeters",   # active national fire perimeters
-        "fetch_usace_dams",             # NID CONUS sweep (ArcGIS query)
-        "fetch_usace_levees_leveed_areas",
-        "fetch_usace_levees_system_routes",
-        "fetch_usace_levees_embankments",
-        "fetch_usgs_earthquakes",       # FDSN is global; "recent major quakes worldwide" is bounded (limit=20000, <=366d window)
-        "fetch_usgs_volcano_alerts",    # HANS alert list is ~70 volcanoes, tiny/bounded
-        "fetch_chirps_precipitation",   # quasi-global 0.05deg rainfall grid (~14MB), bounded like ERA5
-        "fetch_fault_sources",          # GEM Global Active Faults is one bounded worldwide GeoJSON, bbox-filtered to AOI; no-bbox returns the global fault set (task #199)
-        "fetch_storm_events_db",        # national NCEI severe-weather DB; bbox/state-less = legit CONUS-year sweep
-        "fetch_tsunami_events",         # NCEI global historical tsunami DB is a bounded event list
+        "noaa.nws.alerts.active_nationwide",       # /alerts/active CONUS sweep (this job)
+        "copernicus.reanalysis_era5_single_levels",        # ERA5 is a global reanalysis grid
+        "noaa.mrms.qpe",               # CONUS radar QPE mosaic
+        "nifc.wfigs.interagency_perimeters_current",   # active national fire perimeters
+        "usace.nid",             # NID CONUS sweep (ArcGIS query)
+        "usace.nld.leveed_areas",
+        "usace.nld.system_routes",
+        "usace.nld.embankments",
+        "usgs.comcat.earthquakes",       # FDSN is global; "recent major quakes worldwide" is bounded (limit=20000, <=366d window)
+        "usgs.hans.volcano_alerts",    # HANS alert list is ~70 volcanoes, tiny/bounded
+        "chc.chirps",   # quasi-global 0.05deg rainfall grid (~14MB), bounded like ERA5
+        "gem.global_active_faults",          # GEM Global Active Faults is one bounded worldwide GeoJSON, bbox-filtered to AOI; no-bbox returns the global fault set (task #199)
+        "noaa.ncei.storm_events",        # national NCEI severe-weather DB; bbox/state-less = legit CONUS-year sweep
+        "noaa.ncei.tsunamis",         # NCEI global historical tsunami DB is a bounded event list
     }
 
     # The set of tools actually flagged True must match exactly — this both
@@ -175,16 +175,16 @@ def test_global_query_scope_audit():
     )
 
     # Explicitly assert the headline flip.
-    assert get_spec("fetch_nws_alerts_conus").supports_global_query is True
+    assert get_spec("noaa.nws.alerts.active_nationwide").supports_global_query is True
 
     # Representative bbox-required tools must remain False (a global query on
     # any of these would be an absurd / unbounded download).
     for bbox_required in (
-        "fetch_dem",
-        "fetch_buildings",
-        "fetch_firms_active_fire",   # FIRMS AREA endpoint rejects a global bbox
-        "fetch_hrsl_population",
-        "fetch_nwi_wetlands",
+        "usgs.three_dep.one_3_arcsec",
+        "openstreetmap.buildings",
+        "nasa.firms.active_fire",   # FIRMS AREA endpoint rejects a global bbox
+        "meta.hrsl_general",
+        "usfws.nwi.wetlands",
     ):
         assert bbox_required in registry, f"{bbox_required} not registered"
         assert (

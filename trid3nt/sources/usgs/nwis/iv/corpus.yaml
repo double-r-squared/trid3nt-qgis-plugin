@@ -1,0 +1,87 @@
+id: usgs.nwis.iv
+docstring: "Fetch REAL, OBSERVED USGS stream-gauge stations as a point FlatGeobuf.\n\nRetrieves active USGS NWIS\
+  \ / Water Services stream gauges and their latest\ninstantaneous readings -- discharge (00060, ft^3/s) and/or\
+  \ gage height\n(00065, ft) -- from the machine API behind ``waterdata.usgs.gov``. Returns\none Point feature per\
+  \ gauge station at the station's coordinates, carrying\nthe latest reading. This is the canonical **observed**\
+  \ (instrument-record)\ngauge source.\n\nTWO MODES (the temporal selector decides):\n    - DEFAULT (no start/end/period):\
+  \ one Point per station carrying the\n      LATEST instantaneous discharge / gage height (the map-overlay mode).\n\
+  \    - HYDROGRAPH WINDOW (an explicit ``start_date`` + ``end_date``, or a\n      relative ``period`` like ``\"\
+  P7D\"``): one Point per station carrying\n      the FULL discharge time series as an inline ``discharge_series``\n\
+  \      attribute (JSON ``{datetime, value, cd}`` readings, ft^3/s) -- the same shape\n      ``noaa.coops.tides``\
+  \ emits. This is the REAL river DISCHARGE\n      HYDROGRAPH a compound-flood hydraulic model needs as its fluvial\
+  \ driver\n      (instead of a flat constant synthesised from a single value).\n\nWhen to use:\n    - The user\
+  \ asks for USGS water/stream gauges, \"gauge stations\", \"stream\n      gages\", observed streamflow/stage, or\
+  \ \"real gauge readings\"\n      (e.g. \"show me the USGS stream gauges in Washington\", \"where are the\n   \
+  \   river gauges near Boise\", \"current discharge at the gages upstream\").\n    - You need actual measured discharge\
+  \ or gage height at instrumented\n      sites -- the real instrument record, NOT a model estimate.\n    - Cross-checking\
+  \ / ground-truthing a modeled streamflow layer against\n      the observed gauge network.\n\nWhen NOT to use:\n\
+  \    - MODELED reach flow on the full NHDPlus channel network -- that is\n      ``noaa.nwm.channel_rt``\
+  \ (the National Water Model, ~2.7M modeled\n      reaches). This tool (``usgs.nwis.iv``) is the OBSERVED\
+  \ gauge\n      network; NWM is the MODELED companion. When the user says \"USGS\n      gauges\" / \"real readings\"\
+  \ -> THIS tool. When they say \"modeled flow\" /\n      \"NWM\" / \"the whole river network\" -> ``noaa.nwm.channel_rt``.\n\
+  \    - River-reach POLYLINES without gauges -- use ``usgs.nhdplus_hr.nhdflowline.features``\n      (NHDPlus HR),\
+  \ ``openstreetmap.waterways`` (OpenStreetMap) or ``usgs.nldi.navigation``.\n    - there is no global river-discharge\
+  \ fetcher.\n    - Precipitation / design-storm forcing -- use ``noaa.mrms.qpe`` or\n      ``lookup_precip_return_period``.\n\
+  \    - Coastal tide-station water levels -- use ``noaa.coops.tides``.\n\nSpatial selector (pass EXACTLY\
+  \ ONE):\n    state_code: Optional 2-letter USPS state/territory code (e.g. ``\"WA\"``,\n        ``\"FL\"``, ``\"\
+  CA\"``). PREFER THIS for state-level asks (\"Washington\n        state\", \"gauges in Florida\"). ``stateCd``\
+  \ has NO area limit, so it\n        is the correct call when the area of interest is a whole state  --\n     \
+  \   a whole-state bbox would exceed the USGS bBox area cap and 400.\n    bbox: Optional ``(west, south, east,\
+  \ north)`` in EPSG:4326 for an\n        area-of-interest query (a metro, watershed, or sub-state region).\n  \
+  \      USGS limits the bbox so ``(east-west) x (north-south)`` must be\n        <= ~25 deg^2. If the bbox exceeds\
+  \ ~24.5 deg^2 AND ``state_code`` is\n        not given, ``NwisBboxTooLargeError`` is raised telling you to pass\n\
+  \        ``state_code`` (or a smaller bbox) -- we never silently 400.\n    When both are given, ``state_code``\
+  \ wins. When neither is given,\n    ``NwisInputError`` is raised.\n\nTemporal selector (controls instantaneous\
+  \ vs hydrograph mode):\n    start_date / end_date: Optional ISO ``YYYY-MM-DD`` window bounds. Pass\n        BOTH\
+  \ to request the full per-station DISCHARGE HYDROGRAPH over the\n        window (one Point per station carrying\
+  \ a ``discharge_series``). The\n        window is capped at 120 days. Example: ``start_date=\"2018-10-08\"``,\n\
+  \        ``end_date=\"2018-10-14\"`` for the Hurricane Michael week.\n    period: Optional relative ISO-8601 duration\
+  \ (e.g. ``\"P7D\"`` = last 7\n        days, ``\"P1M\"`` = last month, ``\"PT6H\"`` = last 6 hours). A simpler\n\
+  \        alternative to start/end; ``period`` WINS if both are supplied. Use\n        this for \"the last week's\
+  \ flow at the gauges\".\n    When NONE of start_date / end_date / period is given, the tool returns\n    the LATEST\
+  \ instantaneous reading per station (the default overlay mode).\n\nMeasurement selector:\n    parameter: Optional\
+  \ NWIS parameter code, or a comma-separated list of\n        them, naming WHICH measurement to read at the gauges:\
+  \ ``\"00060\"``\n        discharge into ``discharge_cfs`` / ``discharge_series``, ``\"00065\"``\n        gage\
+  \ height into ``gage_height_ft`` / ``stage_series``,\n        ``\"00010\"`` WATER TEMPERATURE (deg C) into ``water_temp_c``\
+  \ /\n        ``temp_series``. Omitted, the discharge-and-stage pair is read.\n        A code this tool reads into\
+  \ no column raises ``NwisInputError``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the case's cache:\n\
+  \    ``s3://cache/cache/dynamic-1h/usgs_nwis_gauges/<key>.fgb``\n    - ``layer_type=\"vector\"``, ``role=\"\
+  primary\"`` ``units=\"mixed (cfs / ft)\"``.\n    - Geometry: Point at each gauge station's coordinates, EPSG:4326.\n\
+  \    - ``bbox`` is set to the stations' extent so the client camera\n      auto-zooms (the layer renders via the\
+  \ inline-GeoJSON vector path).\n    - Properties per station: the whole NWIS Site record under its own\n     \
+  \ field names (``site_no``, ``station_nm``, ``alt_va`` the gauge zero's\n      elevation in ft, ``alt_acy_va``\
+  \ its accuracy in ft, ``alt_datum_cd``\n      its datum, ``drain_area_va``, ``huc_cd``, ...), then\n      ``discharge_cfs``\
+  \ (latest 00060 reading, ft^3/s; null if not\n      reported), ``gage_height_ft`` (latest 00065 reading, ft; null\
+  \ if not\n      reported), ``water_temp_c``, each reading's qualifier code\n      (``discharge_cd``, ``gage_height_cd``,\
+  \ ``water_temp_cd``: P\n      provisional, A approved, e estimated), ``reading_dt`` (ISO-8601\n      timestamp\
+  \ of the latest reading; null when only locations are\n      available via the Site-service fallback).\n\nFallback\
+  \ behaviour (data-source fallback norm -- primary -> fallback -> honest\ntyped error): the Instantaneous Values\
+  \ service is the primary (observed\nreadings). If it returns zero active sites in scope, the tool falls back to\n\
+  the Site service to at least return station LOCATIONS (with null readings).\nIf BOTH return zero stations, ``NwisNoStationsError``\
+  \ is raised -- never an\nempty success-shaped layer.\n\nCache: ``ttl_class=\"dynamic-1h\"``, ``source_class=\"\
+  usgs_nwis_gauges\"``.\nCache key is SHA-256 of the resolved selector (``state_code`` or\nbbox-rounded-6dp), so\
+  \ identical-scope calls within the hour reuse the FGB.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
+  \      (derive a bbox or surface a state from a place name BEFORE this call),\n      ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``\
+  \ (state/county framing).\n    - Cross-checks: ``noaa.nwm.channel_rt`` (modeled reach flow  --\n      observed-vs-modeled\
+  \ comparison), ``usgs.nhdplus_hr.nhdflowline.features`` (the reach\n      polylines the gauges sit on).\n    - Upstream\
+  \ data source: USGS Water Services\n      (waterservices.usgs.gov/nwis/iv + /nwis/site).\n\nErrors:\n    - ``NwisInputError``:\
+  \ no selector / bad bbox / bad state code\n      (retryable=False).\n    - ``NwisBboxTooLargeError``: bbox exceeds\
+  \ the USGS ~25 deg^2 area limit\n      and no state_code given -- re-issue with state_code (retryable=False).\n\
+  \    - ``NwisUpstreamError``: USGS network failure / HTTP 5xx / bad body\n      (retryable=True).\n    - ``NwisNoStationsError``:\
+  \ no active gauges in scope from EITHER service\n      (retryable=False).\n\n\nTier-1 free. No API key."
+caveats:
+- pass EXACTLY ONE of state_code (no area limit) or bbox (<= ~25 deg^2)
+- OBSERVED gauge network; for MODELED reach flow use noaa.nwm.channel_rt
+- primary IV real-time -> Site-service location fallback -> honest NWIS_GAUGES_NO_STATIONS (never an empty-success
+  layer)
+- 'parameter names the measurement read: 00060 discharge, 00065 gage height, 00010 water temperature (deg C); any
+  other code refuses pre-network'
+- 'a gage height is a height ABOVE the gauge''s own zero, not an elevation: ``alt_va`` is that zero''s elevation
+  (ft, with its accuracy ``alt_acy_va``) and ``alt_datum_cd`` the frame it is counted from, both off the site record,
+  and a consumer that wants a water-surface elevation adds them'
+- a feature is the Site record under NWIS's own field names; the readings are ``discharge_cfs`` / ``gage_height_ft``
+  / ``water_temp_c`` (latest) with their qualifier codes ``discharge_cd`` / ``gage_height_cd`` / ``water_temp_cd``
+  (P provisional, A approved, e estimated), and a window's series is JSON of ``{datetime, value, cd}`` readings
+  in ``discharge_series`` / ``stage_series`` / ``temp_series``
+intents: []
+search_intents: []

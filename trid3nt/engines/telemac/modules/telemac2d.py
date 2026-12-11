@@ -525,7 +525,7 @@ def _infiltration(value: Mapping[str, Any]) -> tuple[Mapping[str, Any],
     return ({**runoff, **friction}, {**runoff_files, **friction_files})
 
 
-# The units stamp fetch_gcn250_curve_numbers puts on its antecedent_moisture='average' layer (ARC II, the design CN2 the engine converts from).
+# The units stamp figshare.gcn250 puts on its antecedent_moisture='average' layer (ARC II, the design CN2 the engine converts from).
 _GCN250_CN2 = "curve_number_arc_ii"
 
 
@@ -538,7 +538,7 @@ def _gcn250_curve_numbers(layer: Any, lonlat: Any) -> list[float]:
 
     if layer is None:
         raise SlotRefused(
-            "the infiltration reads no curve-number layer: fetch GCN250 (fetch_gcn250_curve_numbers, "
+            "the infiltration reads no curve-number layer: fetch GCN250 (figshare.gcn250, "
             "antecedent_moisture='average') or state uniform_cn.")
     product = layer_field(layer, "units")
     if product != _GCN250_CN2:

@@ -87,7 +87,7 @@ def test_a_data_row_carries_its_cell_window_and_datum(listing):
     """The facts a slot's match sorts on are the facts the reader sees."""
     rows = [row for cls in listing["classes"] for kind in cls["kinds"]
             for row in kind["rows"]]
-    tides = next(r for r in rows if r["fetcher"] == "fetch_noaa_coops_tides"
+    tides = next(r for r in rows if r["fetcher"] == "noaa.coops.tides"
                  and r["name"] == "product=water_level")
     assert tides["facts"]["records"] == "per instant"
     assert tides["facts"]["datum"] == "MLLW"
@@ -100,7 +100,7 @@ def test_two_rows_of_one_fetcher_are_named_by_what_they_are_asked_for(listing):
     """A fetcher serving one class twice is two rows a reader can tell apart."""
     rows = [row for cls in listing["classes"] if cls["name"] == "water level series"
             for kind in cls["kinds"] for row in kind["rows"]
-            if row["fetcher"] == "fetch_noaa_coops_tides"]
+            if row["fetcher"] == "noaa.coops.tides"]
     assert sorted(r["name"] for r in rows) == [
         "product=predictions", "product=water_level"]
 
@@ -122,7 +122,7 @@ def test_search_route_answers_both_facets_from_one_ask():
     assert {"tool", "row", "source"} <= kinds
     rows = [h for h in payload["hits"] if h["kind"] == "row"]
     assert {h["group"] for h in rows} >= {"water level series / measured"}
-    assert "fetch_noaa_coops_tides" in {h["fetcher"] for h in rows}
+    assert "noaa.coops.tides" in {h["fetcher"] for h in rows}
     for hit in payload["hits"]:
         assert hit["name"]
         if hit["kind"] == "row":

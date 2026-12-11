@@ -212,7 +212,7 @@ def test_the_gcn250_average_layer_states_its_product_and_the_dry_and_wet_state_t
     from trid3nt.sources._router.spec import compose_specs_from_tree
     from trid3nt.sources._router import router
 
-    spec = compose_specs_from_tree()["fetch_gcn250_curve_numbers"]
+    spec = compose_specs_from_tree()["figshare.gcn250"]
     stamped = {}
     for moisture in ("dry", "average", "wet"):
         params = router.validate_params(spec, {"bbox": [-83.5, 35.0, -83.4, 35.1], "antecedent_moisture": moisture})
@@ -286,7 +286,7 @@ def test_a_land_cover_with_no_table_refuses_by_name(surface, layer, fragment):
         surface(landcover=layer)
     assert fragment in str(refused.value)
     assert "nlcd_class_code" in str(refused.value)
-    assert "fetch_landcover" in str(refused.value)
+    assert "mrlc.nlcd" in str(refused.value)
 
 
 def test_the_nlcd_path_is_unchanged_by_the_classification_key(surface):

@@ -53,7 +53,7 @@ def _stations(monkeypatch, source, catalog_id, answer):
 
 
 def test_a_coops_station_keeps_its_catalog_record_and_every_reading_object(monkeypatch):
-    layer, frame = _stations(monkeypatch, "fetch_noaa_coops_tides", "8518750", "coops_wl_8518750_20241001.json")
+    layer, frame = _stations(monkeypatch, "noaa.coops.tides", "8518750", "coops_wl_8518750_20241001.json")
     props = layer["features"][0]["properties"]
     assert props["id"] == "8518750" and props["name"] == "The Battery" and props["state"] == "NY"
     assert {"timezone", "shefcode", "details.self", "datums.self", "lng", "lat"} <= set(props)
@@ -64,41 +64,41 @@ def test_a_coops_station_keeps_its_catalog_record_and_every_reading_object(monke
 
 
 def test_a_coops_reading_is_read_through_the_row_with_the_sensor_accuracy_and_no_accuracy_on_predictions(monkeypatch):
-    layer, _ = _stations(monkeypatch, "fetch_noaa_coops_tides", "8518750", "coops_wl_8518750_20241001.json")
-    row = _row("fetch_noaa_coops_tides", "water level series", "measured")
-    found = observation(layer, fields=row.fields, producer="fetch_noaa_coops_tides", at="2024-10-01T00:30:00Z",
+    layer, _ = _stations(monkeypatch, "noaa.coops.tides", "8518750", "coops_wl_8518750_20241001.json")
+    row = _row("noaa.coops.tides", "water level series", "measured")
+    found = observation(layer, fields=row.fields, producer="noaa.coops.tides", at="2024-10-01T00:30:00Z",
                         to_units="m")
     assert found.value == pytest.approx(1.763) and found.sampled == "2024-10-01 00:30"
     assert found.site_id == "8518750" and found.site_name == "The Battery" and found.datum == "MLLW"
     assert found.accuracy.value == 0.02
-    predicted = _row("fetch_noaa_coops_tides", "water level series", "predicted")
-    found = observation(layer, fields=predicted.fields, producer="fetch_noaa_coops_tides")
+    predicted = _row("noaa.coops.tides", "water level series", "predicted")
+    found = observation(layer, fields=predicted.fields, producer="noaa.coops.tides")
     assert found.accuracy.value is None and found.accuracy.unread == "FIELD_UNMAPPED"
-    temperature = _row("fetch_noaa_coops_tides", "water quality sample")
+    temperature = _row("noaa.coops.tides", "water quality sample")
     assert "accuracy" not in temperature.fields
 
 
 def test_a_great_lakes_gauge_reads_on_the_lake_datum_with_the_primary_sensor_bound(monkeypatch):
-    layer, _ = _stations(monkeypatch, "fetch_greatlakes_water_level", "9063063", "coops_greatlakes_9063063_20241001.json")
-    row = _row("fetch_greatlakes_water_level", "water level series")
-    found = observation(layer, fields=row.fields, producer="fetch_greatlakes_water_level",
+    layer, _ = _stations(monkeypatch, "noaa.coops.great_lakes_water_level", "9063063", "coops_greatlakes_9063063_20241001.json")
+    row = _row("noaa.coops.great_lakes_water_level", "water level series")
+    found = observation(layer, fields=row.fields, producer="noaa.coops.great_lakes_water_level",
                         at="2024-10-01T00:06:00Z", to_units="m")
     assert found.site_name == "Cleveland" and found.value == pytest.approx(0.93) and found.accuracy.value == 0.02
 
 
 def test_the_accuracy_the_sources_state_is_cited_and_the_model_output_states_none():
-    for source in ("fetch_noaa_coops_tides", "fetch_greatlakes_water_level"):
+    for source in ("noaa.coops.tides", "noaa.coops.great_lakes_water_level"):
         member = (_row(source, "water level series", "measured").fields["accuracy"])
         assert member.constant == 0.02 and member.unit == "m" and "CO-OPS" in member.cite
-    for source in ("fetch_noaa_nwm_streamflow", "fetch_nws_river_forecast", "fetch_gtsm_tide_surge",
-                   "fetch_usgs_model_head_targets"):
+    for source in ("noaa.nwm.channel_rt", "noaa.nwps.gauges", "copernicus.sis_water_level_change_timeseries_cmip6",
+                   "usgs.des_moines_mf6.head_targets"):
         spec = registration.get_spec(source)
         assert all("accuracy" not in row.fields for row in spec.coverage) and "accuracy" not in spec.fields
-    assert all(r.kind != "measured" for r in registration.get_spec("fetch_nws_river_forecast").coverage)
+    assert all(r.kind != "measured" for r in registration.get_spec("noaa.nwps.gauges").coverage)
 
 
 def test_a_forecast_gauge_reads_its_stage_series_by_nwps_keys_and_cites_no_accuracy():
-    from trid3nt.sources.hydrology.fetch_nws_river_forecast import hooks as nws
+    from trid3nt.sources.noaa.nwps.gauges import hooks as nws
 
     gauge = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-91.0, 30.5]},
              "properties": {"lid": "CIDI4", "name": "Test gauge", "status": {
@@ -113,16 +113,16 @@ def test_a_forecast_gauge_reads_its_stage_series_by_nwps_keys_and_cites_no_accur
         def __init__(self, body):
             self.body = body
 
-    merged = nws.enrich_merge(registration.get_spec("fetch_nws_river_forecast"), {}, [gauge],
+    merged = nws.enrich_merge(registration.get_spec("noaa.nwps.gauges"), {}, [gauge],
                               {"zero:CIDI4": _Got(detail), "ser:CIDI4": _Got(stageflow)})[0]
     assert merged["produced"]["obs_stage_ft"] is None and merged["produced"]["fcst_stage_ft"] == 3.0
     layer = {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": merged["geometry"], "properties": {**merged["properties"], **merged["produced"]}}]}
-    row = _row("fetch_nws_river_forecast", "water level series")
-    found = observation(layer, fields=row.fields, producer="fetch_nws_river_forecast", at="2026-11-09T21:00:00Z",
+    row = _row("noaa.nwps.gauges", "water level series")
+    found = observation(layer, fields=row.fields, producer="noaa.nwps.gauges", at="2026-11-09T21:00:00Z",
                         to_units="ft")
     assert found.value == pytest.approx(13.5) and found.site_id == "CIDI4" and found.datum == "NAVD88"
-    assert observation(layer, fields=row.fields, producer="fetch_nws_river_forecast").accuracy.unread == "FIELD_UNMAPPED"
+    assert observation(layer, fields=row.fields, producer="noaa.nwps.gauges").accuracy.unread == "FIELD_UNMAPPED"
 
 
 def _hwm_layer(*qualities):
@@ -133,9 +133,9 @@ def _hwm_layer(*qualities):
 
 
 def test_a_high_water_mark_reads_the_accuracy_its_quality_rating_publishes_and_no_other():
-    spec = registration.get_spec("fetch_high_water_marks")
+    spec = registration.get_spec("usgs.stn.high_water_marks")
     marks = records(_hwm_layer("Excellent", "Good", "Fair", "Poor", "Unknown/Historical", "Very poor"),
-                    spec.fields, source="fetch_high_water_marks", site_fields=("hwm_id",))
+                    spec.fields, source="usgs.stn.high_water_marks", site_fields=("hwm_id",))
     got = []
     for mark in marks:
         try:
@@ -147,7 +147,7 @@ def test_a_high_water_mark_reads_the_accuracy_its_quality_rating_publishes_and_n
 
 
 def test_a_wqp_site_keeps_the_station_record_and_the_latest_results_whole_row(monkeypatch):
-    from trid3nt.sources.hydrology.fetch_usgs_water_quality import hooks
+    from trid3nt.sources.wqp.water_quality_results import hooks
 
     header = next(__import__("csv").reader((_FIXTURES / "wqp_result_header.csv").open()))
     result = {name: None for name in header}
@@ -159,13 +159,13 @@ def test_a_wqp_site_keeps_the_station_record_and_the_latest_results_whole_row(mo
                            "WellDepthMeasure/MeasureValue": "75.0", "WellDepthMeasure/MeasureUnitCode": "ft"}])
     answers = iter([(sites, None), (pd.DataFrame([result]), None)])
     monkeypatch.setattr(hooks, "retrieve", lambda *a, **k: next(answers))
-    spec = registration.get_spec("fetch_usgs_water_quality")
+    spec = registration.get_spec("wqp.water_quality_results")
     feature = hooks.features(spec, {"bbox": [-70.6, 41.6, -70.5, 41.7], "characteristic": "Boron"}, timeout_s=5.0)[0]
     assert set(f"result.{name}" for name in header) <= set(feature["produced"])
     layer = {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": feature["geometry"], "properties": {**feature["properties"], **feature["produced"]}}]}
-    row = _row("fetch_usgs_water_quality", "water quality sample")
-    found = observation(layer, fields=row.fields, producer="fetch_usgs_water_quality", at="2024-01-20T00:00:00Z")
+    row = _row("wqp.water_quality_results", "water quality sample")
+    found = observation(layer, fields=row.fields, producer="wqp.water_quality_results", at="2024-01-20T00:00:00Z")
     assert (found.value, found.units, found.site_id, found.site_name, found.depth, found.depth_units) == (
         4.2, "mg/l", "USGS-413800070330001", "W 1", 75.0, "ft")
     assert "accuracy" not in row.fields
@@ -175,13 +175,13 @@ def test_a_head_target_reads_its_value_quantity_and_frame_through_the_source_map
     from trid3nt.sources._router import router
     from trid3nt.sources._router.hooks import resolve_hook
 
-    spec = registration.get_spec("fetch_usgs_model_head_targets")
+    spec = registration.get_spec("usgs.des_moines_mf6.head_targets")
     zipped = (Path(__file__).resolve().parents[1] / "fixtures" / "usgs_model_head_targets" / "dm_targets_excerpt.zip").read_bytes()
     target = resolve_hook("usgs_model_head_targets.parse_response")(
         spec, router.validate_params(spec, {"bbox": [-93.854, 41.5869, -93.5753, 41.8193]}), [zipped])[0]
     layer = {"type": "FeatureCollection", "features": [
         {"type": "Feature", "geometry": target["geometry"], "properties": {**target["properties"], **target["produced"]}}]}
-    found = observation(layer, fields=spec.fields, producer="fetch_usgs_model_head_targets", at=None, to_units="m")
+    found = observation(layer, fields=spec.fields, producer="usgs.des_moines_mf6.head_targets", at=None, to_units="m")
     assert found.quantity == "groundwater_head" and found.datum == "NAVD88" and found.units == "m"
     assert found.site_id == target["produced"]["site_id"]
     assert "accuracy" not in spec.fields
@@ -212,7 +212,7 @@ def test_a_fetched_layer_holding_date_typed_columns_reads_back_with_their_instan
     fail on it nor drop it."""
     from trid3nt.inputs.geometry import read_geometry_doc
     from trid3nt.sources._router.executors.vector_fgb import features_to_fgb_bytes
-    from trid3nt.sources.hydrology.fetch_usgs_water_quality import hooks
+    from trid3nt.sources.wqp.water_quality_results import hooks
 
     header = next(__import__("csv").reader((_FIXTURES / "wqp_result_header.csv").open()))
     result = {name: None for name in header}
@@ -223,7 +223,7 @@ def test_a_fetched_layer_holding_date_typed_columns_reads_back_with_their_instan
                            "LatitudeMeasure": 41.63}])
     answers = iter([(sites, None), (pd.DataFrame([result]), None)])
     monkeypatch.setattr(hooks, "retrieve", lambda *a, **k: next(answers))
-    spec = registration.get_spec("fetch_usgs_water_quality")
+    spec = registration.get_spec("wqp.water_quality_results")
     feats = hooks.features(spec, {"bbox": [-70.6, 41.6, -70.5, 41.7], "characteristic": "Boron"}, timeout_s=5.0)
     path = tmp_path / "wqp.fgb"
     path.write_bytes(features_to_fgb_bytes(feats, spec))

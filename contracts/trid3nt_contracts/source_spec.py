@@ -370,6 +370,8 @@ class SourceSpec(ContractModel):
     schema_version: Literal["v1"] = "v1"
 
     name: str = Field(min_length=1)          # the registry key
+    #: The publisher's own id for the dataset, ``publisher/dataset[/layer]``, verbatim; ``name`` is its dotted form.
+    stac_id: str | None = None
     source_class: str = Field(min_length=1)  # the cache prefix
     shape: SourceShape
     supports_global_query: bool = False

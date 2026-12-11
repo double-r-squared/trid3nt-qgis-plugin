@@ -71,7 +71,7 @@ class TestLibraryFetch(unittest.TestCase):
             [name for name, _ in library.subsystems], ["fetchers", "derives"]
         )
         names = [item.name for item in library.subsystems[0][1]]
-        self.assertEqual(names, ["fetch_dem", "fetch_landcover"])
+        self.assertEqual(names, ["usgs.three_dep.one_3_arcsec", "mrlc.nlcd"])
         first = library.subsystems[0][1][0]
         self.assertEqual(first.kind, "source")
         self.assertEqual(library.subsystems[1][1][0].kind, "tool")
@@ -88,7 +88,7 @@ class TestLibraryFetch(unittest.TestCase):
         self.assertEqual(row.name, "3dep")
         self.assertEqual(row.kind, "row")
         self.assertEqual(row.group, "elevation / raster")
-        self.assertEqual(row.facts[0], ("fetcher", "fetch_dem"))
+        self.assertEqual(row.facts[0], ("fetcher", "usgs.three_dep.one_3_arcsec"))
         self.assertIn(("resolution_m", "10"), row.facts)
 
     def test_a_malformed_entry_is_skipped_not_raised_on(self):
@@ -98,7 +98,7 @@ class TestLibraryFetch(unittest.TestCase):
                 {"tools": [{"name": "orphan"}]},
                 {"name": "fetchers", "tools": [
                     "junk", {"docstring": "no name"}, {"name": ""},
-                    {"name": "fetch_dem"},
+                    {"name": "usgs.three_dep.one_3_arcsec"},
                 ]},
             ],
             "classes": [{"name": "elevation", "kinds": [
@@ -108,7 +108,7 @@ class TestLibraryFetch(unittest.TestCase):
         library = tc.fetch_library(self._start(body=body), timeout=10)
         self.assertEqual([n for n, _ in library.subsystems], ["fetchers"])
         self.assertEqual(
-            [i.name for i in library.subsystems[0][1]], ["fetch_dem"]
+            [i.name for i in library.subsystems[0][1]], ["usgs.three_dep.one_3_arcsec"]
         )
         self.assertEqual(library.classes[0][1], [("raster", [])])
 
@@ -116,7 +116,7 @@ class TestLibraryFetch(unittest.TestCase):
         base = self._start()
         hits = tc.search_library(base, "where is the water", timeout=10)
         self.assertEqual(_LibraryStub.queries, ["where is the water"])
-        self.assertEqual([h.name for h in hits], ["fetch_dem", "3dep"])
+        self.assertEqual([h.name for h in hits], ["usgs.three_dep.one_3_arcsec", "3dep"])
         self.assertEqual(hits[0].facts[-1], ("score", "8.400"))
         self.assertEqual(hits[1].kind, "row")
 

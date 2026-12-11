@@ -18,8 +18,8 @@ from trid3nt.sources._router.router import route
 from trid3nt.sources._router.transport import TransportAuthError
 from trid3nt.sources._router.transport.client import _body
 
-KEYED = "fetch_airnow_air_quality"
-PUBLIC = "fetch_usgs_earthquakes"
+KEYED = "epa.airnow.aq_data"
+PUBLIC = "usgs.comcat.earthquakes"
 
 
 def _denied(status: int, body: str) -> TransportAuthError:

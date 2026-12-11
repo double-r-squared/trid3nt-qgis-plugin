@@ -8,6 +8,7 @@ import re
 import logging
 from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.ws import AgentMessageChunkPayload, SessionStatePayload
+from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.render.emission import current_turn_case
 from trid3nt.settings import setting
@@ -78,7 +79,7 @@ _STAGE_ORDER: tuple[str, ...] = (
 def _stage_label_for_tool(tool_name: str) -> str:
     """The coarse analysis-flow stage for ONE tool name, by name prefix;
     anything unrecognized falls back to ``"tool-selection"``."""
-    if tool_name in {"fetch", "find_sources"} or tool_name.startswith(("fetch_", "geocode_", "search_")):
+    if tool_name in {"fetch", "find_sources"} or tool_name in CATALOGS["source"] or tool_name.startswith(("geocode_", "search_")):
         return "acquisition"
     if tool_name.startswith("generate_"):
         return "visualization"

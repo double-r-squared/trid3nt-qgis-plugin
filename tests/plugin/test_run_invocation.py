@@ -32,14 +32,14 @@ class TestPrefixAnchoring(unittest.TestCase):
 
     def test_prefix_must_be_exact_token(self):
         # !running / !runx are not the !run token.
-        self.assertIsNone(parse_run_invocation("!running fetch_dem()"))
+        self.assertIsNone(parse_run_invocation("!running usgs.three_dep.one_3_arcsec()"))
         self.assertIsNone(parse_run_invocation("!runx"))
 
     def test_leading_whitespace_still_anchored(self):
         # The dock strips before calling; the parser also strips defensively.
-        inv = parse_run_invocation("   !run fetch_dem()")
+        inv = parse_run_invocation("   !run usgs.three_dep.one_3_arcsec()")
         self.assertIsNotNone(inv)
-        self.assertEqual(inv.name, "fetch_dem")
+        self.assertEqual(inv.name, "usgs.three_dep.one_3_arcsec")
 
 
 class TestHelp(unittest.TestCase):
@@ -65,9 +65,9 @@ class TestKwargsForm(unittest.TestCase):
 
     def test_list_and_string_kwargs(self):
         inv = parse_run_invocation(
-            '!run fetch_dem(bbox=[-85.4, 29.9, -85.3, 30.0], source="3dep")'
+            '!run usgs.three_dep.one_3_arcsec(bbox=[-85.4, 29.9, -85.3, 30.0], source="3dep")'
         )
-        self.assertEqual(inv.name, "fetch_dem")
+        self.assertEqual(inv.name, "usgs.three_dep.one_3_arcsec")
         self.assertEqual(
             inv.args, {"bbox": [-85.4, 29.9, -85.3, 30.0], "source": "3dep"}
         )
@@ -89,6 +89,14 @@ class TestKwargsForm(unittest.TestCase):
         self.assertEqual(inv.name, "probe_point")
         self.assertEqual(inv.args, {})
 
+    def test_a_dotted_source_name_in_each_form(self):
+        call = parse_run_invocation('!run usgs.three_dep.one_3_arcsec(source="3dep")')
+        self.assertEqual((call.name, call.args), ("usgs.three_dep.one_3_arcsec", {"source": "3dep"}))
+        self.assertEqual(parse_run_invocation("!run noaa.coops.tides").name, "noaa.coops.tides")
+        self.assertEqual(parse_run_invocation('!run noaa.coops.tides {"station": "8452660"}').args,
+                         {"station": "8452660"})
+        self.assertIn("plain identifier", parse_run_invocation("!run a[0].b()").error)
+
     def test_empty_parens(self):
         inv = parse_run_invocation("!run probe_point()")
         self.assertEqual(inv.name, "probe_point")
@@ -97,25 +105,25 @@ class TestKwargsForm(unittest.TestCase):
 
 class TestJsonForm(unittest.TestCase):
     def test_json_object_args(self):
-        inv = parse_run_invocation('!run fetch_dem {"bbox": [-85.4, 29.9, -85.3, 30.0]}')
-        self.assertEqual(inv.name, "fetch_dem")
+        inv = parse_run_invocation('!run usgs.three_dep.one_3_arcsec {"bbox": [-85.4, 29.9, -85.3, 30.0]}')
+        self.assertEqual(inv.name, "usgs.three_dep.one_3_arcsec")
         self.assertEqual(inv.args, {"bbox": [-85.4, 29.9, -85.3, 30.0]})
 
     def test_json_non_object_is_error(self):
-        inv = parse_run_invocation("!run fetch_dem [1, 2, 3]")
+        inv = parse_run_invocation("!run usgs.three_dep.one_3_arcsec [1, 2, 3]")
         # Not a JSON-object form (no leading name+brace) and not valid python
         # kwargs -> error.
         self.assertIsNotNone(inv.error)
 
     def test_malformed_json_is_error(self):
-        inv = parse_run_invocation('!run fetch_dem {"bbox": [1, 2,}')
+        inv = parse_run_invocation('!run usgs.three_dep.one_3_arcsec {"bbox": [1, 2,}')
         self.assertIsNotNone(inv.error)
         self.assertIsNone(inv.name)
 
 
 class TestMalformed(unittest.TestCase):
     def test_positional_arg_rejected(self):
-        inv = parse_run_invocation("!run fetch_dem([1, 2, 3])")
+        inv = parse_run_invocation("!run usgs.three_dep.one_3_arcsec([1, 2, 3])")
         self.assertIsNotNone(inv.error)
         self.assertIn("keyword", inv.error.lower())
 
@@ -133,7 +141,7 @@ class TestMalformed(unittest.TestCase):
         self.assertIsNotNone(inv.error)
 
     def test_error_includes_usage(self):
-        inv = parse_run_invocation("!run fetch_dem([1,2])")
+        inv = parse_run_invocation("!run usgs.three_dep.one_3_arcsec([1,2])")
         self.assertIn("!run", inv.error)
 
 
@@ -145,14 +153,14 @@ class TestSharedPredicate(unittest.TestCase):
     CASES = [
         "!run",
         "!run help",
-        "!run fetch_dem(bbox=[1,2,3,4])",
+        "!run usgs.three_dep.one_3_arcsec(bbox=[1,2,3,4])",
         '!run geocode_location(query="Boulder")',
-        "!run fetch_dem([1,2])",          # anchored but malformed -> still direct
+        "!run usgs.three_dep.one_3_arcsec([1,2])",          # anchored but malformed -> still direct
         "!run (((",                        # anchored garbage -> still direct
-        "   !run fetch_dem()",            # leading ws, anchored
+        "   !run usgs.three_dep.one_3_arcsec()",            # leading ws, anchored
         "model the flood",               # chat
         "use !run to invoke a tool",      # mid-sentence mention -> chat
-        "!running fetch_dem()",           # not the token -> chat
+        "!running usgs.three_dep.one_3_arcsec()",           # not the token -> chat
         "!runx",                          # not the token -> chat
         "what does !run do?",            # mid-sentence -> chat
     ]

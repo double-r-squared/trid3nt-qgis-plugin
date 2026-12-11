@@ -1,4 +1,4 @@
-"""``fetch_sentinel1_sar``: the catalog raster fold with two additions.
+"""``esa.sentinel_1``: the catalog raster fold with two additions.
 
 A coverage-fraction-then-recency scene select behind an asset-presence pre-filter,
 and a decibel transform whose sentinel nodata is the existing serialize directive.
@@ -17,11 +17,11 @@ from trid3nt.sources._router.spec import compose_specs_from_tree
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_sentinel1_sar"]
+    return compose_specs_from_tree()["esa.sentinel_1"]
 
 
 def test_spec_identity(spec):
-    assert spec.name == "fetch_sentinel1_sar"
+    assert spec.name == "esa.sentinel_1"
     assert spec.shape == "raster-cog"
     assert spec.error_code_prefix == "SENTINEL1"
     assert spec.supports_global_query is False

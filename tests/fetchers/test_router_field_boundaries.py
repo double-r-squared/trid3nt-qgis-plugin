@@ -1,4 +1,4 @@
-"""``fetch_field_boundaries``: the GeoParquet-pushdown vector delegate.
+"""``fiboa.field_boundaries``: the GeoParquet-pushdown vector delegate.
 
 The live row-group pushdown read is proven by a separate parity harness. The
 offline surfaces here are row identity, the pure dataset selection - automatic,
@@ -13,12 +13,12 @@ import pytest
 
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterInputError
-from trid3nt.sources.socioeconomic.fetch_field_boundaries import hooks as FB
+from trid3nt.sources.fiboa.field_boundaries import hooks as FB
 from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/socioeconomic/fetch_field_boundaries/record.yaml"
+    / "trid3nt/sources/fiboa/field_boundaries/record.yaml"
 )
 
 _AMES = (-93.70, 42.00, -93.60, 42.08)  # US cropland (USDA CSB)
@@ -30,7 +30,7 @@ def _vp(**raw: Any) -> dict[str, Any]:
 
 
 def test_spec_identity():
-    assert SPEC.name == "fetch_field_boundaries" and SPEC.source_class == "ftw_field_boundaries"
+    assert SPEC.name == "fiboa.field_boundaries" and SPEC.source_class == "ftw_field_boundaries"
     assert SPEC.error_code_prefix == "FIELDS"
     assert SPEC.shape == "vector-fgb" and SPEC.output.layer_type == "vector"
     assert SPEC.output.role == "context" and SPEC.output.style["kind"] == "reference"

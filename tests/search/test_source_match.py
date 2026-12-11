@@ -641,10 +641,10 @@ def _quantity_need(data_class, of, geometry="", where=_DES_MOINES):
 
 
 @pytest.mark.parametrize(("data_class", "of", "fetcher"), [
-    ("aquifer property", "aquifer_transmissivity", "fetch_aquifer_transmissivity"),
-    ("aquifer property", "aquifer_hydraulic_conductivity", "fetch_usgs_model_k_des_moines"),
-    ("aquifer property", "aquifer_layer_elevation", "fetch_usgs_model_layers_des_moines"),
-    ("aquifer property", "groundwater_recharge", "fetch_groundwater_recharge"),
+    ("aquifer property", "aquifer_transmissivity", "usgs.conus_surficial_groundwater.transmissivity"),
+    ("aquifer property", "aquifer_hydraulic_conductivity", "usgs.des_moines_mf6.k"),
+    ("aquifer property", "aquifer_layer_elevation", "usgs.des_moines_mf6.layers"),
+    ("aquifer property", "groundwater_recharge", "usgs.conus_groundwater_recharge"),
 ])
 def test_a_need_of_a_published_quantity_takes_only_the_source_publishing_it(
         data_class, of, fetcher):
@@ -664,7 +664,7 @@ def test_inside_a_published_model_grid_its_thickness_is_the_models_alone(mesh_m,
     need = dataclasses.replace(
         _quantity_need("aquifer property", "aquifer_saturated_thickness", where=where), mesh_m=mesh_m)
     choice = match(need, _registered_rows())
-    expected = "fetch_usgs_model_thickness_" + ("jbcc" if where == _CAPE_COD else "des_moines")
+    expected = "usgs." + ("jbcc" if where == _CAPE_COD else "des_moines") + "_mf6.thickness"
     assert [row.fetcher for row in choice.rows if not row.excluded] == [expected]
     assert choice.picked == expected
 
@@ -673,7 +673,7 @@ def test_inside_a_published_model_grid_its_thickness_is_the_models_alone(mesh_m,
 def test_inside_a_published_model_grid_the_water_table_elevation_is_the_models_alone(where):
     """No other source publishes the water table as an elevation, so outside the grids the need is unmatched."""
     choice = match(_quantity_need("groundwater level", "water_table_elevation", where=where), _registered_rows())
-    expected = "fetch_usgs_model_water_table_" + ("jbcc" if where == _CAPE_COD else "des_moines")
+    expected = "usgs." + ("jbcc" if where == _CAPE_COD else "des_moines") + "_mf6.water_table"
     assert [row.fetcher for row in choice.rows if not row.excluded] == [expected]
     assert choice.picked == expected
     nowhere = match(_quantity_need("groundwater level", "water_table_elevation", where=_NOWHERE_IN_A_GRID),
@@ -684,7 +684,7 @@ def test_inside_a_published_model_grid_the_water_table_elevation_is_the_models_a
 @pytest.mark.parametrize("where", [_DES_MOINES, _CAPE_COD, _NOWHERE_IN_A_GRID])
 def test_the_water_table_depth_is_the_regional_grids_everywhere(where):
     choice = match(_quantity_need("groundwater level", "water_table_depth", where=where), _registered_rows())
-    assert choice.picked == "fetch_water_table_depth"
+    assert choice.picked == "usgs.conus_surficial_groundwater.water_table_depth"
 
 
 def test_outside_every_model_grid_no_source_publishes_the_thickness():
@@ -698,7 +698,7 @@ def test_the_wells_measuring_the_class_are_not_the_quantity_the_grid_publishes()
     choice = match(_quantity_need("groundwater level", "water_table_depth"),
                    _registered_rows())
     wells = next(row for row in choice.rows
-                 if row.fetcher == "fetch_usgs_groundwater_levels")
+                 if row.fetcher == "usgs.waterdata.field_measurements")
     assert wells.excluded == ("publishes no stated quantity and this slot asks "
                               "for water_table_depth")
 
@@ -757,9 +757,9 @@ def test_every_declared_of_matches_as_it_did_unless_it_names_a_published_quantit
 
 
 @pytest.mark.parametrize(("fetcher", "data_class", "param", "asked"), [
-    ("fetch_chirps_precipitation", "precipitation series", "date", "2024-06-01"),
-    ("fetch_firms_active_fire", "ignition", "date", "2024-06-01"),
-    ("fetch_hrrr_forecast", "weather forcing", "cycle", DURING),
+    ("chc.chirps", "precipitation series", "date", "2024-06-01"),
+    ("nasa.firms.active_fire", "ignition", "date", "2024-06-01"),
+    ("noaa.hrrr", "weather forcing", "cycle", DURING),
 ])
 def test_a_series_row_stating_its_moment_in_one_param_is_asked_the_runs_opening(
         fetcher, data_class, param, asked):
@@ -813,7 +813,7 @@ def test_the_copalis_terrain_ask_with_no_mesh_picks_the_finer_dem():
 
     choice = match(Need("topography", "terrain", lon=-124.17, lat=47.12),
                    sources_with_coverage())
-    assert choice.picked == "fetch_dem", choice.sentence
+    assert choice.picked == "usgs.three_dep.one_3_arcsec", choice.sentence
     assert not choice.tie
 
 

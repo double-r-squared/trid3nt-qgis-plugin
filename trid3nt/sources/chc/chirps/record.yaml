@@ -1,0 +1,89 @@
+id: chc.chirps
+stac_id: chc/chirps
+types:
+- data_class: precipitation series
+  extent:
+    kind: surface
+    note: CHIRPS-2.0 quasi-global rainfall, 50S-50N
+geometry: raster
+units: mm
+quantity: precipitation
+area_independent: null
+resolution_m: 5500.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: true
+  earliest: '1981-01-01'
+  cadence: daily or monthly composites
+reach_km: null
+footprint:
+- - - -180.0
+    - -50.0
+  - - 180.0
+    - -50.0
+  - - 180.0
+    - 50.0
+  - - -180.0
+    - 50.0
+access:
+  schema_version: v1
+  source_class: chirps_precipitation
+  error_prefix: CHIRPS
+  shape: raster-cog
+  supports_global_query: true
+  endpoints:
+    data:
+      url: https://data.chc.ucsb.edu/products/CHIRPS/v2.0
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: false
+      schema_optional: true
+      quantize: round_6dp
+    date:
+      type: str
+      required: true
+    period:
+      type: enum
+      default: monthly
+      values:
+      - monthly
+      - daily
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: gdal
+      uri: /vsigzip//vsicurl/{object_url}
+      mode: materialise
+      nodata_sentinel: -9000.0
+      date_param: date
+      period_param: period
+      min_year: 1981
+      url_templates:
+        monthly: '{base}/global_monthly/tifs/chirps-v2.0.{year:04d}.{month:02d}.tif.gz'
+        daily: '{base}/global_daily/tifs/p05/{year:04d}/chirps-v2.0.{year:04d}.{month:02d}.{day:02d}.tif.gz'
+    serialize:
+      nodata: -9999.0
+      dtype: float32
+  hooks:
+    pre_resolve: chirps_precipitation.pre_resolve
+  normalize:
+    crs: EPSG:4326
+    orientation: north_up
+  output:
+    layer_type: raster
+    ext: tif
+    role: primary
+    emit_bbox: true
+    style:
+      kind: continuous
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.01
+    floor_mb: 0.02

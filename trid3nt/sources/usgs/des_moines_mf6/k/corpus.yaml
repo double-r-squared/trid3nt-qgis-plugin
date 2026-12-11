@@ -1,0 +1,10 @@
+id: usgs.des_moines_mf6.k
+docstring: USGS Des Moines MF6 model k. Supply a bounding box covered by the published
+  model grid.
+intents:
+- Des Moines MF6 USGS MODFLOW k model grid aquifer
+- find usgs model k des moines for my study area
+- map usgs model k des moines in the selected region
+- get the published usgs model k des moines data
+- where can I find usgs model k des moines records
+- search for usgs model k des moines in this area

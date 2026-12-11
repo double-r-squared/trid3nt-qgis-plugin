@@ -732,7 +732,7 @@ def test_a_wqp_result_keeps_the_unit_its_own_column_names():
     and a reading with no unit is one no slot can convert."""
     import pandas as pd
 
-    from trid3nt.sources.hydrology.fetch_usgs_water_quality.hooks import (
+    from trid3nt.sources.wqp.water_quality_results.hooks import (
         _latest_results_by_site,
     )
 
@@ -758,7 +758,7 @@ def test_a_wqp_well_carries_its_published_depth_through_to_the_layer(monkeypatch
 
     from trid3nt.sources._router.executors.vector_fgb import _out_columns, apply_ingest_transforms
     from trid3nt.sources._router.spec import load_spec_from_path
-    from trid3nt.sources.hydrology.fetch_usgs_water_quality import hooks
+    from trid3nt.sources.wqp.water_quality_results import hooks
 
     sites = pd.DataFrame([
         {"MonitoringLocationIdentifier": "USGS-413800070330001",

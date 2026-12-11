@@ -616,7 +616,7 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
         ask = await _ask_for(env, choice, decl)
         if choice.picked == named and env.source_options is not None:
             ask.update(env.source_options.get(decl.name, {}))
-        row = _runtime_row(env, f"{label.replace(' ', '_')}_{choice.picked}", choice.picked, ask)
+        row = _runtime_row(env, f"{label.replace(' ', '_')}_{choice.picked.replace('.', '_')}", choice.picked, ask)
         try:
             value = await _produce(env, row)
             if read is not None:
@@ -1874,8 +1874,15 @@ async def call(fn: Any, kwargs: dict[str, Any], label: str) -> Any:
         ) from exc
 
 
+def _imports(module_path: str, attr: str) -> bool:
+    try:
+        return hasattr(importlib.import_module(module_path), attr)
+    except ImportError:
+        return False
+
+
 def _load(runner: str) -> Any:
-    """The runner a row names: a REGISTERED TOOL first, then a dotted import path.
+    """The runner a row names: a REGISTERED TOOL or entry first (a source's dotted name is one), then a dotted import path.
 
     A name that resolves as BOTH refuses rather than letting lookup order decide."""
     from trid3nt.tools import TOOL_REGISTRY
@@ -1884,7 +1891,7 @@ def _load(runner: str) -> Any:
 
     registered = TOOL_REGISTRY.get(runner) or entry_named(runner)
     module_path, _, attr = runner.rpartition(".")
-    if registered is not None and module_path:
+    if registered is not None and module_path and _imports(module_path, attr):
         raise StepFailedError(
             f"runner {runner!r} is a registered tool AND reads as an import path; "
             "rename one of them.", error_code="RUNNER_AMBIGUOUS")

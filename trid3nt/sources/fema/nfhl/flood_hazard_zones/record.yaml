@@ -1,0 +1,50 @@
+id: fema.nfhl.flood_hazard_zones
+stac_id: fema/nfhl/flood-hazard-zones
+types: []
+geometry: null
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: fema_nfhl
+  error_prefix: FEMA_NFHL_ZONES
+  input_error_suffix: INPUT_INVALID
+  shape: record
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    zone:
+      type: str
+      required: false
+      schema_optional: true
+  ingest:
+    access: qgis_provider
+    qgis_provider:
+      provider: arcgisfeatureserver
+      uri: crs='EPSG:4326' url='{url}'
+      mode: open
+    where_clauses:
+    - template: FLD_ZONE='{zone}'
+      require:
+      - zone
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: record
+    ext: json
+  cache:
+    ttl_class: live-no-cache
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.0
+    floor_mb: 0.0

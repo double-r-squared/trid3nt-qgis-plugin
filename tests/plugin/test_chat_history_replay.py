@@ -124,13 +124,13 @@ class TestParseChatHistory(unittest.TestCase):
         rows = tc.parse_chat_history(
             {"chat_history": [
                 {"role": "tool",
-                 "content": '{"tool_name": "fetch_dem", "state": "complete"}'},
+                 "content": '{"tool_name": "usgs.three_dep.one_3_arcsec", "state": "complete"}'},
             ]}
         )
         self.assertEqual(
             rows,
             [{"role": "tool",
-              "tool_card": {"tool_name": "fetch_dem", "state": "complete"}}],
+              "tool_card": {"tool_name": "usgs.three_dep.one_3_arcsec", "state": "complete"}}],
         )
 
     def test_capped_at_replay_max_keeping_the_tail(self):

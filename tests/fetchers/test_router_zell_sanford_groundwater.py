@@ -23,11 +23,11 @@ _BBOX = [-93.70, 41.86, -93.20, 42.21]
 
 #: Both rows are the same shape over the same grid, so every structural
 #: test runs against both.
-_NAMES = ["fetch_water_table_depth", "fetch_aquifer_transmissivity"]
+_NAMES = ["usgs.conus_surficial_groundwater.water_table_depth", "usgs.conus_surficial_groundwater.transmissivity"]
 _PUBLISHED = _NAMES
 _PREFIX = {
-    "fetch_water_table_depth": "WATER_TABLE",
-    "fetch_aquifer_transmissivity": "AQUIFER_TRANSMISSIVITY",
+    "usgs.conus_surficial_groundwater.water_table_depth": "WATER_TABLE",
+    "usgs.conus_surficial_groundwater.transmissivity": "AQUIFER_TRANSMISSIVITY",
 }
 
 
@@ -51,7 +51,7 @@ def test_spec_identity(spec):
     assert spec.supports_global_query is False
     assert spec.cache.ttl_class == "static-30d"
     assert spec.normalize.units == (
-        "m2/day" if spec.name == "fetch_aquifer_transmissivity" else "m"
+        "m2/day" if spec.name == "usgs.conus_surficial_groundwater.transmissivity" else "m"
     )
     assert spec.ingest["access"] == "release"
 
@@ -59,8 +59,8 @@ def test_spec_identity(spec):
 def test_quantity_names_the_actual_measurement(specs):
     """The emitted quantity must not blur the two: a DEPTH from the land surface down and the
     TRANSMISSIVITY (m2/day)."""
-    assert specs["fetch_water_table_depth"].normalize.quantity == "water_table_depth"
-    assert (specs["fetch_aquifer_transmissivity"].normalize.quantity
+    assert specs["usgs.conus_surficial_groundwater.water_table_depth"].normalize.quantity == "water_table_depth"
+    assert (specs["usgs.conus_surficial_groundwater.transmissivity"].normalize.quantity
             == "aquifer_transmissivity")
 
 
@@ -113,7 +113,7 @@ def test_a_spec_without_a_display_name_keeps_the_router_default():
     from trid3nt.sources._router.spec import compose_specs_from_tree
 
     tree = compose_specs_from_tree()
-    dem = tree["fetch_copernicus_dem"]
+    dem = tree["copernicus.cop_dem_glo_30"]
     assert dem.output.display_name is None
     layer = router.build_layer_uri(dem, {"bbox": _BBOX}, "s3://b/k.tif")
     assert layer.name == f"{dem.source_class} {dem.source_class}"
@@ -121,12 +121,12 @@ def test_a_spec_without_a_display_name_keeps_the_router_default():
 
 def test_each_grid_is_found_through_its_class(spec, class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    covered = {"fetch_water_table_depth": "groundwater level",
-               "fetch_aquifer_transmissivity": "aquifer property"}
+    covered = {"usgs.conus_surficial_groundwater.water_table_depth": "groundwater level",
+               "usgs.conus_surficial_groundwater.transmissivity": "aquifer property"}
     class_routes_to_the_match(covered[spec.name], spec.name)
 def test_the_published_rows_name_one_release_archive_and_their_own_member(specs):
     rows = {n: specs[n].ingest["release"] for n in _PUBLISHED}
-    depth, trans = rows["fetch_water_table_depth"], rows["fetch_aquifer_transmissivity"]
+    depth, trans = rows["usgs.conus_surficial_groundwater.water_table_depth"], rows["usgs.conus_surficial_groundwater.transmissivity"]
     assert depth["doi"] == trans["doi"] == "10.5066/P91LFFN1"
     assert depth["archive"] == trans["archive"] and len(depth["archive"]["sha256"]) == 64
     assert depth["member"].endswith("_dtw.tif") and trans["member"].endswith("_trans.tif")
@@ -185,7 +185,7 @@ def test_published_negative_values_survive_the_read_unclamped_and_unmasked(specs
                        transform=rtransform.from_bounds(*_BBOX, 2, 2), nodata=-99999.0) as dst:
         dst.write(arr, 1)
     monkeypatch.setattr(release, "member_path", lambda spec, row, member: path)
-    spec = specs["fetch_water_table_depth"]
+    spec = specs["usgs.conus_surficial_groundwater.water_table_depth"]
     out, _tf, _crs = release.read(spec, {"bbox": _BBOX})
     assert np.array_equal(out, arr)
 
@@ -193,7 +193,7 @@ def test_published_negative_values_survive_the_read_unclamped_and_unmasked(specs
 def test_depth_states_its_extent_on_the_row_and_its_limits_in_the_caveats(specs):
     """Where it reaches is the row's sentence; what the number MEANS there is
     the caveats'."""
-    spec = specs["fetch_water_table_depth"]
+    spec = specs["usgs.conus_surficial_groundwater.water_table_depth"]
     (row,) = spec.coverage
     lons = [lon for ring in row.extent.rings for lon, _lat in ring]
     lats = [lat for ring in row.extent.rings for _lon, lat in ring]
@@ -221,7 +221,7 @@ def test_transmissivity_caveats_state_the_west_east_contrast(specs):
     """The paper's headline regional finding must be stated, and stated on the
     MEDIAN -- the mean reads backwards because a handful of western alluvial
     basins run past 100,000 m2/day."""
-    spec = specs["fetch_aquifer_transmissivity"]
+    spec = specs["usgs.conus_surficial_groundwater.transmissivity"]
     (row,) = spec.coverage
     lons = [lon for ring in row.extent.rings for lon, _lat in ring]
     lats = [lat for ring in row.extent.rings for _lon, lat in ring]
@@ -238,9 +238,9 @@ def test_transmissivity_units_and_quantity_are_its_own(specs):
     """The whole reason this got its own row: quantity/units must never be
     borrowed from the depth row (a m2/day value stamped as metres of
     depth would be a fabricated layer)."""
-    t = specs["fetch_aquifer_transmissivity"]
+    t = specs["usgs.conus_surficial_groundwater.transmissivity"]
     assert t.normalize.units == "m2/day"
     assert t.normalize.quantity == "aquifer_transmissivity"
-    d = specs["fetch_water_table_depth"]
+    d = specs["usgs.conus_surficial_groundwater.water_table_depth"]
     assert t.normalize.units != d.normalize.units
     assert t.normalize.quantity != d.normalize.quantity

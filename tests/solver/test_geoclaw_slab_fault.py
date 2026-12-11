@@ -22,7 +22,7 @@ from scipy.interpolate import RegularGridInterpolator
 
 from trid3nt.sources import _slab2_grids as slab2
 from trid3nt.sources._router.registration import get_spec
-from trid3nt.sources.hazard.fetch_slab_geometry import hooks
+from trid3nt.sources.usgs.slab2 import hooks
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO
 
@@ -36,7 +36,7 @@ def _archive(monkeypatch):
 
 
 def _slab(bbox=(-126.2, 46.3, -123.6, 47.6)) -> dict:
-    return hooks.record(get_spec("fetch_slab_geometry"), {"bbox": list(bbox)}, [])
+    return hooks.record(get_spec("usgs.slab2"), {"bbox": list(bbox)}, [])
 
 
 def _stated(**over) -> dict:
@@ -151,8 +151,8 @@ def test_a_rupture_another_composite_wrote_and_a_record_that_is_no_slab_refuse()
 
 
 def test_a_place_two_zones_hold_refuses_instead_of_choosing_one(monkeypatch):
-    record = hooks.record(get_spec("fetch_slab_geometry"), {"bbox": [133.6, 34.7, 134.2, 35.3], "zone": "ryu"}, [])
-    other = hooks.record(get_spec("fetch_slab_geometry"), {"bbox": [133.6, 34.7, 134.2, 35.3], "zone": "kur"}, [])
+    record = hooks.record(get_spec("usgs.slab2"), {"bbox": [133.6, 34.7, 134.2, 35.3], "zone": "ryu"}, [])
+    other = hooks.record(get_spec("usgs.slab2"), {"bbox": [133.6, 34.7, 134.2, 35.3], "zone": "kur"}, [])
     both = {"zones": record["zones"] + other["zones"]}
 
     with pytest.raises(GeoclawError, match="SlabFault anchor: .*lies in 2 Slab2 zones at different depths"):

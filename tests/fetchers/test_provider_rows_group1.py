@@ -47,8 +47,8 @@ def _assert_refuses_with_no_session(name: str, **params) -> None:
 
 
 def test_usace_dams_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_usace_dams")
-    spec = _spec("fetch_usace_dams")
+    _assert_open_row("usace.nid")
+    spec = _spec("usace.nid")
     plain = qgis_provider.build_uri(spec, {"bbox": _BBOX})
     assert plain.endswith("NID_v1/FeatureServer/0'")
     filtered = qgis_provider.build_uri(
@@ -58,12 +58,12 @@ def test_usace_dams_is_a_provider_row_in_mode_open() -> None:
 
 
 def test_usace_dams_refuses_by_name_with_no_session() -> None:
-    _assert_refuses_with_no_session("fetch_usace_dams")
+    _assert_refuses_with_no_session("usace.nid")
 
 
 def test_fema_nfhl_zones_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_fema_nfhl_zones")
-    spec = _spec("fetch_fema_nfhl_zones")
+    _assert_open_row("fema.nfhl.flood_hazard_zones")
+    spec = _spec("fema.nfhl.flood_hazard_zones")
     plain = qgis_provider.build_uri(spec, {"bbox": _BBOX})
     assert plain.endswith("NFHL/MapServer/28'")
     filtered = qgis_provider.build_uri(spec, {"bbox": _BBOX, "zone": "VE"})
@@ -71,40 +71,40 @@ def test_fema_nfhl_zones_is_a_provider_row_in_mode_open() -> None:
 
 
 def test_fema_nfhl_zones_refuses_by_name_with_no_session() -> None:
-    _assert_refuses_with_no_session("fetch_fema_nfhl_zones")
+    _assert_refuses_with_no_session("fema.nfhl.flood_hazard_zones")
 
 
 def test_epa_frs_facilities_is_a_provider_row_per_program() -> None:
-    _assert_open_row("fetch_epa_frs_facilities_tri")
-    spec = _spec("fetch_epa_frs_facilities_tri")
+    _assert_open_row("epa.frs_facilities.toxic_releases")
+    spec = _spec("epa.frs_facilities.toxic_releases")
     tri = qgis_provider.build_uri(spec, {"bbox": _BBOX, "facility_program": "tri"})
     assert tri.endswith("MapServer/15'")
     superfund = qgis_provider.build_uri(
-        _spec("fetch_epa_frs_facilities_superfund"), {"bbox": _BBOX, "facility_program": "superfund"}
+        _spec("epa.frs_facilities.superfund"), {"bbox": _BBOX, "facility_program": "superfund"}
     )
     assert superfund.endswith("MapServer/14'")
 
 
 def test_epa_frs_facilities_refuses_by_name_with_no_session() -> None:
-    _assert_refuses_with_no_session("fetch_epa_frs_facilities_tri", facility_program="tri")
+    _assert_refuses_with_no_session("epa.frs_facilities.toxic_releases", facility_program="tri")
 
 
 def test_hifld_critical_infrastructure_is_a_provider_row_per_type() -> None:
-    _assert_open_row("fetch_hifld_critical_infrastructure_hospitals")
-    spec = _spec("fetch_hifld_critical_infrastructure_hospitals")
+    _assert_open_row("hifld.hospitals")
+    spec = _spec("hifld.hospitals")
     hospitals = qgis_provider.build_uri(
         spec, {"bbox": _BBOX, "facility_type": "hospitals"}
     )
     assert hospitals.endswith("Hospitals/FeatureServer/0'")
     power = qgis_provider.build_uri(
-        _spec("fetch_hifld_critical_infrastructure_power_plants"), {"bbox": _BBOX, "facility_type": "power_plants"}
+        _spec("hifld.power_plants"), {"bbox": _BBOX, "facility_type": "power_plants"}
     )
     assert power.endswith("Power_Plants/FeatureServer/0'")
 
 
 def test_hifld_transmission_lines_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_hifld_transmission_lines")
-    spec = _spec("fetch_hifld_transmission_lines")
+    _assert_open_row("hifld.electric_power_transmission_lines")
+    spec = _spec("hifld.electric_power_transmission_lines")
     filtered = qgis_provider.build_uri(
         spec, {"bbox": _BBOX, "min_voltage_kv": 230.0}
     )
@@ -112,8 +112,8 @@ def test_hifld_transmission_lines_is_a_provider_row_in_mode_open() -> None:
 
 
 def test_mtbs_burn_severity_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_mtbs_burn_severity")
-    spec = _spec("fetch_mtbs_burn_severity")
+    _assert_open_row("mtbs.burn_severity_boundaries")
+    spec = _spec("mtbs.burn_severity_boundaries")
     filtered = qgis_provider.build_uri(
         spec, {"bbox": _BBOX, "year_range": [2010, 2020]}
     )
@@ -121,38 +121,38 @@ def test_mtbs_burn_severity_is_a_provider_row_in_mode_open() -> None:
 
 
 def test_nifc_fire_perimeters_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_nifc_fire_perimeters")
-    spec = _spec("fetch_nifc_fire_perimeters")
+    _assert_open_row("nifc.wfigs.interagency_perimeters_current")
+    spec = _spec("nifc.wfigs.interagency_perimeters_current")
     plain = qgis_provider.build_uri(spec, {"bbox": _BBOX})
     assert plain.endswith("WFIGS_Interagency_Perimeters_Current/FeatureServer/0'")
 
 
 def test_usace_levees_is_a_provider_row_per_layer() -> None:
-    _assert_open_row("fetch_usace_levees_leveed_areas")
-    spec = _spec("fetch_usace_levees_leveed_areas")
+    _assert_open_row("usace.nld.leveed_areas")
+    spec = _spec("usace.nld.leveed_areas")
     default = qgis_provider.build_uri(spec, {"bbox": _BBOX, "layer": "leveed_areas"})
     assert default.endswith("FeatureServer/17'")
-    routes = qgis_provider.build_uri(_spec("fetch_usace_levees_system_routes"), {"bbox": _BBOX, "layer": "system_routes"})
+    routes = qgis_provider.build_uri(_spec("usace.nld.system_routes"), {"bbox": _BBOX, "layer": "system_routes"})
     assert routes.endswith("FeatureServer/14'")
 
 
 def test_nhd_area_water_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_nhd_area_water")
-    spec = _spec("fetch_nhd_area_water")
+    _assert_open_row("usgs.nhdplus_hr.nhdarea.overlay")
+    spec = _spec("usgs.nhdplus_hr.nhdarea.overlay")
     plain = qgis_provider.build_uri(spec, {"bbox": _BBOX})
     assert plain.endswith("NHDPlus_HR/MapServer/8'")
 
 
 def test_nhd_waterbodies_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_nhd_waterbodies")
-    spec = _spec("fetch_nhd_waterbodies")
+    _assert_open_row("usgs.nhdplus_hr.nhdwaterbody.overlay")
+    spec = _spec("usgs.nhdplus_hr.nhdwaterbody.overlay")
     plain = qgis_provider.build_uri(spec, {"bbox": _BBOX})
     assert plain.endswith("NHDPlus_HR/MapServer/9'")
 
 
 def test_nhdplus_hr_flowlines_is_a_provider_row_in_mode_open() -> None:
-    _assert_open_row("fetch_nhdplus_hr_flowlines")
-    spec = _spec("fetch_nhdplus_hr_flowlines")
+    _assert_open_row("usgs.nhdplus_hr.nhdflowline.overlay")
+    spec = _spec("usgs.nhdplus_hr.nhdflowline.overlay")
     plain = qgis_provider.build_uri(spec, {"bbox": _BBOX})
     assert plain.endswith("NHDPlus_HR/MapServer/3'")
     filtered = qgis_provider.build_uri(
@@ -162,8 +162,8 @@ def test_nhdplus_hr_flowlines_is_a_provider_row_in_mode_open() -> None:
 
 
 def test_noaa_slr_scenarios_is_a_provider_row_per_level() -> None:
-    _assert_open_row("fetch_noaa_slr_scenarios")
-    spec = _spec("fetch_noaa_slr_scenarios")
+    _assert_open_row("noaa.dc_slr.scenarios")
+    spec = _spec("noaa.dc_slr.scenarios")
     one_ft = qgis_provider.build_uri(spec, {"bbox": _BBOX, "scenario_ft": 1.0})
     assert one_ft.endswith("slr_1ft/MapServer/0'")
     three_ft = qgis_provider.build_uri(spec, {"bbox": _BBOX, "scenario_ft": 3.0})
@@ -171,23 +171,23 @@ def test_noaa_slr_scenarios_is_a_provider_row_per_level() -> None:
 
 
 def test_noaa_slr_confidence_is_a_provider_row_per_level() -> None:
-    _assert_open_row("fetch_noaa_slr_confidence")
-    spec = _spec("fetch_noaa_slr_confidence")
+    _assert_open_row("noaa.dc_slr.confidence")
+    spec = _spec("noaa.dc_slr.confidence")
     uri = qgis_provider.build_uri(spec, {"bbox": _BBOX, "slr_ft": 3.0})
     assert uri.endswith("conf_3ft/MapServer'")
     assert "format='PNG32'" in uri
 
 
 def test_noaa_slr_marsh_is_a_provider_row_per_level() -> None:
-    _assert_open_row("fetch_noaa_slr_marsh")
-    spec = _spec("fetch_noaa_slr_marsh")
+    _assert_open_row("noaa.dc_slr.marsh_migration")
+    spec = _spec("noaa.dc_slr.marsh_migration")
     uri = qgis_provider.build_uri(spec, {"bbox": _BBOX, "slr_ft": 0.5})
     assert uri.endswith("marsh_050/MapServer'")
 
 
 def test_noaa_sst_is_a_provider_row_wms() -> None:
-    _assert_open_row("fetch_noaa_sst")
-    spec = _spec("fetch_noaa_sst")
+    _assert_open_row("noaa.crw.dhw_5km")
+    spec = _spec("noaa.crw.dhw_5km")
     sst = qgis_provider.build_uri(spec, {"bbox": _BBOX, "variable": "CRW_SST"})
     assert "layers='dhw_5km:CRW_SST'" in sst
     anomaly = qgis_provider.build_uri(
@@ -197,18 +197,18 @@ def test_noaa_sst_is_a_provider_row_wms() -> None:
 
 
 @pytest.mark.parametrize("name, extra", [
-    ("fetch_hifld_critical_infrastructure_hospitals", {"facility_type": "hospitals"}),
-    ("fetch_hifld_transmission_lines", {}),
-    ("fetch_mtbs_burn_severity", {}),
-    ("fetch_nifc_fire_perimeters", {}),
-    ("fetch_usace_levees_leveed_areas", {}),
-    ("fetch_nhd_area_water", {}),
-    ("fetch_nhd_waterbodies", {}),
-    ("fetch_nhdplus_hr_flowlines", {}),
-    ("fetch_noaa_slr_scenarios", {}),
-    ("fetch_noaa_slr_confidence", {}),
-    ("fetch_noaa_slr_marsh", {}),
-    ("fetch_noaa_sst", {}),
+    ("hifld.hospitals", {"facility_type": "hospitals"}),
+    ("hifld.electric_power_transmission_lines", {}),
+    ("mtbs.burn_severity_boundaries", {}),
+    ("nifc.wfigs.interagency_perimeters_current", {}),
+    ("usace.nld.leveed_areas", {}),
+    ("usgs.nhdplus_hr.nhdarea.overlay", {}),
+    ("usgs.nhdplus_hr.nhdwaterbody.overlay", {}),
+    ("usgs.nhdplus_hr.nhdflowline.overlay", {}),
+    ("noaa.dc_slr.scenarios", {}),
+    ("noaa.dc_slr.confidence", {}),
+    ("noaa.dc_slr.marsh_migration", {}),
+    ("noaa.crw.dhw_5km", {}),
 ])
 def test_group1_row_refuses_by_name_with_no_session(name: str, extra: dict) -> None:
     _assert_refuses_with_no_session(name, **extra)

@@ -1,0 +1,41 @@
+id: ndmc.us_drought_monitor
+docstring: "US Drought Monitor weekly drought-category polygons, added to the map.\n\nOpens the dissolved USDM drought-category\
+  \ (Multi)Polygons for the current week\n(default) or a specified past release ``date`` as a live layer served\
+  \ by the\nUSDM's own ArcGIS FeatureServer, drawn by QGIS over the requested area. The\nfeatures carry ``dm`` (0-4\
+  \ class), ``period`` (USDM release ``YYYYMMDD``) and\n``ddate``, and are styled and queried in QGIS like any other\
+  \ layer.\n\n**When to use:**\n- User asks for the US Drought Monitor map, current drought conditions, or\n  \"\
+  how bad is the drought in [region]?\".\n- User wants drought-intensity polygons as visual context beside a\n \
+  \ wildfire-risk, agricultural or streamflow layer.\n- User wants a past drought snapshot via the optional ``date``\
+  \ parameter.\n\n**When NOT to use:**\n- To COMPUTE with the drought categories - intersect them with fields,\n\
+  \  count area by class, feed a model. The overlay is drawn from the service\n  and its features never reach the\
+  \ store; nothing downstream can read them.\n- For continuous soil-moisture / SPI / SPEI indices -> the USDM is\
+  \ a\n  categorical expert-synthesis product, not a numeric index.\n- For streamflow drought / reservoir levels\
+  \ -> use ``usgs.nwis.iv``.\n- For active-fire detections -> use ``nasa.firms.active_fire`` (drought\
+  \ is\n  the antecedent dryness, not fire).\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)``\
+  \ in EPSG:4326. Required.\n        ``supports_global_query=False`` -- US-only polygon source. Example\n      \
+  \  for the US Southwest (Arizona): ``(-114.0, 31.3, -109.0, 37.0)``.\n    date: Optional USDM release date for\
+  \ a past weekly snapshot. Accepts\n        ``\"YYYY-MM-DD\"`` or ``\"YYYYMMDD\"``; should fall on a valid USDM\n\
+  \        Tuesday release date. Defaults to ``None`` -> current/latest week.\n\n**Returns:**\n    A record naming\
+  \ what was opened: the provider, the service uri behind the\n    layer, the layer name and the bbox the map was\
+  \ taken to.\n**Error types:**\n    - ``US_DROUGHT_MONITORInputError``: bad bbox or date (retryable=False).\n \
+  \   - ``US_DROUGHT_MONITORUpstreamError``: the provider's own text when it\n      cannot open the service (retryable=True).\n\
+  \nRequires a live QGIS session: the layer is opened in the user's QGIS, so a\nheadless or direct call refuses\
+  \ by name rather than returning nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- USDM weekly drought-category (D0-D4) polygons opened as a live map overlay; current week by default or a past
+  release via date
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- US-only; outside the United States the service has nothing to draw
+- 'model-callable, not matched: a categorical drought class is not a slot''s data class, so it carries no coverage
+  row'
+intents:
+- show me the US Drought Monitor map for this area
+- how bad is the drought in Arizona right now
+- give me current drought conditions and categories near here
+- which areas are in severe or extreme drought
+- drought intensity polygons D0 through D4 for the Southwest
+- what was the drought severity here in August 2021
+- map exceptional drought across the region for wildfire risk context
+- show drought categories over my agricultural fields
+search_intents: []

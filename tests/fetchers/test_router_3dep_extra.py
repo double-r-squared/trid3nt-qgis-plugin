@@ -1,4 +1,4 @@
-"""``fetch_3dep_extra`` through the router's library-delegate raster mode.
+"""``usgs.three_dep.resolution_tiers`` through the router's library-delegate raster mode.
 
 Offline, with the library socket mocked. Covered: the per-resolution coefficient
 table a scalar payload estimate cannot hold, the pre-cache envelope validate
@@ -27,7 +27,7 @@ from trid3nt.sources._router.spec import load_spec_from_path
 
 SPEC = load_spec_from_path(
     Path(__file__).resolve().parents[2]
-    / "trid3nt/sources/terrain/fetch_3dep_extra/record.yaml"
+    / "trid3nt/sources/usgs/three_dep/resolution_tiers/record.yaml"
 )
 
 _FORT_MYERS = (-82.0, 26.4, -81.7, 26.7)  # small in-US AOI
@@ -62,7 +62,7 @@ def test_3dep_promoted_as_library_delegate_spec():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    entry = SOURCE_ENTRIES["fetch_3dep_extra"]
+    entry = SOURCE_ENTRIES["usgs.three_dep.resolution_tiers"]
     assert entry.metadata.source_class == "3dep_extra"
     assert entry.metadata.ttl_class == "static-30d"
     assert entry.metadata.cacheable is True
@@ -76,7 +76,7 @@ def test_3dep_docstring_carried_verbatim():
     from trid3nt.entries import CATALOGS
     SOURCE_ENTRIES = CATALOGS["source"]
 
-    doc = SOURCE_ENTRIES["fetch_3dep_extra"].fn.__doc__ or ""
+    doc = SOURCE_ENTRIES["usgs.three_dep.resolution_tiers"].fn.__doc__ or ""
     assert "3DEP" in doc and "arc-second" in doc
 
 

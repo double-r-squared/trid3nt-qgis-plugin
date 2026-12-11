@@ -1,0 +1,10 @@
+id: usgs.des_moines_mf6.thickness
+docstring: USGS Des Moines MF6 model thickness. Supply a bounding box covered by the
+  published model grid.
+intents:
+- Des Moines MF6 USGS MODFLOW thickness model grid aquifer
+- find usgs model thickness des moines for my study area
+- map usgs model thickness des moines in the selected region
+- get the published usgs model thickness des moines data
+- where can I find usgs model thickness des moines records
+- search for usgs model thickness des moines in this area

@@ -154,7 +154,7 @@ async def _drive_geocode_then_fetch(fake_llm, fetch_bbox: list) -> list:
             "fetch", {"source": "geocode_location", "args": {"query": "Tampa"}}, "c1"
         ),
         _make_fake_chunk_with_function_call(
-            "fetch", {"source": "fetch_dem", "args": {"bbox": fetch_bbox}}, "c2"
+            "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": fetch_bbox}}, "c2"
         ),
         _make_fake_chunk_with_text("Done."),
     ])
@@ -177,14 +177,14 @@ async def _drive_geocode_then_fetch(fake_llm, fetch_bbox: list) -> list:
 
 
 def _fetch_response_payload(captured_contents) -> dict:
-    """The fetch_dem function_response dict from the final round's contents."""
+    """The usgs.three_dep.one_3_arcsec function_response dict from the final round's contents."""
     final = captured_contents[-1]
     for content in final:
         for part in content.parts:
             fr = part.response
             if fr is not None and fr.id == "c2":
                 return dict(fr.result)
-    raise AssertionError("fetch_dem function_response not found in contents")
+    raise AssertionError("usgs.three_dep.one_3_arcsec function_response not found in contents")
 
 
 @pytest.mark.asyncio
@@ -232,9 +232,9 @@ def _cache_uri(tool_name: str, params: dict) -> str:
 
 @pytest.fixture()
 def _stub_fetch_tool():
-    """Shadow fetch_buildings (fetch-class and not confirm-gated), landing its
+    """Shadow openstreetmap.buildings (fetch-class and not confirm-gated), landing its
     layer at the cache address a real fetch of the same params would."""
-    name = "fetch_buildings"
+    name = "openstreetmap.buildings"
     original = agent_tools.TOOL_REGISTRY.get(name)
     _FETCHES.clear()
     reset_uri_registries_for_tests()
@@ -276,10 +276,10 @@ async def test_fetch_reuse_kill_switch_disables_short_circuit(
     ws = _FakeSocket()
     state = agent_server.SessionState(session_id=new_ulid())
     await agent_server._invoke_tool_via_emitter(
-        ws, state, "fetch_buildings", {"bbox": list(_BUILDINGS_BBOX)}
+        ws, state, "openstreetmap.buildings", {"bbox": list(_BUILDINGS_BBOX)}
     )
     await agent_server._invoke_tool_via_emitter(
-        ws, state, "fetch_buildings", {"bbox": list(_BUILDINGS_BBOX)}
+        ws, state, "openstreetmap.buildings", {"bbox": list(_BUILDINGS_BBOX)}
     )
     assert len(_FETCHES) == 2, (
         "TRID3NT_FETCH_REUSE=0 must disable the refetch dedupe"
@@ -293,9 +293,9 @@ async def test_fetch_reuse_default_still_fires(_stub_fetch_tool, monkeypatch):
     ws = _FakeSocket()
     state = agent_server.SessionState(session_id=new_ulid())
     await agent_server._invoke_tool_via_emitter(
-        ws, state, "fetch_buildings", {"bbox": list(_BUILDINGS_BBOX)}
+        ws, state, "openstreetmap.buildings", {"bbox": list(_BUILDINGS_BBOX)}
     )
     await agent_server._invoke_tool_via_emitter(
-        ws, state, "fetch_buildings", {"bbox": list(_BUILDINGS_BBOX)}
+        ws, state, "openstreetmap.buildings", {"bbox": list(_BUILDINGS_BBOX)}
     )
     assert len(_FETCHES) == 1, "the repeat-fetch short-circuit regressed"

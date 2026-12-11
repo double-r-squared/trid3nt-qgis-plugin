@@ -1,0 +1,34 @@
+id: mtbs.burn_severity_boundaries
+docstring: "MTBS historic burn-severity boundary polygons, added to the map.\n\nOpens the USFS/USGS MTBS (Monitoring\
+  \ Trends in Burn Severity) burned-area\nboundary polygons -- one polygon per fire event -- as a live layer served\n\
+  by QGIS's own ArcGIS FeatureServer provider, from the public MTBS service\n(EDW_MTBS_v1). MTBS covers CONUS +\
+  \ AK + HI + PR, 1984-present, for fires\n>=1000 acres in the West and >=500 acres in the East.\n\n**When to use:**\n\
+  - Post-fire hazard context: burn scars for debris flow, post-fire flood,\n  or erosion risk visualization.\n-\
+  \ Wildfire history overlay: \"show fires that burned in this area since\n  2010.\"\n\n**When NOT to use:**\n-\
+  \ To COMPUTE with the fire attributes - intersect them with fields, feed\n  a model. The overlay is drawn from\
+  \ the service and its features never\n  reach the store; nothing downstream can read them.\n- Active or current-year\
+  \ fire perimeters (MTBS lags ~1 year; use\n  ``nifc.wfigs.interagency_perimeters_current``).\n- Fires smaller than the MTBS minimum\
+  \ thresholds. Per-pixel burn-severity\n  rasters (this returns polygon boundaries only). Fire-weather forecasts.\n\
+  \n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n    year_range:\
+  \ Optional ``(start_year, end_year)`` inclusive, both\n        integers, minimum start 1984. Omit to draw all\
+  \ years.\n\n**Returns:**\n    A record naming what was opened: the provider, the service uri behind\n    the layer,\
+  \ the layer name and the bbox the map was taken to.\n**Error types:**\n    - ``MTBSInputError``: bad bbox or year_range\
+  \ (retryable=False).\n    - ``MTBSUpstreamError``: the provider's own text when it cannot open\n      the service\
+  \ (retryable=True).\n\nRequires a live QGIS session: the layer is opened in the user's QGIS, so a\nheadless or\
+  \ direct call refuses by name rather than returning nothing.\n\n``supports_global_query=False``. No API key required."
+caveats:
+- MTBS historic burn-severity polygons via a public ArcGIS FeatureServer, opened as a live map overlay; CONUS+AK+HI+PR,
+  1984-present, fires >=500-1000 acres
+- year_range is an inclusive [start_year, end_year] server-side filter (start >= 1984); omitted draws all years
+- the layer is drawn by QGIS from the service, so its features are on the map but not in the case store and no analysis
+  reads them
+- 'model-callable, not matched: historic burn-severity polygons, not one of the seventeen matched data classes'
+intents:
+- show me historic wildfire burn scars in this area
+- I need MTBS burn severity for post-fire debris-flow analysis
+- give me the burn severity map for the Camp Fire footprint
+- what fires burned through this watershed in the last 10 years?
+- fetch MTBS polygons for all wildfires in Southern California since 2000
+- I need burn severity to assess post-fire habitat degradation
+- show me the burn scar extent and severity for the Dixie Fire
+search_intents: []

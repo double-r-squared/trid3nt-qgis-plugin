@@ -90,7 +90,7 @@ async def test_delivered_composer_concludes_without_loop_exhausted(fake_llm):
         # The model keeps spinning with an unproductive call (varied args so the
         # repeat-watchdog is NOT what stops it -- our crisp-end is).
         return _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
+            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
         )
 
     fake_llm.on_call(_next_turn)
@@ -154,7 +154,7 @@ async def test_composer_function_response_carries_completion_directive(fake_llm)
                 "telemac_dye_release", {"location": "X"}, "call-composer"
             )
         return _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
+            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
         )
 
     fake_llm.on_call(_next_turn)
@@ -197,7 +197,7 @@ async def test_non_composer_runaway_still_trips_loop_exhausted(fake_llm):
     # each round PRODUCES a layer so the watchdog never counts no-progress.
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "fetch_dem", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
+            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
         )
     )
 

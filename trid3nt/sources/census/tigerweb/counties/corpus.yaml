@@ -1,0 +1,26 @@
+id: census.tigerweb.counties
+docstring: 'Counties: the publisher''s Counties dataset for the requested area. Use
+  this source when the user asks for county features or context. Give bbox as (west,
+  south, east, north) in longitude and latitude (EPSG:4326). The QGIS session materialises
+  the selected features for use as a vector layer. The service is authoritative for
+  its own coverage and attributes; the request needs a live QGIS session.'
+caveats:
+- 'model-callable, not matched: an administrative boundary is not one of the classes
+  a slot asks for, so it carries no coverage row'
+- US Census TIGERweb polygons by admin level (state, county, place, cdp, zcta), windowed
+  to the bbox and stored as a vector layer that can stand as a run's extent
+- 'TIGERweb splits what the TIGER PLACE file merged: level=place is incorporated places,
+  level=cdp is census designated places'
+- a name carrying an apostrophe is not expressible as the provider's subset clause;
+  ask that region by bbox
+- US + territories only; the QGIS session opens the provider, so a headless or direct
+  call refuses by name
+intents:
+- county administrative boundaries
+- show county in the area
+- find county near the region
+- find Counties for my study area
+- map Counties in the selected region
+- get the published Counties data
+- where can I find Counties records
+- search for Counties in this area

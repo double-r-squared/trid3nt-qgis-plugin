@@ -232,7 +232,7 @@ TOOL_CANDIDATES_ROW: dict[str, Any] = {
             "score": 0.61,
         },
         {
-            "tool_name": "fetch_landcover",
+            "tool_name": "mrlc.nlcd",
             "summary": "Fetch NLCD landcover for an AOI",
             "score": 0.44,
         },
@@ -254,7 +254,7 @@ WAVE_TOOL_CANDIDATES_STEP1: dict[str, Any] = {
     "stage_label": "Data step",
     "candidates": [
         {
-            "tool_name": "fetch_landcover",
+            "tool_name": "mrlc.nlcd",
             "summary": "Fetch NLCD landcover for an AOI",
             "score": 0.58,
         },

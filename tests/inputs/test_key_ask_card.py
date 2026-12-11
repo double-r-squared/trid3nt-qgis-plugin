@@ -60,7 +60,7 @@ async def _ask(asked, *replies):
 
     task = asyncio.ensure_future(drive())
     try:
-        got = await asyncio.wait_for(ask_for_key("fetch_airnow_air_quality", asked, emitter=emitter), 10)
+        got = await asyncio.wait_for(ask_for_key("epa.airnow.aq_data", asked, emitter=emitter), 10)
     except Exception as exc:  # noqa: BLE001 - the test reads the refusal
         got = exc
     finally:
@@ -70,7 +70,7 @@ async def _ask(asked, *replies):
 
 
 def test_the_card_is_one_masked_row_named_by_the_credential() -> None:
-    emitter, got = asyncio.run(_ask(KeyRequiredError("fetch_airnow_air_quality", "airnow", "EPA AirNow"),
+    emitter, got = asyncio.run(_ask(KeyRequiredError("epa.airnow.aq_data", "airnow", "EPA AirNow"),
                                     ("proceed", _store("typed-test-key"))))
     assert "typed-test-key" not in repr(emitter.sent)
     sheet = emitter.sent[0].param_sheet

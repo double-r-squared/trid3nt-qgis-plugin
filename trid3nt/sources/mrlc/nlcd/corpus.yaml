@@ -1,0 +1,31 @@
+id: mrlc.nlcd
+docstring: "Fetch landcover classification raster (NLCD or ESA WorldCover) for a bbox.\n\nAccess pattern: Tier 2, an OGC service\
+  \ -- the MRLC WCS endpoint.\n\n**What it does:** Downloads an NLCD or ESA WorldCover landcover GeoTIFF\nclipped to the requested\
+  \ bbox via the MRLC WCS 1.0.0 GeoServer endpoint.\nReturns a ``LayerURI`` whose name states the NLCD vintage, for the Manning's\n\
+  roughness mapping a hydraulic model setup validates against it.\n\n**When to use:**\n- A hydraulic model setup requires\n\
+  \  landcover for Manning's roughness assignment -- this is the canonical\n  supply tool.\n- User asks \"what land cover\
+  \ exists in this area?\"\n- Exposure analysis: intersect a hazard footprint with impervious-surface\n  or developed-land\
+  \ classes.\n- Visualization using the ``categorical_landcover`` QML style preset.\n\n**When NOT to use:**\n- Global landcover\
+  \ -- pass ``dataset=\"esa_worldcover_2021\"`` to opt into\n  the ESA WorldCover branch, but that branch currently raises\n\
+  \  ``UpstreamAPIError`` (forward-looking).\n- Single-point landcover classification -- this tool returns a raster;\n  read\
+  \ the class at a point with ``probe_point``.\n- Continent-scale bboxes (> 5,000,000 km^2) -- the tool raises\n  ``BboxInvalidError``\
+  \ at that hard ceiling. A state-scale or\n  multi-state-scale bbox at the 30 m native cell is REFUSED with the pixel-budget\n\
+  \  error naming the longest bbox that fits.\n\n**Parameters:**\n- ``bbox`` (tuple[float,float,float,float]): ``(min_lon,\
+  \ min_lat, max_lon,\n  max_lat)`` in EPSG:4326. Continent-scale bboxes (> 5e6 km^2) are\n  rejected; a bbox needing more\
+  \ than 4000 px/axis at 30 m\n  is refused naming the longest bbox that fits.\n- ``dataset`` (str, default ``\"nlcd_2021\"\
+  ``): ``\"nlcd\"`` (default vintage)\n  or ``\"nlcd_YYYY\"`` (e.g. ``\"nlcd_2021\"``, ``\"nlcd_2019\"``,\n  ``\"nlcd_2016\"\
+  ``) or ``\"esa_worldcover_2021\"`` (forward-looking). Bare\n  ``\"nlcd\"`` and ``\"nlcd_\"`` are accepted as aliases for\
+  \ the default\n  vintage. Valid NLCD years: 2001, 2004, 2006, 2008, 2011, 2013, 2016,\n  2019, 2021.\n\n**Returns:**\nA\
+  \ ``LayerURI``: COG at ``s3://cache/cache/static-30d/landcover/<key>.tif``; ``units=\"nlcd_class_code\"``.\n``coverage_fraction``\
+  \ the share of the bbox holding a class, and\n``metadata_uri`` the response description the service answered with."
+caveats: []
+search_intents: []
+spec_intents:
+- show me land use data for South Florida
+- I need NLCD landcover for the Houston area
+- fetch land classification raster for this watershed before a hydraulic model setup
+- what is the land cover around the Everglades?
+- give me land-use categories for the Sacramento Valley
+- I want a landcover map for the wildland-urban interface near Chico, CA
+- show me the vegetation map for this Texas coastal plain
+- I need landcover to compute Manning's roughness for a hydraulic model

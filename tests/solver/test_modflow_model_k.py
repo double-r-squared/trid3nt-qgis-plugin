@@ -132,8 +132,8 @@ def _ring_frames(monkeypatch):
     monkeypatch.setattr(ML, "get_bytes", get_bytes)
     monkeypatch.setattr(cache_mod, "read_through", inner_rt)
     monkeypatch.setattr(EX, "read_through", outer_rt)
-    return (CATALOGS["source"]["fetch_usgs_model_k_des_moines"].fn(bbox=_DM_BBOX),
-            CATALOGS["source"]["fetch_usgs_model_layers_des_moines"].fn(bbox=_DM_BBOX), held)
+    return (CATALOGS["source"]["usgs.des_moines_mf6.k"].fn(bbox=_DM_BBOX),
+            CATALOGS["source"]["usgs.des_moines_mf6.layers"].fn(bbox=_DM_BBOX), held)
 
 
 def test_des_moines_pairs_by_stated_layer_across_its_gap_and_places_the_layers_around_it(monkeypatch, tmp_path):

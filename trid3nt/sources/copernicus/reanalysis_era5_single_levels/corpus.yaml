@@ -1,0 +1,42 @@
+id: copernicus.reanalysis_era5_single_levels
+docstring: "Copernicus ERA5 global reanalysis fetcher: historical hourly wind / precip / temperature / wave height.\n\
+  \nUse this (do not stop at geocode_location) when the user names ERA5 or wants\nhistorical/global atmospheric\
+  \ reanalysis. Call it even if no key is set: the\ntool refuses by name with no Copernicus CDS key and says where\
+  \ the key goes,\nwhich is NOT a reason to route elsewhere.\n\n**What it does:** Retrieves an ERA5 hourly reanalysis\
+  \ variable for a bbox\nand date range via the Copernicus Climate Data Store (CDS) ``cdsapi``\nclient, converts\
+  \ the returned NetCDF into a CRS-tagged COG (time-mean\nover the requested window), and routes the result through\
+  \ the 30-day cache.\nSupported variables: 10 m U/V wind components, 2 m temperature, total\nprecipitation, surface\
+  \ runoff, and significant wave height.\n\n**When to use:**\n- A GENERIC historical wind request (\"how windy was\
+  \ it\", \"wind speed over\n  the Gulf during the storm\", \"show me the wind\") -> use\n  ``variable=\"10m_wind_speed\"\
+  ``. This returns a SINGLE positive wind-speed\n  magnitude field (``sqrt(u^2 + v^2)``, m s-1) -- the natural answer\
+  \ to \"how\n  windy\". Only reach for the lone signed ``10m_u_component_of_wind`` /\n  ``10m_v_component_of_wind``\
+  \ when the user explicitly needs wind DIRECTION\n  or a vector component.\n- Building global or non-CONUS compound-flood\
+  \ forcing: ERA5 winds, precip,\n  or wave height as hydraulic-model storm-surge / pluvial boundary\n  conditions\
+  \ where agency instrumentation (CO-OPS, MRMS, ATCF) does not\n  reach.\n- Any post-event analysis that needs a\
+  \ globally consistent atmospheric\n  reanalysis over a historical period.\n- User asks for historical wind fields,\
+  \ precipitation totals, or sea-state\n  data outside the CONUS gauge network.\n- Compound-flood substrate following\
+  \ Bates et al. (NHESS 2023): ERA5 is\n  the research-validated global atmospheric forcing for that workflow.\n\
+  \n**When NOT to use:**\n- DO NOT use for real-time / forecast data -- ERA5 lags by 5 days (ERA5T\n  preliminary)\
+  \ or 3 months (finalised); use ``noaa.hrrr`` or\n  ``cira.rammb_slider`` for live/near-real-time\
+  \ queries.\n- DO NOT use for CONUS precipitation when MRMS is available -- MRMS QPE is\n  1 km gauge-corrected\
+  \ vs ERA5's 27 km; use ``noaa.mrms.qpe`` instead.\n- DO NOT use for sub-hourly timesteps; ERA5 is hourly minimum.\n\
+  - ERA5 uses the person's Copernicus CDS API key. If none is stored the\n  person is asked for it on a card --\
+  \ so a missing key is NOT a reason to\n  avoid this tool; call it normally.\n\n**Parameters:**\n- ``bbox`` (tuple[float,\
+  \ float, float, float]): ``(west, south, east,\n  north)`` in EPSG:4326. ``supports_global_query=True`` -- global\
+  \ bbox\n  ``(-180, -90, 180, 90)`` is valid but expensive. Example for Gulf\n  Coast: ``(-100.0, 20.0, -80.0,\
+  \ 35.0)``.\n- ``variable`` (str): one of ``\"10m_wind_speed\"`` (DERIVED wind-speed\n  magnitude ``sqrt(u^2 +\
+  \ v^2)``, the answer to a generic \"wind\" request),\n  ``\"10m_u_component_of_wind\"``, ``\"10m_v_component_of_wind\"\
+  ``,\n  ``\"2m_temperature\"``, ``\"total_precipitation\"``, ``\"runoff\"``,\n  ``\"significant_height_of_combined_wind_waves_and_swell\"\
+  ``. For any\n  non-directional wind question pass ``\"10m_wind_speed\"``.\n- ``start_date`` (str): ISO YYYY-MM-DD\
+  \ inclusive.\n- ``end_date`` (str): ISO YYYY-MM-DD inclusive. Hard cap 366 days from start.\n\n**Returns:** A\
+  \ ``LayerURI`` pointing at a float32 COG in the case's cache\n(``s3://cache/cache/static-30d/era5/<key>.tif``)\n\
+  carrying the time-mean of the requested variable, clipped to bbox.\n``layer_type=\"raster\"``, ``role=\"primary\"\
+  ``. Units: ``\"m s-1\"`` for\nwind, ``\"K\"`` for temperature, ``\"m\"`` for precipitation / runoff /\nwave height.\
+  \ EPSG:4326."
+caveats:
+- 'ERA5 lags: ~5 days (ERA5T preliminary) / ~3 months (finalised); NOT real-time -- use noaa.hrrr'
+- 'keyed: the person''s Copernicus CDS key, asked for on a card when none is stored (KEY_REQUIRED, or KEY_REJECTED
+  when CDS refuses it), which is NOT a reason to route elsewhere'
+- for CONUS precip prefer noaa.mrms.qpe (1 km gauge-corrected)
+intents: []
+search_intents: []

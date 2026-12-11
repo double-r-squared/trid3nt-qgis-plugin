@@ -26,31 +26,31 @@ def _clean_cache():
 
 def test_session_cache_resolves_for_keyed_tool():
     resolver.set_session_credential("sess-1", "firms", "cache-key")
-    assert resolver.resolve_credential("sess-1", "fetch_firms_active_fire") == "cache-key"
+    assert resolver.resolve_credential("sess-1", "nasa.firms.active_fire") == "cache-key"
 
 
 def test_env_fallback_when_no_cache(monkeypatch):
     monkeypatch.setenv("TRID3NT_FIRMS_MAP_KEY", "env-key")
-    assert resolver.resolve_credential("sess-1", "fetch_firms_active_fire") == "env-key"
+    assert resolver.resolve_credential("sess-1", "nasa.firms.active_fire") == "env-key"
 
 
 def test_session_cache_beats_env(monkeypatch):
     monkeypatch.setenv("TRID3NT_FIRMS_MAP_KEY", "env-key")
     resolver.set_session_credential("sess-1", "firms", "cache-key")
-    assert resolver.resolve_credential("sess-1", "fetch_firms_active_fire") == "cache-key"
+    assert resolver.resolve_credential("sess-1", "nasa.firms.active_fire") == "cache-key"
 
 
 def test_shared_cds_credential_resolves_for_both_tools(monkeypatch):
     monkeypatch.setenv("TRID3NT_COPERNICUS_CDS_API_KEY", "cds-env")
     # ERA5 and GTSM state the SAME credential name, so one key serves both.
-    assert resolver.resolve_credential("s", "fetch_era5_reanalysis") == "cds-env"
-    assert resolver.resolve_credential("s", "fetch_gtsm_tide_surge") == "cds-env"
+    assert resolver.resolve_credential("s", "copernicus.reanalysis_era5_single_levels") == "cds-env"
+    assert resolver.resolve_credential("s", "copernicus.sis_water_level_change_timeseries_cmip6") == "cds-env"
 
 
 def test_one_pushed_key_serves_every_row_naming_it():
     resolver.set_session_credential("s", "ecmwf_cds", "pushed")
-    assert resolver.resolve_credential("s", "fetch_era5_reanalysis") == "pushed"
-    assert resolver.resolve_credential("s", "fetch_gtsm_tide_surge") == "pushed"
+    assert resolver.resolve_credential("s", "copernicus.reanalysis_era5_single_levels") == "pushed"
+    assert resolver.resolve_credential("s", "copernicus.sis_water_level_change_timeseries_cmip6") == "pushed"
 
 
 def test_keyed_credentials_are_the_rows_that_declare_one():
@@ -83,7 +83,7 @@ def test_non_keyed_tool_resolves_none():
 
 def test_no_source_resolves_none(monkeypatch):
     monkeypatch.delenv("TRID3NT_FIRMS_MAP_KEY", raising=False)
-    assert resolver.resolve_credential("sess-1", "fetch_firms_active_fire") is None
+    assert resolver.resolve_credential("sess-1", "nasa.firms.active_fire") is None
 
 
 
@@ -103,7 +103,7 @@ def test_blank_inputs_are_ignored():
 
 def test_sessions_isolated():
     resolver.set_session_credential("sess-1", "firms", "k1")
-    assert resolver.resolve_credential("sess-2", "fetch_firms_active_fire") is None
+    assert resolver.resolve_credential("sess-2", "nasa.firms.active_fire") is None
 
 
 
@@ -126,7 +126,7 @@ def test_handle_secret_add_writes_session_cache():
 
     asyncio.run(_handle_secret_add(ws, state, env))
 
-    assert resolver.resolve_credential(state.session_id, "fetch_firms_active_fire") == "pushed-key"
+    assert resolver.resolve_credential(state.session_id, "nasa.firms.active_fire") == "pushed-key"
     # Success path emits no reply (no secrets-list, no vault write).
     assert ws.sent == []
 
@@ -156,7 +156,7 @@ def test_language_model_key_reaches_the_env_and_nothing_else(tmp_path, monkeypat
     import os
 
     assert os.environ["TRID3NT_OPENAI_API_KEY"] == sentinel_llm
-    assert resolver.resolve_credential(state.session_id, "fetch_firms_active_fire") == sentinel_source
+    assert resolver.resolve_credential(state.session_id, "nasa.firms.active_fire") == sentinel_source
     assert LANGUAGE_MODEL_CREDENTIAL not in resolver.session_provider_ids(state.session_id)
     assert ws.sent == []
     for sentinel in (sentinel_llm, sentinel_source):

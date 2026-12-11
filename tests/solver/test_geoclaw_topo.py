@@ -174,7 +174,7 @@ def test_coarse_topography_is_a_default_etopo_data_link(template_name, tmp_path)
     model = case(tmp_path).model(template_name)
     row = model._workflow.input('deep_bed')
     assert row.is_row and isinstance(row.default, Link)
-    assert row.default.action == 'fetch_etopo'
+    assert row.default.action == 'noaa.ncei.etopo_2022'
     assert row.default.args['surface'] == 'relief'
     assert model._chains['deep_bed'] is row.default
 
@@ -193,14 +193,14 @@ def test_a_link_region_references_the_models_extent_declaration(tmp_path):
     from trid3nt import case, find
 
     model = case(tmp_path).model('geoclaw_tsunami_inundation')
-    model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('fetch_etopo')
+    model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('noaa.ncei.etopo_2022')
     model.extent = [-120, -60, -60, 0]
     assert model._chains['deep_bed'].head.options['region'].name == 'extent'
 
     from trid3nt.errors import DeclarationError
     other = case(tmp_path / 'other').model('geoclaw_tsunami_inundation')
     with pytest.raises(DeclarationError, match='another model'):
-        model.deep_bed = find('bathymetry', region=other.inputs.extent).fetch('fetch_etopo')
+        model.deep_bed = find('bathymetry', region=other.inputs.extent).fetch('noaa.ncei.etopo_2022')
 
 
 def test_topofiles_cover_a_level1_cell_beyond_the_grid():
@@ -230,7 +230,7 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
     requests = []
 
     async def fetch(env, row, source, request):
-        assert source == 'fetch_etopo'
+        assert source == 'noaa.ncei.etopo_2022'
         assert request['surface'] == 'relief'
         requests.append(request)
         west, south, east, north = request['bbox']
@@ -258,7 +258,7 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
         source=[-120, -60, -60, 0], approach=[-120, -60, -60, 0], domain=ring,
         bed=fine, vertical_frame='NAVD88', GEO_SEA_LEVEL=0)
     if mode == 'referenced':
-        model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('fetch_etopo', surface='relief')
+        model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('noaa.ncei.etopo_2022', surface='relief')
     model.extent = [-120, -60, -60, 0]
     planned = model.run(plan=True)
     if mode == 'decline':
@@ -267,12 +267,12 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
         return
     assert planned.form.ready, planned
     script = (model._case.root / 'case.py').read_text()
-    assert 'm.deep_bed' in script and 'find(' in script and 'fetch_etopo' in script
+    assert 'm.deep_bed' in script and 'find(' in script and 'noaa.ncei.etopo_2022' in script
     assert '.pipe(_trid3nt_to_datum' in script and '# rank 1 of 1:' in script
     west, south, east, north = requests[0]['bbox']
     assert west <= -120 and south <= -60 and east >= -60 and north >= 0
     graph = model._case.lock.data['chains']['models']['geoclaw_tsunami_inundation']['links']
-    pinned = next(row for row in graph.values() if row['kind'] == 'fetch' and row['source'] == 'fetch_etopo')
+    pinned = next(row for row in graph.values() if row['kind'] == 'fetch' and row['source'] == 'noaa.ncei.etopo_2022')
     assert pinned['request']['bbox'] == requests[0]['bbox']
     assert west < -120 and south < -60 and east > -60 and north > 0
     from trid3nt.assist.source import Source
@@ -457,10 +457,10 @@ def test_a_row_taking_a_crs_is_asked_in_the_frame_its_consumer_reads():
     deep = Input(geometry="raster", name="deep_bed")
     other = Input(geometry="raster", name="other")
 
-    etopo = SourceChoice(slot="deep_bed", data_class="bathymetry", picked="fetch_etopo")
+    etopo = SourceChoice(slot="deep_bed", data_class="bathymetry", picked="noaa.ncei.etopo_2022")
     assert fill._in_frame(env, deep, etopo, {"bbox": [0, 0, 1, 1]}) == {"bbox": [0, 0, 1, 1], "target_crs": "EPSG:4326"}
     assert "target_crs" not in fill._in_frame(env, other, etopo, {"bbox": [0, 0, 1, 1]})
-    dem = SourceChoice(slot="deep_bed", data_class="terrain", picked="fetch_dem")
+    dem = SourceChoice(slot="deep_bed", data_class="terrain", picked="usgs.three_dep.one_3_arcsec")
     assert fill._in_frame(env, deep, dem, {"bbox": [0, 0, 1, 1]}) == {"bbox": [0, 0, 1, 1], "target_crs": "EPSG:4326"}
-    glo = SourceChoice(slot="deep_bed", data_class="terrain", picked="fetch_copernicus_dem")
+    glo = SourceChoice(slot="deep_bed", data_class="terrain", picked="copernicus.cop_dem_glo_30")
     assert "target_crs" not in fill._in_frame(env, deep, glo, {"bbox": [0, 0, 1, 1]})

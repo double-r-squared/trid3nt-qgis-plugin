@@ -1,0 +1,95 @@
+id: noaa.coops.currents
+stac_id: noaa/coops/currents
+types: []
+geometry: point
+units: kn
+quantity: current_velocity
+area_independent: null
+access:
+  schema_version: v1
+  source_class: noaa_coops_currents
+  error_prefix: COOPS_CURRENTS
+  shape: station-timeseries-fgb
+  supports_global_query: false
+  endpoints:
+    catalog:
+      url: https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json
+      query:
+        type: currents
+        units: metric
+        format: json
+    data:
+      url_template: https://api.tidesandcurrents.noaa.gov/api/prod/datagetter
+  auth:
+    mode: none
+    user_agent: trid3nt_default
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    product:
+      type: enum
+      values:
+      - currents
+      - currents_predictions
+      default: currents
+  gates:
+    max_stations: 50
+  ingest:
+    station_catalog:
+      lat_key: lat
+      lon_key: lng
+      id_key: id
+      name_key: name
+      rows_key: stations
+    per_station:
+      emit: snapshot
+      snapshot:
+        transform: coops_currents
+        columns:
+        - station_id
+        - station_name
+        - lon
+        - lat
+        - product
+        - speed_kn
+        - direction_deg
+        - datetime
+        - bin
+        - flow_state
+        window:
+          currents:
+            mode: lookback
+            days: 2
+          currents_predictions:
+            mode: lookahead
+            days: 2
+        request_by_product:
+          currents_predictions:
+            interval: MAX_SLACK
+      request:
+        begin_date: '{start:%Y%m%d}'
+        end_date: '{end:%Y%m%d}'
+        station: '{id}'
+        product: '{product}'
+        time_zone: gmt
+        units: english
+        application: trid3nt
+        format: json
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_station
+    kb_per_station_per_day: 0.4
+    overhead_kb: 0.0
+    stations_per_sq_deg: 1.0
+    floor_mb: 0.01

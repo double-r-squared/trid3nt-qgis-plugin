@@ -18,10 +18,14 @@ _ROOT = Path(__file__).resolve().parents[2] / "trid3nt" / "sources"
 
 #: Every fetcher row in the tree - the sweep reads what each one declares
 #: rather than a hand-kept list that goes stale the moment a source lands.
-SPECS = sorted(_ROOT.glob("*/*/record.yaml"))
+SPECS = sorted(_ROOT.rglob("record.yaml"))
 
 
-@pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
+def _name(path):
+    return ".".join(path.parent.relative_to(_ROOT).parts)
+
+
+@pytest.mark.parametrize("path", SPECS, ids=_name)
 def test_every_spec_loads_and_its_rows_validate(path):
     spec = load_spec_from_path(path)
     for row in spec.coverage:
@@ -29,24 +33,24 @@ def test_every_spec_loads_and_its_rows_validate(path):
         assert row.kind in PROVENANCE_KINDS
 
 
-@pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path", SPECS, ids=_name)
 def test_a_source_with_no_row_says_it_is_model_callable(path):
     spec = load_spec_from_path(path)
     if spec.coverage:
         return
     assert any("model-callable, not matched" in caveat
                for caveat in spec.caveats), (
-        f"{path.parent.name} states no coverage and no reason for stating none")
+        f"{_name(path)} states no coverage and no reason for stating none")
 
 
-@pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path", SPECS, ids=_name)
 def test_a_station_row_lists_its_stations(path):
     """A ring alone says a place is in the region and nothing about whether a
     station stands near it, which is what the reach is measured from."""
     for row in load_spec_from_path(path).coverage:
         if row.extent.kind == "stations":
             assert (row.extent.points or row.extent.read_from
-                    or row.extent.discover), path.parent.name
+                    or row.extent.discover), _name(path)
 
 
 #: A degree, in metres, so an arc-second is 1/3600 of one. The published names
@@ -69,7 +73,7 @@ def _cell_m(stated: object) -> float:
     return float(text)
 
 
-@pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path", SPECS, ids=_name)
 def test_a_terrain_row_states_the_cell_its_ask_fetches(path):
     """A row claiming a finer cell than the one it is fetched under outranks the
     sources that state theirs honestly, and every bed matched on it gets coarser
@@ -83,7 +87,7 @@ def test_a_terrain_row_states_the_cell_its_ask_fetches(path):
             continue
         stated = row.ask.get(name, params[name].default)
         assert row.resolution_m == pytest.approx(_cell_m(stated), rel=0.05), (
-            f"{path.parent.name} is fetched at {stated} and its row claims "
+            f"{_name(path)} is fetched at {stated} and its row claims "
             f"{row.resolution_m} m")
 
 
@@ -103,7 +107,7 @@ _RECORD_CLASSES = ("water level series", "discharge series", "water quality samp
                    "groundwater level", "wave series", "precipitation series")
 
 
-@pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path", SPECS, ids=_name)
 def test_every_record_row_maps_the_reading_its_slot_reads(path):
     spec = load_spec_from_path(path)
     for row in spec.coverage:
@@ -114,7 +118,7 @@ def test_every_record_row_maps_the_reading_its_slot_reads(path):
 
 def test_the_gauge_network_states_each_member_on_its_own_row():
     rows = {row.data_class: row for row in load_spec_from_path(
-        _ROOT / "hydrology/fetch_usgs_nwis_gauges/record.yaml").coverage}
+        _ROOT / "usgs/nwis/iv/record.yaml").coverage}
     flow = rows["discharge series"].fields
     assert (flow["series"].field, flow["series"].unit) == ("discharge_series", "ft3/s")
     stage = rows["water level series"].fields
@@ -126,7 +130,7 @@ def test_the_gauge_network_states_each_member_on_its_own_row():
 
 def test_a_lake_row_covers_its_lake_and_not_the_open_coast():
     row = load_spec_from_path(
-        _ROOT / "ocean/fetch_greatlakes_bathymetry/record.yaml").coverage[0]
+        _ROOT / "noaa/ncei/great_lakes_bathymetry/record.yaml").coverage[0]
     assert row.extent.covers(-87.0, 43.0)
     assert not row.extent.covers(-82.5, 27.8)
 
@@ -135,7 +139,7 @@ def test_the_tide_gauge_states_the_record_and_the_prediction_apart():
     """One source serving a measured and a predicted series of one class states
     a row for each, and each names what it is fetched under."""
     rows = load_spec_from_path(
-        _ROOT / "ocean/fetch_noaa_coops_tides/record.yaml").coverage
+        _ROOT / "noaa/coops/tides/record.yaml").coverage
     by_kind = {row.kind: row for row in rows
                if row.data_class == "water level series"}
     assert set(by_kind) == {"measured", "predicted"}
@@ -146,7 +150,7 @@ def test_the_tide_gauge_states_the_record_and_the_prediction_apart():
 
 def test_the_nearest_station_is_what_a_listed_set_is_measured_from():
     row = load_spec_from_path(
-        _ROOT / "ocean/fetch_noaa_coops_tides/record.yaml").coverage[0]
+        _ROOT / "noaa/coops/tides/record.yaml").coverage[0]
     listed = row.extent.model_copy(update={"points": [
         CoveragePoint(id="8452660", lon=-71.32614, lat=41.504333),
         CoveragePoint(id="8461490", lon=-72.0900, lat=41.3614)]})
@@ -161,18 +165,18 @@ def test_the_nearest_station_is_what_a_listed_set_is_measured_from():
 #: water and nothing about WHICH water: the row's vocabulary is what a need
 #: selects on, and a source that stops publishing a feature has to say so.
 _HYDROGRAPHY_FEATURES = {
-    "fetch_osm_features": {"coastline"},
-    "fetch_river_geometry": {"channel network", "drainage network"},
-    "fetch_nhdplus_nldi_navigate": {"flowline"},
-    "fetch_nhd_water_surface": {"water surface"},
-    "fetch_nhd_waterbody_at_point": {"waterbody"},
-    "fetch_nhd_hr_waterbodies": {"waterbodies"},
-    "fetch_nhd_hr_river_areas": {"river areas"},
-    "fetch_nhdplus_hr_flowline_network": {"flowline network"},
+    "openstreetmap.features": {"coastline"},
+    "openstreetmap.waterways": {"channel network", "drainage network"},
+    "usgs.nldi.navigation": {"flowline"},
+    "usgs.nhdplus_hr.nhdarea.at_seed": {"water surface"},
+    "usgs.nhdplus_hr.nhdwaterbody.at_seed": {"waterbody"},
+    "usgs.nhdplus_hr.nhdwaterbody.features": {"waterbodies"},
+    "usgs.nhdplus_hr.nhdarea.features": {"river areas"},
+    "usgs.nhdplus_hr.nhdflowline.features": {"flowline network"},
 }
 
 
-@pytest.mark.parametrize("path", SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path", SPECS, ids=_name)
 def test_every_hydrography_row_names_the_features_it_publishes(path):
     """One class, many things: a coastline, a waterbody, a flowline, the water
     surface it runs between and a traced basin are all hydrography, and a row
@@ -182,14 +186,13 @@ def test_every_hydrography_row_names_the_features_it_publishes(path):
     if not rows:
         return
     for row in rows:
-        assert set(row.vocabulary) == _HYDROGRAPHY_FEATURES[path.parent.name]
+        assert set(row.vocabulary) == _HYDROGRAPHY_FEATURES[_name(path)]
 
 
 def test_the_channel_network_is_asked_for_in_the_sources_own_word():
     """The feature travels onto the param this source states it in, so a
     question names the network once and the tag set follows."""
-    spec = load_spec_from_path(_ROOT / "hydrology" / "fetch_river_geometry"
-                               / "record.yaml")
+    spec = load_spec_from_path(_ROOT / "openstreetmap" / "waterways" / "record.yaml")
     row, = spec.coverage
     assert row.ask["waterway_type"] == "need:of"
     assert row.word_for("channel network") == "default"

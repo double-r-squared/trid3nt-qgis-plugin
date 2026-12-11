@@ -1,0 +1,71 @@
+id: openaq.locations
+stac_id: openaq/locations
+types: []
+geometry: point
+units: null
+quantity: null
+area_independent: null
+access:
+  schema_version: v1
+  source_class: openaq
+  error_prefix: OPENAQ
+  input_error_suffix: INPUT_INVALID
+  shape: vector-fgb
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://api.openaq.org/v3/locations
+  auth:
+    mode: api_key_env
+    credential:
+      name: openaq
+      label: OpenAQ
+      env_var: TRID3NT_OPENAQ_API_KEY
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+    parameters:
+      type: str_list
+      required: false
+      schema_optional: true
+  hooks:
+    build_request: openaq_measurements.build_request
+    next_page: openaq_measurements.next_page
+    parse_response: openaq_measurements.parse_response
+    enrich_plan: openaq_measurements.enrich_plan
+    enrich_merge: openaq_measurements.enrich_merge
+  ingest:
+    chained:
+      max_detail_fetches: 2000
+  normalize:
+    crs: EPSG:4326
+  output:
+    layer_type: vector
+    ext: fgb
+    role: primary
+    style:
+      kind: reference
+    emit_bbox: true
+  cache:
+    ttl_class: dynamic-1h
+  payload_estimate:
+    model: per_feature
+    features_per_sq_deg: 12.0
+    kb_per_feature: 1.5
+    floor_mb: 0.001
+  fields:
+    site:
+      field: id
+    site_name:
+      field: name
+    time:
+      field: latest.datetime.utc
+    quantity:
+      field: sensor.parameter.name
+    value:
+      field: latest.value
+      unit:
+        field: sensor.parameter.units

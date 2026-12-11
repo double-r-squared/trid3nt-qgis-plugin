@@ -1,4 +1,4 @@
-"""``fetch_ehydro_surveys``: a record of the survey packages' own soundings, every field as the package holds it.
+"""``usace.ehydro.survey_data``: a record of the survey packages' own soundings, every field as the package holds it.
 
 The row declares an index of items, the package each links and the layer read in it; what the soundings are measured from
 (the datum, the unit) is read off each point by the members the row maps, and what a survey's own metadata says stays in the
@@ -22,7 +22,7 @@ _PACKAGES = Path(__file__).resolve().parents[1] / "fixtures" / "ehydro"
 
 @pytest.fixture(scope="module")
 def spec():
-    return compose_specs_from_tree()["fetch_ehydro_surveys"]
+    return compose_specs_from_tree()["usace.ehydro.survey_data"]
 
 
 def _written(spec, name: str) -> bytes:
@@ -64,4 +64,4 @@ def test_two_datums_over_one_layer_state_none(spec):
 
 def test_the_survey_is_found_through_its_class(class_routes_to_the_match):
     """A covered fetcher carries no corpus: its class is the door."""
-    class_routes_to_the_match("bathymetry", "fetch_ehydro_surveys")
+    class_routes_to_the_match("bathymetry", "usace.ehydro.survey_data")

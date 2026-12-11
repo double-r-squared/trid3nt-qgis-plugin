@@ -499,12 +499,12 @@ from plugin.ui.cards import _SPINNER_FRAMES, _STATUS_GLYPH_DONE, _STATUS_GLYPH_F
 chip_entry = _AssistantEntry(dock.messages_layout)
 chip_entry.render_tool_card(
     [
-        {"label": "fetch_dem", "state": "complete", "nested": False},
+        {"label": "usgs.three_dep.one_3_arcsec", "state": "complete", "nested": False},
         {"label": "build_mesh", "state": "running", "nested": False},
         {"label": "run_solver", "state": "failed", "nested": False},
         {"label": "sub_fetch", "state": "complete", "nested": True},
     ],
-    ["fetch_dem: bbox=..."],
+    ["usgs.three_dep.one_3_arcsec: bbox=..."],
 )
 pump()
 card = chip_entry._tool_card
@@ -523,11 +523,11 @@ for i in range(card._body_lay.count()):
         prefix_seen += 1
     for lbl in labels:
         t = lbl.text()
-        if t in ("fetch_dem", "build_mesh", "run_solver", "sub_fetch"):
+        if t in ("usgs.three_dep.one_3_arcsec", "build_mesh", "run_solver", "sub_fetch"):
             name_styles[t] = lbl.styleSheet()
         elif t in (_STATUS_GLYPH_DONE, _STATUS_GLYPH_FAIL) or t in _SPINNER_FRAMES:
             glyphs.append(t)
-assert "#3fb950" in name_styles.get("fetch_dem", ""), "complete row not green"
+assert "#3fb950" in name_styles.get("usgs.three_dep.one_3_arcsec", ""), "complete row not green"
 assert "#8b949e" in name_styles.get("build_mesh", ""), "running row not grey"
 assert "#f85149" in name_styles.get("run_solver", ""), "failed row not red"
 assert prefix_seen == 4, f"expected a '>' prefix on all 4 rows, got {prefix_seen}"
@@ -537,7 +537,7 @@ assert any(g in _SPINNER_FRAMES for g in glyphs), "no running spinner glyph"
 # T3: once every row is terminal the inner list AUTO-COLLAPSES (one shot).
 chip_entry.render_tool_card(
     [
-        {"label": "fetch_dem", "state": "complete", "nested": False},
+        {"label": "usgs.three_dep.one_3_arcsec", "state": "complete", "nested": False},
         {"label": "build_mesh", "state": "complete", "nested": False},
     ],
     [],
@@ -830,7 +830,7 @@ print("[F3] no-tool turn minted zero tool cards; real tool step still mints")
 
 f4_entry = _AssistantEntry(dock.messages_layout)
 f4_entry.render_tool_card(
-    [{"label": "fetch_dem", "state": "running", "nested": False}], []
+    [{"label": "usgs.three_dep.one_3_arcsec", "state": "running", "nested": False}], []
 )
 pump()
 f4_card = f4_entry._tool_card
@@ -840,7 +840,7 @@ assert "palette(mid)" in f4_card.styleSheet(), (
 )
 f4_entry.render_tool_card(
     [
-        {"label": "fetch_dem", "state": "complete", "nested": False},
+        {"label": "usgs.three_dep.one_3_arcsec", "state": "complete", "nested": False},
         {"label": "zonal_stats", "state": "complete", "nested": False},
     ],
     [],
@@ -851,7 +851,7 @@ assert "#3fb950" in f4_card.styleSheet(), (
 )
 f4_entry.render_tool_card(
     [
-        {"label": "fetch_dem", "state": "complete", "nested": False},
+        {"label": "usgs.three_dep.one_3_arcsec", "state": "complete", "nested": False},
         {"label": "zonal_stats", "state": "failed", "nested": False},
     ],
     [],
@@ -872,7 +872,7 @@ print("[F4] tool-card border: neutral running -> green success -> red failure")
 f4b_entry = _AssistantEntry(dock.messages_layout)
 f4b_entry.render_tool_card(
     [
-        {"label": "fetch_dem", "state": "complete", "nested": False},
+        {"label": "usgs.three_dep.one_3_arcsec", "state": "complete", "nested": False},
         {"label": "run_pyqgis", "state": "cancelled", "nested": False},
     ],
     [],
