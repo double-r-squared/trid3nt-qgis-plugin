@@ -309,13 +309,14 @@ def test_the_goes_row_is_asked_by_the_point_and_the_window():
 
 @pytest.mark.parametrize("template", ["water_temperature", "ice_cover"])
 def test_the_templates_that_read_cloud_state_a_cloud_cover_need_and_hand_it_to_the_atmosphere(template):
-    from trid3nt.inputs.slots import CLOUD
-    import importlib
+    import yaml
 
-    module = importlib.import_module(f"trid3nt.templates.telemac.{template}.{template}")
-    row = module.INPUTS.cloud
-    assert row.slot is CLOUD and row.data_class == "cloud cover"
-    assert module.STEERING.atmosphere["cloud_octas"] == "cloud"
+    from trid3nt.templates import FILE_TEMPLATES
+
+    values = yaml.safe_load(FILE_TEMPLATES[f"telemac_{template}"].read_text(encoding="utf-8"))["values"]
+    assert values["cloud"] == {"find": {"data_class": "cloud cover"}}
+    atmosphere = next(v for v in values.values() if isinstance(v, dict) and "Atmosphere" in v)["Atmosphere"]
+    assert atmosphere["cloud_octas"] == {"ref": "cloud"}
 
 
 def test_the_atmosphere_reads_the_cloud_record_on_the_station_records_clock():

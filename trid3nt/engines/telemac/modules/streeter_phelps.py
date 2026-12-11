@@ -48,7 +48,7 @@ def do_profile(distance_m: list[float], velocity_mps: float,
     return oxygen_out, deficit_out
 
 
-#: The standard the sag is judged against, drawn flat across the reach.
+#: The standard the oxygen low is judged against, drawn flat across the reach.
 _STANDARD = reference_line("do_standard_mgl", label="standard")
 
 
@@ -63,7 +63,7 @@ def streeter_phelps(*, saturation_mgl: float, k1_per_day: float, k2_per_day: flo
               params: Mapping[str, Any]) -> list[Line]:
         """The lines drawn beside the solved oxygen profile: the organic load the
         run carried, the closed form from the modelled mix point at the solved
-        along-reach speed, and the standard the sag is judged against."""
+        along-reach speed, and the standard the oxygen low is judged against."""
         x = [float(v) for v in read.distance_m]
         do = [float(v) for v in read.values]
         drawn = list(_STANDARD(read, reads, params))

@@ -15,10 +15,10 @@ NEARSHORE WAVES: what the offshore swell becomes at the shore - how high, how lo
 | row | produced by | what it is | datum |
 |---|---|---|---|
 | `extent` | supplied by the caller | a rectangle layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
-| `wave` | matched on a need for wave series | the wave series this run reads, as a uri or a layer name; unfilled, the run matches a source of wave series. | - |
 | `domain` | matched on a need for hydrography | the closed polygon this run solves over, as a uri, a layer name or a drawn shape; unfilled, the run matches a source of hydrography. | - |
 | `bed` | matched on a need for bathymetry | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of bathymetry. | - |
 | `level` | matched on a need for water level series | the water level series this run opens on: a layer of sites that report it, or the number itself; unfilled, the run matches a source of water level series. | - |
+| `wave` | matched on a need for wave series | the wave series this run reads, as a uri or a layer name; unfilled, the run matches a source of wave series. | - |
 | `observe` | matched on a need for wave series | the wave series this run opens on: a layer of sites that report it, or the number itself; unfilled, the run matches a source of wave series. | - |
 | `mesh` | supplied by the caller | a mesh this case already built, as its uri or its layer name, solved on in place of the one the run would build; the user may state one; unstated, the run builds its own. | - |
 
