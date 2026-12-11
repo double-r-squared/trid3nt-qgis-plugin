@@ -384,7 +384,7 @@ def test_a_call_before_that_publishes_no_new_layer_stops_the_run():
 
 
 def test_a_call_before_that_returns_a_record_is_named_by_its_value():
-    """An offset fetch publishes no layer: the record it returned is what the
+    """A datum record fetch publishes no layer: the record it returned is what the
     merge after it reads."""
     record = {"offset_m": 176.056, "from_frame": "LWD_IGLD85",
               "to_frame": "NAVD88"}
@@ -392,7 +392,7 @@ def test_a_call_before_that_returns_a_record_is_named_by_its_value():
                                    "is_error": False}),
                   _msg("turn-complete", {})])
     run = LiveRun(tool="t", args={}, case_title="c", timeout_s=5,
-                  before=(Before("offset", "fetch_vertical_datum_offset", {}),))
+                  before=(Before("offset", "fetch_noaa_coops_datums", {}),))
     made = asyncio.run(run_before(ws, "S", run, "C"))
     assert made == {"offset": record}
     assert placed({"offsets": ["$offset"]}, made) == {"offsets": [record]}
@@ -408,7 +408,7 @@ def test_a_run_value_after_its_input_only_frame_is_the_record():
                                    "is_error": False}),
                   _msg("turn-complete", {})])
     run = LiveRun(tool="t", args={}, case_title="c", timeout_s=5,
-                  before=(Before("offset", "fetch_vertical_datum_offset", {}),))
+                  before=(Before("offset", "fetch_noaa_coops_datums", {}),))
     assert asyncio.run(run_before(ws, "S", run, "C")) == {"offset": 0.0}
 
 

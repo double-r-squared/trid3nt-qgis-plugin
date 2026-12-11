@@ -11,7 +11,8 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_extra_ignored: Any) -> Any:
     """Move a measured elevation or depth raster to a named vertical datum.
 
-    Use the source's published offset or a supplied official offset record.
+    Use the source's published offset, a supplied official offset record, or the offset measured
+    between the two frames at the point of the layer's footprint nearest `at` (PROJ grids, NOAA VDatum, a CO-OPS station tie).
     The output states its target datum, quantity and the offset's provenance.
     """
     import tempfile
@@ -21,7 +22,7 @@ def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_
     import rasterio
 
     from trid3nt.inputs.geometry import source_uri
-    from trid3nt.inputs.vertical_datum import DatumError, offset_row, onto_frame
+    from trid3nt.inputs.vertical_datum import DatumError, measured_offset, offset_row, onto_frame
     from trid3nt.routines._hydrology_common import _stage_uri_local, write_cog
     from trid3nt_contracts.execution import LayerURI, layer_seed
 
@@ -43,6 +44,9 @@ def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_
     if units not in {'m', 'metre', 'metres', 'meter', 'meters'}:
         raise OpsError('TO_DATUM_UNITS_REQUIRED', 'State the surface values in metres before moving its datum.')
     try:
+        if offset is None:
+            # A source publishing no shift of its own is measured: the grids, NOAA VDatum or a station tie, at the point of its footprint nearest `at`.
+            offset = measured_offset(layer, target, at=at)
         given = offset_row(offset)
         if given is not None and (not given.names_frames or not given.source):
             raise OpsError('TO_DATUM_OFFSET_INVALID', 'State the measured offset record with its frames and source.')

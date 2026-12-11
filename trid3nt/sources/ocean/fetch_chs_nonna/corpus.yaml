@@ -16,7 +16,7 @@ docstring: "Fetch CHS NONNA-10 bathymetry over a bbox as a float32 GeoTIFF on ch
   \ bad bbox (retryable=False).\n    - ``CHS_NONNA_COVERAGE_GAP``: CHS surveyed nothing in this bbox\n      (retryable=False).\n\
   \    - ``CHS_NONNA_UPSTREAM_ERROR``: the WCS failed or answered a non-TIFF\n      body (retryable=True).\n\n**Vertical\
   \ datum:**\n    Chart datum, which on the Great Lakes is the Low Water Datum on IGLD 1985.\n    It is not NAVD88\
-  \ and not mean sea level; ``fetch_vertical_datum_offset``\n    converts it as ``lwd_igld85``."
+  \ and not mean sea level; the ``to_datum``\n    operation converts it as ``lwd_igld85``."
 caveats:
 - The CHS NONNA data products are licensed for NON-NAVIGATIONAL USE ONLY, under the Open Government Licence - Canada
   plus CHS's own product licence. Nothing here is a chart.

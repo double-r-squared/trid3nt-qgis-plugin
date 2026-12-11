@@ -52,6 +52,38 @@ def test_missing_offset_refuses_by_name(tmp_path):
     assert 'CRD' in str(refused.value)
 
 
+def test_a_source_publishing_no_shift_is_moved_by_the_offset_measured_at_its_own_point(tmp_path, monkeypatch):
+    from trid3nt.inputs import datum_offset
+    from trid3nt.inputs.vertical_datum import Offset
+    from trid3nt.routines.to_datum import to_datum
+
+    seen = []
+    monkeypatch.setattr(datum_offset, 'datum_offset', lambda point, a, b: seen.append((list(point), a, b))
+                        or Offset(0.25, 'egm2008', 'navd88', 'NOAA VDatum', None, tuple(point)))
+    c = case(tmp_path / 'case')
+    with c.bound():
+        result = to_datum(_source(tmp_path, datum='EGM2008', offset=None), 'NAVD88', at=[-123.0, 45.0])
+        with rasterio.open(c.path(result.uri)) as src:
+            assert np.allclose(src.read(1), 3.25)
+    # Asked at the point of the layer's own footprint nearest the stated one, never at the stated point itself.
+    assert [(a, b) for _p, a, b in seen] == [('egm2008', 'navd88')] and seen[0][0][0] == pytest.approx(-123.0, abs=1e-3)
+    assert any('NOAA VDatum' in note for note in result.notes) and result.vertical_datum == 'NAVD88'
+
+
+def test_a_measured_pair_nothing_publishes_refuses_by_name(tmp_path, monkeypatch):
+    from trid3nt.inputs import datum_offset
+    from trid3nt.inputs.vertical_datum import DatumError
+    from trid3nt.routines.to_datum import to_datum
+
+    def none(*args):
+        raise DatumError('DATUM_OFFSET_NOT_PUBLISHED', 'no grid reaches the point')
+
+    monkeypatch.setattr(datum_offset, 'datum_offset', none)
+    with pytest.raises(OpsError) as refused:
+        to_datum(_source(tmp_path, datum='EGM2008', offset=None), 'NAVD88', at=[-123.0, 45.0])
+    assert refused.value.error_code == 'DATUM_OFFSET_NOT_PUBLISHED'
+
+
 @pytest.mark.parametrize(('field', 'code'), [('quantity', 'TO_DATUM_QUANTITY_REQUIRED'),
                                             ('units', 'TO_DATUM_UNITS_REQUIRED')])
 def test_move_requires_the_source_quantity_and_units(tmp_path, field, code):
@@ -175,7 +207,7 @@ def test_chain_run_frame_and_replay_preserve_the_offset(monkeypatch, tmp_path):
     assert result.notes == again.notes
 
 
-def test_official_offset_is_pinned_and_replayed_without_refetch(monkeypatch, tmp_path):
+def test_a_measured_offset_is_applied_and_a_replay_reuses_the_kept_result_without_measuring_again(monkeypatch, tmp_path):
     import asyncio
     from trid3nt.inputs import vertical_datum
     from trid3nt.inputs.input import Input
@@ -183,15 +215,14 @@ def test_official_offset_is_pinned_and_replayed_without_refetch(monkeypatch, tmp
     from trid3nt.runtime import fill
     from trid3nt.runtime.chains import Chains
     from trid3nt.routines.to_datum import to_datum
-    from trid3nt.sources._router import router
+    from trid3nt.inputs import datum_offset
 
     seen = []
-    def fetch(spec, params):
-        seen.append((spec.name, params))
-        return {'offset_m': 0.25, 'from_frame': 'egm2008', 'to_frame': 'navd88',
-                'source': 'NOAA VDatum', 'lon': -123.0, 'lat': 45.0}
+    def measure(point, from_frame, to_frame):
+        seen.append((list(point), from_frame, to_frame))
+        return vertical_datum.Offset(0.25, 'egm2008', 'navd88', 'NOAA VDatum', None, (-123.0, 45.0))
     monkeypatch.setattr(vertical_datum, '_point_of', lambda source, at: tuple(at))
-    monkeypatch.setattr(router, '_keyed', fetch)
+    monkeypatch.setattr(datum_offset, 'datum_offset', measure)
     source = _source(tmp_path, datum='EGM2008', offset=None)
     c = case(tmp_path / 'case')
     root = find('terrain').fetch('fetch_dem').pipe(to_datum, 'NAVD88', at=[-123.0, 45.0])
@@ -213,10 +244,11 @@ def test_official_offset_is_pinned_and_replayed_without_refetch(monkeypatch, tmp
         with graph.values.publish(graph.rows, {}):
             c.lock.data['chains'] = {'version': 1, 'models': {'model': record}}
             c.lock.save()
-    monkeypatch.setattr(router, '_keyed', lambda *args: pytest.fail('a pinned offset fetched again'))
+    monkeypatch.setattr(datum_offset, 'datum_offset', lambda *args: pytest.fail('a kept result measured again'))
     scratch2 = c.root / 'cache' / 'official-replay'; scratch2.mkdir()
     with c.bound():
         graph = Chains(c.lock, 'model', {'bed': root}, {}, scratch2)
         second = asyncio.run(graph.resolve(env, row, root))
     assert first.notes == second.notes
-    assert len(seen) == 1 and seen[0][0] == 'fetch_vertical_datum_offset'
+    assert seen == [([-123.0, 45.0], 'egm2008', 'navd88')]
+    assert any('NOAA VDatum' in note for note in first.notes)

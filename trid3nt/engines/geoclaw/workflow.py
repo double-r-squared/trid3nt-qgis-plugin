@@ -386,9 +386,7 @@ class GeoclawWorkflow(Workflow):
 
     def _fetches(self) -> Mapping[str, str]:
         """The data rows this workflow declares for itself, by row name -> the tool each reads."""
-        from trid3nt.inputs.vertical_datum import OFFSET_FETCH
-
-        return {"sea_level_offset": OFFSET_FETCH, "sift_unit_sources_fetch": "fetch_sift_unit_sources",
+        return {"sift_unit_sources_fetch": "fetch_sift_unit_sources",
                 "finite_fault_fetch": "fetch_finite_fault", "storm_tracks_fetch": "fetch_storm_tracks_ibtracs",
                 "catalogue_epicentre_fetch": "fetch_earthquake_epicentre"}
 
@@ -628,8 +626,9 @@ class GeoclawWorkflow(Workflow):
         The sea level, as the offset of the template's tidal datum on the run's frame at the seed,
         unless the run states GEO_SEA_LEVEL; the unit sources of a SIFT rupture the sheet will state; the record of the earthquake a FiniteFault statement
         names by ``event_id``, unless the statement already holds a record or the run holds one under its name."""
+        from trid3nt.inputs.datum_offset import datum_offset
         from trid3nt.inputs.point import lonlat_of
-        from trid3nt.inputs.vertical_datum import OFFSET_FETCH
+        from trid3nt.inputs.run_notes import journal_note
 
         run = env.run
         frame = str(run.get(_FRAME.name) or _FRAME.default)
@@ -640,9 +639,9 @@ class GeoclawWorkflow(Workflow):
                     f"GEO_SEA_LEVEL is stated by nothing, and {self.template.SEA_LEVEL_DATUM} on {frame} is measured at the "
                     "seed, the point on the water the question is about: state seed, or state GEO_SEA_LEVEL.",
                     error_code="GEOCLAW_SEA_LEVEL_UNSTATED")
-            record = await _fetch(env, "sea_level_offset", OFFSET_FETCH, point=list(seed),
-                                  from_frame=self.template.SEA_LEVEL_DATUM, to_frame=frame)
-            run["sea_level"] = record["offset_m"]
+            offset = await asyncio.to_thread(datum_offset, list(seed), self.template.SEA_LEVEL_DATUM, frame)
+            run["sea_level"] = offset.metres
+            journal_note(f"the sea level opens at {offset.metres:+.3f} m on {frame}: {self.template.SEA_LEVEL_DATUM} is {offset.note}.")
         rupture = own["SiftFault"] if "SiftFault" in own else steering.ASSERTED.get("SiftFault")
         if rupture is not None and rupture["slips"] and run.get("sift_unit_sources") is None:
             run["sift_unit_sources"] = await _fetch(env, "sift_unit_sources_fetch", "fetch_sift_unit_sources",

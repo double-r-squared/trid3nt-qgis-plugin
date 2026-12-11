@@ -354,21 +354,19 @@ def test_the_runtime_does_not_fetch_an_offset_for_a_bed(monkeypatch):
     async def never(*args, **kwargs):
         raise AssertionError("a bed offset must be an explicit move")
 
-    monkeypatch.setattr(fill, "_offset_row", never)
+    monkeypatch.setattr(fill, "_measured_offset", never)
     env = fill._Env(run={"vertical_frame": "EGM2008"}, data={})
     told = asyncio.run(fill._on_the_run_s_frame(
         env, _elevation_slot(BED), {"vertical_datum": "NAVD88"}))
     assert told == {"frame": "EGM2008"} and not env.data
 
 
-def test_a_source_on_the_runs_own_frame_declares_no_offset_row(monkeypatch):
+def test_a_source_on_the_runs_own_frame_measures_no_offset(monkeypatch):
+    from trid3nt.inputs import datum_offset
     from trid3nt.runtime import fill
     from trid3nt.inputs.slots import BED
 
-    async def _never(runner, kwargs, label):
-        raise AssertionError("an offset row was declared for one frame")
-
-    monkeypatch.setattr(fill, "_call_runner", _never)
+    monkeypatch.setattr(datum_offset, "datum_offset", lambda *a: pytest.fail("an offset was measured for one frame"))
     _standing_on()
     env = fill._Env(run={}, data={})
     told = asyncio.run(fill._on_the_run_s_frame(
@@ -395,13 +393,16 @@ def _gauges(tmp_path, datums) -> str:
 def _level_told(fill, tmp_path, datums, monkeypatch, *, record_datum=None):
     from trid3nt.inputs.slots import LEVEL
 
+    from trid3nt.inputs import datum_offset
+    from trid3nt.inputs.vertical_datum import Offset
+
     asked: list[dict] = []
 
-    async def _call(runner, kwargs, label):
-        asked.append(dict(kwargs))
-        return {"offset_m": 0.1, "from_frame": "NGVD29", "to_frame": "NAVD88"}
+    def _measure(point, from_frame, to_frame):
+        asked.append({"point": list(point), "from_frame": from_frame, "to_frame": to_frame})
+        return Offset(0.1, "NGVD29", "NAVD88")
 
-    monkeypatch.setattr(fill, "_call_runner", _call)
+    monkeypatch.setattr(datum_offset, "datum_offset", _measure)
     source = _gauges(tmp_path, datums)
     value = {"uri": source, "vertical_datum": record_datum} if record_datum else source
     env = fill._Env(run={}, data={})

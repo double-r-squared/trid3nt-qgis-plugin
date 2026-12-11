@@ -30,8 +30,6 @@ __all__ = [
     "served_frames",
 ]
 
-_OFFSET_FETCH = "fetch_vertical_datum_offset"
-
 
 class SpecLoadError(ValueError):
     """A ``record.yaml`` failed to parse or validate against ``SourceSpec``."""
@@ -52,16 +50,11 @@ def _read_sibling_corpus(record_path: Path) -> dict:
     return data
 
 
-@lru_cache(maxsize=1)
 def served_frames() -> frozenset[str]:
-    """The vertical frames the offset fetch converts between, lower-cased, read off that row's own params."""
-    for path in sorted(_fetchers_root().rglob("record.yaml")):
-        with path.open() as fh:
-            raw = yaml.safe_load(fh) or {}
-        if isinstance(raw, dict) and raw.get("id") == _OFFSET_FETCH:
-            stated = (((raw.get("access") or {}).get("params") or {}).get("from_frame") or {})
-            return frozenset(str(v).lower() for v in (stated.get("values") or ()))
-    return frozenset()
+    """The vertical frames an offset is measured between, lower-cased."""
+    from trid3nt.inputs.datum_offset import served_frames as served
+
+    return frozenset(served())
 
 
 @lru_cache(maxsize=None)

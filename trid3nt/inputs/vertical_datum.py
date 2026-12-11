@@ -11,16 +11,10 @@ import re
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-__all__ = ["Alignment", "DatumError", "OFFSET_FETCH", "Offset", "align",
+__all__ = ["Alignment", "DatumError", "Offset", "align", "measured_offset",
            "record_datum",
            "datum_of", "names_frame", "offset_ask", "offset_row", "one_datum",
            "one_frame", "onto_frame", "published_offset", "served_frames"]
-
-#: The fetch that measures one frame's zero against another's at a point. The runtime
-#: declares this row where a source publishes no shift of its own; nothing here calls
-#: it - a coercion reads the row's value.
-OFFSET_FETCH = "fetch_vertical_datum_offset"
-
 
 class DatumError(RuntimeError):
     """A typed refusal: ``DATUM_UNSTATED`` or ``DATUMS_DIFFER``."""
@@ -406,9 +400,21 @@ def onto_frame(source: Any, frame: Any, *, offset: Any = None,
     return align(stating, onto, offset=bridge, code_prefix=code_prefix)
 
 
+def measured_offset(source: Any, frame: Any, *, at: Any = None) -> Offset | None:
+    """The offset between this source's zero and ``frame``, measured at the point :func:`offset_ask` names, or ``None`` where none is owed.
+
+    Refuses by name where no grid, service or station publishes it."""
+    ask = offset_ask(source, frame, at=at)
+    if ask is None:
+        return None
+    from .datum_offset import datum_offset
+
+    return datum_offset(ask["point"], ask["from_frame"], ask["to_frame"])
+
+
 def offset_ask(source: Any, frame: Any, *, at: Any = None
                ) -> dict[str, Any] | None:
-    """What a DATA row on :data:`OFFSET_FETCH` ASKS for this source, or ``None``.
+    """What an offset between this source's zero and ``frame`` is asked of, or ``None`` where none is owed.
 
     ``None`` when no row is owed, including when the service transforms neither frame:
     the alignment then refuses naming both. ``at`` is the question's SEED."""
@@ -428,13 +434,10 @@ def offset_ask(source: Any, frame: Any, *, at: Any = None
 
 
 def served_frames() -> tuple[str, ...]:
-    """The frames the offset fetch transforms between, as it names them."""
-    from trid3nt.sources._router.registration import get_spec
+    """The frames the offset is measured between, lower-case."""
+    from .datum_offset import served_frames as served
 
-    try:
-        return tuple((get_spec(OFFSET_FETCH).params["from_frame"]).values or ())
-    except (KeyError, AttributeError):
-        return ()
+    return served()
 
 
 def _as_served(datum: str, served: Sequence[str]) -> str:

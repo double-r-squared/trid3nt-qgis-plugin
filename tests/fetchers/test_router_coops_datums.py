@@ -62,7 +62,7 @@ def spec():
 
 @pytest.fixture(scope="module")
 def offset_spec():
-    return compose_specs_from_tree()["fetch_vertical_datum_offset"]
+    return compose_specs_from_tree()["fetch_noaa_coops_datums"]
 
 
 class _Coops:
@@ -251,10 +251,10 @@ def test_the_offset_swallows_pages_it_cannot_read(offset_spec, coops):
     assert station_tie.tie_for_offset(offset_spec, _offset_params()) == {}
 
 
-def test_the_shared_frame_sets_are_the_offset_rows_own(offset_spec):
+def test_the_shared_frame_sets_are_the_datum_offsets_own(offset_spec):
     # Two homes for either set would let a pair the offset row composes from a
     # station drift apart from the pair the search looks for.
-    from trid3nt.sources.ocean.fetch_vertical_datum_offset import hooks as vd
+    from trid3nt.inputs import datum_offset
 
-    assert station_tie.GEODETIC_FRAMES == vd._GEODETIC
-    assert station_tie.TIDAL_FRAMES == vd._TIDAL
+    assert station_tie.GEODETIC_FRAMES == datum_offset._GEODETIC
+    assert station_tie.TIDAL_FRAMES == datum_offset._TIDAL

@@ -9,7 +9,7 @@ docstring: "Nearest NOAA CO-OPS tide station publishing BOTH MHW and NAVD88, wit
   \ unserved - so a run can\n      state a frame whose offset is measured rather than guessed.\n    - \"how far\
   \ above NAVD88 is mean high water at the nearest gauge\",\n      \"the station tie between MHW and NAVD88 near\
   \ this point\".\n    - Provenance for a datum composition: which station measured the tie and\n      how far away\
-  \ it stands.\n\nWhen NOT to use:\n    - DO NOT use to CONVERT a height between frames - that is\n      ``fetch_vertical_datum_offset``,\
+  \ it stands.\n\nWhen NOT to use:\n    - DO NOT use to CONVERT a height between frames - that is\n      the ``to_datum`` operation,\
   \ which composes this tie with the\n      local geoid grids into the offset the conversion needs.\n    - DO NOT\
   \ use for a water-level TIME SERIES - that is\n      ``fetch_noaa_coops_tides``.\n    - DO NOT use for the Great\
   \ Lakes datums (IGLD85, LWD) or outside the US\n      CO-OPS network; no station there publishes this pair.\n\n\
@@ -17,8 +17,8 @@ docstring: "Nearest NOAA CO-OPS tide station publishing BOTH MHW and NAVD88, wit
   \ station within 500 km answers; its distance\n        from this point rides the record.\n\nReturns:\n    a JSON-compatible\
   \ dict with ``station_id``, ``station_name``, ``lon``\n    and ``lat`` (the station's own position), ``distance_km``,\
   \ ``datums``\n    (every height the station publishes, metres above its STND),\n    ``mhw_above_navd88_m`` (the\
-  \ tie), ``epoch``, ``units`` and ``source``.\n\nCross-tool dependencies:\n    - Composes WITH: ``fetch_vertical_datum_offset``\
-  \ (the offset row reads\n      the same tie as its VDatum fallback).\n    - Upstream data sources: NOAA CO-OPS\
+  \ tie), ``epoch``, ``units`` and ``source``.\n\nCross-tool dependencies:\n    - Composes WITH: the ``to_datum``\
+  \ operation (it reads\n      the same tie as its VDatum fallback).\n    - Upstream data sources: NOAA CO-OPS\
   \ metadata API\n      (https://api.tidesandcurrents.noaa.gov/mdapi/).\n\nCache: ``ttl_class=\"semi-static-7d\"\
   ``.\n\nErrors:\n    - ``COOPS_DATUMS_INPUT_INVALID``: no CO-OPS water-level station stands\n      within 500 km\
   \ of the point, so no tie is published for it.\n    - ``COOPS_DATUMS_NO_TIE``: stations stand in reach but none\

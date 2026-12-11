@@ -206,13 +206,6 @@ SPECS = {
         coverage("discharge series", series=True, latest=None, datum=None,
                  kind="stations", units={"time_series_csv": "ft3/s"}),
         "vector", {"bbox": None, "start_date": None, "end_date": None}),
-    # The offset fetch measures no class, so it matches nothing; what the
-    # runtime reads off it is the enum of frames the service transforms.
-    "fetch_vertical_datum_offset": _Spec(
-        [], "record",
-        {"point": None,
-         "from_frame": type("P", (), {"values": ["navd88", "igld85"]})(),
-         "to_frame": type("P", (), {"values": ["navd88", "igld85"]})()}),
 }
 
 
@@ -654,7 +647,6 @@ def test_bed_on_another_frame_refuses_without_an_explicit_move(world, tmp_path):
     row = _row(Input(BED).find("bathymetry"), "bed")
     with pytest.raises(UserInputError, match="to_datum"):
         asyncio.run(fill._ingested(env, row, chart))
-    assert not [runner for runner, _ in world if runner == "fetch_vertical_datum_offset"]
 
 
 #: The Hawthorne Bridge, where the coastline row holds nothing.

@@ -1263,7 +1263,7 @@ async def _on_the_run_s_frame(env: _Env, decl: Input, value: Any,
     told = {"to_datum": frame}
     chosen = await _picked_gauge(decl, value, told_so_far or {}) if decl.slot is LEVEL else None
     source, at = chosen if chosen else (value, None)
-    measured = await _offset_row(env, decl.name, source, frame, at=at)
+    measured = await _measured_offset(env, decl.name, source, frame, at=at)
     return told if measured is None else {**told, "offset": measured}
 
 
@@ -1311,21 +1311,27 @@ async def _question_seed(env: _Env) -> Any:
     return lonlat_of(await _seed(env, row))
 
 
-async def _offset_row(env: _Env, owner: str, value: Any, frame: str,
-                      at: Any = None) -> Any:
-    """The measured shift onto the run's frame, as a DATA row the RUNTIME declares.
+async def _measured_offset(env: _Env, owner: str, value: Any, frame: str,
+                           at: Any = None, recorded: Any = None) -> Any:
+    """The shift onto the run's frame, measured where the owing source has data, as the record the lock holds.
 
-    Asked like any fact about the world, with a journal line naming the service. ``None``
-    where no row is owed, which leaves the alignment to refuse. ``owner`` names the row."""
-    from trid3nt.inputs.vertical_datum import OFFSET_FETCH
+    ``recorded`` is what an earlier fill measured for the same pair at the same point: it stands, and nothing is asked
+    again. ``None`` where no shift is owed, which leaves the alignment to refuse. ``owner`` names the input."""
+    from trid3nt.inputs.datum_offset import datum_offset
+    from trid3nt.inputs.run_notes import journal_note
 
     ask = await _datum_offset_ask(value, frame, at or await _question_seed(env))
     if ask is None:
         return None
-    name = f"{owner}_datum_offset"
-    row = Input(Producer(runner=OFFSET_FETCH, kwargs=ask, row=name), name=name)
-    env.data[name] = row
-    return await _produce(env, row)
+    if isinstance(recorded, Mapping) and (str(recorded.get("from_frame", "")).lower(), str(recorded.get("to_frame", "")).lower(),
+                                          [recorded.get("lon"), recorded.get("lat")]) == (
+            ask["from_frame"], ask["to_frame"], list(ask["point"])):
+        return recorded
+    measured = await asyncio.to_thread(datum_offset, ask["point"], ask["from_frame"], ask["to_frame"])
+    journal_note(f"{owner}: the vertical offset onto {frame} is {measured.note}.")
+    return {"offset_m": measured.metres, "from_frame": measured.from_frame, "to_frame": measured.to_frame,
+            "source": measured.source, "uncertainty_m": measured.uncertainty_m,
+            "lon": ask["point"][0], "lat": ask["point"][1]}
 
 
 def _malformed_ask(exc: BaseException) -> bool:

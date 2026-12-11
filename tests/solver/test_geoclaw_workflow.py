@@ -254,7 +254,8 @@ def test_the_workflow_answers_for_its_own_fetch_rows_and_the_modules_keywords():
 
     workflow = TEMPLATE_ENTRIES["geoclaw_tsunami_inundation"].fn.workflow
 
-    assert workflow.input("sea_level_offset").is_row and workflow.input("sea_level_offset").producer.runner == "fetch_vertical_datum_offset"
+    with pytest.raises(Exception):
+        workflow.input("sea_level_offset")
     assert workflow.input("sift_unit_sources_fetch").producer.runner == "fetch_sift_unit_sources"
     assert workflow.input("CLAW_TFINAL").name == "CLAW_TFINAL"
     with pytest.raises(Exception):

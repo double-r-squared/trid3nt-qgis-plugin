@@ -110,8 +110,8 @@ def test_a_frame_the_run_does_not_state_asks_nothing() -> None:
     assert onto_frame(_Survey(), None).shift_m == 0.0
 
 
-def test_a_source_publishing_no_shift_owes_an_offset_row() -> None:
-    """The RUNTIME declares the row; the coercion reads it and fetches nothing."""
+def test_a_source_publishing_no_shift_owes_an_offset() -> None:
+    """The ask names the point of the source's own footprint and the two frames as the offset measures them."""
     from trid3nt.inputs.vertical_datum import offset_ask
 
     ask = offset_ask({"vertical_datum": "NGVD29", "name": "the gauge"},
@@ -120,22 +120,28 @@ def test_a_source_publishing_no_shift_owes_an_offset_row() -> None:
                    "to_frame": "navd88"}
 
 
-def test_the_coercion_reads_the_rows_value_and_fetches_nothing(
+def test_an_offset_record_stated_on_the_call_is_read_and_nothing_is_measured(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    from trid3nt.inputs import vertical_datum as vd
-    from trid3nt.entries import CATALOGS
+    from trid3nt.inputs import datum_offset, vertical_datum as vd
 
-    def _never(**_kwargs: object) -> object:
-        raise AssertionError("the coercion called the fetch")
-
-    monkeypatch.setitem(CATALOGS["source"], "fetch_vertical_datum_offset",
-                        type("_Row", (), {"fn": staticmethod(_never)})())
+    monkeypatch.setattr(datum_offset, "datum_offset", lambda *a: pytest.fail("a stated offset was measured"))
     aligned = vd.onto_frame(
         {"vertical_datum": "NGVD29", "name": "the gauge"}, "NAVD88",
         offset={"offset_m": 1.057, "from_frame": "NGVD29", "to_frame": "NAVD88",
                 "source": "NOAA VDatum", "uncertainty_m": 0.053})
     assert aligned.shift_m == pytest.approx(1.057)
     assert "NOAA VDatum" in aligned.note
+
+
+def test_a_source_publishing_no_shift_is_measured_at_the_asked_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    from trid3nt.inputs import datum_offset
+    from trid3nt.inputs.vertical_datum import Offset, measured_offset
+
+    seen = []
+    monkeypatch.setattr(datum_offset, "datum_offset", lambda point, a, b: seen.append((point, a, b)) or Offset(1.0))
+    found = measured_offset({"vertical_datum": "NGVD29", "name": "the gauge"}, "NAVD88", at=[-122.669, 45.518])
+    assert found.metres == 1.0 and seen == [([-122.669, 45.518], "ngvd29", "navd88")]
+    assert measured_offset({"vertical_datum": "NAVD88", "name": "the gauge"}, "NAVD88", at=[-122.669, 45.518]) is None
 
 
 def test_a_source_that_publishes_its_own_shift_owes_no_row() -> None:
@@ -253,11 +259,8 @@ def test_a_point_the_service_does_not_reach_refuses_naming_it(
     that reads it states the point that was asked."""
     import json
 
-    from trid3nt.inputs.vertical_datum import OFFSET_FETCH, offset_ask
-    from trid3nt.sources._router.registration import get_spec
-    from trid3nt.sources._router.errors import RouterEmptyError
-    from trid3nt.sources.ocean.fetch_vertical_datum_offset.hooks \
-        import record
+    from trid3nt.inputs import datum_offset as module
+    from trid3nt.inputs.vertical_datum import DatumError, offset_ask
     from trid3nt.sources import _proj_grids
 
     _standing_on_the_box(monkeypatch)
@@ -265,9 +268,10 @@ def test_a_point_the_service_does_not_reach_refuses_naming_it(
     # itself is pinned in the fetchers slice, and the probe must fetch nothing.
     monkeypatch.setattr(_proj_grids, "served_pairs", lambda lon, lat: ())
     ask = offset_ask(_half_measured(tmp_path), "NAVD88", at=_SEED_OFF_THE_SURVEY)
-    with pytest.raises(RouterEmptyError) as caught:
-        record(get_spec(OFFSET_FETCH), dict(ask),
-               [json.dumps({"t_z": -999999.0}).encode("utf-8")])
+    monkeypatch.setattr(module, "_answer", lambda request: {"t_z": -999999.0})
+    monkeypatch.setattr(module, "_tie", lambda *args: {})
+    with pytest.raises(DatumError) as caught:
+        module.datum_offset(ask["point"], ask["from_frame"], ask["to_frame"])
     lon, lat = ask["point"]
     assert f"({lon}, {lat})" in str(caught.value)
 

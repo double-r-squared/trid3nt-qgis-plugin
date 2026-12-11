@@ -4,9 +4,8 @@ CO-OPS states each water-level station's datum heights above its own Station Dat
 publishing BOTH NAVD88 and a tidal frame (MHW and its kin) measures the tie the local PROJ grids cannot -
 they carry no tidal surface - and this module finds it: the station catalog read whole, the in-reach
 stations ordered by great-circle distance, each datums page read until one carries the pair asked for.
-Two rows name it: ``fetch_noaa_coops_datums`` resolves the tie strictly and refuses when none exists, and
-``fetch_vertical_datum_offset`` resolves it best-effort as VDatum's fallback, never failing a pair VDatum
-itself can answer. The resolved tie rides ``params["tie"]`` into the cache key, shaped as::
+``fetch_noaa_coops_datums`` resolves the tie strictly and refuses when none exists; the datum offset resolves it
+best-effort as VDatum's fallback, never failing a pair VDatum itself can answer. The resolved tie is shaped as::
 
     {"station_id", "station_name", "lon", "lat", "distance_km",
      "datums": {name: metres-above-STND, ...}, "epoch", "units"}
@@ -237,9 +236,8 @@ def tie_at(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
     return {"tie": selection.tie}
 
 
-@register_hook("station_tie.tie_for_offset")
 def tie_for_offset(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
-    """``fetch_vertical_datum_offset``'s pre-resolve: the station tie a VDatum refusal would fall back to, best-effort.
+    """The station tie a VDatum refusal would fall back to, best-effort: ``{"tie": ...}``, ``{"tie_candidates": [...]}`` or ``{}``.
 
     Only a geodetic-by-tidal pair can be composed from a station, so every other pair - identity, two
     geodetic frames, two tidal frames, the Great Lakes frames - resolves to nothing with no request.

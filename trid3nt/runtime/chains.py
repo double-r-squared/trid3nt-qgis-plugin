@@ -314,13 +314,14 @@ class Chains:
 
         if node.kind == "pipe" and node.action is to_datum and options.get("target") == "run":
             args["target"] = options["target"] = fill._frame(env)
+        old = next((self.previous[key] for key in self.aliases[node] if key in self.previous), {})
         if node.kind == "pipe" and node.action is to_datum and options.get("offset") is None:
             source = self.values.decode(upstream[node.parent], slot=True)
-            offset = await fill._offset_row(env, address.replace('.', '_'), source, options.get('target'),
-                                            at=options.get('at'))
+            offset = await fill._measured_offset(env, address.replace('.', '_'), source, options.get('target'),
+                                                 at=options.get('at'), recorded=(old.get("args") or {}).get("offset"))
             if offset is not None:
+                # The measured offset is an argument of the link, so the lock holds it and a replay measures nothing.
                 args['offset'] = options['offset'] = offset
-        old = next((self.previous[key] for key in self.aliases[node] if key in self.previous), {})
         external: dict[str, Any] = {}
         cacheable = True
         call: Any = node.kind
