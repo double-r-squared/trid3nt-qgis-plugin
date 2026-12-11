@@ -61,7 +61,7 @@ def test_keyed_credentials_are_the_rows_that_declare_one():
 
 
 def test_credential_for_public_tool_is_none():
-    assert resolver.credential_for_tool("fetch_usgs_water_gauges") is None
+    assert resolver.credential_for_tool("usgs.nwis.iv") is None
 
 
 def test_a_hook_reads_the_key_of_the_session_it_runs_for(monkeypatch):
@@ -78,7 +78,7 @@ def test_a_hook_reads_the_key_of_the_session_it_runs_for(monkeypatch):
 
 
 def test_non_keyed_tool_resolves_none():
-    assert resolver.resolve_credential("sess-1", "fetch_usgs_water_gauges") is None
+    assert resolver.resolve_credential("sess-1", "usgs.nwis.iv") is None
 
 
 def test_no_source_resolves_none(monkeypatch):
