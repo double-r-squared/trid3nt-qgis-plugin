@@ -21,7 +21,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from ..us_state_envelopes import CONUS_LAND
 
 from .._fetch_common import _validate_bbox, round_bbox_to_resolution
-from ..cache import ProvenanceRecorder, cache_key_for, is_cacheable, read_through
+from ..cache import ProvenanceRecorder, cache_key_for, is_cacheable, read_through, record_provenance
 from .errors import (
     bbox_error_suffix,
     router_input_error,
@@ -456,11 +456,17 @@ def _route(
     # A recorder rides through read_through so what the executor recorded is persisted fresh and
     # replayed on a cache hit.
     recorder = ProvenanceRecorder()
+
+    def fetch_and_name() -> Any:
+        # The sidecar names the source, so a layer read later finds its fields map without a live registry.
+        record_provenance({"source": spec.name})
+        return executor(spec, params)
+
     result = read_through(
         metadata=metadata,
         params=params,
         ext=spec.output.ext,
-        fetch_fn=lambda: executor(spec, params),
+        fetch_fn=fetch_and_name,
         provenance=recorder,
         record_shape=record_shape(spec),
     )

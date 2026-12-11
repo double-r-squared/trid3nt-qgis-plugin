@@ -33,14 +33,15 @@ class Measured(NamedTuple):
 
 
 def produced_by(layer: Any) -> tuple[str, dict[str, Member]] | None:
-    """The source a fetched layer came from and its map, by the handle or uri the layer is registered
-    under; ``None`` for a layer no registered source produced."""
+    """The source a fetched layer came from and its map: the source its sidecar names, else the one a live dispatch
+    registered the handle or uri under; ``None`` for a layer no registered source produced."""
     from trid3nt.render.uri_registry import producer_of_handle
     from trid3nt.sources._router.registration import get_spec
+    from trid3nt.sources.metadata import producer
 
     uri = layer if isinstance(layer, str) else (
         layer.get("uri") if isinstance(layer, Mapping) else getattr(layer, "uri", None))
-    fetcher = producer_of_handle(str(uri)) if uri else None
+    fetcher = (None if isinstance(layer, str) else producer(layer)) or (producer_of_handle(str(uri)) if uri else None)
     spec = get_spec(fetcher) if fetcher else None
     return (fetcher, dict(spec.fields)) if spec is not None else None
 

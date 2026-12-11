@@ -11,6 +11,7 @@ import pytest
 import rasterio
 from rasterio.transform import from_origin
 
+from trid3nt import case
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.inputs.bed import RASTER, bed
 from trid3nt.inputs.run_notes import bind_notes, drain_notes
@@ -136,3 +137,81 @@ def test_each_sounding_is_counted_in_the_unit_its_own_point_states(tmp_path, mon
     held = values[np.isfinite(values)]
     assert held.size == 4 and sorted(set(np.round(held, 3))) == [3.048]
     assert gridded.metadata_uri == "s3://b/k.json" and gridded.vertical_datum == "NAVD88"
+
+
+def _fetched_survey(tmp_path, monkeypatch):
+    """A layer fetched through the router's own route: the executor stood in by a recorded package's points, no registry active."""
+    from trid3nt.sources._router import router
+    from trid3nt.sources._router import registration
+    from trid3nt.sources._router.executors import features
+    from trid3nt.sources._router.executors.vector_fgb import features_to_fgb_bytes
+    import geopandas as gpd
+
+    spec = registration.get_spec("fetch_ehydro_surveys")
+    recorded = gpd.read_file(__import__("pathlib").Path(__file__).parents[1] / "fixtures" / "ehydro"
+                             / "SP_01_SPH_20261015_CS_2026_180_HF_SurveyPoint_head20.fgb")
+    # The recorded head holds one place twenty times: its fields stay as published, the soundings are laid along a line.
+    data = features_to_fgb_bytes(
+        [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-82.45 + i * 1e-4, 42.95]}, "properties": p}
+         for i, p in enumerate(recorded.drop(columns="geometry").to_dict("records"))], spec, {})
+    monkeypatch.setattr(features, "execute", lambda _spec, _params: data)
+    return router.route(spec, {"bbox": (-82.5, 42.9, -82.4, 43.0)})
+
+
+def test_a_fetched_survey_grids_with_no_registry_active_by_the_map_its_sidecar_names(tmp_path, monkeypatch):
+    """The router records the source in the layer's provenance sidecar, so the publisher's Z_depth and elevationUOM are found
+    outside a daemon dispatch."""
+    from trid3nt.render import uri_registry
+    from trid3nt.sources.metadata import producer, sidecar
+
+    assert uri_registry._ACTIVE_REGISTRY.get() is None
+    c = case(tmp_path / "case")
+    with c.bound():
+        layer = _fetched_survey(tmp_path, monkeypatch)
+        assert layer.metadata_uri and producer(layer) == "fetch_ehydro_surveys"
+        assert sidecar(layer)["source"] == "fetch_ehydro_surveys"
+        gridded = grid_soundings(layer)
+        with rasterio.open(gridded.uri) as src:
+            values = src.read(1)
+    held = values[np.isfinite(values)]
+    assert held.size and gridded.quantity == "depth_below_datum" and gridded.metadata_uri == layer.metadata_uri
+    # usSurveyFoot depths read as metres: 5-50 ft is a few metres, not tens.
+    assert held.max() < 20.0
+
+
+def test_the_same_survey_grids_through_a_chain_whose_value_carries_the_pointer_back(tmp_path, monkeypatch):
+    import asyncio
+
+    from trid3nt import find
+    from trid3nt.inputs.input import Input
+    from trid3nt.inputs.slots import BED
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.chains import Chains
+
+    c = case(tmp_path / "case")
+    with c.bound():
+        layer = _fetched_survey(tmp_path, monkeypatch)
+        root = find("terrain").fetch("fetch_ehydro_surveys").pipe(grid_soundings)
+        row = Input(BED, name="bed").find("terrain")
+        env = fill._Env(run={"vertical_frame": "NAVD88"}, data={})
+
+        async def context(*args):
+            return {}
+
+        async def request(env, head, pinned, options, old, **kwargs):
+            return {"source": pinned, "request": {}, "source_version": "test", "rank": 1, "count": 1}
+
+        async def fetched(*args):
+            return layer
+
+        for name, fn in (("_chain_context", context), ("_chain_request", request), ("_chain_fetch", fetched)):
+            monkeypatch.setattr(fill, name, fn)
+        monkeypatch.setattr(fill, "_chain_feedback", lambda *args: None)
+        scratch = c.root / "cache" / "chain"
+        scratch.mkdir(parents=True)
+        gridded = asyncio.run(Chains(c.lock, "model", {"bed": root}, {}, scratch).resolve(env, row, root))
+        value = gridded.source if hasattr(gridded, "source") else gridded
+    with c.bound(), rasterio.open(c.path(value.uri)) as src:
+        held = src.read(1)
+    held = held[np.isfinite(held)]
+    assert held.size and held.max() < 20.0

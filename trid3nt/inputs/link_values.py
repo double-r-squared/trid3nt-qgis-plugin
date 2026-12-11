@@ -12,7 +12,7 @@ from trid3nt.errors import DeclarationError
 
 _VECTORS = {".geojson", ".fgb", ".gpkg", ".parquet"}
 _RASTERS = {".tif", ".tiff"}
-_METADATA = ("quantity", "units", "vertical_datum", "datum_offset_m", "datum_offset_frame", "reference_time")
+_METADATA = ("quantity", "units", "vertical_datum", "datum_offset_m", "datum_offset_frame", "reference_time", "metadata_uri")
 
 
 def kind_of(value: Any) -> str:

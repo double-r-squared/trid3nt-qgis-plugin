@@ -175,7 +175,7 @@ _ACTIVE_RECORDER: contextvars.ContextVar[ProvenanceRecorder | None] = (
 
 
 #: Stamped into recorded provenance and required of replayed sidecars; BUMP when a provenance field becomes load-bearing for honesty.
-PROVENANCE_SCHEMA = 4
+PROVENANCE_SCHEMA = 5
 
 #: The sidecar key carrying :data:`PROVENANCE_SCHEMA`.
 _SCHEMA_FIELD = "provenance_schema"

@@ -5,9 +5,20 @@ The sidecar is the JSON the cache wrote beside the data (``LayerURI.metadata_uri
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Mapping
 
-__all__ = ["item_at", "sidecar"]
+logger = logging.getLogger(__name__)
+
+__all__ = ["item_at", "producer", "sidecar"]
+
+
+def _pointer(layer: Any) -> Any:
+    """The sidecar uri a layer, a mapping or a frame carries; a derived layer points back at its source's."""
+    attrs = getattr(layer, "attrs", None)
+    if isinstance(attrs, Mapping) and attrs.get("metadata_uri"):
+        return attrs["metadata_uri"]
+    return layer.get("metadata_uri") if isinstance(layer, Mapping) else getattr(layer, "metadata_uri", None)
 
 
 def sidecar(layer: Any) -> dict[str, Any] | None:
@@ -16,8 +27,18 @@ def sidecar(layer: Any) -> dict[str, Any] | None:
 
     from trid3nt.sources.cache import read_object_bytes_s3
 
-    uri = layer.get("metadata_uri") if isinstance(layer, Mapping) else getattr(layer, "metadata_uri", None)
+    uri = _pointer(layer)
     return json.loads(read_object_bytes_s3(str(uri)).decode("utf-8")) if uri else None
+
+
+def producer(layer: Any) -> str | None:
+    """The source the router recorded as having fetched what a layer points back at, or ``None`` where none is recorded."""
+    try:
+        held = sidecar(layer)
+    except Exception as exc:  # noqa: BLE001 - a sidecar that cannot be read records no producer
+        logger.warning("sidecar unreadable, no producer recorded: %s", exc)
+        return None
+    return str(held["source"]) if held and held.get("source") else None
 
 
 def item_at(layer: Any, lon: float, lat: float) -> list[dict[str, Any]]:
