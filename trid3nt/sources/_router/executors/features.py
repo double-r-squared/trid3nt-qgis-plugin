@@ -8,7 +8,7 @@ reads each source's layer and hands the features to the shared vector serializer
 # ``files``: [{url, footprint: [[w, s, e, n], ...], last_seasons}], a file holding only the last N seasons answering a window
 # that starts inside them. ``index``: {endpoint, records, lon, lat, link, match: {param, field}}, the index record being the
 # first feature of its own storm. ``read``: {container: ".gdb", layer, layer_suffix, x, y, where, whole_groups, require}.
-# ``metadata``: member suffixes of a package recorded verbatim in the sidecar beside the item that links it.
+# ``metadata``: member suffixes of a package recorded verbatim in the sidecar beside the item or file that links it.
 # ``timed``: {param, by_param, templates} - the one file a stated instant names, its url template formatted with ``t``
 # (the instant cut to the hour) and ``c`` (the cycle, ``t`` less the ``forecast_hour`` param) and every param. ``partitions``:
 # {window, buckets: {param value: bucket}, by_param, prefix, start_pattern, max_files} - the objects of a bucket whose keys
@@ -335,10 +335,37 @@ def _members(spec: SourceSpec, url: str, suffixes: list[str]) -> dict[str, str]:
         raise router_upstream_error(spec.error_code_prefix, f"package {url} could not be opened: {exc}") from exc
 
 
+def _release_of(spec: SourceSpec, url: str) -> dict[str, Any]:
+    entry = next(f for f in (spec.ingest or {})["features"]["files"] if f["url"] == url)
+    return {"archive": {"name": url.rsplit("/", 1)[1], "url": url, "bytes": entry["bytes"]}}
+
+
+def _stored(spec: SourceSpec, url: str, container: str) -> Any:
+    """The container directory of a zipped package in the release store, downloaded and extracted on its first use only."""
+    from pathlib import Path
+
+    from .release import member_path
+
+    release = _release_of(spec, url)
+    return member_path(spec, release, Path(release["archive"]["name"]).stem + container)
+
+
+def _package_url(spec: SourceSpec, read: dict[str, Any], url: str) -> str:
+    """Where a package's own text is read from: the stored copy where the row stores its packages, else the url."""
+    if not read.get("stored"):
+        return url
+    from .release import _folder
+
+    release = _release_of(spec, url)
+    return str(_folder(release) / release["archive"]["name"])
+
+
 def _path(spec: SourceSpec, read: dict[str, Any], url: str) -> str:
     """The GDAL path of one source: a zipped package opened in place, a container directory inside it, or the file itself."""
     if not url.lower().endswith(".zip"):
         return f"/vsicurl/{url}"
+    if read.get("stored"):
+        return str(_stored(spec, url, read["container"]))
     container = read.get("container")
     if container is None:
         return f"/vsizip//vsicurl/{url}"
@@ -387,6 +414,17 @@ def _layer(read: dict[str, Any], path: str) -> str | None:
     return None
 
 
+def _layer_bbox(path: str, layer: str | None, bbox: Any) -> tuple[float, float, float, float]:
+    """The request's EPSG:4326 box in the CRS the layer is stored in."""
+    import pyogrio
+    from pyproj import CRS, Transformer
+
+    stored = pyogrio.read_info(path, layer=layer).get("crs")
+    if not stored or CRS.from_user_input(stored) == CRS.from_epsg(4326):
+        return tuple(float(v) for v in bbox)
+    return tuple(Transformer.from_crs(4326, stored, always_xy=True).transform_bounds(*(float(v) for v in bbox)))
+
+
 def _read_unit(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any], unit: dict[str, Any]) -> list[dict[str, Any]]:
     """One source's features, every field under its own name; a package the declared fields are missing from is left out."""
     sc = spec.error_code_prefix
@@ -402,6 +440,8 @@ def _read_unit(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any], un
         return []
     options = {key: read[key] for key in ("x", "y") if key in read}
     kwargs: dict[str, Any] = {}
+    if read.get("window"):
+        kwargs["bbox"] = _layer_bbox(path, layer, params["bbox"])
     if options:
         kwargs.update(X_POSSIBLE_NAMES=options["x"], Y_POSSIBLE_NAMES=options["y"], KEEP_GEOM_COLUMNS="NO")
     frame = read_dataframe(spec, path, layer=layer, where=_where(read, params), **kwargs)
@@ -464,6 +504,12 @@ def execute(spec: SourceSpec, params: dict[str, Any]) -> bytes:
 
             for text in left_out:
                 journal_note(f"{spec.name} item left out ({text})")
+    if "files" in cfg and cfg.get("metadata"):
+        from trid3nt.sources.cache import record_provenance
+
+        record_provenance({"files": [{"url": unit["url"],
+                                      "package": _members(spec, _package_url(spec, read, unit["url"]), cfg["metadata"])}
+                                     for unit in units]})
     if read.get("whole_groups"):
         features = _whole_groups(features, read["whole_groups"], params["bbox"])
     if not features:

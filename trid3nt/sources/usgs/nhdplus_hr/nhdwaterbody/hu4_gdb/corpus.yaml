@@ -1,0 +1,26 @@
+id: usgs.nhdplus_hr.nhdwaterbody.hu4_gdb
+docstring: "Fetch NHDPlus HR NHDWaterbody polygons in a box from the published 4-digit hydrologic unit packages.\n\nWhat it\
+  \ does:\n    Reads the NHDWaterbody layer of each USGS NHDPlus HR file geodatabase (one zipped package per\n    4-digit\
+  \ hydrologic unit on the public prd-tnm bucket) whose stated extent meets the box, and\n    returns the features inside\
+  \ the box with every column the publisher states, under its own name:\n    ``Permanent_Identifier``, ``GNIS_Name``, ``AreaSqKm``,\
+  \ ``Elevation``, ``ReachCode``, ``FType``, ``FCode`` and ``NHDPlusID``. No network service sits in front of it, so it answers\
+  \ when the NHDPlus HR web service does not.\n\nWhen to use:\n    - A model needs the standing water of an area as geometry\
+  \ from USGS's published 4-digit hydrologic unit file geodatabases, every feature type the publisher carries.\n    - The\
+  \ box spans at most four hydrologic units.\n\nWhen NOT to use:\n    - DO NOT use for a lake's STAGE or depth: NHD publishes\
+  \ neither a usable stage nor a bottom.\n    - DO NOT use for vegetated wetlands - ``usfws.nwi.wetlands``.\n\nParameters:\n\
+  \    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326\
+  \ of polygons.\n    ``layer_type=\"vector\"``, ``role=\"primary\"``.\n\nCache: ``ttl_class=\"static-30d\"``, keyed on the\
+  \ box.\n\nErrors:\n    - ``NHDPLUS_HR_HU4_WATERBODY_INPUT_INVALID``: a malformed box, or a box spanning more than four packages.\n\
+  \    - ``NHDPLUS_HR_HU4_WATERBODY_EMPTY``: no feature in the box.\n    - ``NHDPLUS_HR_HU4_WATERBODY_UPSTREAM_ERROR``: a\
+  \ package could not be opened.\n\nTier-1 free. No API key."
+caveats:
+- every feature type the layer holds comes back; nothing is filtered by FType and no column is dropped
+- a feature intersecting the box comes back WHOLE and in the package's own geometry, so it reaches past the box
+- the packages are USGS's Beta staged product, published between 2017-12-15 and 2021-05-17; the NHDPlus HR web service may
+  carry later edits
+- a box in the corner of a unit's stated extent can meet a package that holds nothing there; the empty package adds nothing
+- more than 50000 features in the box refuses by name rather than truncating
+- 'the i-suffixed packages the publisher also lists (0418i, 0419i, 0424i, 0426i, 0428i) are not read: the NHDArea of 0419i is the same 67 features as 0419'
+- CONUS, Alaska (4-digit units and the 8-digit units of 1902), Hawaii and Puerto Rico
+intents: []
+search_intents: []

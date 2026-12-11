@@ -6,7 +6,7 @@ once; every later read of any case windows the extracted member and touches no n
 holds immutable downloads only: nothing in it expires and nothing in it is a case's data - a case holds what
 it cut out, whose sidecar names the DOI, the archive, its sha256 and the member."""
 
-# ``ingest.release`` keys: ``doi`` (absent: the archive's host names the folder), ``archive`` {name, url, sha256},
+# ``ingest.release`` keys: ``doi`` (absent: the archive's host names the folder), ``archive`` {name, url, sha256 | bytes},
 # ``member`` (a file, or a directory of the archive read as one dataset), ``with`` (members a driver needs beside
 # it, extracted into the same tree: the ``info`` table of an ESRI grid), ``metadata`` (members shipped beside the
 # data whose text rides the sidecar verbatim), or ``by_param`` {param, map} of releases keyed by a request param.
@@ -71,7 +71,7 @@ def _folder(release: dict[str, Any]) -> Path:
 
 
 def _download(spec: SourceSpec, archive: dict[str, Any], dest: Path) -> None:
-    """Stream the archive to ``dest``, verified against its pinned sha256 before it takes its name; a mismatch deletes it."""
+    """Stream the archive to ``dest``, verified against its pinned sha256 (else its published byte count) before it takes its name; a mismatch deletes it."""
     import requests
 
     part = dest.with_suffix(dest.suffix + ".part")
@@ -89,7 +89,14 @@ def _download(spec: SourceSpec, archive: dict[str, Any], dest: Path) -> None:
         raise router_upstream_error(
             spec.error_code_prefix, f"could not download the release archive {archive['name']} from "
             f"{archive['url']}: {exc}") from exc
-    if digest.hexdigest() != archive["sha256"]:
+    if "sha256" not in archive:
+        if part.stat().st_size != int(archive["bytes"]):
+            size = part.stat().st_size
+            part.unlink(missing_ok=True)
+            raise router_upstream_error(
+                spec.error_code_prefix, f"the archive {archive['name']} served from {archive['url']} is {size} bytes, "
+                f"not the {archive['bytes']} the publisher lists; the download was deleted", retryable=True, suffix="RELEASE_SIZE")
+    elif digest.hexdigest() != archive["sha256"]:
         part.unlink(missing_ok=True)
         raise router_upstream_error(
             spec.error_code_prefix, f"the release archive {archive['name']} served from {archive['url']} has sha256 "

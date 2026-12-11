@@ -173,6 +173,9 @@ _HYDROGRAPHY_FEATURES = {
     "usgs.nhdplus_hr.nhdwaterbody.features": {"waterbodies"},
     "usgs.nhdplus_hr.nhdarea.features": {"river areas"},
     "usgs.nhdplus_hr.nhdflowline.features": {"flowline network"},
+    "usgs.nhdplus_hr.nhdarea.hu4_gdb": {"river areas"},
+    "usgs.nhdplus_hr.nhdflowline.hu4_gdb": {"flowline network"},
+    "usgs.nhdplus_hr.nhdwaterbody.hu4_gdb": {"waterbodies"},
 }
 
 
