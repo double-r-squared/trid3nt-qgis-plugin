@@ -1,0 +1,159 @@
+model: geoclaw
+values:
+  level1_cell_m: 27830.0
+  domain:
+    find:
+      at:
+        ref: seed
+  bed:
+    find:
+      data_class: bathymetry
+  deep_bed:
+    find:
+      data_class: bathymetry
+      region:
+        ref: extent
+    fetch:
+      source: fetch_etopo
+      surface: relief
+  sea_level_datum:
+    value: MHW
+    reason: the tidal datum the sea stands at when the storm is far away, measured at the seed on the run's frame
+  mesh_recipe:
+    STORM_SURGE_MESH: null
+  CLAW_NUM_AUX:
+    value: 7
+    reason: 3 shallow, 1 friction, 3 storm fields
+  CLAW_CAPA_INDEX: 2
+  CLAW_NUM_WAVES: 3
+  CLAW_LIMITER:
+    value:
+    - 4
+    - 4
+    - 4
+    reason: the MC limiter
+  CLAW_USE_FWAVES: true
+  CLAW_SOURCE_SPLIT: 1
+  CLAW_DIMENSIONAL_SPLIT:
+    value: 0
+    reason: unsplit
+  CLAW_BC_LOWER:
+    value:
+    - 1
+    - 1
+    reason: extrapolate
+  CLAW_BC_UPPER:
+  - 1
+  - 1
+  CLAW_DT_INITIAL: 0.016
+  CLAW_CFL_DESIRED: 0.75
+  CLAW_STEPS_MAX: 5000
+  AMR_AUX_TYPE:
+  - center
+  - capacity
+  - yleft
+  - center
+  - center
+  - center
+  - center
+  AMR_REGRID_INTERVAL: 3
+  AMR_REGRID_BUFFER_WIDTH: 2
+  AMR_VERBOSITY_REGRID: 0
+  REFINEMENT_VARIABLE_DT_REFINEMENT_RATIOS: true
+  REFINEMENT_WAVE_TOLERANCE: 1.0
+  REFINEMENT_SPEED_TOLERANCE:
+  - 1.0
+  - 2.0
+  - 3.0
+  - 4.0
+  GEO_COORDINATE_SYSTEM:
+    value: 2
+    reason: the sea in lon/lat metres with the Coriolis force, friction at every depth
+  GEO_GRAVITY: 9.81
+  GEO_EARTH_RADIUS: 6367500.0
+  GEO_RHO: 1025.0
+  GEO_RHO_AIR: 1.15
+  GEO_AMBIENT_PRESSURE: 101300.0
+  GEO_CORIOLIS_FORCING: true
+  GEO_FRICTION_FORCING: true
+  GEO_FRICTION_DEPTH: 10000000000.0
+  GEO_DRY_TOLERANCE: 0.01
+  GEO_MANNING_COEFFICIENT:
+    value:
+    - 0.022
+    - 0.03
+    reason: Manning 0.022 where the bed is below zero and 0.030 above, as the engine's depth law
+  GEO_MANNING_BREAK:
+  - 0.0
+  SURGE_WIND_FORCING: true
+  SURGE_DRAG_LAW: 1
+  SURGE_PRESSURE_FORCING: true
+  SURGE_DISPLAY_LANDFALL_TIME: true
+  SURGE_WIND_REFINE:
+  - 20.0
+  - 40.0
+  - 60.0
+  SURGE_R_REFINE:
+  - 60000.0
+  - 40000.0
+  - 20000.0
+  SURGE_STORM_SPECIFICATION_TYPE:
+    value: 1
+    reason: wind and pressure from the storm's track by the Holland (1980) model, the Garratt drag law
+  CLAW_T0:
+    value: -259200.0
+    reason: three days before landfall to one day after, the fixed grids alone written
+  CLAW_TFINAL: 86400.0
+  CLAW_NUM_OUTPUT_TIMES: 0
+  CLAW_OUTPUT_T0: false
+  CLAW_OUTPUT_FORMAT:
+    value: 2
+    reason: binary32
+  FGMAX_NUM_FGMAX_VAL: 2
+  Topography:
+  - surface:
+      ref: deep_bed
+  - surface:
+      ref: bed
+  Storm:
+    storm_tracks:
+      ref: storm_tracks
+    storm_name:
+      ref: storm_name
+    season:
+      ref: season
+  FixedGrids:
+    value:
+      extent:
+        ref: domain
+      interval: 10800.0
+      tstart_max: -259200.0
+      dt_check: 10.0
+      arrival_tol: 0.2
+      interp_method: 0
+    reason: the products on the finest cells of the coast, a frame every three hours, the maxima watched from the first instant
+  review_title: Review the grid, the storm and the sea level
+search:
+  summary: STORM SURGE from a real hurricane across the sea to a coast - the water height the storm's wind and low pressure
+    raise, how far inland and how deep it floods, and the water level at a gauge.
+  routing: 'THE tool for "storm surge from Hurricane Ike at Galveston", "how high would the surge get from a hurricane",
+    "how far inland would a hurricane flood". GeoClaw, depth-averaged shallow water on adaptively refined grids in lon/lat,
+    driven by the wind and pressure of one named storm''s IBTrACS best track (Holland 1980), from three days before its
+    landfall to one day after: a level-1 grid over `extent`, refined by the storm and the water, finest at the `domain`
+    coast; the sea stands at the mean high water NOAA VDatum measures at `seed`. State `storm_name`, `season`, `extent`,
+    `domain` and `seed` (a point on the water).'
+  not_for: a tsunami or any sea-floor rupture, river or rain flooding, a dam break, groundwater, a tide-only question, or
+    a storm that has not happened (a forecast track)
+  returns: 'On success the run''s record (a `LayerURI`): the maximum depth, speed, surface and arrival time, the maximum
+    onshore depth, and the depth, surface and onshore depth at every fgout frame, plus the gauge''s surface and depth charted.
+    On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - storm surge from Hurricane Ike at Galveston
+  - how high would the surge get from a hurricane
+  - how far inland would a hurricane storm surge flood the coast
+  - run GeoClaw for a hurricane and map the storm surge along the Gulf coast
+  - simulate the water level raised by a hurricane's wind and pressure with adaptive mesh refinement
+  - maximum storm surge height and flooding depth map for a coastal city from a named storm
+  - compare modeled storm surge with tide gauge observations for a past hurricane
+  - when does the storm surge arrive at the shore as a hurricane makes landfall
+  - what surge would a hurricane like Katrina raise at the coast

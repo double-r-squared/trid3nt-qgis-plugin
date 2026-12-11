@@ -44,7 +44,7 @@ def source(name: str) -> bytes | None:
 
     doc = document(name)
     interface = _interface(doc.model)
-    return expand(doc, interface.vocabulary, [row.name for row in interface.rows]).encode()
+    return expand(doc, interface.vocabulary, [*(row.name for row in interface.rows), *interface.produced]).encode()
 
 
 def _interface(model: str) -> Any:

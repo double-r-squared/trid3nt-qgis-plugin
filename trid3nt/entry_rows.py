@@ -7,8 +7,6 @@ FILE_TEMPLATES = {path.stem: path for path in sorted((Path(__file__).parent / "t
 
 TEMPLATES = (
     ("modflow_plume", "trid3nt.templates.modflow.plume.plume"),
-    ("geoclaw_tsunami_inundation", "trid3nt.templates.geoclaw.tsunami_inundation.tsunami_inundation"),
-    ("geoclaw_storm_surge", "trid3nt.templates.geoclaw.storm_surge.storm_surge"),
     ("assimilate", "trid3nt.templates.pestpp.assimilate.assimilate"),
     ("calibrate", "trid3nt.templates.pestpp.calibrate.calibrate"),
     ("optimize", "trid3nt.templates.pestpp.optimize.optimize"),

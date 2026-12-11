@@ -3,7 +3,8 @@
 One rule per kind of value, the same for every template and engine: a literal is itself, a ``find`` is
 the search, a ``ref`` or ``text`` is its string, and a mapping whose one key is a name in the engine's
 vocabulary is that thing with its own values. The engine only names where each such thing is imported
-from and which inputs it declares.
+from and which inputs it declares. A ``ref`` in a find's ``region`` is the declaration the search is cut
+to (``m.inputs.<name>``), as every ``ref`` in a find is the name it points at.
 """
 
 from __future__ import annotations
@@ -100,7 +101,8 @@ class _Writer:
                 result += ".pipe(" + ", ".join([name, *parts]) + ")"
             return result
         if isinstance(value, dict) and "find" in value:
-            options = [f"{key}={self.render(item, indent + 4, len(key) + 1)}" for key, item in value["find"].items()]
+            options = [f"{key}={self._region(item) if key == 'region' else self.render(item, indent + 4, len(key) + 1)}"
+                       for key, item in value["find"].items()]
             return _fit("find(", options, ")", indent, offset)
         if isinstance(value, dict) and "ref" in value:
             if value["ref"] not in self.values | self.inputs:
@@ -123,6 +125,12 @@ class _Writer:
         if isinstance(value, list):
             return _fit("[", [self.render(item, indent + 4, 0) for item in value], "]", indent, offset)
         return repr(value)
+
+    def _region(self, value: Any) -> str:
+        """The declaration a find is cut to: a ``ref`` to an input of the engine."""
+        if not (isinstance(value, dict) and set(value) == {"ref"}) or value["ref"] not in self.inputs:
+            raise ValueError(f"a find region is a ref to an input of the engine; got {value!r}.")
+        return f"m.inputs.{value['ref']}"
 
     def _declared(self, value: dict) -> bool:
         return len(value) == 1 and next(iter(value)).split(".")[0] in self.vocabulary

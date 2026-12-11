@@ -30,7 +30,7 @@ from trid3nt.engines.geoclaw.authoring.rundata import serialize
 from trid3nt.engines.geoclaw.authoring.staged_check import check_staged_run
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO
-from trid3nt.templates.geoclaw.tsunami_inundation import tsunami_inundation as template
+from trid3nt.entries import CATALOGS
 from trid3nt.runtime.sheet import fill
 
 _AUTHORING = Path(__file__).with_name("test_geoclaw_authoring.py")
@@ -40,8 +40,11 @@ _spec.loader.exec_module(_chile)
 
 _TABLE = Path(__file__).parents[1] / "fixtures" / "geoclaw" / "info_sz_excerpt.dat"
 
-#: ASCE_SIFT_Region2: LeVeque's tutorial page "Make ASCE_SIFT_Region2 dtopo file".
-_SLIPS = template._ASCE_SIFT_REGION2
+_WORKFLOW = CATALOGS["template"]["geoclaw_tsunami_inundation"].fn.workflow
+template = _WORKFLOW.template
+
+#: The slip in metres on each NOAA SIFT unit source the template's rupture states.
+_SLIPS = template.STEERING.ASSERTED["SiftFault"]["slips"]
 
 
 def _record() -> dict:
@@ -200,12 +203,11 @@ def test_a_flagregion_label_is_a_word_and_an_extent_word_names_an_input():
 
 
 def test_the_template_declares_every_input_its_statements_read():
-    from trid3nt.entries import CATALOGS
     TEMPLATE_ENTRIES = CATALOGS["template"]
 
     assert "geoclaw_tsunami_inundation" in TEMPLATE_ENTRIES
     steering = template.STEERING
-    declared = {name for name in vars(template.INPUTS) if not name.startswith("_")}
+    declared = {row.name for row in _WORKFLOW.inputs}
     read = set(steering.named()) - {"deep_bed_offset", "sift_unit_sources"}
 
     assert read <= declared, read - declared
@@ -370,7 +372,7 @@ def test_a_placed_series_is_published_beside_the_module_table_with_its_caption(m
 
 
 def test_a_template_with_no_placed_reads_publishes_the_module_table_alone(monkeypatch):
-    assert template.OUTPUTS == [] and template.CAPTIONS == {}
+    assert _WORKFLOW._outputs() == ((), {})
     items = _publish_over_stub(monkeypatch, [], {})
     assert [caption for caption, _ in items] == ["surface elevation"]
 

@@ -1,6 +1,6 @@
 # Workflows - a template over one engine module
 
-A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. Wave and 3D templates use their engine interfaces and named coastal mesh recipes; the steering filename is a stated run value and the TELEMAC-3D interface uses its horizontal-level count as the sensitivity lever. The bare interface owns the input types,
+A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. Wave and 3D templates use their engine interfaces and named coastal mesh recipes; the steering filename is a stated run value and the TELEMAC-3D interface uses its horizontal-level count as the sensitivity lever. The GeoClaw tsunami and storm-surge templates are values over the GeoClaw interface: named grid recipes, and the tidal datum and the rupture's rise shape as stated values. The bare interface owns the input types,
 coercions, measurements and presets used by its pieces. A value script assigns searches, native keywords and output reads on that interface. The library loads the script as a namespace
 for the engine workflow and reads its routing prose and queries from the adjacent YAML file. A FILL puts a value
 into each input, which ACCEPTS it or REJECTS it naming the remedy; a READY fill
@@ -988,17 +988,17 @@ A primitive's `at`, `along` and `within` name run inputs; the runtime's one `anc
 
 ### The GeoClaw template: `geoclaw_tsunami_inundation`
 
-The first GeoClaw template (`templates/geoclaw/tsunami_inundation/`) takes R. J. LeVeque's Copalis Beach tutorial
-(`CopalisBeach/example2/setrun.py`) as its values. The caller states the places: `extent` (the level-1 box), `source` and
+The first GeoClaw template (`templates/geoclaw/geoclaw_tsunami_inundation.yaml`) takes R. J. LeVeque's Copalis Beach tutorial
+(`CopalisBeach/example2/setrun.py`) as its values over the GeoClaw interface (`engines/geoclaw/bare.py`), which declares the inputs, the named grid recipes and the names the run writes itself. The caller states the places: `extent` (the level-1 box), `source` and
 `approach` (the rupture's sea and the sea to the coast), `domain` (the coast) and `seed` (a point on the water), plus
 `event_time`, the label of the rupture's t = 0 - a scenario has no date, the solve's start is never one, and a run that
-writes fgout frames without it refuses before the solve. The grid recipe is the tutorial's seven levels (ratios
+writes fgout frames without it refuses before the solve. The grid recipe (`TSUNAMI_MESH`) is the tutorial's seven levels (ratios
 `[2,5,2,2,2,3]`) with its three regions over the stated boxes and one more holding the `domain` at the finest level from t = 0,
 so fgout frame 0 is the initial sea at the resolution the overland products are read at. The `FixedGrids` composite puts the
 fgmax and fgout grids on the finest cells that cover the `domain`, on the same nodes.
 
 The bed is the fetched finest surface at the `domain` (the BED row) over a deep rung over the whole grid (ETOPO 2022, or
-`deep_bed`), two topofiles, nothing merged; a deep rung on a different zero requires an explicit `to_datum` move. `GEO_SEA_LEVEL` is the offset of the template's tidal datum (`SEA_LEVEL_DATUM`, MHW, as in the tutorial) on that
+`deep_bed`), two topofiles, nothing merged; a deep rung on a different zero requires an explicit `to_datum` move. `GEO_SEA_LEVEL` is the offset of the template's tidal datum (`sea_level_datum`, MHW, as in the tutorial) on that
 frame, measured by the same row at the seed and never moved, unless the run states it. The rupture is the `SiftFault`
 composite: NOAA PMEL SIFT unit sources (`fetch_sift_unit_sources`) slipped by the tutorial's ASCE_SIFT_Region2 slips, each a
 Fault subfault, the dtopo grid being the one Clawpack's `create_dtopo_xy` lays (10 arcsec, 1 degree margin); no slip anywhere is
@@ -1021,8 +1021,8 @@ and synthetic, against its analytic solution; `geoclaw_tsunami_continued` runs i
 
 ### The GeoClaw storm-surge template: `geoclaw_storm_surge`
 
-The second GeoClaw template (`templates/geoclaw/storm_surge/`) takes Clawpack's `storm-surge/ike` setrun for its
-values and a real storm for its forcing. `Storm` is a composite beside the faults: it reads the points `fetch_storm_tracks_ibtracs`
+The second GeoClaw template (`templates/geoclaw/geoclaw_storm_surge.yaml`) takes Clawpack's `storm-surge/ike` setrun for its
+values (the grid is `STORM_SURGE_MESH`) and a real storm for its forcing. `Storm` is a composite beside the faults: it reads the points `fetch_storm_tracks_ibtracs`
 returns for ONE storm (several refuse naming them) and writes the fixes spanning CLAW_T0 to CLAW_TFINAL as GeoClaw's storm
 file through Clawpack's `Storm` writer, in SI units (`engines/geoclaw/authoring/storm.py`), setting `SURGE_STORM_FILE`. The
 wind model, drag law and refinement are the body's own keywords (`SURGE_STORM_SPECIFICATION_TYPE` takes any model the engine

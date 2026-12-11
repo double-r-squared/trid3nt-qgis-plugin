@@ -19,9 +19,10 @@ import pytest
 from trid3nt.engines.geoclaw.authoring.rundata import serialize
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO, GEOB, SlotRefused, body_on, wrapper_for
-from trid3nt.templates.geoclaw.tsunami_inundation import tsunami_inundation as template
+from trid3nt.entries import CATALOGS
 from trid3nt.runtime.sheet import fill
 
+template = CATALOGS["template"]["geoclaw_tsunami_inundation"].fn.workflow.template
 _BOUSS = ("BOUSS_BOUSS_EQUATIONS", "BOUSS_BOUSS_MIN_LEVEL", "BOUSS_BOUSS_MAX_LEVEL", "BOUSS_BOUSS_MIN_DEPTH",
           "BOUSS_BOUSS_SOLVER", "BOUSS_BOUSS_TSTART")
 _WORKER = Path(__file__).resolve().parents[2] / "workers" / "geoclaw" / "entrypoint.py"

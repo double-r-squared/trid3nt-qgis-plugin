@@ -17,6 +17,8 @@ from .resolution import SensitivityDecl
 FIELDS = {
     "mesh_recipe": "MESH",
     "steering_file": "STEERING_FILE",
+    "sea_level_datum": "SEA_LEVEL_DATUM",
+    "rise_shape": "RISE_SHAPE",
     "outputs": "OUTPUTS",
     "captions": "CAPTIONS",
     "review_title": "REVIEW_TITLE",
@@ -35,6 +37,8 @@ class Interface:
     attachments: frozenset[str] = frozenset()
     #: Where each callable and mesh recipe a template document names is imported from, by name.
     vocabulary: Mapping[str, str] = MappingProxyType({})
+    #: Names the run writes itself (a fetched record, a derived layer): a value may ``ref`` one, and no input holds it.
+    produced: tuple[str, ...] = ()
     sensitivity_lever: str = "mesh_resolution_m"
 
     def row(self, name: str) -> Input | None:

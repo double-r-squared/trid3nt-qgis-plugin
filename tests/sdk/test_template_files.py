@@ -9,6 +9,7 @@ import pathlib
 import pytest
 import yaml
 
+from trid3nt import templates
 from trid3nt.assist.expansion import expand
 from trid3nt.entry_rows import FILE_TEMPLATES
 from trid3nt.templates import _interface, document, source
@@ -17,7 +18,8 @@ from trid3nt_contracts.template_file import TemplateFile
 _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
           "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover",
-          "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow")
+          "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow",
+          "geoclaw_tsunami_inundation", "geoclaw_storm_surge")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:
@@ -53,7 +55,7 @@ def test_every_yaml_expands_into_flat_statements_and_registers(name):
 def test_the_expansion_is_the_one_rule_set_of_the_engines_declarations(name):
     doc = document(name)
     interface = _interface(doc.model)
-    assert expand(doc, interface.vocabulary, [row.name for row in interface.rows]).encode() == source(name)
+    assert expand(doc, interface.vocabulary, [*(row.name for row in interface.rows), *interface.produced]).encode() == source(name)
 
 
 @pytest.mark.parametrize("name", _NAMES)
@@ -172,10 +174,11 @@ def test_the_private_inputs_of_the_templates_are_the_engines():
 def test_every_vocabulary_name_resolves_where_it_says():
     import importlib
 
+    from trid3nt.engines.geoclaw.bare import VOCABULARY as geoclaw
     from trid3nt.engines.modflow.bare import VOCABULARY as modflow
     from trid3nt.engines.telemac.bare import VOCABULARY as telemac
 
-    for vocabulary in (telemac, modflow):
+    for vocabulary in (telemac, modflow, geoclaw):
         for name, module in vocabulary.items():
             assert hasattr(importlib.import_module(module), name), name
 
@@ -258,3 +261,51 @@ def test_wave_declarations_keep_their_staged_names_and_vertical_sensitivity():
     assert vertical.sensitivity.lever == "NUMBER_OF_HORIZONTAL_LEVELS"
     assert vertical.template.STEERING.ASSERTED["ED_RESULT_FILE"] == "res2d_basin.slf"
     assert "ED_RESULT_FILE" in T3D.RESULT_FILES
+
+
+@pytest.mark.parametrize("name", ["geoclaw_tsunami_inundation", "geoclaw_storm_surge"])
+def test_geoclaw_templates_are_values_over_the_geoclaw_interface(name):
+    from trid3nt.entries import CATALOGS
+    from trid3nt.templates import get
+
+    doc = templates.document(name)
+    interface = templates._interface(doc.model)
+    workflow = get(name).fn.workflow
+    assert doc.model == "geoclaw" and interface.body.MODULE == "geoclaw"
+    assert interface.produced == ("finite_fault", "sift_unit_sources", "storm_tracks")
+    assert doc.values["mesh_recipe"] in ({"TSUNAMI_MESH": None}, {"STORM_SURGE_MESH": None})
+    assert (workflow.template.SEA_LEVEL_DATUM, workflow.template.REVIEW_TITLE) == ("MHW", doc.values["review_title"])
+    assert workflow.input("seed").type.__name__ == "Point" and [c.__name__ for c in workflow.coercions][0] == "point:seed"
+    assert CATALOGS["template"][name].fn.workflow is workflow
+
+
+def test_the_deep_bed_is_a_chain_cut_to_the_extent_row_and_the_levels_are_the_templates():
+    text = templates.source("geoclaw_storm_surge").decode()
+    assert "m.deep_bed = find(data_class='bathymetry', region=m.inputs.extent).fetch('fetch_etopo', surface='relief')" in text
+    assert "m.level1_cell_m = 27830.0" in text
+    workflow = templates.get("geoclaw_tsunami_inundation").fn.workflow
+    assert workflow.input("level1_cell_m").default == 7421.333333333333
+    assert workflow.template.STEERING.ASSERTED["SiftFault"]["slips"]["acsza57"] == 35.0
+    assert workflow.template.RISE_SHAPE == "quadratic"
+    link = workflow.input("deep_bed").default
+    assert link.head.options["region"].name == "extent"
+
+
+def test_a_find_region_names_an_input_of_the_engine():
+    doc = TemplateFile.model_validate(_raw("geoclaw_storm_surge") | {"values": {
+        "deep_bed": {"find": {"data_class": "bathymetry", "region": {"ref": "nothing"}}, "fetch": {"source": "fetch_etopo"}}}})
+    with pytest.raises(ValueError, match="find region"):
+        expand(doc, {}, ["deep_bed", "extent"])
+    doc = TemplateFile.model_validate(_raw("geoclaw_storm_surge") | {"values": {
+        "deep_bed": {"find": {"data_class": "bathymetry", "region": "extent"}, "fetch": {"source": "fetch_etopo"}}}})
+    with pytest.raises(ValueError):
+        expand(doc, {}, ["deep_bed", "extent"])
+
+
+def test_a_chain_keeps_the_geometry_its_row_declares():
+    from trid3nt.inputs.chain import Link
+    from trid3nt.inputs.input import Input, find
+
+    row = Input(name="deep_bed", geometry="raster")
+    piped = find("bathymetry").fetch("fetch_etopo").pipe(lambda value: value)
+    assert isinstance(piped, Link) and piped.terminal(row).bind(row).geometry == "raster"

@@ -15,10 +15,11 @@ from trid3nt.engines.geoclaw.authoring.rundata import serialize
 from trid3nt.engines.geoclaw.authoring.staged_check import check_staged_run
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO, GEOB
-from trid3nt.templates.geoclaw.storm_surge import storm_surge
-from trid3nt.templates.geoclaw.tsunami_inundation import tsunami_inundation
+from trid3nt.entries import CATALOGS
 from trid3nt.runtime.sheet import fill
 
+storm_surge = CATALOGS["template"]["geoclaw_storm_surge"].fn.workflow.template
+tsunami_inundation = CATALOGS["template"]["geoclaw_tsunami_inundation"].fn.workflow.template
 _STATED = dict(CLAW_TFINAL=10.0, CLAW_NUM_OUTPUT_TIMES=2)
 _AUX = ["center", "capacity", "yleft", "center", "center", "center", "center"]
 _INF = float("inf")

@@ -104,6 +104,10 @@ class _Assignments:
     def __getitem__(self, name: str):
         return self.values[name]
 
+    @property
+    def inputs(self):
+        return _Declarations(self.bare)
+
     def __getattr__(self, name: str):
         from .model import _Body
 
@@ -112,6 +116,20 @@ class _Assignments:
         if name in self.bare.bodies():
             return _Body(self, name)
         raise AttributeError(name)
+
+
+class _Declarations:
+    """``m.inputs.<name>``: the declaration a find is cut to. A template's default belongs to no model, so the region has no owner."""
+
+    def __init__(self, bare: Workflow):
+        self.bare = bare
+
+    def __getattr__(self, name: str):
+        from trid3nt.inputs.chain import DeclarationRegion
+
+        if self.bare.interface.row(name) is None:
+            raise AttributeError(name)
+        return DeclarationRegion(name, None)
 
 
 class _ScriptCase:

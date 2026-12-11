@@ -3,23 +3,92 @@
 from __future__ import annotations
 
 import asyncio
+from functools import cached_property
+from types import MappingProxyType
+from typing import Mapping
 
 from trid3nt_contracts import new_ulid
 
 from trid3nt.inputs.input import Input
+from trid3nt.inputs.point import Point
+from trid3nt.inputs.slots import BED, DOMAIN, EXTENT
+from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.runtime.match import Need, match, sources_with_coverage
 
 from ...runtime.bare import BareWorkflow, native_files
 from ...runtime.fill import MISSING, Fill, Verdict, production
+from ...runtime.interface import Interface
 from ...runtime.module import keyword_floor
 from ...runtime.workflow import Deck, RunResult
 from ...solver.staging import discard_run
-from .workflow import _DISPATCH as _DISPATCH, fill_sheet, publish_outputs, stage_sheet
+from .workflow import _DISPATCH as _DISPATCH, GeoclawWorkflow, fill_sheet, publish_outputs, stage_sheet
 
 VERTICAL_FRAME = Input(type=str, desc="The datum the stated topography and water levels are measured on.").stated()
 
+
+def _grid(ratios: list[int], regions: list) -> object:
+    """The level-1 grid over ``extent`` refined by ``ratios`` per finer level, flagged by ``regions``."""
+    return tool.build_mesh(mesher="claw_grid", kind="amr_grid", extent="extent", resolution_m="level1_cell_m",
+                           build={"refinement_ratios": ratios}, ops=regions)
+
+
+#: Seven levels, 4' -> 2' -> 24" -> 12" -> 6" -> 3" -> 1": the whole grid to level 2, the rupture's sea at level 4
+#: while it moves, the sea to the coast to level 4, and the coast at the finest level from t = 0. The source sea
+#: stays refined for 10 s of a static rupture, or until a stated kinematic rupture ends.
+TSUNAMI_MESH = _grid([2, 5, 2, 2, 2, 3], [
+    mesh_op("flagregion", name="Region_domain", minlevel=1, maxlevel=2, t1=0.0, t2=1.0e9, extent="extent"),
+    mesh_op("flagregion", name="Region_dtopo", minlevel=4, maxlevel=4, t1=0.0, t2=10.0, extent="source",
+            with_rupture=True),
+    mesh_op("flagregion", name="Region_12sec", minlevel=3, maxlevel=4, t1=10.0, t2=1.0e9, extent="approach"),
+    mesh_op("flagregion", name="Region_coast", minlevel=7, maxlevel=7, t1=0.0, t2=1.0e9, extent="domain"),
+])
+
+#: Five levels: every level but the finest may be flagged anywhere (by the wave, the speed, the wind and the
+#: distance from the eye), and the coast is held at the finest from the first instant.
+STORM_SURGE_MESH = _grid([2, 2, 2, 6], [
+    mesh_op("flagregion", name="Region_domain", minlevel=1, maxlevel=4, t1=-1.0e9, t2=1.0e9, extent="extent"),
+    mesh_op("flagregion", name="Region_coast", minlevel=5, maxlevel=5, t1=-1.0e9, t2=1.0e9, extent="domain"),
+])
+
+#: Where each name a template document may call or assign is imported from.
+VOCABULARY: Mapping[str, str] = MappingProxyType({"TSUNAMI_MESH": __name__, "STORM_SURGE_MESH": __name__})
+
+_SEED = Input(name="seed", type=Point, desc=(
+    "A point on the water off the coast: where the vertical datum offset is measured and where the "
+    "gauge stands, as a Point; the pick's {coordinates, name} verbatim, a (lon, lat) pair or 'lat,lon'. "
+    "An offset of a tidal datum exists at the water only, and the point is never moved.")).stated()
+
+
 class BareGeoclawWorkflow(BareWorkflow):
     engine = "geoclaw"
+
+    @cached_property
+    def interface(self) -> Interface:
+        return Interface(GeoclawWorkflow, self.steering, (
+            Input(name="storm_name", type=str, desc=(
+                "The name of the storm, as the IBTrACS archive spells it: 'IKE', 'KATRINA'. With the season it picks the "
+                "one best track whose wind and pressure drive the run.")),
+            Input(name="season", type=int, bounds=(1842, 2100), units="year", desc=(
+                "The season (calendar year) of the storm; names are reused across years.")),
+            _SEED,
+            Input(name="level1_cell_m", type=float, units="m", desc=(
+                "The level-1 cell edge along a meridian, in metres. The user's lever for how coarse the open sea is, "
+                "and nothing refuses one.")),
+            Input(EXTENT, name="extent"),
+            Input(name="deep_bed", geometry="raster", desc=(
+                "The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the "
+                "run's vertical frame; unstated, ETOPO 2022 is fetched over the grid.")),
+            Input(name="initial_surface", desc=(
+                "A water surface the run opens at, as a raster of surface elevation on the run's vertical frame: "
+                "a source stated by the sea surface it raises, beside the sea-floor rupture; unstated, the sea opens flat.")).stated(),
+            Input(EXTENT, name="source"),
+            Input(EXTENT, name="approach"),
+            Input(DOMAIN, name="domain"),
+            Input(BED, name="bed", desc=(
+                "The fine rung of the bed over the deep one: ONE bathymetry or survey raster, or a layer name, on the "
+                "run's vertical frame - the engine takes the finest surface at each point, so the bed takes one surface; "
+                "unfilled, the run matches a source of bathymetry.")),
+        ), vocabulary=VOCABULARY, produced=("finite_fault", "sift_unit_sources", "storm_tracks"))
 
     def judged(self, state: Fill) -> dict[str, Verdict]:
         refused = super().judged(state)

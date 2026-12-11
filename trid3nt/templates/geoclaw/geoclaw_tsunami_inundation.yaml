@@ -1,0 +1,138 @@
+model: geoclaw
+values:
+  level1_cell_m: 7421.333333333333
+  domain:
+    find:
+      at:
+        ref: seed
+  bed:
+    find:
+      data_class: bathymetry
+  deep_bed:
+    find:
+      data_class: bathymetry
+      region:
+        ref: extent
+    fetch:
+      source: fetch_etopo
+      surface: relief
+  sea_level_datum:
+    value: MHW
+    reason: the tidal datum the topography is shifted onto, so that its sea level 0 is this datum
+  rise_shape:
+    value: quadratic
+    reason: the nearest of the engine's two rise shapes to a finite-fault file's asymmetric-cosine slip velocity (smooth, zero slope at both ends); a kinematic rupture that names its own rise_shape keeps it
+  mesh_recipe:
+    TSUNAMI_MESH: null
+  CLAW_NUM_AUX: 3
+  CLAW_CAPA_INDEX: 2
+  CLAW_NUM_WAVES: 3
+  CLAW_LIMITER:
+    value:
+    - 4
+    - 4
+    - 4
+    reason: the MC limiter
+  CLAW_USE_FWAVES: true
+  CLAW_SOURCE_SPLIT: 1
+  CLAW_DIMENSIONAL_SPLIT:
+    value: 0
+    reason: unsplit
+  CLAW_BC_LOWER:
+    value:
+    - 1
+    - 1
+    reason: extrapolate
+  CLAW_BC_UPPER:
+  - 1
+  - 1
+  CLAW_DT_INITIAL: 0.2
+  CLAW_CFL_DESIRED: 0.85
+  CLAW_STEPS_MAX: 5000
+  CLAW_VERBOSITY: 1
+  AMR_AUX_TYPE:
+  - center
+  - capacity
+  - yleft
+  AMR_REGRID_INTERVAL: 3
+  AMR_REGRID_BUFFER_WIDTH: 2
+  AMR_VERBOSITY_REGRID: 0
+  REFINEMENT_VARIABLE_DT_REFINEMENT_RATIOS: true
+  DTOPO_DT_MAX_DTOPO: 0.2
+  QINIT_VARIABLE_ETA_INIT: true
+  GEO_COORDINATE_SYSTEM:
+    value: 2
+    reason: the sea in lon/lat metres, without the Coriolis force
+  GEO_GRAVITY: 9.81
+  GEO_CORIOLIS_FORCING: false
+  GEO_FRICTION_DEPTH: 200.0
+  GEO_SPEED_LIMIT: 20.0
+  CLAW_TFINAL:
+    value: 3600.0
+    reason: one hour from the rupture, the fixed grids alone written
+  CLAW_NUM_OUTPUT_TIMES: 0
+  CLAW_OUTPUT_T0: false
+  CLAW_OUTPUT_FORMAT:
+    value: 2
+    reason: binary32
+  FGMAX_NUM_FGMAX_VAL: 2
+  Topography:
+  - surface:
+      ref: deep_bed
+  - surface:
+      ref: bed
+  SiftFault:
+    value:
+      unit_sources:
+        ref: sift_unit_sources
+      slips:
+        acsza57: 35.0
+        acszb57: 35.0
+        acsza58: 10.0
+        acszb58: 33.0
+        acsza59: 10.0
+        acszb59: 24.0
+        acsza60: 30.0
+        acszb60: 30.0
+      spacing: 0.002777777777777778
+      buffer: 1.0
+      times:
+      - 0.0
+    reason: the NOAA SIFT unit sources of the Region 2 rupture and the slip in metres on each, built as a SiftFault
+  InitialSurface:
+    surface:
+      ref: initial_surface
+  FixedGrids:
+    value:
+      extent:
+        ref: domain
+      interval: 120.0
+      tstart_max: 0.0
+      dt_check: 10.0
+      arrival_tol: 0.2
+      interp_method: 0
+    reason: the products on the finest cells of the coast, a frame every two minutes, the maxima watched from the rupture
+  review_title: Review the grid, the rupture and the sea level
+search:
+  summary: A TSUNAMI from a sea-floor rupture across the open sea to a coast, and how far inland and how deep it floods,
+    with the wave's arrival time and the water level at a gauge.
+  routing: 'THE tool for "how far inland would a tsunami reach", "when does it arrive", "how deep does it flood", "run a
+    Cascadia tsunami at this beach". GeoClaw, depth-averaged shallow water on adaptively refined grids in lon/lat: a level-1
+    grid over `extent`, refined toward `approach`, the rupture''s `source` and the `domain` coast, finest there from the
+    start; the sea floor moves by the NOAA SIFT unit sources the template slips (the GeoClaw tutorial''s Cascadia scenario),
+    over the fetched finest bed at `domain` with ETOPO 2022 under it; the sea stands at the mean high water NOAA VDatum
+    measures at `seed`. State `extent`, `source`, `approach`, `domain`, `seed` (a point on the water) and `event_time`.'
+  not_for: river or rain flooding, storm surge from a hurricane, a dam break, groundwater or a tide-only question
+  returns: 'On success the run''s record (a `LayerURI`): the maximum depth, speed, surface and arrival time, the maximum
+    onshore depth, and the depth, surface and onshore depth at every fgout frame, plus the gauge''s surface and depth charted.
+    On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - tsunami inundation at Copalis Beach
+  - how far inland would a Cascadia tsunami reach
+  - run GeoClaw for a tsunami from a subduction zone earthquake and map the flooding on the coast
+  - when does the tsunami wave arrive at the shore and how deep does it get on land
+  - simulate a tsunami with adaptive mesh refinement from the earthquake to the beach
+  - maximum tsunami flow depth and arrival time map for a coastal town
+  - a tsunami from a SIFT unit source scenario flooding a coastline
+  - map the tsunami flooding depth on the shore
+  - what does the sea floor deformation of a subduction earthquake do to the coast

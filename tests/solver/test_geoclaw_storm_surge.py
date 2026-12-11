@@ -21,13 +21,16 @@ from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.engines.geoclaw.authoring import grid_keywords, serialize
 from trid3nt.engines.geoclaw.authoring.staged_check import check_staged_run
 from trid3nt.engines.geoclaw.modules import GEO
-from trid3nt.templates.geoclaw.storm_surge import storm_surge as template
+from trid3nt.entries import CATALOGS
 from trid3nt.runtime.sheet import fill
 
 _STORM = Path(__file__).with_name("test_geoclaw_storm.py")
 _spec = importlib.util.spec_from_file_location("geoclaw_storm_fixes", _STORM)
 _fixes = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_fixes)
+
+_WORKFLOW = CATALOGS["template"]["geoclaw_storm_surge"].fn.workflow
+template = _WORKFLOW.template
 
 _BOX = (-99.0, 8.0, -70.0, 32.0)
 _COAST = (-95.2, 29.0, -94.4, 29.7)
@@ -36,8 +39,8 @@ _COAST = (-95.2, 29.0, -94.4, 29.7)
 def _grid(tmp_path):
     ops = [mesh_op("flagregion", name="Region_domain", minlevel=1, maxlevel=4, t1=-1.0e9, t2=1.0e9, extent=_BOX),
            mesh_op("flagregion", name="Region_coast", minlevel=5, maxlevel=5, t1=-1.0e9, t2=1.0e9, extent=_COAST)]
-    return MeshSession(tool.build_mesh(mesher="claw_grid", extent=_BOX, resolution_m=template._LEVEL1_M,
-                                       build={"refinement_ratios": template._RATIOS}, ops=ops), workdir=tmp_path).accept()
+    return MeshSession(tool.build_mesh(mesher="claw_grid", extent=_BOX, resolution_m=_WORKFLOW.input("level1_cell_m").default,
+                                       build=template.MESH.build, ops=ops), workdir=tmp_path).accept()
 
 
 def _sheet(tmp_path, **over):
@@ -97,7 +100,7 @@ def test_a_model_stated_by_clawpacks_name_is_written_as_its_code_and_demaria_is_
 
 def test_the_template_reads_only_inputs_it_declares_and_states_no_sea_level():
     steering = template.STEERING
-    declared = {name for name in vars(template.INPUTS) if not name.startswith("_")}
+    declared = {row.name for row in _WORKFLOW.inputs}
     read = set(steering.named()) - {"deep_bed_offset", "storm_tracks"}
 
     assert read <= declared, read - declared

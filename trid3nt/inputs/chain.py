@@ -67,7 +67,8 @@ class Link:
         head = self.head
         if self.kind == "fetch":
             return head
-        options = {"data_class": row.data_class, "of": row.observes, "at": head.options.get("at")}
+        options = {"data_class": row.data_class, "of": row.observes, "at": head.options.get("at"),
+                   **({} if row.geometry is None else {"geometry": row.geometry})}
         if row.slot is not None and row.slot.record:
             options.update({key: head.options[key] for key in ("when", "every", "measured") if key in head.options})
         return replace(head, options=options)

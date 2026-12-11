@@ -15,8 +15,9 @@ from trid3nt.engines.geoclaw import workflow
 from trid3nt.engines.geoclaw.authoring import restart
 from trid3nt.engines.geoclaw.errors import GeoclawError
 from trid3nt.engines.geoclaw.modules import GEO
-from trid3nt.templates.geoclaw.tsunami_inundation import tsunami_inundation as template
+from trid3nt.entries import CATALOGS
 
+template = CATALOGS["template"]["geoclaw_tsunami_inundation"].fn.workflow.template
 _WORKER = Path(__file__).resolve().parents[2] / "workers" / "geoclaw" / "entrypoint.py"
 _spec = importlib.util.spec_from_file_location("geoclaw_entrypoint_restart", _WORKER)
 _entry = importlib.util.module_from_spec(_spec)
