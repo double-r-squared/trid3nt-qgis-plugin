@@ -18,8 +18,9 @@ from trid3nt.runtime.module import SlotRefused
 from trid3nt.engines.telemac.authoring.boundaries import (
     LIQUID_BOUNDARIES_FILENAME)
 from trid3nt.engines.telemac.modules.tomawac import RESULT_FILENAME
-from trid3nt.templates.telemac.wave_driven_currents import (
-    wave_driven_currents as template)
+from seated import template_tool
+
+template = template_tool("tomawac_wave_driven_currents").workflow.template
 from trid3nt.engines.telemac.workflow import run_bodies
 from seated import value_inputs, row_inputs
 
@@ -118,7 +119,8 @@ def test_the_wave_deck_is_solved_on_the_hosts_own_mesh():
     assert stated["BOUNDARY_CONDITIONS_FILE"] == \
         template.STEERING.BOUNDARY_CONDITIONS_FILE
     assert stated["ED_RESULTS_FILE"] == RESULT_FILENAME
-    assert template.RESULTS == (template.STEERING.RESULTS_FILE, RESULT_FILENAME)
+    assert template.STEERING.RESULTS_FILE == "t2d_coast.slf"
+    assert stated["ED_RESULTS_FILE"] == RESULT_FILENAME
 
 
 def test_the_breaking_is_on_because_the_breaking_is_the_forcing():

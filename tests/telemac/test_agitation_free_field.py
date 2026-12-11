@@ -71,7 +71,7 @@ def test_a_reflection_without_its_structure_or_the_reverse_refuses(
 
 
 def _recipe(untaken):
-    from trid3nt.templates.telemac.agitation.agitation import MESH
+    from trid3nt.engines.telemac.bare import HARBOUR_MESH as MESH
 
     env = SimpleNamespace(data={}, run={
         "domain": "domain-uri", "mesh_resolution_m": None, "mesh_grade": 0.2,

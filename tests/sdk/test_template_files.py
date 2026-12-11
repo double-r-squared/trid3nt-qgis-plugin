@@ -16,7 +16,8 @@ from trid3nt_contracts.template_file import TemplateFile
 
 _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
-          "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover")
+          "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover",
+          "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:
@@ -227,3 +228,33 @@ def test_river_sources_and_result_files_keep_their_declarations():
     assert (sag.source.point, sag.source.continues) == ("outfall_coords", True)
     assert oil.source.point == "release"
     assert "ASCII_DROGUES_FILE" in T2D.RESULT_FILES
+
+@pytest.mark.parametrize("name", ["artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow"])
+def test_wave_and_3d_templates_expand_from_engine_interfaces(name):
+    from trid3nt import templates
+
+    doc = templates.document(name)
+    assert templates._interface(doc.model)
+    assert templates.source(name)
+
+
+def test_wave_declarations_keep_their_staged_names_and_vertical_sensitivity():
+    from trid3nt.templates import get
+    from trid3nt.engines.telemac.modules.telemac3d import T3D
+    from trid3nt.engines.telemac.workflow import Measured
+
+    names = {
+        "artemis_harbor_agitation": "art_agitation.cas",
+        "tomawac_nearshore_waves": "tom_nearshore.cas",
+        "tomawac_wave_driven_currents": "t2d_wave_driven.cas",
+    }
+    for name, filename in names.items():
+        workflow = get(name).fn.workflow
+        assert workflow.template.STEERING_FILE == filename
+    harbour = get("artemis_harbor_agitation").fn.workflow
+    assert {m.name for m in harbour._declared(Measured)} == {"footprint", "settled", "transect"}
+    assert harbour.input("structure").stated_only
+    vertical = get("telemac3d_stratified_flow").fn.workflow
+    assert vertical.sensitivity.lever == "NUMBER_OF_HORIZONTAL_LEVELS"
+    assert vertical.template.STEERING.ASSERTED["ED_RESULT_FILE"] == "res2d_basin.slf"
+    assert "ED_RESULT_FILE" in T3D.RESULT_FILES

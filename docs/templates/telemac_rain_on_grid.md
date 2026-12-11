@@ -14,14 +14,13 @@ How much RUNOFF a storm produces from the catchment a point drains, as an outlet
 
 | row | produced by | what it is | datum |
 |---|---|---|---|
-| `domain` | matched on a need for hydrography | the closed polygon this run solves over, as a uri, a layer name or a drawn shape; unfilled, the run matches a source of hydrography. | - |
+| `domain` | supplied by the caller | the closed polygon this run solves over, as a uri, a layer name or a drawn shape. | - |
 | `bed` | matched on a need for terrain | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of terrain. | - |
 | `rivers` | matched on a need for hydrography | the hydrography this run reads, as a uri or a layer name; unfilled, the run matches a source of hydrography. | - |
 | `landcover` | matched on a need for land cover | the land cover this run reads, as a uri or a layer name; unfilled, the run matches a source of land cover. | - |
 | `curve_numbers` | matched on a need for soil | the soil this run reads, as a uri or a layer name; unfilled, the run matches a source of soil. | - |
 | `rain` | matched on a need for precipitation series | a precipitation record, a clocked Series or Rain.every(step_s, depths_mm), or DesignStorm(mm_per_day, hours=None); unfilled, the run matches a source of precipitation series. | - |
 | `mesh` | supplied by the caller | a mesh this case already built, as its uri or its layer name, solved on in place of the one the run would build; the user may state one; unstated, the run builds its own. | - |
-| `banks` | supplied by the caller | Leave unset unless the user hands the water surface of the reach: a polygon layer the reach is cut square from, used as it is in place of the mapped water surface the run would fetch | - |
 
 ## The inputs
 
@@ -36,5 +35,4 @@ The values the template declares. `desc` is what the model reads when it fills o
 | `mesh_max_edge_m` | m | 300.0 | Coarsest triangle edge, reached far from the channels on the hillslopes |
 | `event_time` | - | required | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `vertical_frame` | - | NAVD88 | Vertical datum the bed's elevations are counted from, and with them the level over it. A source published on another frame reaches this one through a measured offset, and a pair nobody publishes an offset between refuses by name |
-| `reach_length_km` | km | optional | Leave unset unless the user names a reach length; the template's own span is used. How far downstream of the release or seed point the domain reaches, in km, greater than 0; the line's own end cuts a longer one short. A longer reach is a bigger mesh and a longer solve. This template reaches 15 km |
 

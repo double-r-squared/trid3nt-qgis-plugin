@@ -1,0 +1,131 @@
+model: telemac2d
+values:
+  extent:
+    find:
+      geometry: rectangle
+  domain:
+    find:
+      data_class: hydrography
+      kind: coastline
+      geometry: polyline
+  bed:
+    find:
+      data_class: bathymetry
+  wave:
+    find:
+      data_class: wave series
+      at:
+        ref: seed
+  level:
+    find:
+      data_class: water level series
+  observe:
+    find:
+      data_class: wave series
+      of: WAVE HEIGHT HM0
+  open_depth_threshold_m: -12.0
+  mesh_recipe:
+    COAST_MESH: null
+  steering_file: t2d_wave_driven.cas
+  GEOMETRY_FILE: coast.slf
+  BOUNDARY_CONDITIONS_FILE: coast.cli
+  RESULTS_FILE: t2d_coast.slf
+  TIME_STEP:
+    value: 1.0
+    reason: both decks march this clock
+  DURATION: 3600.0
+  GRAPHIC_PRINTOUT_PERIOD: 60
+  LISTING_PRINTOUT_PERIOD: 60
+  LAW_OF_BOTTOM_FRICTION:
+    value: 5
+    reason: Nikuradse; the coefficient is a grain roughness in metres
+  FRICTION_COEFFICIENT:
+    value: 0.05
+    reason: Nikuradse; the coefficient is a grain roughness in metres
+  TYPE_OF_ADVECTION:
+  - 1
+  - 5
+  SUPG_OPTION:
+  - 0
+  - 0
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-06
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  TREATMENT_OF_NEGATIVE_DEPTHS:
+    value: 1
+    reason: the swash dries and wets every wave
+  MASS_BALANCE: true
+  boundaries:
+    Boundaries:
+      tracers: []
+  coupling:
+  - WAC.wave:
+      geometry: coast.slf
+      boundary: coast.cli
+      TIME_STEP: 60.0
+      NUMBER_OF_TIME_STEP: 60
+      NUMBER_OF_DIRECTIONS: 24
+      NUMBER_OF_FREQUENCIES: 25
+      MINIMAL_FREQUENCY: 0.04
+      TYPE_OF_BOUNDARY_DIRECTIONAL_SPECTRUM: 6
+      DEPTH_INDUCED_BREAKING_DISSIPATION: 1
+      BOTTOM_FRICTION_DISSIPATION: 1
+  COUPLING_PERIOD_FOR_TOMAWAC:
+    value: 60
+    reason: in host steps
+  review_title: Review the sea state, the tide and the water they drive
+outputs:
+  reads:
+  - chart:
+      series:
+      - M
+      - at:
+          ref: observe
+  - chart:
+      series:
+      - HM0
+      - at:
+          ref: observe
+        module: tomawac
+  captions:
+    M: current speed
+    U: current along x
+    V: current along y
+    HM0: significant wave height
+    BETA: breaking rate
+    wave: a sea state
+    level: the tide the open edge holds, over the run's window
+    observe: the matched buoy
+  sensitivity:
+  - - current_speed
+    - peak
+search:
+  summary: 'WAVE-DRIVEN CURRENTS: the current breaking waves drive along the shore - how fast and which way.'
+  routing: 'THE tool for "how strong is the longshore current here", "which way does the surf push along this beach",
+    "what current do these waves set up". TELEMAC-2D over the water the window is cut to at the coastline, COUPLED
+    to TOMAWAC on the same mesh: the waves break, the gradient of their radiation stress enters the momentum equation,
+    and the resulting current is the answer. The wave edge is forced at a sea state a buoy MEASURED; the water stands
+    at a gauge''s tide. Both fields on one mesh, animated, the speed and the wave height charted at a matched buoy.
+    Deck opinions, by keyword: TIME STEP, DURATION, COUPLING PERIOD FOR TOMAWAC, and the wave deck''s under `tomawac:`.
+    Supply the window, `seed`, `event_time`.'
+  not_for: the waves alone, with no current solved (`tomawac_nearshore_waves`); agitation behind a breakwater (`artemis_harbor_agitation`);
+    a current with no waves in it
+  returns: 'On success the run''s record (a `LayerURI`): every variable TELEMAC-2D wrote and every variable TOMAWAC
+    wrote, styled on one mesh layer and animated, plus the current speed and the wave height charted at the matched
+    buoy''s site. A coast the swell reaches head-on charts a small longshore speed, which is what that place did
+    in that hour. On failure a dict with `status="error"` + `error_code`.'
+  queries:
+  - how strong is the longshore current under this swell
+  - which way does the surf push the water along this beach
+  - what current do the breaking waves set up here
+  - littoral drift along this shoreline during the swell
+  - model the current the waves drive down the coast
+  - wave forcing on the nearshore circulation at this beach
+  - how fast does the water run parallel to shore in the surf zone
+  - couple the wave field to the hydrodynamics over this shoreface
+  - radiation stress driven flow along the beach
+  - what the swell does to the water motion at this stretch of shore

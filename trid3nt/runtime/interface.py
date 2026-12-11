@@ -12,9 +12,11 @@ from trid3nt.inputs.point import Point, point_input
 from trid3nt.mesh.recipe import input_names
 
 from .workflow import Workflow
+from .resolution import SensitivityDecl
 
 FIELDS = {
     "mesh_recipe": "MESH",
+    "steering_file": "STEERING_FILE",
     "outputs": "OUTPUTS",
     "captions": "CAPTIONS",
     "review_title": "REVIEW_TITLE",
@@ -33,6 +35,7 @@ class Interface:
     attachments: frozenset[str] = frozenset()
     #: Where each callable and mesh recipe a template document names is imported from, by name.
     vocabulary: Mapping[str, str] = MappingProxyType({})
+    sensitivity_lever: str = "mesh_resolution_m"
 
     def row(self, name: str) -> Input | None:
         return next((row for row in self.rows if row.name == name), None)
@@ -62,6 +65,19 @@ class Interface:
             else:
                 keywords[self.body.identify(name)] = value
         steering = type("Steering", (self.body,), keywords)
+        extras = self.extras({**steering.ASSERTED, "_workflow_name": metadata.name}) if self.extras else {}
+        def names(value: Any) -> set[str]:
+            if isinstance(value, str):
+                return {value}
+            if isinstance(value, Mapping):
+                return set().union(*(names(item) for item in value.values()))
+            return set()
+
+        for extra in extras.values():
+            selected.update(names(getattr(extra, "reads", {})))
+            point = getattr(extra, "point", None)
+            if isinstance(point, str):
+                selected.add(point)
         selected.update(steering.named())
         if fields["MESH"] is not None:
             selected.update(input_names(fields["MESH"]))
@@ -75,9 +91,11 @@ class Interface:
         declaration = ModuleType(template.__name__)
         vars(declaration).update(__file__=template.__file__, STEERING=steering, INTERFACE=self,
                                  ASSIGNMENTS=dict(values), COUPLED_KEYWORDS=coupled, **fields)
-        if self.extras is not None:
-            vars(declaration).update(self.extras(steering.ASSERTED))
+        vars(declaration).update(extras)
+        sensitivity = fields.get("SENSITIVITY", ())
+        if not isinstance(sensitivity, SensitivityDecl):
+            sensitivity = SensitivityDecl(sensitivity, lever=self.sensitivity_lever)
         return self.workflow(
             metadata=metadata, inputs=inputs, template=declaration,
-            sensitivity=fields.get("SENSITIVITY", ()),
+            sensitivity=sensitivity,
             coerce=tuple(point_input(row, metadata.name) for row in inputs if row.type is Point))

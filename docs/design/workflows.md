@@ -1,6 +1,6 @@
 # Workflows - a template over one engine module
 
-A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. The bare interface owns the input types,
+A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. Wave and 3D templates use their engine interfaces and named coastal mesh recipes; the steering filename is a stated run value and the TELEMAC-3D interface uses its horizontal-level count as the sensitivity lever. The bare interface owns the input types,
 coercions, measurements and presets used by its pieces. A value script assigns searches, native keywords and output reads on that interface. The library loads the script as a namespace
 for the engine workflow and reads its routing prose and queries from the adjacent YAML file. A FILL puts a value
 into each input, which ACCEPTS it or REJECTS it naming the remedy; a READY fill
@@ -579,15 +579,14 @@ over it - are read on it. A depth-below-datum raster is converted visibly with `
 before ingestion. A level on another frame reaches it through a shift somebody
 MEASURED, in one order: the shift the source
 publishes about itself (a district's project datum is stated in the
-survey's own metadata, and no service serves it), else the offset the
-RUNTIME declares as a row on `fetch_vertical_datum_offset`, between
+survey's own metadata, and no service serves it), else the offset
+`to_datum` measures (`inputs/datum_offset.py`), between
 the two frames and at a point the OWING SOURCE has data at: the point of
 that source's own footprint nearest the question's seed, the seed itself
 where it lies inside that footprint, never a box's centre or a polygon's
 centroid. One point stands for the whole source, because a datum relation
-is a shift and not a field, and the row states WHICH point it was asked
-at. That row is journaled like any other producer, and the slot's
-coercion reads its value and fetches nothing. A pair nothing measures
+is a shift and not a field, and the layer's note states WHICH point it was
+measured at and by whom. The run journals the measurement. A pair nothing measures
 refuses naming BOTH frames rather than laying one over the other, and a
 footprint the service reaches nowhere refuses naming the point. A
 refusal that is coverage - no region stands over the point, VDatum's

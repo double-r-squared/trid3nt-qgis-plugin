@@ -85,7 +85,7 @@ def test_the_mesh_is_cut_from_the_domain_polygon_and_not_from_a_box():
     """The domain polygon's own edge IS the shoreline every sizing function
     measures, so the recipe hands the mesher that polygon; a box is not a domain
     and the mesher refuses one by name."""
-    from trid3nt.templates.telemac.agitation.agitation import MESH
+    from trid3nt.engines.telemac.bare import HARBOUR_MESH as MESH
 
     assert MESH.extent == "domain"
     set_bed = next(op for op in MESH.ops if op.fn == "set_bed")

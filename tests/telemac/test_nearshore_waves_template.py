@@ -83,8 +83,7 @@ def test_the_boundary_keywords_read_the_slot_by_name():
     """Three separate keywords, each reading the value the wave slot's ingestion
     made for it: a height as measured, a FREQUENCY off the period, and the
     bearing the waves run TOWARD. The deck states no conversion of its own."""
-    from trid3nt.templates.telemac.nearshore_waves import (
-        nearshore_waves as template)
+    template = _workflow().template
 
     deck = template.STEERING
     assert "BOUNDARY_SIGNIFICANT_WAVE_HEIGHT" not in deck.ASSERTED
@@ -99,12 +98,11 @@ def test_the_boundary_keywords_read_the_slot_by_name():
 def test_the_seaward_edge_is_opened_so_the_spectrum_has_somewhere_to_enter():
     """A wave run whose whole rim is wall is a domain no sea state can reach, so
     the recipe designates every ocean stretch of the outline open."""
-    from trid3nt.templates.telemac.nearshore_waves import (
-        nearshore_waves as template)
+    template = _workflow().template
 
     ops = {op.fn: op for op in template.MESH.ops}
     assert "set_bed" in ops
-    assert template.MESH_ON == "domain"
+    assert template.MESH.extent == "domain"
     # THE DECK STATES THE DEPTH, never the library. The library's own default is
     # set for a shelf-scale domain and is deeper than every node of a nearshore
     # window, so inheriting it opens nothing and walls the whole rim.
@@ -187,8 +185,7 @@ def test_what_the_template_places_is_the_module_s_own_rows():
     """Every read this template places is one variable TOMAWAC wrote, so nothing
     here is a template's arithmetic over the engine's - and each stands at the
     matched buoy, never at the buoy the boundary was forced with."""
-    from trid3nt.templates.telemac.nearshore_waves import (
-        nearshore_waves as template)
+    template = _workflow().template
 
     for token in ("HM0", "TPD", "DMOY", "BETA", "DBR"):
         assert token in WAC.MODULE_OUTPUT
@@ -220,8 +217,7 @@ def test_the_buoy_is_held_by_the_fill_that_fills_its_spectrum_printout():
 
 def test_every_charted_variable_is_captioned():
     """A chart titled by a token nobody named is a picture a reader cannot read."""
-    from trid3nt.templates.telemac.nearshore_waves import (
-        nearshore_waves as template)
+    template = _workflow().template
 
     assert all((p.variable or p.kind) in template.CAPTIONS
                for p in template.OUTPUTS)
@@ -289,8 +285,7 @@ def test_the_spectrum_printout_fills_nothing_where_the_mesh_does_not_hold_the_bu
     punctual file is named either: all three keywords travel together, and a
     point the mesh does not hold reads as the miss it is."""
     from trid3nt.inputs.point import Point, as_utm
-    from trid3nt.templates.telemac.nearshore_waves import (
-        nearshore_waves as template)
+    template = _workflow().template
 
     cx, cy = as_utm(Point(-75.714, 36.200), 32618)
     far = _buoy(lon=-122.0, lat=45.0)
@@ -304,8 +299,7 @@ def test_the_spectrum_printout_fills_nothing_where_the_mesh_does_not_hold_the_bu
 
 
 def _deck():
-    from trid3nt.templates.telemac.nearshore_waves import (
-        nearshore_waves as template)
+    template = _workflow().template
 
     return template.STEERING
 

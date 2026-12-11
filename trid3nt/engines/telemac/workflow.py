@@ -635,6 +635,11 @@ class TelemacWorkflow(Workflow):
         # One tag for the run: every card edit re-stages into the same directory and prefix.
         run_id = new_ulid()
         prefix = self._states("PREFIX", "telemac")
+        if getattr(self.template, "INTERFACE", None):
+            if self.steering.MODULE != "telemac2d":
+                prefix = self.steering.MODULE
+            elif self._states("STEERING_FILE", ""):
+                prefix = "t2d"
         keywords = self._segment(run, keywords, state.carried)
 
         async def write(sheet: TelemacSheet) -> None:
@@ -699,7 +704,7 @@ class TelemacWorkflow(Workflow):
             solved = await stage(
                 "solve", run_sheet, sheet=run["sheet"], staged=deck.staged,
                 settled=run[_SETTLED], dispatch=_DISPATCH,
-                display=self._states("DISPLAY_FILE", ""),
+                display=self._states("DISPLAY_FILE", "") or self.steering.ASSERTED.get("ED_RESULT_FILE", ""),
                 moment=run.get(EVENT_TIME.name))
         except SolveStopped as stop:
             await self.stopped(stop, run, products)

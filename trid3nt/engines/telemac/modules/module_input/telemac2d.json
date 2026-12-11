@@ -7315,6 +7315,14 @@
       "cover_threshold": {
         "desc": "Fraction of the surface under ice, 0 to 1, that counts as frozen over - the cover chart draws it as a reference line beside the series. A reporting threshold, not a physical constant: half the surface by default",
         "type": "float"
+      },
+      "open_depth_threshold_m": {
+        "bounds": [
+          -200.0,
+          -1.0
+        ],
+        "desc": "How deep a boundary stretch must reach for it to be designated the OPEN edge the measured sea state enters through; every stretch that reaches it opens, and a window where none does has no edge for the spectrum and refuses",
+        "units": "m"
       }
     },
     "telemac_water_temperature": {

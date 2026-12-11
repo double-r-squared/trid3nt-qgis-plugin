@@ -1,0 +1,79 @@
+model: artemis
+values:
+  extent:
+    find:
+      geometry: rectangle
+  domain:
+    find:
+      data_class: hydrography
+      kind: coastline
+      geometry: polyline
+  bed:
+    find:
+      data_class: bathymetry
+  mesh_grade: 0.2
+  barrier_width_m: 20.0
+  transect_length_m: 1500.0
+  open_depth_threshold_m: -12.0
+  mesh_recipe:
+    HARBOUR_MESH: null
+  steering_file: art_agitation.cas
+  GEOMETRY_FILE: harbour.slf
+  BOUNDARY_CONDITIONS_FILE: artemis.cli
+  RESULTS_FILE: res_agitation.slf
+  INITIAL_CONDITIONS: CONSTANT ELEVATION
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER:
+    value: 4000
+    reason: an elliptic solve this size outruns the dictionary iteration ceiling
+  WAVE_PERIOD: 8.0
+  DIRECTION_OF_WAVE_PROPAGATION:
+    value: 90.0
+    reason: trigonometric from +x, so 90 travels north; the transect is read along it
+  incident_wave:
+    IncidentWave:
+      measured: settled
+      height_m:
+        ref: wave_height_m
+      reflection_coef:
+        ref: reflection_coef
+  review_title: Review the incident wave, the structure and the mesh
+outputs:
+  reads:
+  - chart:
+      profile:
+      - KD
+      - along: transect
+        within_m:
+          ref: mesh_resolution_m
+  captions:
+    KD: agitation coefficient
+  sensitivity:
+  - - agitation_coefficient
+    - peak
+search:
+  summary: The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a declared structure or free-field.
+  routing: 'THE tool for "does this breakwater shelter the berths", "how much does swell amplify inside this harbour",
+    "wave agitation / tranquility in the basin". ARTEMIS phase-RESOLVING elliptic mild-slope (Berkhoff) over a mesh
+    cut from the real shoreline, the structure punched out and the seaward stretches open: fringes and standing
+    waves are the answer, not an average. Wave: `WAVE PERIOD` 8 s, `DIRECTION OF WAVE PROPAGATION` 90 deg (trig
+    from +x) - set either by name. `structure=` a breakwater layer (`fetch_osm_features`) or a drawn line, with
+    its `reflection_coef`; leave both out for the free field. Give `domain=` the water as an outline or a polygon
+    layer, or `extent=` a rectangle the coastline cuts into water.'
+  not_for: the offshore SEA STATE or fetch-limited wind-wave growth; coastal storm-tide flooding; a tracer released
+    into a river channel
+  returns: 'On success the run''s record (a `LayerURI`): every variable its module wrote, styled on one mesh layer,
+    animated where it varies, the derived agitation coefficient Kd = Hs/H0 among them, plus the Kd profile through
+    a stated structure charted. The Kd field peaks on a standing wave against the domain''s own open boundary as
+    often as inside the harbour, so read the transect chart and the field behind the structure. On failure a dict
+    with `status="error"` + `error_code`.'
+  queries:
+  - how much does incoming swell amplify inside this harbour basin
+  - wave agitation and tranquility behind the breakwater in the marina
+  - does this breakwater shelter the berthing area from wave energy
+  - diffraction of waves around a breakwater tip into the sheltered lee
+  - where does diffracted wave energy still reach behind the harbour breakwater
+  - agitation coefficient Kd inside the small-craft harbour under a storm swell
+  - does the mole I drew shelter the basin behind it from the swell
+  - phase-resolving harbour wave agitation to complement the TOMAWAC spectral field
+  - how much does swell amplify inside this basin with no breakwater at all
+  - free-field wave agitation and resonance in the marina before any structure is built

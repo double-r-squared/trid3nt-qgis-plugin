@@ -6,10 +6,6 @@ from pathlib import Path
 FILE_TEMPLATES = {path.stem: path for path in sorted((Path(__file__).parent / "templates").glob("*/*.yaml"))}
 
 TEMPLATES = (
-    ("artemis_harbor_agitation", "trid3nt.templates.telemac.agitation.agitation"),
-    ("tomawac_nearshore_waves", "trid3nt.templates.telemac.nearshore_waves.nearshore_waves"),
-    ("tomawac_wave_driven_currents", "trid3nt.templates.telemac.wave_driven_currents.wave_driven_currents"),
-    ("telemac3d_stratified_flow", "trid3nt.templates.telemac.stratified_flow.stratified_flow"),
     ("modflow_plume", "trid3nt.templates.modflow.plume.plume"),
     ("geoclaw_tsunami_inundation", "trid3nt.templates.geoclaw.tsunami_inundation.tsunami_inundation"),
     ("geoclaw_storm_surge", "trid3nt.templates.geoclaw.storm_surge.storm_surge"),

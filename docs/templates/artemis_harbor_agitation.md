@@ -14,10 +14,10 @@ The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a decl
 
 | row | produced by | what it is | datum |
 |---|---|---|---|
-| `extent` | supplied by the caller | NOT needed when `domain=` is filled - this is the other way to say where the water is. A rectangle over the harbour as a LAYER (a uri or a file, not four numbers): the mapped coastline divides it and the water it leaves IS the domain. A box a coastline way crosses without closing divides nothing and refuses by name rather than meshing a shape nobody cut. | - |
-| `domain` | matched on a need for hydrography | A harbour approach, a marina basin, or any water a structure shelters. Its own edge is the SHORELINE the mesh is sized against, so a rough outline is enough; unfilled, the extent above is cut instead. | - |
-| `bed` | matched on a need for bathymetry | That producer is the measured bathymetry under the domain - the surveyed sea floor the wave refracts over, matched to this water and laid rung by rung. Hand it your own survey raster, a layer of soundings, or a depth in metres for a basin nobody has sounded. | - |
-| `structure` | supplied by the caller | The barrier the question is about, as a polyline LAYER (the uri or handle from fetch_osm_features feature='breakwaters', or any line layer the user has) or a drawn/typed line as [[lon, lat], ...]. Producer-less BY DESIGN - this tool will never go and find a structure you did not name. Stated, it is cut out of the water domain at `barrier_width_m` and its faces reflect `reflection_coef` of the incident energy, which must be stated with it. Unstated, the basin is solved free-field: no obstacle, nothing reflects, and no transect is charted. | - |
+| `extent` | supplied by the caller | a rectangle layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
+| `domain` | matched on a need for hydrography | the closed polygon this run solves over, as a uri, a layer name or a drawn shape; unfilled, the run matches a source of hydrography. | - |
+| `bed` | matched on a need for bathymetry | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of bathymetry. | - |
+| `structure` | supplied by the caller | a polyline layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
 | `mesh` | supplied by the caller | a mesh this case already built, as its uri or its layer name, solved on in place of the one the run would build; the user may state one; unstated, the run builds its own. | - |
 
 ## The inputs
@@ -28,11 +28,11 @@ The values the template declares. `desc` is what the model reads when it fills o
 |---|---|---|---|
 | `wave_height_m` | m | required | Incident wave height H0 on the designated liquid boundary; Kd is measured against it, so it sets the scale of every narrated height |
 | `reflection_coef` | - | optional | The declared structure's reflection coefficient: 1 fully reflecting (a vertical quay), 0 fully absorbing (a rubble slope). Stated with a structure and only with one; every other solid face is the absorbing shore |
-| `mesh_resolution_m` | m | optional | Finest triangle edge, used at the shoreline and around the structure. THE granularity lever: a phase-resolving solve needs several nodes per WAVELENGTH and Kd peaks inside a diffraction fringe, so a coarse mesh reads the peaks low |
-| `mesh_grade` | - | 0.2 | Mesh gradation: how fast the edge may grow from the structure band out to the open approach |
 | `barrier_width_m` | m | 20.0 | The width the mapped structure centreline is cut at; a survey maps a mound as a line and a line removes no water from the domain |
 | `transect_length_m` | m | 1500.0 | The whole length of the transect the agitation is read along: a straight line through the structure's centroid along the incident wave direction, half of it on the exposed side and half in the lee |
 | `open_depth_threshold_m` | m | -12.0 | How deep a boundary stretch must reach for it to be designated the OPEN edge the incident wave enters through; every stretch that reaches it opens |
+| `mesh_grade` | - | 0.2 | Mesh gradation: how fast the edge may grow from the structure band out to the open approach |
+| `mesh_resolution_m` | m | optional | Finest triangle edge, used at the shoreline and around the structure. THE granularity lever: a phase-resolving solve needs several nodes per WAVELENGTH and Kd peaks inside a diffraction fringe, so a coarse mesh reads the peaks low |
 | `event_time` | - | optional | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `vertical_frame` | - | NAVD88 | Vertical datum the bed's elevations are counted from, and with them the level over it. A source published on another frame reaches this one through a measured offset, and a pair nobody publishes an offset between refuses by name |
 

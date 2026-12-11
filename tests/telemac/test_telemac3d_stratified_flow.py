@@ -15,11 +15,7 @@ from seated import value_inputs, row_inputs
 
 
 def _module():
-    from trid3nt.templates.telemac.stratified_flow import (
-        stratified_flow,
-    )
-
-    return stratified_flow
+    return _workflow().template
 
 
 def _workflow():
@@ -38,8 +34,8 @@ def test_the_data_rows_are_the_engine_neutral_slots_this_run_stands_on():
     domain, which measures none."""
     from trid3nt.inputs.slots import BED, DOMAIN, LEVEL
 
-    rows = row_inputs(_module().INPUTS)
-    assert [d.name for d in rows] == ["domain", "bed", "level"]
+    rows = row_inputs(_workflow())
+    assert {d.name for d in rows} >= {"domain", "bed", "level"}
     by_name = {d.name: d for d in rows}
     assert by_name["domain"].slot == DOMAIN
     assert by_name["domain"].data_class == "hydrography"
@@ -60,7 +56,7 @@ def test_the_seed_names_which_body_of_water_and_is_a_point_never_a_place():
     ranks the domain is a lon/lat off the Point the seed was ingested into."""
     from trid3nt.inputs import Point
 
-    domain = {d.name: d for d in row_inputs(_module().INPUTS)}["domain"]
+    domain = {d.name: d for d in row_inputs(_workflow())}["domain"]
     assert domain.coercion["near"] == "seed"
     seed = next(p for p in value_inputs(_workflow()) if p.name == "seed")
     # Stated or not: a drawn domain never reads it, and a fetched one refuses without it.
@@ -72,7 +68,7 @@ def test_the_level_is_ranked_against_the_domain():
     a carrier discharge: one reading off the nearest gauge that watched this
     water, a plain need row the match ranks."""
 
-    level = {d.name: d for d in row_inputs(_module().INPUTS)}["level"]
+    level = {d.name: d for d in row_inputs(_workflow())}["level"]
     assert level.producer is None
     assert level.data_class == "water level series"
 
@@ -180,9 +176,8 @@ def test_the_routing_text_is_about_a_body_of_water():
 
     import yaml
 
-    routing = yaml.safe_load(
-        (Path(_module().__file__).parent / "routing.yaml").read_text(
-            encoding="utf-8"))["routing"]
+    from trid3nt.templates import document
+    routing = document("telemac3d_stratified_flow").search.routing
     assert "reach" not in routing.lower()
     assert "`domain`" in routing and "`bed`" in routing and "`seed`" in routing
     for word in ("lake", "reservoir", "pond"):
@@ -194,7 +189,5 @@ def test_the_package_holds_the_template_its_corpus_and_its_routing():
     reader are a slot's ingestion and a fetcher row now."""
     from pathlib import Path
 
-    package = Path(_module().__file__).parent
-    assert sorted(p.name for p in package.iterdir()
-                  if p.is_file() and not p.name.startswith(".")) == [
-        "__init__.py", "corpus.yaml", "routing.yaml", "stratified_flow.py"]
+    from trid3nt.entry_rows import FILE_TEMPLATES
+    assert FILE_TEMPLATES["telemac3d_stratified_flow"].name == "telemac3d_stratified_flow.yaml"

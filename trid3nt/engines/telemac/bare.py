@@ -15,8 +15,8 @@ from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
-from trid3nt.inputs.slots import BED, CLOUD, DISCHARGE, DOMAIN, LEVEL, LINE, OBSERVE, RAIN, SOIL, WEATHER
-from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
+from trid3nt.inputs.slots import BED, CLOUD, DISCHARGE, DOMAIN, EXTENT, LEVEL, LINE, OBSERVE, RAIN, SOIL, WAVE, WEATHER
+from trid3nt.mesh.recipe import GRADE, MAX_EDGE, RESOLUTION
 from trid3nt.mesh.tool import mesh_op, tool
 
 from ...runtime.bare import BareWorkflow, native_files, native_name
@@ -64,6 +64,26 @@ def _channel_mesh(grade: float):
 
 CHANNEL_MESH = _channel_mesh(0.20)
 
+
+def _coast_mesh(obstacle: bool):
+    ops = ([mesh_op("set_obstacle", geometry="footprint")] if obstacle else []) + [
+        mesh_op("feature_sizing_function"),
+        mesh_op("set_rim_size"),
+        mesh_op("enforce_mesh_gradation", **({"gradation": "mesh_grade"} if obstacle else {})),
+        mesh_op("delete_boundary_faces"),
+        mesh_op("delete_faces_connected_to_one_face"),
+        mesh_op("make_mesh_boundaries_traversable"),
+        mesh_op("fix_mesh", delete_unused=True),
+        mesh_op("set_bed", source="bed"),
+        mesh_op("identify_ocean_boundary_sections", depth_threshold="open_depth_threshold_m"),
+    ]
+    return tool.build_mesh(mesher="om2d", kind="unstructured_tri", extent="domain",
+                           resolution_m="mesh_resolution_m", ops=ops)
+
+
+COAST_MESH = _coast_mesh(False)
+HARBOUR_MESH = _coast_mesh(True)
+
 _MODULES = "trid3nt.engines.telemac.modules"
 _WRAPPER = f"{_MODULES}.telemac2d"
 
@@ -80,6 +100,14 @@ VOCABULARY: Mapping[str, str] = MappingProxyType({
     "drogues": f"{_MODULES}.outputs",
     "streeter_phelps": f"{_MODULES}.streeter_phelps",
     "CHANNEL_MESH": __name__,
+    "COAST_MESH": __name__,
+    "HARBOUR_MESH": __name__,
+    "IncidentWave": f"{_MODULES}.artemis",
+    "Column": f"{_MODULES}.telemac3d",
+    "VerticalGrid": f"{_MODULES}.telemac3d",
+    "column": _MODULES,
+    "spectrum": _MODULES,
+    "WAC": _MODULES,
 })
 
 
@@ -88,6 +116,20 @@ def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
 
     A point source enters at the ``release`` point, wet in the run it continues; an outlet rating reads the infiltration's land cover and the storm's rain."""
     found: dict[str, Measured | Placed] = {}
+    if values.get("incident_wave"):
+        found["footprint"] = Measured("footprint", kind="footprint",
+            reads={"value": "structure", "width_m": "barrier_width_m"},
+            asked={"asked": "the structure this question asks about", "code": "ARTEMIS_STRUCTURE_INVALID"})
+        found["settled"] = Measured("settled", kind="harbour",
+            reads={"structure": "structure", "structure_width_m": "barrier_width_m",
+                   "wave_period_s": "WAVE_PERIOD", "wave_height_m": "wave_height_m",
+                   "wave_direction_deg": "DIRECTION_OF_WAVE_PROPAGATION", "reflection_coef": "reflection_coef",
+                   "open_depth_threshold_m": "open_depth_threshold_m"},
+            asked={"result_basename": values.get("RESULTS_FILE"), "deck": values["_workflow_name"]})
+        found["transect"] = Measured("transect", kind="transect",
+            reads={"value": "structure", "bearing_deg": "DIRECTION_OF_WAVE_PROPAGATION",
+                   "length_m": "transect_length_m"},
+            asked={"convention": "trig", "code": "ARTEMIS_STRUCTURE_INVALID"})
     if values.get("sources"):
         point = values["sources"].get("point", "release")
         found["source"] = Placed("source", point=point, label="Outfall" if point == "outfall_coords" else "Release point", continues=True)
@@ -121,7 +163,22 @@ class BareTelemacWorkflow(BareWorkflow):
     def interface(self) -> Interface | None:
         body = self.steering
         if body.MODULE != "telemac2d":
-            return None
+            if body.MODULE not in {"artemis", "tomawac", "telemac3d"}:
+                return None
+            names = {"artemis": ("wave_height_m", "reflection_coef", "barrier_width_m", "transect_length_m", "open_depth_threshold_m"),
+                     "tomawac": ("seed", "open_depth_threshold_m"),
+                     "telemac3d": ("seed", "warm_temp_c", "cold_temp_c", "thermocline_depth_m")}[body.MODULE]
+            held = tuple(Input(name=name).stated() if name in {"seed", "reflection_coef"} else Input(name=name) for name in names)
+            if body.MODULE == "artemis":
+                held += (GRADE,)
+            rows = hydrate((*held, RESOLUTION), (body.dictionary_dir(), body.MODULE), body.MODULE)
+            rows = tuple(replace(row, default=None) for row in rows)
+            return Interface(TelemacWorkflow, body, (*rows, Input(EXTENT, name="extent"),
+                Input(DOMAIN, name="domain"), Input(BED, name="bed"), Input(LEVEL, name="level"),
+                Input(WAVE, name="wave"), Input(OBSERVE, name="observe"),
+                Input(name="structure", geometry="polyline").stated(), EVENT_TIME, _SUPPLIED_MESH),
+                _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY,
+                sensitivity_lever="NUMBER_OF_HORIZONTAL_LEVELS" if body.MODULE == "telemac3d" else "mesh_resolution_m")
         defaults = hydrate((
             Input(name="pour_point"),
             Input(name="curve_number").stated(),
@@ -131,6 +188,7 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="oil_type"),
             Input(name="oil_release_step"),
             Input(name="cover_threshold"),
+            Input(name="open_depth_threshold_m"),
             Input(name="spill_duration_s"),
             Input(name="decaying_substance").stated(),
             Input(name="sediment_gradation").stated(),
@@ -144,6 +202,8 @@ class BareTelemacWorkflow(BareWorkflow):
         ), (body.dictionary_dir(), body.MODULE), body.MODULE)
         values = tuple(replace(row, default=None) for row in defaults)
         return Interface(TelemacWorkflow, body, (*values,
+            Input(EXTENT, name="extent"),
+            Input(WAVE, name="wave"),
             Input(DOMAIN, name="domain"),
             Input(BED, name="bed"),
             Input(DISCHARGE, name="discharge"),

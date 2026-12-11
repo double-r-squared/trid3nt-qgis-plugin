@@ -739,9 +739,8 @@ def test_the_basin_states_how_its_tracer_is_carried_and_under_what_ceiling():
     scheme and its ceiling as VALUES - a user sets either keyword by name - and the
     step it is carried at comes from the settled domain."""
     from trid3nt.engines.telemac.modules import load_module_input
-    from trid3nt.templates.telemac.stratified_flow.stratified_flow import (
-        STEERING,
-    )
+    from seated import template_tool
+    STEERING = template_tool("telemac3d_stratified_flow").workflow.template.STEERING
 
     slot = load_module_input(
         "telemac3d", directory=module_input_dir())["SCHEME_FOR_ADVECTION_OF_TRACERS"]
@@ -761,9 +760,7 @@ def test_every_open_water_recipe_sizes_the_domain_rim_it_meshes():
     AOI's box is not one, so an undeclared rim comes back an order of magnitude past
     the size word. The op runs after the sizing and before the gradation."""
     from trid3nt.mesh.tool import recipe_plan_value
-    from trid3nt.templates.telemac.agitation.agitation import (
-        MESH as HARBOUR,
-    )
+    from trid3nt.engines.telemac.bare import HARBOUR_MESH as HARBOUR
 
     for recipe in (HARBOUR,):
         ops = [op["op"] for op in recipe_plan_value(recipe)["ops"]]
@@ -970,9 +967,8 @@ def test_the_artemis_forcing_composite_carries_the_file_and_not_its_name():
     from trid3nt.engines.telemac.modules.artemis import (
         ART, BOUNDARY_FILENAME,
     )
-    from trid3nt.templates.telemac.agitation.agitation import (
-        STEERING as AGITATION,
-    )
+    from seated import template_tool
+    AGITATION = template_tool("artemis_harbor_agitation").workflow.template.STEERING
 
     slots, files = ART.COMPOSITES["incident_wave"].expand({
         "measured": {"cli_text": "1 1 1 0.0 0.0 0.0 0.0 lit 2 0.0 0.0 0.0 1 1\n",
