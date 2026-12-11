@@ -7118,63 +7118,6 @@
     }
   ],
   "inputs": {
-    "telemac_do_sag": {
-      "outfall_coords": {
-        "desc": "Where the discharge enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. On a river with no domain supplied it is also the seed the reach is walked downstream from",
-        "type": "Point"
-      },
-      "do_standard_mgl": {
-        "bounds": [
-          0.0,
-          15.0
-        ],
-        "default": 5.0,
-        "desc": "The DO water-quality standard the sag is judged against; 5 is a common warm-water aquatic-life criterion",
-        "units": "mg/L"
-      }
-    },
-    "telemac_ice_cover": {
-      "seed": {
-        "desc": "Where on the water the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. It seeds the reach the domain is cut from; supply the domain polygon - a lake, a pond, a reservoir - instead and this is not read",
-        "type": "Point"
-      },
-      "cover_threshold": {
-        "default": 0.5,
-        "desc": "Fraction of the surface under ice, 0 to 1, that counts as frozen over - the cover chart draws it as a reference line beside the series. A reporting threshold, not a physical constant: half the surface by default",
-        "type": "float"
-      },
-      "mesh_resolution_m": {
-        "desc": "Target element edge length the domain is triangulated at; the budget that makes the ice is divided by the local DEPTH, and the border ice grows from the BANK, so what this has to resolve is how deep the water is and where its edge runs"
-      }
-    },
-    "telemac_oil_spill": {
-      "release": {
-        "desc": "Where the oil enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the tracer's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",
-        "type": "Point"
-      },
-      "spill_duration_s": {
-        "bounds": [
-          1.0,
-          86400.0
-        ],
-        "default": 300.0,
-        "desc": "Finite pulse injection window",
-        "units": "s"
-      },
-      "oil_type": {
-        "default": "light_crude",
-        "desc": "Which preset was spilled: light_crude | diesel | heavy_fuel - the module's own composition, density and viscosity. Crude runs as light_crude, gasoline and petrol as diesel, bunker as heavy_fuel"
-      },
-      "oil_release_step": {
-        "bounds": [
-          1.0,
-          1000000.0
-        ],
-        "default": 600,
-        "desc": "The solver step the floats are released at, compiled into the module's own release routine; it lets the flow field establish before the slick is put on it",
-        "type": "int"
-      }
-    },
     "telemac2d": {
       "pour_point": {
         "desc": "The catchment OUTLET, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer (geocode a place name first) - the point the runoff drains to. It decides which basin is modelled at all, so it is asked for (picked on the canvas or passed explicitly) and NEVER invented. It is snapped onto the traced channel, so a click beside the stream still delineates its basin",
@@ -7321,33 +7264,6 @@
           -200.0,
           -1.0
         ],
-        "desc": "How deep a boundary stretch must reach for it to be designated the OPEN edge the measured sea state enters through; every stretch that reaches it opens, and a window where none does has no edge for the spectrum and refuses",
-        "units": "m"
-      }
-    },
-    "telemac_water_temperature": {
-      "seed": {
-        "desc": "Where on the channel the modelled stretch STARTS, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. It seeds the reach the domain is cut from; supply the domain polygon - a lake, a pond, a harbour - instead and this is not read",
-        "type": "Point"
-      },
-      "mesh_resolution_m": {
-        "desc": "Target element edge length the domain is triangulated at; a surface heat budget is divided by the local DEPTH, so what this has to resolve is how deep the water is rather than its planform"
-      }
-    },
-    "tomawac_wave_driven_currents": {
-      "seed": {
-        "desc": "Where OFFSHORE the incoming sea state is measured, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. The nearest buoy to it is the record the wave boundary is forced at, so put it on the water the swell arrives across",
-        "type": "Point"
-      },
-      "mesh_resolution_m": {
-        "desc": "Target element edge length the water is triangulated at; the longshore current is driven across the surf zone, so what this has to resolve is the width of the breaking band"
-      },
-      "open_depth_threshold_m": {
-        "bounds": [
-          -200.0,
-          -1.0
-        ],
-        "default": -12.0,
         "desc": "How deep a boundary stretch must reach for it to be designated the OPEN edge the measured sea state enters through; every stretch that reaches it opens, and a window where none does has no edge for the spectrum and refuses",
         "units": "m"
       }

@@ -3,7 +3,7 @@
 The attribute it is written under IS its name. A value states its default, bounds
 and unit; a row states its type or its producer, and the class it needs and the
 shape it takes are each chained on. The module input JSON carries a value's
-schema and prose: ``hydrate`` takes it onto the body before the body is declared.
+schema and prose: ``hydrate`` takes it onto the rows before they are declared.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from trid3nt_contracts.coverage import DATA_CLASSES
 
@@ -390,19 +390,14 @@ def declared(body: Any) -> tuple[Input, ...]:
 _SCHEMA_FIELDS = frozenset({"bounds", "default", "desc", "type", "units"})
 
 
-def hydrate(body: Any, source: tuple[Path, str] | None, template: str) -> Any:
-    """``body`` with every value input merged onto the schema row the module input JSON names it by.
+def hydrate(rows: Sequence[Input], source: tuple[Path, str], template: str) -> tuple[Input, ...]:
+    """``rows`` with every value input merged onto the schema row the module input JSON names it by.
 
-    A class body carries the merge back on its own attributes, so a reader of the
-    template sees its schema from registration on; a sequence passes through as
-    merged rows. ``source`` is the (directory, module) the JSON lives in, and
-    None passes the body through where a template declares alone."""
-    if source is None:
-        return body
+    ``source`` is the (directory, module) the JSON lives in; ``template`` names the section of its ``inputs``
+    that carries the rows' prose, type, bounds, unit and starting value."""
     schema = _schema_fields(*source, template)
-    is_class = not isinstance(body, (list, tuple))
     merged = []
-    for value in (tuple(vars(body).values()) if is_class else tuple(body)):
+    for value in rows:
         if not isinstance(value, Input) or value.name not in schema:
             merged.append(value)
             continue
@@ -411,10 +406,7 @@ def hydrate(body: Any, source: tuple[Path, str] | None, template: str) -> Any:
                 f"the module input JSON's inputs section names {value.name!r}, "
                 "which is a row: a row states its type and its need on the row, "
                 "and only a value carries its schema there.")
-        row = _merged(value, schema[value.name], value.name)
-        if is_class:
-            setattr(body, row.name, row)
-        merged.append(row)
+        merged.append(_merged(value, schema[value.name], value.name))
     return tuple(merged)
 
 

@@ -417,7 +417,7 @@ async def run_sheet(*, sheet: TelemacSheet, staged: Mapping[str, Any],
 
 class TelemacWorkflow(Workflow):
     """TELEMAC: the template module, read by its own names.
-    A template DECLARES STEERING (and its coupling), INPUTS, OUTPUTS, CAPTIONS, DOC and its run files; this builds every stage off them.
+    A template's values and its engine's interface declare STEERING (and its coupling), the inputs, OUTPUTS, CAPTIONS, DOC and its run files; this builds every stage off them.
     Nothing here restates a template, and a name a template does not state takes the default beside it."""
 
     engine = "telemac"
@@ -458,16 +458,6 @@ class TelemacWorkflow(Workflow):
         and the coupling it carries."""
         return self.template.STEERING
 
-    def input_schema(self) -> tuple[Any, str] | None:
-        """The module input dictionary this deck's STEERING drives: where this
-        template's values read their schema off."""
-        module = getattr(getattr(self.template, "STEERING", None), "MODULE", "")
-        if not module or self._states("INTERFACE", None) is not None:
-            return None
-        from trid3nt.engines.telemac.modules.module import module_input_dir
-
-        return (module_input_dir(), module)
-
     def slot_units(self) -> Mapping[Any, str]:
         """What the two series slots convert to: the unit of the PRESCRIBED list
         each one's value is written into, which the transform fixes."""
@@ -505,11 +495,8 @@ class TelemacWorkflow(Workflow):
 
     def check(self) -> None:
         """Refuse at import what this template cannot run on: a domain, one bed,
-        the deck's own clock, a function for every measurement it asks for and
-        a caption for every output it lists."""
+        a function for every measurement it asks for and a caption for every output it lists."""
         slots = self._slots()
-        if self._states("INTERFACE", None) is None:
-            self._clock()
         if DISCHARGE in slots:
             self._asserted(None, "LAW_OF_BOTTOM_FRICTION")
             self._asserted(None, "FRICTION_COEFFICIENT")
@@ -575,7 +562,7 @@ class TelemacWorkflow(Workflow):
         if "mesh" not in run:
             await stage("mesh", build_declared_mesh,
                         mesh=await self._recipe(env, mesh, untaken),
-                        name=await read(env, self._states("MESH_ON", "") or domain),
+                        name=await read(env, domain),
                         fresh=bool(state.carried.get("restart_clean")),
                         solve_estimate=self._solve_estimate(run))
         else:
@@ -630,16 +617,11 @@ class TelemacWorkflow(Workflow):
         # The world and the sea state are both held now: a buoy matched that is the one the sea state came from is no check, and the sheet must not fill from it either.
         await self._no_independent_check(env, run, untaken)
         declared = {row.name for row in self.inputs if not row.is_row}
-        listed = tuple(self._states("RESULTS", ()))
         staged: dict[str, Any] = {}
         # One tag for the run: every card edit re-stages into the same directory and prefix.
         run_id = new_ulid()
-        prefix = self._states("PREFIX", "telemac")
-        if getattr(self.template, "INTERFACE", None):
-            if self.steering.MODULE != "telemac2d":
-                prefix = self.steering.MODULE
-            elif self._states("STEERING_FILE", ""):
-                prefix = "t2d"
+        prefix = (self.steering.MODULE if self.steering.MODULE != "telemac2d"
+                  else "t2d" if self._states("STEERING_FILE", "") else "telemac")
         keywords = self._segment(run, keywords, state.carried)
 
         async def write(sheet: TelemacSheet) -> None:
@@ -647,7 +629,7 @@ class TelemacWorkflow(Workflow):
             staged.clear()
             staged.update(await stage_sheet(
                 sheet=sheet, run_id=run_id, settled=run[_SETTLED],
-                results=list(listed or (self._result(),)),
+                results=[self._result()],
                 steering=(self._states("STEERING_FILE", "") or f"{self.steering.MODULE}_{self.name}.cas"),
                 prefix=prefix, mesh_size=run["mesh_files"].get("mesh_size")))
 
@@ -704,7 +686,7 @@ class TelemacWorkflow(Workflow):
             solved = await stage(
                 "solve", run_sheet, sheet=run["sheet"], staged=deck.staged,
                 settled=run[_SETTLED], dispatch=_DISPATCH,
-                display=self._states("DISPLAY_FILE", "") or self.steering.ASSERTED.get("ED_RESULT_FILE", ""),
+                display=self.steering.ASSERTED.get("ED_RESULT_FILE", ""),
                 moment=run.get(EVENT_TIME.name))
         except SolveStopped as stop:
             await self.stopped(stop, run, products)
@@ -844,12 +826,11 @@ class TelemacWorkflow(Workflow):
         if _previous(self.steering, dict(keywords)):
             refused["initial_state"] = Verdict(REJECTED, None, code="SEGMENT_INITIAL_STATE_REQUIRED",
                                                reason="State the previous computation as initial_state.")
-        if self._states("INTERFACE", None) is not None:
-            values = stated(steering=self.steering, keywords=keywords)
-            for keyword in self.steering.CLOCK:
-                if values.get(keyword) is None:
-                    refused[keyword] = Verdict(MISSING, code="TELEMAC_SHEET_INCOMPLETE",
-                                               reason=f"State {self.steering.slot(keyword).keyword}.")
+        values = stated(steering=self.steering, keywords=keywords)
+        for keyword in self.steering.CLOCK:
+            if values.get(keyword) is None:
+                refused[keyword] = Verdict(MISSING, code="TELEMAC_SHEET_INCOMPLETE",
+                                           reason=f"State {self.steering.slot(keyword).keyword}.")
         settles = self._settled_by()
         if settles and _previous(self.steering, keywords):
             refused[CONTINUATION] = Verdict(
@@ -989,12 +970,8 @@ class TelemacWorkflow(Workflow):
             **({"name": run["name"]} if "name" in declared else {})}
 
     def _result(self) -> str:
-        """The deck's own RESULTS statement, else the first file this template
-        says the run writes: a 3D deck names a 3D and a 2D result rather than
-        one RESULTS FILE."""
-        listed = tuple(self._states("RESULTS", ()))
-        return self._file(self.steering.RESULT_KEYWORD,
-                          listed[0] if listed else "results.slf")
+        """The deck's own RESULTS statement, else the engine's default result name."""
+        return self._file(self.steering.RESULT_KEYWORD, "results.slf")
 
     async def _world(self, env: Any, domain: str,
                      takes: frozenset[str]) -> dict[str, Any]:
@@ -1024,7 +1001,7 @@ class TelemacWorkflow(Workflow):
     def _asserted(self, run: Mapping[str, Any] | None, keyword: str) -> Any:
         """One value the DECK itself states, read at RUN time off the floor.
         The floor may move the number before the deck writes it, so the stage reads it rather than being built from it; the deck must state it (refused at import)."""
-        if (run is None or self._states("INTERFACE", None) is None) and self.steering.ASSERTED.get(keyword) is None:
+        if run is None and self.steering.ASSERTED.get(keyword) is None:
             raise DeclarationError(
                 f"the workflow settles this question's run on the {keyword} its "
                 f"deck states, and this deck states none.")

@@ -1,7 +1,7 @@
 """The workflow SKELETON: what every declared workflow runs on.
 
-A template file declares a workflow; :class:`Workflow` IS one, and owns the
-fill-then-launch spine, post and publish, and the registration factory.
+A template file or an engine's declared row declares a workflow; :class:`Workflow` IS one, and owns the
+fill-then-launch spine, post and publish, and the tool factory (``workflow_tool``).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from trid3nt_contracts.common import Origin, SyntheticInput
 from trid3nt_contracts.coverage import SourceChoice
 
 from trid3nt.inputs.bound_domain import bind_domain, reset_domain
-from trid3nt.inputs.input import Input, declared, hydrate
+from trid3nt.inputs.input import Input, declared
 from trid3nt.inputs.run_notes import (
     bind_coverage, bind_notes, drain_coverage, drain_notes)
 from trid3nt.inputs.slots import BED, DOMAIN, Slot
@@ -32,8 +32,6 @@ from .resolution import SensitivityDecl, sensitivity_notes
 from .provenance import merge_provenance, provenance_entries
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from .fill import Fill
     from .primitives import Primitive
 
@@ -146,12 +144,6 @@ class Workflow:
     #: takes one surface and neither merges nor fills.
     lays_own_bed: bool = False
 
-    def input_schema(self) -> tuple[Path, str] | None:
-        """Where this engine's template values read their schema off: the
-        (directory, module) of the module input JSON, or None where a template
-        declares alone."""
-        return None
-
     def seated(self) -> tuple[Input, ...]:
         """The inputs a declaration of this workflow carries without restating
         them: what the type of each of its rows states beside itself. An engine
@@ -180,7 +172,7 @@ class Workflow:
         #: THE ONE BODY: the template's inputs, then each one a row's type or the engine declares; a template's own wins.
         #: Values lead the wire and rows follow, each in body order. A value's
         #: schema and prose arrive from the module input JSON before it is declared.
-        self.inputs = declared(hydrate(inputs, self.input_schema(), self.name))
+        self.inputs = declared(inputs)
         stated = {row.name for row in self.inputs}
         self.inputs = tuple(sorted(
             self.inputs + tuple(row for row in self.seated()
@@ -355,7 +347,7 @@ class Workflow:
             if len(rows) != 1:
                 raise DeclarationError(
                     f"{self.name} declares {len(rows)} {slot.name} rows "
-                    f"({rows}): {why}, so the INPUTS body needs exactly one "
+                    f"({rows}): {why}, so the interface needs exactly one "
                     f"Input({slot.name.upper()}) row.")
         return {slot: names[0] for slot, names in slots.items()}
 

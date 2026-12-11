@@ -185,8 +185,8 @@ def stage_order(stated: Any, *, screen: bool) -> tuple[str, ...]:
 
 
 class PestppWorkflow(Workflow):
-    """PEST++ over a finished run of an engine with a piece: the template module, read by its own names.
-    A template DECLARES INPUTS (the run, its parameters and its observations) and CAPTIONS; this builds every stage off them."""
+    """PEST++ over a finished run of an engine with a piece: the declaration, read by its own names.
+    The entry declares its inputs (the run, its parameters and its observations) and CAPTIONS; this builds every stage off them."""
 
     engine = "pestpp"
     solve_step = "solve"
@@ -198,12 +198,6 @@ class PestppWorkflow(Workflow):
     def seated(self) -> tuple[Any, ...]:
         """The moment the wells' readings are asked at, then what the types of its rows state."""
         return (EVENT_TIME,) + super().seated()
-
-    def input_schema(self) -> tuple[Any, str] | None:
-        """The PEST++ dictionary: where this template's values read their schema off."""
-        from .modules.module import module_input_dir
-
-        return (module_input_dir(), PESTPP.MODULE)
 
     def input(self, name: str) -> Any:
         """The template's own inputs first, then the PEST++ option a name spells."""

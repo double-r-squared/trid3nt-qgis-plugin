@@ -151,13 +151,11 @@ def test_a_value_may_name_itself_in_its_own_text():
     TemplateFile.model_validate(base)
 
 
-def test_no_template_package_holds_plumbing_for_a_migrated_template():
+def test_the_templates_tree_holds_yaml_and_no_code():
     root = pathlib.Path(FILE_TEMPLATES["telemac_rain_on_grid"]).parents[1]
-    text = "\n".join(p.read_text() for p in root.rglob("*.py"))
-    for name in _NAMES:
-        assert f'"{name}"' not in text and f"'{name}'" not in text
-    assert not [p for p in root.rglob("*") if p.name in ("corpus.yaml", "routing.yaml") and any(
-        n.split("telemac_")[-1] == p.parent.name for n in _NAMES)]
+    assert not [p for p in root.rglob("*") if p.is_file() and p.suffix not in (".yaml", ".md", ".pyc") and p.name != "__init__.py"]
+    assert not [p for p in root.rglob("*.py") if p != root / "__init__.py"]
+    assert not [p for p in root.rglob("*") if p.name in ("corpus.yaml", "routing.yaml")]
 
 
 def test_the_private_inputs_of_the_templates_are_the_engines():

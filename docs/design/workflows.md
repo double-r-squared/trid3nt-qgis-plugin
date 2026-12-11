@@ -16,7 +16,7 @@ how a solved module is opened, its module table of what the run wrote, and the r
 
 ## From-zero entry points
 
-Each primary engine module registers a bare workflow alongside its template prefills. The bare callable
+Each primary engine module declares a bare workflow (a `Declared` row in its `bare.py`) alongside its template prefills. The bare callable
 uses the module dictionary, checked deck, solve and journal. Its input lookup and the SDK use the same
 keywords. Use `help("template:mf6_gwf")` for complete input descriptions, or name the native
 module to read its keyword dictionary.
@@ -102,11 +102,12 @@ to a Point or an Extent refuses naming `geocode_location`.
   actions, forcing composites and outputs - stated by the person or the model
   on any run, whether or not a template uses it.
 
-## Python declarations
+## Inputs
 
-Python declaration templates use `INPUTS`, a class body of `Input` (`inputs/input.py`) that a
-run is handed anything through. The attribute a row is written under is its
-name. An `Input` is a VALUE or a ROW, told apart by what it states:
+An engine's interface (`engines/<engine>/bare.py`) declares the inputs a template may assign: `Input`
+rows (`inputs/input.py`) that a run is handed anything through, each by its name; a template is a yaml
+file that assigns values to them and holds no declaration of its own. An `Input` is a VALUE or a ROW,
+told apart by what it states:
 
     spill_duration_s = Input()                      a value on TELEMAC: its
                                                      schema and prose are the
@@ -126,13 +127,11 @@ name. An `Input` is a VALUE or a ROW, told apart by what it states:
 A VALUE states its default, its bounds and its unit, and a value outside the
 bounds refuses by name (`Input.accept`). Where the engine keeps a module input
 dictionary, that state and the value's prose are its `inputs` section - one
-entry per workflow, named by the workflow's own name beside the engine's
-keyword rows - and registration takes them onto the body before the body is
-declared (`hydrate`, the engine naming its dictionary through
-`Workflow.input_schema`; the STEERING module's own on TELEMAC). A template
-therefore writes bare declarations and chains, and the section is the only
-place its default, bounds, unit, type and description appear; an engine with no
-dictionary takes the fields on the declaration itself, as a test body does. A
+entry named for the module beside the engine's keyword rows - and the interface
+takes them onto its rows when it declares them (`hydrate`). A template
+therefore assigns values and chains, and the section is the only place a
+value's bounds, unit, type and description appear (a default is the template's
+to state); an engine with no dictionary section states the fields on the row itself, as the GeoClaw interface does. A
 value outside its bounds refuses by name wherever it was stated. One with no
 default that is not stated-only is REQUIRED: left unstated, the fill refuses it
 in every mode, so a world value nothing measures is stated by the caller and
@@ -252,14 +251,13 @@ Values lead the wire and rows follow, each in body order, and the generated
 docstring documents both in ONE section: required values, defaulted ones, then
 the stated-only ones and the rows.
 
-Prose has exactly one home each and the template .py carries none of it (a template that is a
-yaml file carries its search block, `search:`, in the same document): how
-the question is found - summary, routing, what it is not for, what it returns -
-is the package's `routing.yaml`, read at registration and refused when absent
-or short a required key, and its front block must fit the 1000-character
+Prose has exactly one home each: how the question is found - summary, routing, what it is not for,
+what it returns - is the `search:` block of a template's yaml, or the entry's row of its engine's
+`entries.yaml` for a bare model or a stage, read at registration and refused when short a required
+key, and its front block must fit the 1000-character
 truncation budget every registered template is measured against; a value's
 description, unit and range are the module input JSON's, hydrated onto the
-declaration; the run controls' one description each is the framework's, beside
+interface's rows; the run controls' one description each is the framework's, beside
 the wire signature they ride on (`_CONTROL_DOCS`); a ROW may state its own
 words beside the slot it needs (`Input(EXTENT, desc=...)`) - the template's
 judgment about this use, read in place of the slot's generic description. The

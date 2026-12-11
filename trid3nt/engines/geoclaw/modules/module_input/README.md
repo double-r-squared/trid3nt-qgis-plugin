@@ -6,9 +6,7 @@ keyword rows are never hand edited: Clawpack publishes no DFN or dico, so its
 classes ARE the surface, and a transcribed table would be a second answer to a
 question the engine already answers. The extractor refuses a default it cannot
 type rather than guessing one, and refuses a group Clawpack grows or drops
-without re-adjudication. The `inputs` section is authored - each template's
-values by name, with their prose, type and unit - and the extractor writes it
-back beside the fresh rows. Run the extractor with the spike venv interpreter
+without re-adjudication. Run the extractor with the spike venv interpreter
 (`scratchpad/geoclaw_spike/venv/bin/python`): Clawpack has no linux wheel on
 PyPI and never enters `venvs/agent`.
 

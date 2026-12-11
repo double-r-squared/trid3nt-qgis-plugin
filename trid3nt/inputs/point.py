@@ -307,7 +307,7 @@ def _upload(pt: Point, basis: str, context: str) -> str:
     return f"s3://{bucket}/{key}"
 
 
-def point_arg(param: str, *, tool: str, prompt: str | None, code: str = _CODE
+def point_arg(param: str, *, tool: str, prompt: str | None
               ) -> Callable[[Mapping[str, Any]], Awaitable[dict[str, Any]]]:
     """A coercion reading one wire field into a Point, or asking the canvas for it.
 
@@ -321,7 +321,7 @@ def point_arg(param: str, *, tool: str, prompt: str | None, code: str = _CODE
         if value is None and prompt is not None:
             value = await draw_on_canvas("point", tool=tool, param=param,
                                          prompt=prompt)
-        return {param: await point(value, label=param, code=code)}
+        return {param: await point(value, label=param)}
 
     _coerce.__name__ = f"point:{param}"
     return _coerce

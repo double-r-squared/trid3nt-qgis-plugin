@@ -254,8 +254,8 @@ def test_a_source_question_routes_to_the_door_and_the_door_names_the_source(warm
 
 
 def _load_corpus():
-    # Compose through the module's own loader (per-tool corpus.yaml tree +
-    # residual) so the test never hardcodes the package depth or the split.
+    # Compose through the module's own loader (per-tool corpus.yaml tree, the
+    # templates' search blocks and the residual) so the test never hardcodes the split.
     return dd._load_corpus()
 
 
@@ -274,9 +274,9 @@ def test_every_registered_tool_has_corpus_queries():
     from trid3nt.sources._router.registration import registered_spec_names
 
     corpus = _load_corpus()
-    # Engine templates ARE required to have corpus queries -- their co-located
-    # templates/<engine>/<template>/corpus.yaml is walked into the composed
-    # corpus. tier=internal (never model-facing) carries no corpus, and neither
+    # Engine templates ARE required to have corpus queries -- their search
+    # block (templates/<engine>/<template>.yaml, or engines/<engine>/entries.yaml)
+    # is composed into the corpus. tier=internal (never model-facing) carries no corpus, and neither
     # does a data source: it is never ranked as a tool, its documents are named
     # find_sources, and the door's own pins cover it.
     missing = sorted(_full_registry_names() - _pool_hidden_names()

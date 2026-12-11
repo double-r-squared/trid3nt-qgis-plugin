@@ -5,14 +5,14 @@ from __future__ import annotations
 import asyncio
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from typing import Any, Mapping
 
 from trid3nt_contracts import new_ulid
 
-from trid3nt.inputs.input import Input
+from trid3nt.inputs.input import Input, hydrate
 from trid3nt.inputs.slots import LEVEL, OBSERVE, RUN
 
 from ...runtime.bare import BareWorkflow, Declared, native_assets, native_files, native_name
@@ -25,6 +25,7 @@ from .authoring.control import Parameter, write_control
 from .errors import PestppError
 from .staging import CONTROL_FILENAME, stage_study
 from .modules import PESTPP
+from .modules.module import module_input_dir
 from .optimization import OptimizeWorkflow
 from .tradeoff import TradeoffWorkflow
 from .workflow import ENGINES, PestppWorkflow, piece
@@ -256,6 +257,10 @@ _TRADEOFF = {
     "generator": Input(type=str, desc="PESTPP-MOU generator: de, pso, sbx, pm or simplex."),
     "seed": Input(type=int, desc="Unsigned integer seed for PEST++'s random number generator (rand_seed)."),
 }
+
+#: The values of a study carry their schema and prose in the dictionary's `calibrate` section.
+_CALIBRATE = {row.name: row for row in hydrate(
+    tuple(replace(row, name=name) for name, row in _CALIBRATE.items()), (module_input_dir(), PESTPP.MODULE), "calibrate")}
 
 _CAPTIONS = {"phi": "objective function per iteration",
              "fit": "simulated against observed",

@@ -335,7 +335,7 @@ async def publish_outputs(*, run: Mapping[str, Any], sheet: Sheet,
 
 class ModflowWorkflow(Workflow):
     """MODFLOW: the template module, read by its own names.
-    A template DECLARES STEERING (a body over one model), INPUTS, the MESH ask, OUTPUTS and CAPTIONS; this builds every stage off them."""
+    A template's values and its engine's interface declare STEERING (a body over one model), the inputs, the MESH ask, OUTPUTS and CAPTIONS; this builds every stage off them."""
 
     engine = "modflow"
     solve_step = "solve"
@@ -348,14 +348,6 @@ class ModflowWorkflow(Workflow):
     def steering(self) -> type:
         """The STEERING body: the module wrapper and the slots this question asserts."""
         return self.template.STEERING
-
-    def input_schema(self) -> tuple[Any, str] | None:
-        """The module input dictionary this template's STEERING drives: where its values read their schema off."""
-        if self._states("INTERFACE", None) is not None:
-            return None
-        from .modules.module import module_input_dir
-
-        return (module_input_dir(), self.template.STEERING.MODULE)
 
     def seated(self) -> tuple[Input, ...]:
         """What the mesh ask names of the mesher's own inputs, the moment the run
@@ -385,14 +377,10 @@ class ModflowWorkflow(Workflow):
         return Keyword(body, identifier, body is self.steering)
 
     def bodies(self) -> tuple[str, ...]:
-        if self._states("INTERFACE", None) is not None:
-            return (self.steering.MODULE, *COUPLED_BODIES.values())
-        return super().bodies()
+        return (self.steering.MODULE, *COUPLED_BODIES.values())
 
     def judged(self, state: Fill) -> dict[str, Any]:
         refused = super().judged(state)
-        if self._states("INTERFACE", None) is None:
-            return refused
         from trid3nt.runtime.fill import REJECTED, Verdict
 
         own, coupled = _floor(self.steering, state.keywords)
@@ -401,13 +389,9 @@ class ModflowWorkflow(Workflow):
         return refused
 
     def check(self) -> None:
-        """Refuse at import what this template cannot run on: one domain, one bed,
-        a mesh ask and a caption for every output it lists."""
+        """Refuse at import what this template cannot run on: one domain, one bed
+        and a caption for every output it lists."""
         self._slots()
-        if self._states("MESH", None) is None and self._states("INTERFACE", None) is None:
-            raise DeclarationError(
-                f"{self.name} declares no MESH: a MODFLOW run solves the mesh its "
-                "template asks for, or one the caller supplies in its place.")
         self._outputs()
 
     def unnamed(self) -> tuple[str, ...]:

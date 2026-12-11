@@ -349,7 +349,7 @@ async def publish_outputs(*, run: Mapping[str, Any], sheet: Sheet, outputs: Sequ
 
 class GeoclawWorkflow(Workflow):
     """GeoClaw: the template module, read by its own names.
-    A template DECLARES STEERING (a body over the one module), INPUTS, the MESH ask and the datum and sources
+    A template's values and its engine's interface declare STEERING (a body over the one module), the inputs, the MESH ask and the datum and sources
     its data comes from; this builds every stage off them."""
 
     engine = "geoclaw"

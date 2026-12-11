@@ -4,20 +4,19 @@ The template and bare-module entry points share the solver launcher, diagnostics
 and typed failures. The three subtrees hold `modules/` the wrappers, the module inputs their keywords are
 read out of, the tables of what each writes and the primitive set that reads it,
 `authoring/` the run directory the box receives, `helpers/` the
-pure physics more than one template's run derives a number from. The templates over them are in `trid3nt/templates/telemac/`; a template
-package is ONE file of what is passed in (`<name>.py`), its routing prose
-(`routing.yaml`) and its retrieval phrasings (`corpus.yaml`); everything else
-it uses is the door's or the trees'.
+pure physics more than one template's run derives a number from. The templates over them are in `trid3nt/templates/telemac/`: a template is ONE yaml file of what is
+passed in (values, outputs and its search text); the bare models (`telemac2d`, `telemac3d`, `artemis`,
+`tomawac`) are `Declared` rows in `bare.py` with their search text in `entries.yaml`, and `bare.py` also holds
+the interfaces a template's values are assigned on and the named mesh recipes it chooses among.
 
-A template writes no plan. It declares a STEERING body of the module's own raw
-keywords, the data chain it consumes, the mesh recipe it triangulates on and the
-reads it PLACES on the solved run, and hands them to the door - which fills the
+A template writes no plan. It assigns the module's own raw keywords, the data chain it consumes, a named
+mesh recipe and the reads it PLACES on the solved run, and the interface hands them to the door - which fills the
 sheet, holds it for review, runs it, and publishes every variable the module's
 own table says the run wrote, the placed reads beside them. Every question this
 engine answers is one of those, so the plan language is gone from the tree and
 the worker authors nothing. Its prose - how the question is found and what it is
-not for - is the package's `routing.yaml`, rendered into the tool's docstring at
-registration; the file carries none of it.
+not for - is the yaml's `search` block, rendered into the tool's docstring at
+registration; the values carry none of it.
 
 ## Mesh checks
 
