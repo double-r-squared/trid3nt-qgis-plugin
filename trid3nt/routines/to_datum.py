@@ -74,5 +74,5 @@ def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_
               'unmeasured_fraction': get('unmeasured_fraction') or 0.0} if sources else {})
     return kind.published('to-datum', seed=seed, name=get('name') or 'datum-aligned surface',
                               layer_type='raster', uri=output, quantity=quantity, units=get('units'),
-                              vertical_datum=aligned.datum, style=get('style'), **measures(values[0], crs, transform),
+                              vertical_datum=aligned.datum, style=get('style'), metadata_uri=get('metadata_uri'), **measures(values[0], crs, transform),
                               notes=[*(get('notes') or []), *([aligned.note] if aligned.note else [])], **extra)

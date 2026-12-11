@@ -361,6 +361,9 @@ def published_offset(source: Any) -> Offset | None:
     if not shifts:
         return None
     frames = sorted({frame for _, frame in shifts})
+    # A shift states the project datum against a frame; a layer already read on that frame has been moved and is shifted by nothing.
+    if any(names_frame(datum_of(source), frame) for frame in frames):
+        return None
     if len(frames) > 1:
         raise DatumError(
             "DATUMS_DIFFER",

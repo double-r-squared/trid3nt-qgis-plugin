@@ -50,6 +50,6 @@ def to_elevation(layer: Any) -> Any:
     return kind.published('to-elevation', seed=seed, name=get('name') or 'elevation surface',
                           layer_type='raster', uri=output, quantity='bed_elevation_m', units=get('units'),
                           vertical_datum=datum_of(layer), datum_offset_m=get('datum_offset_m'),
-                          datum_offset_frame=get('datum_offset_frame'), style=get('style'),
+                          datum_offset_frame=get('datum_offset_frame'), style=get('style'), metadata_uri=get('metadata_uri'),
                           **measures(values[0], crs, transform),
                           notes=[*(get('notes') or []), 'Depth converted to elevation on the same datum.'], **extra)

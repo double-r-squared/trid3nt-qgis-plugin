@@ -70,7 +70,7 @@ def conditioned_dem(dem: Any, *, output_dir: str | None = None) -> LayerURI:
         name=f"{_said(held, 'name') or 'DEM'} conditioned",
         layer_type="raster", uri=out_uri, style=_said(held, "style"), role="primary",
         units=_said(held, "units"), quantity=_said(held, "quantity"),
-        vertical_datum=_said(held, "vertical_datum"),
+        vertical_datum=_said(held, "vertical_datum"), metadata_uri=_said(held, "metadata_uri"),
         **measures(values.astype("float64") if nodata is None else np.where(values == nodata, np.nan, values), crs, transform),
         notes=["Pits, depressions and flats conditioned with pysheds."],
     )

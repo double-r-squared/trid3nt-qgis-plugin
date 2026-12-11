@@ -157,7 +157,7 @@ def interpolated_layer(layer: Any, *, region: Any = None, algorithm: str | None 
         "interpolated", seed=seed, name=name or f"{label_of(held, 0)} interpolated", layer_type="raster", uri=uri,
         role="primary", units=_said(held, "units"), quantity=_said(held, "quantity"),
         **measures(painted, crs, transform),
-        vertical_datum=datum_of(held) or None, sources=sources, coverage=reached, unmeasured_fraction=blank,
+        vertical_datum=datum_of(held) or None, metadata_uri=_said(held, "metadata_uri"), sources=sources, coverage=reached, unmeasured_fraction=blank,
         notes=notes)
 
 
