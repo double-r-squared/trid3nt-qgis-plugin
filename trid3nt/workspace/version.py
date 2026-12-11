@@ -33,16 +33,11 @@ class Version(dict):
         upstream = declaration["upstream"]
         upstream_hash = declaration["upstream_version"]
         path, source = lock.template_source(source_hash)
-        pending = None
-        if declaration["path"] == "called" and source_hash != upstream_hash:
-            base_path, base_source = lock.template_source(upstream_hash)
-            base = load(base_source, base_path, name=upstream)
-            pending = (self["called_templates"][upstream]["module"], base.template)
         template = Template(key, declaration["path"], source_hash, upstream, upstream_hash,
                             key if declaration["path"] == "copied" else None)
         from trid3nt.inputs.link_values import restore_scientific
 
-        model = Model(self.case, load(source, path, name=upstream, upstream=pending),
+        model = Model(self.case, load(source, path, name=upstream),
                       restore_scientific(config["inputs"], self.case), template=template)
         model._restore_configuration(config)
         object.__setattr__(model, "_base_run", row.get("finished"))

@@ -145,52 +145,39 @@ class Case:
         lock.save()
         self.lock = lock
 
-    def model(self, path: str | os.PathLike[str] | None = None, *, upstream: str | None = None,
+    def model(self, path: str | os.PathLike[str] | None = None, *,
               template: Selection | None = None, intent: str = "", **values: Any) -> Model | PendingModel:
-        """Open a named template or load a case-owned declaration."""
+        """Open a named template or load a case-owned copy of one."""
         if template is not None:
             from trid3nt.assist.selection import Selection
             from .pending import PendingModel
 
-            if not isinstance(template, Selection) or path is not None or upstream is not None:
+            if not isinstance(template, Selection) or path is not None:
                 raise DeclarationError("State either a model name, a path, or a template selection.",
                                        error_code="TEMPLATE_INVALID")
             return PendingModel(self, template, intent, values)
         if path is None or intent:
             raise DeclarationError("State a model name, a path, or a template selection.",
                                    error_code="TEMPLATE_INVALID")
-        if isinstance(path, str) and upstream is None:
-            if path.isidentifier():
-                return self._named_model(path, values)
+        if isinstance(path, str) and path.isidentifier():
+            return self._named_model(path, values)
         path = self._template_path(path)
         relative = path.relative_to(self.root).as_posix()
         lock = Lock(self.root)
         copied = lock.data.get("copied_templates", {}).get(relative)
-        if copied is not None:
-            _workflow(copied["name"])  # Initialize the product registry before loading an isolated copy.
+        if copied is None:
+            raise DeclarationError("Select a copy of a template.", error_code="TEMPLATE_INVALID")
+        _workflow(copied["name"])  # Initialize the product registry before loading an isolated copy.
         source = path.read_bytes() if path.is_file() else None
-        if source is None and copied is not None:
+        if source is None:
             _, source = lock.template_source(copied["source_sha256"])
-        if source is None and upstream is not None:
-            previous = lock.data["models"].get(relative, {}).get("template", {})
-            if previous.get("upstream") == upstream:
-                _, source = lock.template_source(previous["version"])
         if source is None:
             raise DeclarationError("The case template source is absent.", error_code="TEMPLATE_SOURCE_MISSING")
-        if copied is not None and upstream is None:
-            workflow = load(source, path, name=copied["name"])
-            held = Template(relative, "copied", digest(source), copied["name"], copied["sha256"], relative)
-        elif copied is None and upstream is not None:
-            pin = self._called(lock, upstream)
-            base = load(*_load_args(lock, pin["sha256"]), name=upstream)
-            workflow = load(source, path, name=upstream, upstream=(pin["module"], base.template))
-            held = Template(relative, "called", digest(source), upstream, pin["sha256"])
-        else:
-            raise DeclarationError("Select a copy or name the template extended.", error_code="TEMPLATE_INVALID")
+        workflow = load(source, path, name=copied["name"])
+        held = Template(relative, "copied", digest(source), copied["name"], copied["sha256"], relative)
         result = Model(self, workflow, values, template=held)
         lock.hold_template(source)
-        if copied is not None:
-            copied["source_sha256"] = held.sha256
+        copied["source_sha256"] = held.sha256
         lock.save()
         self.lock = lock
         return result
@@ -204,12 +191,7 @@ class Case:
         if copied is not None:
             return load(lock.template_source(template.sha256)[1], self._template_path(template.key),
                         name=copied["name"])
-        if template.key == template.upstream:
-            return load(*_load_args(lock, template.sha256), name=template.upstream)
-        base = load(*_load_args(lock, template.upstream_sha256), name=template.upstream)
-        module = lock.data["called_templates"][template.upstream]["module"]
-        return load(lock.template_source(template.sha256)[1], self._template_path(template.key),
-                    name=template.upstream, upstream=(module, base.template))
+        return load(*_load_args(lock, template.sha256), name=template.upstream)
 
     def _template_path(self, path: str | os.PathLike[str]) -> Path:
         target = (self.root / path).resolve()
@@ -219,16 +201,9 @@ class Case:
 
     @staticmethod
     def _upstream_source(name: str) -> bytes | None:
-        from trid3nt.entry_rows import FILE_TEMPLATES
         from trid3nt.templates import source
 
-        workflow = _workflow(name)
-        if workflow is None:
-            return None
-        if name in FILE_TEMPLATES:
-            return source(name)
-        path = Path(workflow.template.__file__)
-        return path.read_bytes() if path.is_file() else None
+        return source(name) if _workflow(name) is not None else None
 
     def _called(self, lock: Lock, name: str, *, take: bool = False) -> dict[str, str]:
         registered = _workflow(name)
@@ -242,7 +217,7 @@ class Case:
         if take:
             load(source, Path(registered.template.__file__), name=name)
         lock.hold_template(source)
-        pins[name] = {"sha256": sha256, "module": registered.template.__name__}
+        pins[name] = {"sha256": sha256}
         return pins[name]
 
     @staticmethod

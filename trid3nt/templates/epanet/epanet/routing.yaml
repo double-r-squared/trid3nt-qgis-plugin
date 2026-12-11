@@ -1,4 +1,0 @@
-summary: Solve an EPANET 2.2 water distribution network from its .inp file.
-routing: 'Use for a pressurized pipe network: hydraulics (heads, pressures, flows, tank levels) and water quality (chlorine, age, source tracing) over an extended period. State the network as `inp`; the file is the model, and the keyword floor overrides only its OPTIONS, TIMES, REPORT and ENERGY keywords.'
-not_for: open-channel or stormwater flow (TELEMAC); groundwater (MODFLOW)
-returns: The solved EPANET run - its report and binary output - and the run record.

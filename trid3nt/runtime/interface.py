@@ -7,6 +7,7 @@ from types import MappingProxyType, ModuleType
 from typing import Any, Callable, Collection, Mapping
 
 from trid3nt.errors import DeclarationError
+from trid3nt.inputs.chain import Link
 from trid3nt.inputs.input import Find, Input
 from trid3nt.inputs.point import Point, point_input
 from trid3nt.mesh.recipe import input_names
@@ -24,6 +25,22 @@ FIELDS = {
     "review_title": "REVIEW_TITLE",
     "sensitivity": "SENSITIVITY",
 }
+
+
+def _spelled(value: Any) -> set[str]:
+    """Every string a value spells, through the mappings, lists, finds and chains it holds."""
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, Mapping):
+        return set().union(set(), *(_spelled(item) for item in value.values()))
+    if isinstance(value, (list, tuple)):
+        return set().union(set(), *(_spelled(item) for item in value))
+    if isinstance(value, Find):
+        # A find's class and variable are text; the point, the instant and the measurement name inputs of the run.
+        return _spelled({key: value.options.get(key) for key in ("at", "when", "measured")})
+    if isinstance(value, Link):
+        return _spelled(value.parent)
+    return set()
 
 
 @dataclass(frozen=True)
@@ -83,6 +100,7 @@ class Interface:
             if isinstance(point, str):
                 selected.add(point)
         selected.update(steering.named())
+        selected.update(rows.keys() & set().union(*(_spelled(value) for value in values.values())))
         if fields["MESH"] is not None:
             selected.update(input_names(fields["MESH"]))
         for output in fields.get("OUTPUTS", ()):

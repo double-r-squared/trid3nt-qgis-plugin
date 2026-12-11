@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType, ModuleType
 from typing import Any, Callable, Mapping
 
 from pydantic import BaseModel, Field
@@ -17,7 +19,7 @@ from trid3nt.inputs.input import Input
 from .module import identify_on, keyword_floor
 from .review import _entries
 from .sheet import Keyword, run as solve_staged
-from .workflow import Deck, RunResult, Workflow, register_workflow
+from .workflow import Deck, RunResult, Workflow
 from ..solver.stop import SolveStopped
 
 NATIVE_FILES = Input(type=dict, desc="Native input files by their deck names and staged URIs.").stated()
@@ -138,8 +140,28 @@ def native_assets(work: Path, files: dict[str, str]) -> None:
         dest.write_bytes(read_object_bytes_s3(uri))
 
 
-def register_bare(workflow: type[BareWorkflow], name: str, declaration: Any) -> Any:
-    return register_workflow(
-        workflow, AtomicToolMetadata(name=name, engine=workflow.engine, ttl_class="live-no-cache",
-                                     source_class="workflow_dispatch", tier="template"),
-        declaration)
+@dataclass(frozen=True)
+class Declared:
+    """An engine entry that is no yaml template: a bare model (a workflow over the engine's module body) or a stage
+    (a workflow over a finished run), with the inputs it takes by name. Its search text is the engine's
+    ``entries.yaml`` row of the same name."""
+
+    name: str
+    workflow: type[Workflow]
+    inputs: Mapping[str, Input]
+    #: The engine module body a bare model is over; a stage names none.
+    steering: type | None = None
+    #: What the workflow reads off its declaration beside the body: constants and the captions its charts carry.
+    declares: Mapping[str, Any] = MappingProxyType({})
+    #: The ``entries.yaml`` holding this entry's search text.
+    entries: Path | None = None
+
+    def build(self) -> Workflow:
+        """A fresh workflow of this entry: its metadata, its inputs by name, its declaration."""
+        declaration = ModuleType(f"trid3nt.templates.{self.workflow.engine}.{self.name}")
+        vars(declaration).update(__file__=str(self.entries), **({} if self.steering is None else {"STEERING": self.steering}),
+                                 **self.declares)
+        metadata = AtomicToolMetadata(name=self.name, engine=self.workflow.engine, ttl_class="live-no-cache",
+                                      source_class="workflow_dispatch", tier="template")
+        return self.workflow(metadata=metadata, inputs=tuple(replace(row, name=name) for name, row in self.inputs.items()),
+                             template=declaration)

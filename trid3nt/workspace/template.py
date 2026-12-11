@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import builtins
 import hashlib
 import sys
 from dataclasses import dataclass
@@ -14,7 +13,8 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.input import find
-from trid3nt.runtime.workflow import Workflow, unregistered
+from trid3nt.runtime.bare import Declared
+from trid3nt.runtime.workflow import Workflow
 
 
 @dataclass(frozen=True)
@@ -56,44 +56,40 @@ def digest(source: bytes) -> str:
     return hashlib.sha256(source).hexdigest()
 
 
-def load(source: bytes, path: Path, *, name: str | None = None,
-         upstream: tuple[str, ModuleType] | None = None) -> Workflow:
-    """Build one workflow from bare-model assignments or a pinned Python declaration."""
+def load(source: bytes, path: Path, *, name: str | None = None) -> Workflow:
+    """Build one workflow from the bare-model statements of a case script."""
     module_name = f"_trid3nt_case_template_{uuid4().hex}"
     module = ModuleType(module_name)
     module.__file__ = str(path)
-    reader = _import_from(upstream) if upstream is not None else builtins.__import__
-    module.__dict__.update(c=_ScriptCase(), find=find,
-                           __builtins__={**vars(builtins), "__import__": reader})
+    module.__dict__.update(c=_ScriptCase(), find=find)
     sys.modules[module_name] = module
     try:
-        with unregistered(module) as workflows:
-            exec(compile(source, str(path), "exec"), vars(module))  # noqa: S102 - explicitly selected Python template
-        if not workflows and isinstance(model := getattr(module, "m", None), _Assignments):
-            from trid3nt.templates import _MODULES
+        exec(compile(source, str(path), "exec"), vars(module))  # noqa: S102 - explicitly selected Python template
+        model = getattr(module, "m", None)
+        if not isinstance(model, _Assignments) or name is None:
+            raise ValueError("one model statement and its identity required")
+        if not model.values:
+            return model.row.build()
+        from trid3nt.entry_rows import FILE_TEMPLATES
 
-            if name is None:
-                raise ValueError("script identity required")
-            module.__name__ = _MODULES.get(name, module.__name__)
-            metadata = AtomicToolMetadata(name=name, engine=model.bare.engine, ttl_class="live-no-cache",
-                                          source_class="workflow_dispatch", tier="template")
-            workflow = model.bare.interface.build(metadata, module, model.values)
-            for key, value in vars(module).items():
-                if key not in ("c", "m"):
-                    vars(workflow.template).setdefault(key, value)
-            return workflow
-        if len(workflows) != 1 or workflows[0].template is not module:
-            raise ValueError("one workflow declaration required")
-        return workflows[0]
+        module.__name__ = f"trid3nt.templates.{model.bare.engine}.{name}" if name in FILE_TEMPLATES else module.__name__
+        metadata = AtomicToolMetadata(name=name, engine=model.bare.engine, ttl_class="live-no-cache",
+                                      source_class="workflow_dispatch", tier="template")
+        workflow = model.bare.interface.build(metadata, module, model.values)
+        for key, value in vars(module).items():
+            if key not in ("c", "m"):
+                vars(workflow.template).setdefault(key, value)
+        return workflow
     except Exception:  # noqa: BLE001 - a case module that cannot load refuses without exposing source text
-        raise DeclarationError("The template must state one model or declare one workflow.", error_code="TEMPLATE_INVALID") from None
+        raise DeclarationError("The template must state one model.", error_code="TEMPLATE_INVALID") from None
     finally:
         del sys.modules[module_name]
 
 
 class _Assignments:
-    def __init__(self, bare: Workflow, values: dict):
+    def __init__(self, bare: Workflow, row: Declared, values: dict):
         object.__setattr__(self, "bare", bare)
+        object.__setattr__(self, "row", row)
         object.__setattr__(self, "values", values)
 
     def __setitem__(self, name: str, value):
@@ -134,34 +130,9 @@ class _Declarations:
 
 class _ScriptCase:
     def model(self, name: str, **values):
-        from trid3nt.templates import get
+        from trid3nt.entry_rows import DECLARED
+        from trid3nt.templates import declared, get
 
-        entry = get(name)
-        bare = entry.fn.workflow if entry is not None else None
-        if not getattr(bare, "bare", False) or getattr(bare, "interface", None) is None:
+        if name not in DECLARED:
             raise AttributeError(name)
-        return _Assignments(bare, values)
-
-
-def _import_from(upstream: tuple[str, ModuleType]):
-    name, pinned = upstream
-    parent, _, leaf = name.rpartition(".")
-
-    def read(module, globals=None, locals=None, fromlist=(), level=0):  # noqa: A002 - __import__ signature
-        if level == 0 and module == name:
-            if fromlist:
-                return pinned
-            raise ImportError("Use a from import for the pinned template.")
-        if level == 0 and module == parent and leaf in fromlist:
-            return _package_import(module, globals, locals, fromlist, level, {leaf: pinned})
-        return builtins.__import__(module, globals, locals, fromlist, level)
-
-    return read
-
-
-def _package_import(module, module_globals, module_locals, fromlist, level, members):
-    siblings = tuple(item for item in fromlist if item not in members)
-    real = builtins.__import__(module, module_globals, module_locals, siblings or ("__name__",), level)
-    package = ModuleType(module)
-    vars(package).update(vars(real), **members)
-    return package
+        return _Assignments(get(name).fn.workflow, declared(name), values)

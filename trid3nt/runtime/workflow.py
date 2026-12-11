@@ -7,14 +7,12 @@ fill-then-launch spine, post and publish, and the registration factory.
 from __future__ import annotations
 
 import asyncio
-import contextvars
 import inspect
 import logging
 import time
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Awaitable, Callable, Collection, Iterator, Mapping, NoReturn, Sequence
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Collection, Mapping, NoReturn, Sequence
 
 from trid3nt_contracts.common import Origin, SyntheticInput
 from trid3nt_contracts.coverage import SourceChoice
@@ -39,8 +37,7 @@ if TYPE_CHECKING:
     from .fill import Fill
     from .primitives import Primitive
 
-__all__ = ["BANKS", "Deck", "EVENT_TIME", "REACH_LENGTH", "RunResult", "Said", "Workflow",
-           "register_workflow", "unregistered"]
+__all__ = ["BANKS", "Deck", "EVENT_TIME", "REACH_LENGTH", "RunResult", "Said", "Workflow", "workflow_tool"]
 
 logger = logging.getLogger("trid3nt.runtime.workflow")
 
@@ -770,75 +767,6 @@ _CONTROL_SCHEMA: dict[str, str] = {
     "keywords": "object, keyword name to value; the engine keywords this run states beyond the template",
     "picks": "object, input name to source; the source this run names for a matched input",
 }
-
-
-def _routing_doc(template: Any) -> dict[str, str]:
-    """A template's own prose, off its package's routing.yaml: summary, routing,
-    not_for and returns. The file is the declaration - a template package
-    without one refuses at import rather than registering a mute tool."""
-    from pathlib import Path
-
-    import yaml
-
-    from trid3nt.inputs.input import DeclarationError
-
-    package = Path(template.__file__).parent
-    path = package / "routing.yaml"
-    if not path.is_file():
-        raise DeclarationError(
-            f"{package.name} declares no routing.yaml beside its template.")
-    with open(path, encoding="utf-8") as fh:
-        doc = yaml.safe_load(fh) or {}
-    missing = {"summary", "routing", "returns"} - set(doc)
-    if missing:
-        raise DeclarationError(
-            f"{package.name}/routing.yaml is missing {sorted(missing)}.")
-    return doc
-
-
-#: Bound while a template module is loaded for a case: each workflow its declaration builds, none registered.
-_UNREGISTERED: contextvars.ContextVar[tuple[Any, list[Workflow]] | None] = contextvars.ContextVar(
-    "unregistered", default=None)
-
-
-@contextmanager
-def unregistered(template: Any) -> Iterator[list[Workflow]]:
-    """Collect a case module's workflows without registering them as tools."""
-    built: list[Workflow] = []
-    token = _UNREGISTERED.set((template, built))
-    try:
-        yield built
-    finally:
-        _UNREGISTERED.reset(token)
-
-
-# A template answers one question on one engine from its own declarations; a question spanning templates or fetchers
-# is composed by the model, never a wrapper tool (a wrapper fixes the chain and hides its judgment from the model).
-def register_workflow(
-    facade: type[Workflow],
-    metadata: Any,
-    template: Any,
-    *,
-    sensitivity: Sequence[tuple[str, str]] | SensitivityDecl = (),
-    coerce: Sequence[Callable[[dict], Mapping[str, Any]]] = (),
-    **register_kwargs: Any,
-) -> Callable[..., Any]:
-    """Generate and register the tool for a declared workflow.
-    The template module is the declaration (INPUTS); its prose is the package's routing.yaml,
-    and the signature is synthesized from the declared inputs, so the model-facing schema
-    comes from the declaration the run resolves."""
-    held = _UNREGISTERED.get()
-    workflow = facade(metadata=metadata, inputs=getattr(template, "INPUTS"),
-                      template=template, sensitivity=sensitivity, coerce=coerce)
-
-    if held is not None and held[0] is template:
-        async def _run(**wire: Any) -> Any:
-            return await workflow.run(wire)
-
-        _run.workflow = workflow  # type: ignore[attr-defined]
-        held[1].append(workflow)
-        return _run
-    return workflow_tool(workflow, _routing_doc(template), **register_kwargs)
 
 
 def workflow_tool(workflow: Workflow, document: Mapping[str, Any], **register_kwargs: Any) -> Callable[..., Any]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from functools import partial
+from pathlib import Path
 from typing import Any, Mapping
 
 from trid3nt_contracts import new_ulid
@@ -12,13 +13,14 @@ from trid3nt_contracts.common import Origin
 from trid3nt.inputs.input import Input
 from trid3nt.sources.cache import read_object_bytes_s3
 
-from ...runtime.bare import BareWorkflow
+from ...runtime.bare import NATIVE_EPSG, BareWorkflow, Declared
 from ...runtime.fill import ACCEPTED, MISSING, Fill, Verdict, production
 from ...runtime.workflow import Deck, RunResult
 from ...solver.staging import discard_run, new_rundir, stage_run
 from .authoring import native
 from .authoring.staged_check import check_staged_run
 from .errors import EpanetError
+from .modules import EPANET
 
 _DISPATCH = "trid3nt.engines.epanet.engine.solve_case"
 
@@ -98,3 +100,8 @@ class BareEpanetWorkflow(BareWorkflow):
                                                      if name not in native_rows}), supplied)
         return {**inputs, **{name: {"value": row.value, "origin": row.origin.value, "source": row.source}
                              for name, row in native_rows.items()}}
+
+
+DECLARED = {"epanet": Declared(
+    "epanet", BareEpanetWorkflow, {"inp": NATIVE_INP, "epsg": NATIVE_EPSG}, EPANET,
+    entries=Path(__file__).with_name("entries.yaml"))}

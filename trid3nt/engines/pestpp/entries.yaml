@@ -1,0 +1,76 @@
+pestpp:
+  summary: Build a PEST++ control file from scratch.
+  routing: Use for a manually stated PEST++ problem with a MODFLOW or TELEMAC trial adapter. State the executable, native
+    parameter and observation rows, and the file pairs. The calibrate template supplies a study prefill.
+  returns: The checked native control file and its solver outputs.
+  queries:
+  - build a PEST++ model from scratch
+  - manually enter PEST++ parameter data observations and native control file from zero
+  - write my own PEST++ control file and choose an installed trial adapter
+  - set up PEST++ from the native parameter and observation groups
+  - build a PEST++ run with manual templates and instruction files
+assimilate:
+  summary: Assimilate timed MODFLOW 6 observations across ordered cycle windows with PESTPP-DA.
+  routing: 'Use for sequential data assimilation on a pinned native GWF deck: state ordered cycles, adjustable parameters
+    and their sources, timed observations with per-cycle values and weights, and the initial-head state parameters linked
+    to their simulated end-of-cycle heads.'
+  not_for: one-batch parameter estimation (calibrate), management optimization (optimize) or a Pareto search (tradeoff)
+  returns: An AssimilateResult with each cycle's forecast and analysis ensembles, phi trace, and state transfer.
+  queries:
+  - assimilate measured groundwater heads cycle by cycle into a MODFLOW forecast
+  - sequential data assimilation of timed observations with PESTPP-DA
+  - update the model's initial heads from each cycle's end-of-cycle simulated heads
+  - forecast groundwater heads with an ensemble and assimilate observations each month
+  - carry the simulated state forward to the next assimilation window
+  - run a sequential ensemble Kalman update across ordered stress-period cycles
+  - assimilate timed head observations where weights are active and forecast the rest
+calibrate:
+  summary: CALIBRATE a finished run against measurements using PEST++.
+  routing: Use for tuning MODFLOW conductivity to wells or TELEMAC friction to gauges. Pass a finished run id or layer handle,
+    or use the case's run. Name parameters by engine identifier with lower and upper multipliers or lower_value and upper_value
+    in model units. Pass observe (wells) or gauges, or let the template match observations. Set noptmax for calibration
+    and other PEST++ keywords by name. Use stages for an ordered subset of screen (Morris), calibrate and resolve. Resolve
+    requires earlier calibration. By default tune below the parameter count adds screening before calibration and re-solve.
+    Use parameter_data for native PEST++ columns keyed by authored PARNME.
+  not_for: building a model, a GeoClaw run, or predictions under changed forcing
+  returns: With resolve, a calibrated LayerURI. Without resolve, a StudyResult with the study id, stage run ids and any
+    ranking. Calibration publishes its charts and journals the study. A failure returns status and error_code.
+  queries:
+  - calibrate this groundwater model against the measured well levels
+  - tune the hydraulic conductivity so the MODFLOW heads match the wells
+  - fit the modflow run to the observed groundwater heads with PEST++
+  - run a PEST++ ensemble calibration of the water table model
+  - how well does the groundwater run match the monitoring wells, and what conductivity fits them
+  - adjust recharge and conductivity multipliers to the measured heads
+  - history match the MODFLOW model to USGS well observations
+  - which aquifer parameters does the model fit best against the wells
+  - calibrate the river model's friction against the stream gauge water level
+  - tune the Strickler coefficient of this TELEMAC run so it matches the USGS gauge
+  - fit the hydraulic model roughness to the measured stage
+optimize:
+  summary: Optimize MODFLOW 6 pumping under stated model-output constraints using PESTPP-OPT.
+  routing: Use for management optimization on a pinned native GWF deck. State WEL rates with bounds, a named native OBS
+    objective, signed constraints, units, stress periods, time steps and sources.
+  not_for: estimating model parameters from measured observations or a multi-objective Pareto search
+  returns: An OptimizeResult with feasibility, decisions, objective history and simulated constraints.
+  queries:
+  - optimize groundwater pumping subject to constraints on stream exchange
+  - maximize extraction from MODFLOW wells with a minimum head at a compliance point
+  - optimize WEL rates in this stress period using PESTPP-OPT
+  - minimize pumping under groundwater head constraints
+  - calculate the feasible pumping decision for stated streamflow limits
+tradeoff:
+  summary: Return the feasible non-dominated pumping decisions for several stated MODFLOW 6 objectives using PESTPP-MOU.
+  routing: 'Use for a management trade-off on a pinned native GWF deck: several objectives with their senses, WEL rates
+    with bounds, optional signed constraints, a population, generator, seed and generation budget. It returns every feasible
+    non-dominated candidate and never picks a winner; state one candidate explicitly to re-solve it.'
+  not_for: estimating model parameters from measured observations or a single scalar optimum
+  returns: A TradeoffResult with each feasible candidate's decisions, objectives, Pareto front and constraint slack.
+  queries:
+  - find the trade-off between groundwater pumping and streamflow
+  - show the Pareto front for two MODFLOW objectives
+  - which pumping decisions are non-dominated for profit and spring flow
+  - multi-objective optimization of well rates with PESTPP-MOU
+  - map the feasible trade-off between extraction and a head target
+  - return every feasible objective trade-off and do not choose a winner
+  - explore pumping allocations that balance two conflicting forecasts

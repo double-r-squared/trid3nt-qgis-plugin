@@ -5,23 +5,22 @@ from pathlib import Path
 #: A template that is one yaml document: ``templates/<engine>/<name>.yaml``, named by its file stem.
 FILE_TEMPLATES = {path.stem: path for path in sorted((Path(__file__).parent / "templates").glob("*/*.yaml"))}
 
-TEMPLATES = (
-    ("modflow_plume", "trid3nt.templates.modflow.plume.plume"),
-    ("assimilate", "trid3nt.templates.pestpp.assimilate.assimilate"),
-    ("calibrate", "trid3nt.templates.pestpp.calibrate.calibrate"),
-    ("optimize", "trid3nt.templates.pestpp.optimize.optimize"),
-    ("tradeoff", "trid3nt.templates.pestpp.tradeoff.tradeoff"),
-    ("telemac2d", "trid3nt.templates.telemac.telemac2d.telemac2d"),
-    ("telemac3d", "trid3nt.templates.telemac.telemac3d.telemac3d"),
-    ("artemis", "trid3nt.templates.telemac.artemis.artemis"),
-    ("tomawac", "trid3nt.templates.telemac.tomawac.tomawac"),
-    ("mf6_gwf", "trid3nt.templates.modflow.mf6_gwf.mf6_gwf"),
-    ("geoclaw", "trid3nt.templates.geoclaw.geoclaw.geoclaw"),
-    ("pestpp", "trid3nt.templates.pestpp.pestpp.pestpp"),
-    ("epanet", "trid3nt.templates.epanet.epanet.epanet"),
-)
-
-TEMPLATES += tuple((name, f"trid3nt.templates.{path.parent.name}.{name}") for name, path in FILE_TEMPLATES.items())
+#: An entry an engine declares with no yaml template (a bare model or a stage), by name: the engine module whose
+#: ``DECLARED`` table holds it, beside the ``entries.yaml`` that carries its search text.
+DECLARED = {
+    "telemac2d": "trid3nt.engines.telemac.bare",
+    "telemac3d": "trid3nt.engines.telemac.bare",
+    "artemis": "trid3nt.engines.telemac.bare",
+    "tomawac": "trid3nt.engines.telemac.bare",
+    "mf6_gwf": "trid3nt.engines.modflow.bare",
+    "geoclaw": "trid3nt.engines.geoclaw.bare",
+    "epanet": "trid3nt.engines.epanet.bare",
+    "pestpp": "trid3nt.engines.pestpp.bare",
+    "assimilate": "trid3nt.engines.pestpp.bare",
+    "calibrate": "trid3nt.engines.pestpp.bare",
+    "optimize": "trid3nt.engines.pestpp.bare",
+    "tradeoff": "trid3nt.engines.pestpp.bare",
+}
 
 LEGACY_SOURCES = (
     ("lookup_precip_return_period", "trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_period"),

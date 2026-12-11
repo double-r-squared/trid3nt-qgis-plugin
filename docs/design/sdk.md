@@ -296,8 +296,8 @@ imports from. A chain lists `find`, `fetch` (a source and request values) and op
     # Edit the exported file, then open it as this case's model.
     m = c.model(path, **values)
 
-Copying writes the registered declaration byte for byte; a template that is a yaml file
-(`trid3nt/templates/<engine>/<name>.yaml`) is copied as the statements its yaml expands to. Edit the copy's
+Copying writes the statements the registered entry expands to: a template that is a yaml file
+(`trid3nt/templates/<engine>/<name>.yaml`) as its yaml expands, a bare model as the one statement that opens it. Edit the copy's
 model assignments in Python, then load it
 with `c.model`. The model holds the source it loaded. A declaration that fails
 to load or build its workflow raises `TEMPLATE_INVALID`. Load Python from cases
@@ -322,18 +322,14 @@ with that request. An engine may enlarge the region to satisfy its own coverage 
 Assign an explicit polygon, layer or four-number box to `m.domain`. Boxes become closed polygons
 in EPSG:4326. A separately consumed point such as `pour_point` still needs coordinates.
 
-To extend a registered Python declaration, write a module under the case's templates
-directory and use `c.model("templates/extension.py", upstream="telemac_dye_release", **values)`.
-A `from` import names the upstream declaration module and takes its members
-from the case's pin. For example, an extension can import `INPUTS`,
-`STEERING`, `OUTPUTS`, placement declarations and the upstream callable,
-replace `CAPTIONS`, then call `register_workflow` with its own module and
-chosen coercions. A new `STEERING` body extends the engine wrapper directly.
+To extend a registered template, export it (`c.export_template(name)`) and edit the copy: a template is the statements
+`m = c.model(<model>)` and its assignments, and a bare model or stage with no yaml of its own is the one statement that
+opens it. A copy is loaded with `c.model(path, **values)`; there is no import of a registered declaration, since a
+template has no module.
 Loading a case workflow leaves the registered tools and search corpus intact.
 
 The case holds each selected Python source under `data/<sha256>.py` and checks
-its bytes on replay. A called template and its extensions share an upstream
-pin. A copy has its own upstream baseline from the last copy operation and its
+its bytes on replay. A called template has one pin. A copy has its own upstream baseline from the last copy operation and its
 own source hash. The lock's model row records both hashes and the called or
 copied path. The run record carries `template_path`, `template_sha256` and
 `template_upstream_sha256`. A moved case can load its held source after upstream

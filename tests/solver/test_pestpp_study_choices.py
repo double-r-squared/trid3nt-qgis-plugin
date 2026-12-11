@@ -113,7 +113,9 @@ async def test_sdk_and_template_stages_share_control_and_skip_resolve(monkeypatc
     from trid3nt.engines.pestpp import engine, outputs, staging, study
     from trid3nt.engines.pestpp.authoring import modflow
     from trid3nt.engines.pestpp.errors import PestppError
-    from trid3nt.templates.pestpp.calibrate.calibrate import calibrate as template
+    from trid3nt.entries import CATALOGS
+
+    template = CATALOGS["template"]["calibrate"].fn
 
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "pestpp" / "calibrate"
     finished = SimpleNamespace(engine="modflow", record={}, staged={}, run_id="finished")

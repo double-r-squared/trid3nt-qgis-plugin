@@ -19,7 +19,7 @@ _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", 
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
           "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover",
           "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow",
-          "geoclaw_tsunami_inundation", "geoclaw_storm_surge")
+          "geoclaw_tsunami_inundation", "geoclaw_storm_surge", "modflow_plume")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:
@@ -309,3 +309,24 @@ def test_a_chain_keeps_the_geometry_its_row_declares():
     row = Input(name="deep_bed", geometry="raster")
     piped = find("bathymetry").fetch("fetch_etopo").pipe(lambda value: value)
     assert isinstance(piped, Link) and piped.terminal(row).bind(row).geometry == "raster"
+
+
+def test_modflow_plume_is_values_over_the_gwf_interface():
+    workflow = templates.get("modflow_plume").fn.workflow
+    names = {row.name for row in workflow.inputs}
+    assert templates.document("modflow_plume").model == "mf6_gwf"
+    assert {"source", "source_rate", "porosity", "snapshot", "solute", "until", "time_steps", "layers",
+            "longitudinal_dispersivity", "transverse_dispersivity", "background_concentration"} <= names
+    assert workflow.template.STEERING.ASSERTED["Transport"]["slots"]["MST_POROSITY"] == "porosity"
+    assert workflow.input("source").geometry == "polygon"
+    assert workflow.input("observe").data_class == "water quality sample"
+
+
+def test_an_input_a_value_refs_is_on_the_wire_though_no_composite_names_it():
+    from trid3nt.runtime.interface import _spelled
+    from trid3nt.inputs.input import find
+
+    assert "porosity" in _spelled({"slots": {"IC_STRT": ["porosity"]}, "b": 1})
+    assert "snapshot" in _spelled(find("water quality sample", when="snapshot", measured="solute"))
+    assert "solute" in _spelled(find("water quality sample", when="snapshot", measured="solute").fetch("x"))
+    assert not _spelled(find(data_class="soil", of="soil"))

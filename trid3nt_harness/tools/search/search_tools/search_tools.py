@@ -239,11 +239,11 @@ def _read_corpus_yaml(p: Path) -> dict[str, list[str]]:
 def _compose_corpus_from_tree() -> dict[str, list[str]]:
     """Load queries by tool, entry or data class from the adjacent corpus files."""
     harness_dir = Path(__file__).resolve().parents[3]
-    from trid3nt.templates import script_queries
+    from trid3nt.templates import queries
     # The tool tree spans both packages; sorting by the package-relative path keeps one merge order.
     roots = (Path(trid3nt.__file__).resolve().parent, harness_dir)
     composed: dict[str, list[str]] = {}
-    for sub in ("assist", "tools", "sources", "mesh", "solver", "templates", "routines"):
+    for sub in ("assist", "tools", "sources", "mesh", "solver", "routines"):
         found = [(cpath.relative_to(root), cpath) for root in roots if (root / sub).is_dir()
                  for cpath in (root / sub).rglob("corpus.yaml")]
         for _, cpath in sorted(found):
@@ -258,7 +258,7 @@ def _compose_corpus_from_tree() -> dict[str, list[str]]:
                 continue
             composed.update(_read_corpus_yaml(cpath))
     composed.update(_read_corpus_yaml(roots[0] / "qgis_corpus.yaml"))
-    composed.update(script_queries())
+    composed.update(queries())
     residual = harness_dir / "tools" / "tool_query_corpus.yaml"
     composed.update(_read_corpus_yaml(residual))
     return composed

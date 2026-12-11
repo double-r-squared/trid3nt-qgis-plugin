@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
-import yaml
 
 import trid3nt_server.main as _main
 from trid3nt_harness.tools.search.search_tools import search_tools as dd
@@ -98,17 +95,10 @@ def warm_index():
 
 
 def _template_corpus() -> dict[str, list[str]]:
-    """Load each template's co-located queries."""
-    import trid3nt.tools as t
-    from trid3nt.templates import script_queries
+    """Each template's and declared entry's co-located queries."""
+    from trid3nt.templates import queries
 
-    workflows = Path(t.__file__).resolve().parents[1] / "templates"
-    out = script_queries()
-    for cp in workflows.rglob("corpus.yaml"):
-        data = yaml.safe_load(cp.read_text()) or {}
-        for k, v in data.items():
-            out.setdefault(k, []).extend(q for q in (v or []) if isinstance(q, str))
-    return out
+    return queries()
 
 
 @pytest.mark.asyncio

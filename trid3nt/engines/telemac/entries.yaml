@@ -1,0 +1,44 @@
+telemac2d:
+  summary: Build a two-dimensional TELEMAC flow or tracer model from scratch.
+  routing: Use for a from-zero engine deck, or when the caller supplies an existing steering file. State the physical values
+    and every input file. Prefills are available through the TELEMAC-2D hydraulic, dye release, and water-quality templates.
+  returns: The checked native deck and its solver outputs.
+  queries:
+  - build a TELEMAC-2D model from scratch
+  - set up a bare two-dimensional TELEMAC hydraulics model
+  - specify every TELEMAC-2D steering value manually
+  - open my existing TELEMAC-2D cas and boundary files
+  - create a TELEMAC-2D model with my own native mesh and keywords
+telemac3d:
+  summary: Build a three-dimensional TELEMAC flow and water-column model from scratch.
+  routing: Use for a from-zero engine deck, or when the caller supplies an existing steering file. State the physical values
+    and every input file. Prefills are available through the TELEMAC-3D stratified-flow template.
+  returns: The checked native deck and its solver outputs.
+  queries:
+  - build a TELEMAC-3D model from scratch
+  - set up a bare TELEMAC water-column run with a native mesh
+  - enter the vertical mesh and TELEMAC-3D settings manually
+  - open my own TELEMAC-3D steering file
+  - create a new TELEMAC-3D case from native engine parameters
+artemis:
+  summary: Build an ARTEMIS phase-resolving wave model from scratch.
+  routing: Use for a from-zero engine deck, or when the caller supplies an existing steering file. State the physical values
+    and every input file. Prefills are available through the harbor agitation template.
+  returns: The checked native deck and its solver outputs.
+  queries:
+  - build an ARTEMIS wave model from scratch
+  - start a bare ARTEMIS steering deck for harbor waves
+  - write ARTEMIS native input without a wave prefill
+  - use my ARTEMIS cas file and its geometry
+  - specify my own ARTEMIS wave transformation keywords
+tomawac:
+  summary: Build a TOMAWAC spectral-wave model from scratch.
+  routing: Use for a from-zero engine deck, or when the caller supplies an existing steering file. State the physical values
+    and every input file. Prefills are available through the nearshore waves and wave-driven currents templates.
+  returns: The checked native deck and its solver outputs.
+  queries:
+  - build a TOMAWAC spectral wave model from scratch
+  - set up a bare TOMAWAC case with my own spectrum
+  - open my own TOMAWAC wave steering file
+  - enter the TOMAWAC mesh and source terms manually
+  - build a native TOMAWAC case with explicit solver settings

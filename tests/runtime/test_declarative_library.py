@@ -12,6 +12,7 @@ import collections
 import contextlib
 import dataclasses
 import importlib
+from pathlib import Path
 import warnings
 from types import MappingProxyType, SimpleNamespace
 
@@ -456,32 +457,29 @@ def test_every_registered_template_fits_the_truncation_budget():
     assert not over
 
 
-def test_a_template_package_without_a_routing_yaml_refuses_at_import(tmp_path):
-    """The prose is the declaration: a package that declares none is not a mute
-    tool waiting to be filled in, it is refused where it is registered."""
-    from trid3nt.inputs.input import DeclarationError
-    from trid3nt.runtime.workflow import _routing_doc
+def test_every_declared_entry_has_its_search_row_and_no_row_is_dead():
+    """The prose is the declaration: an entry with no row in its engine's entries.yaml is not a mute tool waiting to
+    be filled in, it is refused where it is registered, and a row no entry declares is dead text."""
+    import yaml
 
-    package = tmp_path / "silent"
-    package.mkdir()
-    template = type("template", (), {})
-    template.__file__ = str(package / "silent.py")
-    with pytest.raises(DeclarationError, match="declares no routing.yaml"):
-        _routing_doc(template)
+    from trid3nt import templates
+    from trid3nt.entry_rows import DECLARED
+
+    for module in sorted(set(DECLARED.values())):
+        path = Path(importlib.import_module(module).__file__).with_name("entries.yaml")
+        rows = set(yaml.safe_load(path.read_text(encoding="utf-8")))
+        named = {name for name, owner in DECLARED.items() if owner == module}
+        assert rows == named, (module, rows ^ named)
+    for name in DECLARED:
+        assert templates.search(name).queries and templates.declared(name).name == name
 
 
-def test_a_routing_yaml_missing_its_required_keys_refuses(tmp_path):
-    from trid3nt.inputs.input import DeclarationError
-    from trid3nt.runtime.workflow import _routing_doc
+def test_a_search_row_missing_its_required_keys_refuses():
+    from pydantic import ValidationError
+    from trid3nt_contracts.template_file import TemplateSearch
 
-    package = tmp_path / "partial"
-    package.mkdir()
-    (package / "routing.yaml").write_text("summary: S.\nrouting: R.\n",
-                                          encoding="utf-8")
-    template = type("template", (), {})
-    template.__file__ = str(package / "partial.py")
-    with pytest.raises(DeclarationError, match="missing"):
-        _routing_doc(template)
+    with pytest.raises(ValidationError, match="returns"):
+        TemplateSearch.model_validate({"summary": "S.", "routing": "R.", "queries": ["a question"]})
 
 
 def test_do_sag_publishes_both_docstring_views():

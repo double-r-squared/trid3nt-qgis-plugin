@@ -19,7 +19,7 @@ from trid3nt.inputs.input import Input, hydrate
 from trid3nt.inputs.slots import BED, CONDUCTIVITY, DOMAIN, OBSERVE, THICKNESS, WATER_TABLE
 from trid3nt.mesh.tool import mesh_op, tool
 
-from ...runtime.bare import BareWorkflow, NativeResult
+from ...runtime.bare import NATIVE_EPSG, BareWorkflow, Declared, NativeResult
 from ...runtime.fill import ACCEPTED, MISSING, REJECTED, Fill, Verdict, production
 from ...runtime.workflow import Deck, RunResult
 from ...runtime.interface import Interface
@@ -29,7 +29,7 @@ from ...solver.staging import discard_run, new_rundir, stage_run
 from .authoring import native
 from .authoring.simulation import _REQUIRED_PACKAGES
 from .errors import ModflowError
-from .modules import COUPLED_BODIES, GWE, GWT, PRT
+from .modules import COUPLED_BODIES, GWE, GWF, GWT, PRT
 from .workflow import (ModflowWorkflow, _DISPATCH as _DISPATCH, _SUPPLIED_MESH,
                        _validated, transport_refusal)
 from ...runtime.workflow import EVENT_TIME
@@ -72,6 +72,17 @@ class BareModflowWorkflow(BareWorkflow):
             Input(name="stream_manning").stated(),
             Input(name="well").stated(),
             Input(name="well_rate").stated(),
+            Input(name="source_rate"),
+            Input(name="source_concentration"),
+            Input(name="background_concentration"),
+            Input(name="porosity"),
+            Input(name="longitudinal_dispersivity"),
+            Input(name="transverse_dispersivity"),
+            Input(name="snapshot"),
+            Input(name="solute"),
+            Input(name="until"),
+            Input(name="time_steps"),
+            Input(name="layers").stated(),
         ), (body.dictionary_dir(), body.MODULE), body.MODULE)
         return Interface(ModflowWorkflow, body, (*values,
             Input(DOMAIN, name="domain"),
@@ -107,10 +118,15 @@ class BareModflowWorkflow(BareWorkflow):
         "source publishing river areas here, and absent where none does. Every solved cell a polygon overlaps is a "
         "river cell, exchanging with the aquifer over the river's measured area in it, in place of the drain of a "
         "flowline running through it; a cell whose DEM pixels show no flat water level is left out and said.")),
+            Input(name="source", geometry="polygon", desc=(
+        "The polygon the effluent infiltrates over, as a drawn shape or a "
+        "layer: the beds of the release. The run places the source on the "
+        "cells whose centres it holds.")),
             Input(OBSERVE, name="observe", desc=(
-        "A well's measured water level the solved water table is checked "
-        "against at the well's own cell: a point layer of wells reporting it; "
-        "unfilled, the measured groundwater levels here.")),
+        "A well's measured value the solved model is checked against at the "
+        "well's own cell: a point layer of wells reporting it; unfilled, the "
+        "measured groundwater levels here, or for a solute the measured "
+        "concentrations at the snapshot, every well reporting it.")),
             RESOLUTION, EVENT_TIME, _SUPPLIED_MESH,
         ), attachments=frozenset(COUPLED_BODIES), vocabulary=VOCABULARY)
 
@@ -295,3 +311,9 @@ def _check_native(work: Path, *, inputs: list[dict[str, str]], **_: Any) -> None
     from .authoring.staged_check import _inputs_match_the_staged
 
     _inputs_match_the_staged(work, inputs)
+
+
+#: The bare model of the engine; its keywords are explicit transport's, so a transport body is refused unless stated whole.
+DECLARED = {"mf6_gwf": Declared(
+    "mf6_gwf", BareModflowWorkflow, {"simulation": NATIVE_SIMULATION, "epsg": NATIVE_EPSG}, GWF,
+    declares={"EXPLICIT_TRANSPORT": True}, entries=Path(__file__).with_name("entries.yaml"))}

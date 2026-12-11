@@ -1,4 +1,9 @@
 mf6_gwf:
+  summary: Build a MODFLOW 6 groundwater flow model from scratch.
+  routing: Use for a native from-zero deck or an existing MODFLOW 6 simulation. State the grid, timing, solution and physical
+    packages. The water table and plume templates supply prefills.
+  returns: The checked native simulation and its solver outputs.
+  queries:
   - build a MODFLOW 6 groundwater flow model from scratch
   - load an existing MODFLOW simulation mfsim.nam preserving its package values and structured DIS grid
   - start a bare MODFLOW groundwater flow model without a starting prefill

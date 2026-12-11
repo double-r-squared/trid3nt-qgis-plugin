@@ -1,7 +1,0 @@
-epanet:
-  - solve an EPANET water distribution network from an .inp file
-  - run an extended period hydraulic simulation of a pipe network
-  - compute pressures and flows in a water supply network
-  - water quality in a distribution system chlorine decay and water age
-  - override the duration or the demand model of an EPANET input file
-  - load an existing EPANET .inp network and run it

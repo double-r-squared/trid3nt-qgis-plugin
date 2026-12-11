@@ -1,4 +1,4 @@
-"""Declared workflows: a template is one body of INPUTS over one module.
+"""Declared workflows: a template is values over one engine interface.
 
 A fill puts a value into every input; a run writes, solves and reads.
 """
@@ -23,7 +23,6 @@ from .errors import (
 from .workflow import (
     RunResult,
     Workflow,
-    register_workflow,
 )
 from .provenance import (
     merge_provenance,
@@ -41,7 +40,6 @@ __all__ = [
     "ToolWord",
     "Workflow",
     "merge_provenance", "provenance_entries",
-    "register_workflow",
     "render_docstring",
     "tool",
 ]

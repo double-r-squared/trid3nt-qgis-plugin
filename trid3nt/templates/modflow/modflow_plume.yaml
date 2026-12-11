@@ -1,0 +1,133 @@
+model: mf6_gwf
+values:
+  domain: {find: {data_class: hydrography, kind: basin}}
+  bed: {find: {data_class: terrain}}
+  streams: {find: {data_class: hydrography, of: flowline network, geometry: polyline}}
+  waterbodies: {find: {data_class: hydrography, of: waterbodies, geometry: polygon}}
+  river_areas: {find: {data_class: hydrography, of: river areas, geometry: polygon}}
+  source: {find: {geometry: polygon}}
+  thickness: {find: {data_class: aquifer property, of: aquifer_saturated_thickness}}
+  conductivity:
+    layered_conductivity:
+    - {find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}}
+    - {find: {data_class: aquifer property, of: aquifer_layer_elevation}}
+  water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
+  recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
+  observe:
+    find:
+      data_class: water quality sample
+      of: CONCENTRATION
+      when: {ref: snapshot}
+      every: true
+      measured: {ref: solute}
+  mesh_recipe: {BED_TRIANGLES: null}
+  DISV_LENGTH_UNITS: meters
+  TDIS_TIME_UNITS: days
+  NPF_ICELLTYPE: {value: 1, reason: an unconfined water table is the question}
+  NPF_SAVE_FLOWS: true
+  NAM_NEWTONOPTIONS:
+    value: NEWTON
+    reason: Newton-Raphson over measured terrain converges only under the complex solver preset
+  IMS_COMPLEXITY:
+    value: COMPLEX
+    reason: Newton-Raphson over measured terrain converges only under the complex solver preset
+  OC_HEAD_FILERECORD: gwf.hds
+  OC_BUDGET_FILERECORD: gwf.cbc
+  OC_SAVERECORD: [[HEAD, LAST], [BUDGET, LAST]]
+  Periods:
+    value: {until: {ref: until}, steps: {ref: time_steps}}
+    reason: 'the clock: one period from the run''s start to `until`, over `time_steps` equal steps'
+  Aquifer: {thickness: {ref: thickness}, conductivity: {ref: conductivity}, water_table: {ref: water_table}, layers: {ref: layers}}
+  Recharge:
+    value:
+    - {geometry: {ref: domain}, layer: 1, rate: {ref: recharge}, concentration: {ref: background_concentration}}
+    - {geometry: {ref: source}, layer: 1, rate: {ref: source_rate}, concentration: {ref: source_concentration}}
+    reason: no storage package, so the flow is the steady one every period re-solves; the effluent is recharge over the source, on top of the natural recharge, and each carries its own concentration
+  ConstantHead:
+    value: {geometry: {cells: edge}, layer: all, head: {cells: start}}
+    reason: the domain's outer cells hold the fetched water table, the head the model starts from; the aquifer continues past the domain, so a closed edge would pile the recharge up
+  Drains:
+    value:
+      geometry: {ref: streams}
+      unless: {ref: stream_width}
+      layer: 1
+      elevation: {ref: bed}
+      conductance: {ref: drain_conductance}
+    reason: 'at the land surface: a stream drains the aquifer wherever the head stands above its bed'
+  Streams:
+    value:
+      geometry: {ref: streams}
+      when: {ref: stream_width}
+      layer: 1
+      name: {text: streams}
+      width: {ref: stream_width}
+      slope: {field: slope}
+      bed_top: {ref: bed}
+      bed_thickness: {ref: stream_bed_thickness}
+      bed_conductivity: {ref: stream_bed_k}
+      manning: {ref: stream_manning}
+    reason: where a width is stated the lines are routed streams at the same land surface, in place of the drains
+  Lakes:
+    value:
+      geometry: {ref: waterbodies}
+      stage: {surface: {ref: bed}}
+      bottom: {ref: lake_bottom}
+      leakance: {ref: lake_leakance}
+      name: lakes
+      into:
+        streams: {text: streams}
+        from_key: permanent_identifier
+        to_key: receives_from_waterbody
+        when: {ref: stream_width}
+    reason: |-
+      a lake stands at the flat water surface the bed paints inside its polygon; its bed leaks both ways
+      where a width is stated, a lake drains into the line a flowline layer tagged by mark_lake_outlets leaves it by
+  Rivers:
+    value:
+      geometry: {ref: river_areas}
+      flowlines: {ref: streams}
+      layer: 1
+      stage: {surface: {ref: bed}}
+      conductance: {leakance: {ref: river_leakance}}
+      rbot: {ref: river_bottom}
+    reason: a river stands at the flat water surface the bed paints inside its polygon, and a drain in a cell it holds is not written
+  Transport:
+    value:
+      slots:
+        NAM_SAVE_FLOWS: true
+        IC_STRT: {ref: background_concentration}
+        MST_POROSITY: {ref: porosity}
+        DSP_ALH: {ref: longitudinal_dispersivity}
+        DSP_ATH1: {ref: transverse_dispersivity}
+        ADV_SCHEME: tvd
+        IMS_COMPLEXITY: COMPLEX
+        OC_CONCENTRATION_FILERECORD: gwt.ucn
+        OC_BUDGET_FILERECORD: gwt.cbc
+        OC_SAVERECORD: [[CONCENTRATION, ALL], [BUDGET, LAST]]
+    reason: a total variation diminishing scheme; the upstream one smears a plume front across several cells
+  review_title: Review the aquifer, the release and the transport
+outputs:
+  reads: [{chart: {mass_balance: {}}}, {chart: {series: [CONCENTRATION, {at: {ref: observe}, module: gwt}]}}]
+  captions: {mass_balance: water budget, CONCENTRATION: the solute at the measured wells}
+search:
+  summary: Where a DISSOLVED RELEASE goes in an unconfined aquifer - a conservative solute plume over time, checked against
+    measured wells.
+  routing: 'THE tool for "where does this release go", "how far does the plume reach". MODFLOW 6 flow and solute transport
+    over a triangle mesh of `domain`: natural `recharge` and `streams` as the water table, lakes and wide rivers, the release
+    infiltrating over the `source` polygon at `source_rate` carrying `source_concentration`. `stream_width` routes the streams
+    as reaches that can lose water too. `porosity`, both dispersivities, `background_concentration`, `snapshot` and `solute`
+    are stated, never defaulted; the period is the TDIS_PERIODDATA keyword. Wells reporting `solute` at the `snapshot` are
+    charted against the model. Metres, days, `concentration_units`.'
+  not_for: surface-water flooding or a river plume (TELEMAC); a water table with no solute (modflow_water_table)
+  returns: 'On success the run''s record (a `LayerURI`): one temporal mesh layer per saved output, head and concentration
+    among them, the water budget, and the modelled concentration charted against the measured wells. On failure a dict with
+    `status="error"` + `error_code`.'
+  queries:
+  - where does the dissolved plume from this release go in the groundwater
+  - how far has the contaminant plume spread in this aquifer
+  - simulate the transport of a conservative solute from an infiltration source in groundwater
+  - which way does the contamination move under this site over the decades
+  - model a sewage effluent plume in an unconfined sand and gravel aquifer
+  - compare the modelled plume concentration with the measured wells
+  - groundwater solute transport from a source polygon, measured against monitoring wells
+  - where does a plume go in groundwater beside lakes and ponds

@@ -19,7 +19,7 @@ from trid3nt.inputs.slots import BED, CLOUD, DISCHARGE, DOMAIN, EXTENT, LEVEL, L
 from trid3nt.mesh.recipe import GRADE, MAX_EDGE, RESOLUTION
 from trid3nt.mesh.tool import mesh_op, tool
 
-from ...runtime.bare import BareWorkflow, native_files, native_name
+from ...runtime.bare import NATIVE_EPSG, NATIVE_FILES, BareWorkflow, Declared, native_files, native_name
 from ...runtime.fill import MISSING, REJECTED, Fill, Verdict, production
 from ...runtime.interface import Interface
 from ...runtime.module import SlotRefused
@@ -28,7 +28,7 @@ from ...runtime.workflow import EVENT_TIME, Deck, RunResult
 from ...solver.staging import discard_run
 from .authoring.cas_validate import CasParseError, import_steering
 from .errors import TelemacError
-from .modules import WRAPPERS
+from .modules import ART, T2D, T3D, WAC, WRAPPERS
 from .modules.coupling import bare_coupling
 from .modules.sheet import TelemacSheet, stage
 from .workflow import (
@@ -396,3 +396,15 @@ class BareTelemacWorkflow(BareWorkflow):
         except SolveStopped as stop:
             await self.stopped(stop, {}, products)
         return RunResult(await products(solved), {"solve": solved})
+
+
+_NATIVE = {"steering": NATIVE_STEERING, "files": NATIVE_FILES, "epsg": NATIVE_EPSG}
+_ENTRIES = Path(__file__).with_name("entries.yaml")
+
+#: The bare models of the engine, by name: each module body with the native inputs it takes.
+DECLARED = {row.name: row for row in (
+    Declared("telemac2d", BareTelemacWorkflow, {**_NATIVE, "coupling": COUPLING}, T2D, entries=_ENTRIES),
+    Declared("telemac3d", BareTelemacWorkflow, {**_NATIVE, "coupling": COUPLING}, T3D, entries=_ENTRIES),
+    Declared("artemis", BareTelemacWorkflow, _NATIVE, ART, entries=_ENTRIES),
+    Declared("tomawac", BareTelemacWorkflow, _NATIVE, WAC, entries=_ENTRIES),
+)}

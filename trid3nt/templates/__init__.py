@@ -1,16 +1,17 @@
 """Registered templates and their phrasing, including the native model entries.
 
-A file template is one yaml document under ``<engine>/<name>.yaml``; its case-script form is the
-statements ``assist.expansion`` writes from it."""
+A file template is one yaml document under ``<engine>/<name>.yaml``; its case-script form is the statements
+``assist.expansion`` writes from it. An entry an engine declares with no yaml of its own (a bare model, a stage) is a
+``Declared`` row in the engine's ``bare.py``, with its search text in the engine's ``entries.yaml``; its case-script
+form is the one statement that opens it."""
 
 from __future__ import annotations
 
+import importlib
+from pathlib import Path
 from typing import Any
 
-from trid3nt.entry_rows import FILE_TEMPLATES, TEMPLATES
-
-
-_MODULES = dict(TEMPLATES)
+from trid3nt.entry_rows import DECLARED, FILE_TEMPLATES
 
 
 def get(name: str) -> Any:
@@ -28,6 +29,22 @@ def names() -> tuple[str, ...]:
     return tuple(sorted(CATALOGS["template"]))
 
 
+def declared(name: str) -> Any:
+    """The ``Declared`` row of an entry with no yaml template of its own."""
+    return importlib.import_module(DECLARED[name]).DECLARED[name]
+
+
+def search(name: str) -> Any:
+    """The validated search text of a template or a declared entry."""
+    import yaml
+    from trid3nt_contracts.template_file import TemplateSearch
+
+    if name in FILE_TEMPLATES:
+        return document(name).search
+    entries = Path(__file__).parents[1].joinpath(*DECLARED[name].split(".")[1:-1], "entries.yaml")
+    return TemplateSearch.model_validate(yaml.safe_load(entries.read_text(encoding="utf-8"))[name])
+
+
 def document(name: str) -> Any:
     """The validated yaml document of a file template."""
     import yaml
@@ -37,7 +54,9 @@ def document(name: str) -> Any:
 
 
 def source(name: str) -> bytes | None:
-    """The case-script statements a file template declares, or None where there is no such file."""
+    """The case-script statements an entry declares, or None where there is no such entry."""
+    if name in DECLARED:
+        return f"m = c.model({name!r})\n".encode()
     if name not in FILE_TEMPLATES or not FILE_TEMPLATES[name].is_file():
         return None
     from trid3nt.assist.expansion import expand
@@ -55,16 +74,19 @@ def _interface(model: str) -> Any:
     return bare.interface
 
 
-def script_queries() -> dict[str, list[str]]:
-    """The phrasing index for the templates that carry a single document."""
-    return {name: document(name).search.queries for name in FILE_TEMPLATES}
+def queries() -> dict[str, list[str]]:
+    """The phrasing index of every template and declared entry."""
+    return {name: search(name).queries for name in (*FILE_TEMPLATES, *DECLARED)}
 
 
-def register_script(name: str) -> None:
+def register(name: str) -> None:
+    """Register one entry as a tool: its workflow and its search text."""
     from trid3nt.runtime.workflow import workflow_tool
-    from trid3nt.workspace.template import load
 
-    doc = document(name).search.model_dump(exclude={"queries"})
-    workflow = load(source(name), FILE_TEMPLATES[name], name=name)
+    if name in DECLARED:
+        workflow = declared(name).build()
+    else:
+        from trid3nt.workspace.template import load
 
-    workflow_tool(workflow, doc)
+        workflow = load(source(name), FILE_TEMPLATES[name], name=name)
+    workflow_tool(workflow, search(name).model_dump(exclude={"queries"}))

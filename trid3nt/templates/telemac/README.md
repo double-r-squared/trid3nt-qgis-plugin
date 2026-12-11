@@ -13,65 +13,27 @@ spill_duration_s}}}`; any value may be `{value: ..., reason: ...}`), `outputs`
 a condition, a loop or an expression - and the contract is
 `contracts/trid3nt_contracts/template_file.py`. A private input (the release
 point, the spill window, the decaying substance, the gradation, a dredge's
-levers) is declared by the engine's interface, never by the template. The rest of this page describes the class-form
-packages that have not been split to a file yet.
+levers) is declared by the engine's interface, never by the template. The bare TELEMAC models
+(`telemac2d`, `telemac3d`, `artemis`, `tomawac`) are declared in `engines/telemac/bare.py`, their search
+text in `engines/telemac/entries.yaml`.
 
-A template is ONE file (`<name>.py`), its routing prose (`routing.yaml`) and
-its retrieval phrasings (`corpus.yaml`), and NOTHING else - no helper module,
-no function of its own - except where code that is not input has exactly one
-consumer, which lives beside it. The file is VALUES, the whole of what is
-passed in: the inputs it declares, a STEERING body of the module's own raw
-keywords restated whole, the data rows it consumes - the DOMAIN it solves
-over, the BED every node carries, whatever else this question reads - the
-OUTPUTS it PLACES, the reads that need a place the user gives, with the
-CAPTIONS that name them, and the door it hands them to. A comment stays only
-where a passed value would otherwise be unclear: an unusual unit, a value
-whose reason its name does not carry.
+NAMED FOR THE QUESTION, NEVER FOR THE BODY. A template solves over any water: drawn, picked, fetched or
+purely surveyed, with a river reach as ONE way to fill the domain slot. So the template is `telemac_water_temperature`,
+not `river_temperature`.
 
-Prose has exactly one home each, and the file carries none of it: how the
-question is FOUND - its summary, its routing, what it is not for, what it
-returns - is the package's `routing.yaml`, which the registration renders into
-the tool's docstring and refuses to import without; a VALUE's description, unit
-and range are its module input JSON's (`../modules/module_input/`), hydrated
-onto the declaration at registration; the run CONTROLS' one description each is
-the framework's, beside the wire signature they ride on. A row may still state
-its own words beside the slot it needs (`Input(EXTENT, desc=...)`): those are
-the template's judgment about THIS use of the slot, and the slot's generic
-description is not it. The template-grammar lint refuses a DOC name, a
-controls= argument, or a desc= on a value input.
+ONE TEMPLATE PER QUESTION. A structural fork of the deck - a tracer, an oil slick and a moving bed fill
+DIFFERENT slots, not different values - is a different template, never a switch on a param. What varies
+WITHIN one question is a composite that states nothing when it is given nothing: a decay rate, a wind, a
+hyetograph against a constant rate.
 
-A template states NO MESH RECIPE either, unless the question cannot be asked
-over the one the workflow builds from those slots: `rain_on_grid` and `rain_on_soil` triangulate a
-catchment as a band, `agitation` punches a structure out of the water, and those
-two state their own. Every other package lets the workflow own its stages - the
-recipe, the seated settle, the inputs the mesh ask, the engine and the bed
-declare - and states only what differs.
-
-NAMED FOR THE QUESTION, NEVER FOR THE BODY. A template solves over any water:
-drawn, picked, fetched or purely surveyed, with a river reach as ONE way to fill
-the domain slot. So the folder is `water_temperature`, not `river_temperature`.
-
-A template states NO OUTPUT OF ITS OWN. What the run writes, how each variable
-is styled and what it is captioned are the MODULE's, stated once in its output
-table (`../modules/README.md`); a template naming a printout list or a style row
-is refused by the template-grammar lint. A question with no placed read lists
-nothing at all.
-
-ONE TEMPLATE PER QUESTION. A structural fork of the deck - a tracer, an oil
-slick and a moving bed fill DIFFERENT slots, not different values - is a
-different template, never a switch on a param. What varies WITHIN one question is
-a composite that states nothing when it is given nothing: a decay rate, a wind,
-a hyetograph against a constant rate.
+A template states no mesh recipe of its own: it names one of the engine's (`CHANNEL_MESH`, `COAST_MESH`,
+`HARBOUR_MESH`), and what the run writes, how each variable is styled and what it is captioned are the module's,
+stated once in its output table (`../modules/README.md`).
 
 ## The templates
 
 | folder | what it is |
 | --- | --- |
-| `__init__.py` | The package door. A template is imported for its registration, so nothing is re-exported here. |
-| `telemac2d/` | Bare TELEMAC-2D steering inputs and native deck import. |
-| `telemac3d/` | Bare TELEMAC-3D steering inputs and native deck import. |
-| `artemis/` | Bare ARTEMIS steering inputs and native deck import. |
-| `tomawac/` | Bare TOMAWAC steering inputs and native deck import. |
 | `telemac_dye_release.yaml` | `telemac_dye_release` - a conservative plume down a reach, decaying when a decaying substance is named (its die-off presets are the template's values); its release is a Point slot whose name the tracer takes. |
 | `telemac_oil_spill.yaml` | `telemac_oil_spill` - an oil slick on a reach: the floats' track beside the dissolved fraction; the oil presets are the module's values. |
 | `telemac_bed_scour.yaml` | `telemac_bed_scour` - a mobile bed under a reach: the bed evolution off GAIA's own result, the bed over time and a marker beside them; the gradation presets are GAIA's own. |

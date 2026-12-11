@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from functools import cached_property
+from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
@@ -15,12 +16,13 @@ from trid3nt.inputs.slots import BED, DOMAIN, EXTENT
 from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.runtime.match import Need, match, sources_with_coverage
 
-from ...runtime.bare import BareWorkflow, native_files
+from ...runtime.bare import NATIVE_FILES, BareWorkflow, Declared, native_files
 from ...runtime.fill import MISSING, Fill, Verdict, production
 from ...runtime.interface import Interface
 from ...runtime.module import keyword_floor
 from ...runtime.workflow import Deck, RunResult
 from ...solver.staging import discard_run
+from .modules import GEO
 from .workflow import _DISPATCH as _DISPATCH, GeoclawWorkflow, fill_sheet, publish_outputs, stage_sheet
 
 VERTICAL_FRAME = Input(type=str, desc="The datum the stated topography and water levels are measured on.").stated()
@@ -140,3 +142,8 @@ class BareGeoclawWorkflow(BareWorkflow):
                 run={**solved, "module": sheet.module, "reference_time": reference_time(None, solved)},
                 sheet=sheet, outputs=[], captions={}, params={})
         return result
+
+
+DECLARED = {"geoclaw": Declared(
+    "geoclaw", BareGeoclawWorkflow, {"files": NATIVE_FILES, "vertical_frame": VERTICAL_FRAME}, GEO,
+    entries=Path(__file__).with_name("entries.yaml"))}

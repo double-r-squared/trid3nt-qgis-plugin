@@ -212,6 +212,7 @@ trid3nt = [
     "engines/telemac/authoring/*/*.f",
     "engines/telemac/authoring/engine_scripts/*.py",
     "templates/*/*.yaml",
+    "engines/*/entries.yaml",
 ]
 trid3nt_harness = [
     "tools/tool_query_corpus.yaml",
