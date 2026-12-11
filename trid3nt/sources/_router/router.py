@@ -217,6 +217,9 @@ def select_executor(spec: SourceSpec) -> Callable[..., Any]:
             return raster_cog.execute
         from .executors import library_delegate
         return library_delegate.execute
+    if (spec.ingest or {}).get("access") == "features":
+        from .executors import features
+        return features.execute
     # A GDAL-driver vector row wins over every hook-driven branch below.
     if (spec.ingest or {}).get("access") == "ogr":
         from .executors import vector_ogr
@@ -472,7 +475,7 @@ def _route(
     if result.metadata_uri:
         layer = layer.model_copy(update={"metadata_uri": result.metadata_uri})
     if result.data and any(row.datum == PER_RECORD for row in spec.coverage):
-        layer = layer.model_copy(update=_stated_by_records(result.data))
+        layer = layer.model_copy(update=_stated_by_records(result.data, spec))
     # bbox_from_features reads the produced FGB so the stamp is consistent across cache paths.
     bff = spec.output.bbox_from_features
     if bff is not None and result.data:
@@ -494,23 +497,17 @@ def _route(
     return layer
 
 
-_RECORD_STATEMENTS = ("vertical_datum", "datum_offset_m", "datum_offset_frame")
-
-
-def _stated_by_records(data: bytes) -> dict[str, Any]:
-    """The datum and published shift every record of a vector layer agrees on; a disputed statement is left unsaid."""
+def _stated_by_records(data: bytes, spec: SourceSpec) -> dict[str, Any]:
+    """The datum every record of a vector layer agrees on, read from the field the row's ``datum`` member names; a disputed statement is left unsaid."""
     import io
 
     import pyogrio
 
+    member = spec.fields.get("datum")
+    column = member.field if member is not None and member.field else "vertical_datum"
     frame = pyogrio.read_dataframe(io.BytesIO(data), read_geometry=False)
-    out: dict[str, Any] = {}
-    for key in _RECORD_STATEMENTS:
-        if key in frame.columns:
-            stated = set(frame[key].dropna().tolist())
-            if len(stated) == 1:
-                out[key] = stated.pop()
-    return out
+    stated = set(frame[column].dropna().tolist()) if column in frame.columns else set()
+    return {"vertical_datum": stated.pop()} if len(stated) == 1 else {}
 
 
 #: Fields an envelope hook must never re-write.

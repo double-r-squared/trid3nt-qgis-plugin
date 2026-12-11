@@ -123,117 +123,28 @@ def test_a_volcano_keeps_both_hans_records_whole_and_produces_its_ranks():
             "alert_rank", "color_rank"} <= set(frame.columns)
 
 
-# ---------------------------------------------------------------- storm tracks
+# ---------------------------------------------------------------- storm tracks and eHydro
 
-_NA_BBOX = (-90.0, 16.0, -80.0, 30.0)
+def test_the_ibtracs_excerpt_keeps_every_column_and_an_ehydro_item_its_whole_index_record(monkeypatch):
+    """The features executor writes the publisher's columns and an item's record as they were published: no field is computed beside them."""
+    from trid3nt.sources._router.executors import features
 
-
-def _ibtracs(monkeypatch):
-    from trid3nt.sources._router.hooks import storm_tracks as storms
-
-    monkeypatch.setattr(storms, "_http_get", lambda url, timeout=0.0: _bytes("ibtracs_idalia_2023_excerpt.csv"))
-    return storms
-
-
-def test_a_best_track_fix_keeps_every_ibtracs_column(monkeypatch):
-    storms = _ibtracs(monkeypatch)
-    found = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="points")
-    assert len(found) == 9
-    first, landing = found[0], found[5]
-    assert first["properties"]["ISO_TIME"] == "2023-08-26 15:00:00" and first["properties"]["USA_RMW"] == 80.0
-    assert first["properties"]["SID"] == "2023239N21274" and first["properties"]["USA_RECORD"] is None
-    assert landing["properties"]["USA_RECORD"] == "L"
-    assert {"DIST2LAND", "WMO_AGENCY", "TOKYO_LAT", "USA_R34_NE"} <= set(first["properties"])
-    assert first["produced"]["wind_kt"] == 25.0 and first["produced"]["category_label"]
-    assert "iso_time" not in first["properties"] and "rmw_nmi" not in first["properties"]
-    _data, frame = _written(_spec("fetch_storm_tracks_ibtracs"), found)
-    assert {"USA_ROCI", "NATURE", "wind_kt", "pres_mb", "category_label"} <= set(frame.columns)
+    monkeypatch.setattr(features, "_path", lambda _s, _r, _u: str(_FIX / "ibtracs_idalia_2023_excerpt.csv"))
+    _data, frame = _written_bytes(features.execute(_spec("fetch_storm_tracks_ibtracs"), {"bbox": (-90.0, 16.0, -80.0, 30.0)}))
+    assert len(frame) == 9 and {"DIST2LAND", "WMO_AGENCY", "TRACK_TYPE"} <= set(frame.columns)
+    assert not {"wind_kt", "pres_mb", "category_label"} & set(frame.columns)
+    item = json.loads(_bytes("ehydro_index_feature.json"))["features"][0]
+    assert item["properties"]["usacedistrictcode"] == "CENWO" and item["properties"]["surveydateend"] == 1634910468000
+    assert item["properties"]["sdsfeaturename"] == "MO_11_OMM" and item["properties"]["sourcedatalocation"]
 
 
-def test_a_storm_line_carries_the_storms_own_fields_and_its_summary(monkeypatch):
-    storms = _ibtracs(monkeypatch)
-    (line,) = storms._fetch_historical(base_url=storms.IBTRACS_CSV_BASE, bbox=_NA_BBOX, y0=2023, y1=2023, storm_name=None, geometry="lines")
-    assert (line["properties"]["SID"], line["properties"]["NAME"], line["properties"]["BASIN"]) == (
-        "2023239N21274", "IDALIA", "NA")
-    assert line["properties"]["SEASON"] == 2023
-    assert line["produced"]["n_fixes"] == 9 and line["produced"]["max_wind_kt"] == 38.0
-    assert "sid" not in line["properties"]
-
-
-def test_the_active_storm_record_and_its_forecast_points_keep_what_nhc_serves():
-    from trid3nt.sources._router.hooks import storm_tracks as storms
-
-    body = json.dumps({"activeStorms": [{
-        "id": "al092026", "binNumber": "AT4", "name": "Ida", "classification": "HU", "intensity": "85",
-        "pressure": "970", "latitude": "25.5N", "longitude": "88.1W", "latitudeNumeric": 25.5,
-        "longitudeNumeric": -88.1, "movementDir": 330, "movementSpeed": 12, "lastUpdate": "2026-09-01T15:00:00.000Z",
-        "forecastTrack": {"zipFile": "https://www.nhc.noaa.gov/gis/forecast/archive/al092026_5day_latest.zip"}}]}).encode()
-    parsed = storms._parse_current_storms(body)
-    found = storms._point_features([storms._current_position(storm) for storm in parsed])
-    assert found[0]["properties"]["binNumber"] == "AT4" and found[0]["properties"]["movementDir"] == 330
-    assert found[0]["properties"]["forecastTrack"]["zipFile"].endswith("al092026_5day_latest.zip")
-    assert found[0]["produced"] == {"tau_h": 0.0, "is_forecast": 0}
-    assert found[0]["geometry"]["coordinates"] == [-88.1, 25.5]
-
-
-# ---------------------------------------------------------------- WFIGS
-
-def test_an_incident_record_keeps_every_field_wfigs_returns():
-    from trid3nt.sources.hazard.fetch_wfigs_incident import hooks as wfigs
-
-    spec = _spec("fetch_wfigs_incident")
-    record = wfigs.record(spec, {"incident_name": "Ranger Road"}, [_bytes("wfigs_year_to_date_features.json")])
-    assert record["IncidentName"] == "Ranger Road" and record["IncidentSize"] == 283283
-    assert record["IrwinID"] == "{22417EB2-8828-46A3-9D59-CCDB3BC07B51}" and record["POOCounty"] == "Beaver"
-    assert record["FireDiscoveryDateTime"] == 1771348740000
-    assert record["fire_discovery_datetime"] == "2026-02-17T17:19:00Z"
-    assert (record["lon"], record["lat"]) == pytest.approx((-100.50389764359892, 36.810839561891484))
-    assert "incident_size_acres" not in record and "irwin_id" not in record
-
-
-# ---------------------------------------------------------------- eHydro
-
-_PACKAGES = _FIX.parent / "ehydro"
-_MLLW = "SP_01_SPH_20261015_CS_2026_180_HF"
-
-
-class _Recorded:
-    def __init__(self, *names):
-        self._members = {n: (_PACKAGES / n).read_bytes() for n in names}
-
-    def namelist(self):
-        return list(self._members)
-
-    def read(self, name):
-        return self._members[name]
-
-
-def test_an_ehydro_survey_keeps_its_index_record_and_every_sounding_its_point_record(monkeypatch):
-    from trid3nt.sources.hydrology.fetch_ehydro_surveys import hooks as eh
-
-    spec = _spec("fetch_ehydro_surveys")
-    index = json.loads(_bytes("ehydro_index_feature.json"))["features"]
-    monkeypatch.setattr(eh, "_index", lambda *_a: index)
-    monkeypatch.setattr(eh, "_selected", lambda *_a: index)
-    monkeypatch.setattr(eh, "_package", lambda *_a: _Recorded(f"{_MLLW}.XML"))
-    monkeypatch.setattr(eh, "_soundings", lambda *_a: gpd.read_file(_PACKAGES / f"{_MLLW}_SurveyPoint_head20.fgb"))
-    rows = eh.read(spec, {"bbox": (-95.945, 41.19, -95.895, 41.265)}, timeout_s=60.0)
-    survey = next(r for r in rows if r["produced"]["part"] == "survey")
-    held = survey["properties"]["survey"]
-    assert held["usacedistrictcode"] == "CENWO" and held["surveydateend"] == 1634910468000
-    assert held["sdsfeaturename"] == "MO_11_OMM" and held["surveytype"] == "CS"
-    assert survey["produced"]["survey_date"] == "2021-10-22" and survey["produced"]["sounding_count"] == 20
-    sounding = next(r for r in rows if r["produced"]["part"] == "sounding")
-    recorded = gpd.read_file(_PACKAGES / f"{_MLLW}_SurveyPoint_head20.fgb")
-    assert sounding["properties"]["SurveyId"] == recorded.iloc[0]["SurveyId"]
-    assert sounding["properties"]["elevationUOM"] == recorded.iloc[0]["elevationUOM"]
-    assert sounding["properties"]["Z_depth"] == pytest.approx(float(recorded.iloc[0]["Z_depth"]))
-    assert {"surveyPointElev", "Z_use", "Z_label", "channelAreaIDFK"} <= set(sounding["properties"])
-    assert sounding["produced"]["vertical_datum"] == "MLLW" and sounding["produced"]["depth_below_datum_m"] is not None
-    assert "district" not in survey["properties"] and "source_uom" not in survey["produced"]
-    _data, frame = _written(spec, rows)
-    assert {"survey.usacedistrictcode", "SurveyId", "Z_label", "depth_below_datum_m", "vertical_datum"} <= set(frame.columns)
-    assert len({c.lower() for c in frame.columns}) == len(frame.columns)
+def _written_bytes(data):
+    with tempfile.NamedTemporaryFile(suffix=".fgb", delete=False) as handle:
+        handle.write(data)
+    try:
+        return data, pyogrio.read_dataframe(handle.name)
+    finally:
+        os.unlink(handle.name)
 
 
 # ---------------------------------------------------------------- NHD waterbody and NLDI

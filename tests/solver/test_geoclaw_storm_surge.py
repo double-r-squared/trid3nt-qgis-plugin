@@ -138,7 +138,7 @@ def test_the_run_fetches_the_named_storm_over_the_level_1_box_and_counts_from_it
 
     assert asked == [("storm_tracks_fetch", "fetch_storm_tracks_ibtracs", {
         "bbox": [-99.0, 8.0, -70.0, 32.0], "storm_name": "IKE", "start_year": 2008, "end_year": 2008,
-        "geometry": "points", "purpose": "storm track"})]
+        "purpose": "storm track"})]
     assert run["event_time"] == _fixes._LANDFALL and run["storm_tracks"]["features"]
     assert len(notes) == 1 and "last landfall" in notes[0]
 

@@ -62,6 +62,12 @@ _UNITS: dict[str, tuple[str, float, float]] = {
     "mm": ("length", 0.001, 0.0),
     "km": ("length", 1000.0, 0.0),
     "ft": ("length", 0.3048, 0.0),
+    "usSurveyFoot": ("length", 1200.0 / 3937.0, 0.0),
+    "usSurveyFeet": ("length", 1200.0 / 3937.0, 0.0),
+    "surveyFoot": ("length", 1200.0 / 3937.0, 0.0),
+    "foot": ("length", 0.3048, 0.0),
+    "meter": ("length", 1.0, 0.0),
+    "metre": ("length", 1.0, 0.0),
     "in": ("length", 0.0254, 0.0),
 
     "m3/s": ("flow", 1.0, 0.0),

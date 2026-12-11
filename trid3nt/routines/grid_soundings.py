@@ -55,8 +55,10 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
             "state their elevation or depth under its quantity.", code="BED_SOUNDINGS_VALUE")
     from trid3nt.inputs.observation import convert
 
-    unit = member.unit if member is not None and isinstance(member.unit, str) and member.unit else "m"
-    held = [(c[0], c[1], convert(float(p[field]), unit, "m")) for c, p in rows if p.get(field) is not None]
+    stated = member.unit if member is not None else ""
+    # A point's own unit field states what its number is counted in; a member naming none is metres.
+    held = [(c[0], c[1], convert(float(p[field]), p.get(stated.field) if hasattr(stated, "field") else (stated or "m"), "m"))
+            for c, p in rows if p.get(field) is not None]
     lon, lat, value = (np.array(col, dtype="float64") for col in zip(*held))
     keep = np.isfinite(value)
     lon, lat, value = lon[keep], lat[keep], value[keep]
@@ -94,9 +96,6 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
                     code="BED_ELEVATION_WRITE_FAILED", nodata=float("nan"))
     shift = _said(layer, "datum_offset_m")
     frame_of_shift = _said(layer, "datum_offset_frame")
-    stated = [p for _c, p in rows if p.get("datum_offset_m") is not None and p.get("datum_offset_frame")]
-    if shift is None and stated:
-        shift, frame_of_shift = stated[0]["datum_offset_m"], stated[0]["datum_offset_frame"]
     journal_note(
         f"the {label} is {int(keep.sum())} soundings ({_said(layer, 'name') or 'a layer of points'}), laid "
         f"on a {cell:.3g} m grid as the mean of the points in each cell.")
@@ -104,7 +103,7 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
         "bed-soundings", seed=seed, name=str(_said(layer, "name") or "soundings"), layer_type="raster",
         uri=uri, role="primary", units="m", quantity=quantity, **measures(grid, f"EPSG:{epsg}", transform),
         vertical_datum=datum_of(layer) or record_datum(layer) or None,
-        datum_offset_m=shift, datum_offset_frame=frame_of_shift)
+        datum_offset_m=shift, datum_offset_frame=frame_of_shift, metadata_uri=_said(layer, "metadata_uri"))
 
 
 _METADATA = AtomicToolMetadata(name="grid_soundings", ttl_class="live-no-cache")

@@ -164,19 +164,22 @@ def test_the_ogr_nhd_rows_ask_the_service_for_every_field(name):
     assert "outFields=%2A" in url
 
 
-def test_wfigs_and_ehydro_ask_for_every_field(monkeypatch):
+def test_wfigs_and_the_ehydro_item_index_ask_for_every_field(monkeypatch):
+    from trid3nt.sources import catalog
     from trid3nt.sources.hazard.fetch_wfigs_incident import hooks as wfigs
-    from trid3nt.sources.hydrology.fetch_ehydro_surveys import hooks as ehydro
 
     assert wfigs._build_wfigs_query("Ranger Road", None)["outFields"] == "*"
     asked = []
 
-    def _get(_client, _url, params=None):
-        asked.append(params)
-        return b'{"features": []}', "application/json", _url
+    class _Page:
+        def raise_for_status(self):
+            pass
 
-    monkeypatch.setattr(ehydro, "get_bytes", _get)
-    ehydro._index(_spec("fetch_ehydro_surveys"), {"bbox": [-82.5, 42.9, -82.4, 43.0]})
+        def json(self):
+            return {"type": "FeatureCollection", "features": []}
+
+    monkeypatch.setattr("requests.get", lambda _url, params=None, timeout=0: asked.append(params) or _Page())
+    catalog._query_items(_spec("fetch_ehydro_surveys"), (-82.5, 42.9, -82.4, 43.0))
     assert asked[0]["outFields"] == "*"
 
 

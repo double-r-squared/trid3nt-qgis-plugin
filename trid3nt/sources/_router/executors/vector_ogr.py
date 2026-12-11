@@ -30,7 +30,7 @@ logger = logging.getLogger(
 
 __all__ = [
     "build_query", "open_path", "zip_urls", "fetch_from_endpoint", "fetch_features",
-    "execute",
+    "execute", "read_dataframe", "frame_features",
 ]
 
 #: Read policy for every driver read here; GDAL's default is retry OFF.
@@ -158,11 +158,34 @@ def _verbatim_upstream(spec: SourceSpec, url: str, exc: Exception) -> RouterErro
     return router_upstream_error(spec.error_code_prefix, f"read failed url={url}: {exc}")
 
 
+def read_dataframe(spec: SourceSpec, path: str, *, url: str | None = None, **kwargs: Any) -> Any:
+    """One GDAL path read under the row's read policy into a frame in EPSG:4326; the driver's own refusal is named."""
+    import pyogrio
+
+    try:
+        with _ReadPolicy(spec):
+            frame = pyogrio.read_dataframe(path, **{k: v for k, v in kwargs.items() if v is not None})
+    except RouterError:
+        raise
+    except Exception as exc:  # noqa: BLE001 -- pyogrio DataSourceError and kin
+        raise _verbatim_upstream(spec, url or path, exc)
+    return frame.to_crs("EPSG:4326") if frame.crs is not None and frame.crs.to_epsg() != 4326 else frame
+
+
+def frame_features(frame: Any) -> list[dict[str, Any]]:
+    """The rows of a frame as GeoJSON features, every column under its own name."""
+    return [
+        {"type": "Feature", "geometry": geom, "properties": props}
+        for geom, props in zip(
+            (None if g is None else g.__geo_interface__ for g in frame.geometry),
+            frame.drop(columns=[frame.geometry.name]).to_dict(orient="records"),
+        )
+    ]
+
+
 def fetch_from_endpoint(
     spec: SourceSpec, endpoint: Any, params: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    import pyogrio
-
     ingest = spec.ingest or {}
     ogr = ingest.get("ogr") or {}
     driver = str(ogr.get("driver", "ESRIJSON"))
@@ -194,27 +217,13 @@ def fetch_from_endpoint(
 
     out: list[dict[str, Any]] = []
     for url in urls:
-        try:
-            with _ReadPolicy(spec):
-                df = pyogrio.read_dataframe(open_path(spec, url), **read_kwargs)
-        except RouterError:
-            raise
-        except Exception as exc:  # noqa: BLE001 -- pyogrio DataSourceError and kin
-            raise _verbatim_upstream(spec, url, exc)
+        df = read_dataframe(spec, open_path(spec, url), url=url, **read_kwargs)
         if capped is None and len(df) >= max_features:
             raise router_input_error(
                 spec.error_code_prefix,
                 f"the query reached the {max_features}-feature ceiling, so the read may be "
                 "cut short; narrow the box.", "RESULT_TOO_LARGE")
-        if df.crs is not None and df.crs.to_epsg() != 4326:
-            df = df.to_crs("EPSG:4326")
-        out.extend(
-            {"type": "Feature", "geometry": geom, "properties": props}
-            for geom, props in zip(
-                (None if g is None else g.__geo_interface__ for g in df.geometry),
-                df.drop(columns=[df.geometry.name]).to_dict(orient="records"),
-            )
-        )
+        out.extend(frame_features(df))
     logger.info(
         "router.vector_ogr: %s read %d feature(s) from %d url(s) (source=%s)",
         driver, len(out), len(urls), spec.source_class,

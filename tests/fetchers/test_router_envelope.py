@@ -101,8 +101,7 @@ def test_envelope_is_strict_no_op_for_priors():
     """Only the folds that declare an envelope hook state fields over the router's own; every other row leaves it unset."""
     envelope_folds = {
         "fetch_high_water_marks", "fetch_fault_sources",
-        "fetch_landcover", "fetch_flood_extent_observation",
-        "fetch_storm_tracks_ibtracs", "fetch_storm_tracks_nhc_current", "fetch_noaa_nwm_streamflow",
+        "fetch_landcover", "fetch_flood_extent_observation", "fetch_noaa_nwm_streamflow",
     }
     with_env = {s.name for s in _SPECS.values() if s.hooks is not None and s.hooks.envelope}
     assert with_env == envelope_folds

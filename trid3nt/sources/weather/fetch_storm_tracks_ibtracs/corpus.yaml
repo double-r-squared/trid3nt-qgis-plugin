@@ -1,21 +1,19 @@
 id: fetch_storm_tracks_ibtracs
-docstring: IBTrACS historical tropical cyclone best tracks from NOAA NCEI. Supply
-  bbox in longitude and latitude, and optionally a season range and storm name. Returns
-  full tracks for storms intersecting the area as lines or points, including the source
-  wind and pressure fields. Use for past storms and GeoClaw storm forcing.
+docstring: IBTrACS historical tropical cyclone best tracks from NOAA NCEI. Supply bbox in longitude and latitude, and optionally
+  a season range (start_year, end_year) and a storm name. Returns every best-track fix, one point each with the publisher's
+  own fields (USA_WIND, WMO_WIND, USA_PRES, USA_RMW and the rest), of each storm whose track touches the area. Use for past
+  storms and GeoClaw storm forcing.
 caveats:
-- IBTrACS v04r01 best tracks (historical, NOAA NCEI, every TC since 1842) OR the NHC
-  CurrentStorms.json live feed (active_only=True). Selection is storm-wise (a storm
-  whose track touches the bbox is returned with its FULL track). Lines = one LineString
-  per storm; points = one Point per fix. Active mode is always points, each storm
-  best-effort enriched with its 5-day forecast-track GIS product (a binary zip-shapefile).
-- 'Honest empty (never a fabricated layer): STORM_TRACKS_NO_STORMS (no archived track
-  matches the scope) / STORM_TRACKS_NO_ACTIVE_STORMS (NHC is advising on zero storms
-  -- the common out-of-season state).'
-- A bbox spanning more than 2 tropical-cyclone basins is rejected with guidance rather
-  than pulling the 330 MB global IBTrACS file (STORM_TRACKS_INPUT_ERROR).
-- 'model-callable, not matched: a tropical-cyclone track is not one of the seventeen
-  data classes, so it carries no coverage row'
+- 'IBTrACS v04r01 best tracks (NOAA NCEI, every tropical cyclone since 1842). Selection is storm-wise: a storm whose track
+  touches the bbox is returned with its FULL track, one point per fix, fields verbatim as published. A path through the fixes
+  is an operation over the points (QGIS points to path, grouped by SID, ordered by ISO_TIME).'
+- A season window is stated by start_year and end_year; stating none reads every season the bbox's basin file holds, and a
+  result past 50000 fixes refuses by name.
+- 'Honest empty (never a fabricated layer): no archived track matches the scope.'
+- A bbox spanning more than 2 tropical-cyclone basins is rejected with guidance rather than pulling the 330 MB global IBTrACS
+  file.
+- 'model-callable, not matched: a tropical-cyclone track is not one of the seventeen data classes, so it carries no coverage
+  row'
 intents:
 - historical IBTrACS hurricane best track by storm name and season
 - find storm tracks ibtracs for my study area

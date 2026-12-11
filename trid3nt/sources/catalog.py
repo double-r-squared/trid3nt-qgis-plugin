@@ -160,7 +160,7 @@ def _query_items(spec, bounds):
               "geometryType": "esriGeometryEnvelope", "inSR": "4326", "outSR": "4326",
               "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "true",
               "outFields": "*", "resultRecordCount": 2000}
-    geometries, dates, raw = [], [], []
+    geometries, dates, links, raw = [], [], [], []
     for offset in range(0, 100000, 2000):
         response = requests.get(url, params={**params, "resultOffset": offset}, timeout=60)
         response.raise_for_status()
@@ -174,11 +174,13 @@ def _query_items(spec, bounds):
                 raise ValueError(f"item has {geometry.geom_type} geometry")
             geometries.append(geometry)
             raw.append(feature)
+            if spec.items.link_field:
+                links.append(feature.get("properties", {}).get(spec.items.link_field))
             date = feature.get("properties", {}).get(spec.items.datetime_field)
             if date is not None:
                 dates.append((geometry, date))
         if not payload.get("exceededTransferLimit") and len(features) < 2000:
-            return geometries, dates, [], raw
+            return geometries, dates, links, raw
     raise ValueError("item query exceeded pagination limit")
 
 

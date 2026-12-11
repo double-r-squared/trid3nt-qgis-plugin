@@ -33,14 +33,24 @@ class DatumError(RuntimeError):
         self.error_code = error_code
 
 
+#: The surface a DEPTH hangs below, by the word its source states the datum in. A Great Lakes survey writes IGLD85 on every
+#: point and its plot sheet says its soundings are referenced to the Low Water Datum on that system - the surface VDatum
+#: serves as LWD_IGLD85, metres from the system's own zero. A word not listed here is the zero its source states.
+_DEPTH_ZERO = {"igld85": "LWD_IGLD85"}
+
+
 def datum_of(source: Any) -> str:
-    """What ONE source states its elevations are counted from, or "".
+    """What ONE source states its elevations (or the surface its depths hang below) are counted from, or "".
 
     A bare source NAME is looked up on the row that declares it."""
     stated = (source.get("vertical_datum") if isinstance(source, Mapping)
               else getattr(source, "vertical_datum", None))
     if stated:
-        return str(stated).strip()
+        quantity = (source.get("quantity") if isinstance(source, Mapping) else getattr(source, "quantity", None))
+        word = str(stated).strip()
+        if str(quantity or "").startswith("depth"):
+            return _DEPTH_ZERO.get(re.sub(r"[^a-z0-9]", "", word.lower()), word)
+        return word
     return _stated(source) if isinstance(source, str) else ""
 
 
@@ -75,6 +85,8 @@ def one_datum(*sources: Any, code_prefix: str = "") -> str:
     """The vertical datum EVERY source states, or a typed refusal.
 
     ``code_prefix`` stamps the caller's own error family onto the refusal."""
+    for source in sources:
+        contradicted(source)
     stated = {_label(source): datum_of(source) for source in sources}
     missing = sorted(name for name, datum in stated.items() if not datum)
     if missing:
@@ -256,20 +268,120 @@ def align(source: Any, onto: Any, *, offset: Any = None,
                      note=f"read on {there} through a stated offset of {bridge.note}")
 
 
+#: The national frames a district's metadata names its project datum against, by the words the published sentence spells them in.
+_FRAME_WORDS: tuple[tuple[str, str], ...] = (
+    ("north american vertical datum of 1988", "NAVD88"),
+    ("navd 88", "NAVD88"),
+    ("navd88", "NAVD88"),
+    ("national geodetic vertical datum of 1929", "NGVD29"),
+    ("ngvd 29", "NGVD29"),
+    ("ngvd29", "NGVD29"),
+    ("mean lower low water", "MLLW"),
+    ("mllw", "MLLW"),
+    ("international great lakes datum", "IGLD85"),
+    ("igld 85", "IGLD85"),
+)
+
+#: The sentence a district states its project datum's shift in, in a package's metadata and nowhere machine-readable:
+#: "CRD is 5.28 feet above the North American Vertical Datum of 1988". "Below" is the same measurement read the other way.
+_OFFSET_SENTENCE = re.compile(
+    r"(?P<datum>[A-Za-z0-9 ]{2,40}?)\s+is\s+(?P<value>[0-9]+(?:\.[0-9]+)?)\s+"
+    r"(?P<unit>[A-Za-z]+)\s+(?P<sense>above|below)\s+(?P<frame>[^.]{3,120})",
+    re.IGNORECASE)
+
+
+def _stated_shift(text: str) -> tuple[float, str] | None:
+    """The first shift onto a frame this can spell that a package's metadata states, as metres and the frame, or ``None``."""
+    from .temporal import TemporalUnitsError, convert_units
+
+    for match in _OFFSET_SENTENCE.finditer(" ".join(text.split())):
+        frame = next((name for words, name in _FRAME_WORDS if words in match.group("frame").lower()), "")
+        try:
+            metres = convert_units(float(match.group("value")), match.group("unit"), "m")
+        except TemporalUnitsError:
+            continue
+        if frame:
+            return round(metres if match.group("sense").lower() == "above" else -metres, 4), frame
+    return None
+
+
+def _packages(source: Any) -> list[dict[str, str]]:
+    """The metadata text of each item a layer's source read, as its package held it; none for a layer with no sidecar."""
+    from trid3nt.sources.metadata import sidecar
+
+    held = sidecar(source) if (source.get("metadata_uri") if isinstance(source, Mapping)
+                               else getattr(source, "metadata_uri", None)) else None
+    return [dict(item.get("package") or {}) for item in (held or {}).get("items") or []]
+
+
+def _packaged_shifts(source: Any) -> list[tuple[float, str]]:
+    """The shift each used item's own package states, read off the verbatim sidecar."""
+    shifts = []
+    for package in _packages(source):
+        for text in package.values():
+            found = _stated_shift(str(text))
+            if found is not None:
+                shifts.append(found)
+                break
+    return shifts
+
+
+#: A package's own words that its depths hang below the water surface of the survey day, or that its Z is counted from a
+#: normal pool stated at 0.0 ft: either is no elevation on the datum the points code.
+_SURFACE_DEPTHS = re.compile(
+    r"(?:referenced to|below|from)\s+(?:the\s+)?water surface|depths? on the date of survey", re.IGNORECASE)
+_NORMAL_POOL_ZERO = re.compile(r"normal pool elevation[^.]{0,80}?\bis\s+0\.0", re.IGNORECASE)
+
+
+def contradicted(source: Any) -> None:
+    """Refuse a layer whose packages say its numbers are counted from a moving surface while its points code a datum.
+
+    Only a datum the layer states is checked; an unstated one refuses by name where it is aligned."""
+    if not datum_of(source):
+        return
+    for package in _packages(source):
+        words = " ".join(re.sub(r"<[^>]+>", " ", text) for text in package.values())
+        said = _SURFACE_DEPTHS.search(words) or _NORMAL_POOL_ZERO.search(words)
+        if said:
+            raise DatumError(
+                "DATUM_CONTRADICTED",
+                f"{_label(source)} codes the datum {datum_of(source)!r} on its points, while its package says "
+                f"{said.group(0)!r}: that is not an elevation on that datum, and no file the package states vouches for it.")
+
+
 def published_offset(source: Any) -> Offset | None:
     """The shift a source publishes about ITSELF, or ``None``.
 
-    A district's project datum states its own height above a national frame; no service serves it."""
+    A district's project datum states its own height above a national frame in its package's metadata; no service serves
+    it. A project datum slopes along the water, so several packages state several shifts and the layer's is their mean; shifts
+    onto two frames refuse, one layer's zero reaching one frame."""
     metres = getattr(source, "datum_offset_m", None)
     if isinstance(source, Mapping):
         metres = source.get("datum_offset_m", metres)
     onto = (source.get("datum_offset_frame") if isinstance(source, Mapping)
             else getattr(source, "datum_offset_frame", None))
-    if metres is None or not onto:
+    if metres is not None and onto:
+        return Offset(metres=float(metres), from_frame=datum_of(source),
+                      to_frame=str(onto).strip(), source=f"{_label(source)}'s own metadata")
+    shifts = _packaged_shifts(source)
+    if not shifts:
         return None
-    return Offset(metres=float(metres), from_frame=datum_of(source),
-                  to_frame=str(onto).strip(),
-                  source=f"{_label(source)}'s own metadata")
+    frames = sorted({frame for _, frame in shifts})
+    if len(frames) > 1:
+        raise DatumError(
+            "DATUMS_DIFFER",
+            f"the packages of {_label(source)} state their datum's shift onto {frames}, and one layer's zero reaches one "
+            "frame; fetch a bbox one of them covers, or state since= to take one survey at a time.")
+    values = [value for value, _ in shifts]
+    mean = round(sum(values) / len(values), 4)
+    if len(set(values)) > 1:
+        from .run_notes import journal_note
+
+        journal_note(f"{len(values)} packages state their datum's shift onto {frames[0]} - "
+                     f"{', '.join(f'{v:+.4f}' for v in values)} m, {max(values) - min(values):.4f} m apart, a project "
+                     f"datum sloping along the water - and the layer's shift is their mean {mean:+.4f} m.")
+    return Offset(metres=mean, from_frame=datum_of(source), to_frame=frames[0],
+                  source=f"{_label(source)}'s own package metadata")
 
 
 def onto_frame(source: Any, frame: Any, *, offset: Any = None,
@@ -282,6 +394,7 @@ def onto_frame(source: Any, frame: Any, *, offset: Any = None,
     here = record_datum(source)
     if not wanted:
         return Alignment(datum=here, shift_m=0.0, note="")
+    contradicted(source)
     onto = {"vertical_datum": wanted, "name": "the run's vertical frame"}
     # A zero the RECORD carries is stated by its features and not by the thing
     # holding them, so what is aligned says it out loud: a refusal that read the

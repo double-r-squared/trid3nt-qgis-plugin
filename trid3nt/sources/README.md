@@ -46,7 +46,7 @@ The session's `fetch` tool resolves a source or held request through this catalo
 | `_router/key_answer.py` | A provider's 401/403/498/499 answer read in one place and turned into the typed `KEY_REQUIRED` / `KEY_REJECTED` ask. |
 | `_router/key_statement.py` | What a provider states machine-readably about a key: ArcGIS service document, OGC capabilities, OpenAPI security. |
 | `_router/errors.py` | The router's typed-error hierarchy over the shared fetch bases. |
-| `_router/executors/` | How a request is actually run: HTTP JSON, raster COG, tile mosaic, published release, vector FlatGeobuf, zipped vector, station timeseries, library delegates, animation frames. |
+| `_router/executors/` | How a request is actually run: HTTP JSON, raster COG, tile mosaic, published release, vector FlatGeobuf, zipped vector, published features (items, files or an index, every field verbatim), station timeseries, library delegates, animation frames. |
 | `_router/hooks/` | The hook contract (`RequestPlan`, `register_hook`, `resolve_hook`) and the modules SEVERAL rows share; the loader walks both this folder and the co-located `hooks.py` files. |
 | `<group>/<spec>/hooks.py` | One row's own `build_request` / `parse_response` overrides - what the row cannot declare, beside the row, registered by the tree walk. |
 | `_router/transforms/` | Post-fetch shaping: the tiled mosaic - a bbox split over the tile size, each tile through the executor, merged first-non-nodata. |

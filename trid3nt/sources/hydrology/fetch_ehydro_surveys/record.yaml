@@ -3,6 +3,7 @@ items:
   kind: query
   endpoint: index
   datetime_field: surveydateend
+  link_field: sourcedatalocation
 types:
 - data_class: bathymetry
   extent:
@@ -15,7 +16,7 @@ types:
     note: the dredged prism of a federal navigation project - which is exactly what a channel survey IS, so a domain
       with no project has none
 geometry: point
-units: m
+units: null
 quantity: depth_below_datum
 area_independent: null
 resolution_m: 1.0
@@ -101,22 +102,23 @@ access:
   gates:
     max_bbox_deg2: 1.0
   ingest:
-    access: library_delegate
-    delegate:
-      library: ehydro_survey_zip
-      timeout_s: 60.0
-    properties:
-    - part
-    - survey_id
-    - survey_date
-    - vertical_datum
-    - depth_below_datum_m
-    - sounding_count
-    - datum_offset_m
-    - datum_offset_frame
-  hooks:
-    delegate: ehydro.read
-    delegate_validate: ehydro.validate
+    access: features
+    features:
+      items:
+        select:
+          order_field: surveydateend
+          since: since
+          cover:
+            max_setting: EHYDRO_MAX_SURVEYS
+            new_ground_setting: EHYDRO_NEW_GROUND
+          empty_hint: eHydro maps federal navigation channels only; there is no survey here to read.
+      read:
+        container: .gdb
+        layer: SurveyPoint
+        require:
+        - Z_depth
+      metadata:
+      - .xml
   normalize:
     crs: EPSG:4326
   output:
@@ -140,5 +142,8 @@ access:
     ceil_mb: 50.0
   fields:
     value:
-      field: depth_below_datum_m
-      unit: m
+      field: Z_depth
+      unit:
+        field: elevationUOM
+    datum:
+      field: elevationDatum

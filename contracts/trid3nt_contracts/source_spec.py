@@ -346,7 +346,7 @@ class ItemSpec(ContractModel):
     name_pattern: str = ""
     name_decimal: str = "."
     tile_deg: float | None = Field(default=None, gt=0)
-    #: geopackage: the column holding a delivered tile's raster URL.
+    #: The column of an item that names the file it links: a geopackage tile's raster URL, an arcgis item's package.
     link_field: str = ""
 
     @model_validator(mode="after")
