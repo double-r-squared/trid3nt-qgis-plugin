@@ -30,7 +30,6 @@ from ..errors import (
     router_upstream_error,
 )
 from ..transport import TransportError, get_bytes, get_client
-from . import register_hook
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +196,6 @@ def search_note(params: dict[str, Any], tidal: str) -> str:
             f"{msl_note(tidal)}")
 
 
-@register_hook("station_tie.tie_at")
 def tie_at(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
     """``fetch_noaa_coops_datums``' pre-resolve: the nearest in-reach station publishing MHW AND NAVD88, or a typed refusal.
 

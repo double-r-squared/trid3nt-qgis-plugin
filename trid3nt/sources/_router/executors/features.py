@@ -9,6 +9,11 @@ reads each source's layer and hands the features to the shared vector serializer
 # that starts inside them. ``index``: {endpoint, records, lon, lat, link, match: {param, field}}, the index record being the
 # first feature of its own storm. ``read``: {container: ".gdb", layer, layer_suffix, x, y, where, whole_groups, require}.
 # ``metadata``: member suffixes of a package recorded verbatim in the sidecar beside the item that links it.
+# ``timed``: {param, by_param, templates} - the one file a stated instant names, its url template formatted with ``t``
+# (the instant cut to the hour) and ``c`` (the cycle, ``t`` less the ``forecast_hour`` param) and every param. ``partitions``:
+# {window, buckets: {param value: bucket}, by_param, prefix, start_pattern, max_files} - the objects of a bucket whose keys
+# state their start instant, listed per hour of the window. ``read.netcdf``: {dimension, x, y, select: {param, variable}} -
+# every variable on the dimension is a column, a scalar time variable a decoded constant, x and y the point of each row.
 
 from __future__ import annotations
 
@@ -177,14 +182,141 @@ def _index_units(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any]) 
     return units
 
 
+def _instant(spec: SourceSpec, name: str, raw: Any) -> _dt.datetime:
+    try:
+        moment = _dt.datetime.fromisoformat(str(raw).strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise router_input_error(spec.error_code_prefix, f"{name}={raw!r} is not an ISO instant: {exc}", spec.input_error_suffix)
+    return moment.replace(tzinfo=_dt.timezone.utc) if moment.tzinfo is None else moment.astimezone(_dt.timezone.utc)
+
+
+def _timed_units(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any]) -> list[dict[str, Any]]:
+    """The one file the stated instant names under the template of the stated product."""
+    timed = cfg["timed"]
+    at = _instant(spec, timed["param"], params.get(timed["param"]))
+    hour = at.replace(minute=0, second=0, microsecond=0)
+    ahead = int(params.get("forecast_hour") or 0)
+    values = {**params, "t": hour, "c": hour - _dt.timedelta(hours=ahead)}
+    template = timed["templates"].get(str(params.get(timed["by_param"])))
+    if template is None:
+        raise router_input_error(
+            spec.error_code_prefix, f"{timed['by_param']}={params.get(timed['by_param'])!r} names no file; known: "
+            f"{sorted(timed['templates'])}", spec.input_error_suffix)
+    return [{"url": template.format(**values)}]
+
+
+def _partition_units(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any]) -> list[dict[str, Any]]:
+    """The objects of a bucket whose keys state a start instant inside the window, listed per hour, oldest first."""
+    import re
+
+    import fsspec
+
+    part, sc = cfg["partitions"], spec.error_code_prefix
+    start, end = (_instant(spec, part["window"], v) for v in params[part["window"]])
+    if end <= start:
+        raise router_input_error(sc, f"the window {start.isoformat()}..{end.isoformat()} ends before it starts", spec.input_error_suffix)
+    cap = part.get("max_window_minutes")
+    if cap is not None and (end - start) > _dt.timedelta(minutes=int(cap)):
+        raise router_input_error(
+            sc, f"the window is longer than the {cap} minutes one read serves; ask once per window", spec.input_error_suffix)
+    bucket = part["buckets"].get(str(params.get(part["by_param"])))
+    if bucket is None:
+        raise router_input_error(
+            sc, f"{part['by_param']}={params.get(part['by_param'])!r} names no bucket; known: {sorted(part['buckets'])}",
+            spec.input_error_suffix)
+    from trid3nt.sources._public_s3 import public_s3fs_kwargs
+
+    pattern, fs = re.compile(part["start_pattern"]), fsspec.filesystem("s3", **public_s3fs_kwargs())
+    found: list[tuple[str, str]] = []
+    hour = start.replace(minute=0, second=0, microsecond=0)
+    while hour < end:
+        prefix = part["prefix"].format(year=hour.year, doy=hour.timetuple().tm_yday, hour=hour.hour)
+        try:
+            keys = fs.ls(f"{bucket}/{prefix}", detail=False)
+        except FileNotFoundError:
+            keys = []
+        except OSError as exc:
+            raise router_upstream_error(sc, f"{bucket}/{prefix} could not be listed: {exc}") from exc
+        for key in keys:
+            stamp = pattern.search(key)
+            if stamp is None:
+                continue
+            digits = stamp.group(1)
+            moment = (_dt.datetime(int(digits[:4]), 1, 1, tzinfo=_dt.timezone.utc)
+                      + _dt.timedelta(days=int(digits[4:7]) - 1, hours=int(digits[7:9]), minutes=int(digits[9:11]),
+                                      seconds=int(digits[11:13])))
+            if start <= moment < end:
+                found.append((digits, f"s3://{key}"))
+        hour += _dt.timedelta(hours=1)
+    if not found:
+        raise router_empty_error(
+            sc, f"{bucket} holds no object for {start.isoformat()}..{end.isoformat()}: the window may pre-date the record "
+                "or fall in an ingest gap.", spec.empty_error_suffix)
+    ceiling = int(part.get("max_files", len(found)))
+    if len(found) > ceiling:
+        raise router_input_error(
+            sc, f"the window holds {len(found)} objects, past the {ceiling} one read serves; shorten it", spec.input_error_suffix)
+    return [{"url": url} for _, url in sorted(found)]
+
+
 def locate(spec: SourceSpec, params: dict[str, Any]) -> list[dict[str, Any]]:
-    """Where the request's features are read from, by the first of ``items``, ``files`` or ``index`` the row declares."""
+    """Where the request's features are read from, by the first of the locators the row declares."""
     cfg = (spec.ingest or {})["features"]
-    if "items" in cfg:
-        return _item_units(spec, cfg, params)
-    if "files" in cfg:
-        return _file_units(spec, cfg, params)
+    for name, locator in (("items", _item_units), ("files", _file_units), ("timed", _timed_units),
+                          ("partitions", _partition_units)):
+        if name in cfg:
+            return locator(spec, cfg, params)
     return _index_units(spec, cfg, params)
+
+
+def _netcdf_frame(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any], url: str) -> Any:
+    """The rows of a netCDF object's dimension as a frame, every variable on it a column under its own name."""
+    import fsspec
+    import geopandas as gpd
+    import netCDF4
+    import numpy as np
+    import pandas as pd
+
+    from trid3nt.sources._public_s3 import public_s3fs_kwargs
+
+    sc = spec.error_code_prefix
+    try:
+        with fsspec.open(url, "rb", **(public_s3fs_kwargs() if url.startswith("s3://") else {})) as handle:
+            data = handle.read()
+        dataset = netCDF4.Dataset("object.nc", memory=data)
+    except (OSError, ValueError) as exc:
+        raise router_upstream_error(sc, f"{url} could not be read: {exc}") from exc
+    with dataset:
+        dim = cfg["dimension"]
+        if dim not in dataset.dimensions:
+            raise router_upstream_error(sc, f"{url} has no dimension {dim!r}; it has {sorted(dataset.dimensions)}")
+        columns: dict[str, Any] = {}
+        for name, variable in dataset.variables.items():
+            squeezed = variable.dimensions[-1:] == (dim,) and all(dataset.dimensions[d].size == 1 for d in variable.dimensions[:-1])
+            if squeezed:
+                values = variable[:]
+                values = np.ma.filled(values.astype("float64"), np.nan) if values.dtype.kind == "f" and np.ma.isMaskedArray(values) \
+                    else np.asarray(values)
+                columns[name] = values.reshape(-1)
+        scalars = {}
+        for name, variable in dataset.variables.items():
+            if variable.size == 1 and name not in columns and "since" in str(getattr(variable, "units", "")):
+                scalars[name] = netCDF4.num2date(variable[:].reshape(-1)[0], variable.units, only_use_cftime_datetimes=False,
+                                                 only_use_python_datetimes=True).replace(tzinfo=_dt.timezone.utc).isoformat()
+    frame = pd.DataFrame(columns)
+    if "x" in cfg:
+        west, south, east, north = (float(v) for v in params["bbox"])
+        x, y = frame[cfg["x"]], frame[cfg["y"]]
+        frame = frame[np.isfinite(x) & np.isfinite(y) & (x >= west) & (x < east) & (y >= south) & (y < north)]
+    if "select" in cfg:
+        wanted = {int(v) for v in params[cfg["select"]["param"]]}
+        frame = frame[frame[cfg["select"]["variable"]].isin(wanted)]
+    for name, text in scalars.items():
+        frame[name] = text
+    frame = frame.reset_index(drop=True)
+    if "x" in cfg:
+        return gpd.GeoDataFrame(frame, geometry=gpd.points_from_xy(frame[cfg["x"]], frame[cfg["y"]]), crs=spec.normalize.crs)
+    return gpd.GeoDataFrame(frame, geometry=[None] * len(frame), crs=spec.normalize.crs)
 
 
 def _package(url: str) -> zipfile.ZipFile:
@@ -259,6 +391,8 @@ def _read_unit(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any], un
     """One source's features, every field under its own name; a package the declared fields are missing from is left out."""
     sc = spec.error_code_prefix
     read = cfg.get("read") or {}
+    if "netcdf" in read:
+        return frame_features(_netcdf_frame(spec, read["netcdf"], params, unit["url"]))
     path = _path(spec, read, unit["url"]) if unit["url"] else ""
     if not path:
         return []

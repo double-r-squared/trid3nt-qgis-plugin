@@ -1,6 +1,6 @@
 id: fetch_glm_lightning
 types: []
-geometry: raster
+geometry: point
 units: null
 quantity: null
 area_independent: null
@@ -10,7 +10,7 @@ access:
   error_prefix: GLM
   input_error_suffix: INPUT_INVALID
   empty_error_suffix: EMPTY
-  shape: animation_frames
+  shape: vector-fgb
   supports_global_query: false
   endpoints:
     archive_s3:
@@ -24,29 +24,50 @@ access:
       required: true
       quantize: round_6dp
     satellite:
-      type: str
+      type: enum
+      values:
+      - goes-16
+      - goes-17
+      - goes-18
+      - goes-19
       default: goes-19
-    start_utc:
-      type: str
-      schema_optional: true
-    end_utc:
-      type: str
-      schema_optional: true
-    accumulation_window_s:
-      type: int
-      schema_optional: true
-  hooks:
-    frames_plan: glm.frames_plan
-    frame_bytes: glm.frame_bytes
+      lowercase: true
+    window:
+      type: datetime_range
+      required: true
+  ingest:
+    access: features
+    features:
+      partitions:
+        window: window
+        by_param: satellite
+        buckets:
+          goes-19: noaa-goes19
+          goes-18: noaa-goes18
+          goes-16: noaa-goes16
+          goes-17: noaa-goes17
+        prefix: GLM-L2-LCFA/{year}/{doy:03d}/{hour:02d}/
+        start_pattern: _s(\d{14})
+        max_files: 180
+        max_window_minutes: 20
+      read:
+        netcdf:
+          dimension: number_of_groups
+          x: group_lon
+          y: group_lat
   normalize:
     crs: EPSG:4326
   output:
-    layer_type: raster
-    ext: tif
+    layer_type: vector
+    ext: fgb
     role: context
-    style:
-      kind: continuous
+    display_name: GOES GLM lightning groups
     emit_bbox: true
+    bbox_from_features:
+      pad: 0.02
+    style:
+      kind: reference
+      geometry: point
   cache:
     ttl_class: dynamic-1h
   payload_estimate:

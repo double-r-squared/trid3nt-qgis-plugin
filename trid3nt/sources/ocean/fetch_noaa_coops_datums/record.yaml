@@ -30,7 +30,7 @@ access:
       type: point
       required: true
   hooks:
-    pre_resolve: station_tie.tie_at
+    pre_resolve: noaa_coops_datums.tie
     record: noaa_coops_datums.record
   normalize:
     crs: EPSG:4326

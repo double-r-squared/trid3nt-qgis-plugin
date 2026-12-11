@@ -52,6 +52,7 @@ _RAMP_STOPS: dict[str, tuple[str, ...]] = {
     "cividis": ("#00224e", "#434e6c", "#7d7c78", "#bcae6c", "#fee838"),
     "blues": ("#f7fbff", "#c6dbef", "#6aaed6", "#2070b4", "#08306b"),
     "greens": ("#f7fcf5", "#c7e9c0", "#73c476", "#228a44", "#00441b"),
+    "purples": ("#fcfbfd", "#dadaeb", "#9e9ac8", "#6a51a3", "#3f007d"),
     "oranges": ("#fff5eb", "#fdd0a2", "#fd8c3b", "#d84801", "#7f2704"),
     "reds": ("#fff5f0", "#fcbba1", "#fb694a", "#ca181d", "#67000d"),
     "rdbu": ("#67001f", "#e58368", "#f6f7f7", "#68abd0", "#053061"),

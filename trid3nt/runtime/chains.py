@@ -80,10 +80,10 @@ def _map_arguments(value: Any, map_link: Any) -> Any:
 
 def _read_inputs(value: Any, run: Mapping[str, Any]) -> Any:
     """``value`` with every named model input read off the run, as the point or number it states."""
-    from trid3nt.inputs.chain import Ref
+    from trid3nt.inputs.chain import ModelInput
     from trid3nt.inputs.point import lonlat_of
 
-    if isinstance(value, Ref):
+    if isinstance(value, ModelInput):
         stated = run.get(value.name)
         if stated is None:
             raise DeclarationError(f"A link argument names the input {value.name!r}, which the run does not state.",
@@ -104,9 +104,9 @@ def _dependencies(value: Any) -> list[Link]:
 
 
 def _canonical_args(value: Any) -> Any:
-    from trid3nt.inputs.chain import Ref
+    from trid3nt.inputs.chain import ModelInput
 
-    if isinstance(value, Ref):
+    if isinstance(value, ModelInput):
         return {"$input": value.name}
     if isinstance(value, tuple):
         return {"$tuple": [_canonical_args(item) for item in value]}

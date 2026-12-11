@@ -1,6 +1,6 @@
 """The datums row's record: the tie ``pre_resolve`` resolved, shaped as this row's answer.
 
-``station_tie.tie_at`` has already found the station, read its page and put the tie on ``params``
+``tie`` has already found the station, read its page and put the tie on ``params``
 before the cache key; this hook is pure shaping, and an unresolved tie here is a typed refusal
 rather than a record with missing heights."""
 
@@ -13,7 +13,15 @@ from trid3nt_contracts.source_spec import SourceSpec
 from ..._router.errors import router_empty_error
 from ..._router.hooks import register_hook
 
-__all__ = ["record"]
+__all__ = ["record", "tie"]
+
+
+@register_hook("noaa_coops_datums.tie")
+def tie(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
+    """The pre-resolve: the nearest in-reach station publishing MHW and NAVD88, found before the cache key."""
+    from ..._router.hooks import station_tie
+
+    return station_tie.tie_at(spec, params)
 
 
 @register_hook("noaa_coops_datums.record")

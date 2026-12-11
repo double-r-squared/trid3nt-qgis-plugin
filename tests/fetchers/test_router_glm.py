@@ -1,315 +1,39 @@
-"""``fetch_glm_lightning`` through the animation-frames shape.
+"""``fetch_glm_lightning``: a record of the lightning groups of a window, each with the product's own variables.
 
-The DEFAULT output is a frames LIST - a single accumulation is a one-frame list,
-and a window fans into scrubber-steppable frames. Covered: the bucket resolve and
-its per-frame cache params, the binning to a real COG with a degraded empty
-bucket, the declared validity windows, the honesty floor and the typed inputs."""
+The reading is the features executor's (tested beside it over a recorded-shape granule); what this row states is the request,
+the output and the partitioning of the archive. A density is the ``grid_points`` operation over the points."""
 
 from __future__ import annotations
 
-import io
-from datetime import datetime, timedelta, timezone
-from typing import Any
-
-import numpy as np
 import pytest
 
 from trid3nt.entries import CATALOGS
-SOURCE_ENTRIES = CATALOGS["source"]
-from trid3nt.sources._router import registration as reg
-from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import RouterInputError
-from trid3nt.sources._router.executors import animation_frames as EX
-from trid3nt.sources._router.hooks import FrameDegraded
-from trid3nt.sources.weather.fetch_glm_lightning import hooks as GLM
-from trid3nt.sources.imagery._goes_archive_core import _grid_for_bbox
+from trid3nt.sources._router.registration import get_spec
+from trid3nt.sources._router.router import validate_params
 
 
-def _scrubs(layers) -> bool:
-    """Do these frames declare a playable sequence?
-
-    Every frame states its own half-open window, the windows run forward and each ends
-    where the next begins; a lone frame is a static overlay and declares none."""
-    windows = [(l.valid_from, l.valid_to) for l in layers]
-    if len(windows) < 2 or any(None in w for w in windows):
-        return False
-    return all(a[1] == b[0] and a[0] < a[1] for a, b in zip(windows, windows[1:]))
-
-_UT_BBOX = [-1.0, -1.0, 1.0, 1.0]  # 2 deg x 2 deg @ 0.02 -> 100 x 100
-_SPEC = reg.get_spec("fetch_glm_lightning")
+def test_the_record_states_its_request_and_its_output():
+    spec = get_spec("fetch_glm_lightning")
+    assert spec.hooks is None and spec.shape == "vector-fgb" and spec.output.layer_type == "vector"
+    assert (spec.params["bbox"].required, spec.params["window"].required, spec.params["window"].type) == (True, True, "datetime_range")
+    assert spec.params["satellite"].values == ["goes-16", "goes-17", "goes-18", "goes-19"]
+    assert not {"accumulation_window_s", "start_utc", "end_utc"} & set(spec.params)
+    part = spec.ingest["features"]["partitions"]
+    assert part["buckets"]["goes-19"] == "noaa-goes19" and part["max_files"] == 180 and part["max_window_minutes"] == 20
+    assert spec.ingest["features"]["read"]["netcdf"] == {"dimension": "number_of_groups", "x": "group_lon", "y": "group_lat"}
+    assert CATALOGS["source"]["fetch_glm_lightning"].metadata.cacheable is True
 
 
-def _synthetic_groups(points):
-    lon = np.array([p[0] for p in points], dtype=np.float64)
-    lat = np.array([p[1] for p in points], dtype=np.float64)
-    eng = np.array([p[2] for p in points], dtype=np.float64)
-    return lat, lon, eng
-
-
-class _R:
-    def __init__(self, uri, data=b""):
-        self.uri = uri
-        self.data = data
-
-
-def _wire_synthetic_glm(monkeypatch, n_keys=3):
-    """Monkeypatch the S3 boundary + executor read_through so frame_bytes runs end-to-
-    end on synthetic in-AOI groups and produces a REAL RGBA COG."""
-    base = datetime(2025, 9, 7, 18, 0, tzinfo=timezone.utc)
-
-    def _fake_list(satellite, start_dt, end_dt):
-        out = []
-        for i in range(n_keys):
-            t = base + timedelta(seconds=20 * i)
-            if start_dt <= t < end_dt:
-                out.append((t, f"GLM-L2-LCFA/2025/250/18/k{i}.nc"))
-        return out
-
-    monkeypatch.setattr(GLM, "_list_glm_keys_in_window", _fake_list)
-    monkeypatch.setattr(
-        GLM, "_fetch_glm_groups",
-        lambda *a, **k: _synthetic_groups([(0.0, 0.0, 5e-14), (0.2, -0.3, 2e-13), (-0.4, 0.4, 1e-13)]),
-    )
-
-    captured = {"calls": []}
-
-    def _fake_rt(metadata, params, ext, fetch_fn, **keyed):
-        data = fetch_fn()  # exercises frame_bytes -> _fetch_glm_ged_cog_bytes
-        captured["calls"].append({"params": params, "data": data})
-        return _R(uri=f"s3://fake-cache/{params['start_utc']}.tif", data=data)
-
-    monkeypatch.setattr(EX, "read_through", _fake_rt)
-    return captured
-
-
-def _assert_valid_rgba_cog(data: bytes):
-    import rasterio
-
-    with rasterio.open(io.BytesIO(data)) as ds:
-        assert ds.count == 4
-        assert ds.dtypes[0] == "uint8"
-        assert ds.crs is not None and ds.crs.to_epsg() == 4326
-
-
-
-
-def test_glm_registered_and_served():
-    assert "fetch_glm_lightning" in SOURCE_ENTRIES
-    entry = SOURCE_ENTRIES["fetch_glm_lightning"]
-    assert entry.metadata.source_class == "goes_glm"
-    assert entry.metadata.ttl_class == "dynamic-1h"
-
-    assert _SPEC is not None and _SPEC.shape == "animation_frames"
-    assert _SPEC.error_code_prefix == "GLM"
-    # animation source returns a list (the new default contract).
-    assert entry.fn.__annotations__["return"] is list
-
-
-def test_glm_signature_matches_twin():
-    import inspect
-
-    p = inspect.signature(SOURCE_ENTRIES["fetch_glm_lightning"].fn).parameters
-    assert list(p) == ["bbox", "satellite", "start_utc", "end_utc", "accumulation_window_s", "_extra_ignored"]
-    assert p["satellite"].default == "goes-19"
-
-
-def test_glm_in_corpus():
-    from trid3nt_harness.tools.search.search_tools.search_tools import _load_corpus
-
-    corpus = _load_corpus()
-    assert "fetch_glm_lightning" in corpus and len(corpus["fetch_glm_lightning"]) >= 3
-
-
-
-
-def test_single_mode_is_a_one_frame_plan():
-    plans = GLM.frames_plan(
-        _SPEC, {"bbox": _UT_BBOX, "satellite": "goes-19",
-                "start_utc": "2025-09-07T18:00:00Z", "end_utc": "2025-09-07T18:03:00Z"}
-    )
-    assert len(plans) == 1
-    p = plans[0]
-    assert p.cache_params == {
-        "bbox": [-1.0, -1.0, 1.0, 1.0],
-        "satellite": "goes-19",
-        "product": "glm_ged",
-        "start_utc": "2025-09-07T18:00:00Z",
-        "end_utc": "2025-09-07T18:03:00Z",
-        "ramp_fj": [GLM.GED_FJ_FLOOR, GLM.GED_FJ_CEILING],
-        "res_deg": GLM._OUT_RES_DEG,
-        "tool": "fetch_glm_lightning",
-    }
-    assert "step 1" in p.name and "(GOES-19)" in p.name
-    assert p.layer_id.startswith("glm-ged-goes-19-")
-
-
-def test_accumulation_mode_fans_into_step_frames():
-    plans = GLM.frames_plan(
-        _SPEC, {"bbox": _UT_BBOX, "start_utc": "2025-09-07T18:00:00Z",
-                "end_utc": "2025-09-07T18:03:00Z", "accumulation_window_s": 60}
-    )
-    assert len(plans) == 3  # 3 x 60 s buckets over 3 min
-    for n, p in enumerate(plans, start=1):
-        assert f"step {n}" in p.name
-    assert len({p.layer_id for p in plans}) == 3
-
-
-def test_satellite_spelling_normalized_in_plan():
-    p = GLM.frames_plan(_SPEC, {"bbox": _UT_BBOX, "satellite": "GOES West",
-                                "start_utc": "2025-09-07T18:00:00Z", "end_utc": "2025-09-07T18:03:00Z"})[0]
-    assert p.cache_params["satellite"] == "goes-18"
-    assert "(GOES-18)" in p.name
-
-
-
-
-def test_route_single_returns_one_frame_list_and_one_group(monkeypatch):
-    captured = _wire_synthetic_glm(monkeypatch)
-    layers = SOURCE_ENTRIES["fetch_glm_lightning"].fn(
-        bbox=_UT_BBOX, satellite="goes-19",
-        start_utc="2025-09-07T18:00:00Z", end_utc="2025-09-07T18:03:00Z",
-    )
-    assert isinstance(layers, list) and len(layers) == 1
-    assert layers[0].layer_type == "raster" and layers[0].role == "context"
-    assert layers[0].style["kind"] == "continuous"
-    assert "step 1" in layers[0].name
-    # A ONE-frame list is a static overlay, not a scrubbable sequence.
-    assert not _scrubs(layers)
-    _assert_valid_rgba_cog(captured["calls"][0]["data"])
-
-
-def test_route_accumulation_returns_ordered_scrubber_group(monkeypatch):
-    _wire_synthetic_glm(monkeypatch, n_keys=9)
-    layers = SOURCE_ENTRIES["fetch_glm_lightning"].fn(
-        bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z",
-        end_utc="2025-09-07T18:03:00Z", accumulation_window_s=60,
-    )
-    assert isinstance(layers, list) and len(layers) == 3
-    for n, l in enumerate(layers, start=1):
-        assert f"step {n}" in l.name
-        assert l.style["kind"] == "continuous" and tuple(l.bbox) == tuple(_UT_BBOX)
-    assert _scrubs(layers)  # 3 contiguous declared windows, in order
-
-
-
-
-def test_empty_bucket_skipped_not_emitted_blank(monkeypatch):
-    _wire_synthetic_glm(monkeypatch, n_keys=9)
-    real = GLM._fetch_glm_ged_cog_bytes
-    calls = {"n": 0}
-
-    def _maybe_empty(satellite, bbox, start_dt, end_dt):
-        calls["n"] += 1
-        if calls["n"] == 2:
-            raise GLM._GLMEmpty("synthetic empty bucket")
-        return real(satellite, bbox, start_dt, end_dt)
-
-    monkeypatch.setattr(GLM, "_fetch_glm_ged_cog_bytes", _maybe_empty)
-    layers = SOURCE_ENTRIES["fetch_glm_lightning"].fn(
-        bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z",
-        end_utc="2025-09-07T18:03:00Z", accumulation_window_s=60,
-    )
-    assert isinstance(layers, list) and len(layers) == 2  # middle empty bucket dropped
-
-
-def test_frame_bytes_maps_empty_to_frame_degraded(monkeypatch):
-    monkeypatch.setattr(GLM, "_list_glm_keys_in_window", lambda *a, **k: [])
-    plan = GLM.frames_plan(_SPEC, {"bbox": _UT_BBOX,
-                                   "start_utc": "2025-09-07T18:00:00Z", "end_utc": "2025-09-07T18:03:00Z"})[0]
-    with pytest.raises(FrameDegraded):
-        GLM.frame_bytes(_SPEC, {}, plan)
-
-
-def test_single_empty_window_surfaces_typed_empty(monkeypatch):
-    monkeypatch.setattr(GLM, "_list_glm_keys_in_window", lambda *a, **k: [])
-    with pytest.raises(Exception) as ei:
-        SOURCE_ENTRIES["fetch_glm_lightning"].fn(
-            bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z", end_utc="2025-09-07T18:03:00Z"
-        )
-    assert getattr(ei.value, "error_code", None) == "GLM_EMPTY"
-
-
-def test_no_in_aoi_groups_surfaces_typed_empty(monkeypatch):
-    t = datetime(2025, 9, 7, 18, 0, tzinfo=timezone.utc)
-    monkeypatch.setattr(GLM, "_list_glm_keys_in_window", lambda *a, **k: [(t, "GLM-L2-LCFA/k.nc")])
-    monkeypatch.setattr(GLM, "_fetch_glm_groups", lambda *a, **k: _synthetic_groups([(50.0, 50.0, 1e-13)]))
-    with pytest.raises(Exception) as ei:
-        SOURCE_ENTRIES["fetch_glm_lightning"].fn(
-            bbox=_UT_BBOX, start_utc="2025-09-07T18:00:00Z", end_utc="2025-09-07T18:03:00Z"
-        )
-    assert getattr(ei.value, "error_code", None) == "GLM_EMPTY"
-
-
-
-
-def test_unknown_satellite_raises_glm_input_invalid():
-    with pytest.raises(RouterInputError) as ei:
-        SOURCE_ENTRIES["fetch_glm_lightning"].fn(bbox=_UT_BBOX, satellite="goes-99")
-    assert ei.value.error_code == "GLM_INPUT_INVALID"
-
-
-def test_historical_bird_accepted():
-    # goes-16 / goes-17 are historical birds the GLM archive set DOES serve.
-    p = GLM.frames_plan(_SPEC, {"bbox": _UT_BBOX, "satellite": "goes-16",
-                                "start_utc": "2025-09-07T18:00:00Z", "end_utc": "2025-09-07T18:03:00Z"})[0]
-    assert p.cache_params["satellite"] == "goes-16"
-
-
-def test_start_after_end_raises_input():
+def test_no_window_is_assumed_and_a_malformed_one_refuses_before_any_read():
+    spec = get_spec("fetch_glm_lightning")
     with pytest.raises(RouterInputError):
-        GLM.frames_plan(_SPEC, {"bbox": _UT_BBOX,
-                                "start_utc": "2025-09-07T18:10:00Z", "end_utc": "2025-09-07T18:00:00Z"})
-
-
-def test_over_long_single_window_raises_input():
+        validate_params(spec, {"bbox": [-82.5, 27.0, -80.5, 29.0]})
     with pytest.raises(RouterInputError):
-        GLM.frames_plan(_SPEC, {"bbox": _UT_BBOX,
-                                "start_utc": "2025-09-07T18:00:00Z", "end_utc": "2025-09-07T19:00:00Z"})
+        validate_params(spec, {"bbox": [-82.5, 27.0, -80.5, 29.0], "window": ["2025-07-15T20:00:00Z"]})
 
 
-def test_tiny_accumulation_window_raises_input():
-    with pytest.raises(RouterInputError):
-        GLM.frames_plan(_SPEC, {"bbox": _UT_BBOX, "start_utc": "2025-09-07T18:00:00Z",
-                                "end_utc": "2025-09-07T18:03:00Z", "accumulation_window_s": 5})
+def test_the_purple_ramp_is_a_render_style_not_pixels_baked_into_the_data():
+    from trid3nt.render.presets import ramp_stops
 
-
-
-
-def test_bin_ged_places_energy_in_correct_north_up_cell():
-    _, width, height = _grid_for_bbox(tuple(_UT_BBOX))
-    assert (height, width) == (100, 100)
-    lat, lon, eng = _synthetic_groups([(0.5, 0.5, 1e-14)])
-    ged_j, n_in = GLM._bin_ged(lat, lon, eng, tuple(_UT_BBOX), width, height)
-    assert n_in == 1
-    assert ged_j[25, 75] == pytest.approx(1e-14)  # col 75, row 25 (north-up)
-    assert ged_j.sum() == pytest.approx(1e-14)
-
-
-def test_bin_ged_sums_coincident_and_excludes_outside():
-    _, width, height = _grid_for_bbox(tuple(_UT_BBOX))
-    lat, lon, eng = _synthetic_groups([(0.5, 0.5, 1e-14), (0.505, 0.495, 2e-14), (5.0, 5.0, 9e-14)])
-    ged_j, n_in = GLM._bin_ged(lat, lon, eng, tuple(_UT_BBOX), width, height)
-    assert n_in == 2  # the far-outside group is excluded
-    assert ged_j[25, 75] == pytest.approx(3e-14)  # add.at sums coincident
-
-
-def test_ged_to_purple_rgba_zeros_transparent_lit_opaque():
-    ged = np.zeros((4, 4), dtype=np.float64)
-    ged[1, 1] = 1e-13  # 100 fJ -> mid ramp
-    rgba = GLM._ged_to_purple_rgba(ged)
-    assert rgba.shape == (4, 4, 4) and rgba.dtype == np.uint8
-    assert rgba[3, 1, 1] >= 120  # lit cell at least ~50% opaque
-    mask = np.ones((4, 4), dtype=bool)
-    mask[1, 1] = False
-    assert (rgba[3][mask] == 0).all()  # every non-lit cell transparent
-
-
-def test_glm_key_start_datetime_parses_doy():
-    key = "GLM-L2-LCFA/2025/250/18/OR_GLM-L2-LCFA_G19_s20252501801000_e..._c....nc"
-    assert GLM._glm_key_start_datetime(key) == datetime(2025, 9, 7, 18, 1, 0, tzinfo=timezone.utc)
-
-
-def test_payload_estimator_is_small():
-    estimate = router.synthesize_payload_estimator(_SPEC)
-    mb = estimate(bbox=(-83.5, 25.5, -79.5, 31.5))  # 4 x 6 deg
-    assert 0.0 < mb < 25.0
+    assert ramp_stops("purples")[-1] == "#3f007d"

@@ -20,14 +20,14 @@ Site = tuple[str, int] | tuple[str, int, int, int, int]
 
 
 @dataclass(frozen=True)
-class Ref:
+class ModelInput:
     """A model input a link's argument names: the run reads its value where the link runs."""
 
     name: str
 
 
-def ref(name: str) -> Ref:
-    return Ref(name)
+def ref(name: str) -> ModelInput:
+    return ModelInput(name)
 
 
 @dataclass(frozen=True, eq=False)

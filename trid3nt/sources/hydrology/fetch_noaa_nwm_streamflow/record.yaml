@@ -1,31 +1,10 @@
 id: fetch_noaa_nwm_streamflow
-types:
-- data_class: discharge series
-  extent:
-    kind: surface
-    note: the National Water Model's CONUS channel network, about 2.7 million NHDPlus reaches; a MODELLED flow,
-      not an instrument record
-geometry: point
+types: []
+geometry: null
 units: m^3/s
 quantity: null
 area_independent: null
-resolution_m: null
-vertical_datum: null
 provenance: modelled
-window:
-  series: true
-  max_span_days: 30.0
-  cadence: hourly cycles, retained about thirty days
-reach_km: null
-footprint:
-- - - -130.0
-    - 20.0
-  - - -60.0
-    - 20.0
-  - - -60.0
-    - 55.0
-  - - -130.0
-    - 55.0
 access:
   schema_version: v1
   source_class: nwm_streamflow
@@ -35,16 +14,10 @@ access:
   endpoints:
     nwm_pds:
       url: https://noaa-nwm-pds.s3.amazonaws.com
-    nldi:
-      url: https://api.water.usgs.gov/nldi
   auth:
     mode: none
     user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
   params:
-    bbox:
-      type: bbox
-      required: true
-      quantize: round_6dp
     product:
       type: enum
       values:
@@ -53,35 +26,40 @@ access:
       default: analysis_assim
     valid_time:
       type: str
-      schema_optional: true
+      required: true
     forecast_hour:
       type: int
       default: 0
       min: 0
       max: 18
+    feature_ids:
+      type: float_list
+      required: true
   ingest:
-    access: library_delegate
-    delegate:
-      library: nwm_streamflow_composite
-      timeout_s: 600.0
-    properties:
-    - feature_id
-    - streamflow_cms
-    - valid_time
-    - product
-  hooks:
-    delegate: nwm_streamflow.read
-    delegate_validate: nwm_streamflow.validate
-    envelope: nwm_streamflow.envelope
+    access: features
+    features:
+      timed:
+        param: valid_time
+        by_param: product
+        templates:
+          analysis_assim: https://noaa-nwm-pds.s3.amazonaws.com/nwm.{t:%Y%m%d}/analysis_assim/nwm.t{t:%H}z.analysis_assim.channel_rt.tm00.conus.nc
+          short_range: https://noaa-nwm-pds.s3.amazonaws.com/nwm.{c:%Y%m%d}/short_range/nwm.t{c:%H}z.short_range.channel_rt.f{forecast_hour:03d}.conus.nc
+      read:
+        netcdf:
+          dimension: feature_id
+          select:
+            param: feature_ids
+            variable: feature_id
   normalize:
     crs: EPSG:4326
   output:
     layer_type: vector
     ext: fgb
     role: primary
+    emit_bbox: false
+    keep_null_geometry: true
     style:
       kind: reference
-    emit_bbox: true
   cache:
     ttl_class: dynamic-1h
   payload_estimate:
@@ -93,7 +71,7 @@ access:
     site:
       field: feature_id
     value:
-      field: streamflow_cms
+      field: streamflow
       unit: m3/s
     time:
-      field: valid_time
+      field: time

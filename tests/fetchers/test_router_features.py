@@ -228,3 +228,94 @@ def test_an_index_with_no_matching_record_refuses_by_name(monkeypatch):
     with pytest.raises(Exception) as changed:
         features.execute(spec, {})
     assert "schema may have changed" in str(changed.value)
+
+
+# ---------------------------------------------------------------- netCDF objects, timed files and partitions
+
+def _glm_granule(path, groups):
+    import netCDF4
+    import numpy as np
+
+    with netCDF4.Dataset(path, "w") as ds:
+        ds.createDimension("number_of_groups", len(groups))
+        for name, column in (("group_lon", 0), ("group_lat", 1), ("group_energy", 2)):
+            variable = ds.createVariable(name, "f8", ("number_of_groups",))
+            variable[:] = np.array([g[column] for g in groups], dtype="float64")
+        flag = ds.createVariable("group_quality_flag", "i2", ("number_of_groups",))
+        flag[:] = np.zeros(len(groups), dtype="int16")
+        ds.createDimension("time", 1)
+        stamp = ds.createVariable("product_time", "f8", ("time",))
+        stamp.units = "seconds since 2000-01-01 12:00:00"
+        stamp[:] = [0.0]
+    return str(path)
+
+
+def test_the_points_of_a_netcdf_dimension_are_rows_with_every_variable_and_the_bbox_clips(tmp_path, monkeypatch):
+    spec = registration.get_spec("fetch_glm_lightning")
+    granule = _glm_granule(tmp_path / "g.nc", [(-81.5, 28.0, 2.0e-13), (-70.0, 28.0, 9.0e-13), (-81.0, 27.5, 3.0e-13)])
+    monkeypatch.setattr(features, "locate", lambda _s, _p: [{"url": granule}])
+    frame = _frame(features.execute(spec, {"bbox": (-82.5, 27.0, -80.5, 29.0), "window": ["2025-07-15T20:00:00Z", "2025-07-15T20:10:00Z"]}))
+    assert len(frame) == 2 and sorted(frame["group_energy"]) == [2.0e-13, 3.0e-13]
+    assert {"group_quality_flag", "product_time"} <= set(frame.columns)
+    assert frame["product_time"].iloc[0] == "2000-01-01T12:00:00+00:00"
+    assert not frame["group_lon"].gt(-80.5).any()
+
+
+def test_a_netcdf_table_selects_its_rows_by_the_stated_ids_and_keeps_no_geometry(tmp_path, monkeypatch):
+    import netCDF4
+    import numpy as np
+
+    spec = registration.get_spec("fetch_noaa_nwm_streamflow")
+    path = tmp_path / "channel_rt.nc"
+    with netCDF4.Dataset(path, "w") as ds:
+        ds.createDimension("feature_id", 4)
+        ids = ds.createVariable("feature_id", "i8", ("feature_id",))
+        ids[:] = np.array([101, 102, 103, 104])
+        flow = ds.createVariable("streamflow", "f4", ("feature_id",))
+        flow[:] = np.array([1.5, 2.5, 3.5, 4.5], dtype="float32")
+        ds.createDimension("time", 1)
+        stamp = ds.createVariable("time", "i4", ("time",))
+        stamp.units = "minutes since 1970-01-01 00:00:00 UTC"
+        stamp[:] = [29_000_000]
+    monkeypatch.setattr(features, "locate", lambda _s, _p: [{"url": str(path)}])
+    frame = _frame(features.execute(spec, {"feature_ids": [102.0, 104.0], "product": "analysis_assim", "valid_time": "x"}))
+    assert sorted(frame["feature_id"]) == [102, 104] and sorted(frame["streamflow"]) == [2.5, 4.5]
+    assert frame["time"].iloc[0].endswith("+00:00") and frame.geometry.isna().all()
+
+
+def test_the_one_file_a_stated_instant_names_is_the_product_and_cycle_it_asks(monkeypatch):
+    spec = registration.get_spec("fetch_noaa_nwm_streamflow")
+    (unit,) = features.locate(spec, {"product": "analysis_assim", "valid_time": "2026-12-10T12:34:00Z", "forecast_hour": 0})
+    assert unit["url"].endswith("/nwm.20261210/analysis_assim/nwm.t12z.analysis_assim.channel_rt.tm00.conus.nc")
+    (unit,) = features.locate(spec, {"product": "short_range", "valid_time": "2026-12-10T12:00:00Z", "forecast_hour": 6})
+    assert unit["url"].endswith("/nwm.20261210/short_range/nwm.t06z.short_range.channel_rt.f006.conus.nc")
+    with pytest.raises(RouterInputError):
+        features.locate(spec, {"product": "analysis_assim", "valid_time": "yesterday", "forecast_hour": 0})
+
+
+class _Bucket:
+    def __init__(self, keys):
+        self.keys, self.listed = keys, []
+
+    def ls(self, path, detail=False):
+        self.listed.append(path)
+        return [k for k in self.keys if k.startswith(path)]
+
+
+def test_the_objects_of_a_bucket_whose_key_states_a_start_inside_the_window_are_read_in_order(monkeypatch):
+    import fsspec
+
+    spec = registration.get_spec("fetch_glm_lightning")
+    base = "noaa-goes19/GLM-L2-LCFA/2025/196/20/"
+    bucket = _Bucket([f"{base}OR_GLM-L2-LCFA_G19_s20251962003200_e.nc", f"{base}OR_GLM-L2-LCFA_G19_s20251962000000_e.nc",
+                      f"{base}OR_GLM-L2-LCFA_G19_s20251962012000_e.nc"])
+    monkeypatch.setattr(fsspec, "filesystem", lambda *a, **k: bucket)
+    asked = {"bbox": (-82.5, 27.0, -80.5, 29.0), "satellite": "goes-19", "window": ["2025-07-15T20:00:00Z", "2025-07-15T20:10:00Z"]}
+    urls = [u["url"] for u in features.locate(spec, asked)]
+    assert [u.rsplit("_s", 1)[1][:13] for u in urls] == ["2025196200000", "2025196200320"]
+    assert bucket.listed == [base]
+    with pytest.raises(RouterInputError) as long:
+        features.locate(spec, {**asked, "window": ["2025-07-15T20:00:00Z", "2025-07-15T21:00:00Z"]})
+    assert "20 minutes" in str(long.value)
+    with pytest.raises(RouterEmptyError):
+        features.locate(spec, {**asked, "window": ["2025-07-15T20:05:00Z", "2025-07-15T20:06:00Z"]})

@@ -110,9 +110,8 @@ _TOOL_SPECIFIC_ALIASES: dict[str, dict[str, str]] = {
         "model_run": "cycle",
     },
     "fetch_noaa_nwm_streamflow": {
-        "bounding_box": "bbox",
-        "extent": "bbox",
-        "bounds": "bbox",
+        "comids": "feature_ids",
+        "reach_ids": "feature_ids",
         "configuration": "product",
         "model_run": "product",
         "cfg": "product",

@@ -36,3 +36,17 @@ green_ampt_parameters:
   - compute wetting front suction from the fraction rasters
   - estimate effective porosity from the USDA soil classes
   - derive infiltration parameters including organic carbon for silt
+
+grid_points:
+  - grid point detections into a density raster by summing a value per cell
+  - sum the lightning group energy of these points onto a regular grid
+  - turn these point measurements into a per cell total over this extent
+  - count and total point reports per grid cell
+  - rasterize points by adding their values into the cell that holds them
+
+join_by_key:
+  - join a table of values onto features by a shared id
+  - attach the streamflow of each reach to the reach geometry by its comid
+  - put the attributes of this table on the features that locate them
+  - merge fields of one layer into another by matching a key field
+  - join discharge records to stream reaches by feature id

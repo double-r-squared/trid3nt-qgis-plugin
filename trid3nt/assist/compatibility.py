@@ -40,6 +40,8 @@ ROUTINE_ROWS = {
     "to_elevation": ("trid3nt.routines.to_elevation", Operation(ELEVATION, ELEVATION)),
     "grid_soundings": ("trid3nt.routines.grid_soundings",
                        Operation(SOUNDINGS, Kind("raster", SOUNDINGS.classes))),
+    "join_by_key": ("trid3nt.routines.join_by_key", Operation(Kind("vector"), Kind("vector"), (("other", Kind("vector")),))),
+    "grid_points": ("trid3nt.routines.grid_points", Operation(Kind("vector", geometry="point"), Kind("raster"))),
     "green_ampt_parameters": ("trid3nt.routines.green_ampt_parameters", Operation(
         SOIL, Kind("bundle", frozenset({"soil"})),
         (("silt", SOIL), ("clay", SOIL), ("organic_carbon", SOIL)))),

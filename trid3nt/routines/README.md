@@ -16,8 +16,10 @@ offset to `to_datum` where the source does not publish one. Every refusal is an 
 | `drop_minor_divergences.py` | `drop_minor_divergences` - the flowline network without its braided side channels. |
 | `interpolate_surface.py` | `interpolate_surface` - the holes of a coverage raster filled by interpolation. |
 | `green_ampt_parameters.py` | Derive four Green-Ampt rasters from measured soil fractions. |
+| `grid_points.py` | `grid_points` - a numeric field of points summed onto a regular grid, a cell no point reached left nodata. |
 | `grid_soundings.py` | `grid_soundings` - a sparse grid of measured survey points retaining their datum and quantity. |
 | `mark_lake_outlets.py` | `mark_lake_outlets` - the flowline each lake drains into, as a key a lake-to-stream mover pairs on. |
+| `join_by_key.py` | `join_by_key` - the fields of one layer put on the features of another by a shared key, the features keeping their own geometry. |
 | `merge_surfaces.py` | `merge_surfaces` - ranked surfaces merged, the measured one winning where it measured. |
 | `to_datum.py` | `to_datum` - move a raster to a named vertical datum using a published or official offset. |
 | `to_elevation.py` | `to_elevation` - turn a measured depth-below-datum raster into elevation on the same datum. |

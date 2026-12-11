@@ -109,7 +109,7 @@ def _tie_params(**over) -> dict:
 
 
 def test_the_spec_declares_the_tie_hooks_and_both_endpoints(spec):
-    assert spec.hooks.pre_resolve == "station_tie.tie_at"
+    assert spec.hooks.pre_resolve == "noaa_coops_datums.tie"
     assert spec.hooks.record == "noaa_coops_datums.record"
     assert spec.hooks.build_request is None
     assert sorted(spec.endpoints) == ["station_datums", "stations_catalog"]

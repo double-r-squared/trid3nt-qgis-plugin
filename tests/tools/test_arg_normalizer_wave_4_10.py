@@ -34,7 +34,7 @@ def _fn_hrrr_forecast(
 
 
 def _fn_noaa_nwm_streamflow(
-    bbox: tuple | None = None,
+    feature_ids: list | None = None,
     product: str = "analysis_assim",
     valid_time: str | None = None,
     forecast_hour: int = 0,
@@ -219,11 +219,11 @@ def test_hrrr_forecast_cycle_alias(alias: str) -> None:
 _NWM = "fetch_noaa_nwm_streamflow"
 
 
-@pytest.mark.parametrize("alias", ["bounding_box", "extent", "bounds"])
-def test_nwm_streamflow_bbox_alias(alias: str) -> None:
-    val = (-81.9, 26.5, -81.6, 26.8)
+@pytest.mark.parametrize("alias", ["comids", "reach_ids"])
+def test_nwm_streamflow_feature_ids_alias(alias: str) -> None:
+    val = [6498944.0, 6500372.0]
     out = normalize_args(_NWM, {alias: val}, _fn_noaa_nwm_streamflow)
-    assert out.get("bbox") == val
+    assert out.get("feature_ids") == val and alias not in out
 
 
 @pytest.mark.parametrize("alias", ["configuration", "model_run", "cfg", "run_type", "model_config"])
