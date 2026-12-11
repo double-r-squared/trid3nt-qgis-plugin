@@ -73,6 +73,8 @@ VOCABULARY: Mapping[str, str] = MappingProxyType({
     **dict.fromkeys(("GAIA", "KHIONE", "WAQTEL", "mass_balance", "series"), _MODULES),
     **dict.fromkeys(("Dig", "Dredging"), f"{_MODULES}.gaia"),
     "green_ampt_parameters": "trid3nt.routines.green_ampt_parameters",
+    "condition_dem": "trid3nt.routines.condition_dem",
+    "delineate_watershed": "trid3nt.routines.delineate_watershed",
     "profile": "trid3nt.runtime.primitives",
     "reference_line": f"{_MODULES}.outputs",
     "drogues": f"{_MODULES}.outputs",
