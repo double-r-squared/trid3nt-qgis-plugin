@@ -587,6 +587,10 @@ as a warning. A mesh node without an elevation still refuses with `MESH_BED_UNPA
 uses the DEM cell containing the EPSG:4326 point. A miss names the nearest viable cell
 and a basin touching the DEM edge refuses as truncated.
 
+A catchment is traced, never fetched: the template states `find(terrain, at=pour_point).fetch(fetch_dem)
+.pipe(condition_dem).pipe(delineate_watershed, at=ref("pour_point"))` as its domain. A link argument is a value;
+`ref(name)` names a model input and is read off the run where the link runs, so the lock holds the point it read.
+
 ## Out of scope here
 
 Generation for copies and extensions, fitting a domain to measured water, channel-aligned

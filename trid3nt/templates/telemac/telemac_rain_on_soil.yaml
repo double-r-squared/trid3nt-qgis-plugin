@@ -2,11 +2,17 @@ model: telemac2d
 values:
   domain:
     find:
-      data_class: hydrography
-      kind: basin
+      data_class: terrain
       at:
         ref: pour_point
       span_km: 15.0
+    fetch:
+      source: fetch_dem
+    pipe:
+    - condition_dem: {}
+    - delineate_watershed:
+        at:
+          ref: pour_point
   bed:
     find:
       data_class: terrain

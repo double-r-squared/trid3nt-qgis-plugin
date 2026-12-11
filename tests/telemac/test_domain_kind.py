@@ -31,7 +31,6 @@ SEEDED_QUESTIONS = (
 
 #: The questions whose seed cannot imply the kind, and the kind each states.
 STATED_QUESTIONS = {
-    "telemac_rain_on_grid": "basin",
     "tomawac_nearshore_waves": "coastline",
     "artemis_harbor_agitation": "coastline",
     "tomawac_wave_driven_currents": "coastline",
@@ -63,6 +62,19 @@ def test_a_question_whose_seed_says_the_kind_states_none(tool):
     assert (domain.kind, domain.observes) == ("", "")
 
 
+def test_the_catchment_question_states_its_domain_as_a_traced_basin():
+    from trid3nt.routines.condition_dem import condition_dem
+    from trid3nt.routines.delineate_watershed import delineate_watershed
+
+    chain = _domain("telemac_rain_on_grid").default
+    links = [chain.parent.parent.parent, chain.parent.parent, chain.parent, chain]
+    assert [link.kind for link in links] == ["find", "fetch", "pipe", "pipe"]
+    assert chain.parent.parent.action == "fetch_dem"
+    assert chain.parent.action is condition_dem and chain.action is delineate_watershed
+    assert links[0].head.options == {"data_class": "terrain", "at": "pour_point", "span_km": 15.0}
+    assert chain.args["at"].name == "pour_point"
+
+
 @pytest.mark.parametrize("tool,kind", sorted(STATED_QUESTIONS.items()))
 def test_a_question_whose_seed_cannot_imply_the_kind_states_it(tool, kind):
     domain = _domain(tool)
@@ -87,4 +99,5 @@ def test_each_kind_picks_the_source_that_publishes_it():
     assert _picked("flowline") == "fetch_nhdplus_nldi_navigate"
     assert _picked("water surface") == "fetch_nhd_water_surface"
     assert _picked("waterbody") == "fetch_nhd_waterbody_at_point"
-    assert _picked("basin") == "fetch_watershed"
+    # A basin is traced from a DEM by an operation, never published by a source.
+    assert _picked("basin") == ""

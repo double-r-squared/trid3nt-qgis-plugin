@@ -63,6 +63,6 @@ def render_docstring(
 
 
 def _ordered(inputs: Sequence[Input]) -> list[Input]:
-    """Every input on the wire: required first, then defaulted, then the optional values and the rows, each in body order."""
+    """Every input on the wire: required first, then defaulted values, then the optional values and the rows (a row with a default chain among them), each in body order."""
     return sorted((p for p in inputs if p.fills_from_user),
-                  key=lambda p: 0 if p.required else 1 if p.default is not None else 2)
+                  key=lambda p: 0 if p.required else 1 if p.default is not None and not p.is_row else 2)

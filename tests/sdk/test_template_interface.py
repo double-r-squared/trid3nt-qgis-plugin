@@ -47,7 +47,8 @@ def test_required_point_uses_its_description_and_does_not_take_the_view(tmp_path
     assert form["pour_point"].value is None
     assert form["pour_point"].code == "POINT_REQUIRED"
     assert form["pour_point"].reason == f"State pour_point. {row.desc}"
-    assert form.verdicts.get("domain") is None
+    # The ambient view never stands in for the catchment: the chain waits for the pour point it is found at.
+    assert form.verdicts["domain"].state == "rejected" and form.verdicts["domain"].code == "FILL_NOT_READY"
     assert "pour_point" not in {row.name for row in c.model('telemac2d')._workflow.inputs}
 
 
@@ -174,11 +175,13 @@ def test_copy_and_overrides_run_through_the_same_interface(tmp_path):
     exec(compile(source, str(path), "exec"), scope)
     bare = scope["m"]
     state = bare._configuration()
-    reopened = c.model('telemac2d', **state["inputs"])
-    reopened._restore_configuration(state)
-    assert reopened.version == bare.version
-    assert reopened._workflow.steering.ASSERTED["rating"] == {"measured": "outlet"}
-    assert reopened._workflow.input("domain").span_km == 15.0
+    # The domain is a chain of data links: a bare model reopened from the configuration refuses to replay them without case.py.
+    assert state["chains"]
+    from trid3nt.errors import DeclarationError
+
+    with pytest.raises(DeclarationError) as refused:
+        c.model('telemac2d', **state["inputs"])._restore_configuration(state)
+    assert refused.value.error_code == "CHAIN_SCRIPT_REQUIRED"
 
 
 def test_gwt_qualifiers_do_not_attach_transport_implicitly(tmp_path):

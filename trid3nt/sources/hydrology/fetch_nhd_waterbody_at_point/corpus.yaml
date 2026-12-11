@@ -13,7 +13,7 @@ docstring: "Fetch ONE NHD WATERBODY POLYGON from one seed point -> a lake, pond 
   \ the name\n      with ``geocode_location`` and seed this with the point.\n    - You want the body's identity\
   \ - its GNIS name and id - not every polygon\n      in a box.\n\nWhen NOT to use:\n    - DO NOT use for a stretch\
   \ of RIVER - that is\n      ``fetch_nhd_water_surface`` cut at the ends of a walk from\n      ``fetch_nhdplus_nldi_navigate``.\n\
-  \    - DO NOT use for a catchment - that is ``fetch_watershed``.\n    - DO NOT use to map EVERY waterbody in an\
+  \    - DO NOT use for a catchment - that is the ``delineate_watershed`` operation over ``fetch_dem``.\n    - DO NOT use to map EVERY waterbody in an\
   \ area - that is\n      ``fetch_nhd_waterbodies``, which takes a bbox and returns the set.\n    - DO NOT use for\
   \ vegetated wetlands (``fetch_nwi_wetlands``), or for global\n      surface water (``fetch_jrc_global_surface_water``).\n\
   \nParameters:\n    seed_point: ``(lon, lat)`` in EPSG:4326, on the water or beside it.\n        Example, Lake\

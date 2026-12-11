@@ -1,10 +1,9 @@
-"""The D8 delineation on fetch_watershed's ingestion, with no network.
+"""The D8 delineation operation over a conditioned DEM, with no network.
 
-The DEM is a SYNTHETIC south-draining V-valley handed straight to the trace, so
-the full chain runs for real. The catchment holds the snapped pour point and the
-upstream axis and excludes a downstream one; a projected grid still answers in
-lon/lat; the basin that ran out of window says so; the trace is alignment-
-invariant, and bad inputs refuse through the router's own error family."""
+The DEMs are SYNTHETIC (a south-draining V-valley, a closed catchment on a projected grid) handed straight to the
+operation, so the full chain runs for real. The catchment is traced from the cell holding the stated point, which is never
+moved; a projected grid still answers in lon/lat; its rating outlet run is a few cells wide; a point off any stream refuses
+with the nearest viable cell, and a basin cut by the DEM edge refuses as a lower bound."""
 
 from __future__ import annotations
 
@@ -14,9 +13,9 @@ import rasterio
 from rasterio.transform import from_bounds
 from shapely.geometry import Point, shape
 
-from trid3nt.sources._router.errors import RouterInputError
-from trid3nt.sources._router.spec import compose_specs_from_tree
-from trid3nt.sources.hydrology.fetch_watershed.hooks import _basin
+from trid3nt.routines import OpsError
+from trid3nt.routines.condition_dem import conditioned_dem
+from trid3nt.routines.delineate_watershed import WatershedPointNotViableError, delineated_watershed
 
 # Synthetic geographic grid: 60x60 cells of 0.001 deg.
 N = 60
@@ -25,11 +24,6 @@ WEST, SOUTH = -117.05, 34.00
 EAST, NORTH = WEST + N * RES, SOUTH + N * RES
 
 CENTER_COL = 30
-
-
-@pytest.fixture(scope="module")
-def spec():
-    return compose_specs_from_tree()["fetch_watershed"]
 
 
 def _lonlat(col: float, row: float) -> tuple[float, float]:
@@ -88,144 +82,21 @@ def _bowl_dem(path: str, origin_lon: float, top_lat: float, dx: float,
     return (origin_lon + oj * dx, top_lat - oi * dx)
 
 
-def test_the_catchment_holds_the_pour_point_and_the_valley_above_it(
-        spec, valley_dem, tmp_path):
-    pour = _lonlat(CENTER_COL, 54)
-    geometry, measures, notes = _basin(spec, pour, valley_dem, str(tmp_path))
-
-    assert measures["cell_count"] > 0 and measures["area_km2"] > 0.0
-    assert measures["pour_point_lon"] == pour[0]
-    assert any("pysheds" in note for note in notes)
-
-    polygon = shape(geometry)
-    snapped = Point(measures["snapped_lon"], measures["snapped_lat"])
-    assert polygon.buffer(RES).contains(snapped)
-    # The whole centre line drains here.
-    for row in (10, 25, 40):
-        assert polygon.buffer(RES).contains(Point(*_lonlat(CENTER_COL, row))), (
-            f"upstream valley cell at row {row} not inside the watershed")
-    assert measures["cell_count"] <= N * N
-
-
-def test_cells_downstream_of_the_outlet_cannot_drain_to_it(
-        spec, valley_dem, tmp_path):
-    geometry, _measures, _notes = _basin(
-        spec, _lonlat(CENTER_COL, 30), valley_dem, str(tmp_path))
-    assert not shape(geometry).contains(Point(*_lonlat(CENTER_COL, 50)))
-
-
-def test_a_basin_that_reaches_the_window_edge_says_so(spec, valley_dem, tmp_path):
-    """The valley runs off the north edge, so its area is a LOWER BOUND - the
-    measure the fetcher refuses on rather than publishing a cut as a divide."""
-    _geometry, measures, _notes = _basin(
-        spec, _lonlat(CENTER_COL, 54), valley_dem, str(tmp_path))
-    assert measures["truncated"] is True
-
-
-def test_a_projected_dem_still_answers_in_lon_lat(spec, valley_dem_5070, tmp_path):
-    """The 5070 leak: metres on a row that says degrees is a domain nothing
-    downstream can mesh - it reads as a lattice millions of cells wide."""
-    pour = _lonlat(CENTER_COL, 54)
-    geometry, measures, notes = _basin(spec, pour, valley_dem_5070, str(tmp_path))
-
-    assert measures["cell_count"] > 0
-    assert any("EPSG:5070" in note for note in notes)
-    west, south, east, north = shape(geometry).bounds
-    assert -180.0 <= west < east <= 180.0 and -90.0 <= south < north <= 90.0
-    # The catchment stands where the pour point does, not a continent away. The
-    # slack is the projected grid's own edge: a rectangle in Albers metres is not
-    # a rectangle in degrees, so it overhangs the lon/lat window slightly.
-    assert WEST - 0.02 <= west and east <= EAST + 0.02
-    assert SOUTH - 0.02 <= south and north <= NORTH + 0.02
-    lon_snap, lat_snap = measures["snapped_lon"], measures["snapped_lat"]
-    assert abs(lon_snap - pour[0]) < 0.01 and abs(lat_snap - pour[1]) < 0.01
-    assert shape(geometry).buffer(RES).contains(Point(lon_snap, lat_snap))
-
-
-def test_a_wide_extent_over_few_cells_is_not_a_clamp(spec, tmp_path):
-    """A full degree of longitude over ten cells costs ten cells of D8."""
-    dem = _write(str(tmp_path / "wide.tif"), np.zeros((10, 10)),
-                 from_bounds(-118.0, 34.0, -117.0, 34.05, 10, 10), "EPSG:4326")
-    _geometry, measures, _notes = _basin(spec, (-117.5, 34.02), dem, str(tmp_path))
-    assert measures["cell_count"] > 0
-
-
-def test_a_dem_past_the_cell_clamp_refuses(spec, tmp_path):
-    """The clamp is read off the raster's declared shape, so the header alone
-    settles it and nothing here allocates sixteen million cells."""
-    from trid3nt.settings import setting
-
-    side = int(setting("DEM_MAX_CELLS") ** 0.5) + 1
-    path = str(tmp_path / "dense.tif")
-    with rasterio.open(path, "w", driver="GTiff", height=side, width=side,
-                       count=1, dtype="float32", crs="EPSG:4326", nodata=-9999.0,
-                       transform=from_bounds(-117.6, 34.0, -117.5, 34.1, side, side),
-                       tiled=True, sparse_ok=True):
-        pass
-    with pytest.raises(RouterInputError):
-        _basin(spec, (-117.55, 34.05), path, str(tmp_path))
-
-
-def test_the_trace_runs_in_index_space_not_coordinate_space(spec, tmp_path):
-    """Rounding an outlet coordinate to a neighbour cell collapses a convergent
-    basin to a sliver, where the index-space trace captures the whole interior."""
-    from trid3nt.routines._hydrology_common import _condition_dem
-
-    dem = str(tmp_path / "bowl.tif")
-    pour = _bowl_dem(dem, -83.50, 35.10, 0.001, 40)
-
-    grid, fdir, _acc = _condition_dem(dem)
-    coord_cells = int(np.asarray(
-        grid.catchment(x=pour[0], y=pour[1], fdir=fdir, xytype="coordinate",
-                       nodata_out=np.bool_(False)), dtype=bool).sum())
-
-    _geometry, measures, _notes = _basin(spec, pour, dem, str(tmp_path))
-
-    assert coord_cells < 30, (
-        f"expected the coordinate path to sliver; got {coord_cells} cells")
-    assert measures["cell_count"] >= 100, (
-        f"index-space delineation collapsed ({measures['cell_count']} cells)")
-    assert measures["cell_count"] > 5 * coord_cells
-
-
-def test_the_basin_size_does_not_swing_with_sub_cell_shifts(spec, tmp_path):
-    """The property the coordinate path violated: 1-14 vs 33.7-34.0k cells across
-    box quantizations for the same outlet."""
-    counts: list[int] = []
-    for i, shift in enumerate((0.0, 0.0003, 0.0007, 0.00013, 0.0005)):
-        dem = str(tmp_path / f"bowl_{i}.tif")
-        pour = _bowl_dem(dem, -83.50 + shift, 35.10 + shift, 0.001, 40)
-        _geometry, measures, _notes = _basin(spec, pour, dem, str(tmp_path))
-        counts.append(measures["cell_count"])
-
-    assert min(counts) >= 100, f"a shift collapsed the basin: {counts}"
-    assert max(counts) - min(counts) <= 5, f"basin size swung with alignment: {counts}"
-
-
-def test_a_pour_point_off_the_grid_refuses(spec, valley_dem, tmp_path):
-    with pytest.raises(RouterInputError):
-        _basin(spec, (-116.0, 34.02), valley_dem, str(tmp_path))
-
-
-def test_a_missing_dem_refuses_rather_than_fetching_one(spec, tmp_path):
-    with pytest.raises(RouterInputError):
-        _basin(spec, _lonlat(CENTER_COL, 50), "", str(tmp_path))
-
-
-def test_condition_then_exact_cell_delineation_records_legacy_snap_difference(spec, tmp_path):
+def _features(result) -> dict:
     import json
 
-    from shapely.geometry import shape
+    with open(result.uri, encoding="utf-8") as handle:
+        return {f["properties"]["part"]: f for f in json.load(handle)["features"]}
+
+
+@pytest.fixture()
+def coweeta(tmp_path):
+    """A closed 100 x 100 catchment of 30 m cells on Albers metres, its rim a ridge and its outlet a corridor south."""
     from pyproj import Transformer
     from rasterio.transform import from_origin
 
-    from trid3nt.routines.condition_dem import conditioned_dem
-    from trid3nt.routines.delineate_watershed import delineated_watershed
-    from trid3nt.sources.hydrology.fetch_watershed.hooks import _outlet_run
-
     at = (-83.40402, 35.05746)
-    to_grid = Transformer.from_crs(4326, 5070, always_xy=True)
-    center_x, center_y = to_grid.transform(*at)
+    center_x, center_y = Transformer.from_crs(4326, 5070, always_xy=True).transform(*at)
     n, center = 100, 50
     rows, cols = np.mgrid[0:n, 0:n]
     radius = np.hypot(rows - center, cols - center)
@@ -234,45 +105,58 @@ def test_condition_then_exact_cell_delineation_records_legacy_snap_difference(sp
     corridor = (np.abs(cols - center) <= 2) & (rows >= center)
     elevations[corridor] = 480.0 - (rows[corridor] - center) * 0.5
     elevations[radius > 21] = 450.0 - (radius[radius > 21] - 21) * 0.5
-    raw_dem = _write(
-        str(tmp_path / "coweeta_dem.tif"), elevations,
-        from_origin(center_x - (center + 0.5) * 30,
-                    center_y + (center + 0.5) * 30, 30, 30), "EPSG:5070")
-    conditioned = conditioned_dem(raw_dem, output_dir=str(tmp_path))
-    result = delineated_watershed(conditioned, at, output_dir=str(tmp_path))
-    with open(result.uri, encoding="utf-8") as handle:
-        features = json.load(handle)["features"]
-    derived = {feature["properties"]["part"]: feature for feature in features}
+    raw = _write(str(tmp_path / "coweeta_dem.tif"), elevations,
+                 from_origin(center_x - (center + 0.5) * 30, center_y + (center + 0.5) * 30, 30, 30), "EPSG:5070")
+    return conditioned_dem(raw, output_dir=str(tmp_path)), at
 
-    legacy_geometry, legacy_metadata, _notes = _basin(spec, at, raw_dem, str(tmp_path))
-    legacy_outlet = _outlet_run(
-        legacy_geometry,
-        (legacy_metadata["snapped_lon"], legacy_metadata["snapped_lat"]), 30)
+
+def test_the_catchment_is_traced_from_the_cell_holding_the_point_and_the_point_is_not_moved(coweeta, tmp_path):
     from pyproj import Geod
+
     from trid3nt.inputs.boundary import RATING
 
-    new_point = (derived["basin"]["properties"]["snapped_lon"],
-                 derived["basin"]["properties"]["snapped_lat"])
-    old_point = (legacy_metadata["snapped_lon"], legacy_metadata["snapped_lat"])
-    moved_m = Geod(ellps="WGS84").inv(*at, *old_point)[2]
-    assert Geod(ellps="WGS84").inv(*at, *new_point)[2] < 1.0
-    assert derived["outlet"]["properties"]["type"] == RATING
-    if moved_m < 1.0:
-        assert shape(derived["basin"]["geometry"]).equals(shape(legacy_geometry))
-        assert shape(derived["outlet"]["geometry"]).equals(shape(legacy_outlet))
-    else:
-        assert moved_m > 100.0
-        assert not shape(derived["basin"]["geometry"]).equals(shape(legacy_geometry))
+    conditioned, at = coweeta
+    parts = _features(delineated_watershed(conditioned, at, output_dir=str(tmp_path)))
+    basin, outlet = parts["basin"], parts["outlet"]
+    snapped = (basin["properties"]["snapped_lon"], basin["properties"]["snapped_lat"])
+    assert Geod(ellps="WGS84").inv(*at, *snapped)[2] < 1.0
+    assert (basin["properties"]["pour_point_lon"], basin["properties"]["pour_point_lat"]) == at
+    assert basin["properties"]["cell_count"] > 0 and basin["properties"]["area_km2"] > 0.0
+    assert outlet["properties"]["type"] == RATING and basin["properties"]["type"] is None
+    assert shape(basin["geometry"]).buffer(0.001).contains(Point(*at))
+    assert shape(outlet["geometry"]).geom_type == "LineString" and len(outlet["geometry"]["coordinates"]) == 2
+
+
+def test_a_projected_dem_still_answers_in_lon_lat(coweeta, tmp_path):
+    conditioned, at = coweeta
+    basin = _features(delineated_watershed(conditioned, at, output_dir=str(tmp_path)))["basin"]
+    west, south, east, north = shape(basin["geometry"]).bounds
+    assert -180 <= west < east <= 180 and -90 <= south < north <= 90
+    assert abs(west - at[0]) < 0.1 and abs(south - at[1]) < 0.1
+
+
+def test_the_basin_does_not_swing_with_the_point_clicked_inside_its_cell(coweeta, tmp_path):
+    """The trace starts at the cell, so a point anywhere inside that cell is one catchment."""
+    conditioned, at = coweeta
+    first = _features(delineated_watershed(conditioned, at, output_dir=str(tmp_path)))["basin"]["properties"]["cell_count"]
+    nudged = (at[0] + 0.00005, at[1] + 0.00005)
+    second = _features(delineated_watershed(conditioned, nudged, output_dir=str(tmp_path)))["basin"]["properties"]["cell_count"]
+    assert abs(first - second) <= 0.01 * first
+
+
+def test_a_point_off_the_grid_refuses(valley_dem, tmp_path):
+    conditioned = conditioned_dem(valley_dem, output_dir=str(tmp_path))
+    with pytest.raises(OpsError) as error:
+        delineated_watershed(conditioned, (WEST - 1.0, SOUTH), output_dir=str(tmp_path))
+    assert error.value.error_code == "DELINEATE_WATERSHED_POINT_OUTSIDE_DEM"
+
+
+def test_a_missing_dem_refuses_rather_than_fetching_one(tmp_path):
+    with pytest.raises(OpsError):
+        delineated_watershed(None, (WEST, SOUTH), output_dir=str(tmp_path))
 
 
 def test_nonviable_cell_refuses_with_nearest_viable_fixit(valley_dem, tmp_path):
-    from trid3nt.routines import OpsError
-    from trid3nt.routines.condition_dem import conditioned_dem
-    from trid3nt.routines.delineate_watershed import (
-        WatershedPointNotViableError,
-        delineated_watershed,
-    )
-
     conditioned = conditioned_dem(valley_dem, output_dir=str(tmp_path))
     at = _lonlat(CENTER_COL + 15, 30)
     with pytest.raises(WatershedPointNotViableError) as error:
@@ -286,13 +170,19 @@ def test_nonviable_cell_refuses_with_nearest_viable_fixit(valley_dem, tmp_path):
 
 
 def test_delineation_refuses_a_basin_cut_by_the_dem_edge(valley_dem, tmp_path):
-    from trid3nt.routines import OpsError
-    from trid3nt.routines.condition_dem import conditioned_dem
-    from trid3nt.routines.delineate_watershed import delineated_watershed
-
     conditioned = conditioned_dem(valley_dem, output_dir=str(tmp_path))
-    at = _lonlat(CENTER_COL, 59)
     with pytest.raises(OpsError) as error:
-        delineated_watershed(conditioned, at, output_dir=str(tmp_path))
+        delineated_watershed(conditioned, _lonlat(CENTER_COL, 59), output_dir=str(tmp_path))
     assert error.value.error_code == "DELINEATE_WATERSHED_TRUNCATED"
     assert "DEM edge" in str(error.value)
+
+
+def test_the_outlet_stands_on_the_part_of_a_several_part_basin_it_drains_through():
+    from shapely.geometry import MultiPolygon, box, mapping
+
+    from trid3nt.routines.delineate_watershed import _outlet_run
+
+    basin = MultiPolygon([box(-83.40, 35.05, -83.39, 35.06), box(-83.30, 35.05, -83.29, 35.06)])
+    run = _outlet_run(mapping(basin), (-83.395, 35.05), 30.0)
+    xs = [x for x, _ in run["coordinates"]]
+    assert len(run["coordinates"]) == 2 and all(-83.40 <= x <= -83.39 for x in xs)

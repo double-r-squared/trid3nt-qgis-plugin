@@ -1,7 +1,7 @@
 """The TRID3NT SDK: the domain - fetchers and derives, the mesh, the engines and their templates, the typed inputs,
 the format set, the store, settings and credentials. It imports neither trid3nt_harness nor trid3nt_server."""
 
-__all__ = ["case", "find", "help", "select", "view"]
+__all__ = ["case", "find", "help", "ref", "select", "view"]
 
 
 def __getattr__(name: str):
@@ -14,6 +14,10 @@ def __getattr__(name: str):
         from trid3nt.inputs.input import find
 
         return find
+    if name == "ref":
+        from trid3nt.inputs.chain import ref
+
+        return ref
     if name == "help":
         from trid3nt.assist.entry_help import help
 

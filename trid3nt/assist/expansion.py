@@ -62,12 +62,14 @@ class _Writer:
         self.locals: set[str] = set()
         self.written: set[str] = set()
         self.pipe_args = False
+        self.reads_input = False
 
     def imports(self) -> list[str]:
         by_module: dict[str, list[str]] = {}
         for name in self.used:
             by_module.setdefault(self.vocabulary[name], []).append(name)
-        return [f"from {module} import {', '.join(sorted(names))}" for module, names in sorted(by_module.items())]
+        lines = [f"from {module} import {', '.join(sorted(names))}" for module, names in sorted(by_module.items())]
+        return [*lines, "from trid3nt import ref"] if self.reads_input else lines
 
     def outputs(self, reads: list[dict[str, Any]]) -> str:
         items = []
@@ -107,8 +109,10 @@ class _Writer:
                 if value["ref"] not in self.written:
                     raise ValueError(f"chain ref {value['ref']!r} must name a prior chain")
                 return value["ref"]
-            # A link's argument is a value, never a name the run resolves later: an input is read off the model.
-            return f"m.{value['ref']}" if self.pipe_args else repr(value["ref"])
+            if self.pipe_args:
+                self.reads_input = True
+                return f"ref({value['ref']!r})"
+            return repr(value["ref"])
         if isinstance(value, dict) and "text" in value:
             return repr(value["text"])
         if isinstance(value, dict) and self._declared(value):

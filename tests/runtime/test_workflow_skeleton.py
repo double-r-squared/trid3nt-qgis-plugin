@@ -177,7 +177,7 @@ def test_values_and_rows_are_documented_in_one_section_in_wire_order():
              if line.startswith("    ")]
     wired = [p for p in fn.workflow.inputs if p.fills_from_user]
     order = sorted(wired, key=lambda p: 0 if p.required else
-                   1 if p.default is not None else 2)
+                   1 if p.default is not None and not p.is_row else 2)
     assert named == [p.name for p in order]
     assert [p.is_row for p in order] == sorted(p.is_row for p in order)
     bed = fn.workflow.input("bed")

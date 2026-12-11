@@ -55,7 +55,7 @@ def _mesh():
                              BOUNDARY_CONDITIONS_FILE: "s3://cache/mesh/M1/mesh.cli"},
             "display_uri": "s3://cache/mesh/M1/mesh.2dm", "node_count": 4, "element_count": 2, "min_edge_m": 40.0,
             "provenance": {"bed_source": "3dep 100%", "sizing_source": "nhdplus_hr",
-                           "domain_source": "fetch_watershed basin (1 part(s))"}}
+                           "domain_source": "delineate_watershed basin (1 part(s))"}}
 
 
 @pytest.fixture()

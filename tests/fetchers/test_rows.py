@@ -165,7 +165,6 @@ _HYDROGRAPHY_FEATURES = {
     "fetch_river_geometry": {"channel network", "drainage network"},
     "fetch_nhdplus_nldi_navigate": {"flowline"},
     "fetch_nhd_water_surface": {"water surface"},
-    "fetch_watershed": {"basin"},
     "fetch_nhd_waterbody_at_point": {"waterbody"},
     "fetch_nhd_hr_waterbodies": {"waterbodies"},
     "fetch_nhd_hr_river_areas": {"river areas"},

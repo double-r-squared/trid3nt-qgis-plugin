@@ -78,6 +78,25 @@ def _map_arguments(value: Any, map_link: Any) -> Any:
     return value
 
 
+def _read_inputs(value: Any, run: Mapping[str, Any]) -> Any:
+    """``value`` with every named model input read off the run, as the point or number it states."""
+    from trid3nt.inputs.chain import Ref
+    from trid3nt.inputs.point import lonlat_of
+
+    if isinstance(value, Ref):
+        stated = run.get(value.name)
+        if stated is None:
+            raise DeclarationError(f"A link argument names the input {value.name!r}, which the run does not state.",
+                                   error_code="CHAIN_INPUT_UNSTATED")
+        found = lonlat_of(stated)
+        return list(found) if found is not None else stated
+    if isinstance(value, Mapping):
+        return {key: _read_inputs(item, run) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_read_inputs(item, run) for item in value)
+    return value
+
+
 def _dependencies(value: Any) -> list[Link]:
     nodes: list[Link] = []
     _map_arguments(value, nodes.append)
@@ -85,6 +104,10 @@ def _dependencies(value: Any) -> list[Link]:
 
 
 def _canonical_args(value: Any) -> Any:
+    from trid3nt.inputs.chain import Ref
+
+    if isinstance(value, Ref):
+        return {"$input": value.name}
     if isinstance(value, tuple):
         return {"$tuple": [_canonical_args(item) for item in value]}
     if isinstance(value, list):
@@ -284,8 +307,9 @@ class Chains:
         upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
         from trid3nt.inputs.aquifer import _pair, _pair_surfaces
         pairing = node.kind == "pipe" and node.action in (_pair, _pair_surfaces)
-        args = _map_arguments(node.args, lambda link: {"digest": upstream[link]["output"]})
-        options = _map_arguments(node.args, lambda link: self.values.decode(upstream[link], slot=pairing))
+        stated = _read_inputs(node.args, env.run if env is not None else {})
+        args = _map_arguments(stated, lambda link: {"digest": upstream[link]["output"]})
+        options = _map_arguments(stated, lambda link: self.values.decode(upstream[link], slot=pairing))
         from trid3nt.routines.to_datum import to_datum
 
         if node.kind == "pipe" and node.action is to_datum and options.get("target") == "run":
@@ -303,6 +327,11 @@ class Chains:
         libraries = node.libraries
         if node.kind == "find":
             head = node.search(decl)
+            placed = node.head.options.get("at")
+            if isinstance(placed, str) and (placed in env.run or placed in env.data) \
+                    and await fill.read(env, placed) is None:
+                raise fill.StepFailedError(f"{decl.name} is found at {placed!r}, which the run does not state yet.",
+                                           error_code=fill._WAITS)
             region = node.head.options.get('region')
             if region is not None:
                 from trid3nt.inputs.input import Input

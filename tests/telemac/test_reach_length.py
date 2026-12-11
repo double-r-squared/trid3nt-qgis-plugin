@@ -18,7 +18,7 @@ _SPANS = {
     "telemac_micropollutant_release": 6.0, "telemac_oil_spill": 6.0,
     "telemac_water_temperature": 12.0, "telemac_eutrophication": 12.0,
     "telemac_ice_cover": 12.0, "telemac_do_sag": 12.0,
-    "telemac_channel_dredging": 2.0, "telemac_rain_on_grid": 15.0}
+    "telemac_channel_dredging": 2.0}
 
 _BANK = {"type": "Polygon", "coordinates": [[
     [-83.50, 34.99], [-83.30, 34.99], [-83.30, 35.01], [-83.50, 35.01], [-83.50, 34.99]]]}
@@ -45,7 +45,8 @@ def test_a_template_stating_no_span_whose_seed_may_stand_in_a_river_lists_the_re
     assert _span_km(_Env(data={}, run={"reach_length_km": 4.0}), row) == 4.0
 
 
-@pytest.mark.parametrize("name", ["modflow_water_table", "tomawac_wave_driven_currents", "geoclaw_tsunami_inundation"])
+@pytest.mark.parametrize("name", ["modflow_water_table", "tomawac_wave_driven_currents", "geoclaw_tsunami_inundation",
+                                  "telemac_rain_on_grid"])
 def test_a_domain_of_its_own_kind_lists_no_reach(name):
     workflow = TEMPLATE_ENTRIES[name].fn.workflow
     assert all(r.name != REACH_LENGTH.name for r in workflow.inputs)

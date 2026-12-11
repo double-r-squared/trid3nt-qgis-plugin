@@ -19,6 +19,17 @@ if TYPE_CHECKING:
 Site = tuple[str, int] | tuple[str, int, int, int, int]
 
 
+@dataclass(frozen=True)
+class Ref:
+    """A model input a link's argument names: the run reads its value where the link runs."""
+
+    name: str
+
+
+def ref(name: str) -> Ref:
+    return Ref(name)
+
+
 @dataclass(frozen=True, eq=False)
 class DeclarationRegion:
     name: str

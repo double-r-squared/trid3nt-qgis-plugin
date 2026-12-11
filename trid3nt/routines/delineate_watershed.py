@@ -106,7 +106,10 @@ def _outlet_run(geometry: Any, outlet: tuple[float, float], resolution_m: float)
 
     from trid3nt.inputs.geometry import utm_epsg_for
 
-    ring = shape(geometry).exterior if isinstance(geometry, Mapping) else geometry.exterior
+    basin = shape(geometry) if isinstance(geometry, Mapping) else geometry
+    # A traced basin can be several parts; the outlet stands on the one it drains through.
+    part = min(basin.geoms, key=lambda g: g.distance(Point(*outlet))) if hasattr(basin, "geoms") else basin
+    ring = part.exterior
     epsg = utm_epsg_for(*outlet)
     forward = Transformer.from_crs(4326, epsg, always_xy=True)
     back = Transformer.from_crs(epsg, 4326, always_xy=True)
@@ -219,7 +222,7 @@ def delineated_watershed(dem: Any, at: Any, *, output_dir: str | None = None) ->
         "delineated-watershed", seed=seed, name=f"Watershed at ({lon:.5f}, {lat:.5f})",
         layer_type="vector", uri=out_uri, role="primary",
         bbox=(west, south, east, north),
-        notes=["Feature parts basin and outlet carry the fetch_watershed metadata roles."],
+        notes=["Feature parts basin and outlet carry the basin and the rating outlet run."],
     )
 
 
@@ -233,9 +236,9 @@ def delineate_watershed(dem: Any = None, at: Any = None,
 
     ROUTING: "delineate the watershed at this outlet", "trace the basin upstream from this point", "find the catchment for this stream location". The point is never moved; no DEM is fetched.
 
-    `dem` is a DEM raster layer id or uri. `at` is a point in EPSG:4326 unless it names a CRS. Its containing cell must have at least 100 upslope cells, the fetch_watershed stream criterion.
+    `dem` is a DEM raster layer id or uri. `at` is a point in EPSG:4326 unless it names a CRS. Its containing cell must have at least 100 upslope cells, the stream criterion.
 
-    Returns a FeatureCollection layer with basin and rating-outlet features and fetch_watershed's metadata fields. A nonviable point refuses with the nearest viable cell and distance; a basin reaching the DEM edge refuses as truncated.
+    Returns a FeatureCollection layer with basin and rating-outlet features and the pour point, snapped cell, area and DEM fields. A nonviable point refuses with the nearest viable cell and distance; a basin reaching the DEM edge refuses as truncated.
     """
     if dem is None or at is None:
         raise OpsError("DELINEATE_WATERSHED_ARGUMENT", "delineate_watershed requires dem and at.")

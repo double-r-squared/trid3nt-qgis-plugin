@@ -47,38 +47,28 @@ def _rows():
     return {row.name: row for row in get("telemac_rain_on_grid").fn.workflow.inputs}
 
 
-def test_the_catchment_is_one_need_row_asked_at_the_pour_point():
-    """The catchment names the CLASS it needs, the FEATURE of it this question
-    is about and the pour point it is asked at; which fetcher answers - a traced
-    watershed, a drawn basin - is the match's. A drawn basin fills the same
-    slot."""
-    rows = _rows()
-    domain = rows["domain"]
-    assert domain.slot is DOMAIN and domain.data_class == "hydrography"
-    assert domain.kind == "basin"
-    assert domain.coercion["near"] == "pour_point"
-    assert domain.span_km == 15.0
-    assert domain.producer is None
-    assert domain.fills_from_user
+def test_the_catchment_is_traced_from_the_terrain_at_the_pour_point():
+    """The domain is a chain of visible links: the terrain around the pour point, its conditioning, the D8 trace from the
+    cell holding it. A drawn basin fills the same slot."""
+    from trid3nt.assist.compatibility import BASIN, compatible, link_kind
 
-
-def test_a_pond_beside_the_pour_point_is_not_this_question_s_catchment():
-    """Hydrography is one class and many things: a 50 m NHD waterbody within
-    the seed's own search distance is mapped water and no catchment, and the
-    feature the row asks for is what keeps it off the slot."""
-    from trid3nt.runtime.match import Need, match, sources_with_coverage
-    from trid3nt.entries import CATALOGS
-    from trid3nt.tools import TOOL_REGISTRY
-
-    CATALOGS["source"]["fetch_watershed"]
-    CATALOGS["source"]["fetch_nhd_waterbody_at_point"]
     domain = _rows()["domain"]
-    choice = match(Need(slot="domain", data_class=domain.data_class,
-                        lon=-83.40402, lat=35.05746, of=domain.kind),
+    chain = domain.default
+    assert domain.slot is DOMAIN and domain.fills_from_user
+    assert [link.kind for link in (chain, chain.parent, chain.parent.parent, chain.parent.parent.parent)] == [
+        "pipe", "pipe", "fetch", "find"]
+    assert chain.head.options["span_km"] == 15.0 and chain.head.options["at"] == "pour_point"
+    assert chain.args["at"].name == "pour_point"
+    assert compatible(link_kind(chain), BASIN)
+
+
+def test_no_source_publishes_the_catchment_so_none_is_picked_for_it():
+    """A catchment is an operation's result, never a fetch: the match finds no source of the basin kind."""
+    from trid3nt.runtime.match import Need, match, sources_with_coverage
+
+    choice = match(Need(slot="domain", data_class="hydrography", lon=-83.40402, lat=35.05746, of="basin"),
                    sources_with_coverage())
-    assert choice.picked == "fetch_watershed"
-    assert [row.fetcher for row in choice.rows if not row.excluded] == [
-        "fetch_watershed"]
+    assert choice.picked == ""
 
 
 def test_the_bed_is_one_need_row_the_whole_surface_over_a_catchment():
@@ -223,7 +213,7 @@ def _accepted_catchment_mesh():
         "display_uri": "s3://cache/mesh/M1/mesh.2dm",
         "node_count": 4, "element_count": 2, "min_edge_m": 40.0,
         "provenance": {"bed_source": "3dep 100%", "sizing_source": "nhdplus_hr",
-                       "domain_source": "fetch_watershed basin (1 part(s))"},
+                       "domain_source": "delineate_watershed basin (1 part(s))"},
     }
 
 

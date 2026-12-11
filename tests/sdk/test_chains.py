@@ -638,3 +638,26 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
     assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "QGIS_PROVIDER_CHANGED"
     versions[0] = None
     assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "SESSION_UNAVAILABLE"
+
+
+def _where(value, *, at):
+    return value["depth"] + 0 * at[0]
+
+
+def test_a_pipe_argument_names_a_model_input_and_reads_its_value_where_the_link_runs(model, fetched):
+    from trid3nt import ref
+
+    model.bed = _find().pipe(_where, at=ref("release"))
+    assert model.run(plan=True).form.ready
+    assert _row(model._case, "pipe")["args"]["at"] == [-122.669784, 45.518485]
+    model.release = [-122.67, 45.52]
+    assert model.run(plan=True).form.ready
+    assert _row(model._case, "pipe")["args"]["at"] == [-122.67, 45.52]
+
+
+def test_a_pipe_argument_naming_an_input_the_run_does_not_state_refuses_by_name(model, fetched):
+    from trid3nt import ref
+
+    model.bed = _find().pipe(_where, at=ref("pour_point"))
+    form = model.run(plan=True).form
+    assert not form.ready and "pour_point" in str(form)

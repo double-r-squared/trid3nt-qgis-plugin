@@ -11,7 +11,7 @@ docstring: "Fetch river and stream flowline geometry for a bbox (OSM Overpass wa
   \ A 2D hydraulic model setup needs river\n  flowlines for DEM hydro-conditioning (burning channel geometry into\n\
   \  the terrain along mapped rivers).\n- Fluvial flood workflow requires channel network for boundary-condition\n\
   \  placement (upstream inflow nodes, downstream outlets).\n- User asks to visualize stream networks or watershed\
-  \ drainage patterns.\n- Watershed delineation: ``fetch_watershed`` consumes the flowline\n  outlet point to route\
+  \ drainage patterns.\n- Watershed delineation: ``delineate_watershed`` (an operation over ``fetch_dem``) consumes the flowline\n  outlet point to route\
   \ upstream.\n\n**When NOT to use:**\n- Real-time streamflow measurements -- use ``fetch_usgs_nwis_gauges``\n \
   \ (NWIS USGS gauges) for discharge time series.\n- Flow-direction / accumulation grids -- derive from the DEM\
   \ directly.\n- Areas larger than 5,000 km2 -- the tool enforces a guardrail to keep a\n  single fetch tractable\

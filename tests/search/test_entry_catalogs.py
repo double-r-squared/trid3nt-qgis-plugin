@@ -16,7 +16,7 @@ async def test_catalog_entries_stay_out_of_all_declaration_paths(monkeypatch):
     tools = _default_declarable_registry()
     assert len(tools) == 14
     assert {kind: len(records) for kind, records in CATALOGS.items()} == {
-        "source": 140, "template": 32, "routine": 10, "qgis": 3}
+        "source": 139, "template": 32, "routine": 10, "qgis": 3}
     assert not names.intersection(decl.name for decl in build_tool_declarations(tools))
     assert CORE_FLOOR <= tools.keys()
 
