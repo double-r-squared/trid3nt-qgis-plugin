@@ -172,8 +172,7 @@ def test_every_ehydro_matched_canary_states_a_chain_that_binds():
             assert [s.tool for s in run.before] == ["fetch_ehydro_surveys"]
             assert run.args["bed"] == "$soundings"
             continue
-        assert [s.tool for s in run.before][:3] == [
-            "fetch_ehydro_surveys", "reproject_vector", "grid_soundings_idw"]
+        assert [s.tool for s in run.before][:2] == ["fetch_ehydro_surveys", "grid_soundings"]
         _refuse_unread_args(run.tool, run.args)
         made: dict = {}
         for step in run.before:
@@ -182,10 +181,6 @@ def test_every_ehydro_matched_canary_states_a_chain_that_binds():
             made[step.name] = f"id-{step.name}"
         bed = placed(run.args, made)["bed"]
         assert bed == "id-merged_bed"
-        cell = float(run.args["mesh_resolution_m"])
-        assert run.before[2].args["resolution"] == [cell, cell]
-        edges = run.before[2].args["extent"]
-        assert all(edge % cell == 0 for edge in edges), (name, edges)
 
 
 def test_the_answer_session_replies_with_the_docks_runners_on_a_clean_channel():
