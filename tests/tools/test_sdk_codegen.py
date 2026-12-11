@@ -522,3 +522,39 @@ def test_materialize_returns_standalone_error_details(monkeypatch, tmp_path):
     result = case(tmp_path, strict=True).model("modflow_water_table", mesh_resolution_m=100).run(plan=True)
     assert result.code == "CODEGEN_CHECK_FAILED"
     assert "SlotRefused: ambiguous Periods" in result.sentence
+
+
+def test_script_check_snapshot_resolves_the_cases_finished_run(monkeypatch, tmp_path):
+    """A stage over a finished run of the case reads that run's record, deck and mesh from the check's snapshot."""
+    import json
+
+    from trid3nt.assist import codegen
+    from trid3nt.assist.source import Source
+    from trid3nt.store import objects
+    from trid3nt.store.journal import read_records
+    from trid3nt.workspace.case import Case
+
+    c = case(tmp_path)
+    c.model(_DYE)
+    run_id = "01M9JG8NEW3K42JAFTGCBN0SSB"
+    (tmp_path / "runs").mkdir(exist_ok=True)
+    (tmp_path / "runs" / "run_journal.jsonl").write_text(
+        json.dumps({"run_id": run_id, "engine": "modflow", "stop": {"reason": "end"}}) + "\n")
+    (tmp_path / "cache" / "modflow" / run_id).mkdir(parents=True)
+    (tmp_path / "cache" / "modflow" / run_id / "manifest.json").write_text('{"inputs": []}')
+    (tmp_path / "cache" / "mesh" / "key").mkdir(parents=True)
+    (tmp_path / "cache" / "mesh" / "key" / "mesh.2dm").write_text("MESH2D\n")
+    seen = {}
+
+    def standalone(path):
+        with Case(path.parent).bound():
+            seen["records"] = [row["run_id"] for row in read_records()]
+            seen["manifest"] = objects.client().get_object(
+                Bucket=objects.cache_bucket(), Key=f"modflow/{run_id}/manifest.json")["Body"].read()
+            seen["mesh"] = (path.parent / "cache" / "mesh" / "key" / "mesh.2dm").is_file()
+        return "digest", None
+
+    monkeypatch.setattr(codegen, "_standalone", standalone)
+    path = c.root / "case.py"
+    assert codegen._check(Source(path, b"", b"")) == ("digest", None)
+    assert seen == {"records": [run_id], "manifest": b'{"inputs": []}', "mesh": True}

@@ -774,9 +774,36 @@ def _check(source: Source) -> tuple[str | None, tuple[str, str] | None]:
             target = snapshot / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(origin, target)
+        _hold_runs(root, snapshot)
         path = snapshot / source.path.name
         path.write_bytes(source.body)
         return _standalone(path)
+
+
+def _hold_runs(root: Path, snapshot: Path) -> None:
+    """The snapshot reads the case's own finished runs as the case does: its journal, each journalled run's staged
+    deck and the meshes the case keeps, linked (copied across devices), never written through."""
+    from trid3nt.store.journal import read_records
+
+    journal = root / "runs" / "run_journal.jsonl"
+    if not journal.is_file():
+        return
+    (snapshot / "runs").mkdir(exist_ok=True)
+    shutil.copyfile(journal, snapshot / "runs" / journal.name)
+    held = {Path("cache") / "mesh"}
+    held.update(Path("cache") / str(record["engine"]) / str(record["run_id"])
+                for record in read_records(journal) if record.get("engine") and record.get("run_id"))
+    for relative in held:
+        if (root / relative).is_dir():
+            (snapshot / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(root / relative, snapshot / relative, copy_function=_link)
+
+
+def _link(origin: str, target: str) -> None:
+    try:
+        os.link(origin, target)
+    except OSError:
+        shutil.copy2(origin, target)
 
 
 def _standalone(path: Path) -> tuple[str | None, tuple[str, str] | None]:
