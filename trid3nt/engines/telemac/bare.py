@@ -15,7 +15,7 @@ from trid3nt_contracts import new_ulid
 from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
-from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN, LEVEL, LINE, OBSERVE, RAIN, SOIL
+from trid3nt.inputs.slots import BED, CLOUD, DISCHARGE, DOMAIN, LEVEL, LINE, OBSERVE, RAIN, SOIL, WEATHER
 from trid3nt.mesh.recipe import MAX_EDGE, RESOLUTION
 from trid3nt.mesh.tool import mesh_op, tool
 
@@ -69,12 +69,14 @@ _WRAPPER = f"{_MODULES}.telemac2d"
 
 #: Where each name a template document may call or assign is imported from.
 VOCABULARY: Mapping[str, str] = MappingProxyType({
-    **dict.fromkeys(("Boundaries", "GreenAmpt", "LANDCOVER_MANNING", "Infiltration", "Rating", "Sources", "Storm", "TracerNames"), _WRAPPER),
-    **dict.fromkeys(("GAIA", "WAQTEL", "mass_balance", "series"), _MODULES),
+    **dict.fromkeys(("Atmosphere", "Boundaries", "GreenAmpt", "Oil", "LANDCOVER_MANNING", "Infiltration", "Rating", "Sources", "Storm", "TracerNames"), _WRAPPER),
+    **dict.fromkeys(("GAIA", "KHIONE", "WAQTEL", "mass_balance", "series"), _MODULES),
     **dict.fromkeys(("Dig", "Dredging"), f"{_MODULES}.gaia"),
     "green_ampt_parameters": "trid3nt.routines.green_ampt_parameters",
     "profile": "trid3nt.runtime.primitives",
     "reference_line": f"{_MODULES}.outputs",
+    "drogues": f"{_MODULES}.outputs",
+    "streeter_phelps": f"{_MODULES}.streeter_phelps",
     "CHANNEL_MESH": __name__,
 })
 
@@ -85,7 +87,8 @@ def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
     A point source enters at the ``release`` point, wet in the run it continues; an outlet rating reads the infiltration's land cover and the storm's rain."""
     found: dict[str, Measured | Placed] = {}
     if values.get("sources"):
-        found["source"] = Placed("source", point="release", label="Release point", continues=True)
+        point = values["sources"].get("point", "release")
+        found["source"] = Placed("source", point=point, label="Outfall" if point == "outfall_coords" else "Release point", continues=True)
     for body in values.get("coupling") or ():
         if dredging := (body.get("slots") or {}).get("dredging"):
             found["dredge"] = _dredge(body["slots"], dredging)
@@ -122,6 +125,10 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="curve_number").stated(),
             Input(name="steep_slope_correction", type=bool).stated(),
             Input(name="release"),
+            Input(name="outfall_coords"),
+            Input(name="oil_type"),
+            Input(name="oil_release_step"),
+            Input(name="cover_threshold"),
             Input(name="spill_duration_s"),
             Input(name="decaying_substance").stated(),
             Input(name="sediment_gradation").stated(),
@@ -143,6 +150,8 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="landcover", geometry="raster"),
             Input(LINE, name="line"),
             Input(OBSERVE, name="observe"),
+            Input(WEATHER, name="weather"),
+            Input(CLOUD, name="cloud"),
             Input(name="dredge_area", geometry="polygon"),
             Input(name="dump_area", geometry="polygon"),
             Input(name="curve_numbers", geometry="raster"),

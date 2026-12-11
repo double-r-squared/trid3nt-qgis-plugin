@@ -14,16 +14,17 @@ from trid3nt.inputs.slots import BED, DISCHARGE, DOMAIN
 from seated import REACH, SEATED
 from trid3nt.engines.telemac.modules import T2D
 from trid3nt.engines.telemac.workflow import stated
-from trid3nt.templates.telemac.oil_spill import (
-    oil_spill as template,
-)
+from seated import template_tool
+
+_WORKFLOW = template_tool("telemac_oil_spill").workflow
+template = _WORKFLOW.template
 from seated import value_inputs, row_inputs
 
 _TOOL = "telemac_oil_spill"
 
 
 def _workflow():
-    return getattr(template, _TOOL).workflow
+    return _WORKFLOW
 
 
 def _rows():
@@ -100,7 +101,7 @@ def test_the_baseline_params_are_the_runtimes_and_are_not_restated():
     # Every seated input is on the sheet; the ones this question does not state for
     # itself are seated at the end, in the order the engine seats them, and
     # one it differs on keeps its own place and its own opinion of the value.
-    own = [prm.name for prm in value_inputs(template.INPUTS)]
+    own = [prm.name for prm in value_inputs(_WORKFLOW) if prm.name not in (*SEATED, REACH)]
     assert declared[:len(own)] == own
     seated = [name for name in SEATED if name not in own] + [REACH]
     assert declared[len(own):] == seated
@@ -176,7 +177,7 @@ def test_the_slots_reach_the_wire_as_arguments():
     way: the roles are on the generated signature."""
     import inspect
 
-    signature = inspect.signature(getattr(template, _TOOL))
+    signature = inspect.signature(template_tool(_TOOL))
     assert "domain" in signature.parameters
     assert "bed" in signature.parameters
     assert "location" not in signature.parameters

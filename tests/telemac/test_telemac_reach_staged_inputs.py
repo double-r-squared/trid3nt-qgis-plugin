@@ -108,17 +108,23 @@ def test_sediment_must_produce_the_gaia_result_and_is_asked_for_no_restart():
 def test_oil_must_produce_the_track_the_slick_is_read_from():
     """The slick and the particle snapshots are built on the SERVER off this
     track, so neither is a file the worker is asked to write."""
-    assert _results("telemac_oil_spill") == (
-        "r2d_domain.slf", "restart_domain.slf", "drogues.txt")
+    from types import SimpleNamespace
+    from trid3nt.engines.telemac.modules.telemac2d import T2D
+    from trid3nt.engines.telemac.modules.sheet import TelemacSheet
+
+    assert _results("telemac_oil_spill") == ("r2d_domain.slf", "restart_domain.slf")
+    slot = T2D.MODULE_INPUT["ASCII_DROGUES_FILE"]
+    sheet = TelemacSheet(body=T2D, filled={"ASCII_DROGUES_FILE": SimpleNamespace(slot=slot, value="drogues.txt")})
+    assert sheet.kept() == ("drogues.txt",)
 
 
 def test_a_waqtel_run_asks_only_for_the_carriers_own_result():
     """The Door restates no file the deck already names, so what a coupled run
     is asked for is the carrier result the steering body itself declares."""
-    from trid3nt.templates.telemac.do_sag.do_sag import STEERING
+    from seated import template_tool
 
-    assert _results("telemac_do_sag") == ()
-    assert STEERING.ASSERTED["RESULTS_FILE"] == "r2d_domain.slf"
+    assert _results("telemac_do_sag") == ("r2d_domain.slf",)
+    assert template_tool("telemac_do_sag").workflow.template.STEERING.ASSERTED["RESULTS_FILE"] == "r2d_domain.slf"
 
 
 def test_no_reach_run_declares_a_bed_cog_output():

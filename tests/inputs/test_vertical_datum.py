@@ -330,3 +330,87 @@ def test_a_record_on_the_runs_frame_is_read_on_it_and_not_shifted(
     aligned = onto_frame(_soundings(tmp_path, "NAVD88"), "NAVD88")
     assert (aligned.shift_m, aligned.note) == (0.0, "")
     assert aligned.datum == "NAVD88"
+
+
+# ---------------------------------------------------------------- what a package's own words state
+
+def _packaged(monkeypatch: pytest.MonkeyPatch, *packages: dict[str, str]) -> dict:
+    """A layer whose sidecar holds one item per package, as the features executor records them."""
+    monkeypatch.setattr("trid3nt.sources.metadata.sidecar",
+                        lambda _layer: {"items": [{"package": dict(package)} for package in packages]})
+    return {"name": "survey", "vertical_datum": "CRD", "quantity": "depth_below_datum", "metadata_uri": "s3://b/k.json"}
+
+
+def test_a_depth_on_igld85_is_counted_from_the_low_water_datum() -> None:
+    """A depth hangs below a water surface: a Great Lakes survey's IGLD85 soundings are referenced to the Low Water Datum."""
+    from trid3nt.inputs.vertical_datum import datum_of
+
+    assert datum_of({"vertical_datum": "IGLD85", "quantity": "depth_below_datum"}) == "LWD_IGLD85"
+    assert datum_of({"vertical_datum": "MLLW", "quantity": "depth_below_datum"}) == "MLLW"
+    assert datum_of({"vertical_datum": "IGLD85", "quantity": "bed_elevation_m"}) == "IGLD85"
+    assert datum_of({"vertical_datum": "LWD_IGLD85", "quantity": "depth_below_datum"}) == "LWD_IGLD85"
+
+
+def test_the_published_shift_is_read_off_the_package_text_at_use(monkeypatch: pytest.MonkeyPatch) -> None:
+    from trid3nt.inputs.vertical_datum import published_offset
+
+    layer = _packaged(monkeypatch, {"WR_03.XML": (
+        "Soundings are shown in feet and indicate depths below Columbia River Datum. CRD is 5.28 feet above the "
+        "North American Vertical Datum of 1988 (NAVD 88 Geoid 09) at Willamette River Mile 9.7.")})
+    offset = published_offset(layer)
+    assert (offset.metres, offset.from_frame, offset.to_frame) == (1.6093, "CRD", "NAVD88")
+
+
+def test_a_package_stating_no_shift_and_a_layer_with_no_sidecar_publish_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    from trid3nt.inputs.vertical_datum import published_offset
+
+    assert published_offset(_packaged(monkeypatch, {"X.XML": "Soundings are in feet below MLLW."})) is None
+    assert published_offset({"name": "plain", "vertical_datum": "NAVD88"}) is None
+
+
+def test_a_shift_stated_below_the_frame_reads_the_other_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    from trid3nt.inputs.vertical_datum import published_offset
+
+    assert published_offset(_packaged(monkeypatch, {"X.XML": "LWRP is 1.5 meters below NAVD 88 at the gauge."})).metres == -1.5
+
+
+def test_packages_state_one_shift_by_their_mean_and_two_frames_refuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A project datum slopes, so the layer's shift is the mean of what its packages state; shifts onto two frames refuse."""
+    from trid3nt.inputs.vertical_datum import published_offset
+
+    mean = published_offset(_packaged(monkeypatch, {"a.XML": "CRD is 5.2 feet above NAVD 88."},
+                                      {"b.XML": "CRD is 5.4 feet above NAVD 88."}))
+    assert mean.metres == pytest.approx((5.2 + 5.4) / 2 * 0.3048, abs=1e-3)
+    with pytest.raises(DatumError) as refused:
+        published_offset(_packaged(monkeypatch, {"a.XML": "CRD is 5.2 feet above NAVD 88."},
+                                   {"b.XML": "CRD is 1.0 feet above NGVD 29."}))
+    assert refused.value.error_code == "DATUMS_DIFFER" and "NAVD88" in str(refused.value) and "NGVD29" in str(refused.value)
+
+
+@pytest.mark.parametrize("words", ["Depths are referenced to the water surface at the time of collection.",
+                                   "Soundings are depths on the date of survey.",
+                                   "The normal pool elevation is 0.0 feet; Z counts from it."])
+def test_a_datum_the_package_contradicts_refuses_by_name_where_it_is_aligned(monkeypatch: pytest.MonkeyPatch, words) -> None:
+    from trid3nt.inputs.vertical_datum import contradicted, onto_frame
+
+    layer = _packaged(monkeypatch, {"X.XML": words})
+    with pytest.raises(DatumError) as refused:
+        contradicted(layer)
+    assert refused.value.error_code == "DATUM_CONTRADICTED" and "survey" in str(refused.value)
+    with pytest.raises(DatumError):
+        onto_frame(layer, "NAVD88")
+    with pytest.raises(DatumError):
+        one_datum(layer, {"name": "gauge", "vertical_datum": "CRD"})
+
+
+def test_a_package_that_says_nothing_of_a_moving_surface_contradicts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from trid3nt.inputs.vertical_datum import contradicted
+
+    contradicted(_packaged(monkeypatch, {"X.XML": "Soundings in feet below MLLW."}))
+
+
+def test_the_survey_units_a_package_states_convert_to_metres() -> None:
+    from trid3nt.inputs.observation import convert
+
+    assert convert(1.0, "usSurveyFoot", "m") == pytest.approx(1200.0 / 3937.0)
+    assert convert(10.0, "meter", "m") == 10.0 and convert(1.0, "Foot", "m") == pytest.approx(0.3048)

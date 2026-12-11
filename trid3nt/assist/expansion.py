@@ -107,7 +107,8 @@ class _Writer:
                 if value["ref"] not in self.written:
                     raise ValueError(f"chain ref {value['ref']!r} must name a prior chain")
                 return value["ref"]
-            return repr(value["ref"])
+            # A link's argument is a value, never a name the run resolves later: an input is read off the model.
+            return f"m.{value['ref']}" if self.pipe_args else repr(value["ref"])
         if isinstance(value, dict) and "text" in value:
             return repr(value["text"])
         if isinstance(value, dict) and self._declared(value):

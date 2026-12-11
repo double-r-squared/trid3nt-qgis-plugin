@@ -1,0 +1,120 @@
+model: telemac2d
+values:
+  domain:
+    find:
+      data_class: hydrography
+      at:
+        ref: release
+      span_km: 6.0
+  bed:
+    find:
+      data_class: bathymetry
+  discharge:
+    find:
+      data_class: discharge series
+  level:
+    find:
+      data_class: water level series
+  spill_duration_s: 300.0
+  oil_type: light_crude
+  oil_release_step: 600
+  GEOMETRY_FILE: domain.slf
+  BOUNDARY_CONDITIONS_FILE: domain.cli
+  RESULTS_FILE: r2d_domain.slf
+  LISTING_PRINTOUT_PERIOD: 500
+  LAW_OF_BOTTOM_FRICTION:
+    value: 3
+    reason: Strickler; the outflow stage is derived at this same roughness
+  FRICTION_COEFFICIENT:
+    value: 33.0
+    reason: Strickler; the outflow stage is derived at this same roughness
+  TYPE_OF_ADVECTION:
+  - 1
+  - 5
+  SUPG_OPTION:
+  - 0
+  - 0
+  MASS_LUMPING_ON_H: 1.0
+  CONTINUITY_CORRECTION: true
+  SOLVER: 1
+  SOLVER_ACCURACY: 1.0e-06
+  MAXIMUM_NUMBER_OF_ITERATIONS_FOR_SOLVER: 500
+  IMPLICITATION_FOR_DEPTH: 0.6
+  IMPLICITATION_FOR_VELOCITY: 0.6
+  MASS_BALANCE: true
+  GRAPHIC_PRINTOUT_PERIOD:
+    value: 100
+    reason: in solver steps, not seconds
+  DURATION: 3600.0
+  RESTART_FILE: restart_domain.slf
+  PREVIOUS_COMPUTATION_FILE_FORMAT:
+    value: SERAFIND
+    reason: double precision, which a continuation reads
+  NUMBER_OF_TRACERS: 1
+  tracer_names:
+    TracerNames:
+      names:
+      - OIL             MG/L
+  INITIAL_VALUES_OF_TRACERS:
+  - 0.0
+  boundaries:
+    Boundaries:
+      tracers:
+      - 0.0
+  WATER_DISCHARGE_OF_SOURCES:
+  - 8.0
+  VALUES_OF_THE_TRACERS_AT_THE_SOURCES:
+  - 100.0
+  sources:
+    Sources:
+      window_s:
+        ref: spill_duration_s
+  oil:
+    Oil:
+      named:
+        ref: oil_type
+      release_step:
+        ref: oil_release_step
+  MAXIMUM_NUMBER_OF_DROGUES: 100
+  PRINTOUT_PERIOD_FOR_DROGUES:
+    value: 60
+    reason: in solver steps, not seconds
+  review_title: Review the oil spill scenario
+outputs:
+  reads:
+  - chart:
+      series:
+      - T1
+  - layer:
+      drogues: {}
+  captions:
+    T1: dissolved oil concentration
+    drogues: oil slick track
+    discharge: a streamflow
+    level: a water-surface elevation
+  sensitivity:
+  - - dissolved_oil_concentration
+    - peak
+  - - oil_slick_track
+    - location
+search:
+  summary: 'An OIL SLICK released onto a body of surface water: floating particles plus the dissolved fraction.'
+  routing: 'THE tool for "an oil spill - where does the slick go": a barge, pipeline, terminal or vessel release
+    of crude, diesel, gasoline or heavy fuel onto water. TELEMAC-2D over the river reach it walks from `release`
+    itself (`domain` only if the user supplies one), with the engine''s oil-spill module on the solve: the floats
+    draw the slick and the dissolved fraction advects as a tracer. Give `release` as a pick or a pair, or supply
+    `domain`. Source: ABSCISSAE/ORDINATES/DISCHARGE/TRACER. Deck: DURATION 3600 s, MAXIMUM NUMBER OF DROGUES 100,
+    PRINTOUT PERIOD FOR DROGUES 60, no WIND, no RAIN.'
+  not_for: a conservative dye or contaminant plume with no slick (`telemac_dye_release`); bed SCOUR (`telemac_bed_scour`);
+    a SUSPENDED sediment plume (`telemac_sediment_plume`); dissolved-oxygen sag (`telemac_do_sag`). Weathering,
+    evaporation and beaching are the module's own, uncalibrated here
+  returns: 'On success the run''s record (a `LayerURI`): every variable its module wrote, styled on one mesh layer,
+    animated where it varies, plus the dissolved-oil series charted and the slick track from the floats. On failure
+    a dict with `status="error"` + `error_code`.'
+  queries:
+  - an oil spill from a barge, where does the oil slick drift
+  - a diesel or crude oil release into a river reach, tracking the floating slick
+  - where do the floating oil particles go after a pipeline rupture into the water
+  - oil spill trajectory in a harbour or estuary, slick particles plus the dissolved fraction
+  - a bunker fuel or heavy fuel oil release on the water, slick drift and dissolved plume
+  - TELEMAC oil spill module over a real body of water, drogue particle tracking

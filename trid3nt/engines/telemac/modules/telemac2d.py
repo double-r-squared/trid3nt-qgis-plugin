@@ -79,14 +79,14 @@ _SERIES_TAIL_S = 100.0
 _STEP_GAP_S = 0.1
 
 
-def Sources(*, window_s: Any = None) -> Mapping[str, Any]:  # noqa: N802
+def Sources(*, window_s: Any = None, point: Any = "release") -> Mapping[str, Any]:  # noqa: N802
     """The SOURCES FILE for the point sources the deck states by name: where water enters, how long each discharges, and the series horizon.
 
     The settled ``source`` fills the coordinate keywords; ``window_s`` is a number or the name of the input holding one.
     """
     # How much is the engine's own keyword, one element per source in its positional order, read off the sheet. A finite ``window_s`` is held then stepped to nothing so the slug passes; ``None`` holds the discharge flat for the run.
     return MappingProxyType({
-        "window_s": window_s, "settled": "settled",
+        "window_s": window_s, "point": point, "settled": "settled",
         "q": "WATER_DISCHARGE_OF_SOURCES",
         "tracers": "VALUES_OF_THE_TRACERS_AT_THE_SOURCES"})
 
@@ -139,8 +139,24 @@ def Wind(*, speed_mps: Any, from_deg: Any,  # noqa: N802 - a value constructor
                              "drag": drag})
 
 
-def Oil(*, presets: Any, named: Any,  # noqa: N802
-        release_step: Any) -> Mapping[str, Any]:
+OIL_PRESETS: dict[str, dict[str, Any]] = {
+    "light_crude": dict(
+        compo=[(0.5, 645.0), (0.3, 830.0)],
+        hap=[(0.2, 673.0, 0.018, 1.0e-5, 5.0e-5)],
+        rho=850.0, eta=1.0e-5, voldev=20.0, tamb=288.0, etal=1),
+    "diesel": dict(
+        compo=[(0.6, 560.0), (0.25, 700.0)],
+        hap=[(0.15, 610.0, 0.005, 1.0e-5, 8.0e-5)],
+        rho=840.0, eta=4.0e-6, voldev=10.0, tamb=288.0, etal=1),
+    "heavy_fuel": dict(
+        compo=[(0.75, 900.0), (0.2, 1050.0)],
+        hap=[(0.05, 800.0, 0.001, 5.0e-6, 1.0e-5)],
+        rho=960.0, eta=5.0e-4, voldev=30.0, tamb=288.0, etal=1),
+}
+
+
+
+def Oil(*, named: Any, release_step: Any, presets: Any = OIL_PRESETS) -> Mapping[str, Any]:
     """The oil module riding on the tracer solve: which preset, released at the settled ``source`` and at which step.
 
     ``presets`` is the deck's table; ``named`` picks a row. Float count and period are MAXIMUM NUMBER OF DROGUES and PRINTOUT PERIOD FOR DROGUES, stated by name.
@@ -826,7 +842,7 @@ T2D.SOLVE_SECONDS = solve_wall_seconds
 T2D.LISTING = LISTING
 T2D.PRINTOUTS = "VARIABLES_FOR_GRAPHIC_PRINTOUTS"
 T2D.CADENCE = "GRAPHIC_PRINTOUT_PERIOD"
-T2D.RESULT_FILES = ("RESTART_FILE",)
+T2D.RESULT_FILES = ("RESTART_FILE", "ASCII_DROGUES_FILE")
 T2D.TRACER = "T"
 T2D.ARMS = MappingProxyType({
     "SPEED_AND_DIRECTION_OF_WIND": "WIND",

@@ -20,13 +20,17 @@ __all__ = ["STORM", "landfall_instant", "storm_track", "write_stormfiles"]
 STORM = "storm"
 
 #: A fix's published fields -> the Clawpack ``Storm`` attribute, the unit it is published in and the unit the engine reads.
-#: ``wind_kt`` and ``pres_mb`` are the fetch's own (the USA agency's value, the WMO one where it states none); the radii are IBTrACS's.
+#: ``wind_kt`` and ``pres_mb`` are the USA agency's value, the WMO one where it states none (``_STRENGTH``); the radii are IBTrACS's.
 _FIELDS = {
     "wind_kt": ("max_wind_speed", "knots", "m/s"),
     "USA_RMW": ("max_wind_radius", "nmi", "m"),
     "pres_mb": ("central_pressure", "mbar", "Pa"),
     "USA_ROCI": ("storm_radius", "nmi", "m"),
 }
+
+
+#: The strength a fix is read at: IBTrACS's USA agency columns first, the WMO ones where the USA agency states none.
+_STRENGTH = {"wind_kt": ("USA_WIND", "WMO_WIND"), "pres_mb": ("USA_PRES", "WMO_PRES")}
 
 
 def _refuse(code: str, message: str) -> None:
@@ -45,9 +49,11 @@ def _fixes(doc: Any) -> list[dict[str, Any]]:
     rows = [{**f["properties"], "longitude": f["geometry"]["coordinates"][0], "latitude": f["geometry"]["coordinates"][1]}
             for f in features or () if isinstance(f.get("geometry"), Mapping) and f["geometry"].get("type") == "Point"
             and (f.get("properties") or {}).get("ISO_TIME")]
+    for row in rows:
+        row.update({name: next((row[c] for c in columns if row.get(c) is not None), None) for name, columns in _STRENGTH.items()})
     if not rows:
-        _refuse("STORM_UNSTATED", "the storm record holds no fix: Storm reads the points fetch_storm_tracks_ibtracs returns "
-                "(geometry 'points'), one per best-track fix.")
+        _refuse("STORM_UNSTATED", "the storm record holds no fix: Storm reads the points fetch_storm_tracks_ibtracs returns, "
+                "one per best-track fix.")
     storms = sorted({(row.get("SID"), row.get("NAME")) for row in rows}, key=str)
     if len(storms) != 1:
         _refuse("STORM_SEVERAL", f"the storm record holds {len(storms)} storms ({', '.join(f'{n} {s}' for s, n in storms)}): "

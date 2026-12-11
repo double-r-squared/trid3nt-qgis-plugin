@@ -96,15 +96,10 @@ def test_a_row_observes_only_what_it_went_out_and_measured() -> None:
 
 def test_the_published_table_is_the_deck_s_own_text_and_its_coupled_rows() -> None:
     from trid3nt.engines.telemac.workflow import TelemacWorkflow
-    from trid3nt.templates.telemac.water_temperature import (
-        water_temperature as warmed)
-    from trid3nt.templates.telemac.ice_cover import (
-        ice_cover as frozen)
+    from seated import template_tool
 
-    for template, unit in ((warmed, "DEGC"), (frozen, "oC")):
-        published = TelemacWorkflow(
-            metadata=_METADATA, inputs=template.INPUTS,
-            template=template).published_units()
+    for name, unit in (("telemac_water_temperature", "DEGC"), ("telemac_ice_cover", "oC")):
+        published = template_tool(name).workflow.published_units()
         # The deck names its own tracer and keeps its unit; KHIONE appends one
         # behind a deck that names none, and the unit is the module's.
         assert published["TEMPERATURE"] == unit

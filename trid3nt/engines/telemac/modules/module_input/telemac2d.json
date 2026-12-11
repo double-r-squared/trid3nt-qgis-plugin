@@ -7296,6 +7296,25 @@
         ],
         "desc": "Least volume worth moving around a node before it is dredged at all; 0 works every node past the trigger",
         "units": "m^3"
+      },
+      "outfall_coords": {
+        "desc": "Where the discharge enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. On a river with no domain supplied it is also the seed the reach is walked downstream from",
+        "type": "Point"
+      },
+      "oil_type": {
+        "desc": "Which preset was spilled: light_crude | diesel | heavy_fuel - the module's own composition, density and viscosity. Crude runs as light_crude, gasoline and petrol as diesel, bunker as heavy_fuel"
+      },
+      "oil_release_step": {
+        "bounds": [
+          1.0,
+          1000000.0
+        ],
+        "desc": "The solver step the floats are released at, compiled into the module's own release routine; it lets the flow field establish before the slick is put on it",
+        "type": "int"
+      },
+      "cover_threshold": {
+        "desc": "Fraction of the surface under ice, 0 to 1, that counts as frozen over - the cover chart draws it as a reference line beside the series. A reporting threshold, not a physical constant: half the surface by default",
+        "type": "float"
       }
     },
     "telemac_water_temperature": {

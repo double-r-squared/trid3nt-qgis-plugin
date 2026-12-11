@@ -1,6 +1,6 @@
 # Workflows - a template over one engine module
 
-A template supplies default values for one engine module. The bare interface owns the input types,
+A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. The bare interface owns the input types,
 coercions, measurements and presets used by its pieces. A value script assigns searches, native keywords and output reads on that interface. The library loads the script as a namespace
 for the engine workflow and reads its routing prose and queries from the adjacent YAML file. A FILL puts a value
 into each input, which ACCEPTS it or REJECTS it naming the remedy; a READY fill

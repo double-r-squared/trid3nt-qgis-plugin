@@ -114,3 +114,25 @@ def test_points_listed_before_a_raster_win_where_they_measured(tmp_path):
     values, won = _bands(laid)
     assert (won == 0).any() and np.allclose(values[won == 0], 3.0)
     assert (won == 1).any() and values[won == 1].max() > 15.0
+
+
+def test_each_sounding_is_counted_in_the_unit_its_own_point_states(tmp_path, monkeypatch):
+    """A survey's points state their unit beside the value; the grid lays metres, every point converted by its own word."""
+    from trid3nt.sources._router.registration import get_spec
+
+    spec = get_spec("fetch_ehydro_surveys")
+    monkeypatch.setattr("trid3nt.inputs.fields.produced_by", lambda _layer: (spec.name, dict(spec.fields)))
+    features = [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [_LON + j * _STEP, _LAT]},
+         "properties": {"Z_depth": depth, "elevationUOM": unit, "elevationDatum": "NAVD88"}}
+        for j, (depth, unit) in enumerate([(10.0, "usSurveyFoot"), (10.0, "usSurveyFoot"), (3.048, "meter"), (3.048, "meter")])]
+    path = tmp_path / "survey.geojson"
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+    layer = LayerURI(layer_id="survey", name="survey", layer_type="vector", uri=str(path), quantity="depth_below_datum",
+                     vertical_datum="NAVD88", metadata_uri="s3://b/k.json")
+    gridded = grid_soundings(layer)
+    with rasterio.open(gridded.uri) as src:
+        values = src.read(1)
+    held = values[np.isfinite(values)]
+    assert held.size == 4 and sorted(set(np.round(held, 3))) == [3.048]
+    assert gridded.metadata_uri == "s3://b/k.json" and gridded.vertical_datum == "NAVD88"

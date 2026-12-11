@@ -327,8 +327,8 @@ def test_no_slot_reads_an_op():
 
 
 def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkeypatch, fake_s3):
-    """The three fields ride the layer record from the fetch through QGIS's grid into the bed's list,
-    which reads the depths through the shift the fetch recorded."""
+    """The datum and the quantity ride the layer record from the fetch through QGIS's grid into the bed's list, and the
+    grid points back at the fetch's sidecar, whose package text states the shift the bed reads its depths through."""
     import asyncio
     import io
 
@@ -347,14 +347,16 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
 
     spec = compose_specs_from_tree()["fetch_ehydro_surveys"]
     rows = gpd.GeoDataFrame(
-        {"vertical_datum": ["CRD"] * 2, "datum_offset_m": [1.6093] * 2,
-         "datum_offset_frame": ["NAVD88"] * 2, "depth_below_datum_m": [5.0, 5.0]},
+        {"elevationDatum": ["CRD"] * 2, "elevationUOM": ["meter"] * 2, "Z_depth": [5.0, 5.0]},
         geometry=[Point(-122.67, 45.52), Point(-122.68, 45.53)], crs="EPSG:4326")
     buffer = io.BytesIO()
     rows.to_file(buffer, driver="FlatGeobuf")
     fetched = router.build_layer_uri(spec, {"bbox": (-122.7, 45.5, -122.6, 45.6)},
                                      "s3://b/soundings.fgb")
-    fetched = fetched.model_copy(update=router._stated_by_records(buffer.getvalue()))
+    fetched = fetched.model_copy(update={**router._stated_by_records(buffer.getvalue(), spec),
+                                         "metadata_uri": "s3://b/soundings.json"})
+    monkeypatch.setattr("trid3nt.sources.metadata.sidecar", lambda _layer: {"items": [{"package": {
+        "WR_03.XML": "CRD is 5.28 feet above the North American Vertical Datum of 1988."}}]})
     grid = _write(np.full((4, 4), 5.0), west=500_004.0, north=4_000_000.0, cell=1.0)
 
     async def _session(**_kw):
@@ -375,12 +377,13 @@ def test_the_datum_quantity_and_shift_survive_fetch_and_qgis_into_the_bed(monkey
             {"INPUT": fetched.layer_id, "RADIUS": 9.14}))
         registry.register_tool_result("run_qgis_algorithm", gridded)
         held = lookup_layer_for_handle(gridded.layer_id)
-        assert fetched.units == 'm'
-        laid = merge_surfaces([to_elevation(to_datum({**held, 'units': fetched.units}, "NAVD88")), "terrain"], frame="NAVD88")
+        # The points state their own unit, so the layer states none; the grid's values are metres where the points' unit is.
+        assert fetched.units is None
+        laid = merge_surfaces([to_elevation(to_datum({**held, 'units': 'm'}, "NAVD88")), "terrain"], frame="NAVD88")
     finally:
         deactivate_registry(token)
-    assert (held["vertical_datum"], held["quantity"], held["datum_offset_m"],
-            held["datum_offset_frame"]) == ("CRD", "depth_below_datum", 1.6093, "NAVD88")
+    assert (held["vertical_datum"], held["quantity"], held["metadata_uri"]) == (
+        "CRD", "depth_below_datum", "s3://b/soundings.json")
     values, _won = _bands(laid)
     assert values[0, 4] == pytest.approx(1.6093 - 5.0, abs=1e-4)
     assert laid.vertical_datum == "NAVD88"

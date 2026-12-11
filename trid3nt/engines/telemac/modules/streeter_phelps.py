@@ -13,7 +13,7 @@ from typing import Any, Callable, Mapping
 from trid3nt.runtime.primitives import Line, Profile
 from trid3nt.engines.telemac.modules.outputs import reference_line
 
-__all__ = ["do_profile", "overlay"]
+__all__ = ["do_profile", "streeter_phelps"]
 
 #: The rate constants are per day and the travel time down a reach is seconds.
 _DAY_S = 86400.0
@@ -52,7 +52,7 @@ def do_profile(distance_m: list[float], velocity_mps: float,
 _STANDARD = reference_line("do_standard_mgl", label="standard")
 
 
-def overlay(*, saturation_mgl: float, k1_per_day: float, k2_per_day: float
+def streeter_phelps(*, saturation_mgl: float, k1_per_day: float, k2_per_day: float
             ) -> Callable[[Profile, Mapping[Any, Any], Mapping[str, Any]],
                           list[Line]]:
     """The chart's reference, closed over the kinetics the DECK states.

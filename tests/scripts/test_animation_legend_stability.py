@@ -371,11 +371,7 @@ def test_the_ice_pictures_field_and_the_ice_charted_field_are_one():
     the SAME variable, named once by the template."""
     from dev.testing.proof_animations import PROOF_ANIMATIONS
     from trid3nt.engines.telemac.modules.khione import KHIONE
-    from trid3nt.templates.telemac.ice_cover import (
-        ice_cover as template,
-    )
-
-    row = KHIONE.MODULE_OUTPUT[template.ICE_THICKNESS]
+    row = KHIONE.MODULE_OUTPUT["COV_THT"]
     painted, = PROOF_ANIMATIONS["telemac_ice_cover"]
     assert painted.variable == row.name
     assert painted.units == row.unit

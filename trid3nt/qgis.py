@@ -25,9 +25,10 @@ async def pyqgis(code: str, rationale: str | None = None) -> dict[str, Any]:
 
 
 #: What an output says about its values, carried from the layer it was computed
-#: from: the zero it is counted from, the shift that zero publishes, and the
-#: quantity. A key the input layers state differently is carried by none.
-_INHERITED = ("vertical_datum", "datum_offset_m", "datum_offset_frame", "quantity")
+#: from: the zero it is counted from, the shift that zero publishes, the quantity,
+#: and the sidecar of what its source returned about itself. A key the input
+#: layers state differently is carried by none.
+_INHERITED = ("vertical_datum", "datum_offset_m", "datum_offset_frame", "quantity", "metadata_uri")
 
 
 class QgisLayerURI(LayerURI):

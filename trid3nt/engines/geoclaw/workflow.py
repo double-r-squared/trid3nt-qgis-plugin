@@ -692,7 +692,7 @@ class GeoclawWorkflow(Workflow):
         facts = run["mesh"]["artifact"].probes["claw_grid"]
         (west, south), (east, north) = facts["lower"], facts["upper"]
         layer = await _fetch(env, "storm_tracks_fetch", "fetch_storm_tracks_ibtracs", bbox=[west, south, east, north], storm_name=name,
-                             start_year=int(season), end_year=int(season), geometry="points", purpose="storm track")
+                             start_year=int(season), end_year=int(season), purpose="storm track")
         run[statement["storm_tracks"]] = layer
         if run.get(EVENT_TIME.name) is None:
             moment = landfall_instant(await asyncio.to_thread(read_geometry_doc, layer))

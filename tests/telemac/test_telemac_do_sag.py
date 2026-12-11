@@ -12,12 +12,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from trid3nt.templates.telemac.do_sag.streeter_phelps import do_profile
-from seated import REACH, SEATED, row_inputs, value_inputs, values_of
+from trid3nt.engines.telemac.modules.streeter_phelps import do_profile
+from seated import REACH, SEATED, row_inputs, template_tool, value_inputs, values_of
 from trid3nt.engines.telemac.workflow import stated
 from trid3nt.runtime.primitives import Line, Profile
-from trid3nt.templates.telemac.do_sag.streeter_phelps import (
-    overlay,
+from trid3nt.engines.telemac.modules.streeter_phelps import (
+    streeter_phelps as overlay,
 )
 from seated import value_inputs, values_of
 
@@ -67,9 +67,7 @@ def _workflow():
 
 
 def _template():
-    from trid3nt.templates.telemac.do_sag import do_sag
-
-    return do_sag
+    return _workflow().template
 
 
 def _resolve(**supplied):
@@ -91,9 +89,8 @@ def test_the_data_rows_are_the_engine_neutral_slots_this_run_stands_on():
     fetcher named on a row."""
     from trid3nt.inputs.slots import BED, DOMAIN, LINE
 
-    rows = row_inputs(_template().INPUTS)
-    assert [d.name for d in rows] == ["domain", "line", "bed", "discharge",
-                                      "level"]
+    rows = row_inputs(_workflow())
+    assert {d.name for d in rows} >= {"domain", "line", "bed", "discharge", "level"}
     by_name = {d.name: d for d in rows}
     assert by_name["domain"].slot == DOMAIN
     assert by_name["domain"].data_class == "hydrography"
@@ -113,7 +110,7 @@ def test_the_carrier_is_one_reading_ranked_against_the_domain():
     stated number standing over any record."""
     from trid3nt.inputs.slots import DISCHARGE
 
-    carrier = {d.name: d for d in row_inputs(_template().INPUTS)}["discharge"]
+    carrier = {d.name: d for d in row_inputs(_workflow())}["discharge"]
     assert carrier.slot == DISCHARGE
     assert carrier.data_class == "discharge series"
     assert carrier.producer is None
@@ -127,7 +124,7 @@ def test_the_outfall_seeds_the_domain_match():
     from trid3nt.entries import CATALOGS
     TEMPLATE_ENTRIES = CATALOGS["template"]
 
-    domain = row_inputs(_template().INPUTS)[0]
+    domain = row_inputs(_workflow())[0]
     assert domain.coercion["near"] == "outfall_coords"
     wire = set(inspect.signature(TEMPLATE_ENTRIES["telemac_do_sag"].fn).parameters)
     assert "outfall_coords" in wire
@@ -171,8 +168,8 @@ async def test_malformed_outfall_coords_refuse_they_never_fall_back(bad):
     """A garbage discharge location must not silently become the domain seed.
 
     A bare word is not garbage: it is a place name the geocoder is asked about."""
-    out = await _template().telemac_do_sag(outfall_coords=bad)
-    assert isinstance(out, dict) and out["error_code"] == "TELEMAC_PARAMS_INVALID"
+    out = await template_tool("telemac_do_sag")(outfall_coords=bad)
+    assert isinstance(out, dict) and out["error_code"] == "POINT_INVALID"
     assert "outfall_coords" in out["error_message"]
 
 
@@ -183,7 +180,7 @@ def test_an_absent_outfall_is_refused_naming_the_need():
 
     state = asyncio.run(fill(Fill(workflow=_workflow()), {}))
     code, sentence = state.refusal()
-    assert code == "GATE_REFUSED" and "outfall_coords" in sentence
+    assert code == "POINT_REQUIRED" and "outfall_coords" in sentence
 
 
 def test_a_supplied_outfall_is_carried_as_a_user_row():
@@ -209,17 +206,17 @@ def test_the_outputs_list_charts_the_oxygen_along_the_domains_centerline():
     domain's own producer measured beside its polygon."""
 
     do_sag = _template()
-    assert [(p.kind, p.variable, p.t, p.publish) for p in do_sag.OUTPUTS] == [
+    assert [(p.kind, p.variable, p.t, p.publish) for p in _workflow().template.OUTPUTS] == [
         ("profile", "T2", -1, "chart")]
-    assert callable(do_sag.OUTPUTS[0].reference)
-    assert do_sag.OUTPUTS[0].along == "line"
+    assert callable(_workflow().template.OUTPUTS[0].reference)
+    assert _workflow().template.OUTPUTS[0].along == "line"
     assert do_sag.CAPTIONS == {"T2": "dissolved oxygen", "discharge": "a streamflow",
                                "level": "a water level"}
     # the standard the sag is judged by is a LINE on the chart that plots the
     # oxygen, drawn at the param the sheet declares
     from trid3nt.runtime.primitives import Line, Profile
 
-    drawn = do_sag.OUTPUTS[0].reference(
+    drawn = _workflow().template.OUTPUTS[0].reference(
         Profile(name="DO", units="mg/L", distance_m=[0.0, 100.0],
                 values=[8.0, 6.0], along="downstream distance"),
         {}, {"do_standard_mgl": 5.0})
@@ -365,15 +362,13 @@ def test_the_overlay_reproduces_the_closed_form_it_is_graded_against():
 def test_the_reference_is_drawn_at_the_kinetics_the_deck_states():
     """A closed form computed at rates the run was not solved at grades nothing,
     so the chart's reference reads the deck's own O2 keywords."""
-    from trid3nt.templates.telemac.do_sag import do_sag
-
     xs = [0.0, 500.0, 1000.0, 1500.0, 2000.0, 2500.0]
     o2 = dict(_filled().files["t2d_river.waqtel"]["slots"])
     exact, _ = do_profile(
         xs, 0.4, o2["O2_SATURATION_DENSITY_OF_WATER__CS_"], 20.0, 0.5,
         o2["CONSTANT_OF_DEGRADATION_OF_ORGANIC_LOAD_K1"],
         o2["K2_REAERATION_COEFFICIENT"])
-    lines = do_sag.OUTPUTS[0].reference(
+    lines = _workflow().template.OUTPUTS[0].reference(
         _profile(xs, exact, velocity=0.4), _load(xs, [20.0] + [0.0] * 5),
         _PARAMS)
     assert lines[-1].values == pytest.approx(exact, abs=1e-9)

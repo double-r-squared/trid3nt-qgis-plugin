@@ -1,7 +1,7 @@
 """The Storm composite: one real storm's track as the surge storm file Clawpack's own writer makes.
 
 Offline. The fixes are rows of the IBTrACS v04r01 North Atlantic table for Hurricane Ike (2008) as fetch_storm_tracks_ibtracs
-returns them. Pinned: the file reads back through Clawpack's own ``Storm.read`` equal to the fixes in SI units; the run's
+returns them, every column as IBTrACS publishes it. Pinned: the file reads back through Clawpack's own ``Storm.read`` equal to the fixes in SI units; the run's
 seconds count from the stated event_time, else from the last landfall fix; a fix lacking the radius of maximum wind is
 omitted and one lacking the outer radius takes Clawpack's 500 km (both named on the track), a track left with fewer than
 two usable fixes, two storms in one record, a track that begins after the run opens or ends before it closes, and a
@@ -31,7 +31,7 @@ _LANDFALL = "2008-09-13T07:00:00+00:00"
 def _doc(rows=_ROWS, sid="2008245N17323", name="IKE", **gaps) -> dict:
     features = []
     for time, lat, lon, record, wind, pres, rmw, roci in rows:
-        props = {"SID": sid, "NAME": name, "ISO_TIME": time, "USA_RECORD": record, "wind_kt": wind, "pres_mb": pres,
+        props = {"SID": sid, "NAME": name, "ISO_TIME": time, "USA_RECORD": record, "USA_WIND": wind, "USA_PRES": pres,
                  "USA_RMW": rmw, "USA_ROCI": roci, **gaps.get(time, {})}
         features.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": props})
     return {"type": "FeatureCollection", "features": features}
@@ -137,7 +137,7 @@ def test_a_track_that_begins_after_the_run_or_ends_before_it_refuses_with_the_ti
 
 
 def test_a_fix_without_wind_or_pressure_is_the_track_between_reports_and_is_dropped():
-    track = storm_track(_doc(**{"2008-09-13 09:00:00": {"wind_kt": None}}), offset=_LANDFALL, t0=-3600.0, tfinal=18000.0)
+    track = storm_track(_doc(**{"2008-09-13 09:00:00": {"USA_WIND": None}}), offset=_LANDFALL, t0=-3600.0, tfinal=18000.0)
 
     assert [fix["t"] for fix in track["fixes"]] == [-3600.0, 0.0, 18000.0]
 
@@ -212,3 +212,14 @@ def test_the_review_card_says_how_many_fixes_were_omitted_and_which_took_the_def
     assert rows[0].value == "1 fixes omitted, 1 given the 500 km outer radius"
     assert "2008-09-13 06:00:00" in rows[0].note and "2008-09-13 09:00:00" in rows[0].note
     assert GEO.sheet({}, {"storm_01.storm": {"storm": storm_track(_doc(), offset=_LANDFALL, t0=0.0, tfinal=3600.0)}}, {}).engine_rows()[0] == []
+
+
+def test_a_fix_the_usa_agency_gives_no_strength_is_read_at_the_wmo_agencys():
+    """The strength of a fix is the USA agency's column, the WMO's where the USA agency states none; none states none."""
+    doc = _doc(**{"2008-09-13 09:00:00": {"USA_WIND": None, "USA_PRES": None, "WMO_WIND": 90, "WMO_PRES": 955}})
+    track = storm_track(doc, offset=_LANDFALL, t0=-3600.0, tfinal=18000.0)
+    import clawpack.geoclaw.units as units
+
+    fix = next(f for f in track["fixes"] if f["t"] == 7200.0)
+    assert fix["max_wind_speed"] == pytest.approx(units.convert(90.0, "knots", "m/s"))
+    assert fix["central_pressure"] == pytest.approx(units.convert(955.0, "mbar", "Pa"))

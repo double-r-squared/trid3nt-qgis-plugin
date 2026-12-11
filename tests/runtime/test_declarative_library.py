@@ -485,7 +485,8 @@ def test_a_routing_yaml_missing_its_required_keys_refuses(tmp_path):
 
 
 def test_do_sag_publishes_both_docstring_views():
-    from trid3nt.templates.telemac.do_sag.do_sag import telemac_do_sag
+    from seated import template_tool
+    telemac_do_sag = template_tool("telemac_do_sag")
 
     assert "Params:" in (telemac_do_sag.__doc__ or "")
     assert "Params:" not in telemac_do_sag.routing_doc

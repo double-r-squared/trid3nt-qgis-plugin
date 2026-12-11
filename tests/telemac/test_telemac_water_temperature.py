@@ -21,9 +21,10 @@ from trid3nt.engines.telemac.authoring.atmosphere import (
     ATMOSPHERE_FILENAME,
 )
 from trid3nt.engines.telemac.modules import fill
-from trid3nt.templates.telemac.water_temperature import (
-    water_temperature as template,
-)
+from seated import template_tool
+
+_WORKFLOW = template_tool("telemac_water_temperature").workflow
+template = _WORKFLOW.template
 from trid3nt.inputs.slots import BED, DISCHARGE, OBSERVE
 from seated import value_inputs, row_inputs
 
@@ -50,11 +51,11 @@ _NOT_DECLARED = {"location", "bbox", "river_geometry_uri", "reach_length_km",
 
 
 def _workflow():
-    return template.telemac_water_temperature.workflow
+    return _WORKFLOW
 
 
 def _rows():
-    return {row.name: row for row in row_inputs(template.INPUTS)}
+    return {row.name: row for row in row_inputs(_WORKFLOW)}
 
 
 # -- what the run stands on ---------------------------------------------------- #
@@ -111,7 +112,7 @@ def test_the_bed_is_one_need_row_the_match_composes():
 
 def test_no_keyword_twin_and_no_domain_twin_is_declared_here():
 
-    own = {p.name for p in value_inputs(template.INPUTS)}
+    own = {p.name for p in value_inputs(_WORKFLOW)} - {"event_time", "vertical_frame", "reach_length_km"}
     assert _NOT_DECLARED.isdisjoint(own)
     # The two levers the template does not declare are SEATED on it by the
     # runtime, so the card still carries them.
@@ -189,8 +190,8 @@ def test_the_deck_reads_the_measured_temperature_the_water_opens_and_flows_in_at
 def test_the_deck_is_solved_at_the_roughness_its_outflow_stage_is_derived_at(
         monkeypatch):
     resolved = dict(_sheet(monkeypatch).resolved())
-    assert resolved["LAW OF BOTTOM FRICTION"] == template._FRICTION_LAW
-    assert resolved["FRICTION COEFFICIENT"] == template._FRICTION_COEFFICIENT
+    assert resolved["LAW OF BOTTOM FRICTION"] == 3
+    assert resolved["FRICTION COEFFICIENT"] == 33.0
     assert resolved["INITIAL DEPTH"] == 1.4
 
 

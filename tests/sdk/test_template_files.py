@@ -16,7 +16,7 @@ from trid3nt_contracts.template_file import TemplateFile
 
 _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
-          "telemac_rain_on_soil")
+          "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:
@@ -208,3 +208,22 @@ def test_soil_chains_survive_case_script_expansion(tmp_path):
                 and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)}
     assert {"silt", "clay", "carbon"} <= bindings
     assert ".pipe(green_ampt_parameters, silt=silt, clay=clay, organic_carbon=carbon)" in text
+
+@pytest.mark.parametrize("name", ["telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover"])
+def test_river_templates_are_file_values(name):
+    from trid3nt import templates
+
+    doc = templates.document(name)
+    assert doc.model == "telemac2d"
+    assert templates.source(name)
+
+
+def test_river_sources_and_result_files_keep_their_declarations():
+    from trid3nt.templates import get
+    from trid3nt.engines.telemac.modules.telemac2d import T2D
+
+    sag = get("telemac_do_sag").fn.workflow.template
+    oil = get("telemac_oil_spill").fn.workflow.template
+    assert (sag.source.point, sag.source.continues) == ("outfall_coords", True)
+    assert oil.source.point == "release"
+    assert "ASCII_DROGUES_FILE" in T2D.RESULT_FILES
