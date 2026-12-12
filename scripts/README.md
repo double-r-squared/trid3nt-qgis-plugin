@@ -21,6 +21,7 @@ a dev tool and lives under `dev/`, which git does not carry.
 | `fetch_binaries.sh` | Idempotent downloader for `mf6`, `minio` and `mc`. |
 | `init_minio.sh` | Create the runs and cache buckets in the local MinIO; run by `make minio` and `make up MINIO=1` only. |
 | `install_plugin.sh` | THE plugin deploy step: sync the plugin into the live QGIS profile. |
+| `stac_draft_record.py` | Draft a source row from a STAC collection: what the collection states is filled verbatim, every other field is an open hole a person completes before the row loads; the publisher id is required. |
 | `check_row_keys.py` | Refuse a source row that takes a key without declaring one, reading what the provider's own published description states; run when a row is added. |
 | `check_records.py` | Emit and verify publisher descriptions for ArcGIS source records. |
 | `test_changed.py` | Select the suite slices a change since a ref can reach (import graph, foundation and infrastructure rules, fail-safe on an unclassified path), print why, and run them; `make test-changed [SINCE=ref]`. |
