@@ -10,7 +10,7 @@ from trid3nt.tools import register_tool
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from .connections import wire
-from .inventory import Node, node as inventory_node, source_port
+from .inventory import Node, node as inventory_node
 
 
 def _parameters(fn):
@@ -48,24 +48,25 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
     if kind not in CATALOGS or name not in CATALOGS[kind]:
         raise DeclarationError("No such catalog entry.", error_code="ENTRY_HELP_NAME")
     indexed = CATALOGS[kind][name]
+    step = inventory_node(name, kind)
     result = {"name": name, "kind": kind, "description": getattr(indexed.fn, "routing_doc", None)
               or inspect.getdoc(indexed.fn) or "", "parameters": _parameters(indexed.fn)}
     if kind == "source":
         from trid3nt.sources._router.registration import get_spec
 
-        result["output"] = wire(source_port(name))
+        result["output"] = wire(step.output)
         if (spec := get_spec(name)) is not None:
-            result["stac_id"] = spec.stac_id
+            result["stac_id"] = step.facts["stac_id"]
             result["parameters"] = {key: value.model_dump(mode="json") for key, value in spec.params.items()}
-            result["coverage"] = [row.model_dump(mode="json") for row in spec.coverage]
+            result["coverage"] = list(step.facts["coverage"])
     elif kind == "routine":
-        result["operation"] = _operation(inventory_node(name, "routine"))
+        result["operation"] = _operation(step)
     elif kind == "template":
         result["inputs"] = describe_keywords(template=name, keyword=keyword)
+        result["ports"] = {port.name: wire(port) for port in step.inputs}
     elif kind == "qgis":
         from trid3nt import qgis_headless
 
-        step = inventory_node(name, "qgis")
         result["parameters"] = {item["name"]: {"required": not item["optional"], "type": item["type"],
                                                "description": item["description"]}
                                 for row in qgis_headless.registry()["algorithms"] if row["id"] == name

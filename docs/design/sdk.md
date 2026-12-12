@@ -660,10 +660,11 @@ transfer. The reviewed chat run archives `assimilate.py` and its lock.
 ## Entry help and discovery
 
 The SDK exposes `trid3nt.help(entry)`. Qualify a name with `template:`,
-`source:`, `routine:` or `qgis:` where catalogs overlap. Template help reads
-declared inputs. Source help reads parameters, output, coverage and the publisher's `stac_id`. Routine and QGIS help
+`source:`, `routine:` or `qgis:` where catalogs overlap. Every kind
+reads its ports from the inventory node. Template help reads declared inputs and the slots' ports (`ports`). Source help
+reads parameters, the output port, coverage and the publisher's `stac_id`. Routine and QGIS help
 read the node's ports (`operation`: the primary input, the secondary inputs by name, the output, whether the output
-keeps the input's meaning) from the inventory; a QGIS entry also states whether it can run here and why not. Use
+keeps the input's meaning); a QGIS entry also states whether it can run here and why not. Use
 `help("module:telemac2d", keyword="FRICTION COEFFICIENT")` for a module or
 `help("settings")` for run settings. A source is named for its publisher: the dotted path
 `publisher.dataset[.layer]` of its folder under `trid3nt/sources/`, every segment a valid identifier, and the row states
