@@ -218,26 +218,7 @@ def main() -> int:
     assert dem.isValid(), "the harness DEM did not open"
     QgsProject.instance().addMapLayer(dem)
 
-    try:
-        from dev.testing.headless_qgis import answer
-    except ImportError:
-        def answer(_kind, payload):
-            return run_processing_request(payload)
-
-    request = {"request_id": "01HARNESSPROCESSINGALGAAAA", "algorithm": "native:slope"}
-    capability = answer("processing-request", {**request, "kind": "capability"})
-    assert capability["status"] == "ok", capability
-    version = capability["result"]["provider_version"]
-    assert version.startswith("native:") and "OUTPUT" in capability["result"]["outputs"]
-    linked = {**request, "kind": "algorithm", "provider_version": version, "output": "OUTPUT",
-              "params": {"INPUT": dem_path, "Z_FACTOR": 1.0}}
-    held = answer("processing-request", linked)
-    assert held["status"] == "ok" and held["result"]["output"] == "OUTPUT", held
-    stale = answer("processing-request", {**linked, "provider_version": "native:other"})
-    assert stale.get("error_code") == "QGIS_PROVIDER_CHANGED", stale
-    mutable = answer("processing-request", {**linked, "params": {"INPUT": "DEM", "Z_FACTOR": 1.0}})
-    assert mutable["status"] == "error" and "needs a staged file" in mutable["error"], mutable
-    print("[processing] linked slope attests the provider and refuses canvas aliases")
+    request = {"request_id": "01HARNESSPROCESSINGALGAAAA"}
 
     algo = run_processing_request({
         "request_id": "01HARNESSPROCESSINGALGAAAA",
@@ -273,19 +254,6 @@ def main() -> int:
     polygons = run_processing_request({"request_id": request["request_id"], "kind": "algorithm",
                                        "algorithm": "native:buffer", "params": {"INPUT": written, "DISTANCE": 1.0}})
     assert polygons["status"] == "ok", polygons
-    vector = polygons["result"]["source"].split("|", 1)[0]
-    clip_request = {"request_id": request["request_id"], "algorithm": "native:clip"}
-    clip_capability = answer("processing-request", {**clip_request, "kind": "capability"})
-    clip_request.update(kind="algorithm", output="OUTPUT",
-                        provider_version=clip_capability["result"]["provider_version"],
-                        params={"INPUT": vector, "OVERLAY": vector})
-    clipped = answer("processing-request", clip_request)
-    assert clipped["status"] == "ok" and "Polygon" in clipped["result"]["geometry_type"], clipped
-    repeated = answer("processing-request", clip_request)
-    assert repeated["status"] == "ok", repeated
-    with open(clipped["result"]["source"], "rb") as first, open(repeated["result"]["source"], "rb") as second:
-        assert first.read() == second.read(), "The Processing result must reproduce the pinned bytes."
-    print("[processing] linked clip returns the declared polygon output")
 
     by_id = run_processing_request({
         "request_id": "01HARNESSPROCESSINGALGCCCC",

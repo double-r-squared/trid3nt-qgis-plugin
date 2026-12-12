@@ -79,13 +79,11 @@ async def approved_code(code: str, rationale: str | None = None):
 
 async def run_in_session(
     *, kind: str, algorithm: str, params: dict | None = None,
-    provider_version: str | None = None, output: str | None = None,
 ) -> "ProcessingResponsePayload":
-    """Send a Processing capability query or algorithm request."""
-    if kind not in {"algorithm", "capability"}:
+    """Send a Processing algorithm request."""
+    if kind != "algorithm":
         raise SessionProcessingFailedError("Use the session's exact-source approval for PyQGIS.")
-    return await _processing_request(kind=kind, algorithm=algorithm, params=params,
-                                     provider_version=provider_version, output=output)
+    return await _processing_request(kind=kind, algorithm=algorithm, params=params)
 
 
 async def _processing_request(
@@ -95,8 +93,6 @@ async def _processing_request(
     params: dict | None = None,
     code: str | None = None,
     code_exec_id: str | None = None,
-    provider_version: str | None = None,
-    output: str | None = None,
 ) -> "ProcessingResponsePayload":
     """Emit one ``processing-request`` on the turn's session and WAIT for its
     response; an ``error`` response is raised as the session's own message."""
@@ -112,7 +108,6 @@ async def _processing_request(
     payload = ProcessingRequestPayload(
         request_id=request_id, kind=kind, algorithm=algorithm,
         params=params or {}, code=code, code_exec_id=code_exec_id,
-        provider_version=provider_version, output=output,
     )
     loop = asyncio.get_running_loop()
     fut: asyncio.Future = loop.create_future()
@@ -135,7 +130,7 @@ async def _processing_request(
             response.error or f"the QGIS session reported an error on {kind} "
             f"request {request_id!r} without a message"
         )
-        if response.error_code in {"QGIS_PROVIDER_UNAVAILABLE", "QGIS_PROVIDER_CHANGED", "QGIS_OUTPUT_INVALID"}:
+        if response.error_code in {"QGIS_PROVIDER_UNAVAILABLE"}:
             failure.error_code = response.error_code
         raise failure
     return response

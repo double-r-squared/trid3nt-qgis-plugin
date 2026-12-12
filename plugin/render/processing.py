@@ -24,13 +24,9 @@ def run_processing_request(payload: dict, iface: Any = None,
     request_id = payload.get("request_id")
     kind = payload.get("kind")
     try:
-        if kind == "capability":
-            alg = _algorithm(str(payload.get("algorithm") or ""))
-            return _response(request_id, "ok", result=_capability(alg))
         if kind == "algorithm":
             result = run_algorithm(
-                str(payload.get("algorithm") or ""), dict(payload.get("params") or {}),
-                version=payload.get("provider_version"), output=payload.get("output"), served=served,
+                str(payload.get("algorithm") or ""), dict(payload.get("params") or {}), served=served,
             )
             return _response(request_id, "ok", result=result)
         if kind == "code":
@@ -71,52 +67,30 @@ def _algorithm(algorithm: str) -> Any:
     return alg
 
 
-def _capability(alg: Any) -> dict:
-    from qgis.core import Qgis
-
-    provider = alg.provider()
-    return {"provider_version": f"{provider.id()}:{Qgis.QGIS_VERSION}:{provider.versionInfo()}",
-            "outputs": [definition.name() for definition in alg.outputDefinitions()]}
-
-
-def run_algorithm(algorithm: str, params: dict, *, version: Optional[str] = None,
-                  output: Optional[str] = None,
+def run_algorithm(algorithm: str, params: dict,
                   served: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
     """Run one Processing ID and describe the output files it wrote."""
     from qgis.core import QgsProcessingUtils, QgsProject
     import processing
 
     alg = _algorithm(algorithm)
-    if version is not None:
-        contract = _capability(alg)
-        if version != contract["provider_version"]:
-            raise ProcessingCapabilityError("QGIS_PROVIDER_CHANGED", algorithm)
-        if output not in contract["outputs"]:
-            raise ProcessingCapabilityError("QGIS_OUTPUT_INVALID", algorithm)
     project = QgsProject.instance()
-    resolved = ({key: _verified_input(value) if key in {"INPUT", "OVERLAY"} else value
-                 for key, value in params.items()} if version is not None
-                else {key: _resolved(project, value, served) for key, value in params.items()})
+    resolved = {key: _resolved(project, value, served) for key, value in params.items()}
     written = [p for p in alg.parameterDefinitions() if p.isDestination()]
     destinations = [p.name() for p in written]
     for p in written:
         # A temporary vector output is a memory layer, which no file names.
         ext = p.defaultFileExtension() if hasattr(p, "defaultFileExtension") else ""
-        if version is not None and algorithm == "native:clip" and p.name() == output:
-            # GeoPackage embeds write time in its bytes.
-            ext = "geojson"
         resolved.setdefault(p.name(), QgsProcessingUtils.generateTempFilename(
             f"{p.name()}.{ext}" if ext else p.name()))
     with _gdal_config_in_environ():
         outputs = processing.run(alg, resolved)
     layers = []
     for name in destinations:
-        if output is not None and name != output:
-            continue
         label = alg.displayName() if len(destinations) == 1 else f"{alg.displayName()} {name}"
         layer = _as_layer(project, outputs.get(name), label)
         if layer is not None:
-            layers.append({**_summary(layer), **({"output": name} if output is not None else {})})
+            layers.append(_summary(layer))
     values = {
         key: value for key, value in outputs.items()
         if key not in destinations and _is_json(value)
@@ -131,12 +105,6 @@ def run_algorithm(algorithm: str, params: dict, *, version: Optional[str] = None
     if not result:
         raise ValueError(f"{algorithm} produced no layer and no value; outputs={sorted(outputs)}")
     return result
-
-
-def _verified_input(value: Any) -> Any:
-    if isinstance(value, str) and os.path.isabs(value) and os.path.isfile(value):
-        return value
-    raise ValueError("A linked Processing input needs a staged file.")
 
 
 def run_code(code: str, iface: Any = None) -> Tuple[Any, str]:
