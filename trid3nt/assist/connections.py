@@ -174,7 +174,8 @@ def link_port(link: Any) -> Port:
 def after(link: Any, want: Port | None = None) -> dict[str, Any]:
     """What can follow ``link``: its output port and every operation that takes it (and, given ``want``, gives it)."""
     have = link_port(link)
-    operations = [chain[0] for chain in candidates(Need(want, have)) if len(chain) == 1]
+    need = Need(want, have)
+    operations = [chain[0] for chain in rank(need, [chain for chain in candidates(need) if len(chain) == 1])]
     return {"output": wire(have),
             "operations": [{"name": step.id, "kind": step.library, "description": step.help,
                             "inputs": [wire(port) for port in step.inputs], "output": wire(output_of(step, have))}

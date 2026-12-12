@@ -517,8 +517,9 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
 ## QGIS Processing links
 
 `.pipe("native:slope", Z_FACTOR=...)` runs a QGIS Processing algorithm: the string is the algorithm's Processing id,
-its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.pipe(select(k))` expands to a routine
-or an algorithm that takes the link's value and, at a slot, gives what the slot declares.
+its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.pipe(select(k))` expands to the k-th of the
+routines and algorithms that take the link's value and, at a slot, give what the slot declares, listed in the
+ranker's order (`link.help()` lists them in the same order).
 Every algorithm of the machine's Processing registry (all providers) is an inventory node: its layer parameters are
 input ports, its layer output the output port, and `trid3nt/assist/inventory_rows.yaml` states the meaning an output
 carries where QGIS's own help states it (slope is in degrees) or that it keeps its input's meaning (clip).

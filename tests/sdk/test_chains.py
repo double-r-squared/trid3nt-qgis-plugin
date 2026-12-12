@@ -598,7 +598,7 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
     from rasterio.transform import from_origin
     from trid3nt import qgis_headless
     from trid3nt.assist import inventory
-    from trid3nt.assist.connections import Need, candidates
+    from trid3nt.assist.connections import Need, candidates, rank
     from trid3nt.assist.inventory import source_port
     from trid3nt.assist.source import Source
     from trid3nt.qgis import QgisLayerURI
@@ -625,8 +625,8 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
 
     monkeypatch.setattr(fill, "_chain_fetch", source)
     monkeypatch.setattr("trid3nt.qgis.piped", piped)
-    offered = [chain[0].id for chain in candidates(Need(None, source_port("usgs.three_dep.one_3_arcsec", "terrain")))
-               if chain[0].library in ("routine", "qgis")]
+    need = Need(None, source_port("usgs.three_dep.one_3_arcsec", "terrain"))
+    offered = [chain[0].id for chain in rank(need, candidates(need)) if chain[0].library in ("routine", "qgis")]
     path = model._case.root / "case.py"
     recipe = ("from pathlib import Path\nfrom trid3nt import case, find, select\n"
               "from tests.sdk.test_chains import _depth_after_slope\n"

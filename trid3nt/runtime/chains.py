@@ -192,10 +192,11 @@ def _upstream_port(node: Link, source: str):
 
 def _operations(decl: Any, node: Link, source: str, *, terminal: bool) -> list[Any]:
     """The routine and QGIS nodes that take the link's upstream and, at a slot, give what it declares."""
-    from trid3nt.assist.connections import Need, candidates
+    from trid3nt.assist.connections import Need, candidates, rank
 
-    return [chain[0] for chain in candidates(Need(_destination(decl) if terminal else None, _upstream_port(node, source)))
-            if len(chain) == 1 and chain[0].library in ("routine", "qgis")]
+    need = Need(_destination(decl) if terminal else None, _upstream_port(node, source))
+    return [chain[0] for chain in rank(need, [chain for chain in candidates(need)
+                                              if len(chain) == 1 and chain[0].library in ("routine", "qgis")])]
 
 
 def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> None:

@@ -96,3 +96,18 @@ def test_a_slot_ranks_the_same_through_the_fill_and_through_the_connections():
         revealed = [chain[0].id for chain in rank(need, candidates(need), run=run) if len(chain) == 1
                     and chain[0].library == "source"]
         assert [name for name in revealed if name in filled] == [name for name in filled if name in revealed]
+
+
+def test_the_operations_that_take_a_link_are_listed_in_rank_order_and_an_unavailable_one_comes_last():
+    from trid3nt import find
+    from trid3nt.assist.connections import after, link_port
+    from trid3nt.assist.inventory import node
+
+    link = find("terrain").fetch("usgs.three_dep.one_3_arcsec")
+    listed = [row["name"] for row in after(link)["operations"]]
+    need = Need(None, link_port(link))
+    ranked = [chain[0].id for chain in rank(need, [chain for chain in candidates(need) if len(chain) == 1])]
+    assert listed == ranked
+    steps = [node(name) for name in listed]
+    open_first = [step.available for step in steps]
+    assert not all(open_first) and open_first == sorted(open_first, reverse=True)
