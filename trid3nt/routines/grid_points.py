@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Annotated, Any, Mapping
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
@@ -10,6 +10,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 from trid3nt.settings import setting
+from trid3nt.assist.ports import Point, Raster, Vector
 
 _METADATA = AtomicToolMetadata(name="grid_points", ttl_class="live-no-cache")
 
@@ -18,7 +19,8 @@ _STYLE = {"kind": "continuous", "ramp": "purples", "scale": {"transform": "log"}
 
 
 @register_entry("routine", _METADATA)
-def grid_points(layer: Any, *, field: str, cell: float, bounds: Any) -> LayerURI:
+def grid_points(layer: Annotated[Any, Vector, Point], *, field: str, cell: float,
+                bounds: Any) -> Annotated[LayerURI, Raster]:
     """Sum the numeric `field` of a layer of points onto a regular grid of `cell` degrees over `bounds` (west, south, east, north).
 
     Every point inside the bounds adds its value to the cell holding it, as the layer states it, in the layer's own EPSG:4326 positions

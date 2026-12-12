@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import tempfile
 from collections.abc import Mapping
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 from pyproj import CRS, Geod, Transformer
@@ -33,6 +33,7 @@ from trid3nt.routines._hydrology_common import (
 )
 from trid3nt.routines.condition_dem import _layer as _resolve_layer
 from trid3nt.entries import register_entry
+from trid3nt.assist.ports import Hydrography, Point, Polygon, Raster, Terrain, Vector
 
 __all__ = ["WatershedPointNotViableError", "delineated_watershed", "delineate_watershed"]
 
@@ -230,8 +231,8 @@ _METADATA = AtomicToolMetadata(name="delineate_watershed", ttl_class="live-no-ca
 
 
 @register_entry("routine", _METADATA)
-def delineate_watershed(dem: Any = None, at: Any = None,
-                        **_extra_ignored: Any) -> LayerURI:
+def delineate_watershed(dem: Annotated[Any, Raster, Terrain] = None, at: Annotated[Any, Vector, Point] = None,
+                        **_extra_ignored: Any) -> Annotated[LayerURI, Vector, Polygon, Hydrography]:
     """DELINEATE a D8 watershed from the cell containing a stated point on a conditioned DEM.
 
     ROUTING: "delineate the watershed at this outlet", "trace the basin upstream from this point", "find the catchment for this stream location". The point is never moved; no DEM is fetched.

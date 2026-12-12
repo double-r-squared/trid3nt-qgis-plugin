@@ -276,7 +276,9 @@ def test_all_tools_have_native_extra_ignored() -> None:
 
 def test_dispatch_surface_has_its_declared_tools_and_entries() -> None:
     assert len(TOOL_REGISTRY) == 14
-    assert sum(map(len, CATALOGS.values())) == 188
+    from trid3nt import qgis_headless
+
+    assert sum(map(len, CATALOGS.values())) == 185 + len(qgis_headless.registry()["algorithms"])
 
 
 

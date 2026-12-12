@@ -11,13 +11,14 @@ import asyncio
 import os
 import shutil
 import tempfile
-from typing import Any
+from typing import Annotated, Any
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
+from trid3nt.assist.ports import Hydrography, PASSES, Polyline, Vector
 
 __all__ = ["dendritic", "drop_minor_divergences"]
 
@@ -115,7 +116,8 @@ _METADATA = AtomicToolMetadata(name="drop_minor_divergences", ttl_class="live-no
 
 
 @register_entry("routine", _METADATA)
-async def drop_minor_divergences(flowlines: Any = None, **_extra_ignored: Any) -> LayerURI:
+async def drop_minor_divergences(flowlines: Annotated[Any, Vector, Polyline, Hydrography] = None,
+                                 **_extra_ignored: Any) -> Annotated[LayerURI, PASSES]:
     """DROP the side channels of a braided or split river: keep only the main path where a stream divides.
 
     ROUTING: "route the river without its braided side channels", "make the stream network dendritic", "remove

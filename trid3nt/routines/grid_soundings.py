@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Annotated, Any, Mapping
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
@@ -10,6 +10,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.entries import register_entry
 from trid3nt.inputs.user_input import UserInputError
 from trid3nt.settings import setting
+from trid3nt.assist.ports import Bathymetry, ChannelSurvey, PASSES, Point, Raster, Vector
 
 
 def _said(layer: Any, field: str) -> Any:
@@ -110,7 +111,7 @@ _METADATA = AtomicToolMetadata(name="grid_soundings", ttl_class="live-no-cache")
 
 
 @register_entry("routine", _METADATA)
-def grid_soundings(layer: Any) -> LayerURI:
+def grid_soundings(layer: Annotated[Any, Vector, Point, Bathymetry, ChannelSurvey]) -> Annotated[LayerURI, Raster, PASSES]:
     """Grid survey soundings by their measured spacing, retaining datum and quantity.
 
     Each cell takes the mean of the measured points inside it. Empty cells

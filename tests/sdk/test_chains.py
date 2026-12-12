@@ -143,13 +143,21 @@ def test_fetch_selection_expands_before_calling_the_selected_source(model, monke
 def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, monkeypatch):
     from trid3nt.sources._router.registration import get_spec
 
+    from trid3nt.assist.connections import Need, candidates
+    from trid3nt.assist.inventory import source_port
+    from trid3nt.assist.ports import Port
+
+    bed = Port("unknown", None, frozenset({"bathymetry", "terrain", "channel survey"}))
+    offered = [chain[0].id for chain in candidates(Need(bed, source_port("usgs.three_dep.one_3_arcsec", "terrain")))
+               if len(chain) == 1]
+    rank = offered.index("interpolate_surface") + 1
     path = model._case.root / "case.py"
     script = (
         "from pathlib import Path\n"
         "from trid3nt import case, find, select\n"
         "c = case(Path(__file__).parent)\n"
         f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
-        "m.bed = find('terrain').fetch(select(1)).pipe(select(3))  # keep this note\n"
+        f"m.bed = find('terrain').fetch(select(1)).pipe(select({rank}))  # keep this note\n"
     )
     rows = [("usgs.three_dep.one_3_arcsec", row) for row in get_spec("usgs.three_dep.one_3_arcsec").coverage]
     monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
@@ -178,7 +186,7 @@ def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, mo
     assert applied[0]["max_distance"] == 17
     assert "max_distance=17  # from settings: FILL_MAX_DISTANCE" in path.read_text()
     assert "# keep this note" in path.read_text()
-    assert "# rank 3 of 5:" in path.read_text()
+    assert f"# rank {rank} of {len(offered)}:" in path.read_text()
     explicit = path.read_bytes()
     replay = {"__file__": str(path)}
     exec(compile(explicit, str(path), "exec"), replay)
@@ -588,9 +596,12 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
+    from trid3nt import qgis_headless
+    from trid3nt.assist import inventory
+    from trid3nt.assist.connections import Need, candidates
+    from trid3nt.assist.inventory import source_port
     from trid3nt.assist.source import Source
     from trid3nt.qgis import QgisLayerURI
-    from trid3nt.session.processing import SessionUnavailableError
     from trid3nt_contracts.execution import LayerURI
 
     raster = tmp_path / "terrain.tif"
@@ -598,46 +609,47 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
                        crs=4326, transform=from_origin(-122.68, 45.53, 0.01, 0.01)) as out:
         out.write(np.full((4, 4), -4, dtype="float32"), 1)
     acquired, calls = [], []
-    versions = ["native:v1"]
+    here, held = [True], ["v1"]
+    monkeypatch.setattr(qgis_headless, "available", lambda: here[0])
+    monkeypatch.setattr(qgis_headless, "provider_version", lambda row: f"{row['provider']}:{held[0]}")
+    inventory.refresh()
 
     async def source(*_args):
         acquired.append("fetch")
         return LayerURI(layer_id="terrain", name="terrain", layer_type="raster", uri=str(raster))
 
-    async def capability(name):
-        assert name == "native:slope"
-        if versions[0] is None:
-            raise SessionUnavailableError("The QGIS session is absent.")
-        return versions[0]
-
-    async def linked(name, version, value, options):
+    async def piped(name, value, options):
         assert value.uri != "terrain" and options == {"Z_FACTOR": 1.0}
-        calls.append((name, version))
+        calls.append(name)
         return QgisLayerURI(layer_id="slope", name="slope", layer_type="raster", uri=str(raster), algorithm=name)
 
     monkeypatch.setattr(fill, "_chain_fetch", source)
-    monkeypatch.setattr("trid3nt.qgis.capability", capability)
-    monkeypatch.setattr("trid3nt.qgis.linked", linked)
+    monkeypatch.setattr("trid3nt.qgis.piped", piped)
+    offered = [chain[0].id for chain in candidates(Need(None, source_port("usgs.three_dep.one_3_arcsec", "terrain")))
+               if chain[0].library in ("routine", "qgis")]
     path = model._case.root / "case.py"
     recipe = ("from pathlib import Path\nfrom trid3nt import case, find, select\n"
               "from tests.sdk.test_chains import _depth_after_slope\n"
               "c = case(Path(__file__).parent)\n"
               f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
               "terrain = find('terrain').fetch('usgs.three_dep.one_3_arcsec')\n"
-              "measured = terrain.qgis(select(1), Z_FACTOR=1.0)  # keep me\n"
+              f"measured = terrain.pipe(select({offered.index('native:slope') + 1}), Z_FACTOR=1.0)  # keep me\n"
               "m.bed = measured.pipe(_depth_after_slope)\n").encode()
     path.write_bytes(recipe)
     selected = Source(path, recipe, recipe).model(_TEMPLATE)
     assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).form.ready
-    assert ".qgis('native:slope', Z_FACTOR=1.0)" in path.read_text() and "# keep me" in path.read_text()
-    row = _row(model._case, "qgis")
+    assert ".pipe('native:slope', Z_FACTOR=1.0)" in path.read_text() and "# keep me" in path.read_text()
+    row = _row(model._case, "pipe")
     assert row["call"] == {"name": "native:slope", "output": "OUTPUT", "provider_version": "native:v1"}
     assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).form.ready
-    assert acquired == ["fetch"] and calls == [("native:slope", "native:v1")]
-    versions[0] = "native:v2"
+    assert acquired == ["fetch"] and calls == ["native:slope"]
+    held[0] = "v2"
+    inventory.refresh()
     assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "QGIS_PROVIDER_CHANGED"
-    versions[0] = None
-    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "SESSION_UNAVAILABLE"
+    here[0] = False
+    inventory.refresh()
+    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "QGIS_ALGORITHM_UNAVAILABLE"
+    inventory.refresh()
 
 
 def _where(value, *, at):

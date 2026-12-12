@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import tempfile
 from collections.abc import Mapping
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 
@@ -21,6 +21,7 @@ from trid3nt.routines import OpsError
 from trid3nt.routines._hydrology_common import write_cog, write_conditioned_dem
 from trid3nt.routines._raster_layers import measures
 from trid3nt.entries import register_entry
+from trid3nt.assist.ports import PASSES, Raster, Terrain
 
 __all__ = ["conditioned_dem", "condition_dem"]
 
@@ -80,7 +81,7 @@ _METADATA = AtomicToolMetadata(name="condition_dem", ttl_class="live-no-cache", 
 
 
 @register_entry("routine", _METADATA)
-def condition_dem(dem: Any = None, **_extra_ignored: Any) -> LayerURI:
+def condition_dem(dem: Annotated[Any, Raster, Terrain] = None, **_extra_ignored: Any) -> Annotated[LayerURI, PASSES]:
     """CONDITION a DEM by filling pits, depressions and flats before flow analysis.
 
     ROUTING: "condition this elevation model", "fill terrain sinks before tracing flow", "prepare this DEM for watershed delineation". The input is not changed; a new raster layer is returned.

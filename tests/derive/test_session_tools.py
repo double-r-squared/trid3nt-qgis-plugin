@@ -47,14 +47,15 @@ def _answer_when_asked(emitter: _FakeEmitter, **fields):
 
 
 def test_qgis_catalog_has_processing_ids_and_no_generic_executables() -> None:
-    assert set(CATALOGS["qgis"]) == {"native:slope", "native:clip", "native:buffer"}
-    for entry in CATALOGS["qgis"].values():
-        assert entry.metadata.cacheable is False
+    assert {"native:slope", "native:clip", "native:buffer"} <= set(CATALOGS["qgis"])
+    assert not any(name.startswith("run_") for name in CATALOGS["qgis"])
+    for name in ("native:slope", "native:clip", "native:buffer"):
+        assert CATALOGS["qgis"][name].metadata.cacheable is False
 
 
 def test_each_id_carries_a_prepared_corpus() -> None:
     corpus = yaml.safe_load((Path(__file__).resolve().parents[2] / "trid3nt" / "qgis_corpus.yaml").read_text())
-    assert all(len(corpus[name]) >= 5 for name in CATALOGS["qgis"])
+    assert set(corpus) <= set(CATALOGS["qgis"]) and all(len(rows) >= 5 for rows in corpus.values())
 
 
 def test_pyqgis_refuses_without_a_session(monkeypatch) -> None:

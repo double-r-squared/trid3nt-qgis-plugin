@@ -213,6 +213,8 @@ trid3nt = [
     "engines/telemac/authoring/engine_scripts/*.py",
     "templates/*/*.yaml",
     "engines/*/entries.yaml",
+    "assist/inventory_rows.yaml",
+    "qgis_headless/registry.json",
 ]
 trid3nt_harness = [
     "tools/tool_query_corpus.yaml",

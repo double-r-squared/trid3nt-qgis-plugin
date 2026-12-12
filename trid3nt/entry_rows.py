@@ -5,6 +5,9 @@ from pathlib import Path
 #: A template that is one yaml document: ``templates/<engine>/<name>.yaml``, named by its file stem.
 FILE_TEMPLATES = {path.stem: path for path in sorted((Path(__file__).parent / "templates").glob("*/*.yaml"))}
 
+#: An operation of ours: ``routines/<name>.py``, named by its file stem, which registers it with ``register_entry``.
+ROUTINES = tuple(path.stem for path in sorted((Path(__file__).parent / "routines").glob("[a-z]*.py")))
+
 #: An entry an engine declares with no yaml template (a bare model or a stage), by name: the engine module whose
 #: ``DECLARED`` table holds it, beside the ``entries.yaml`` that carries its search text.
 DECLARED = {
@@ -25,10 +28,4 @@ DECLARED = {
 LEGACY_SOURCES = (
     ("lookup_precip_return_period", "trid3nt.sources.climate.lookup_precip_return_period.lookup_precip_return_period"),
     ("geocode_location", "trid3nt.sources.socioeconomic.geocode_location.geocode_location"),
-)
-
-QGIS = (
-    ("native:slope", "trid3nt.qgis"),
-    ("native:clip", "trid3nt.qgis"),
-    ("native:buffer", "trid3nt.qgis"),
 )

@@ -700,11 +700,12 @@ def rank_entries(kind: str, query: str) -> list[str]:
 
 
 def _processing_requirement(name: str) -> dict[str, Any]:
-    from trid3nt.assist.compatibility import QGIS_KINDS
+    from trid3nt.assist.inventory import node
 
-    if name not in QGIS_KINDS:
-        return {"verified": False}
-    return {"verified": True, "capability": {"provider": name.partition(":")[0], "output": "OUTPUT"}}
+    step = node(name, "qgis")
+    if step is None:
+        return {"available": False}
+    return {"available": step.available, **({} if step.available else {"why_not": step.why_not})}
 
 
 @register_tool(
@@ -763,16 +764,18 @@ async def search_tools(
 
     allowed = None
     if upstream is not None or destination is not None:
-        from trid3nt.assist.compatibility import compatible_operations, declared_kind
+        from trid3nt.assist.connections import Need, candidates, declared_port
 
         if kind not in {"routine", "qgis"}:
             raise SearchToolsError("Kind constraints apply to operation catalogs.")
         try:
-            inputs = declared_kind(upstream or {})
-            output = declared_kind(destination) if destination is not None else None
+            have = declared_port(upstream) if upstream is not None else None
+            want = declared_port(destination) if destination is not None else None
         except (TypeError, ValueError) as error:
             raise SearchToolsError(str(error)) from error
-        allowed = set(compatible_operations(inputs, output, catalog=kind))
+        found = candidates(Need(want, have))
+        allowed = {chain[0].id for chain in found if len(chain) == 1} if have is not None \
+            else {chain[-1].id for chain in found}
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
     for idx, score in fused:

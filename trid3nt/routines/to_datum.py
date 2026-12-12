@@ -1,14 +1,16 @@
 """Move an elevation surface to a named vertical datum."""
 
-from typing import Any, Mapping
+from typing import Annotated, Any, Mapping
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
+from trid3nt.assist.ports import Elevation, PASSES, Raster
 
 
 @register_entry('routine', AtomicToolMetadata(name='to_datum', ttl_class='live-no-cache'))
-def to_datum(layer: Any, target: str, *, offset: Any = None, at: Any = None, **_extra_ignored: Any) -> Any:
+def to_datum(layer: Annotated[Any, Raster, Elevation], target: str, *, offset: Any = None, at: Any = None,
+             **_extra_ignored: Any) -> Annotated[Any, Raster, PASSES]:
     """Move a measured elevation or depth raster to a named vertical datum.
 
     Use the source's published offset, a supplied official offset record, or the offset measured

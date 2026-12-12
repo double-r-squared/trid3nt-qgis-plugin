@@ -170,31 +170,44 @@ def _addresses(slots: Mapping[str, Link]) -> tuple[dict[Link, str], dict[Link, l
 
 
 def _destination(decl: Any):
-    from trid3nt.assist.compatibility import Kind
+    from trid3nt.assist.ports import Port
 
     geometry = decl.geometry or getattr(decl.slot, "geometry", None)
     vector = geometry in {"point", "polyline", "polygon"}
     form = "vector" if vector else "raster" if geometry == "raster" else "unknown"
-    return Kind(form, frozenset(getattr(decl.slot, "classes", ()) or ()), geometry if vector else None)
+    return Port(form, geometry if vector else None, frozenset(getattr(decl.slot, "classes", ()) or ()))
+
+
+def _is_qgis(node: Link) -> bool:
+    """A pipe whose step is named by a QGIS Processing id."""
+    return node.kind == "pipe" and isinstance(node.action, str)
+
+
+def _upstream_port(node: Link, source: str):
+    from trid3nt.assist.connections import link_port
+    from trid3nt.assist.inventory import source_port
+
+    return source_port(source, node.head.options.get("data_class", "")) if source else link_port(node.parent)
+
+
+def _operations(decl: Any, node: Link, source: str, *, terminal: bool) -> list[Any]:
+    """The routine and QGIS nodes that take the link's upstream and, at a slot, give what it declares."""
+    from trid3nt.assist.connections import Need, candidates
+
+    return [chain[0] for chain in candidates(Need(_destination(decl) if terminal else None, _upstream_port(node, source)))
+            if len(chain) == 1 and chain[0].library in ("routine", "qgis")]
 
 
 def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> None:
-    from trid3nt.assist.compatibility import QGIS_KINDS, ROUTINE_KINDS, compatible_operations, link_kind, source_kind
     from trid3nt.assist.selection import Candidate, ExpandLink, operation_settings
     from trid3nt.entries import CATALOGS
 
-    upstream = source_kind(source, node.head.options.get("data_class", "")) if source else link_kind(node.parent)
-    catalog = "qgis" if node.kind == "qgis" else "routine"
-    names = compatible_operations(upstream, _destination(decl) if terminal else None, catalog=catalog)
-    entries = []
-    for name in names:
-        fn = CATALOGS[catalog][name].fn
-        entries.append(Candidate(name, (fn.__doc__ or name).strip().partition("\n")[0]))
+    entries = [Candidate(step.id, (CATALOGS[step.library][step.id].fn.__doc__ or step.id).strip().partition("\n")[0])
+               for step in _operations(decl, node, source, terminal=terminal)]
     winner = node.action.choose(entries)
-    operation = (QGIS_KINDS if catalog == "qgis" else ROUTINE_KINDS)[winner.name]
-    missing = tuple(name for name, _ in operation.secondary if name not in node.args)
-    if winner.name == "native:slope" and "Z_FACTOR" not in node.args:
-        missing = (*missing, "Z_FACTOR")
+    chosen = next(step for step in _operations(decl, node, source, terminal=terminal) if step.id == winner.name)
+    missing = tuple(port.name for port in chosen.inputs[1:] if port.name not in node.args)
+    missing += tuple(name for name in chosen.facts.get("required", ()) if name not in node.args)
     settings = operation_settings(winner.name, node.args.keys())
     raise ExpandLink(node, winner, node.action.rank, len(entries), missing, settings)
 
@@ -292,7 +305,7 @@ class Chains:
         if self._retention is None:
             self._retention = int(setting("CHAIN_RETENTION"))
         parents = ([node.parent] if isinstance(node.parent, Link) else []) + _dependencies(node.args)
-        if node.kind == "qgis" or node.kind == "pipe" and isinstance(node.action, Selection):
+        if node.kind == "pipe" and isinstance(node.action, (Selection, str)):
             source = ""
             if isinstance(node.parent, Link) and isinstance(node.parent.action, Selection):
                 before = next((self.previous[key] for key in self.aliases[node.parent] if key in self.previous), {})
@@ -303,7 +316,7 @@ class Chains:
                     source = parent.get("source", "")
             if isinstance(node.action, Selection):
                 _select_operation(decl, node, source, terminal=self.slots.get(decl.name) is node)
-        qgis_version = await self._qgis_version(decl, node, source) if node.kind == "qgis" else None
+        step = self._qgis_step(decl, node, source) if _is_qgis(node) else None
         upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
         from trid3nt.inputs.aquifer import _pair, _pair_surfaces
         pairing = node.kind == "pipe" and node.action in (_pair, _pair_surfaces)
@@ -369,9 +382,10 @@ class Chains:
                 external["rank"], external["count"] = self.choices[address]
             external["question"] = question
             call = external["source"]
-        elif node.kind == "qgis":
-            call = {"name": node.action, "provider_version": qgis_version, "output": "OUTPUT"}
-            if old.get("call", {}).get("provider_version") not in {None, qgis_version}:
+        elif step is not None:
+            pin = step.facts["provider_version"]
+            call = {"name": node.action, "provider_version": pin, "output": step.output.name}
+            if old.get("call", {}).get("provider_version") not in {None, pin}:
                 raise DeclarationError(f"{node.action} needs its pinned Processing provider version.",
                                        error_code="QGIS_PROVIDER_CHANGED")
         else:
@@ -415,10 +429,10 @@ class Chains:
                     value = await fill._chain_fetch(env, head, source, request)
                     if pin is not None:
                         value = lock._replayed(pin, lambda: value)
-            elif node.kind == "qgis":
-                from trid3nt.qgis import linked
+            elif step is not None:
+                from trid3nt.qgis import piped
 
-                value = await linked(node.action, qgis_version, self.values.decode(upstream[node.parent]), options)
+                value = await piped(node.action, self.values.decode(upstream[node.parent]), options)
             else:
                 parent = upstream[node.parent]
                 value = self.values.decode(parent, slot=pairing)
@@ -463,7 +477,7 @@ class Chains:
                         if fixed is not None:
                             raise fixed from refused
                     raise
-            stored = self.values.encode(value, derived=node.kind in {"pipe", "qgis"})
+            stored = self.values.encode(value, derived=node.kind == "pipe")
             if external.get("members") and isinstance(value, Mapping):
                 stored["format"] = "series"
             if prior is not None and stored["output"] != prior["output"]:
@@ -476,29 +490,27 @@ class Chains:
         self.rows[address] = stored
         return stored
 
-    async def _qgis_version(self, decl: Any, node: Link, source: str) -> str:
-        from math import isfinite
-        from trid3nt.assist.compatibility import QGIS_KINDS, compatible, compatible_operations, link_kind, source_kind
-        from trid3nt.qgis import capability
+    def _qgis_step(self, decl: Any, node: Link, source: str) -> Any:
+        """The inventory node a pipe names by its Processing id, once its upstream, its slot and its arguments fit it."""
+        from trid3nt.assist.connections import link_port
+        from trid3nt.assist.inventory import node as inventory_node
+        from trid3nt.assist.ports import satisfies
 
-        operation = QGIS_KINDS.get(node.action)
-        if operation is None:
-            raise DeclarationError(f"{node.action} has no verified Processing link contract.",
+        step = inventory_node(node.action, "qgis")
+        if step is None:
+            raise DeclarationError(f"{node.action} is no algorithm of this machine's QGIS registry.",
                                    error_code="QGIS_LINK_UNVERIFIED")
+        if not step.available:
+            raise DeclarationError(f"{node.action} cannot run here: {step.why_not}.",
+                                   error_code="QGIS_ALGORITHM_UNAVAILABLE")
         terminal = self.slots.get(decl.name) is node
-        destination = _destination(decl) if terminal else None
-        primary = source_kind(source, node.head.options.get("data_class", "")) if source else link_kind(node.parent)
-        if node.action not in compatible_operations(primary, destination, catalog="qgis"):
+        if step.primary is None or step not in _operations(decl, node, source, terminal=terminal):
             raise DeclarationError(f"{node.action} cannot bind the declared input or output kind.",
                                    error_code="QGIS_LINK_KIND")
-        if node.action == "native:slope":
-            factor = node.args.get("Z_FACTOR")
-            valid = node.args.keys() == {"Z_FACTOR"} and type(factor) in (int, float) and isfinite(factor) and factor > 0
-        else:
-            valid = node.args.keys() == {name for name, _ in operation.secondary} and all(
-                isinstance(node.args[name], Link) and compatible(link_kind(node.args[name]), kind)
-                for name, kind in operation.secondary)
-        if not valid:
+        wanted = {port.name for port in step.inputs[1:]} | set(step.facts["required"])
+        if not wanted <= node.args.keys() or not all(
+                isinstance(node.args[port.name], Link) and satisfies(link_port(node.args[port.name]), port)
+                for port in step.inputs[1:]):
             raise DeclarationError(f"{node.action} needs its declared Processing arguments.",
                                    error_code="QGIS_LINK_ARGUMENTS")
-        return await capability(node.action)
+        return step

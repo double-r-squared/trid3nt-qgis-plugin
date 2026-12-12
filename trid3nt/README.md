@@ -13,12 +13,13 @@ with nothing registered nothing is emitted and nothing asks.
 | `__init__.py` | The package door: `case`, loaded on first use. |
 | `cog.py` | The array-to-COG writer for a product made in memory: float32 DEFLATE, tiled, CRS-tagged, with a nodata; the neutral raster-format module the fetchers and the runtime write through. |
 | `probe.py` | `probe_point` - every raster layer of a case read at one point. |
-| `qgis.py` | Processing entries with a live provider capability and session-only exact-source approval. |
+| `qgis.py` | The session's Processing run, its exact-source approval, the catalog entry of each Processing algorithm, and the case layer an algorithm's output becomes. |
 | `qgis_corpus.yaml` | Discovery phrases for Processing IDs. |
+| `qgis_headless/` | PyQGIS in its own process: the runner script, the client that runs one algorithm, and the Processing registry the inventory reads. |
 | `_uri_util.py` | The layer-uri query-strip helper `probe.py` reads a published layer's object through. |
 | `errors.py` | `DeclarativeError` - the base every typed failure carries its `error_code` on, below both the input layer and the template runtime. |
 | `entries.py` | Lazy catalogs for sources, templates, routines and QGIS operations. |
-| `entry_rows.py` | The template, QGIS and code-backed source declarations. |
+| `entry_rows.py` | The template, routine and code-backed source declarations. |
 
 ## Subfolders
 
@@ -28,7 +29,7 @@ with nothing registered nothing is emitted and nothing asks.
 | `inputs/` | Every input into the system as a typed value: a Point, an Extent and a Shape, each with one ingestion from every form a user hands it in, and the user's own file adopted as a layer. |
 | `workspace/` | The SDK's own front: `case(name)` and a Model over a pinned called or copied template, declared by attribute, planned in-process by `run()`, and solved by its runner. |
 | `render/` | The format set a product reaches the map in - a COG raster, a GeoJSON vector, an MDAL mesh, a chart payload - and everything it passes through on the way. |
-| `assist/` | What assists a run beyond its tools: the case-script codegen and the fill policy the control plane registers. |
+| `assist/` | What assists a run beyond its tools: the case-script codegen, the fill policy the control plane registers, the inventory of nodes (`inventory.py`, `ports.py`) and the connections between them (`connections.py`). |
 | `session/` | The requests a live QGIS session answers - a processing run, a provider layer - and the replies they park on; with no session bound each refuses. |
 | `settings/` | The changeable judgments: one keyword dictionary, three levels (default, the user's file, the run), and the one reader every module calls. |
 | `store/` | What the daemon keeps: the object store, the case documents, and the sweep over the cache. |
@@ -41,7 +42,7 @@ with nothing registered nothing is emitted and nothing asks.
 | `runtime/` | The template runtime: the producer a row names, the fill, the skeleton and the run's records. |
 | `solver/` | The one executor, which knows no engine. |
 
-The lazy entry catalogs cover sources, templates, routines and QGIS session
-operations. The tool registry supplies callable session actions. `help(entry)`
-reads catalog metadata or module keywords, and link help applies the declared
-operation compatibility rules.
+The lazy entry catalogs cover sources, templates, routines and the QGIS Processing
+algorithms. The tool registry supplies callable session actions. `help(entry)`
+reads catalog metadata or module keywords, and link help lists what the
+connections layer reveals can follow a link.

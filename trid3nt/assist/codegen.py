@@ -16,7 +16,7 @@ import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Mapping
+from typing import Annotated, Any, Mapping, get_args, get_origin
 
 from trid3nt import case
 from trid3nt.errors import DeclarationError, DeclarativeError
@@ -338,7 +338,7 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
                 action = argument(row.get("source", node.action))
                 if row:
                     comment = f"  # ranked {row['rank']} of {row['count']}"
-            elif node.kind == "qgis":
+            elif isinstance(node.action, str):
                 action = repr(node.action)
             else:
                 fn = node.action
@@ -633,11 +633,12 @@ async def resolve_gaps(model: Model) -> None:
 def _annotation(gap: Gap) -> Any:
     if isinstance(gap.owner, Link) and callable(gap.owner.action):
         try:
-            parameter = inspect.signature(gap.owner.action).parameters.get(gap.argument)
-        except (TypeError, ValueError):
+            parameter = inspect.signature(gap.owner.action, eval_str=True).parameters.get(gap.argument)
+        except (TypeError, ValueError, NameError):
             return inspect.Parameter.empty
         if parameter is not None:
-            return parameter.annotation
+            held = parameter.annotation
+            return get_args(held)[0] if get_origin(held) is Annotated else held
     return inspect.Parameter.empty
 
 

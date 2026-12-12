@@ -1,0 +1,9 @@
+# What a library does not state about a function of its own: the meaning an output carries, and whether the output keeps
+# the meaning of the first input. One line per function, grown only where a chain needs it. Each fact is the library's
+# own documentation: QGIS help for the native algorithms, GDAL for the gdal ones.
+native:slope:
+  out: {meaning: slope}
+  units: degree
+native:clip: {passes: true}
+gdal:warpreproject: {passes: true}
+gdal:cliprasterbymasklayer: {passes: true}

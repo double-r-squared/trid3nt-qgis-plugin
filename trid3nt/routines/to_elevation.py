@@ -1,14 +1,15 @@
 """Convert a depth-below-datum raster to elevations on the same datum."""
 
-from typing import Any, Mapping
+from typing import Annotated, Any, Mapping
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
+from trid3nt.assist.ports import Elevation, PASSES, Raster
 
 
 @register_entry('routine', AtomicToolMetadata(name='to_elevation', ttl_class='live-no-cache'))
-def to_elevation(layer: Any) -> Any:
+def to_elevation(layer: Annotated[Any, Raster, Elevation]) -> Annotated[Any, Raster, PASSES]:
     """Convert a measured depth-below-datum raster to elevation.
 
     The result keeps the source datum and its provenance, and counts upward.

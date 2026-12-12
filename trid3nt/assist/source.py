@@ -191,6 +191,8 @@ class Source:
                       (comment, f"  # rank {selection.rank} of {count}: {entry.summary}")])
 
     def expand_link(self, edit: ExpandLink) -> None:
+        from trid3nt.entries import CATALOGS
+
         link = edit.node
         if link.action.revision != sha256(self.body).hexdigest():
             raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
@@ -216,7 +218,7 @@ class Source:
                                    error_code="CASE_CHOICE_SPAN")
         action = repr(edit.entry.name)
         imports = []
-        if link.kind == "pipe":
+        if link.kind == "pipe" and edit.entry.name in CATALOGS["routine"]:
             action, imports = self._operation_import(edit.entry.name)
         arguments = ", ".join([action, *(f"{name}=..." for name in edit.gaps)])
         if edit.settings:

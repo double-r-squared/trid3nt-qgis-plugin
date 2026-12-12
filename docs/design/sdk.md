@@ -516,14 +516,23 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
 
 ## QGIS Processing links
 
-Use `.qgis("native:slope", Z_FACTOR=...)` on a DEM link and `.qgis("native:clip", OVERLAY=mask)` on a polygon link.
-The linked mask must be a polygon data link. `.qgis(select(k))` expands a verified, compatible Processing ID.
-The session checks that the Processing provider and its declared `OUTPUT` are available. The graph pins its version,
-arguments and upstream digests. On every plan, a retained QGIS output still needs the pinned provider capability.
-Processing receives staged files from the graph, independent of canvas aliases. Discovery labels unverified IDs.
+`.pipe("native:slope", Z_FACTOR=...)` runs a QGIS Processing algorithm: the string is the algorithm's Processing id,
+its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.pipe(select(k))` expands to a routine
+or an algorithm that takes the link's value and, at a slot, gives what the slot declares.
+Every algorithm of the machine's Processing registry (all providers) is an inventory node: its layer parameters are
+input ports, its layer output the output port, and `trid3nt/assist/inventory_rows.yaml` states the meaning an output
+carries where QGIS's own help states it (slope is in degrees) or that it keeps its input's meaning (clip).
+The step runs in a separate process on the system Python that carries PyQGIS (`trid3nt/qgis_headless/`), with no
+canvas and no project, whether or not the plugin is connected; the graph pins the algorithm's provider version, its
+arguments and its upstream digests, and a provider that changed refuses `QGIS_PROVIDER_CHANGED`. Processing receives
+staged files from the graph, independent of canvas aliases. An algorithm that reads the open project, and every
+algorithm on a machine without PyQGIS, is listed as unavailable with its reason and refuses to run in a case.
+`trid3nt/qgis_headless/registry.json` is the registry as read on the build machine; `refresh_registry()` reads the
+machine's own into `$TRID3NT_HOME/qgis/registry.json`, which then replaces it.
 
 Explicit PyQGIS source uses `await pyqgis(code)` from `trid3nt.qgis` in a live session. The exact source is presented
 for approval on every execution, including in AUTO. A missing session cannot approve or execute code.
+`run_qgis_algorithm` is the session tool for an algorithm over a layer already on the open canvas.
 
 ## Scientific values at input boundaries
 
@@ -651,9 +660,9 @@ transfer. The reviewed chat run archives `assimilate.py` and its lock.
 
 The SDK exposes `trid3nt.help(entry)`. Qualify a name with `template:`,
 `source:`, `routine:` or `qgis:` where catalogs overlap. Template help reads
-declared inputs. Source help reads parameters, output, coverage and the publisher's `stac_id`. Routine help
-reads declared input and output kinds. QGIS session entries expose their
-declared availability and leave unresolved output kinds unknown. Use
+declared inputs. Source help reads parameters, output, coverage and the publisher's `stac_id`. Routine and QGIS help
+read the node's ports (`operation`: the primary input, the secondary inputs by name, the output, whether the output
+keeps the input's meaning) from the inventory; a QGIS entry also states whether it can run here and why not. Use
 `help("module:telemac2d", keyword="FRICTION COEFFICIENT")` for a module or
 `help("settings")` for run settings. A source is named for its publisher: the dotted path
 `publisher.dataset[.layer]` of its folder under `trid3nt/sources/`, every segment a valid identifier, and the row states
@@ -661,9 +670,29 @@ the publisher's own id verbatim as `stac_id` (`usgs/3dep/1-3-arcsec` is `usgs.th
 lowercase, each run of non-alphanumerics one `_`, a leading digit spelled out). A prefix is a node read off the rows:
 `help("source:usgs")` lists the sources and prefixes beneath it and `help("source:")` the publishers. A URL, DOI or
 ScienceBase id is a field of the row, never its name, and a version is in a name only where the publisher's id carries
-one. `m.help()` reads values and origins on a
+one. A row is drafted from a STAC collection offline with `scripts/stac_draft_record.py` (publisher id required): what the
+collection states is filled verbatim, every other field is an `{open_hole: need}`, and a row holding one refuses to load,
+naming the hole. `m.help()` reads values and origins on a
 particular model.
 
-`link.help()` lists operations compatible with the output declared for the link.
-Pass a destination kind to narrow that list further. Help reads declarations
+`link.help()` lists the operations that take the output declared for the link, read from the connections layer
+(`trid3nt/assist/connections.py`). Pass a destination port to keep those that give it. Help reads declarations
 without running links.
+
+## Inventory and connections
+
+Every function with an input or an output is a `Node` (`trid3nt/assist/inventory.py`), read from what its library
+states: a routine's `typing.Annotated` signature, a source's record, a template's slots, a Python function's type
+hints, a QGIS algorithm's registry row. A port is a form (raster, vector with a geometry, table, number) and a meaning,
+a name of one vocabulary (the data classes and quantities our rows state) whose parents live in
+`trid3nt/assist/ports.py` (terrain, bathymetry and channel survey are elevation). A routine states its ports on its
+own parameters (`dem: Annotated[Any, Raster, Terrain]`) and `PASSES` on its return where its output states the meaning
+its input stated (a clip, a datum move); without it an output's meaning is unknown.
+
+`connections.py` reveals edges: forms match, a meaning a consumer requires must be stated by the producer or a child
+of it, unknown never satisfies a stated requirement, a consumer requiring none takes any value of the form. Chains
+are walked backward from what a slot wants: for each node that gives it, the shortest chains of nodes that feed it,
+never repeating a node or a port type. `candidates(Need(want, have))` returns them unordered; `rank` orders them.
+The ranker adds and removes nothing.
+
+

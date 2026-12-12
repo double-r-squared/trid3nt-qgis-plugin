@@ -431,7 +431,8 @@ async def _bed_surface(env: _Env, decl: Input, ingest: Any = None) -> Any:
 
 
 async def _coverage_repairs(env: _Env, decl: Input, short: Any) -> list[Any]:
-    from trid3nt.assist.compatibility import ELEVATION, compatible, source_kind
+    from trid3nt.assist.inventory import source_port
+    from trid3nt.assist.ports import Port, satisfies
     from trid3nt.assist.selection import operation_settings
     from trid3nt.inputs.coverage import ACCEPT, GRID_REQUIRED, INTERPOLATE, MERGE, CoverageRepair
     from trid3nt.runtime.match import needed
@@ -448,7 +449,7 @@ async def _coverage_repairs(env: _Env, decl: Input, short: Any) -> list[Any]:
         taken = {row.get("source") for row in chains.rows.values()}
         rows = [(name, row) for name, row in sources_with_coverage()
                 if name not in taken and row.data_class == need.data_class
-                and compatible(source_kind(name, need.data_class), ELEVATION)]
+                and satisfies(source_port(name, need.data_class), Port("raster", meaning=frozenset({"elevation"})))]
         supplied = {arg for name, row in rows for arg in needed(name, row, need)}
         match_result, _ = ranked_choice(dataclasses.replace(need, pick=""), rows, supplied=supplied)
         for name in dict.fromkeys(option.fetcher for option in match_result.rows if not option.excluded):

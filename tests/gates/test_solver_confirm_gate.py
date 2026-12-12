@@ -23,6 +23,6 @@ def test_session_operations_are_catalog_entries() -> None:
     from trid3nt.entries import CATALOGS
     from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
 
-    assert {"native:slope", "native:clip", "native:buffer"} == set(CATALOGS["qgis"])
+    assert {"native:slope", "native:clip", "native:buffer"} <= set(CATALOGS["qgis"])
     assert CORE_FLOOR.isdisjoint(CATALOGS["qgis"])
 

@@ -1,10 +1,12 @@
-"""QGIS Processing entries and explicitly approved session code."""
+"""QGIS in a case: the catalog entry of each Processing algorithm, the headless step a pipe runs, the session tools that
+run an algorithm over the open canvas, and explicitly approved session code."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
@@ -150,68 +152,66 @@ async def run_qgis_algorithm(
     return layers[0] if len(layers) == 1 else layers
 
 
-async def capability(algorithm: str) -> str:
-    """Require the live provider to attest the linked Processing output."""
-    from trid3nt.assist.compatibility import QGIS_KINDS
-    from trid3nt.errors import DeclarationError
+def described(name: str) -> None:
+    """Register the catalog entry of one Processing algorithm: the library's own text is its description, so the
+    catalog can search it. The entry runs nothing; a case runs it through ``.pipe``."""
+    from trid3nt.assist.inventory import node
 
-    if algorithm not in QGIS_KINDS:
-        raise DeclarationError(f"{algorithm} has no verified Processing link contract.",
-                               error_code="QGIS_LINK_UNVERIFIED")
-    response = await run_in_session(kind="capability", algorithm=algorithm)
-    result = response.result or {}
-    version = result.get("provider_version")
-    if not isinstance(version, str) or not version.startswith(f"{algorithm.partition(':')[0]}:"):
-        raise DeclarationError(f"{algorithm} requires an identified Processing provider.",
-                               error_code="QGIS_PROVIDER_UNAVAILABLE")
-    if "OUTPUT" not in result.get("outputs", ()):
-        raise DeclarationError(f"{algorithm} does not publish OUTPUT.", error_code="QGIS_OUTPUT_INVALID")
-    return version
+    step = node(name, "qgis")
+    facts = step.facts if step is not None else {}
+
+    def entry() -> None:
+        pass
+
+    entry.__doc__ = ((step.help if step is not None else name)
+                     + f"\n\nGroup: {facts.get('group', '')}. Tags: {', '.join(facts.get('tags', ()))}.")
+    register_entry("qgis", AtomicToolMetadata(name=name, ttl_class="live-no-cache"))(entry)
 
 
-async def linked(algorithm: str, version: str, value: Any, options: dict[str, Any]) -> QgisLayerURI:
-    """Run the declared Processing edge over verified staged inputs."""
+def _piped(algorithm: str, value: Any, options: dict[str, Any]) -> QgisLayerURI:
+    """Run one algorithm of the inventory in the headless process over staged case layers; its layer output is a case layer."""
     import tempfile
 
-    from trid3nt.assist.compatibility import QGIS_KINDS
+    from trid3nt import qgis_headless as headless
+    from trid3nt.assist.inventory import node
     from trid3nt.errors import DeclarationError
     from trid3nt.routines._raster_layers import staged
 
-    operation = QGIS_KINDS[algorithm]
-    layers = {"INPUT": value, **{name: options[name] for name, _ in operation.secondary}}
+    step = node(algorithm, "qgis")
+    if step is None:
+        raise DeclarationError(f"{algorithm} is no algorithm of this machine's QGIS registry.",
+                               error_code="QGIS_ALGORITHM_UNKNOWN")
+    if not step.available:
+        raise DeclarationError(f"{algorithm} cannot run here: {step.why_not}.", error_code="QGIS_ALGORITHM_UNAVAILABLE")
+    if not step.inputs:
+        raise DeclarationError(f"{algorithm} takes no layer, so it has nothing to pipe.", error_code="QGIS_NO_INPUT")
+    layers = {step.inputs[0].name: value,
+              **{port.name: options[port.name] for port in step.inputs[1:] if port.name in options}}
     with tempfile.TemporaryDirectory(prefix="processing-") as scratch:
-        paths = await asyncio.to_thread(lambda: {name: staged(layer, name, scratch) for name, layer in layers.items()})
-        response = await run_in_session(kind="algorithm", algorithm=algorithm, provider_version=version, output="OUTPUT",
-                                        params={**options, **paths})
-    output = response.result or {}
-    if (output.get("output") != "OUTPUT" or output.get("kind") != operation.output.form
-            or operation.output.geometry and operation.output.geometry not in str(output.get("geometry_type", "")).lower()):
-        raise DeclarationError(f"{algorithm} returned an incompatible OUTPUT.", error_code="QGIS_OUTPUT_INVALID")
-    if algorithm == "native:clip":
+        paths = {name: staged(layer, name, scratch) for name, layer in layers.items()}
+        answer = headless.run(algorithm, {**{k: v for k, v in options.items() if k not in layers}, **paths},
+                              Path(scratch))
+        if answer["provider_version"] != step.facts["provider_version"]:
+            raise DeclarationError(f"{algorithm} needs its pinned Processing provider version.",
+                                   error_code="QGIS_PROVIDER_CHANGED")
+        wanted = step.output.name
+        produced = next((item for item in answer["layers"] if item["output"] == wanted), None)
+        if produced is None or step.output.form not in ("unknown", produced["kind"]):
+            raise DeclarationError(f"{algorithm} returned no {step.output.form} {wanted}.", error_code="QGIS_OUTPUT_INVALID")
+        return _case_layer(algorithm, produced, **_stated(step, value))
+
+
+def _stated(step: Any, value: Any) -> dict[str, Any]:
+    """What the output states about its values: the first input's statements where the node passes its meaning, else
+    the quantity and units the node's own data row gives; nothing else is stated."""
+    if step.passes:
         fields = value if isinstance(value, dict) else vars(value) if hasattr(value, "__dict__") else {}
-        metadata = {key: fields[key] for key in (*_INHERITED, "units") if fields.get(key) is not None}
-    else:
-        metadata = {"quantity": "slope", "units": "degree"}
-    return await asyncio.to_thread(_case_layer, algorithm, output, **metadata)
+        return {key: fields[key] for key in (*_INHERITED, "units") if fields.get(key) is not None}
+    meaning = sorted(step.output.meaning)
+    stated = {"quantity": meaning[0]} if len(meaning) == 1 else {}
+    return {**stated, **({"units": step.facts["units"]} if "units" in step.facts and stated else {})}
 
 
-def _entry(id: str):
-    return register_entry("qgis", AtomicToolMetadata(name=id, ttl_class="live-no-cache"))
-
-
-@_entry("native:slope")
-async def slope(layer: Any, Z_FACTOR: float) -> QgisLayerURI:
-    """Calculate terrain slope in degrees from a DEM raster."""
-    return await linked("native:slope", await capability("native:slope"), layer, {"Z_FACTOR": Z_FACTOR})
-
-
-@_entry("native:clip")
-async def clip(layer: Any, OVERLAY: Any) -> QgisLayerURI:
-    """Clip vector polygons to a polygon overlay."""
-    return await linked("native:clip", await capability("native:clip"), layer, {"OVERLAY": OVERLAY})
-
-
-@_entry("native:buffer")
-async def buffer(layer: Any) -> QgisLayerURI:
-    """Find the polygon buffer Processing ID. It has no verified link edge."""
-    await capability("native:buffer")
+async def piped(algorithm: str, value: Any, options: dict[str, Any]) -> QgisLayerURI:
+    """Run one QGIS algorithm of the inventory over ``value`` and the layers named in ``options``."""
+    return await asyncio.to_thread(_piped, algorithm, value, options)

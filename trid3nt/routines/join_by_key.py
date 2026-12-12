@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Annotated, Any, Mapping
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
+from trid3nt.assist.ports import PASSES, Vector
 
 _METADATA = AtomicToolMetadata(name="join_by_key", ttl_class="live-no-cache")
 
@@ -25,7 +26,8 @@ def _key(value: Any) -> str | None:
 
 
 @register_entry("routine", _METADATA)
-def join_by_key(layer: Any, other: Any, *, on: str, other_on: str | None = None) -> LayerURI:
+def join_by_key(layer: Annotated[Any, Vector], other: Annotated[Any, Vector], *, on: str,
+                other_on: str | None = None) -> Annotated[LayerURI, PASSES]:
     """Attach every field of the `other` layer to the features of `layer` whose key `on` equals the other's `other_on` (default: the same name).
 
     Features keep their own geometry and fields; a feature with no match is left out, and a join that matches none refuses. Two

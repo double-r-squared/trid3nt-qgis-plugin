@@ -15,8 +15,10 @@ async def test_catalog_entries_stay_out_of_all_declaration_paths(monkeypatch):
     names = set().union(*CATALOGS.values())
     tools = _default_declarable_registry()
     assert len(tools) == 14
+    from trid3nt import qgis_headless
+
     assert {kind: len(records) for kind, records in CATALOGS.items()} == {
-        "source": 141, "template": 32, "routine": 12, "qgis": 3}
+        "source": 141, "template": 32, "routine": 12, "qgis": len(qgis_headless.registry()["algorithms"])}
     assert not names.intersection(decl.name for decl in build_tool_declarations(tools))
     assert CORE_FLOOR <= tools.keys()
 
@@ -55,7 +57,7 @@ async def test_compatible_routine_search_and_link_help_use_the_same_kinds():
                                           upstream=terrain, destination=basin)
     assert [row["entry"] for row in result["results"]] == ["delineate_watershed"]
     assert {row["name"] for row in find("terrain").fetch("usgs.three_dep.one_3_arcsec").help()["operations"]} >= {
-        "condition_dem", "delineate_watershed"}
+        "condition_dem", "delineate_watershed", "native:slope"}
     assert find("terrain").fetch().help() == {
         "output": {"form": "unknown", "classes": [], "geometry": None}, "operations": []}
 
@@ -64,8 +66,8 @@ def test_help_reads_all_kinds_and_dictionary():
     assert help("telemac_dye_release")["kind"] == "template"
     assert help("source:geocode_location")["parameters"]["query"]["required"]
     assert help("routine:condition_dem")["operation"]["primary"]["form"] == "raster"
-    assert help("qgis:native:slope")["operation"]["output"]["form"] == "raster"
-    assert help("native:buffer")["verified"] is False
+    assert help("qgis:native:slope")["operation"]["output"] == {"form": "raster", "classes": ["slope"], "geometry": None}
+    assert help("native:buffer")["operation"]["output"]["geometry"] == "polygon"
     assert help("module:telemac2d", keyword="FRICTION COEFFICIENT")["entry"]
     assert help("settings", keyword="AUTO")["entry"]
 

@@ -10,13 +10,14 @@ import asyncio
 import os
 import shutil
 import tempfile
-from typing import Any
+from typing import Annotated, Any
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
+from trid3nt.assist.ports import Hydrography, PASSES, Polygon, Polyline, Vector
 
 __all__ = ["RECEIVES", "marked", "mark_lake_outlets"]
 
@@ -124,7 +125,9 @@ _METADATA = AtomicToolMetadata(name="mark_lake_outlets", ttl_class="live-no-cach
 
 
 @register_entry("routine", _METADATA)
-async def mark_lake_outlets(flowlines: Any = None, waterbodies: Any = None, **_extra_ignored: Any) -> LayerURI:
+async def mark_lake_outlets(flowlines: Annotated[Any, Vector, Polyline, Hydrography] = None,
+                            waterbodies: Annotated[Any, Vector, Polygon, Hydrography] = None,
+                            **_extra_ignored: Any) -> Annotated[LayerURI, PASSES]:
     """MARK which flowline each lake drains into: the line a lake's outlet runs into carries the lake's id.
 
     ROUTING: "which stream does this lake drain into", "link the lakes to their outlet streams", "tag the

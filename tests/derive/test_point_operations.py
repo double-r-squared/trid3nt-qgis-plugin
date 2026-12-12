@@ -13,7 +13,8 @@ import pytest
 import rasterio
 
 from trid3nt import case, find
-from trid3nt.assist.compatibility import Kind, compatible_operations, link_kind
+from trid3nt.assist.connections import Need, candidates, link_port
+from trid3nt.assist.ports import Port
 from trid3nt.routines import OpsError
 from trid3nt.routines.grid_points import grid_points
 from trid3nt.routines.join_by_key import join_by_key
@@ -108,12 +109,16 @@ def test_a_join_the_keys_cannot_support_refuses_by_name(tmp_path, table, code):
     assert refused.value.error_code == code
 
 
+def _after(have, want=None):
+    return {chain[0].id for chain in candidates(Need(want, have)) if len(chain) == 1}
+
+
 def test_the_kinds_each_declares_admit_what_it_reads_and_exclude_what_it_cannot():
-    point, line, raster = Kind("vector", geometry="point"), Kind("vector", geometry="polyline"), Kind("raster")
-    assert "grid_points" in compatible_operations(point) and "grid_points" not in compatible_operations(line)
-    assert "grid_points" not in compatible_operations(raster) and "join_by_key" not in compatible_operations(raster)
-    assert "join_by_key" in compatible_operations(line) and "join_by_key" in compatible_operations(point)
-    assert "grid_points" in compatible_operations(point, Kind("raster")) and "join_by_key" not in compatible_operations(point, Kind("raster"))
+    point, line, raster = Port("vector", "point"), Port("vector", "polyline"), Port("raster")
+    assert "grid_points" in _after(point) and "grid_points" not in _after(line)
+    assert "grid_points" not in _after(raster) and "join_by_key" not in _after(raster)
+    assert "join_by_key" in _after(line) and "join_by_key" in _after(point)
+    assert "grid_points" in _after(point, Port("raster")) and "join_by_key" not in _after(point, Port("raster"))
 
 
 def test_a_source_of_points_is_found_compatible_with_the_gridding_through_its_declared_output():
@@ -122,7 +127,7 @@ def test_a_source_of_points_is_found_compatible_with_the_gridding_through_its_de
     spec = get_spec("noaa.goes.glm")
     assert (spec.output.layer_type, spec.output.style["geometry"]) == ("vector", "point")
     link = find("terrain").fetch("noaa.goes.glm").pipe(grid_points, field="group_energy", cell=0.02, bounds=_BOUNDS)
-    assert link_kind(link) == Kind("raster", frozenset())
+    assert link_port(link) == Port("raster")
 
 
 def test_the_gridding_runs_as_a_link_that_replays_from_the_pinned_fetch(monkeypatch, tmp_path):

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
@@ -21,6 +21,7 @@ from trid3nt.routines import OpsError
 from trid3nt.routines._raster_layers import (
     FILLED, NODATA, UNMEASURED, polygons, staged)
 from trid3nt.routines.interpolate_surface import inside, interpolated
+from trid3nt.assist.ports import Elevation, PASSES, Raster
 
 __all__ = ["Laid", "laid", "merge_surfaces", "published"]
 
@@ -294,10 +295,11 @@ _METADATA = AtomicToolMetadata(name="merge_surfaces", ttl_class="live-no-cache",
 
 
 @register_entry("routine", _METADATA)
-def merge_surfaces(layers: Any = None, region: Any = None, name: str | None = None, *, other: Any = None,
+def merge_surfaces(layers: Annotated[Any, Raster, Elevation] = None, region: Any = None, name: str | None = None, *,
+                   other: Annotated[Any, Raster, Elevation] = None,
                    frame: str | None = None,
                    buffer_cells: int | None = None, algorithm: str | None = None, max_distance: float | None = None,
-                   **_extra_ignored: Any) -> Any:
+                   **_extra_ignored: Any) -> Annotated[Any, Raster, PASSES]:
     """DERIVE: lay an ordered list of raster surfaces (beds, DEMs, bathymetry) into one, the first winning where it measured.
 
     ROUTING: "merge the survey with the DEM", "combine these two bathymetry rasters, the survey first", "lay the eHydro

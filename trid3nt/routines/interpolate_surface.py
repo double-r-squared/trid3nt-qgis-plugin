@@ -7,12 +7,13 @@ stays unvalued and is counted. Band 2 marks each filled cell FILLED. It reads on
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
+from trid3nt.assist.ports import Elevation, PASSES, Raster
 
 __all__ = ["farthest", "inside", "interpolate_surface", "interpolated"]
 
@@ -165,9 +166,9 @@ _METADATA = AtomicToolMetadata(name="interpolate_surface", ttl_class="live-no-ca
 
 
 @register_entry("routine", _METADATA)
-def interpolate_surface(layer: Any = None, region: Any = None, algorithm: str | None = None,
+def interpolate_surface(layer: Annotated[Any, Raster, Elevation] = None, region: Any = None, algorithm: str | None = None,
                         max_distance: float | None = None, name: str | None = None,
-                        **_extra_ignored: Any) -> Any:
+                        **_extra_ignored: Any) -> Annotated[Any, Raster, PASSES]:
     """DERIVE: fill the holes of one raster surface (a bed, a DEM, a bathymetry) inside a region by interpolation.
 
     ROUTING: "fill the holes in this bathymetry", "interpolate the gaps in the bed inside the water", "fill nodata in

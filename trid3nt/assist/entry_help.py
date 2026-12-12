@@ -1,6 +1,5 @@
 """Read the entry catalog and module dictionaries without running an entry."""
 
-from dataclasses import asdict, is_dataclass
 import inspect
 from typing import Any
 
@@ -10,19 +9,8 @@ from trid3nt.sources.declared import source_node
 from trid3nt.tools import register_tool
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from .compatibility import Kind, ROUTINE_KINDS, compatible_operations, declared_kind, link_kind, source_kind
-
-
-def _wire(value: Any) -> Any:
-    if is_dataclass(value):
-        return _wire(asdict(value))
-    if isinstance(value, dict):
-        return {key: _wire(item) for key, item in value.items()}
-    if isinstance(value, frozenset):
-        return sorted(value)
-    if isinstance(value, tuple):
-        return [_wire(item) for item in value]
-    return value
+from .connections import wire
+from .inventory import Node, node as inventory_node, source_port
 
 
 def _parameters(fn):
@@ -65,29 +53,30 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
     if kind == "source":
         from trid3nt.sources._router.registration import get_spec
 
-        result["output"] = _wire(source_kind(name))
+        result["output"] = wire(source_port(name))
         if (spec := get_spec(name)) is not None:
             result["stac_id"] = spec.stac_id
             result["parameters"] = {key: value.model_dump(mode="json") for key, value in spec.params.items()}
             result["coverage"] = [row.model_dump(mode="json") for row in spec.coverage]
     elif kind == "routine":
-        result["operation"] = _wire(ROUTINE_KINDS[name])
+        result["operation"] = _operation(inventory_node(name, "routine"))
     elif kind == "template":
         result["inputs"] = describe_keywords(template=name, keyword=keyword)
     elif kind == "qgis":
-        from .compatibility import QGIS_KINDS
+        from trid3nt import qgis_headless
 
-        operation = QGIS_KINDS.get(name)
-        result["verified"] = operation is not None
-        if operation is not None:
-            result["operation"] = _wire(operation)
-            result["capability"] = {"provider": name.partition(":")[0], "output": "OUTPUT"}
+        step = inventory_node(name, "qgis")
+        result["parameters"] = {item["name"]: {"required": not item["optional"], "type": item["type"],
+                                               "description": item["description"]}
+                                for row in qgis_headless.registry()["algorithms"] if row["id"] == name
+                                for item in row["parameters"]}
+        result["operation"] = _operation(step)
+        result["available"], result["why_not"] = step.available, step.why_not
     return result
 
 
-def link_help(link, destination: Kind | dict | None = None) -> dict[str, Any]:
-    upstream = link_kind(link)
-    if isinstance(destination, dict):
-        destination = declared_kind(destination)
-    return {"output": _wire(upstream),
-            "operations": [help(f"routine:{name}") for name in compatible_operations(upstream, destination)]}
+def _operation(step: Node) -> dict[str, Any]:
+    """The ports a node states: what it takes first, what else it takes by name, what it gives."""
+    return {"primary": wire(step.primary) if step.primary is not None else None,
+            "secondary": {port.name: wire(port) for port in step.inputs[1:]},
+            "output": wire(step.output), "passes_meaning": step.passes}

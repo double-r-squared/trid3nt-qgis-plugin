@@ -50,7 +50,8 @@ def _rows():
 def test_the_catchment_is_traced_from_the_terrain_at_the_pour_point():
     """The domain is a chain of visible links: the terrain around the pour point, its conditioning, the D8 trace from the
     cell holding it. A drawn basin fills the same slot."""
-    from trid3nt.assist.compatibility import BASIN, compatible, link_kind
+    from trid3nt.assist.connections import link_port
+    from trid3nt.assist.ports import Port, satisfies
 
     domain = _rows()["domain"]
     chain = domain.default
@@ -59,7 +60,7 @@ def test_the_catchment_is_traced_from_the_terrain_at_the_pour_point():
         "pipe", "pipe", "fetch", "find"]
     assert chain.head.options["span_km"] == 15.0 and chain.head.options["at"] == "pour_point"
     assert chain.args["at"].name == "pour_point"
-    assert compatible(link_kind(chain), BASIN)
+    assert satisfies(link_port(chain), Port("vector", "polygon", frozenset({"hydrography"})))
 
 
 def test_no_source_publishes_the_catchment_so_none_is_picked_for_it():

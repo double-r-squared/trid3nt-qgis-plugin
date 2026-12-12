@@ -97,13 +97,15 @@ class Link:
             source = at_site(1, site, implicit=True)
         return Link("fetch", self, source, request, to, site=site)
 
-    def pipe(self, fn: Callable[..., Any] | Selection, *positional: Any, to: str | Path | None = None,
+    def pipe(self, fn: Callable[..., Any] | str | Selection, *positional: Any, to: str | Path | None = None,
              libraries: tuple[str, ...] = (), **kwargs: Any) -> Link:
-        """Pass an isolated value to a callable. Declare any library versions it depends on."""
+        """Pass an isolated value to a callable, or to the QGIS Processing algorithm a string names
+        (``"native:slope"``, its parameters as keywords). Declare any library versions a callable depends on."""
         from trid3nt.assist.selection import Selection
 
-        if not callable(fn) and not isinstance(fn, Selection):
-            raise DeclarationError("A pipe link takes a callable.", error_code="CHAIN_CALLABLE_REQUIRED")
+        if not callable(fn) and not isinstance(fn, (Selection, str)):
+            raise DeclarationError("A pipe link takes a callable or a Processing id.",
+                                   error_code="CHAIN_CALLABLE_REQUIRED")
         if positional:
             from inspect import Parameter, signature
 
@@ -123,15 +125,7 @@ class Link:
         return Link("pipe", self, fn, kwargs, to, tuple(libraries), call_site(frame))
 
     def help(self, destination=None):
-        """Describe the declared result and operations compatible with it."""
-        from trid3nt.assist.entry_help import link_help
+        """Describe the declared result and the operations that take it, as the connections reveal them."""
+        from trid3nt.assist.connections import after, declared_port
 
-        return link_help(self, destination)
-
-    def qgis(self, algorithm: str | Selection, *, to: str | Path | None = None, **params: Any) -> Link:
-        """Apply a verified QGIS Processing ID through the live session."""
-        from trid3nt.assist.selection import Selection
-
-        if not isinstance(algorithm, (str, Selection)) or self.kind == "find":
-            raise DeclarationError("QGIS takes a Processing ID and an input link.", error_code="QGIS_LINK_ARGUMENTS")
-        return Link("qgis", self, algorithm, params, to, site=call_site(sys._getframe(1)))
+        return after(self, declared_port(destination) if isinstance(destination, dict) else destination)

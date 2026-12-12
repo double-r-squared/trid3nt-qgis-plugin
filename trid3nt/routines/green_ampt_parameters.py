@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-from typing import Any
+from typing import Annotated, Any
 
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.routines import OpsError
 from trid3nt.entries import register_entry
+from trid3nt.assist.ports import Bundle, PASSES, Raster, Soil
 
 NODATA = -9999.0
 SOURCE = ("Rawls, Brakensiek and Miller (1983), J. Hydraulic Engineering 109(1): 62-70, Table 2 (texture-class means); "
@@ -267,8 +268,10 @@ _METADATA = AtomicToolMetadata(name="green_ampt_parameters", ttl_class="live-no-
 
 
 @register_entry("routine", _METADATA)
-async def green_ampt_parameters(sand: Any = None, silt: Any = None, clay: Any = None, organic_carbon: Any = None,
-                                **_extra_ignored: Any) -> list[LayerURI]:
+async def green_ampt_parameters(sand: Annotated[Any, Raster, Soil] = None, silt: Annotated[Any, Raster, Soil] = None,
+                                clay: Annotated[Any, Raster, Soil] = None,
+                                organic_carbon: Annotated[Any, Raster, Soil] = None,
+                                **_extra_ignored: Any) -> Annotated[list[LayerURI], Bundle, PASSES]:
     """DERIVE Green-Ampt infiltration parameters from soil texture: sand, silt and clay percent in, one raster per parameter out.
 
     ROUTING: "Green-Ampt parameters for this soil", "saturated hydraulic conductivity and wetting front suction from
