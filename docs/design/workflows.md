@@ -431,9 +431,10 @@ is which SHAPE of that class is asked for, a filter on the match, never a
 conversion. A slot whose ingestion reads one shape states it once (`reads=`):
 the weather reads station points and the rain a record, so a gridded product
 serving the same class is excluded before it is fetched. The match (`runtime/match.py`) filters the rows on
-class and place, holds a series source to the run's window, ranks on the cell
+class and place, holds a series source to the run's window, hands the survivors to the ranker
+(`docs/design/sdk.md`), which reads the cell
 against the mesh (a row that states no cell ranks after every row that does),
-on recency and on the native datum, and calls the survivors in rank order. A
+recency and the native datum, and calls the survivors in rank order. A
 survivor whose answer holds nothing - a call that raised, or a vector layer the
 slot's ingestion finds carrying zero features - is dropped and the next ranked
 row takes its turn, in the one walk every need shares (`fill.py::_probe`). The walk is

@@ -2,7 +2,8 @@
 
 A slot states a NEED (class, place, window, frame) and every fetcher states its COVERAGE. The filter is hard on class and place;
 the window is hard for a series and a sort key for a surface; a differing datum is FLAGGED here and refused at the offset row.
-The sort reads facts in order: how the numbers were come by, distance, cell against the mesh, recency, the zero counted from.
+The survivors are ordered by the ranker (``assist/ranker.py``); the facts it reads from a source's row are ``fact_key``: how the
+numbers were come by, distance, cell against the mesh, recency, the zero counted from.
 What comes back is one ranked list: the card renders it, the tool result carries it on a tie, the sheet stores the pick.
 """
 
@@ -12,19 +13,25 @@ import datetime as dt
 import logging
 import re
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Collection, Mapping, Sequence
 
 from trid3nt_contracts.coverage import (
     PROVENANCE_KINDS, Coverage, CoverageExtent, CoveragePoint, SourceChoice,
     SourceOption)
 
+from trid3nt.assist import connections
+from trid3nt.assist.connections import Chain
+from trid3nt.assist.inventory import Node
+from trid3nt.assist.ports import Port
+from trid3nt.assist.ranker import rank, same_rank
 from trid3nt.inputs.instant import instant_or_none
 from trid3nt.runtime.errors import DeclarationError
 
 logger = logging.getLogger(__name__)
 
 __all__ = ["HELD_NOTHING", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need", "RANKED_ROWS",
-           "ask_for", "base_ask", "covered_sources", "dropped_from", "excluded", "filled",
+           "ask_for", "base_ask", "covered_sources", "dropped_from", "excluded", "fact_key", "filled",
            "match", "needed", "picked_row", "remedy", "shown_params", "sources_with_coverage",
            "unreached", "window_params"]
 
@@ -120,7 +127,7 @@ def match(need: Need,
 def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None = None, *,
                   supplied: Collection[str] = ()) -> tuple[SourceChoice, tuple[str, ...]]:
     """Return the card and the complete ordered list of eligible source names."""
-    kept: list[tuple[tuple[float, ...], str, Coverage]] = []
+    kept: list[tuple[Chain, str, Coverage]] = []
     dropped: list[SourceOption] = []
     default_candidates = candidates is None
     rows = [(name, coverage) for name, coverage in (sources_with_coverage() if default_candidates else candidates)
@@ -150,10 +157,13 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
             instant = (datetime.fromtimestamp(float(latest) / 1000, tz=timezone.utc).isoformat()
                        if isinstance(latest, (int, float)) else str(latest))
             rank_coverage = coverage.model_copy(update={"window": coverage.window.model_copy(update={"latest": instant})})
-        kept.append((_rank(need, rank_coverage, fractions.get((name, entry_key(coverage)))), name, coverage))
-    kept.sort(key=lambda row: row[0])
-    survivors = [_option(name, coverage, need) for _key, name, coverage in kept]
-    tie = len(kept) > 1 and kept[0][0] == kept[1][0]
+        kept.append(((_row_node(name, rank_coverage, fractions.get((name, entry_key(coverage)))),), name, coverage))
+    wanted = connections.Need(Port(meaning=frozenset({need.data_class})))
+    by_chain = {id(chain): (name, coverage) for chain, name, coverage in kept}
+    words = [word for word in (need.of, need.measured) if word]
+    kept = [(chain, *by_chain[id(chain)]) for chain in rank(wanted, [chain for chain, _, _ in kept], run=need, words=words)]
+    survivors = [_option(name, coverage, need) for _chain, name, coverage in kept]
+    tie = len(kept) > 1 and same_rank(wanted, kept[0][0], kept[1][0], run=need, words=words)
     if need.pick:
         survivors = _named_first(need, survivors, dropped)
         tie = False
@@ -163,6 +173,16 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
         slot=need.slot, data_class=need.data_class, rows=ranked, picked=picked,
         sentence=_sentence(need, survivors, dropped), tie=tie,
         loosened=need.loosen, picked_by_user=bool(need.pick)), tuple(dict.fromkeys(name for _, name, _ in kept))
+
+
+def _row_node(name: str, coverage: Coverage, fraction: float | None) -> Node:
+    """The source a coverage row states, as the node the ranker reads: it gives the row's class, and its facts are this
+    row and the share of the box it reaches."""
+    from trid3nt.sources._router.registration import get_spec
+
+    facts = {"coverage": (coverage,), **({} if fraction is None else {"fraction": fraction})}
+    return Node(name, "source", (), (Port(meaning=frozenset({coverage.data_class})),),
+                getattr(get_spec(name), "docstring", None) or "", MappingProxyType(facts))
 
 
 def _named_first(need: Need, survivors: Sequence[SourceOption],
@@ -624,15 +644,20 @@ def _outside_window(need: Need, coverage: Coverage) -> str:
     return ""
 
 
-def _rank(need: Need, coverage: Coverage, fraction: float | None = None) -> tuple[float, ...]:
-    """The sort key: provenance, coverage fraction, station distance, cell, recency and frame.
+def fact_key(need: Need | None, coverage: Coverage, fraction: float | None = None) -> tuple[float, ...]:
+    """What a source's row states, as a sort key: provenance, coverage fraction, station distance, cell, recency and frame.
 
-    A source coarser than the mesh ranks below every source that resolves it; among those the finer ranks first. Lower sorts earlier."""
+    A source coarser than the mesh ranks below every source that resolves it; among those the finer ranks first. Lower
+    sorts earlier. ``need`` is the run the row is read against; ``None`` states no place, mesh or frame."""
+    need = need or _NO_RUN
     return (float(PROVENANCE_KINDS.index(coverage.kind)),
             1.0 if fraction is None else 0.0, 0.0 if fraction is None else -fraction,
             _distance_km(need, coverage) if coverage.extent.kind == "stations" else 0.0,
             _cell_rank(need, coverage), -_recency(coverage),
             0.0 if _on_frame(need, coverage) else 1.0)
+
+
+_NO_RUN = Need(slot="ranked", data_class="ranked")
 
 
 def _distance_km(need: Need, coverage: Coverage) -> float:

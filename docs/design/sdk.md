@@ -693,6 +693,14 @@ its input stated (a clip, a datum move); without it an output's meaning is unkno
 of it, unknown never satisfies a stated requirement, a consumer requiring none takes any value of the form. Chains
 are walked backward from what a slot wants: for each node that gives it, the shortest chains of nodes that feed it,
 never repeating a node or a port type. `candidates(Need(want, have))` returns them unordered; `rank` orders them.
-The ranker adds and removes nothing.
+The ranker (`trid3nt/assist/ranker.py`) adds and removes nothing and never re-decides compatibility. It reads one key,
+left to right, and a later signal only separates what every earlier one leaves equal: available before unavailable;
+the meaning a chain gives against the meaning wanted (the stated meaning, then a child of it, then a child of that);
+shorter before longer; a source's stated facts read against the run (provenance, coverage of the box, station
+distance, cell against the mesh, recency, frame - `runtime/match.py::fact_key`); the library's own help text, by how
+many of the caller's words (the quantity a slot asks for) it states; the wanted meaning is no word here, every candidate
+was admitted on it. A full tie keeps the order it came in. The fill ranks its survivors through it
+(`ranked_choice`), and `.pipe(select(k))` and `link.help()` order the operations that take a link through it, so one
+need ranks one way wherever it is asked.
 
 

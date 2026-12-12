@@ -140,9 +140,14 @@ def _runs(chain: Chain, need: Need) -> bool:
     return need.want is None or satisfies(given, need.want)
 
 
-def rank(need: Need, found: Sequence[Chain]) -> list[Chain]:
-    """Order ``found`` for ``need``, best first. The ranker's only entry: it returns the same chains, never more or fewer."""
-    return list(found)
+def rank(need: Need, found: Sequence[Chain], *, run: Any = None, words: Sequence[str] = ()) -> list[Chain]:
+    """Order ``found`` for ``need``, best first. The ranker's only entry: it returns the same chains, never more or fewer.
+
+    ``run`` is the runtime need of a slot (``runtime.match.Need``) that a source's stated facts are read against;
+    ``words`` are the caller's own words for what it asks, which the nodes' help text is read against."""
+    from .ranker import rank as ordered
+
+    return ordered(need, found, run=run, words=words)
 
 
 def link_port(link: Any) -> Port:

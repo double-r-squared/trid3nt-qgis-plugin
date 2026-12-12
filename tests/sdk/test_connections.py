@@ -6,7 +6,7 @@ from typing import Annotated, Any
 import pytest
 
 from trid3nt.assist import inventory as inventory_module
-from trid3nt.assist.connections import Need, candidates, declared_port, link_port, output_of, rank
+from trid3nt.assist.connections import Need, candidates, declared_port, link_port, output_of
 from trid3nt.assist.inventory import inventory, node, python_node, source_port
 from trid3nt.assist.ports import PASSES, Port, Raster, Terrain, satisfies
 from trid3nt.entries import CATALOGS
@@ -78,12 +78,6 @@ def test_a_qgis_algorithm_that_states_slope_is_not_elevation():
     assert ["usgs.three_dep.one_3_arcsec", "native:slope"] in _ids(candidates(Need(slope)))
     assert not satisfies(node("native:slope", "qgis").output, ELEVATION)
     assert node("native:slope", "qgis").facts["units"] == "degree"
-
-
-def test_the_ranker_returns_the_candidates_it_was_given():
-    need = Need(ELEVATION)
-    found = candidates(need)
-    assert rank(need, found) == found and rank(need, found[::-1]) == found[::-1]
 
 
 def test_a_python_function_states_its_ports_in_its_signature_or_in_a_data_row():

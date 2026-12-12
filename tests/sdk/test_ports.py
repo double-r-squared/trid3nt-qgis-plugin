@@ -48,4 +48,4 @@ def test_an_annotation_states_a_port_and_its_pass_through():
 def test_the_interface_returns_chains_and_the_ranker_changes_no_candidate():
     need = Need(want=_port(meaning={"elevation"}))
     found = candidates(need)
-    assert rank(need, found) == found
+    assert sorted(map(id, rank(need, found))) == sorted(map(id, found))
