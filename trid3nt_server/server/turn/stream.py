@@ -70,11 +70,6 @@ async def _stream_model_reply(
     """Stream one user-message reply with multi-turn tool dispatch: each round forwards text
     deltas, dispatches the round's tool calls and feeds their results back, until a round makes
     no call; a cancel aborts the whole loop."""
-    from trid3nt_harness.inputs.gate.confirm import (
-        SPATIAL_INPUT_SENTINEL_KEY,
-        _handle_request_spatial_input,
-    )
-
     logger.info(
         "user-message session=%s text=%r",
         state.session_id,
@@ -638,17 +633,6 @@ async def _stream_model_reply(
                         chosen = await review_template_choice(websocket, state, _args["query"], result)
                         if chosen is not None:
                             _name, result = chosen
-                    # The tool has no websocket access; here the live socket is reachable, so the
-                    # turn PAUSES for the drawn reply. Timeout/cancel/malformed draw all become a
-                    # typed result, never a fabricated AOI.
-                    if (
-                        _name == "request_spatial_input"
-                        and isinstance(result, dict)
-                        and result.get(SPATIAL_INPUT_SENTINEL_KEY) is True
-                    ):
-                        result = await _handle_request_spatial_input(
-                            websocket, state, _args or {}
-                        )
                     # Snap the map at once, before any downstream layer publish. Best-effort.
                     if (
                         _name == "geocode_location"

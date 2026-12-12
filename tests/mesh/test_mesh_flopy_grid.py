@@ -626,19 +626,6 @@ def test_every_flopy_mesher_answers_to_the_one_refine_word():
         assert fn is None
 
 
-def test_a_drawn_refine_region_is_a_recipe_entry_these_meshers_accept():
-    from trid3nt_harness.inputs.gate.spatial_roles import parse_drawn_roles
-    from trid3nt.mesh.op_tool import drawn_ops
-
-    drawn = parse_drawn_roles({"type": "FeatureCollection", "features": [{
-        "type": "Feature", "geometry": _DOMAIN,
-        "properties": {"role": "refine_region", "target_size_m": 20.0}}]})
-    entries = drawn_ops(drawn)
-    assert [e["fn"] for e in entries] == ["set_region_size"]
-    for mesher in ("triangle", "voronoi", "gridgen"):
-        MeshTool.build_mesh(
-            mesher=mesher, extent=_AOI, resolution_m=60.0,
-            ops=[mesh_op(e["fn"], **e["kwargs"]) for e in entries])
 
 
 def test_a_refine_layer_is_staged_projected_with_its_edge(monkeypatch, tmp_path):

@@ -2,27 +2,18 @@
 
 The pure parse splits a role-tagged collection into an AOI bbox and a point list
 and degrades every malformed shape to a TYPED error rather than a fabricated
-geometry; a response maps to the typed result the LLM reads; the pending registry
-refuses a cross-session resolve; the tool returns the turn's sentinel."""
+geometry; the pending registry refuses a cross-session resolve."""
 
 from __future__ import annotations
 
 import asyncio
-import json
 import math
 from typing import Any
 
-import numpy as np
 import pytest
 
-from trid3nt_server import server
-from trid3nt_harness.inputs.gate.cards.spatial_input import (
-    _spatial_response_to_result,
-)
 from trid3nt_server.server import (
     SessionState,
-    _emit_spatial_input_and_wait,
-
 )
 from trid3nt_harness.inputs.gate.pending import _PENDING_SPATIAL_INPUTS
 
@@ -36,7 +27,6 @@ from trid3nt_contracts.common import new_ulid
 from trid3nt_contracts.ws import (
     AGENT_TO_CLIENT_PAYLOADS,
     CLIENT_TO_AGENT_PAYLOADS,
-    SpatialInputRequestPayload,
     SpatialInputResponsePayload,
 )
 
@@ -162,56 +152,12 @@ def test_point_wrong_geometry_raises():
 
 
 
-def test_response_vector_draw_carries_the_drawn_roles():
-    resp = SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        geometry_type="vector_draw",
-        features=_full_drawn_fc(),
-    )
-    result = _spatial_response_to_result(resp)
-    assert result["status"] == "ok"
-    assert result["geometry_type"] == "vector_draw"
-    assert result["n_aoi"] == 1
-    assert result["n_lines"] == 1
-    assert result["points"] == [[-85.300, 35.050]]
-    assert "aoi_bbox" in result and len(result["aoi_bbox"]) == 4
-    assert result["line"] == [[-85.305, 35.045], [-85.305, 35.055]]
 
 
-def test_response_point_and_bbox():
-    pt = SpatialInputResponsePayload(
-        request_id=new_ulid(), geometry_type="point", coordinates=[-85.3, 35.05]
-    )
-    r = _spatial_response_to_result(pt)
-    assert r["status"] == "ok" and r["geometry_type"] == "point"
-    assert r["coordinates"] == [-85.3, 35.05]
-    assert "name" not in r
-    named = SpatialInputResponsePayload(
-        request_id=new_ulid(), geometry_type="point", coordinates=[-85.3, 35.05],
-        name="outfall-a")
-    assert _spatial_response_to_result(named)["name"] == "outfall-a"
-
-    bb = SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        geometry_type="bbox",
-        coordinates=[-85.31, 35.04, -85.29, 35.06],
-    )
-    rb = _spatial_response_to_result(bb)
-    assert rb["status"] == "ok" and rb["geometry_type"] == "bbox"
 
 
-def test_response_cancelled_is_not_a_success():
-    resp = SpatialInputResponsePayload(request_id=new_ulid(), cancelled=True)
-    r = _spatial_response_to_result(resp)
-    assert r["status"] == "cancelled"
-    assert "aoi_bbox" not in r and "points" not in r
 
 
-def test_response_timeout_is_typed_error():
-    """No reply (None) -> a typed timeout error, never a fabricated success."""
-    r = _spatial_response_to_result(None)
-    assert r["status"] == "error"
-    assert r["error_code"] == "SPATIAL_INPUT_TIMEOUT"
 
 
 def test_response_malformed_features_rejected_at_contract_boundary():
@@ -229,24 +175,6 @@ def test_response_malformed_features_rejected_at_contract_boundary():
     assert "role" in str(ei.value)
 
 
-def test_response_malformed_features_is_typed_error_second_layer():
-    """SECOND layer of the honesty floor: if a malformed FeatureCollection ever
-    reaches the result mapper (e.g. contract validation bypassed), it degrades to
-    a TYPED error, never a silent success / fabricated geometry."""
-    bad = _full_drawn_fc()
-    bad["features"][1]["properties"]["role"] = "levee"  # not a canonical role
-    # model_construct bypasses validation -> simulate a malformed FC arriving.
-    resp = SpatialInputResponsePayload.model_construct(
-        request_id=new_ulid(),
-        geometry_type="vector_draw",
-        coordinates=None,
-        features=bad,
-        cancelled=False,
-    )
-    r = _spatial_response_to_result(resp)
-    assert r["status"] == "error"
-    assert r["error_code"] == "SPATIAL_INPUT_BAD_ROLE"
-    assert "aoi_bbox" not in r
 
 
 
@@ -285,135 +213,17 @@ def test_resolve_cross_session_refused():
     assert accepted is True, "owner-session response must resolve the future"
 
 
-class _MockWebSocket:
-    def __init__(self) -> None:
-        self.sent: list[dict] = []
-
-    async def send(self, raw: Any) -> None:
-        if isinstance(raw, (bytes, bytearray)):
-            raw = raw.decode("utf-8")
-        self.sent.append(json.loads(raw) if isinstance(raw, str) else raw)
-
-
-def test_emit_and_wait_round_trips_a_drawn_reply():
-    """_emit_spatial_input_and_wait emits the request, then resolves on the
-    matching spatial-input-response."""
-    async def _run() -> SpatialInputResponsePayload | None:
-        ws = _MockWebSocket()
-        state = SessionState(session_id=new_ulid())
-        payload = SpatialInputRequestPayload(
-            request_id=new_ulid(),
-            mode="vector_draw",
-            title="Draw the flood walls",
-            description="Outline the AOI and place walls / flap gates.",
-            default_timeout_seconds=5,
-        )
-        handler = asyncio.create_task(
-            _emit_spatial_input_and_wait(ws, state, payload)
-        )
-        # Wait for the request emission + the pending future registration.
-        for _ in range(200):
-            await asyncio.sleep(0)
-            if any(
-                e["type"] == "spatial-input-request" for e in ws.sent
-            ) and _PENDING_SPATIAL_INPUTS:
-                break
-        reqs = [e for e in ws.sent if e["type"] == "spatial-input-request"]
-        assert reqs, "a spatial-input-request must be emitted"
-        request_id = reqs[0]["payload"]["request_id"]
-        assert reqs[0]["payload"]["mode"] == "vector_draw"
-        reply = SpatialInputResponsePayload(
-            request_id=request_id,
-            geometry_type="vector_draw",
-            features=_full_drawn_fc(),
-        )
-        assert _PENDING_SPATIAL_INPUTS.resolve(state.session_id, reply.request_id, reply)
-        return await handler
-
-    resp = asyncio.run(_run())
-    assert resp is not None and resp.geometry_type == "vector_draw"
-    # the round-tripped reply parses into the drawn roles.
-    result = _spatial_response_to_result(resp)
-    assert result["status"] == "ok"
-    assert result["n_aoi"] == 1 and result["n_lines"] == 1
-
-
-def test_emit_and_wait_timeout_returns_none(monkeypatch):
-    """No reply within the window -> None (caller surfaces a typed timeout)."""
-    # The F6 local-lane gate ignores the payload timeout and would wait 24h; the
-    # LANE C cap forces the honest timeout quickly (tight override of the autouse
-    # 5s net) so this asserts the real None-return path without hanging.
-    monkeypatch.setattr("trid3nt_harness.inputs.gate.confirm.GATE_WAIT_CAP_S", 0.05)
-
-    async def _run() -> SpatialInputResponsePayload | None:
-        ws = _MockWebSocket()
-        state = SessionState(session_id=new_ulid())
-        payload = SpatialInputRequestPayload(
-            request_id=new_ulid(),
-            mode="bbox",
-            title="Pick",
-            description="Drag a box.",
-            default_timeout_seconds=0,  # immediate timeout
-        )
-        return await _emit_spatial_input_and_wait(ws, state, payload)
-
-    assert asyncio.run(_run()) is None
 
 
 
 
-def test_request_spatial_input_tool_returns_sentinel():
-    from trid3nt_harness.inputs.gate.spatial_input_tool import (
-        SPATIAL_INPUT_SENTINEL_KEY,
-        request_spatial_input,
-    )
-
-    out = asyncio.run(
-        request_spatial_input(
-            mode="vector_draw", title="Draw", description="Outline the AOI."
-        )
-    )
-    assert out.get(SPATIAL_INPUT_SENTINEL_KEY) is True
-    assert out["mode"] == "vector_draw"
-    # the server sentinel key matches the tool's (lock-step).
-    assert SPATIAL_INPUT_SENTINEL_KEY == server.SPATIAL_INPUT_SENTINEL_KEY
-
-
-def test_request_spatial_input_tool_rejects_bad_mode():
-    from trid3nt_harness.inputs.gate.spatial_input_tool import (
-        SPATIAL_INPUT_SENTINEL_KEY,
-        request_spatial_input,
-    )
-
-    out = asyncio.run(request_spatial_input(mode="freehand"))
-    assert out["status"] == "error"
-    assert out["error_code"] == "SPATIAL_INPUT_PARAMS_INVALID"
-    assert SPATIAL_INPUT_SENTINEL_KEY not in out
 
 
 
 
-def test_a_drawing_of_mesh_constraints_and_a_breach_is_accepted_and_routed():
-    """Each drawn constraint comes back as the mesh_op call that imposes it, and
-    the breach line as the line the breach composite writes."""
-    ridge = [[-85.305, 35.045], [-85.300, 35.050]]
-    box = [[[-85.31, 35.04], [-85.29, 35.04], [-85.29, 35.06], [-85.31, 35.06],
-            [-85.31, 35.04]]]
 
-    def feat(role, kind, coords, **props):
-        return {"type": "Feature", "geometry": {"type": kind, "coordinates": coords},
-                "properties": {"role": role, **props}}
 
-    resp = SpatialInputResponsePayload.model_construct(
-        request_id=new_ulid(), geometry_type="vector_draw", coordinates=None,
-        features={"type": "FeatureCollection", "features": [
-            feat("breakline", "LineString", ridge),
-            feat("refine_region", "Polygon", box, target_size_m=20.0),
-            feat("boundary", "LineString", ridge, boundary_type="outflow"),
-            feat("breach", "LineString", ridge)]},
-        cancelled=False)
-    r = _spatial_response_to_result(resp)
-    assert r["status"] == "ok"
-    assert [op["fn"] for op in r["mesh_ops"]] == [
-        "set_obstacle", "set_region_size", "set_boundary_roles"]
-    assert r["breach_lines"] == [ridge]
+
+
+
+

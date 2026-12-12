@@ -48,7 +48,6 @@ CORE_FLOOR: frozenset[str] = frozenset(
         "find_sources",
         "fetch",
         "search_tools",
-        "request_spatial_input",
         "generate_chart",
     }
 )

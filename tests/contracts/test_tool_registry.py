@@ -75,7 +75,7 @@ def test_atomic_tool_metadata_rejects_uncacheable_with_static_class() -> None:
     """cacheable=False + ttl_class='static-30d' is inconsistent."""
     with pytest.raises(ValidationError) as exc_info:
         AtomicToolMetadata(
-            name="request_spatial_input",
+            name="interactive_probe",
             ttl_class="static-30d",
             cacheable=False,
         )
@@ -106,7 +106,7 @@ def test_atomic_tool_metadata_rejects_cacheable_without_source_class() -> None:
 def test_atomic_tool_metadata_uncacheable_omits_source_class() -> None:
     """uncacheable tool: source_class MAY be None / omitted."""
     meta = AtomicToolMetadata(
-        name="request_spatial_input",
+        name="interactive_probe",
         ttl_class="live-no-cache",
         cacheable=False,
     )
@@ -283,7 +283,7 @@ def test_engine_tier_default_none_general() -> None:
 
     # Uncacheable path also defaults the two new fields.
     meta_uncacheable = AtomicToolMetadata(
-        name="request_spatial_input",
+        name="interactive_probe",
         ttl_class="live-no-cache",
         cacheable=False,
     )

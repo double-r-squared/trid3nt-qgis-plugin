@@ -31,7 +31,6 @@ MULTI_STEP = [
     ("run the dye release in the river and then read the run diagnostics", ["telemac_dye_release", "read_run_diagnostics"]),
     ("build a mesh for the harbor and then refine it near the breakwater", ["build_mesh", "mesh_op"]),
     ("fetch the polygons then clip the polygon layer to this mask", ["find_sources", "native:clip"]),
-    ("geocode the Port of Houston and then draw an area for me to confirm", ["geocode_location", "request_spatial_input"]),
     ("simulate a contaminant plume in the aquifer and then make a chart of the concentration at the well", ["modflow_plume", "generate_chart"]),
     ("fetch the wind and current data then run an oil spill simulation", ["find_sources", "telemac_oil_spill"]),
     ("run the maintenance dredging of the channel and then rename the result layer", ["telemac_channel_dredging", "restyle_layer"]),

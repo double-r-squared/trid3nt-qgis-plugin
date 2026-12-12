@@ -15,7 +15,6 @@ user said.
 | `draw_input.py` | The DRAW gate: one declared param's value asked for on the canvas. |
 | `input_review.py` | The two-mode review gate - `auto` proceeds at once, `user_gated` presents the card. |
 | `pending.py` | The gate's owner-checked pending-reply registries: one per kind of card reply (confirmation, draw, tool choice), each refusing a reply from another session. |
-| `spatial_input_tool.py` | The draw gate's tool face: `request_spatial_input`, the registered tool that raises the gate. |
 | `spatial_roles.py` | The drawn-geometry role vocabulary and its parser - structural only. |
 
 ## Subfolders

@@ -164,8 +164,8 @@ row, counted only over the waterbodies left out for the mesh's resolution: a pol
 inside one solved cell, or inside a cell another lake holds; a lake left out for its stage is not counted, a finer mesh does not
 change it): "N waterbodies are smaller than the mesh resolves and not placed; refine toward the waterbodies layer:
 mesh_op(fn='set_region_size', geometry=<waterbodies layer>, edge_length_m=<edge, m>)". The user states the refinement, on the
-mesh they build and supply; nothing refines automatically. `set_region_size` is the one refine word of every mesher (a drawn
-refine region emits it too): triangle and voronoi expand it to `add_polygon` on each polygon's outline (clipped to the domain)
+mesh they build and supply; nothing refines automatically. `set_region_size` is the one refine word of every mesher:
+triangle and voronoi expand it to `add_polygon` on each polygon's outline (clipped to the domain)
 and `add_region` at its representative point with `maximum_area` the edge squared, and the build gains Triangle's bare `-a`
 switch, without which a region's area is ignored under the build's global `maximum_area`; gridgen expands it to
 `add_refinement_features(polygon, level)` with the level that halves the finest base cell down to the edge (an edge the base

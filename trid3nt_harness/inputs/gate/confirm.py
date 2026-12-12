@@ -11,14 +11,13 @@ import logging
 from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload, PayloadWarningEnvelopePayload
 from trid3nt_contracts.processing_contracts import CodeExecRequestPayload
-from trid3nt_contracts.ws import ErrorPayload, SpatialInputResponsePayload
+from trid3nt_contracts.ws import ErrorPayload
 from trid3nt.entries import entry_named
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt_harness.inputs.gate.cards import _build_spatial_input_request_payload, _get_hard_cap_mb, _get_warning_threshold_mb, _resolve_payload_estimator, _spatial_response_to_result
-from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS, _PENDING_SPATIAL_INPUTS
-from trid3nt_harness.inputs.gate.spatial_input_tool import SPATIAL_INPUT_SENTINEL_KEY
+from trid3nt_harness.inputs.gate.cards import _get_hard_cap_mb, _get_warning_threshold_mb, _resolve_payload_estimator
+from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS
 from trid3nt.settings import setting
-from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError, SpatialInputInvalidResponseError
+from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError
 from typing import Any, Awaitable, Callable
 from websockets.asyncio.server import ServerConnection
 
@@ -338,130 +337,3 @@ async def approve_session_code(emitter, code: str, rationale: str | None) -> str
     if not allowed:
         raise CodeExecConfirmationCancelledError(result["code_exec_id"])
     return result["code_exec_id"]
-
-# The LLM-facing tool returns a sentinel the turn loop replaces with the parsed drawn
-# geometry; the websocket pause/resume lives here, where the live socket and the session
-# future registry are reachable.
-
-async def _emit_spatial_input_and_wait(
-    websocket: ServerConnection,
-    state: Any,
-    payload: "SpatialInputRequestPayload",
-) -> "SpatialInputResponsePayload | None":
-    """Emit a ``spatial-input-request`` and await ``spatial-input-response``.
-
-    ``None`` on timeout; the caller turns that into a typed "nothing drawn"."""
-    logger.info(
-        "spatial-input-request emitted session=%s mode=%s request_id=%s",
-        state.session_id,
-        payload.mode,
-        payload.request_id,
-    )
-
-    try:
-        # Session-scoped, so a reply arriving on a sibling connection after a
-        # double-mount or a reconnect still resolves it.
-        response: SpatialInputResponsePayload = await _PENDING_SPATIAL_INPUTS.park(
-            state.session_id, payload.request_id,
-            lambda: _send(websocket, state.session_id,
-                "spatial-input-request", payload),
-            _gate_wait_timeout())
-    except asyncio.TimeoutError:
-        logger.info(
-            "spatial-input-request timeout session=%s request_id=%s; "
-            "no geometry drawn",
-            state.session_id,
-            payload.request_id,
-        )
-        return None
-    except SpatialInputInvalidResponseError:
-        # The user's reply ARRIVED but failed structural validation (e.g. a feature
-        # carrying an unknown role). The inbound handler failed the future eagerly, so this
-        # wakes in-band, not after the read TTL; re-raised for the typed error result.
-        logger.info(
-            "spatial-input-request invalid-response session=%s request_id=%s; "
-            "resolving turn with typed error (not timeout path)",
-            state.session_id,
-            payload.request_id,
-        )
-        raise
-
-    logger.info(
-        "spatial-input-response received session=%s request_id=%s "
-        "cancelled=%s geometry_type=%s",
-        state.session_id,
-        payload.request_id,
-        response.cancelled,
-        response.geometry_type,
-    )
-    return response
-
-async def _handle_request_spatial_input(
-    websocket: ServerConnection,
-    state: Any,
-    call_args: dict[str, Any],
-) -> dict[str, Any]:
-    """Drive one ``request_spatial_input`` turn-pause and return the LLM result.
-
-    Never raises: no client, an invalid reply, a timeout and a cancellation all become a typed result."""
-    if state.emitter is None:
-        # No interactive surface bound (e.g. headless eval). Honest typed error.
-        return {
-            "status": "error",
-            "error_code": "SPATIAL_INPUT_NO_CLIENT",
-            "error_message": (
-                "No interactive map client is connected, so the user cannot "
-                "draw. Proceed without a drawn AOI, or ask the user to "
-                "provide a bbox in text."
-            ),
-        }
-    request_id = new_ulid()
-    payload = _build_spatial_input_request_payload(
-        request_id=request_id, call_args=call_args
-    )
-    if payload is None:
-        return {
-            "status": "error",
-            "error_code": "SPATIAL_INPUT_PARAMS_INVALID",
-            "error_message": (
-                "Could not build a valid spatial-input request from the given "
-                "mode/title/description."
-            ),
-        }
-    try:
-        response = await _emit_spatial_input_and_wait(websocket, state, payload)
-    except asyncio.CancelledError:
-        raise
-    except SpatialInputInvalidResponseError as exc:
-        # A malformed drawn FeatureCollection degrades to a TYPED error result, never a
-        # silent success and never a hung turn that reads as a timeout.
-        logger.info(
-            "spatial-input invalid-response session=%s request_id=%s code=%s",
-            state.session_id,
-            request_id,
-            exc.error_code,
-        )
-        return {
-            "status": "error",
-            "error_code": exc.error_code,
-            "error_message": (
-                f"The drawn geometry could not be used: {exc.error_message}. "
-                f"Ask the user to redraw; do not fabricate an AOI."
-            ),
-        }
-    except Exception:  # noqa: BLE001 -- degrade to a typed result, never crash
-        logger.warning(
-            "spatial-input emit/wait failed session=%s request_id=%s",
-            state.session_id,
-            request_id,
-            exc_info=True,
-        )
-        return {
-            "status": "error",
-            "error_code": "SPATIAL_INPUT_FAILED",
-            "error_message": (
-                "The spatial-input request failed unexpectedly; no geometry was "
-                "received. Do not fabricate an AOI."
-            ),
-        }
-    return _spatial_response_to_result(response)

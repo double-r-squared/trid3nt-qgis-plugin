@@ -8,26 +8,18 @@ degrading to a timeout minutes later. The wall-clock budget is asserted."""
 from __future__ import annotations
 
 import asyncio
-import time
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from trid3nt_server import server
-from trid3nt_harness.inputs.gate.cards.spatial_input import (
-    _spatial_response_to_result,
-)
 from trid3nt_server.server import (
     SessionState,
     SpatialInputInvalidResponseError,
-    _emit_spatial_input_and_wait,
-    _handle_request_spatial_input,
 )
 from trid3nt_contracts.common import new_ulid
 from trid3nt_harness.inputs.gate.pending import _PENDING_SPATIAL_INPUTS
 from trid3nt_contracts.ws import (
-    SpatialInputRequestPayload,
     SpatialInputResponsePayload,
 )
 
@@ -80,132 +72,8 @@ def test_an_unknown_role_fails_model_validate():
 # future PROMPTLY with a typed error — NOT via the ~300s timeout path.
 
 
-def test_invalid_response_resolves_pending_future_promptly_not_via_timeout():
-    """The awaiting ``_emit_spatial_input_and_wait`` wakes IN-BAND with a typed
-    error the instant the invalid response is failed — wall-clock budget FAR
-    under the 300s read TTL (proving we did NOT drain default_timeout_seconds)."""
-
-    async def _run() -> tuple[SpatialInputInvalidResponseError, float]:
-        ws = _MockWebSocket()
-        state = SessionState(session_id=new_ulid())
-        req_id = new_ulid()
-        payload = SpatialInputRequestPayload(
-            request_id=req_id,
-            mode="vector_draw",
-            title="Draw the flood walls",
-            description="Outline the AOI and place walls / flap gates.",
-            # A LONG TTL: if the fix regressed and we fell through to the
-            # timeout path, this test would take ~300s. We assert it does NOT.
-            default_timeout_seconds=300,
-        )
-        handler = asyncio.create_task(
-            _emit_spatial_input_and_wait(ws, state, payload)
-        )
-        # Let the request emit + the pending future register.
-        for _ in range(500):
-            await asyncio.sleep(0)
-            if _PENDING_SPATIAL_INPUTS.get(req_id) is not None:
-                break
-        assert _PENDING_SPATIAL_INPUTS.get(req_id) is not None, (
-            "the pending spatial-input future must be registered"
-        )
-
-        # Simulate exactly what the WS handler now does on a malformed reply:
-        # model_validate raises, we extract request_id from the raw payload,
-        # then FAIL the pending future eagerly.
-        pd = _unknown_role_payload_dict(req_id)
-        try:
-            SpatialInputResponsePayload.model_validate(pd)
-            pytest.fail("an unknown role should have failed validation")
-        except ValidationError as ve:
-            err_msg = ve.errors()[0]["msg"]
-
-        t0 = time.monotonic()
-        failed = _PENDING_SPATIAL_INPUTS.fail(
-            state.session_id, req_id, SpatialInputInvalidResponseError("SPATIAL_INPUT_BAD_ROLE", err_msg)
-        )
-        assert failed is True, "a live pending future must be failed"
-
-        # The awaiting coroutine must now raise the typed error PROMPTLY.
-        with pytest.raises(SpatialInputInvalidResponseError) as ei:
-            await asyncio.wait_for(handler, timeout=5.0)
-        elapsed = time.monotonic() - t0
-        return ei.value, elapsed
-
-    exc, elapsed = asyncio.run(_run())
-    assert exc.error_code == "SPATIAL_INPUT_BAD_ROLE"
-    assert "role" in exc.error_message
-    # PROMPT: nowhere near the 300s timeout TTL. Generous CI budget of 5s; the
-    # real resolve is sub-millisecond. The point is "NOT the ~300s timeout path".
-    assert elapsed < 5.0, (
-        f"future resolved in {elapsed:.3f}s — must be prompt, not the "
-        f"~300s timeout path"
-    )
-    # And the registry is cleaned up (no leak).
-    assert not _PENDING_SPATIAL_INPUTS
 
 
-def test_handle_request_spatial_input_returns_typed_error_on_invalid_reply():
-    """End to end through the tool entry point: an invalid reply is a TYPED error.
-
-    Never a silent success or a fabricated geometry, and promptly rather than after
-    the default timeout."""
-
-    async def _run() -> tuple[dict[str, Any], float]:
-        ws = _MockWebSocket()
-        state = SessionState(session_id=new_ulid())
-        # _handle_request_spatial_input requires a bound emitter (else it short
-        # -circuits to SPATIAL_INPUT_NO_CLIENT). A truthy sentinel is enough —
-        # the emit path uses the websocket.send, not the emitter, for the prompt.
-        state.emitter = object()  # type: ignore[assignment]
-
-        handler = asyncio.create_task(
-            _handle_request_spatial_input(
-                ws,
-                state,
-                {
-                    "mode": "vector_draw",
-                    "title": "Draw the flood walls",
-                    "description": "Outline the AOI.",
-                    "default_timeout_seconds": 300,  # long TTL — must NOT be hit
-                },
-            )
-        )
-
-        # Wait for the request to emit + the pending future to register, then
-        # capture the server-minted request_id from the registry.
-        req_id = None
-        for _ in range(500):
-            await asyncio.sleep(0)
-            keys = list(_PENDING_SPATIAL_INPUTS.keys())
-            if keys:
-                req_id = keys[0]
-                break
-        assert req_id is not None, "the pending spatial-input future must register"
-
-        pd = _unknown_role_payload_dict(req_id)
-        try:
-            SpatialInputResponsePayload.model_validate(pd)
-            pytest.fail("an unknown role should have failed validation")
-        except ValidationError as ve:
-            err_msg = ve.errors()[0]["msg"]
-
-        t0 = time.monotonic()
-        assert _PENDING_SPATIAL_INPUTS.fail(
-            state.session_id, req_id, SpatialInputInvalidResponseError("SPATIAL_INPUT_BAD_ROLE", err_msg)
-        )
-        result = await asyncio.wait_for(handler, timeout=5.0)
-        elapsed = time.monotonic() - t0
-        return result, elapsed
-
-    result, elapsed = asyncio.run(_run())
-    assert result["status"] == "error"
-    assert result["error_code"] == "SPATIAL_INPUT_BAD_ROLE"
-    # Honesty floor: NO fabricated geometry on an error result.
-    assert "aoi_bbox" not in result
-    assert "points" not in result
-    # PROMPT, not the timeout path.
-    assert elapsed < 5.0, f"resolved in {elapsed:.3f}s — must not be the TTL path"
 
 
 # Safety: a malformed reply that carries NO resolvable request_id must NOT

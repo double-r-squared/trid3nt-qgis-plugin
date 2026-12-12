@@ -7,19 +7,15 @@ in the terrain-profile consumer; an invalid purpose is a typed param error."""
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 import pytest
 
-from trid3nt_harness.inputs.gate.cards.spatial_input import _spatial_response_to_result
 from trid3nt_harness.inputs.gate.spatial_roles import (
     SpatialInputParseError,
     parse_drawn_roles,
     split_features_by_role,
 )
-from trid3nt_contracts.common import new_ulid
-from trid3nt_contracts.ws import SpatialInputResponsePayload
 
 
 
@@ -97,133 +93,21 @@ def test_line_and_aoi_coexist():
 
 
 
-def test_response_neutral_line_carries_line_and_linestring():
-    resp = SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        geometry_type="vector_draw",
-        features=_line_fc(),
-    )
-    result = _spatial_response_to_result(resp)
-    assert result["status"] == "ok"
-    assert result["geometry_type"] == "vector_draw"
-    assert result["n_lines"] == 1
-    # the bare vertex list...
-    assert result["line"] == [[-85.31, 35.04], [-85.30, 35.05], [-85.29, 35.06]]
-    # ...and the GeoJSON LineString, both present.
-    assert result["linestring"]["type"] == "LineString"
-    assert result["linestring"]["coordinates"] == result["line"]
 
 
-def test_response_aoi_flow_has_no_line_keys():
-    """An AOI-only vector_draw response carries NO line keys."""
-    aoi_fc = {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {"role": "aoi"},
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[[-85.31, 35.04], [-85.29, 35.04],
-                                     [-85.29, 35.06], [-85.31, 35.04]]],
-                },
-            }
-        ],
-    }
-    resp = SpatialInputResponsePayload(
-        request_id=new_ulid(), geometry_type="vector_draw", features=aoi_fc
-    )
-    result = _spatial_response_to_result(resp)
-    assert result["status"] == "ok"
-    assert result["n_aoi"] == 1
-    assert result["n_lines"] == 0
-    assert "line" not in result and "linestring" not in result
 
 
 # 3. The surfaced line geometry resolves in the LINE slot's own ingestion,
 # which is what every question that follows a line reads it through.
 
 
-def test_surfaced_line_feeds_the_line_slot():
-    from trid3nt.inputs.line import line as _resolve_line_coords
-
-    resp = SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        geometry_type="vector_draw",
-        features=_line_fc(),
-    )
-    result = _spatial_response_to_result(resp)
-    # both the bare list and the GeoJSON LineString resolve in the tool.
-    coords = [[-85.31, 35.04], [-85.30, 35.05], [-85.29, 35.06]]
-    assert _resolve_line_coords(result["line"])["coordinates"] == coords
-    assert _resolve_line_coords(result["linestring"])["coordinates"] == coords
 
 
 
 
-def test_tool_rides_purpose_line_in_sentinel():
-    from trid3nt_harness.inputs.gate.spatial_input_tool import (
-        SPATIAL_INPUT_SENTINEL_KEY,
-        request_spatial_input,
-    )
-
-    out = asyncio.run(
-        request_spatial_input(
-            mode="vector_draw",
-            purpose="line",
-            title="Draw the profile line",
-            description="Draw a line for the elevation profile.",
-        )
-    )
-    assert out.get(SPATIAL_INPUT_SENTINEL_KEY) is True
-    assert out["mode"] == "vector_draw"
-    assert out["purpose"] == "line"
 
 
-def test_tool_default_purpose_is_aoi():
-    """Omitting `purpose` defaults to the generic area selection."""
-    from trid3nt_harness.inputs.gate.spatial_input_tool import request_spatial_input
-
-    out = asyncio.run(
-        request_spatial_input(mode="vector_draw", title="Draw", description="x")
-    )
-    assert out["purpose"] == "aoi"
 
 
-def test_tool_rejects_bad_purpose():
-    from trid3nt_harness.inputs.gate.spatial_input_tool import (
-        SPATIAL_INPUT_SENTINEL_KEY,
-        request_spatial_input,
-    )
-
-    out = asyncio.run(
-        request_spatial_input(mode="vector_draw", purpose="freehand")
-    )
-    assert out["status"] == "error"
-    assert out["error_code"] == "SPATIAL_INPUT_PARAMS_INVALID"
-    assert SPATIAL_INPUT_SENTINEL_KEY not in out
 
 
-def test_tool_rides_purpose_aoi_in_sentinel():
-    """purpose='aoi' is accepted and the emitted sentinel carries purpose='aoi'."""
-    from trid3nt_harness.inputs.gate.spatial_input_tool import (
-        SPATIAL_INPUT_SENTINEL_KEY,
-        request_spatial_input,
-    )
-
-    out = asyncio.run(
-        request_spatial_input(
-            mode="vector_draw",
-            purpose="aoi",
-            title="Draw the study area",
-            description="Draw a rectangle or polygon over the region to analyse.",
-        )
-    )
-    # Must succeed (sentinel, not an error dict).
-    assert out.get(SPATIAL_INPUT_SENTINEL_KEY) is True, (
-        f"expected sentinel, got: {out}"
-    )
-    assert out["mode"] == "vector_draw"
-    assert out["purpose"] == "aoi"
-    # Must NOT return an error.
-    assert "status" not in out or out.get("status") != "error"
