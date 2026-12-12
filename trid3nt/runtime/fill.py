@@ -605,7 +605,7 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
     """Match a class, then CALL the survivors in rank order -> the first answer.
 
     A source holding nothing over this domain, or whose server failed upstream, is dropped and the next takes its turn,
-    ranked again past the list's five rows; a source the run names refuses on an upstream failure, and every survivor
+    ranked again past the list's SOURCE_LIST_ROWS rows; a source the run names refuses on an upstream failure, and every survivor
     failing raises the first failure.
     ``read`` is the slot's own reading, so an unreadable record drops out like an empty one.
     A survivor the fill may not take refuses the input, naming none of them as taken."""
@@ -672,7 +672,7 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
 def _beyond(need: Any, choice: SourceChoice, walked: list[Any],
             ranked: tuple[str, ...]) -> tuple[SourceChoice, tuple[str, ...]]:
     """The list once every row it carries was tried: ranked again over the sources not yet asked, since a list carries
-    five rows and the match ranks every survivor. The same list where no source is left."""
+    SOURCE_LIST_ROWS rows and the match ranks every survivor. The same list where no source is left."""
     if choice.picked:
         return choice, ranked
     asked = {row.fetcher for row in (*walked, *tried_rows(choice))}

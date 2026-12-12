@@ -22,7 +22,7 @@ from trid3nt.render.uri_registry import mint_source_handle
 from trid3nt.settings import setting
 from trid3nt.tools import register_tool
 from trid3nt.runtime.match import (
-    AROUND_PLACE_DEG, RANKED_ROWS, Need, excluded, filled, match, needed, picked_row,
+    AROUND_PLACE_DEG, Need, excluded, filled, match, needed, picked_row,
     remedy, shown_params, sources_with_coverage)
 
 __all__ = ["FIND_SOURCES", "find_sources", "FindSourcesError", "params_line", "window_of"]
@@ -149,7 +149,7 @@ async def _query(text: str, bbox: Sequence[float] | None, lon: float | None,
     floor = max(sims) * (1.0 - float(setting("SOURCE_MARGIN"))) if sims else None
     rows: list[dict[str, Any]] = []
     for at, _score in ranked_docs(text, index):
-        if len(rows) >= RANKED_ROWS:
+        if len(rows) >= int(setting("SOURCE_LIST_ROWS")):
             break
         if floor is not None and sims[at] < floor:
             continue

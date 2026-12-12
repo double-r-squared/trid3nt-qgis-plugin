@@ -440,8 +440,8 @@ class SourceChoice(ContractModel):
 
     slot: str = Field(min_length=1)
     data_class: str = Field(min_length=1)
-    #: Survivors in rank order first, then the excluded, at most five rows.
-    rows: list[SourceOption] = Field(default_factory=list, max_length=5)
+    #: Survivors in rank order first, then the excluded, capped by the SOURCE_LIST_ROWS setting.
+    rows: list[SourceOption] = Field(default_factory=list)
     #: The fetcher that filled the slot; "" on a refusal.
     picked: str = Field(default="", max_length=120)
     sentence: str = Field(default="", max_length=600)

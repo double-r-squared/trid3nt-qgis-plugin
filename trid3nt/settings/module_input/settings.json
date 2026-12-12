@@ -679,6 +679,22 @@
       "source": "TRID3NT engineering default."
     },
     {
+      "keyword": "SOURCE_LIST_ROWS",
+      "identifier": "SOURCE_LIST_ROWS",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "How many ranked sources a source list carries and names; the fall-through still walks every ranked survivor, ranking again past the rows shown.",
+      "rubrique": [
+        "search"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 5,
+      "source": "TRID3NT engineering default."
+    },
+    {
       "keyword": "FETCH_RETRIES",
       "identifier": "FETCH_RETRIES",
       "type": "INTEGER",

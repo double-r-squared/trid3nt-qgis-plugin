@@ -121,3 +121,22 @@ def test_published_image_item_ranks_above_small_survey_item(monkeypatch):
     rows = [(names[1], _surface(0, 10, 1)), (names[0], _surface(0, 10, 10))]
     _, order = ranked_choice(Need(slot='ground', data_class='terrain', aoi=(0, 0, 10, 1)), rows)
     assert order == names
+
+
+def _many(count):
+    return [(f"src{n}", _surface(0, 10, n + 1)) for n in range(count)]
+
+
+def test_a_list_carries_five_rows_by_default():
+    need = Need(slot="ground", data_class="terrain", aoi=(0, 0, 10, 1), lon=5, lat=.5)
+    choice, names = ranked_choice(need, _many(7))
+    assert len(choice.rows) == 5
+    assert len(names) == 7
+
+
+def test_the_list_rows_setting_cuts_the_list_and_every_survivor_stays_ranked(user_settings):
+    user_settings(SOURCE_LIST_ROWS=2)
+    need = Need(slot="ground", data_class="terrain", aoi=(0, 0, 10, 1), lon=5, lat=.5)
+    choice, names = ranked_choice(need, _many(7))
+    assert len(choice.rows) == 2
+    assert len(names) == 7

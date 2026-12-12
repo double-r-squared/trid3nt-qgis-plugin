@@ -108,6 +108,18 @@ def test_the_ranked_list_carries_at_most_five_rows():
     assert len(choice.rows) == 5
 
 
+def test_the_list_rows_setting_cuts_the_list_and_the_walk_still_passes_its_rows(user_settings):
+    user_settings(SOURCE_LIST_ROWS=2)
+    sources = [(f"fetch_{i}", surface(res=float(i + 1))) for i in range(5)]
+    choice = match(bed_need(), sources)
+    assert [row.fetcher for row in choice.rows] == ["fetch_0", "fetch_1"]
+    for fetcher in ("fetch_0", "fetch_1"):
+        choice = dropped_from(choice, fetcher, "held nothing over this domain")
+    assert choice.picked == ""
+    rest = match(bed_need(), [row for row in sources if row[0] not in ("fetch_0", "fetch_1")])
+    assert [row.fetcher for row in rest.rows] == ["fetch_2", "fetch_3"] and rest.picked == "fetch_2"
+
+
 def test_a_place_no_source_reaches_refuses_naming_what_each_filter_excluded():
     choice = match(bed_need(), [("fetch_europe", surface(rings=EUROPE,
                                                          note="Europe only"))])

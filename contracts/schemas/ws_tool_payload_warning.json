@@ -371,7 +371,6 @@
           "items": {
             "$ref": "#/$defs/SourceOption"
           },
-          "maxItems": 5,
           "title": "Rows",
           "type": "array"
         },

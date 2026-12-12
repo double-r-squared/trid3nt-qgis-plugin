@@ -98,10 +98,8 @@ def test_every_source_with_phrasings_is_in_the_top_three_of_at_least_one_of_them
 
 
 def test_every_source_is_among_the_rows_its_own_name_returns(registry, source_index):
-    from trid3nt.runtime.match import RANKED_ROWS
-
     wrong = [name for name in source_index.tool_names
-             if name not in _ranked(name, source_index)[:RANKED_ROWS]]
+             if name not in _ranked(name, source_index)[:5]]
     assert not wrong, f"names that do not find their source among the rows returned: {wrong}"
 
 

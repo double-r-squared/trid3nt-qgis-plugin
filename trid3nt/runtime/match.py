@@ -27,18 +27,15 @@ from trid3nt.assist.ports import Port
 from trid3nt.assist.ranker import rank, same_rank
 from trid3nt.inputs.instant import instant_or_none
 from trid3nt.runtime.errors import DeclarationError
+from trid3nt.settings import setting
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["HELD_NOTHING", "UPSTREAM_FAILED", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need", "RANKED_ROWS",
+__all__ = ["HELD_NOTHING", "UPSTREAM_FAILED", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need",
            "ask_for", "base_ask", "covered_sources", "dropped_from", "excluded", "fact_key", "filled",
            "match", "needed", "picked_row", "remedy", "shown_params", "sources_with_coverage",
            "unreached", "window_params"]
 
-#: How many rows the ranked list carries. Five: enough for the facts to be
-#: comparable in one read, few enough that a model answering with a row number
-#: is choosing rather than scanning.
-RANKED_ROWS = 5
 _NAMED_EXCLUSIONS = 3
 #: The characters a ``SourceChoice`` sentence may carry.
 _SENTENCE_CHARS = 600
@@ -169,7 +166,7 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
     if need.pick:
         survivors = _named_first(need, survivors, dropped)
         tie = False
-    ranked = (survivors + dropped)[:RANKED_ROWS]
+    ranked = (survivors + dropped)[:int(setting("SOURCE_LIST_ROWS"))]
     picked = survivors[0].fetcher if survivors else ""
     return SourceChoice(
         slot=need.slot, data_class=need.data_class, rows=ranked, picked=picked,
@@ -225,7 +222,7 @@ def tried_rows(choice: SourceChoice) -> list[SourceOption]:
 
 def resumed(earlier: Sequence[SourceOption], rest: SourceChoice) -> SourceChoice:
     """The list that takes over once every row of the one walked was tried: ``rest``, ranked over the sources not yet
-    asked (the list carries five rows), its sentence naming what was tried."""
+    asked (the list carries SOURCE_LIST_ROWS rows), its sentence naming what was tried."""
     return rest.model_copy(update={"sentence": _probe_sentence(rest, earlier, "", rest.picked)})
 
 

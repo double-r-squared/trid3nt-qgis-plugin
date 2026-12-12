@@ -231,6 +231,13 @@
         1
       ]
     },
+    "SOURCE_LIST_ROWS": {
+      "unit": "rows",
+      "bounds": [
+        1,
+        1000000000000.0
+      ]
+    },
     "TOOL_RETRIEVAL_K": {
       "unit": "tools",
       "bounds": [
