@@ -13,16 +13,12 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .common import ContractModel
-from .gate_spec import GateKind, GateSpec, LeverSpec
 
 __all__ = [
     "TTLClass",
     "TTL_CLASSES",
     "EngineTier",
     "AtomicToolMetadata",
-    "GateKind",
-    "GateSpec",
-    "LeverSpec",
 ]
 
 
@@ -68,16 +64,6 @@ class AtomicToolMetadata(ContractModel):
 
     engine: str | None = Field(default=None, description="Owning engine slug, when declared.")
     tier: EngineTier = Field(default="general", description="A general tool or a template.")
-
-    # A consequential run or heavy fetch declares its confirm gate here; presence is the one membership signal. None is un-gated.
-    gate_spec: GateSpec | None = Field(
-        default=None,
-        description=(
-            "Declared confirm gate. Presence is the server gate engine's "
-            "membership signal; names the pure estimate/pin providers + the card's "
-            "levers. None (default) for every un-gated tool."
-        ),
-    )
 
     @model_validator(mode="after")
     def _validate_cacheable_consistency(self) -> AtomicToolMetadata:

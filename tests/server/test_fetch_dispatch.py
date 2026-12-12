@@ -43,14 +43,10 @@ def world(monkeypatch):
     from trid3nt_server.server.dispatch import emitter
 
     reset_uri_registries_for_tests()
-    asked: dict[str, list] = {"fn": [], "payload": [], "gate": [], "reuse": [], "seam": []}
+    asked: dict[str, list] = {"fn": [], "payload": [], "reuse": [], "seam": []}
 
     async def payload(ws, state, tool_name, params):
         asked["payload"].append((tool_name, dict(params)))
-        return True, params
-
-    async def gate(ws, state, tool_name, params):
-        asked["gate"].append((tool_name, dict(params)))
         return True, params
 
     def reuse(state, tool_name, params):
@@ -58,7 +54,6 @@ def world(monkeypatch):
         return None
 
     monkeypatch.setattr(confirm, "_maybe_gate_on_payload_warning", payload)
-    monkeypatch.setattr(confirm, "_gate_on_solver_confirm", gate)
     monkeypatch.setattr(emitter, "_reusable_fetch_layer", reuse)
     from trid3nt.render import layer_uri_emit
 

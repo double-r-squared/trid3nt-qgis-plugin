@@ -12,7 +12,7 @@ cancel raises (`UserDeclinedError`). Importing `trid3nt_harness` registers this
 folder's machine there, so the daemon asks exactly as below. With nothing
 registered nothing asks: `auto` proceeds with every input labeled, and a review
 that would ask refuses `NO_SESSION` by name, at the fill for a workflow. The
-confirm engine (`confirm.py`) sends its cards through the one send the daemon
+gate machine (`confirm.py`) sends its cards through the one send the daemon
 registers (`register_wire`); the harness imports nothing of the daemon.
 
 ## One gate machine

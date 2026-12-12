@@ -1,4 +1,4 @@
-"""The confirm engine and the user-decision gates that park a turn on a card.
+"""The user-decision gates that park a turn on a card: the payload warning and the code approval.
 
 Each blocks on a future the inbound confirmation handler resolves; a wait that runs out
 resolves the parked call with a typed error rather than hanging it.
@@ -9,14 +9,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from trid3nt_contracts import new_ulid, now_utc
-from trid3nt_contracts.gate_spec import GateSpec
 from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload, PayloadWarningEnvelopePayload
 from trid3nt_contracts.processing_contracts import CodeExecRequestPayload
 from trid3nt_contracts.ws import ErrorPayload, SpatialInputResponsePayload
-from trid3nt.entries import CATALOGS, entry_named
+from trid3nt.entries import entry_named
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt_harness.inputs.gate.cards import _build_spatial_input_request_payload, _get_hard_cap_mb, _get_warning_threshold_mb, _resolve_payload_estimator, _spatial_response_to_result
-from trid3nt.inputs.card_estimate import call_provider
 from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS, _PENDING_SPATIAL_INPUTS
 from trid3nt_harness.inputs.gate.spatial_input_tool import SPATIAL_INPUT_SENTINEL_KEY
 from trid3nt.settings import setting
@@ -56,28 +54,6 @@ def _code_exec_approval_timeout_s() -> float:
     An expired card raises ``CodeExecApprovalTimeoutError`` so the turn completes honestly."""
     return setting("CODE_EXEC_APPROVAL_TIMEOUT_S")
 
-# Gate membership is DERIVED: a tool's ``GateSpec`` on its ``AtomicToolMetadata`` is the
-# one signal; a solver gate strips a model-supplied ``confirmed`` before gating and injects
-# it only on an explicit proceed.
-
-
-def _gate_spec_for(tool_name: str) -> "GateSpec | None":
-    """The declared :class:`GateSpec` for ``tool_name``, or ``None`` if un-gated."""
-    entry = TOOL_REGISTRY.get(tool_name) or entry_named(tool_name)
-    if entry is None:
-        return None
-    return entry.metadata.gate_spec
-
-def _confirm_tools_by_kind(kind: str) -> "frozenset[str]":
-    """Registry-derived confirm-gate membership for one ``kind``, computed on read so import order cannot leave it partial."""
-    return frozenset(
-        name
-        for registry in (TOOL_REGISTRY, CATALOGS["source"])
-        for name, entry in registry.items()
-        if entry.metadata.gate_spec is not None
-        and entry.metadata.gate_spec.kind == kind
-    )
-
 # User-decision gates must NOT expire: the user owns the machine, so a gate waits
 # indefinitely; 24h is the finite stand-in, so an abandoned process still unwinds its futures.
 _LOCAL_GATE_TIMEOUT_SECONDS: int = 24 * 3600
@@ -95,165 +71,6 @@ def _gate_wait_timeout() -> float:
     if GATE_WAIT_CAP_S is not None:
         return min(effective, GATE_WAIT_CAP_S)
     return effective
-
-async def _gate_on_confirm(
-    websocket: ServerConnection,
-    state: Any,
-    tool_name: str,
-    params: dict,
-    gate_spec: GateSpec,
-    _warning_id_out: dict[str, str] | None = None,
-) -> tuple[bool, dict]:
-    """The ONE gate engine, driven by a tool's declared ``GateSpec``.
-
-    Fail-OPEN on an estimate fault or a ``None`` envelope; fail-CLOSED on an explicit
-    cancel, and on a deadline nobody answered, which RAISES."""
-    # Build the confirm card via the tool's declared ESTIMATE provider, a pure function
-    # named by dotted path and imported lazily. Any failure fails OPEN: the gate must
-    # never mask a parameter problem behind a confusing card.
-    try:
-        estimate = await call_provider(
-            gate_spec.estimate_provider,
-            params,
-            tool_name=tool_name,
-            # A provider that paints a layer before its card reads the emitter;
-            # every other one ignores it. getattr so a minimal/headless state
-            # without an emitter still gates.
-            emitter=getattr(state, "emitter", None),
-        )
-    except Exception:  # noqa: BLE001 -- never mask param errors with a gate
-        logger.warning(
-            "confirm gate could not build the card for %s; falling through so "
-            "the tool raises its typed error",
-            tool_name,
-            exc_info=True,
-        )
-        return True, params
-
-    if estimate.envelope is None:
-        # Estimate provider signalled NO gate needed (mrlc.nlcd already at
-        # its native grid): dispatch as-is.
-        return True, params
-
-    envelope = estimate.envelope
-    warning_id = envelope.warning_id
-    if _warning_id_out is not None:
-        # A real gate is about to be sent, so the caller may memoize whatever decision
-        # comes back (proceed/narrow_scope only; a cancel raises before the caller's
-        # write site is reached). Unset on every fail-open return above.
-        _warning_id_out["warning_id"] = warning_id
-    logger.info(
-        "confirm gate emitted session=%s tool=%s warning_id=%s kind=%s",
-        state.session_id,
-        tool_name,
-        warning_id,
-        gate_spec.kind,
-    )
-
-    wait_s = _gate_wait_timeout()
-    try:
-        decision_payload: PayloadConfirmationEnvelopePayload = (
-            await _PENDING_CONFIRMATIONS.park(
-                state.session_id, warning_id,
-                lambda: _send(websocket, state.session_id,
-                    "tool-payload-warning", envelope),
-                wait_s))
-    except asyncio.TimeoutError:
-        logger.warning(
-            "confirm gate timeout session=%s tool=%s warning_id=%s",
-            state.session_id,
-            tool_name,
-            warning_id,
-        )
-        await _send_error(
-            websocket,
-            state.session_id,
-            "CONFIRMATION_TIMEOUT",
-            f"{tool_name} parameter-confirmation gate timed out; "
-            "the solver did not run",
-        )
-        # Nobody answered, which is nobody's decision: the typed timeout keeps
-        # the call fail-closed while reading to the model as the card expiring,
-        # never as the user declining it.
-        raise GateConfirmationTimeoutError(
-            "parameter-confirmation card", tool_name, wait_s
-        ) from None
-
-    logger.info(
-        "confirm decision session=%s tool=%s warning_id=%s decision=%s",
-        state.session_id,
-        tool_name,
-        warning_id,
-        decision_payload.decision,
-    )
-
-    if decision_payload.decision == "cancel":
-        # Explicit cancel: fail-closed (no run). The wire carries the gate's OWN
-        # code, so a client tells a declined card from any other cancellation.
-        await _send_error(
-            websocket,
-            state.session_id,
-            "SOLVER_CONFIRMATION_CANCELLED",
-            f"{tool_name} declined by user "
-            f"(decision={decision_payload.decision!r}); the solver did not run",
-        )
-        return False, params
-
-    # proceed / narrow_scope. The declared PIN provider owns the approved-params DELTA;
-    # one returning None fails closed (a narrow_scope on a card that offered no override).
-    # With NO pin provider a narrow_scope fails closed and a proceed injects ``confirmed``
-    # for a solver.
-    if gate_spec.pin_provider is not None:
-        delta = await call_provider(
-            gate_spec.pin_provider,
-            decision_payload.decision,
-            decision_payload.revised_args or {},
-            params,
-            estimate.tail_state,
-        )
-        if delta is None:
-            await _send_error(
-                websocket,
-                state.session_id,
-                "SOLVER_CONFIRMATION_CANCELLED",
-                f"{tool_name} declined by user "
-                f"(decision={decision_payload.decision!r}); the solver did not run",
-            )
-            return False, params
-        return True, {**params, **delta}
-
-    if decision_payload.decision == "narrow_scope":
-        # A lever-less gate never advertised narrow_scope -> fail-closed.
-        await _send_error(
-            websocket,
-            state.session_id,
-            "SOLVER_CONFIRMATION_CANCELLED",
-            f"{tool_name} declined by user "
-            f"(decision={decision_payload.decision!r}); the solver did not run",
-        )
-        return False, params
-
-    approved = dict(params)
-    if gate_spec.kind == "solver":
-        approved["confirmed"] = True
-    return True, approved
-
-async def _gate_on_solver_confirm(
-    websocket: ServerConnection,
-    state: Any,
-    tool_name: str,
-    params: dict,
-    _warning_id_out: dict[str, str] | None = None,
-) -> tuple[bool, dict]:
-    """Resolve the tool's ``GateSpec`` and run the engine; an un-gated tool fails open."""
-    gate_spec = _gate_spec_for(tool_name)
-    if gate_spec is None:
-        return True, params
-    return await _gate_on_confirm(
-        websocket, state, tool_name, params, gate_spec,
-        _warning_id_out=_warning_id_out,
-    )
-
 
 async def _maybe_gate_on_payload_warning(
     websocket: ServerConnection,
@@ -648,9 +465,3 @@ async def _handle_request_spatial_input(
             ),
         }
     return _spatial_response_to_result(response)
-
-
-def __getattr__(name: str):
-    if name == "SOLVER_CONFIRM_TOOLS":
-        return _confirm_tools_by_kind("solver")
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

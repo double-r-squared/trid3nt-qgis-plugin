@@ -23,7 +23,6 @@ same standing, and it enters here too.
 | --- | --- |
 | `__init__.py` | The package surface: the kinds and their ingestions. |
 | `aquifer.py` | Canonical aquifer inputs, explicitly typed alternative measures and paired layered conductivity. |
-| `card_estimate.py` | The runtime half of the confirm-card contract: a provider's `CardEstimate`, and the lookup and call of a provider a `GateSpec` names by dotted path. |
 | `chain.py` | Deferred fetch and pipe declarations for a model's data inputs. |
 | `link_values.py` | Formats and typed conversions at data-link boundaries. |
 | `domain.py` | `Domain` - the closed polygon a run is solved over - and `domain`, its ingestion from a drawing, the user's layer, a fetched waterbody or a typed ring; the runs a producer cut its polygon between and the COMPANION geometries it measured beside the polygon (a centerline, an outlet); the outer ring a mesher's extent reads, and the point inside it a nearest-site query ranks against. |

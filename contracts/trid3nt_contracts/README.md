@@ -18,7 +18,6 @@ consumer branches on its discriminator rather than on a string it recognised.
 | `coverage.py` | What a source covers and the ranked list a slot's match makes of it: `Coverage`, `SourceChoice`, `SourceOption`. |
 | `execution.py` | The solver-execution shapes: setup, handle, result, and `LayerURI`. |
 | `export_schemas.py` | Render every contract's JSON Schema into `contracts/schemas`, idempotently. |
-| `gate_spec.py` | The declarative confirm-gate metadata a gated tool carries. |
 | `message.py` | The adapters' message IR: `Message`, `Part`, `ToolCall`, `ToolResponse`, `ToolDeclaration`. |
 | `payload_warning.py` | The payload-warning envelope and its confirmation. |
 | `processing_contracts.py` | The session processing pair - a request the plugin runs in QGIS and its response - and the code approval card in front of a code request. |

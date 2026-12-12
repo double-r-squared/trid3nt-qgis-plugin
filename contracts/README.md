@@ -22,7 +22,6 @@ produces. Pydantic v2 throughout; every model subclasses `ContractModel`
 | `collections` | The persisted session document and its parts, and the sessions TTL config |
 | `source_spec` | `SourceSpec` - the declarative data-router source specification a `source.yaml` validates against |
 | `tool_registry` | `AtomicToolMetadata`, the TTL classes, the retrieval tiers, and the declared resolution ranges |
-| `gate_spec` | The declarative confirm gate a tool carries, and the levers its card offers |
 | `execution` | `ExecutionHandle`, `RunResult`, `LayerURI`, `LegendKey`, and the `LayerURI` result-model subclasses |
 | `publish_manifest` | The typed reader for a worker's `publish_manifest.json` |
 | `export_schemas` | Renders `contracts/schemas/` from the live models |

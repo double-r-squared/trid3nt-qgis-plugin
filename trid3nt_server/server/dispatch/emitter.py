@@ -24,7 +24,7 @@ from trid3nt_server.server.dispatch.results import _run_to_completion_shielded
 from trid3nt_harness.inputs.gate.cards.key_ask import ask_for_key
 from trid3nt_harness.inputs.gate.cards.run_inputs import review_run_inputs
 from trid3nt.credentials.resolver import bind_session, unbind_session
-from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError, PayloadWarningCancelledError, SolverConfirmationCancelledError, UserDeclinedError
+from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError, PayloadWarningCancelledError, UserDeclinedError
 from trid3nt_server.server.errors import ToolNotFoundError
 from trid3nt_server.server.session.case_state import _persist_case_layer_handles, _persist_case_loaded_layers, _turn_case_bbox, _turn_case_id
 from trid3nt_server.server.session.state import SessionState
@@ -275,8 +275,6 @@ async def _invoke_tool_via_emitter(
 async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry: Any, params: dict) -> Any:
     """Apply the dispatch gates and emit transitions for a resolved entry or tool."""
     from trid3nt_harness.inputs.gate.confirm import (
-        _gate_spec_for,
-        _gate_on_solver_confirm,
         _maybe_gate_on_payload_warning,
     )
 
@@ -382,18 +380,6 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
                 "different area or an explicit refresh."
             )
             entry = _ReuseEntry(entry.metadata, _existing)
-
-    # Confirmation-before-consequence, driven by the tool's declared gate spec; membership IS that
-    # spec's presence, never a name set. A model-supplied ``confirmed`` is STRIPPED for a solver
-    # gate (only an explicit user proceed injects it).
-    _gate_spec = _gate_spec_for(tool_name)
-    if _gate_spec is not None and not isinstance(entry, _ReuseEntry):
-        if _gate_spec.kind == "solver":
-            params.pop("confirmed", None)
-        params = await _through_gate(
-            _gate_on_solver_confirm(websocket, state, tool_name, params),
-            lambda _approved: SolverConfirmationCancelledError(tool_name),
-        )
 
     # Layer-handle indirection kills the URI-mangling class: every URI-consuming param resolves
     # through the session registry - a known handle to its registered URI, an exact known URI

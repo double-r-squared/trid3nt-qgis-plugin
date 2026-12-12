@@ -67,24 +67,6 @@ class CodeExecConfirmationCancelledError(UserDeclinedError):
         self.code_exec_id = code_exec_id
 
 
-class SolverConfirmationCancelledError(UserDeclinedError):
-    """Raised when a solver confirm gate denies the dispatch on the user's own
-    answer; a cancel and a narrow_scope the card never offered both fail closed,
-    ``retryable=False``, so the model narrates the decline instead of re-dispatching."""
-
-    error_code: str = "SOLVER_CONFIRMATION_CANCELLED"
-
-    def __init__(self, tool_name: str) -> None:
-        super().__init__(
-            f"{tool_name} declined at the parameter-confirmation gate "
-            "(the user chose 'cancel'); the solver did not run",
-            f"The user declined the parameter-confirmation card for "
-            f"{tool_name}, which asked whether to start the run with the "
-            "parameters it showed. The run did not start.",
-        )
-        self.tool_name = tool_name
-
-
 class SpatialInputInvalidResponseError(Exception):
     """A spatial-input-response arrived but failed structural validation, so the
     paused turn returns a typed error IN-BAND rather than a silent success or a

@@ -26,7 +26,6 @@ from trid3nt_harness.inputs.gate.errors import (
     CodeExecConfirmationCancelledError,
     GateConfirmationTimeoutError,
     PayloadWarningCancelledError,
-    SolverConfirmationCancelledError,
     UserDeclinedError,
 )
 from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
@@ -203,7 +202,7 @@ def test_a_decline_does_not_consume_the_tools_retry_budget() -> None:
     declined past the threshold is still dispatchable."""
     breaker = ToolCircuitBreaker(threshold=2, cooldown_s=600.0)
     for _ in range(5):
-        breaker.record_failure("usgs.three_dep.one_3_arcsec", SolverConfirmationCancelledError("usgs.three_dep.one_3_arcsec"))
+        breaker.record_failure("usgs.three_dep.one_3_arcsec", PayloadWarningCancelledError("usgs.three_dep.one_3_arcsec"))
     assert breaker.is_tripped("usgs.three_dep.one_3_arcsec") is False
 
 
