@@ -139,6 +139,17 @@ def load_spec(data: dict, *, source_hint: str = "<dict>") -> SourceSpec:
     return spec
 
 
+def open_holes(node: Any, where: str = "") -> list[tuple[str, str]]:
+    """``(path, need)`` of every ``{open_hole: need}`` in a parsed row: the place a drafted row states nothing yet."""
+    if isinstance(node, dict):
+        if set(node) == {"open_hole"}:
+            return [(where or "<row>", str(node["open_hole"]))]
+        return [h for key, value in node.items() for h in open_holes(value, f"{where}.{key}" if where else str(key))]
+    if isinstance(node, list):
+        return [h for i, value in enumerate(node) for h in open_holes(value, f"{where}[{i}]")]
+    return []
+
+
 def load_spec_from_path(path: Path) -> SourceSpec:
     """Load and validate one ``record.yaml``; an omitted or empty ``corpus`` is lifted from the sibling ``corpus.yaml``."""
     path = Path(path)
@@ -153,6 +164,10 @@ def load_spec_from_path(path: Path) -> SourceSpec:
     if not isinstance(raw, dict):
         raise SpecLoadError(f"{path}: top-level YAML must be a mapping")
 
+    holes = open_holes(raw)
+    if holes:
+        raise SpecLoadError(f"{path}: the row has {len(holes)} open hole(s), a field its draft could not state: "
+                            + "; ".join(f"{where} ({need})" for where, need in holes))
     stac_id = raw.get("stac_id")
     if stac_id is not None and raw.get("id") != source_name(stac_id):
         raise SpecLoadError(f"{path}: id {raw.get('id')!r} is not the dotted name of stac_id {stac_id!r} "

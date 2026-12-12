@@ -67,6 +67,15 @@ def test_one_value_off_a_narrowed_layer() -> None:
     assert found.sampled == "2026-03-04"
 
 
+def test_a_reach_stands_at_its_middle_vertex() -> None:
+    from trid3nt.inputs.observation import _site as site_of
+
+    reach = {"geometry": {"type": "LineString", "coordinates": [[-122.70, 45.50], [-122.68, 45.51], [-122.66, 45.52]]}}
+    assert site_of(reach) == (-122.68, 45.51)
+    assert site_of({"geometry": {"type": "LineString", "coordinates": []}}) == (None, None)
+    assert site_of({"geometry": {"type": "Polygon", "coordinates": [[[0, 0]]]}}) == (None, None)
+
+
 def test_the_nearest_of_several_when_the_source_was_not_narrowed() -> None:
     layer = _fc(_site("far", -123.2, 45.5, 3.0), _site("near", -122.68, 45.51, 9.5))
     assert observation(layer, near=[-122.67, 45.51]).site_id == "near"

@@ -651,11 +651,16 @@ def _text(props: Mapping[str, Any], *keys: str) -> str | None:
 
 
 def _site(feature: Mapping[str, Any]) -> tuple[float | None, float | None]:
-    """Where a point feature stands, in lon/lat; ``(None, None)`` for any other geometry."""
+    """Where a feature stands, in lon/lat: a point is itself, a LineString (a reach) its middle vertex; ``(None, None)`` for any other geometry."""
     geometry = feature.get("geometry") or {}
     coords = geometry.get("coordinates")
-    if geometry.get("type") != "Point" or not isinstance(coords, (list, tuple)) \
-            or len(coords) < 2:
+    if geometry.get("type") == "LineString" and isinstance(coords, (list, tuple)) and coords:
+        coords = coords[len(coords) // 2]
+        if not isinstance(coords, (list, tuple)):
+            return (None, None)
+    elif geometry.get("type") != "Point":
+        return (None, None)
+    if not isinstance(coords, (list, tuple)) or len(coords) < 2:
         return (None, None)
     return (float(coords[0]), float(coords[1]))
 
