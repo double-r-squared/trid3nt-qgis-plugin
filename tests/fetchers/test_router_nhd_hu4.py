@@ -12,7 +12,6 @@ from pathlib import Path
 import pyogrio
 import pytest
 
-from trid3nt.sources._router.errors import RouterInputError
 from trid3nt.sources._router.executors import features
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
@@ -46,13 +45,13 @@ def test_every_listed_package_states_its_own_extent_and_the_interior_repeats_are
     assert {tuple(f["url"] for f in specs[n].ingest["features"]["files"]) for n in _NAMES} == {tuple(f["url"] for f in files)}
 
 
-def test_a_box_meets_the_packages_whose_stated_extent_it_meets_and_four_is_the_most(specs):
+def test_a_box_meets_the_packages_whose_stated_extent_it_meets_and_no_count_caps_it(specs):
     spec = specs[_NAMES[0]]
+    assert "max_files" not in spec.ingest["features"]
     names = [u["url"].rsplit("/", 1)[1] for u in features.locate(spec, {"bbox": (-70.45, 44.05, -70.44, 44.06)})]
-    assert "NHDPLUS_H_0104_HU4_GDB.zip" in names and len(names) <= 4
-    with pytest.raises(RouterInputError) as wide:
-        features.locate(spec, {"bbox": (-80.0, 35.0, -70.0, 45.0)})
-    assert "Narrow the bbox" in str(wide.value)
+    assert "NHDPLUS_H_0104_HU4_GDB.zip" in names
+    wide = [u["url"] for u in features.locate(spec, {"bbox": (-80.0, 35.0, -70.0, 45.0)})]
+    assert len(wide) > 4
 
 
 @pytest.mark.parametrize("name", _NAMES)

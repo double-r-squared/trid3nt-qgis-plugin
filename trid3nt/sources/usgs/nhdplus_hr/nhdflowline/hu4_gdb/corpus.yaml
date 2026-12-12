@@ -6,13 +6,13 @@ docstring: "Fetch NHDPlus HR NHDFlowline lines in a box from the published 4-dig
   \ ``FlowDir``, ``WBArea_Permanent_Identifier``, ``FType``, ``FCode``, ``MainPath``, ``InNetwork`` and ``NHDPlusID``. No\
   \ network service sits in front of it, so it answers when the NHDPlus HR web service does not.\n\nWhen to use:\n    - A\
   \ model needs the stream lines of an area from USGS's published 4-digit hydrologic unit file geodatabases, with the publisher's\
-  \ own columns.\n    - The box spans at most four hydrologic units.\n\nWhen NOT to use:\n    - DO NOT use for the value-added\
+  \ own columns.\n\nWhen NOT to use:\n    - DO NOT use for the value-added\
   \ attributes (hydroseq, streamorde, totdasqkm, slope): they sit in the NHDPlusFlowlineVAA table of the same package, which\
   \ this layer does not join.\n    - DO NOT use for navigation from one point - ``usgs.nldi.navigation``.\n    - DO NOT use\
   \ for the polygon a wide river fills - ``usgs.nhdplus_hr.nhdarea.hu4_gdb``.\n\nParameters:\n    bbox: ``(min_lon, min_lat,\
   \ max_lon, max_lat)`` in EPSG:4326.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326 of lines.\n    ``layer_type=\"\
   vector\"``, ``role=\"primary\"``.\n\nCache: ``ttl_class=\"static-30d\"``, keyed on the box.\n\nErrors:\n    - ``NHDPLUS_HR_HU4_FLOWLINE_INPUT_INVALID``:\
-  \ a malformed box, or a box spanning more than four packages.\n    - ``NHDPLUS_HR_HU4_FLOWLINE_EMPTY``: no feature in the\
+  \ a malformed box.\n    - ``NHDPLUS_HR_HU4_FLOWLINE_EMPTY``: no feature in the\
   \ box.\n    - ``NHDPLUS_HR_HU4_FLOWLINE_UPSTREAM_ERROR``: a package could not be opened.\n\nTier-1 free. No API key."
 caveats:
 - every feature type the layer holds comes back; nothing is filtered by FType and no column is dropped

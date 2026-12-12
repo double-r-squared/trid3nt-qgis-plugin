@@ -135,7 +135,8 @@ def member_path(spec: SourceSpec, release: dict[str, Any], member: str) -> Path:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not target.exists():
             if not zipped.exists():
-                logger.info("release store: downloading %s", archive["url"])
+                stated = f" ({int(archive['bytes']):,} bytes stated)" if "bytes" in archive else ""
+                logger.info("release store: downloading %s%s", archive["url"], stated)
                 _download(spec, archive, zipped)
             extracted.mkdir(parents=True, exist_ok=True)
             _extract(spec, archive, zipped, member, extracted)

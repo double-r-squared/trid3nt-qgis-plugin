@@ -552,7 +552,6 @@ access:
       - {url: https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/NHDPlusHR/Beta/GDB/NHDPLUS_H_2201_HU4_GDB.zip, bytes: 7143507, footprint: [[144.566842683, 13.1837222240001, 145.00952491, 13.706486781]]}
       - {url: https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/NHDPlusHR/Beta/GDB/NHDPLUS_H_2202_HU4_GDB.zip, bytes: 5345135, footprint: [[144.833051404, 14.060191248, 146.117682103, 20.6039916570001]]}
       - {url: https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/NHDPlusHR/Beta/GDB/NHDPLUS_H_2203_HU4_GDB.zip, bytes: 6066548, footprint: [[-171.1425871, -14.6101927629999, -168.086948453, -10.995660598]]}
-      max_files: 4
       read:
         container: .gdb
         layer: NHDWaterbody
