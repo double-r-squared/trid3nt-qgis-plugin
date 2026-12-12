@@ -71,12 +71,12 @@ dock.bridge = RecBridge()
 box = dock.input_edit
 
 _open(dock, "A", ["first in A"])
-box.setPlainText("!run build_mesh resolution=50")
+box.setPlainText("build a mesh at resolution=50")
 dock._send()
 _check(box.toPlainText() == "", "send left text in the box")
 
 _key(box, Qt.Key.Key_Up)
-_check(box.toPlainText() == "!run build_mesh resolution=50",
+_check(box.toPlainText() == "build a mesh at resolution=50",
        f"empty+Up did not recall the last sent: {box.toPlainText()!r}")
 _key(box, Qt.Key.Key_Up)
 _check(box.toPlainText() == "first in A",
@@ -84,7 +84,7 @@ _check(box.toPlainText() == "first in A",
 _key(box, Qt.Key.Key_Up)
 _check(box.toPlainText() == "first in A", "Up past the oldest moved off it")
 _key(box, Qt.Key.Key_Down)
-_check(box.toPlainText() == "!run build_mesh resolution=50", "Down did not walk forward")
+_check(box.toPlainText() == "build a mesh at resolution=50", "Down did not walk forward")
 _key(box, Qt.Key.Key_Down)
 _check(box.toPlainText() == "", f"Down past the newest did not empty the box: {box.toPlainText()!r}")
 print("RECALL-WALK-OK")
@@ -107,7 +107,7 @@ _check(box.toPlainText() == "only in B", f"case B recalled {box.toPlainText()!r}
 _key(box, Qt.Key.Key_Up)
 _check(box.toPlainText() == "only in B", "case B walked into case A's history")
 box.clear()
-_open(dock, "A", ["first in A", "!run build_mesh resolution=50"])
+_open(dock, "A", ["first in A", "build a mesh at resolution=50"])
 _key(box, Qt.Key.Key_Up)
-_check(box.toPlainText() == "!run build_mesh resolution=50", "case A history not restored")
+_check(box.toPlainText() == "build a mesh at resolution=50", "case A history not restored")
 print("PER-CASE-OK")

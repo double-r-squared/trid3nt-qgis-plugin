@@ -116,7 +116,7 @@ calls a source by name for scripting. A call to `fetch` is translated at the dis
 names, so gates, cards, the cache, the reuse guard, the circuit breaker and the
 emit-on-fetch silence are the source's own. An argument the source does not take,
 or a source that does not exist, is refused by name with the nearest. All
-registered fetchers stay callable by name (`!run`, templates, composers).
+registered fetchers stay callable by name (a direct invocation, templates, composers).
 
 A template input is described in its schema as well as its docstring: the unit,
 range or shape first, then the first sentence of what it means, generated from the

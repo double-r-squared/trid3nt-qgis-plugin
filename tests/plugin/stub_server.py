@@ -390,7 +390,7 @@ class StubAgentServer:
         #: default-auto send stays byte-identical, mirroring aoi_bbox).
         self.user_message_tool_choice_modes: list = []
         self.selects: list[Optional[str]] = []  # case-command select case_ids
-        #: !run: every dev-tool-invoke payload received.
+        #: direct invocation: every dev-tool-invoke payload received.
         self.dev_tool_invokes: list[dict] = []
         #: structured AOI: every ``aoi_bbox`` value PRESENT on a
         #: user-message payload (omitted keys are not recorded).
@@ -772,7 +772,7 @@ class StubAgentServer:
                 )
                 await send("turn-complete", {}, case_id=case_id)
             elif etype == "dev-tool-invoke":
-                # !run direct tool invocation: the live server runs
+                # direct tool invocation: the live server runs
                 # the named registry closure OUTSIDE the LLM loop and the result
                 # rides the SAME tool-io + pipeline-state + session-state +
                 # turn-complete frames a model call produces. Mirror that here

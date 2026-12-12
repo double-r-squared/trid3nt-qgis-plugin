@@ -1,4 +1,4 @@
-"""``!run`` direct tool invocation: the server handler's own contract.
+"""Direct tool invocation: the server handler's own contract.
 
 ``_handle_dev_tool_invoke`` runs the named registry closure OUTSIDE the LLM loop
 through the same dispatch seam the model stream uses. Pinned: wire-shape
@@ -118,7 +118,7 @@ async def test_valid_invoke_drives_shared_emission_pipeline() -> None:
     state = server.SessionState(session_id=new_ulid())
     await server._handle_dev_tool_invoke(
         ws, state, {"name": _PROBE_NAME, "args": {"echo": 7},
-                    "raw_text": "!run compute_run_probe(echo=7)"}
+                    "raw_text": "compute_run_probe(echo=7)"}
     )
     await _await_inflight(state)
     types = [e.get("type") for e in ws.sent]
@@ -176,7 +176,7 @@ async def test_payload_warning_gate_composes_on_run_path(
         ws, state, {"name": _PROBE_NAME, "args": {"echo": 1}}
     )
     await _await_inflight(state)
-    # The gate seam was invoked for the !run dispatch.
+    # The gate seam was invoked for the direct dispatch.
     assert seen.get("tool_name") == _PROBE_NAME
 
 
@@ -348,8 +348,8 @@ async def test_layer_returning_run_puts_no_value_on_the_card() -> None:
 
 def test_reconstruct_run_signature() -> None:
     assert server._reconstruct_run_signature("geocode_location", {}) == (
-        "!run geocode_location"
+        "geocode_location"
     )
     sig = server._reconstruct_run_signature("usgs.three_dep.one_3_arcsec", {"bbox": [1, 2]})
-    assert sig.startswith("!run usgs.three_dep.one_3_arcsec ")
-    assert json.loads(sig[len("!run usgs.three_dep.one_3_arcsec "):]) == {"bbox": [1, 2]}
+    assert sig.startswith("usgs.three_dep.one_3_arcsec ")
+    assert json.loads(sig[len("usgs.three_dep.one_3_arcsec "):]) == {"bbox": [1, 2]}

@@ -345,7 +345,7 @@ class TestCaseAndChat(StubServerTestCase):
         self.assertEqual(sent[0]["case_id"], STUB_CASE_ID)
 
     def test_run_invocation_round_trip(self):
-        # the ``!run`` direct tool invocation E2E over the WS -- the
+        # the direct tool invocation E2E over the WS -- the
         # client sends the structured ``dev-tool-invoke`` and the result rides
         # the SAME tool-io + pipeline + session-state + turn-complete frames a
         # model call produces.
@@ -355,7 +355,7 @@ class TestCaseAndChat(StubServerTestCase):
         client.send_dev_tool_invoke(
             "usgs.three_dep.one_3_arcsec",
             {"bbox": [-85.4, 29.9, -85.3, 30.0], "source": "3dep"},
-            raw_text='!run usgs.three_dep.one_3_arcsec(bbox=[-85.4, 29.9, -85.3, 30.0], source="3dep")',
+            raw_text='usgs.three_dep.one_3_arcsec(bbox=[-85.4, 29.9, -85.3, 30.0], source="3dep")',
         )
         events = self._collect_until_turn_complete(client)
         kinds = [e.kind for e in events]

@@ -39,8 +39,7 @@ changed at user level in Settings. No call carries it and no run states it: a ca
 `input_mode` refuses as an unknown argument, and a `settings: AUTO` statement on a run
 or a `set_config(scope="run")` refuses by name. Auto launches a ready run at once;
 user-gated parks the turn on the card, and with no live session to present on it
-refuses by name rather than runs. A gate that must always ask (`set_config`, the key ask,
-the inputs card) forces `user_gated` over the setting. A workflow says that refusal at its fill
+refuses by name rather than runs. A gate that must always ask (`set_config`, the key ask) forces `user_gated` over the setting. A workflow says that refusal at its fill
 (`NO_SESSION` on `AUTO`), before any unstated row is fetched or a mesh built; the
 gate's own is what a tool with no workflow gets. A caller with no person to ask - the
 SDK's model - holds its run `unattended` (`review.py`): every gate proceeds with its
@@ -48,29 +47,6 @@ inputs labeled, nothing is drawn, nothing refuses `NO_SESSION`, and the AUTO set
 never read. An explicit `...` on a case declaration uses the registered
 input asker when one exists. A missing value without an answer produces a
 typed refusal naming its source location.
-
-## The inputs card
-
-A direct run (`!run <tool>`) of a tool NO workflow stands behind that leaves an
-input out, or states one its accept rule refuses, opens the inputs card
-(`cards/run_inputs.py`). A workflow opens none: its fill judges every input
-inside the run, for a direct run and a model call alike, and a fill that is not
-ready refuses by name.
-
-- One row per open input. A row's dropdown lists EXACTLY what that input's
-  accept rule takes (`inputs/accept.py`): the case layers the input's own
-  ingestion accepts, shown by name and keyed by id - the ingestion of the slot
-  the tool annotates the parameter with (`build_mesh`'s `extent: Annotated[Any, EXTENT]`); an enumerated input's own
-  values - `build_mesh`'s mesher lists the registered mesher roster; a typed
-  input is a text field.
-- A pick is a fill of that one input: it goes through the same accept rule and
-  the redrawn card shows it taken, or refused with the reason on its row.
-- READY is nothing refused and nothing required (no default) missing. Run on a
-  ready card is the launch. Run short of ready launches nothing: the card is
-  drawn again, its title ending `Run waits on <input> (refused|required)`.
-- Cancel launches nothing (`USER_INPUT_CANCELLED`); a card left unanswered past
-  its deadline expires as a timeout, never as a decline; six rounds without a
-  ready Run refuse the run unlaunched.
 
 ## The key card
 

@@ -85,7 +85,7 @@ presents a one-row card with the name, the value in force and its level, the new
 value, the scope and what the entry decides. The person may edit the value on
 the card (held to the same range); only a proceed writes. The dock's Settings
 list reads `GET /api/settings`, never the file, and its Set and Reset run
-`set_config` through the same `!run` seam, so they open the same card.
+`set_config` through the direct-invocation seam (`dev-tool-invoke`), so they open the same card.
 
 ## What is not a setting
 

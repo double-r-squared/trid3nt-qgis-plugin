@@ -56,7 +56,7 @@ async def _handle_dev_tool_invoke(
     state: SessionState,
     payload_dict: dict,
 ) -> None:
-    """Run a client-parsed ``!run`` invocation OUTSIDE the model loop, through
+    """Run a client-sent direct tool invocation OUTSIDE the model loop, through
     the SAME dispatch seam a model-issued call takes, so the gates, offload,
     layer materialization, card sidecar and turn-complete all ride identically."""
     # Wire-shape validation only, since the client already validated syntax: a
@@ -95,7 +95,7 @@ async def _handle_dev_tool_invoke(
     state.current_turn_pipeline_id = None
     state.current_turn_map_commands = []
 
-    # Case rebind, sync, turn pin and user-row persist: the ``!run`` line lands
+    # Case rebind, sync, turn pin and user-row persist: the invocation line lands
     # as the user bubble so a replay is attributable, and a session with no Case
     # gets one auto-created.
     await _prepare_user_turn(

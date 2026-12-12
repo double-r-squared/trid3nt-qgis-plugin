@@ -86,7 +86,7 @@ class SessionState:
     # _session_routing_mode). Governs tool-selection VISIBILITY only; consent gates never depend on it.
     routing_mode: str | None = None
     # Per-turn layer + map-command emission accumulators. Reset at the start of every dispatch
-    # (model stream or !run tool). The CaseChatMessage write at turn close reads from these so a
+    # (model stream or direct tool invocation). The CaseChatMessage write at turn close reads from these so a
     # Case replay can re-bind layers via the same emission sequence.
     current_turn_layer_ids: list[str] = field(default_factory=list)
     current_turn_pipeline_id: str | None = None

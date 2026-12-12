@@ -92,6 +92,6 @@ filters through `find_sources`. `help` reads the same catalog records.
 The library endpoint includes catalog groups alongside its subsystem view.
 
 `fetch` resolves a source before dispatch so emission, confirmation and payload
-checks keep the source's identity. An explicit `!run` name can resolve an entry
+checks keep the source's identity. An explicit direct-invocation name can resolve an entry
 through the compatibility ingress while entry selection moves to reviewed
 scripts. This ingress supplies no model declarations.

@@ -11,7 +11,7 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from qgis.PyQt.QtCore import Qt, QTimer
-from qgis.PyQt.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat, QTextCursor
+from qgis.PyQt.QtGui import QTextCharFormat, QTextCursor
 from qgis.PyQt.QtWidgets import (
     QComboBox,
     QFrame,
@@ -35,7 +35,6 @@ from ._style import (
     _THINKING_BLOCK_STYLE,
     _THINKING_TOGGLE_STYLE,
 )
-from ..net.run_invocation import RUN_PREFIX, is_run_prefix
 from ..net.trid3nt_client import PipelineStep
 
 
@@ -239,25 +238,6 @@ class _WrapLabel(QLabel):
         self._sync_min_height()
 
 
-class _RunPrefixHighlighter(QSyntaxHighlighter):
-    """Colours the leading anchored ``!run`` token blue."""
-
-    _BLUE = QColor("#2f81f7")  # the web/accent blue, legible on light+dark
-
-    def highlightBlock(self, text: str) -> None:  # noqa: N802 -- Qt name
-        # Only the composer's first block can carry the anchored token.
-        if self.currentBlock().blockNumber() != 0:
-            return
-        # One shared predicate with the parse-first routing, so the colour never disagrees with the routing.
-        if not is_run_prefix(text):
-            return
-        start = len(text) - len(text.lstrip())
-        fmt = QTextCharFormat()
-        fmt.setForeground(self._BLUE)
-        fmt.setFontWeight(75)  # bold-ish, so the signal reads at a glance
-        self.setFormat(start, len(RUN_PREFIX), fmt)
-
-
 class _ChatInput(QPlainTextEdit):
     """The composer input: a MULTI-LINE auto-growing field."""
 
@@ -278,8 +258,6 @@ class _ChatInput(QPlainTextEdit):
         self.document().documentLayout().documentSizeChanged.connect(
             self._adjust_height
         )
-        # Colour the leading ``!run`` token blue (same predicate as parse-first routing); held on self against GC.
-        self._run_highlighter = _RunPrefixHighlighter(self.document())
         self._adjust_height()
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 -- Qt-mandated name

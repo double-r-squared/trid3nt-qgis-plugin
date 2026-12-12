@@ -399,7 +399,7 @@ def test_a_call_before_that_returns_a_record_is_named_by_its_value():
 
 
 def test_a_run_value_after_its_input_only_frame_is_the_record():
-    """A ``!run`` card gets its input-only frame first and the returned value
+    """A direct-invocation card gets its input-only frame first and the returned value
     after it, on the same step; the value is what the next call reads, even a
     bare number."""
     ws = _FakeWS([_msg("tool-io", {"function_response": "null",

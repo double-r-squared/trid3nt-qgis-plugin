@@ -243,7 +243,7 @@ def _make_handler(settings: ModelSettings):
                         )
 
                     elif msg_type == "dev-tool-invoke":
-                        # Direct tool invocation: the client parsed the ``!run`` line and sent a
+                        # Direct tool invocation: the client sent a
                         # structured name and args, which run OUTSIDE the model loop through the
                         # same emission, gate and persistence seam (the code-exec hard gate still
                         # fires). An unknown tool routes through the not-found envelope.

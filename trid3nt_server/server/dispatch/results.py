@@ -87,14 +87,14 @@ async def _maybe_emit_chart(
     await _persist_chart_record(state, payload)
 
 def _reconstruct_run_signature(name: str, args: dict) -> str:
-    """A human ``!run <name>(...)`` line for the persisted user row when the
+    """A human ``<name> <args>`` line for the persisted user row when the
     client sent no raw text, so a Case reopen still shows an attributable
     invocation."""
     import json as _json
 
     if not args:
-        return f"!run {name}"
+        return name
     try:
-        return f"!run {name} {_json.dumps(args, default=str)}"
+        return f"{name} {_json.dumps(args, default=str)}"
     except Exception:  # noqa: BLE001
-        return f"!run {name}"
+        return name

@@ -72,7 +72,6 @@ from ..net.trid3nt_client import (
     parse_case_open,
     resolve_http_base,
 )
-from ..net.run_invocation import USAGE as _RUN_USAGE_HINT, parse_run_invocation
 from ..net.ws_bridge import AgentBridge
 from ..plugin_settings import PluginSettings
 from ..net.auth_broker import AuthBroker
@@ -1965,40 +1964,21 @@ class Trid3ntDock(QDockWidget):
         except RuntimeError:
             return True
 
-    def _send_run_invocation(self, text, run_inv) -> None:
-        """Handle a parsed ``!run`` invocation."""
-        self.input_edit.clear()
-        self._add_user_bubble(text)
-        if run_inv.help:
-            self._ensure_pending().add_note(_RUN_USAGE_HINT)
-            self._scroll_to_bottom()
-            self._pending = None
-            return
-        if run_inv.error is not None:
-            entry = self._ensure_pending()
-            entry.add_note(run_inv.error, error=True)
-            self._scroll_to_bottom()
-            self._pending = None
-            return
-        self._begin_turn()
-        try:
-            self.bridge.send_dev_tool_invoke(
-                run_inv.name, run_inv.args, raw_text=text
-            )
-        except Exception as exc:  # noqa: BLE001
-            self._pending.add_note(f"!run send failed: {exc}", error=True)
-
     def _change_setting(self, name: str, value, reset: bool) -> None:
         """Ask the agent to change one user setting: set_config runs outside the model loop and opens its card in the chat."""
         args = {"name": name, "scope": "user"}
         args.update({"reset": True} if reset else {"value": value})
-        text = f"!run set_config {json.dumps(args)}"
+        text = f"set_config {json.dumps(args)}"
         if not (self._case_id and self.bridge.running):
             self.status_label.setText("Not connected -- open Settings to connect")
             return
-        run_inv = parse_run_invocation(text)
-        if run_inv is not None:
-            self._send_run_invocation(text, run_inv)
+        self.input_edit.clear()
+        self._add_user_bubble(text)
+        self._begin_turn()
+        try:
+            self.bridge.send_dev_tool_invoke("set_config", args, raw_text=text)
+        except Exception as exc:  # noqa: BLE001
+            self._pending.add_note(f"set_config send failed: {exc}", error=True)
 
     def _send(self) -> None:
         # Read the full document (toPlainText); the composer is multi-line.
@@ -2009,11 +1989,6 @@ class Trid3ntDock(QDockWidget):
             self.status_label.setText("Not connected -- open Settings to connect")
             return
         self.input_edit.remember(text)
-        # !run is PARSE-FIRST: a ``!run`` prefix routes to the server as ``dev-tool-invoke``; a message that merely mentions it flows to chat.
-        run_inv = parse_run_invocation(text)
-        if run_inv is not None:
-            self._send_run_invocation(text, run_inv)
-            return
         self.input_edit.clear()
         self._add_user_bubble(text)
         self._begin_turn()

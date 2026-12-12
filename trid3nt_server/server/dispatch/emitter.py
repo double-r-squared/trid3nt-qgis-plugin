@@ -22,7 +22,6 @@ from trid3nt_server.server.dispatch.aoi import pin_case_aoi_from_solve
 from trid3nt_server.server.dispatch.persist import _VALID_ERROR_CODES, _persist_chart_record, _persist_chat_turn, _persist_tool_card
 from trid3nt_server.server.dispatch.results import _run_to_completion_shielded
 from trid3nt_harness.inputs.gate.cards.key_ask import ask_for_key
-from trid3nt_harness.inputs.gate.cards.run_inputs import review_run_inputs
 from trid3nt.credentials.resolver import bind_session, unbind_session
 from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError, PayloadWarningCancelledError, UserDeclinedError
 from trid3nt_server.server.errors import ToolNotFoundError
@@ -617,9 +616,8 @@ async def _emit_value_on_card(
 ) -> None:
     """Put a returned VALUE on the dispatch card's ``tool-io`` frame, the frame a model-issued call
     fills from its summary. A layer reaches the map on its own, so a layer result emits nothing."""
-    # The !run path has no model loop to fill the completion frame, so
-    # without this a ``!run`` of a value-returning tool finishes its card with
-    # the value nowhere on the wire.
+    # A direct invocation has no model loop to fill the completion frame, so
+    # without this a value-returning tool finishes its card with the value nowhere on the wire.
     if result is None or _is_layer_result(result) or state.emitter is None:
         return
     step = state.emitter.last_tool_step
@@ -642,7 +640,7 @@ async def _dispatch_tool_and_persist(
 ) -> None:
     """Invoke a tool, then persist the agent's reply to the active Case; the persisted content is a
     readable summary of the result. NOTHING MAY ESCAPE THIS FRAME."""
-    # The !run path is a bare task with no awaiter: anything that escapes becomes an
+    # A direct invocation is a bare task with no awaiter: anything that escapes becomes an
     # unretrieved-task log line and the client gets nothing, so every failure leaves as an error envelope.
     # Entry-time Case capture keeps a mid-turn switch from re-aiming the writes.
     turn_case_id = _turn_case_id(state)
@@ -659,22 +657,13 @@ async def _dispatch_tool_and_persist(
                 entry = TOOL_REGISTRY.get(tool_name)
             if entry is None:
                 raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
-            if entry is not None:
-                # A plain tool opens the one gate's card for the inputs its call
-                # left out or that refused; a workflow opens none, its fill refuses.
-                _ensure_emitter(websocket, state)
-                params = await review_run_inputs(
-                    tool_name, entry.fn, params,
-                    layers=[layer.model_dump(mode="json")
-                            for layer in state.emitter.loaded_layers],
-                    emitter=state.emitter)
             result = await _invoke_entry(websocket, state, entry, params)
             await _emit_value_on_card(state, tool_name, params, result)
         except asyncio.CancelledError:
             raise
         except ToolNotFoundError as exc:
             logger.info(
-                "!run references unregistered tool "
+                "direct invocation references unregistered tool "
                 "session=%s tool=%s",
                 state.session_id,
                 tool_name,
@@ -691,7 +680,7 @@ async def _dispatch_tool_and_persist(
             # wire's error list, so it goes out verbatim and is never logged as
             # a fault.
             logger.info(
-                "!run declined at a gate card session=%s tool=%s "
+                "direct invocation declined at a gate card session=%s tool=%s "
                 "code=%s",
                 state.session_id,
                 tool_name,
@@ -718,7 +707,7 @@ async def _dispatch_tool_and_persist(
             else:
                 wire_code, message = "INTERNAL_ERROR", f"[{tool_code}] {exc}"
             logger.exception(
-                "!run tool raised session=%s tool=%s code=%s",
+                "direct invocation raised session=%s tool=%s code=%s",
                 state.session_id,
                 tool_name,
                 tool_code,
@@ -739,7 +728,7 @@ async def _dispatch_tool_and_persist(
                 pipeline_id=state.current_turn_pipeline_id,
                 case_id=turn_case_id,
             )
-        # End-of-turn idle signal on the !run path too. Best-effort.
+        # End-of-turn idle signal on the direct-invocation path too. Best-effort.
         await _emit_turn_complete(
             websocket, state, pipeline_id=state.current_turn_pipeline_id
         )

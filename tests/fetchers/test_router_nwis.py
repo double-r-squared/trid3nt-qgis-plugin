@@ -403,7 +403,7 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     sock = _Socket()
     await emitter._dispatch_tool_and_persist(sock, SessionState(session_id=new_ulid()),
                                              "fetch",
-                                             {"source": "usgs.nwis.iv", "args": {}}, "!run")
+                                             {"source": "usgs.nwis.iv", "args": {}}, "direct")
     [err] = [m["payload"] for m in sock.sent if m.get("type") == "error"]
     assert err["error_code"] == "UPSTREAM_API_ERROR" and err["retryable"] is True
     assert err["message"] == ("[NWIS_GAUGES_UPSTREAM_ERROR] NetworkError: "

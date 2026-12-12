@@ -588,7 +588,7 @@ class LibraryRequestError(Exception):
 @dataclass
 class LibraryItem:
     """One library entry: a registered tool or a data row. ``name`` is the
-    exact text a direct ``!run`` takes for a tool and the row name a fetch
+    exact name a tool is called by and the row name a fetch
     argument takes for a row; ``facts`` are label/value pairs, in wire order."""
 
     name: str
@@ -1484,7 +1484,7 @@ class AgentClient:
     def send_dev_tool_invoke(
         self, name: str, args: dict, raw_text: str = ""
     ) -> None:
-        """Send a ``!run`` direct tool invocation: the named tool runs OUTSIDE
+        """Send a direct tool invocation: the named tool runs OUTSIDE
         the LLM loop through the same emission pipeline. ``raw_text`` is the
         original composer line, persisted as the turn's user row."""
         payload: dict = {"name": name, "args": args, "case_id": self.case_id}

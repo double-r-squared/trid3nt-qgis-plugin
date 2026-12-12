@@ -108,7 +108,7 @@ class LibraryWindow(QDockWidget):
         name_row.addWidget(self.name_label, 1)
         self.copy_btn = QToolButton()
         self.copy_btn.setText("Copy name")
-        self.copy_btn.setToolTip("Copy this name for a direct !run")
+        self.copy_btn.setToolTip("Copy this name")
         self.copy_btn.clicked.connect(self._on_copy)
         self.copy_btn.setEnabled(False)
         name_row.addWidget(self.copy_btn)
@@ -248,7 +248,7 @@ class LibraryWindow(QDockWidget):
         clipboard = QGuiApplication.clipboard()
         if clipboard is not None:
             clipboard.setText(name)
-        self.status_label.setText(f"Copied {name} -- type it after !run")
+        self.status_label.setText(f"Copied {name}")
 
     def _on_search(self) -> None:
         query = self.search_edit.text().strip()
