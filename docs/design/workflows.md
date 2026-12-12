@@ -437,7 +437,10 @@ against the mesh (a row that states no cell ranks after every row that does),
 recency and the native datum, and calls the survivors in rank order. A
 survivor whose answer holds nothing - a call that raised, or a vector layer the
 slot's ingestion finds carrying zero features - is dropped and the next ranked
-row takes its turn, in the one walk every need shares (`fill.py::_probe`). The walk is
+row takes its turn, in the one walk every need shares (`fill.py::_probe`). A survivor whose server failed upstream
+(a retryable error, an NHD MapServer 504) is passed over the same way and the run note names its failure; the walk
+ranks again past the five rows a list shows until every survivor was asked. A source the run names, a refusal of
+the ask itself, and every survivor failing upstream (the first failure is raised) still refuse. The walk is
 the harness's to take: it registers it at import (`register_rank_pick`), and with none
 registered a row the run leaves unstated refuses `DATA_SOURCE_UNSTATED` naming the ranked
 sources as its remedies, and a named source that held nothing refuses naming the rest

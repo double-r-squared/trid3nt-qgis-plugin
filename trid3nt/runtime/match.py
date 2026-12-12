@@ -30,7 +30,7 @@ from trid3nt.runtime.errors import DeclarationError
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["HELD_NOTHING", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need", "RANKED_ROWS",
+__all__ = ["HELD_NOTHING", "UPSTREAM_FAILED", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need", "RANKED_ROWS",
            "ask_for", "base_ask", "covered_sources", "dropped_from", "excluded", "fact_key", "filled",
            "match", "needed", "picked_row", "remedy", "shown_params", "sources_with_coverage",
            "unreached", "window_params"]
@@ -40,6 +40,8 @@ __all__ = ["HELD_NOTHING", "LOOSEN_DATUM", "LOOSEN_WINDOW", "NO_MOMENT", "Need",
 #: is choosing rather than scanning.
 RANKED_ROWS = 5
 _NAMED_EXCLUSIONS = 3
+#: The characters a ``SourceChoice`` sentence may carry.
+_SENTENCE_CHARS = 600
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,18 +202,31 @@ def _named_first(need: Need, survivors: Sequence[SourceOption],
     return [named] + [row for row in survivors if row.fetcher != need.pick]
 
 
-def dropped_from(choice: SourceChoice, fetcher: str, why: str) -> SourceChoice:
+def dropped_from(choice: SourceChoice, fetcher: str, why: str,
+                 earlier: Sequence[SourceOption] = ()) -> SourceChoice:
     """The same list with ``fetcher`` moved out of the pick: what the PROBE found.
 
     A source that answered nothing over this domain is excluded by the world
-    rather than by a filter, and the next survivor fills the slot."""
+    rather than by a filter, and the next survivor fills the slot. ``earlier`` are the rows
+    of lists already walked, which the sentence still names."""
     rows = [row.model_copy(update={"excluded": why}) if row.fetcher == fetcher
             else row for row in choice.rows]
     nxt = next((row.fetcher for row in rows
                 if row.fetcher != fetcher and not row.excluded), "")
     return choice.model_copy(update={
         "rows": rows, "picked": nxt, "tie": False,
-        "sentence": _probe_sentence(choice, rows, fetcher, nxt)})
+        "sentence": _probe_sentence(choice, [*earlier, *rows], fetcher, nxt)})
+
+
+def tried_rows(choice: SourceChoice) -> list[SourceOption]:
+    """The rows of the list the world has answered: asked, and either empty or failed upstream."""
+    return [row for row in choice.rows if row.excluded.startswith((HELD_NOTHING, UPSTREAM_FAILED))]
+
+
+def resumed(earlier: Sequence[SourceOption], rest: SourceChoice) -> SourceChoice:
+    """The list that takes over once every row of the one walked was tried: ``rest``, ranked over the sources not yet
+    asked (the list carries five rows), its sentence naming what was tried."""
+    return rest.model_copy(update={"sentence": _probe_sentence(rest, earlier, "", rest.picked)})
 
 
 #: What the probe can supply off the run: box, seed and window. Anything else a source requires is askable only where its row says what to pass.
@@ -567,6 +582,8 @@ def _excluded(need: Need, coverage: Coverage, name: str = "",
 NO_MOMENT = "no moment was stated"
 #: What a row says once it was ASKED and answered nothing; the probe writes it and the sentence reads it back.
 HELD_NOTHING = "held nothing here"
+#: What a row says once it was ASKED and its server failed upstream: the next ranked row takes its turn, and a retry of this one may still answer.
+UPSTREAM_FAILED = "answered with an upstream failure"
 
 
 def _no_moment(need: Need, coverage: Coverage) -> str:
@@ -762,13 +779,17 @@ def _sentence(need: Need, survivors: Sequence[SourceOption],
 def _probe_sentence(choice: SourceChoice, rows: Sequence[SourceOption],
                     fetcher: str, nxt: str) -> str:
     """What the run says once the world has answered."""
-    tried = [row for row in rows if row.excluded.startswith(HELD_NOTHING)]
+    tried = [row for row in rows if row.excluded.startswith((HELD_NOTHING, UPSTREAM_FAILED))]
     if nxt:
-        names = ", ".join(row.fetcher for row in tried)
-        return f"{choice.slot}: {names} held nothing, so {nxt} fills the slot."
+        held = ", ".join(row.fetcher for row in tried if row.excluded.startswith(HELD_NOTHING))
+        failed = [f"{row.fetcher} {row.excluded}" for row in tried if row.excluded.startswith(UPSTREAM_FAILED)]
+        said = "; ".join(([f"{held} held nothing"] if held else []) + failed)
+        tail = f", so {nxt} fills the slot."
+        room = _SENTENCE_CHARS - len(choice.slot) - len(tail) - 2
+        return f"{choice.slot}: {said if len(said) <= room else said[:room - 3] + '...'}{tail}"
     each = "; ".join(f"{row.fetcher} {row.excluded}" for row in tried)
     named = _named_exclusions([row for row in rows if row.excluded
-                               and not row.excluded.startswith(HELD_NOTHING)])
+                               and not row.excluded.startswith((HELD_NOTHING, UPSTREAM_FAILED))])
     return (f"{choice.slot}: nothing measures {choice.data_class} here - every source "
             f"asked held nothing: {each}"
             + (f"; not asked: {named}" if named else "")

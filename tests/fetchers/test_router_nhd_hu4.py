@@ -166,3 +166,47 @@ def test_a_package_whose_size_is_not_the_listed_one_is_deleted_and_refused(specs
         features._stored(spec, url, ".gdb")
     assert "the publisher lists" in str(short.value)
     assert not list((tmp_path / "releases").rglob("*.zip*"))
+
+
+def test_a_mapserver_504_moves_the_probe_down_the_ranked_list_to_the_staged_packages_and_says_so(monkeypatch, tmp_path):
+    import asyncio
+
+    from trid3nt import case
+    from trid3nt.inputs.input import Input
+    from trid3nt.inputs.slots import DOMAIN
+    from trid3nt.runtime import fill
+    from trid3nt.runtime.match import Need
+    from trid3nt.sources._router.errors import router_upstream_error
+
+    asked, notes = [], []
+
+    async def need(*_args):
+        return Need(slot="streams", data_class="hydrography", aoi=_BOX)
+
+    async def ask(*_args):
+        return {"purpose": "streams"}
+
+    async def run(runner, _kwargs, _label):
+        asked.append(runner)
+        if runner.endswith(".features") and runner.startswith("usgs.nhdplus_hr."):
+            raise router_upstream_error("NHD", "504 Gateway Timeout from the NHD MapServer")
+        if runner.endswith(".hu4_gdb"):
+            return "staged-layer"
+        raise RuntimeError("held nothing")
+
+    monkeypatch.setattr(fill, "_need", need)
+    monkeypatch.setattr(fill, "_ask_for", ask)
+    monkeypatch.setattr(fill, "_call_runner", run)
+    monkeypatch.setattr(fill, "_RANKED", {"takes": lambda choice: True})
+    monkeypatch.setattr(fill, "journal_note", notes.append)
+    m = case(tmp_path).model('modflow_water_table')
+    env = fill.production(fill.Fill(m._workflow, model=m._named()))
+    row = fill.dataclasses.replace(Input(DOMAIN).find("hydrography"), name="domain")
+    choice, value = asyncio.run(fill._probe(env, row, "hydrography", "streams"))
+    assert value == "staged-layer" and choice.picked.endswith(".hu4_gdb")
+    served = [name for name in asked if name.startswith("usgs.nhdplus_hr.") and name.endswith(".features")]
+    assert len(served) == 3 and asked[:3] == served
+    assert asked.index(choice.picked) > asked.index("usgs.nldi.navigation")
+    assert "504 Gateway Timeout" in choice.sentence and f"{choice.picked} fills the slot" in choice.sentence
+    assert len(choice.sentence) <= 600 and choice.sentence.endswith(f"{choice.picked} fills the slot.")
+    assert notes == [choice.sentence]

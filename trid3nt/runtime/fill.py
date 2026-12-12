@@ -26,7 +26,8 @@ from trid3nt.inputs.instant import NO_MOMENT_WORD, instant_or_none
 from trid3nt.render.emission import current_emitter, substep
 from trid3nt.render.uri_registry import lookup_uri_for_handle
 from trid3nt.runtime.match import (
-    AROUND_PLACE_DEG, HELD_NOTHING, Need, dropped_from, filled, match, ranked_choice, sources_with_coverage)
+    AROUND_PLACE_DEG, HELD_NOTHING, UPSTREAM_FAILED, Need, dropped_from, filled, match, ranked_choice, resumed,
+    sources_with_coverage, tried_rows)
 
 from .data import Producer, refuse_wrong_shape
 from .sheet import Keyword
@@ -603,14 +604,18 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
                  parent: Input | None = None) -> tuple[SourceChoice, Any]:
     """Match a class, then CALL the survivors in rank order -> the first answer.
 
-    A source holding nothing over this domain is dropped and the next takes its turn;
+    A source holding nothing over this domain, or whose server failed upstream, is dropped and the next takes its turn,
+    ranked again past the list's five rows; a source the run names refuses on an upstream failure, and every survivor
+    failing raises the first failure.
     ``read`` is the slot's own reading, so an unreadable record drops out like an empty one.
     A survivor the fill may not take refuses the input, naming none of them as taken."""
     named = _pick(env, decl, data_class)
     parent_named = _pick(env, parent, data_class) if parent is not None else ""
-    choice = match(await _need(env, decl, data_class, label),
-                   sources_with_coverage())
+    need = await _need(env, decl, data_class, label)
+    choice = match(need, sources_with_coverage())
     ranked = ()
+    walked: list[Any] = []
+    failed: BaseException | None = None
     if record_choice and env.choices is not None:
         ranked = tuple(dict.fromkeys(row.fetcher for row in choice.rows if not row.excluded))
     while _takes(choice, named) or bool(parent_named and choice.picked):
@@ -632,12 +637,21 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
                     and not isinstance(exc, RouterEmptyError) \
                     and not isinstance(exc.__cause__, RouterEmptyError):
                 raise
-            if getattr(exc, "retryable", False) or _malformed_ask(exc):
+            if _malformed_ask(exc):
                 raise
+            if getattr(exc, "retryable", False):
+                if choice.picked == named:
+                    raise
+                failed = failed or exc
+                logger.info("%s: %s failed upstream (%s); the next ranked source takes its turn",
+                            label, choice.picked, exc)
+                choice = dropped_from(choice, choice.picked, f"{UPSTREAM_FAILED} ({str(exc)[:120]})", walked)
+                choice, ranked = _beyond(need, choice, walked, ranked)
+                continue
             logger.info("%s: %s held nothing (%s); the next survivor takes its "
                         "turn", label, choice.picked, exc)
-            choice = dropped_from(choice, choice.picked,
-                                  f"{HELD_NOTHING} ({exc})")
+            choice = dropped_from(choice, choice.picked, f"{HELD_NOTHING} ({exc})", walked)
+            choice, ranked = _beyond(need, choice, walked, ranked)
             continue
         slot_choice(choice)
         journal_note(choice.sentence)
@@ -646,11 +660,29 @@ async def _probe(env: _Env, decl: Input, data_class: str, label: str, *,
             trace = env.choices.setdefault(decl.name, [])
             trace.append(SourceRequest(choice.picked, ranked.index(choice.picked) + 1, len(ranked), dict(ask)))
         return choice, value
+    if failed is not None:
+        raise failed
     if choice.picked:
         raise _unstated(decl.name, named if named and named != choice.picked else "")
     slot_choice(choice)
     journal_note(choice.sentence)
     return choice, None
+
+
+def _beyond(need: Any, choice: SourceChoice, walked: list[Any],
+            ranked: tuple[str, ...]) -> tuple[SourceChoice, tuple[str, ...]]:
+    """The list once every row it carries was tried: ranked again over the sources not yet asked, since a list carries
+    five rows and the match ranks every survivor. The same list where no source is left."""
+    if choice.picked:
+        return choice, ranked
+    asked = {row.fetcher for row in (*walked, *tried_rows(choice))}
+    rest = [(name, row) for name, row in sources_with_coverage() if name not in asked]
+    again = match(need, rest) if rest else choice
+    if not again.picked or again.picked in asked:
+        return choice, ranked
+    walked.extend(tried_rows(choice))
+    return resumed(walked, again), (*ranked, *(row.fetcher for row in again.rows if not row.excluded
+                                                and row.fetcher not in ranked))
 
 
 def _runtime_row(env: _Env, name: str, runner: str,
