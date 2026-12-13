@@ -5,9 +5,9 @@ listed in that folder's README; this page says how the one card works.
 
 ## Who asks
 
-The SDK never asks a person itself. Its review and its draw ask the gate
+The SDK never asks a person itself. Its review asks the gate
 registered on `trid3nt/inputs/review.py` (`register_gate`), which owns the card's
-types (`GateCard`, `ReviewOutcome`, `DrawOutcome`) and the decline every card
+types (`GateCard`, `ReviewOutcome`) and the decline every card
 cancel raises (`UserDeclinedError`). Importing `trid3nt_harness` registers this
 folder's machine there, so the daemon asks exactly as below. With nothing
 registered nothing asks: `auto` proceeds with every input labeled, and a review

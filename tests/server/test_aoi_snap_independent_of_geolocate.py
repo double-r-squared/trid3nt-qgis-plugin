@@ -25,7 +25,7 @@ def test_top_level_bbox_snaps_with_no_prior_zoom_to() -> None:
 
 
 def test_aoi_bbox_fallback_when_no_top_level_bbox() -> None:
-    # The request_spatial_input / draw result shape carries aoi_bbox.
+    # A result carrying an aoi_bbox snaps the map to it.
     aoi = _aoi_zoom_to_bbox({"aoi_bbox": _BBOX, "barriers": {}}, [])
     assert aoi is not None
     assert list(aoi) == _BBOX

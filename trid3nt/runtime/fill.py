@@ -58,6 +58,14 @@ _RANKED: dict[str, Callable[[SourceChoice], bool]] = {}
 #: The code of a sourced input the run left unstated where nothing takes a ranked source for it.
 _UNSTATED = "DATA_SOURCE_UNSTATED"
 
+#: How a refusal names the form of a shape-stating input, by the geometry its slot or its need states.
+_SHAPE_FORMS = {
+    "polygon": "a polygon: a closed ring of [lon, lat] vertices",
+    "polyline": "a line: [lon, lat] vertices in order",
+    "rectangle": "a box: [west, south, east, north] in lon/lat",
+    "point": "a point: [lon, lat]",
+}
+
 
 def register_rank_pick(takes: Callable[[SourceChoice], bool]) -> None:
     """Install what says whether an unstated sourced input takes its ranked list's top survivor; a later one replaces it."""
@@ -223,26 +231,14 @@ async def _produce(env: _Env, decl: Input) -> Any:
         # and the runtime declares the row it picked, so the pick earns a
         # journal line like any other producer.
         return await _matched(env, decl)
-    if producer is None and (decl.slot is not None or decl.geometry):
-        # A ROW the caller did not fill and no producer answers is asked for on the
-        # canvas - the shape its slot states or the shape its own need names. A
-        # declined drawing is not a value: the refusal below is what a reader sees.
-        from trid3nt.inputs.slots import ask_on_canvas
-
-        drawn = await ask_on_canvas(decl.slot, geometry=decl.geometry or "",
-                                    tool=env.workflow, param=decl.name)
-        if drawn is not None:
-            from .script import current
-
-            if (capture := current()) is not None:
-                capture.params[decl.name] = drawn
-            return drawn
     if producer is None:
         # A producer-less slot: nothing was handed in, and naming a default
         # fetcher for it would be this library inventing the source.
+        shape = decl.geometry or getattr(decl.slot, "geometry", "")
         raise StepFailedError(
             f"Input {decl.name!r} is a producer-less slot and nothing satisfied it: "
-            "supply a layer or a file uri.",
+            + (f"state it in case.py as {_SHAPE_FORMS[shape]}, or as a layer name or a file uri."
+               if shape in _SHAPE_FORMS else "supply a layer or a file uri."),
             error_code="DATA_SLOT_UNSATISFIED", step=_data_step_label(decl.name),
         )
     label = _data_step_label(decl.name)

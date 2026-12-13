@@ -137,7 +137,7 @@ default that is not stated-only is REQUIRED: left unstated, the fill refuses it
 in every mode, so a world value nothing measures is stated by the caller and
 never started from. The model reads the same fact twice off `Input.required`:
 the input is listed in the tool schema's `required`, and its docstring line ends
-`required`. A ROW is never listed - one left unfilled is matched, drawn or
+`required`. A ROW is never listed - one left unfilled is matched or
 handed in before it refuses, and the refusal is the honest end: there is no
 absence, no authored sentence about what the run did without, and no eager
 asking. A row STATES its slot as its type - `Input(BED)`, one of the types in
@@ -171,7 +171,7 @@ author that reads both refuses either alone by name. Composing a part from an
 ad hoc script that edits the composition, beyond the parts a template declares,
 is a stated requirement no seam carries yet.
 
-A POINT IS NEVER INVENTED AND NEVER MOVED. A point is stated, picked on the canvas, or
+A POINT IS NEVER INVENTED AND NEVER MOVED. A point is stated, or
 supplied by data (a matched gauge, a measured site); nothing derives one - no centroid,
 no box centre, no fixed fraction along a reach. A placed point (`Placed`) whose input
 holds nothing places nothing, and nothing read at it is composed. Before an engine uses
@@ -183,7 +183,7 @@ and a point that misses refuses `POINT_NOT_VIABLE`, naming what it missed and ca
 the nearest viable site as a hint. The point itself is never relocated: the deck states
 it where it was stated. A pure seed - a point read only to locate a fetched domain - is
 `stated()`: a supplied domain never reads it, and a domain the match must locate with
-no seed refuses `DATA_NEED_UNPLACED` naming what to pick or draw. While the run has no
+no seed refuses `DATA_NEED_UNPLACED` naming what to state. While the run has no
 domain yet, the search that finds it (and any row asked before it) is placed in a box around
 the stated point: the row's own `span_km` either side, else the `AROUND_PLACE_DEG` margin a
 point is read with everywhere (`fill._about`). A bound domain's own box wins.
@@ -341,7 +341,7 @@ The fill produces every row a stage reads without the mesh (`named_rows(held)`: 
 A row resolves in ONE order (pinned by `tests/runtime/test_resolution_order.py`):
 what the caller supplied, then the row's one source - its producer, or the
 match its need asks; a row declares one or neither - then, for a row that
-declares neither, the canvas, and nothing answering refuses by name
+declares neither, nothing answers and the run refuses by name, naming the form the shape is stated in
 (`DATA_SLOT_UNSATISFIED`). A supplied layer a record slot reads is read
 by the row of the fetch that produced it - the field map that row reads by - exactly
 as the matched one; it is the caller's choice, so no reach test is put to it. A river domain's water surface (`banks`, the polygon

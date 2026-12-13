@@ -7,7 +7,7 @@ always has an answer that closes it: unanswerable means a hung turn."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Optional
 
 __all__ = [
     "CodeExecRequest",
@@ -15,7 +15,6 @@ __all__ = [
     "GateDecision",
     "PayloadWarning",
     "SecretRow",
-    "SpatialInputRequest",
     "ToolCandidate",
     "ToolCandidatesRequest",
     "code_exec_result_chip",
@@ -26,16 +25,11 @@ __all__ = [
     "parse_code_exec_request",
     "parse_payload_warning",
     "parse_secrets_list",
-    "parse_spatial_input_request",
     "parse_tool_candidates",
     "resolve_code_exec_decision",
     "resolve_gate_decision",
-    "resolve_spatial_input_bbox",
-    "resolve_spatial_input_cancel",
-    "resolve_spatial_input_point",
     "resolve_tool_choice",
     "secrets_list_lines",
-    "spatial_input_summary",
     "summary_lines",
     "tool_choice_summary",
 ]
@@ -643,152 +637,6 @@ def summary_lines(warning: PayloadWarning) -> list:
         if reason:
             lines.append(str(reason))
     return lines
-
-
-# Point and bbox picks use the canvas emit/extent tools; a drawn shape uses vertex capture
-# (polygon for an area, polyline for a line). ``cancelled`` closes the gate.
-
-
-@dataclass
-class SpatialInputRequest:
-    """Parsed ``spatial-input-request`` payload (defensive; raw kept)."""
-
-    request_id: str
-    mode: str  # "point" | "bbox" | "vector_draw"
-    title: str = ""
-    description: str = ""
-    purpose: str = "aoi"
-    raw: dict = field(default_factory=dict)
-
-    @property
-    def draw_kind(self) -> str:
-        """``"polygon"`` / ``"polyline"`` for a drawable vector_draw, else ``""``."""
-        if self.mode != "vector_draw":
-            return ""
-        return {"aoi": "polygon", "domain": "polygon",
-                "line": "polyline", "boundary run": "polyline"}.get(self.purpose, "")
-
-
-def parse_spatial_input_request(payload: dict) -> Optional[SpatialInputRequest]:
-    """Parse a ``spatial-input-request``; None without a ``request_id``, which
-    would leave the turn hung, or with an unknown ``mode``, which leaves the
-    card no affordance to offer."""
-    if not isinstance(payload, dict):
-        return None
-    request_id = payload.get("request_id")
-    if not isinstance(request_id, str) or not request_id:
-        return None
-    mode = payload.get("mode")
-    if mode not in ("point", "bbox", "vector_draw"):
-        return None
-    title = payload.get("title")
-    description = payload.get("description")
-    purpose = payload.get("purpose")
-    return SpatialInputRequest(
-        request_id=request_id,
-        mode=mode,
-        title=title if isinstance(title, str) else "",
-        description=description if isinstance(description, str) else "",
-        purpose=purpose if purpose in (
-            "aoi", "line", "domain", "boundary run") else "aoi",
-        raw=payload,
-    )
-
-
-def resolve_spatial_input_point(request_id: str, lon: float, lat: float,
-                                name: Optional[str] = None) -> dict:
-    """Build the ``spatial-input-response`` wire dict for a POINT pick (contract
-    SpatialInputResponsePayload):"""
-    text = (name or "").strip()
-    return {
-        "request_id": request_id,
-        "geometry_type": "point",
-        "coordinates": [round(float(lon), 6), round(float(lat), 6)],
-        "name": text or None,
-        "features": None,
-        "cancelled": False,
-    }
-
-
-def resolve_spatial_input_bbox(request_id: str, bbox) -> dict:
-    """Build the ``spatial-input-response`` wire dict for a BBOX pick
-    (contract SpatialInputResponsePayload): ``coordinates=[minLon, minLat,
-    maxLon, maxLat]``, ``features`` None."""
-    return {
-        "request_id": request_id,
-        "geometry_type": "bbox",
-        "coordinates": [round(float(v), 6) for v in bbox],
-        "features": None,
-        "cancelled": False,
-    }
-
-
-def resolve_spatial_input_features(request_id: str, draw_kind: str,
-                                   vertices: list) -> dict:
-    """Build the response for a DRAWN shape from ``[[lon, lat], ...]`` in draw
-    order. A polygon's ring is CLOSED here, because every downstream reader
-    wants a ring and no user should have to click a vertex twice."""
-    pts = [[round(float(v[0]), 6), round(float(v[1]), 6)] for v in vertices]
-    if draw_kind == "polygon":
-        if len(pts) >= 3 and pts[0] != pts[-1]:
-            pts = pts + [pts[0]]
-        geometry = {"type": "Polygon", "coordinates": [pts]}
-        role = "aoi"
-    else:
-        geometry = {"type": "LineString", "coordinates": pts}
-        role = "line"
-    return {
-        "request_id": request_id,
-        "geometry_type": "vector_draw",
-        "coordinates": None,
-        "features": {
-            "type": "FeatureCollection",
-            "features": [{"type": "Feature", "properties": {"role": role},
-                          "geometry": geometry}],
-        },
-        "cancelled": False,
-    }
-
-
-def spatial_input_vertices_ready(draw_kind: str, vertices: list) -> bool:
-    """Enough vertices to submit: 3 for a polygon ring, 2 for a polyline."""
-    return len(vertices) >= (3 if draw_kind == "polygon" else 2)
-
-
-def resolve_spatial_input_cancel(request_id: str) -> dict:
-    """Build the response for a CANCEL: ``cancelled=True`` with every geometry
-    field None. This is the decline path, and it CLOSES the paused gate rather
-    than leaving the turn hung."""
-    return {
-        "request_id": request_id,
-        "geometry_type": None,
-        "coordinates": None,
-        "features": None,
-        "cancelled": True,
-    }
-
-
-def spatial_input_summary(request: SpatialInputRequest, wire: dict) -> str:
-    """The folded chip line for an ANSWERED spatial-input card, keyed off the
-    committed wire reply (never re-derived)."""
-    if wire.get("cancelled"):
-        return "spatial input cancelled"
-    coords = wire.get("coordinates") or []
-    if request.mode == "point" and len(coords) == 2:
-        named = f" '{wire['name']}'" if wire.get("name") else ""
-        return f"picked point{named} ({coords[1]:.5f}, {coords[0]:.5f})"
-    if request.mode == "bbox" and len(coords) == 4:
-        return (
-            f"picked bbox [{coords[0]:.4f}, {coords[1]:.4f}, "
-            f"{coords[2]:.4f}, {coords[3]:.4f}]"
-        )
-    if request.mode == "vector_draw":
-        drawn = ((wire.get("features") or {}).get("features") or [{}])[0]
-        geom = drawn.get("geometry") or {}
-        coords = geom.get("coordinates") or []
-        ring = coords[0] if geom.get("type") == "Polygon" and coords else coords
-        return f"drew a {request.draw_kind or 'shape'} ({len(ring)} vertices)"
-    return "spatial input sent"
 
 
 # The outcome of the session-run code, joined to its approving card by ``code_exec_id``; the status is never dressed up.

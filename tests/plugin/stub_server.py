@@ -284,36 +284,6 @@ WAVE_TOOL_CANDIDATES_STEP2: dict[str, Any] = {
     "timeout_s": 60.0,
 }
 
-STUB_SPATIAL_POINT_REQUEST_ID = "01STUBSPATIALPOINTAAAAAAAA"
-STUB_SPATIAL_BBOX_REQUEST_ID = "01STUBSPATIALBBOXAAAAAAAAA"
-STUB_SPATIAL_VECTOR_REQUEST_ID = "01STUBSPATIALVECTORAAAAAAA"
-
-# spatial-input-request payloads field-for-field the SpatialInputRequestPayload
-# contract (contracts ws.py). CRITICAL gate-WAIT: the agent needs
-# a picked geometry and PAUSES the turn awaiting a spatial-input-response
-# (point/bbox coordinates, drawn features, or cancelled=True) -- handled in the
-# spatial-input-response branch below. The vector_draw row exercises the
-# vertex-capture reply.
-SPATIAL_INPUT_POINT_ROW: dict[str, Any] = {
-    "request_id": STUB_SPATIAL_POINT_REQUEST_ID,
-    "mode": "point",
-    "title": "Where is the release point?",
-    "description": "Click the map to mark the dye release location.",
-}
-SPATIAL_INPUT_BBOX_ROW: dict[str, Any] = {
-    "request_id": STUB_SPATIAL_BBOX_REQUEST_ID,
-    "mode": "bbox",
-    "title": "Draw the study area",
-    "description": "Drag a rectangle over the AOI to model.",
-}
-SPATIAL_INPUT_VECTOR_ROW: dict[str, Any] = {
-    "request_id": STUB_SPATIAL_VECTOR_REQUEST_ID,
-    "mode": "vector_draw",
-    "title": "Draw the study area",
-    "description": "Outline the region the model should cover.",
-    "purpose": "aoi",
-}
-
 # Persisted chat_history rows the select rehydration replays (CaseChatMessage
 # subset). LANE PLUGIN: the second agent row carries the
 # persisted "thinking" field (Lane CORE row-model addition -- the reasoning
@@ -379,8 +349,6 @@ class StubAgentServer:
         self.confirmations: list[dict] = []  # tool-payload-confirmation payloads
         self.secret_adds: list[dict] = []  # secret-add payloads
         self.tool_choices: list[dict] = []  # tool-choice payloads
-        #: spatial-input-response payloads (LANE A spatial-input gate-WAIT).
-        self.spatial_inputs: list[dict] = []
         #: processing-response payloads (the session's answers).
         self.processing_responses: list[dict] = []
         #: layer-response payloads (the borrowed provider's answers).
@@ -615,21 +583,6 @@ class StubAgentServer:
                     # layer-response arrives -- handled in that branch below.
                     self._pending_gate_case = case_id
                     await send("layer-request", LAYER_REQUEST_ROW, case_id=case_id)
-                    continue
-                if "pick-point" in text or "pick-bbox" in text or "pick-vector" in text:
-                    # Spatial-input gate-WAIT (LANE A): the agent needs a
-                    # picked geometry and BLOCKS until the
-                    # spatial-input-response reply arrives -- handled in the
-                    # spatial-input-response branch below.
-                    self._pending_gate_case = case_id
-                    row = (
-                        SPATIAL_INPUT_POINT_ROW if "pick-point" in text
-                        else SPATIAL_INPUT_BBOX_ROW if "pick-bbox" in text
-                        else SPATIAL_INPUT_VECTOR_ROW
-                    )
-                    await send(
-                        "spatial-input-request", row, case_id=case_id
-                    )
                     continue
                 if "which-tool-timeout" in text:
                     # fail-open twin: the live server emits the
@@ -942,26 +895,6 @@ class StubAgentServer:
                 await send(
                     "agent-message-chunk",
                     {"message_id": "m-pick", "delta": delta, "done": True},
-                    case_id=gate_case,
-                )
-                await send("turn-complete", {}, case_id=gate_case)
-            elif etype == "spatial-input-response":
-                # LANE A spatial-input gate-WAIT (contract
-                # SpatialInputResponsePayload): the reply that resumes the
-                # paused turn. A point/bbox pick carries coordinates, a drawn
-                # shape carries features, and a decline carries cancelled=True
-                # -- every one of them CLOSES the gate.
-                payload = env.get("payload") or {}
-                self.spatial_inputs.append(payload)
-                gate_case = getattr(self, "_pending_gate_case", None)
-                if payload.get("cancelled"):
-                    delta = "No location picked -- proceeding without it."
-                else:
-                    coords = payload.get("coordinates") or []
-                    delta = f"Got the {payload.get('geometry_type')}: {coords}."
-                await send(
-                    "agent-message-chunk",
-                    {"message_id": "m-spatial", "delta": delta, "done": True},
                     case_id=gate_case,
                 )
                 await send("turn-complete", {}, case_id=gate_case)

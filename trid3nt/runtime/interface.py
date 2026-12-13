@@ -9,7 +9,7 @@ from typing import Any, Callable, Collection, Mapping
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.chain import Link
 from trid3nt.inputs.input import Find, Input
-from trid3nt.inputs.point import Point, point_input
+from trid3nt.inputs.point import Point, point_arg
 from trid3nt.mesh.recipe import input_names
 
 from .workflow import Workflow
@@ -120,4 +120,4 @@ class Interface:
         return self.workflow(
             metadata=metadata, inputs=inputs, template=declaration,
             sensitivity=sensitivity,
-            coerce=tuple(point_input(row, metadata.name) for row in inputs if row.type is Point))
+            coerce=tuple(point_arg(row.name) for row in inputs if row.type is Point))

@@ -1,4 +1,4 @@
-"""The FORM and DRAW cards' pure logic, offline and with no Qt.
+"""The FORM card's pure logic, offline and with no Qt.
 
 ``parse_param_sheet`` degrades honestly - an absent or malformed sheet is None,
 so the card falls back to its provenance text. ``resolve_param_sheet_edits``
@@ -192,64 +192,10 @@ class PickedRowTests(unittest.TestCase):
                                                        "extent": "L-junk"}), {})
 
 
-def _draw_request(mode: str, purpose: str = "aoi") -> gate.SpatialInputRequest:
-    return gate.parse_spatial_input_request({
-        "request_id": "01J000000000000000000000BB",
-        "mode": mode, "purpose": purpose,
-        "title": "Draw outfall", "description": "Click where it enters",
-    })
 
 
-class DrawKindTests(unittest.TestCase):
-    def test_the_shape_purposes_are_drawable(self) -> None:
-        for purpose, kind in (("aoi", "polygon"), ("line", "polyline")):
-            request = _draw_request("vector_draw", purpose)
-            self.assertEqual(request.draw_kind, kind)
-
-    def test_a_pick_mode_carries_no_draw_kind(self) -> None:
-        for mode in ("point", "bbox"):
-            self.assertEqual(_draw_request(mode).draw_kind, "")
 
 
-class DrawReplyTests(unittest.TestCase):
-    def test_a_polygon_reply_closes_its_ring(self) -> None:
-        wire = gate.resolve_spatial_input_features(
-            "rid", "polygon", [[-124.2, 40.4], [-124.0, 40.4], [-124.0, 40.6]])
-        ring = wire["features"]["features"][0]["geometry"]["coordinates"][0]
-        self.assertEqual(ring[0], ring[-1])
-        self.assertEqual(len(ring), 4)
-        self.assertEqual(wire["features"]["features"][0]["properties"]["role"],
-                         "aoi")
-        self.assertEqual(wire["geometry_type"], "vector_draw")
-        self.assertIsNone(wire["coordinates"])
-        self.assertFalse(wire["cancelled"])
-
-    def test_an_already_closed_ring_is_not_closed_twice(self) -> None:
-        ring_in = [[-124.2, 40.4], [-124.0, 40.4], [-124.0, 40.6], [-124.2, 40.4]]
-        wire = gate.resolve_spatial_input_features("rid", "polygon", ring_in)
-        ring = wire["features"]["features"][0]["geometry"]["coordinates"][0]
-        self.assertEqual(len(ring), 4)
-
-    def test_a_polyline_reply_is_a_plain_untagged_linestring(self) -> None:
-        wire = gate.resolve_spatial_input_features(
-            "rid", "polyline", [[-124.2, 40.4], [-124.0, 40.6]])
-        feature = wire["features"]["features"][0]
-        self.assertEqual(feature["geometry"]["type"], "LineString")
-        self.assertEqual(feature["properties"], {"role": "line"})
-
-    def test_the_vertex_gate_matches_the_geometry(self) -> None:
-        self.assertFalse(gate.spatial_input_vertices_ready("polygon", [[0, 0], [1, 1]]))
-        self.assertTrue(
-            gate.spatial_input_vertices_ready("polygon", [[0, 0], [1, 1], [2, 2]]))
-        self.assertFalse(gate.spatial_input_vertices_ready("polyline", [[0, 0]]))
-        self.assertTrue(gate.spatial_input_vertices_ready("polyline", [[0, 0], [1, 1]]))
-
-    def test_the_chip_names_what_was_drawn(self) -> None:
-        request = _draw_request("vector_draw", "aoi")
-        wire = gate.resolve_spatial_input_features(
-            "rid", "polygon", [[-124.2, 40.4], [-124.0, 40.4], [-124.0, 40.6]])
-        self.assertIn("polygon", gate.spatial_input_summary(request, wire))
-        self.assertIn("4 vertices", gate.spatial_input_summary(request, wire))
 
 
 if __name__ == "__main__":

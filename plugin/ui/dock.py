@@ -37,7 +37,6 @@ from .cards import (
     FormCard,
     GateCard,
     SimCard,
-    SpatialInputCard,
     ToolCandidatesCard,
     _AssistantEntry,
     _ChatInput,
@@ -1363,9 +1362,6 @@ class Trid3ntDock(QDockWidget):
         elif kind == "tool-candidates":
             # Tool-selection picker, replying on ONE envelope. FAIL-OPEN: unanswered, the server proceeds and the hook above folds it.
             self._show_tool_candidates_card(data)
-        elif kind == "spatial-input-request":
-            # Gate WAIT: the turn PAUSES until the card is answered or cancelled.
-            self._show_spatial_input_card(data)
         elif kind == "processing-request":
             # Gate WAIT: PAUSES until answered, on the GUI thread, never dropped.
             self._on_processing_request(data)
@@ -1875,43 +1871,6 @@ class Trid3ntDock(QDockWidget):
                 + (", ..." if len(active) > 6 else "") + ")"
             )
             self._scroll_to_bottom()
-
-    def _show_spatial_input_card(self, payload: dict) -> None:
-        """Render the spatial-input gate as an inline pick card, wired to the SAME canvas
-        machinery the probe and AOI tools use."""
-        request = gate.parse_spatial_input_request(payload)
-        if request is None:
-            self._note(
-                "Received a malformed spatial-input-request (no request_id / "
-                "unknown mode) -- cannot answer it; the agent's pick prompt "
-                "will time out server-side.",
-                error=True,
-            )
-            return
-        default_name = ""
-        if request.mode == "point":
-            # point-1, point-2, ... so unedited names still tell picks apart.
-            self._point_picks = getattr(self, "_point_picks", 0) + 1
-            default_name = f"point-{self._point_picks}"
-        card = SpatialInputCard(
-            request,
-            self._on_spatial_input_decision,
-            iface=self.iface,
-            to_lonlat=self._point_to_lonlat4326,
-            to_bbox=self._rect_to_bbox4326,
-            default_name=default_name,
-        )
-        self._present_card(card)
-
-    def _on_spatial_input_decision(self, wire: dict) -> None:
-        """Send the spatial-input reply: coordinates, features, or a cancel."""
-        self._reply("spatial input", self.bridge.send_spatial_input,
-                    wire["request_id"],
-                    geometry_type=wire.get("geometry_type"),
-                    coordinates=wire.get("coordinates"),
-                    features=wire.get("features"),
-                    name=wire.get("name"),
-                    cancelled=bool(wire.get("cancelled")))
 
     def _show_tool_candidates_card(self, payload: dict) -> None:
         """Render the tool-candidates picker as an inline card."""

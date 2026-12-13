@@ -1,9 +1,8 @@
 """The resolution order, pinned: one row, and the keyword sheet.
 
 A row: what the user supplied wins over the row's one source - its producer or
-the match its need asks, never both on one row - and only a row with neither is
-asked on the canvas; nothing answering refuses by name. An unmatched need
-refuses rather than falling to the canvas. The keyword sheet: the engine's
+the match its need asks, never both on one row - and a row with neither
+refuses by name. An unmatched need refuses rather than falling through. The keyword sheet: the engine's
 default under the template's statement under the fill's."""
 
 from __future__ import annotations
@@ -35,18 +34,12 @@ def rungs(monkeypatch):
         reached.append("producer")
         return "produced"
 
-    async def _canvas(slot, **kw):
-        reached.append("prompt")
-        return reached_answer.get("prompt")
-
-    reached_answer: dict[str, object] = {}
     monkeypatch.setattr(fill, "_ingested", _ingested)
     monkeypatch.setattr(fill, "_validate_supplied", lambda *a: None)
     monkeypatch.setattr(fill, "_matched", _matched)
     monkeypatch.setattr(fill, "_produced", _produced)
     monkeypatch.setattr(fill, "_fetcher_row", lambda *a: None)
-    monkeypatch.setattr("trid3nt.inputs.slots.ask_on_canvas", _canvas)
-    return SimpleNamespace(reached=reached, answer=reached_answer)
+    return SimpleNamespace(reached=reached)
 
 
 def _producer_row():
@@ -101,14 +94,12 @@ async def test_an_unmatched_need_refuses_rather_than_prompting(rungs, monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_a_row_with_no_source_is_drawn_then_refused(rungs):
-    rungs.answer["prompt"] = "drawn"
-    assert await fill._produce(_env(), _prompt_row()) == "drawn"
-    rungs.answer["prompt"] = None
+async def test_a_row_with_no_source_refuses_naming_the_form_it_is_stated_in(rungs):
     with pytest.raises(StepFailedError) as caught:
         await fill._produce(_env(), _prompt_row())
     assert caught.value.error_code == "DATA_SLOT_UNSATISFIED"
-    assert rungs.reached == ["prompt", "prompt"]
+    assert "[lon, lat] vertices" in str(caught.value) and "case.py" in str(caught.value)
+    assert rungs.reached == []
 
 
 def test_the_fill_over_the_template_over_the_engine_default():

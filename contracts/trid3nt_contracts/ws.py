@@ -28,7 +28,6 @@ __all__ = [
     "UserMessagePayload",
     "CancelPayload",
     "SessionResumePayload",
-    "SpatialInputResponsePayload",
     "AgentMessageChunkPayload",
     "AgentThinkingChunkPayload",
     "PipelineStepState",
@@ -40,9 +39,6 @@ __all__ = [
     "SessionStateStatus",
     "SessionStatePayload",
     "ErrorPayload",
-    "ReferenceLayer",
-    "SuggestedView",
-    "SpatialInputRequestPayload",
     "ToolChoiceMode",
     "ToolCandidatesReason",
     "ToolCandidate",
@@ -90,7 +86,6 @@ ErrorCode = Literal[
     "DEM_SOURCE_UNAVAILABLE",
     "SOLVER_FAILED",
     "CONFIRMATION_TIMEOUT",
-    "SPATIAL_INPUT_TIMEOUT",
     "DISAMBIGUATION_TIMEOUT",
     "CLARIFICATION_TIMEOUT",
     "USER_INPUT_CANCELLED",
@@ -183,83 +178,6 @@ class SessionResumePayload(ContractModel):
 
     # The server re-binds its active-Case pointer to this before replaying layers; None keeps its own.
     case_id: str | None = None
-
-
-
-
-class SpatialInputResponsePayload(ContractModel):
-    """``spatial-input-response``: the user picked a geometry, or cancelled.
-    Three shapes on one payload: a point or bbox sets ``coordinates``, a draw
-    sets a role-tagged ``features``, a cancellation sets neither. A point pick
-    also carries the ``name`` the user gave it."""
-
-    # No payload-size gate: a drawn collection is kilobytes by construction.
-
-    MESSAGE_TYPE: ClassVar[str] = "spatial-input-response"
-
-    request_id: ULIDStr
-    geometry_type: Literal["point", "bbox", "vector_draw"] | None = None
-    coordinates: list[float] | None = None
-    features: dict[str, Any] | None = None
-    name: str | None = None
-    cancelled: bool = False
-
-    @field_validator("features")
-    @classmethod
-    def _validate_features(
-        cls, value: dict[str, Any] | None
-    ) -> dict[str, Any] | None:
-        """STRUCTURE only, so this package needs no geometry library: every
-        feature carries a known ``properties.role``, and a ``"line"`` is a
-        ``LineString`` with at least two positions."""
-        if value is None:
-            return None
-        return _validate_spatial_input_feature_collection(value)
-
-
-def _validate_spatial_input_feature_collection(
-    fc: dict[str, Any],
-) -> dict[str, Any]:
-    """Enforce the role vocabulary on a drawn FeatureCollection.
-    A pure-structure check - nothing here parses geometry."""
-    if fc.get("type") != "FeatureCollection":
-        raise ValueError(
-            f"features must be a GeoJSON FeatureCollection, "
-            f"got type={fc.get('type')!r}"
-        )
-    feats = fc.get("features")
-    if not isinstance(feats, list):
-        raise ValueError("features.features must be a list")
-    # "line" is a neutral elevation or section LineString with no barrier semantics.
-    valid_roles = {"aoi", "point", "line"}
-    for idx, feat in enumerate(feats):
-        if not isinstance(feat, dict) or feat.get("type") != "Feature":
-            raise ValueError(f"features.features[{idx}] must be a GeoJSON Feature")
-        geom = feat.get("geometry")
-        if not isinstance(geom, dict) or "type" not in geom:
-            raise ValueError(
-                f"features.features[{idx}].geometry must be a GeoJSON geometry"
-            )
-        props = feat.get("properties") or {}
-        role = props.get("role")
-        if role not in valid_roles:
-            raise ValueError(
-                f"features.features[{idx}].properties.role must be one of "
-                f"{sorted(valid_roles)}, got {role!r}"
-            )
-        if role == "line":
-            if geom.get("type") != "LineString":
-                raise ValueError(
-                    f"features.features[{idx}] role='line' geometry must be a "
-                    f"LineString (got {geom.get('type')!r})"
-                )
-            coords = geom.get("coordinates")
-            if not isinstance(coords, list) or len(coords) < 2:
-                raise ValueError(
-                    f"features.features[{idx}].geometry.coordinates must be a "
-                    f"LineString with >= 2 positions"
-                )
-    return fc
 
 
 
@@ -450,40 +368,6 @@ class ErrorPayload(ContractModel):
 
 
 
-class ReferenceLayer(ContractModel):
-    """An optional helper layer shown only during a spatial-input request."""
-
-    layer_id: str
-    wms_url: str
-
-
-class SuggestedView(ContractModel):
-    """Where the client zooms to make picking easier."""
-
-    bbox: BBox
-    zoom: float
-
-
-class SpatialInputRequestPayload(ContractModel):
-    """``spatial-input-request``: the user is asked to pick a geometry.
-    ``mode`` selects the affordance: a point returns one coordinate pair, a
-    bbox returns four, and a draw returns a role-tagged ``FeatureCollection``.
-    """
-
-    MESSAGE_TYPE: ClassVar[str] = "spatial-input-request"
-
-    request_id: ULIDStr
-    mode: Literal["point", "bbox", "vector_draw"]
-    title: str
-    description: str
-    # Draw affordance, on a draw request only: aoi, line (neutral, no barrier semantics), domain (the
-    # closed run outline, tagged aoi), boundary run (a stretch of it, tagged line).
-    purpose: Literal["aoi", "line", "domain", "boundary run"] = "aoi"
-    suggested_view: SuggestedView | None = None
-    reference_layers: list[ReferenceLayer] = Field(default_factory=list)
-    default_timeout_seconds: int = 300
-
-
 # Emitted in ask mode or on a measured retrieval near-tie. Fail-open: an unanswered request times
 # out and the turn proceeds with the top pick.
 
@@ -572,7 +456,6 @@ CLIENT_TO_AGENT_PAYLOADS: dict[str, type[ContractModel]] = {
     UserMessagePayload.MESSAGE_TYPE: UserMessagePayload,
     CancelPayload.MESSAGE_TYPE: CancelPayload,
     SessionResumePayload.MESSAGE_TYPE: SessionResumePayload,
-    SpatialInputResponsePayload.MESSAGE_TYPE: SpatialInputResponsePayload,
     ToolChoicePayload.MESSAGE_TYPE: ToolChoicePayload,
     LayerResponsePayload.MESSAGE_TYPE: LayerResponsePayload,
 }
@@ -601,7 +484,6 @@ AGENT_TO_CLIENT_PAYLOADS: dict[str, type[ContractModel]] = {
     MapCommandPayload.MESSAGE_TYPE: MapCommandPayload,
     SessionStatePayload.MESSAGE_TYPE: SessionStatePayload,
     ErrorPayload.MESSAGE_TYPE: ErrorPayload,
-    SpatialInputRequestPayload.MESSAGE_TYPE: SpatialInputRequestPayload,
     ToolCandidatesPayload.MESSAGE_TYPE: ToolCandidatesPayload,
     LayerRequestPayload.MESSAGE_TYPE: LayerRequestPayload,
 }

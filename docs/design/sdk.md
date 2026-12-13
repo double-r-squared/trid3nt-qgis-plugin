@@ -372,7 +372,7 @@ the constructor. Only direct assignments and link arguments are editable by the
 run. A named branch and ordinary Python statements keep their source spans.
 
 A direct `...` asks for the named input or link argument. The registered review
-or drawing host supplies a value through the input's validation. When the run
+host supplies a value through the input's validation. When the run
 cannot obtain one, it leaves the partial file and refuses with the location in
 `case.py`, the expected value and the blocked inputs. An ellipsis inside a
 payload or computed expression is outside the editable spans.
@@ -511,7 +511,7 @@ the parameter mapping for pyEMU options. See [PEST++](pestpp.md#calibrate).
 ## The stance
 
 A model is held `unattended` (`trid3nt/inputs/review.py`): every gate proceeds with its inputs labeled, nothing
-is drawn, no run refuses `NO_SESSION`, and the person's AUTO setting is never read. What no source states still
+is asked, no run refuses `NO_SESSION`, and the person's AUTO setting is never read. What no source states still
 refuses where it is read (law 9): a river reach nobody states refuses `REACH_LENGTH_UNSTATED` as AUTO does.
 
 ## QGIS Processing links

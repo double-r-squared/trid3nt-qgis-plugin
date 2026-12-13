@@ -253,25 +253,6 @@ class AgentWorker(QObject):
                 request_id, tool_name=tool_name, free_text=free_text
             )
 
-    def send_spatial_input(
-        self,
-        request_id: str,
-        geometry_type: Optional[str] = None,
-        coordinates: Optional[list] = None,
-        features: Optional[dict] = None,
-        name: Optional[str] = None,
-        cancelled: bool = False,
-    ) -> None:
-        if self.client is not None:
-            self.client.send_spatial_input(
-                request_id,
-                geometry_type=geometry_type,
-                coordinates=coordinates,
-                features=features,
-                name=name,
-                cancelled=cancelled,
-            )
-
     def send_processing_response(
         self,
         request_id: str,
@@ -431,25 +412,6 @@ class AgentBridge(QObject):
         if self._worker is not None:
             self._worker.send_tool_choice(
                 request_id, tool_name=tool_name, free_text=free_text
-            )
-
-    def send_spatial_input(
-        self,
-        request_id: str,
-        geometry_type: Optional[str] = None,
-        coordinates: Optional[list] = None,
-        features: Optional[dict] = None,
-        name: Optional[str] = None,
-        cancelled: bool = False,
-    ) -> None:
-        if self._worker is not None:
-            self._worker.send_spatial_input(
-                request_id,
-                geometry_type=geometry_type,
-                coordinates=coordinates,
-                features=features,
-                name=name,
-                cancelled=cancelled,
             )
 
     def send_processing_response(

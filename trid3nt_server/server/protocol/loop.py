@@ -9,17 +9,15 @@ from trid3nt_contracts.case import CaseCommandEnvelopePayload
 from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload
 from trid3nt_contracts.processing_contracts import ProcessingResponsePayload
 from trid3nt_contracts.secrets import SecretAddEnvelopePayload
-from trid3nt_contracts.ws import CancelPayload, ErrorPayload, LayerResponsePayload, SessionResumePayload, SpatialInputResponsePayload, UserMessagePayload
+from trid3nt_contracts.ws import CancelPayload, ErrorPayload, LayerResponsePayload, SessionResumePayload, UserMessagePayload
 from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.inputs.gate.pending import (
     _PENDING_CONFIRMATIONS,
-    _PENDING_SPATIAL_INPUTS,
     _PENDING_TOOL_CHOICES,
 )
 from trid3nt.session.pending import _PENDING_LAYER, _PENDING_PROCESSING
 from trid3nt.settings import setting
 from trid3nt_server.server.dispatch.emitter import _assert_sync_offload_safe, _ensure_emitter
-from trid3nt_harness.inputs.gate.errors import SpatialInputInvalidResponseError
 from trid3nt_server.server.protocol.auth import _handle_auth_token, _handle_session_resume, reject_auth_handshake
 from trid3nt_server.server.protocol.connections import _deregister_session_connection, session_connection_count
 from trid3nt_server.server.protocol.handlers import _BG_TASKS, _drain_bg_tasks, _handle_dev_tool_invoke, _handle_secret_add
@@ -341,75 +339,6 @@ def _make_handler(settings: ModelSettings):
                             state.session_id,
                             conf.warning_id,
                             conf.decision,
-                        )
-
-                    elif msg_type == "spatial-input-response":
-                        # The user finished or cancelled the draw surface, and resolving the paused
-                        # future lets the dispatch parse the drawn features into the AOI, points and
-                        # section line. May arrive on a sibling connection of the session.
-                        try:
-                            spatial_resp = (
-                                SpatialInputResponsePayload.model_validate(
-                                    payload_dict
-                                )
-                            )
-                        except ValidationError as ve:
-                            # The reply ARRIVED but failed structural validation, so besides
-                            # notifying the user the pending future must be FAILED eagerly:
-                            # otherwise the paused turn hangs until its timeout, then degrades to a
-                            # timeout error. A malformed envelope may carry no request_id.
-                            err_msg = ve.errors()[0]["msg"]
-                            await _send_error(
-                                websocket,
-                                state.session_id,
-                                "TOOL_PARAMS_INVALID",
-                                f"spatial-input-response invalid: {err_msg}",
-                            )
-                            req_id = None
-                            if isinstance(payload_dict, dict):
-                                rid = payload_dict.get("request_id")
-                                if isinstance(rid, str) and rid:
-                                    req_id = rid
-                            if req_id is not None and _PENDING_SPATIAL_INPUTS.fail(
-                                state.session_id,
-                                req_id,
-                                SpatialInputInvalidResponseError(
-                                    "SPATIAL_INPUT_BAD_BARRIER_TYPE", err_msg
-                                ),
-                            ):
-                                logger.info(
-                                    "spatial-input-response invalid: FAILED "
-                                    "pending future session=%s request_id=%s "
-                                    "(no timeout wait)",
-                                    state.session_id,
-                                    req_id,
-                                )
-                            else:
-                                logger.warning(
-                                    "spatial-input-response invalid with no "
-                                    "resolvable pending request_id=%s session=%s "
-                                    "(notified only)",
-                                    req_id,
-                                    state.session_id,
-                                )
-                            continue
-                        if not _PENDING_SPATIAL_INPUTS.resolve(
-                            state.session_id, spatial_resp.request_id, spatial_resp
-                        ):
-                            logger.warning(
-                                "spatial-input-response for unknown/closed "
-                                "request_id=%s session=%s",
-                                spatial_resp.request_id,
-                                state.session_id,
-                            )
-                            continue
-                        logger.info(
-                            "spatial-input-response accepted session=%s "
-                            "request_id=%s cancelled=%s geometry_type=%s",
-                            state.session_id,
-                            spatial_resp.request_id,
-                            spatial_resp.cancelled,
-                            spatial_resp.geometry_type,
                         )
 
                     elif msg_type == "processing-response":

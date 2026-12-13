@@ -65,14 +65,3 @@ class CodeExecConfirmationCancelledError(UserDeclinedError):
             "session. The code did not run.",
         )
         self.code_exec_id = code_exec_id
-
-
-class SpatialInputInvalidResponseError(Exception):
-    """A spatial-input-response arrived but failed structural validation, so the
-    paused turn returns a typed error IN-BAND rather than a silent success or a
-    turn hung until the read TTL drains."""
-
-    def __init__(self, error_code: str, error_message: str) -> None:
-        super().__init__(error_message)
-        self.error_code = error_code
-        self.error_message = error_message

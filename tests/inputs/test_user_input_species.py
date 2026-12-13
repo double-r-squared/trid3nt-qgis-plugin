@@ -1,13 +1,9 @@
-"""The USER-INPUT species: one normalizer per shape, and BOTH routes through it.
+"""The USER-INPUT species: one normalizer per shape.
 
-A value the user hands us arrives DRAWN (the draw gate's reply) or TYPED (a wire
-coercion). Pinned: the shapes, the typed refusals, and the property that makes
-the seam worth having - the two routes produce the SAME value for one geometry.
-Offline: the normalizers are pure and the draw route runs against a stub."""
+A value the user hands us arrives TYPED (a wire coercion). Pinned: the shapes
+and the typed refusals. Offline: the normalizers are pure."""
 
 from __future__ import annotations
-
-from types import SimpleNamespace
 
 import pytest
 
@@ -111,54 +107,3 @@ def test_a_bbox_reads_from_a_comma_string_too():
 def test_a_malformed_bbox_refuses(bad):
     with pytest.raises(UserInputError):
         lonlat_bbox(bad, label="the extent")
-
-
-# --- ONE SEAM: the drawn route and the typed route agree ---------------------- #
-def _drawn(geometry: str, response) -> object:
-    import asyncio
-
-    from trid3nt_harness.inputs.gate.draw_input import _value_from
-
-    return asyncio.run(_value_from(response, geometry))
-
-
-def test_a_drawn_point_equals_the_typed_point_and_keeps_its_name():
-    from trid3nt.inputs import Point
-
-    reply = SimpleNamespace(coordinates=[-124.1, 40.5], features=None,
-                            cancelled=False, name="point-1")
-    got = _drawn("point", reply)
-    assert (got.lon, got.lat) == lonlat_point([-124.1, 40.5])
-    assert got == Point(-124.1, 40.5, "point-1")
-
-
-def test_a_drawn_rectangle_equals_the_typed_bbox_reversed_corners_included():
-    coords = [-84.9, 29.8, -85.02, 29.69]
-    reply = SimpleNamespace(coordinates=coords, features=None, cancelled=False)
-    assert _drawn("rectangle", reply) == lonlat_bbox(coords)
-
-
-def test_a_drawn_polyline_equals_the_typed_polyline():
-    line = [[-124.2, 40.4], [-124.0, 40.6]]
-    reply = SimpleNamespace(coordinates=None, cancelled=False, features={
-        "type": "FeatureCollection", "features": [{
-            "type": "Feature", "properties": {"role": "line"},
-            "geometry": {"type": "LineString", "coordinates": line}}]})
-    assert _drawn("polyline", reply) == polyline_coords(line)
-
-
-def test_a_drawn_polygon_equals_the_typed_polygon():
-    """The canvas hands back a CLOSED ring and a typed list usually does not; both
-    routes read the same normalizer, so they cannot answer differently."""
-    reply = SimpleNamespace(coordinates=None, cancelled=False, features={
-        "type": "FeatureCollection", "features": [{
-            "type": "Feature", "properties": {"role": "aoi"},
-            "geometry": {"type": "Polygon", "coordinates": [_CLOSED]}}]})
-    assert _drawn("polygon", reply) == polygon_ring(_CLOSED) == polygon_ring(_OPEN)
-
-
-def test_a_drawn_point_off_the_earth_refuses_through_the_same_normalizer():
-    reply = SimpleNamespace(coordinates=[40.5, -124.1], features=None,
-                            cancelled=False, name=None)
-    with pytest.raises(UserInputError, match="longitude first"):
-        _drawn("point", reply)

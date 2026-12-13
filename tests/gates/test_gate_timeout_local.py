@@ -20,7 +20,7 @@ def test_local_gate_timeout_even_when_env_unset(monkeypatch):
 def test_local_backend_gets_24h(monkeypatch):
     monkeypatch.setenv("TRID3NT_SOLVER_BACKEND", "local-docker")
     assert server._gate_wait_timeout() == 24 * 3600.0
-    # Every gate default is lifted the same way (spatial-input's 60/120s too).
+    # Every gate default is lifted the same way (every card's own default too).
     assert server._gate_wait_timeout() == 24 * 3600.0
 
 

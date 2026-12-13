@@ -307,29 +307,13 @@ def _upload(pt: Point, basis: str, context: str) -> str:
     return f"s3://{bucket}/{key}"
 
 
-def point_arg(param: str, *, tool: str, prompt: str | None
-              ) -> Callable[[Mapping[str, Any]], Awaitable[dict[str, Any]]]:
-    """A coercion reading one wire field into a Point, or asking the canvas for it.
-
-    The ask happens only in a live ``user_gated`` session, only when nothing came on
-    the wire and only with a ``prompt``: a point the caller may leave unstated is
-    never asked for. A decline leaves the slot empty for the template to place."""
+def point_arg(param: str) -> Callable[[Mapping[str, Any]], Awaitable[dict[str, Any]]]:
+    """A coercion reading one wire field into a Point; a field nothing stated leaves the slot empty."""
     async def _coerce(args: Mapping[str, Any]) -> dict[str, Any]:
-        from trid3nt.inputs.slots import draw_on_canvas
-
-        value = args.get(param)
-        if value is None and prompt is not None:
-            value = await draw_on_canvas("point", tool=tool, param=param,
-                                         prompt=prompt)
-        return {param: await point(value, label=param)}
+        return {param: await point(args.get(param), label=param)}
 
     _coerce.__name__ = f"point:{param}"
     return _coerce
-
-
-def point_input(row: Any, tool: str) -> Callable[[Mapping[str, Any]], Awaitable[dict[str, Any]]]:
-    """Read a Point input using its own name and description for an ask."""
-    return point_arg(row.name, tool=tool, prompt=point_prompt(row) if row.required else None)
 
 
 def point_prompt(row: Any) -> str:

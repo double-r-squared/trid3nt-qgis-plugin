@@ -1554,30 +1554,6 @@ class AgentClient:
             queue_if_closed=True,
         )
 
-    def send_spatial_input(
-        self,
-        request_id: str,
-        geometry_type: Optional[str] = None,
-        coordinates: Optional[list] = None,
-        features: Optional[dict] = None,
-        name: Optional[str] = None,
-        cancelled: bool = False,
-    ) -> None:
-        """Answer a ``spatial-input-request`` gate."""
-        self._send(
-            "spatial-input-response",
-            {
-                "request_id": request_id,
-                "geometry_type": geometry_type,
-                "coordinates": coordinates,
-                "features": features,
-                "name": name,
-                "cancelled": cancelled,
-            },
-            case_id=self.case_id,
-            queue_if_closed=True,
-        )
-
     def send_processing_response(
         self,
         request_id: str,
@@ -1704,9 +1680,6 @@ class AgentClient:
         if etype == "tool-io":
             # Raw tool-args sidecar keyed by step_id: input-only at dispatch START, full on completion.
             return AgentEvent("tool-io", payload)
-        if etype == "spatial-input-request":
-            # Gate WAIT: the turn PAUSES until a response arrives; cancel sends ``cancelled=True``.
-            return AgentEvent("spatial-input-request", payload)
         if etype == "secrets-list":
             # Raw key values NEVER ride here, only vault_ref records.
             return AgentEvent("secrets-list", payload)

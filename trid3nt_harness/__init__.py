@@ -1,16 +1,15 @@
 """The control plane: the LLM adapters and turn guards, tool retrieval and the gate machine. It imports trid3nt only.
 
-Importing it wires what it adds into the SDK: the gate every input review and draw asks, the fill's walk
+Importing it wires what it adds into the SDK: the gate every input review asks, the fill's walk
 down a ranked list for an input a run leaves unstated, strictness (a coverage shortfall no step resolves refuses),
 and the tools only the model calls (search, find, fetch) on the one registry."""
 
 from trid3nt.assist.policy import register_policy as _register_policy
 from trid3nt.assist.selection import register_entry_ranker as _register_entry_ranker
 from trid3nt.inputs.review import register_gate as _register_gate
-from trid3nt_harness.inputs.gate.draw_input import gate_draw_input as _gate_draw_input
 from trid3nt_harness.inputs.gate.input_review import gate_input_review as _gate_input_review
 
-_register_gate(review=_gate_input_review, draw=_gate_draw_input)
+_register_gate(review=_gate_input_review)
 
 _register_policy()
 

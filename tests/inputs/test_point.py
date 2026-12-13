@@ -88,84 +88,12 @@ def test_a_value_of_no_readable_shape_refuses_under_the_callers_code(bad):
     assert ei.value.error_code == "TELEMAC_PARAMS_INVALID"
 
 
-# -- the pick-or-wire coercion ---------------------------------------------------- #
+# -- the wire coercion ------------------------------------------------------------ #
 
-def test_the_coercion_reads_the_wire_value_and_never_asks_in_auto(monkeypatch, user_settings):
-    from trid3nt.inputs import review
-
-    user_settings(AUTO=True)
-
-    async def _never(**_kw):
-        raise AssertionError("auto mode asks nobody")
-
-    monkeypatch.setattr(review, "gate_draw_input", _never)
-    coerce = point_arg("release", tool="t", prompt="click")
+def test_the_coercion_reads_the_wire_value_and_leaves_an_unstated_slot_empty():
+    coerce = point_arg("release")
     out = asyncio.run(coerce({"release": [-114.31, 42.58]}))
     assert out == {"release": Point(-114.31, 42.58)}
-    assert asyncio.run(coerce({})) == {"release": None}
-
-
-def test_the_coercion_asks_the_canvas_only_when_gated_live_and_empty(monkeypatch):
-    from trid3nt.render import emission
-    from trid3nt.inputs import review
-
-    asked: list[tuple[str, str]] = []
-
-    async def _gate(*, tool_name, param, geometry, prompt, **_kw):
-        asked.append((tool_name, param))
-        assert geometry == "point" and prompt == "click"
-        return review.DrawOutcome(value=Point(-114.31, 42.58, "point-1"))
-
-    monkeypatch.setattr(review, "gate_draw_input", _gate)
-    monkeypatch.setattr(emission, "current_emitter", lambda: object())
-    coerce = point_arg("release", tool="telemac_dye_release", prompt="click")
-    out = asyncio.run(coerce({}))
-    assert out == {"release": Point(-114.31, 42.58, "point-1")}
-    assert asked == [("telemac_dye_release", "release")]
-    # a value on the wire is never second-guessed by a card
-    asyncio.run(coerce({"release": [-1.0, 1.0]}))
-    assert len(asked) == 1
-
-
-def test_a_point_and_a_drawn_slot_ask_through_the_one_canvas_ask(monkeypatch):
-    from trid3nt.inputs import slots
-
-    asked: list[tuple[str, str]] = []
-
-    async def _draw(geometry, *, tool, param, **_kw):
-        asked.append((geometry, param))
-        return None
-
-    monkeypatch.setattr(slots, "draw_on_canvas", _draw)
-    coerce = point_arg("release", tool="t", prompt="click")
-    assert asyncio.run(coerce({})) == {"release": None}
-    assert asyncio.run(slots.ask_on_canvas(slots.DOMAIN, tool="t", param="domain")) is None
-    assert asked == [("point", "release"), ("polygon", "domain")]
-
-
-def test_a_point_with_no_prompt_is_read_and_never_asked_for(monkeypatch):
-    from trid3nt.inputs import slots
-
-    async def _draw(geometry, *, tool, param, **_kw):
-        raise AssertionError("a point the caller may leave unstated is never asked for")
-
-    monkeypatch.setattr(slots, "draw_on_canvas", _draw)
-    coerce = point_arg("well", tool="t", prompt=None)
-    assert asyncio.run(coerce({})) == {"well": None}
-    assert asyncio.run(coerce({"well": [-1.0, 1.0]})) \
-        == {"well": Point(-1.0, 1.0)}
-
-
-def test_a_declined_pick_leaves_the_slot_empty(monkeypatch):
-    from trid3nt.render import emission
-    from trid3nt.inputs import review
-
-    async def _gate(**_kw):
-        return review.DrawOutcome(reason="the drawing was cancelled")
-
-    monkeypatch.setattr(review, "gate_draw_input", _gate)
-    monkeypatch.setattr(emission, "current_emitter", lambda: object())
-    coerce = point_arg("release", tool="t", prompt="click")
     assert asyncio.run(coerce({})) == {"release": None}
 
 

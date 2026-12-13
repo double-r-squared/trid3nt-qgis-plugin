@@ -165,7 +165,7 @@ async def _ask(**card):
     asked.append(card.get("tool_name"))
     raise AssertionError("a gate was asked")
 
-review.register_gate(review=_ask, draw=_ask)
+review.register_gate(review=_ask)
 from trid3nt.runtime.workflow import RunResult, Workflow
 from trid3nt.engines.telemac.workflow import TelemacWorkflow
 

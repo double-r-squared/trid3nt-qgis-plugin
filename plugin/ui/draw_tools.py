@@ -1,18 +1,14 @@
-"""Canvas drawing: the multi-vertex capture tool, the map-tool borrow, and the
-bbox overlay every drawn or remembered extent is painted with.
-
-Left click adds a vertex, right or double click finishes, Backspace removes one,
-Escape abandons. Nothing here touches the project, and coordinates leave in the
-CANVAS CRS."""
+"""Canvas drawing: the map-tool borrow and the bbox overlay every drawn or
+remembered extent is painted with. Nothing here touches the project."""
 
 from __future__ import annotations
 
-from qgis.core import QgsPointXY, QgsWkbTypes
-from qgis.gui import QgsMapTool, QgsRubberBand
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.core import QgsWkbTypes
+from qgis.gui import QgsRubberBand
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 
-__all__ = ["VertexCaptureTool", "borrow_map_tool", "paint_bbox_overlay",
+__all__ = ["borrow_map_tool", "paint_bbox_overlay",
            "clear_bbox_overlay"]
 
 
@@ -72,85 +68,3 @@ def clear_bbox_overlay(band) -> None:
 
 _RUBBER_COLOR = QColor(220, 120, 30)
 _RUBBER_FILL = QColor(220, 120, 30, 45)
-
-
-class VertexCaptureTool(QgsMapTool):
-    """Capture a polygon ring or a polyline, one click per vertex. ``changed``
-    reports the running COUNT, so a card can enable Submit only once the shape
-    has enough vertices to be one."""
-
-    captured = pyqtSignal(list)
-    cancelled = pyqtSignal()
-    changed = pyqtSignal(int)
-
-    def __init__(self, canvas, draw_kind: str = "polygon"):
-        super().__init__(canvas)
-        self._canvas = canvas
-        self._polygon = draw_kind != "polyline"
-        self._points: list = []
-        geometry = (QgsWkbTypes.PolygonGeometry if self._polygon
-                    else QgsWkbTypes.LineGeometry)
-        self._band = QgsRubberBand(canvas, geometry)
-        self._band.setColor(_RUBBER_COLOR)
-        self._band.setFillColor(_RUBBER_FILL)
-        self._band.setWidth(2)
-
-    def canvasReleaseEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if event.button() == Qt.MouseButton.RightButton:
-            self._finish()
-            return
-        self._points.append(QgsPointXY(self.toMapCoordinates(event.pos())))
-        self._redraw()
-        self.changed.emit(len(self._points))
-
-    def canvasDoubleClickEvent(self, event) -> None:  # noqa: N802 - Qt override
-        # The release before the double click already added a vertex; finishing here would duplicate it.
-        if self._points:
-            self._points.pop()
-        self._finish()
-
-    def canvasMoveEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if not self._points:
-            return
-        self._redraw(hover=QgsPointXY(self.toMapCoordinates(event.pos())))
-
-    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if event.key() == Qt.Key.Key_Escape:
-            self.reset()
-            self.cancelled.emit()
-        elif event.key() in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
-            if self._points:
-                self._points.pop()
-                self._redraw()
-                self.changed.emit(len(self._points))
-
-    def vertices(self) -> list:
-        return list(self._points)
-
-    def reset(self) -> None:
-        """Drop the shape and its overlay. Safe to call more than once."""
-        self._points = []
-        self._band.reset(QgsWkbTypes.PolygonGeometry if self._polygon
-                         else QgsWkbTypes.LineGeometry)
-
-    def deactivate(self) -> None:
-        # The overlay belongs to the pick: leaving it would draw over a map the user moved on from.
-        self._band.reset(QgsWkbTypes.PolygonGeometry if self._polygon
-                         else QgsWkbTypes.LineGeometry)
-        super().deactivate()
-
-    def _finish(self) -> None:
-        if not self._points:
-            self.cancelled.emit()
-            return
-        self.captured.emit(list(self._points))
-
-    def _redraw(self, hover=None) -> None:
-        self._band.reset(QgsWkbTypes.PolygonGeometry if self._polygon
-                         else QgsWkbTypes.LineGeometry)
-        for point in self._points:
-            self._band.addPoint(point, False)
-        if hover is not None:
-            self._band.addPoint(hover, False)
-        self._band.updatePosition()
-        self._band.show()

@@ -17,12 +17,10 @@ from trid3nt_contracts.payload_warning import ParamSheet
 from trid3nt.settings import setting
 
 __all__ = [
-    "DrawOutcome",
     "GateCard",
     "InputGateMode",
     "ReviewOutcome",
     "UserDeclinedError",
-    "gate_draw_input",
     "gate_input_review",
     "no_session",
     "register_gate",
@@ -42,7 +40,7 @@ _UNATTENDED: contextvars.ContextVar[bool] = contextvars.ContextVar("trid3nt_unat
 @contextmanager
 def unattended() -> Iterator[None]:
     """Hold what runs inside as a caller with no person to ask: every gate proceeds with its inputs labeled, nothing
-    is drawn, and the person's AUTO setting is never read. What no source states still refuses where it is read, and a
+    is asked, and the person's AUTO setting is never read. What no source states still refuses where it is read, and a
     choice among several candidates nobody named refuses naming them."""
     token = _UNATTENDED.set(True)
     try:
@@ -131,18 +129,6 @@ def no_session(tool_name: str, forced: InputGateMode | None = None) -> str | Non
         "session to review and launch it, or turn AUTO on in "
         "Settings to launch it at once.")
 
-@dataclass(frozen=True, slots=True)
-class DrawOutcome:
-    """What the canvas gave back: a value, or a reason there is none."""
-
-    value: Any = None
-    reason: str | None = None
-
-    @property
-    def drawn(self) -> bool:
-        return self.value is not None
-
-
 class UserDeclinedError(RuntimeError):
     """The user answered a gate card with cancel, so the tool never ran.
 
@@ -157,14 +143,13 @@ class UserDeclinedError(RuntimeError):
         self.decline_note = decline_note
 
 
-#: What answers the review and the draw, keyed by ask; empty until a host registers its gate.
+#: What answers the review, keyed by ask; empty until a host registers its gate.
 _ASK: dict[str, Callable[..., Awaitable[Any]]] = {}
 
 
-def register_gate(*, review: Callable[..., Awaitable[ReviewOutcome]],
-                  draw: Callable[..., Awaitable[DrawOutcome]]) -> None:
-    """Install the gate every review and draw asks; a later registration replaces the earlier one."""
-    _ASK.update(review=review, draw=draw)
+def register_gate(*, review: Callable[..., Awaitable[ReviewOutcome]]) -> None:
+    """Install the gate every review asks; a later registration replaces the earlier one."""
+    _ASK.update(review=review)
 
 
 def has_asker() -> bool:
@@ -187,13 +172,3 @@ async def gate_input_review(*, tool_name: str, entries: list[SyntheticInput],
     return ReviewOutcome(
         proceed=False, entries=list(entries), params=dict(params), cancelled=True,
         mode="user_gated", cancel_code="no_session", cancel_reason=no_session(tool_name, mode))
-
-
-async def gate_draw_input(*, tool_name: str, param: str, geometry: str, prompt: str,
-                          purpose: str | None = None, ttl_seconds: int | None = None) -> DrawOutcome:
-    """Ask the registered gate for ONE param's value drawn on the canvas; with none, or unattended, nothing is drawn."""
-    ask = None if _UNATTENDED.get() else _ASK.get("draw")
-    if ask is None:
-        return DrawOutcome(reason="there is no live map session to draw on")
-    return await ask(tool_name=tool_name, param=param, geometry=geometry, prompt=prompt,
-                     purpose=purpose, ttl_seconds=ttl_seconds)

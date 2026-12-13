@@ -492,19 +492,13 @@ def _missing_error(path: Path, node: ast.expr | None, expected: str, blocked: li
                             error_code="CASE_VALUE_REQUIRED")
 
 
-async def _ask(model: Model, name: str, expected: str, check: Any, *, point: bool = False) -> Any:
+async def _ask(model: Model, name: str, expected: str, check: Any) -> Any:
     from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
-    from trid3nt.inputs.review import gate_draw_input, gate_input_review, has_asker
+    from trid3nt.inputs.review import gate_input_review, has_asker
 
     if not has_asker():
         return Ellipsis
     tool = model._template.upstream
-    if point:
-        result = await gate_draw_input(tool_name=tool, param=name, geometry="point",
-                                       prompt=f"State {expected}.")
-        if result.drawn:
-            return await check(result.value)
-
     taken = Ellipsis
 
     async def revise(values: Mapping[str, Any]) -> None:
@@ -579,7 +573,7 @@ async def resolve_gaps(model: Model) -> None:
             _literal(value)
             return value
 
-        value = await _ask(model, name, expected, take, point=shape is Point) if expr is not None else Ellipsis
+        value = await _ask(model, name, expected, take) if expr is not None else Ellipsis
         if value is Ellipsis:
             refused.append(_missing_error(path, expr, expected, [name], site))
             continue
@@ -610,7 +604,7 @@ async def resolve_gaps(model: Model) -> None:
             _literal(raw)
             return raw
 
-        value = await _ask(model, gap.argument, expected, take_arg, point=at) if expr is not None else Ellipsis
+        value = await _ask(model, gap.argument, expected, take_arg) if expr is not None else Ellipsis
         if value is Ellipsis:
             refused.append(_missing_error(path, expr, expected, blocked, gap.site))
             continue

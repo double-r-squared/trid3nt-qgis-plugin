@@ -1,7 +1,7 @@
 """The engine-neutral SLOTS, ingested once: what fills each, and what it becomes.
 
 A row STATES its slot as its type and is named freely; this is the one list of the
-types, with the ingestion, data classes and canvas offer of each. Nothing downstream
+types, with the ingestion and data classes of each. Nothing downstream
 branches on whether a value was drawn, supplied or matched.
 """
 
@@ -10,35 +10,21 @@ from __future__ import annotations
 import asyncio
 import importlib
 import inspect
-import logging
 from dataclasses import dataclass
-from types import MappingProxyType
-from typing import Any, Callable, Mapping
+from typing import Any, Callable
 
 from .input import Input
 
-__all__ = ["CONDUCTIVITY", "THICKNESS", "WATER_TABLE", "BED", "DISCHARGE", "DOMAIN", "DRAW", "EXTENT", "LEVEL", "LINE",
+__all__ = ["CONDUCTIVITY", "THICKNESS", "WATER_TABLE", "BED", "DISCHARGE", "DOMAIN", "EXTENT", "LEVEL", "LINE",
            "MESH", "OBSERVE", "RAIN", "RUN", "SOIL", "Slot", "WAVE", "WEATHER",
-           "CLOUD", "ask_on_canvas", "draw_on_canvas", "ingest_slot", "needs_of"]
-
-logger = logging.getLogger("trid3nt.inputs.slots")
-
-#: What the canvas asks for per SHAPE: the PURPOSE that shows only for the tool that
-#: needs this shape, and the prompt. One table: a row asks by the shape it takes - its
-#: own need(geometry=), or the shape its slot states. A shape nobody draws is not listed.
-DRAW: Mapping[str, tuple[str, str]] = MappingProxyType({
-    "polygon": ("domain",
-                "Draw the outline of the water body this run solves over"),
-    "polyline": ("line", "Draw the line this reading is measured along"),
-    "rectangle": ("", "Draw the box this question is asked inside"),
-})
+           "CLOUD", "ingest_slot", "needs_of"]
 
 
 # Each type is ONE object, compared and keyed by identity.
 @dataclass(frozen=True, slots=True, eq=False)
 class Slot:
     """The TYPE a row states: what reads its value, what it may ask the world
-    for, and what the canvas offers when the user fills it by hand."""
+    for, and the shape it is stated as."""
 
     #: What a refusal calls a row of this type.
     name: str
@@ -49,9 +35,8 @@ class Slot:
     #: The classes a row of this type may state a need of. Empty means the
     #: type states no need at all - a geometry is drawn, supplied or measured.
     classes: frozenset[str] = frozenset()
-    #: The shape a producer-less row of this type is asked for on the canvas,
-    #: through the one DRAW table; "" is never asked - a bed is a survey or a
-    #: number, not a shape to draw.
+    #: The shape a producer-less row of this type is stated as, which its refusal
+    #: names; "" is never named - a bed is a survey or a number, not a shape.
     geometry: str = ""
     #: The value is READ OFF A RECORD somebody measured, so what its row
     #: observes is a published variable and is read in that variable's unit;
@@ -200,41 +185,3 @@ def ingest_slot(slot: Slot | None, value: Any, *, label: str = "",
         # gets a loop of its own in this thread.
         return asyncio.run(found)
     return found
-
-
-async def ask_on_canvas(slot: Slot | None, *, geometry: str = "", tool: str,
-                        param: str) -> Any:
-    """Ask the canvas for a shape the caller did not fill -> the typed value.
-
-    The shape is the row's own ``need(geometry=)``, else the shape its slot states.
-    ``None`` when there is nothing to ask (a shape nobody draws, no session, no
-    canvas offer, a declined drawing)."""
-    shape = geometry or (slot.geometry if slot is not None else "")
-    offer = DRAW.get(shape)
-    if offer is None:
-        return None
-    purpose, prompt = offer
-    drawn = await draw_on_canvas(shape, tool=tool, param=param,
-                                 prompt=prompt, purpose=purpose or None)
-    return None if drawn is None else ingest_slot(slot, drawn, label=param)
-
-
-async def draw_on_canvas(geometry: str, *, tool: str, param: str, prompt: str,
-                         purpose: str | None = None) -> Any:
-    """The one canvas ask: the drawn value as it came, or ``None`` - outside a
-    live ``user_gated`` session, or when nothing was drawn."""
-    from trid3nt.inputs.review import resolve_input_gate_mode
-    from trid3nt.render.emission import current_emitter
-
-    if resolve_input_gate_mode() != "user_gated" \
-            or current_emitter() is None:
-        return None
-    from trid3nt.inputs.review import gate_draw_input
-
-    outcome = await gate_draw_input(tool_name=tool, param=param,
-                                    geometry=geometry, purpose=purpose,
-                                    prompt=prompt)
-    if not outcome.drawn:
-        logger.info("%s: %s was not drawn (%s)", tool, param, outcome.reason)
-        return None
-    return outcome.value

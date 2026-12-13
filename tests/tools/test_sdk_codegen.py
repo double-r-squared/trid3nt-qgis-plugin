@@ -329,11 +329,8 @@ def test_asker_seats_a_required_value_in_place(tmp_path, monkeypatch):
         assert gate["blocked"]() is None
         return ReviewOutcome(proceed=True, entries=[], params={})
 
-    async def draw(**gate):
-        pytest.fail("A scalar does not ask the map.")
-
     monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
-    register_gate(review=answer, draw=draw)
+    register_gate(review=answer)
     model = runpy.run_path(str(path))["m"]
     assert model.run(plan=True).form.ready
     assert path.read_text() == text.replace("= ...  #", "= 300  #")

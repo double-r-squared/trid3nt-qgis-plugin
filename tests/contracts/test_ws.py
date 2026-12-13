@@ -180,150 +180,23 @@ def test_case_id_field_identical_shape_on_both_payloads() -> None:
 
 
 
-def test_spatial_input_response_point(session_id: str) -> None:
-    payload = ws.SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        geometry_type="point",
-        coordinates=[-82.0, 26.5],
-    )
-    _roundtrip_idempotent(_wrap(payload, session_id))
 
 
-def test_a_named_point_pick_round_trips_the_wire(session_id: str) -> None:
-    payload = ws.SpatialInputResponsePayload(
-        request_id=new_ulid(), geometry_type="point",
-        coordinates=[-82.0, 26.5], name="outfall-a")
-    dumped = _roundtrip_idempotent(_wrap(payload, session_id))
-    assert dumped["payload"]["name"] == "outfall-a"
-    unnamed = ws.SpatialInputResponsePayload(
-        request_id=new_ulid(), geometry_type="point", coordinates=[-82.0, 26.5])
-    assert unnamed.name is None
 
 
-def test_spatial_input_response_cancelled(session_id: str) -> None:
-    payload = ws.SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        cancelled=True,
-    )
-    dumped = _roundtrip_idempotent(_wrap(payload, session_id))
-    assert dumped["payload"]["cancelled"] is True
 
 
 # --- urban vector-draw (vector_draw mode)
 
 
-def _vector_draw_feature_collection() -> dict[str, Any]:
-    """A drawn FeatureCollection carrying an AOI polygon + a wall + a flap gate
-    + a section line + a single point - exercising every drawn role."""
-    return {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [
-                        [
-                            [-85.31, 35.04],
-                            [-85.30, 35.04],
-                            [-85.30, 35.05],
-                            [-85.31, 35.05],
-                            [-85.31, 35.04],
-                        ]
-                    ],
-                },
-                "properties": {"role": "aoi"},
-            },
-            {
-                "type": "Feature",
-                "geometry": {
-                    "type": "LineString",
-                    "coordinates": [[-85.305, 35.041], [-85.305, 35.048]],
-                },
-                "properties": {"role": "line"},
-            },
-            {
-                "type": "Feature",
-                "geometry": {"type": "Point", "coordinates": [-85.306, 35.045]},
-                "properties": {"role": "point"},
-            },
-        ],
-    }
 
 
-def test_spatial_input_response_vector_draw_roundtrips(session_id: str) -> None:
-    """a vector_draw reply carrying a role-tagged FeatureCollection
-    serializes/deserializes cleanly through the envelope."""
-    fc = _vector_draw_feature_collection()
-    payload = ws.SpatialInputResponsePayload(
-        request_id=new_ulid(),
-        geometry_type="vector_draw",
-        features=fc,
-    )
-    dumped = _roundtrip_idempotent(_wrap(payload, session_id))
-    out = dumped["payload"]
-    assert out["geometry_type"] == "vector_draw"
-    assert out["coordinates"] is None
-    roles = [f["properties"]["role"] for f in out["features"]["features"]]
-    assert roles == ["aoi", "line", "point"]
-    line = next(
-        f for f in out["features"]["features"] if f["properties"]["role"] == "line"
-    )
-    assert line["geometry"]["coordinates"] == [[-85.305, 35.041], [-85.305, 35.048]]
 
 
-def test_spatial_input_response_bad_role_rejected() -> None:
-    """An unknown ``role`` is a defect — the structural validator rejects it."""
-    fc = {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "geometry": {"type": "Point", "coordinates": [-85.3, 35.0]},
-                "properties": {"role": "landmark"},  # not a canonical role
-            }
-        ],
-    }
-    with pytest.raises(ValidationError):
-        ws.SpatialInputResponsePayload(
-            request_id=new_ulid(), geometry_type="vector_draw", features=fc
-        )
 
 
-def test_spatial_input_response_line_must_be_linestring_rejected() -> None:
-    """A ``role == "line"`` feature with a non-LineString geometry is rejected."""
-    fc = {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "geometry": {"type": "Point", "coordinates": [-85.3, 35.0]},
-                "properties": {"role": "line"},
-            }
-        ],
-    }
-    with pytest.raises(ValidationError):
-        ws.SpatialInputResponsePayload(
-            request_id=new_ulid(), geometry_type="vector_draw", features=fc
-        )
 
 
-def test_spatial_input_response_one_position_line_rejected() -> None:
-    """A ``role == "line"`` LineString of one position is not a line."""
-    fc = {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "geometry": {"type": "LineString", "coordinates": [[-85.3, 35.0]]},
-                "properties": {"role": "line"},
-            }
-        ],
-    }
-    with pytest.raises(ValidationError):
-        ws.SpatialInputResponsePayload(
-            request_id=new_ulid(), geometry_type="vector_draw", features=fc
-        )
 
 
 
@@ -578,38 +451,10 @@ def test_error_payload_unknown_code_rejected() -> None:
         ws.ErrorPayload(error_code="totally_made_up", message="x")  # type: ignore[arg-type]
 
 
-def test_spatial_input_request(session_id: str) -> None:
-    payload = ws.SpatialInputRequestPayload(
-        request_id=new_ulid(),
-        mode="point",
-        title="Pick a location",
-        description="Where should the model be centered?",
-        suggested_view=ws.SuggestedView(bbox=(-82.5, 26.4, -81.7, 26.9), zoom=10.0),
-    )
-    _roundtrip_idempotent(_wrap(payload, session_id))
 
 
-def test_spatial_input_request_vector_draw_mode(session_id: str) -> None:
-    """the request may ask the client to open the vector-draw surface."""
-    payload = ws.SpatialInputRequestPayload(
-        request_id=new_ulid(),
-        mode="vector_draw",
-        title="Draw the AOI",
-        description="Outline the study area.",
-        suggested_view=ws.SuggestedView(bbox=(-85.31, 35.04, -85.30, 35.05), zoom=15.0),
-    )
-    dumped = _roundtrip_idempotent(_wrap(payload, session_id))
-    assert dumped["payload"]["mode"] == "vector_draw"
 
 
-def test_spatial_input_request_unknown_mode_rejected() -> None:
-    with pytest.raises(ValidationError):
-        ws.SpatialInputRequestPayload(
-            request_id=new_ulid(),
-            mode="polygon",  # type: ignore[arg-type]  # not in the closed enum
-            title="x",
-            description="d",
-        )
 
 
 
@@ -729,16 +574,12 @@ def test_every_a3_a4_a4b_payload_round_trips(session_id: str) -> None:
         "user-message": lambda: ws.UserMessagePayload(text="hi"),
         "cancel": lambda: ws.CancelPayload(),
         "session-resume": lambda: ws.SessionResumePayload(),
-        "spatial-input-response": lambda: ws.SpatialInputResponsePayload(request_id=new_ulid(), cancelled=True),
         "agent-message-chunk": lambda: ws.AgentMessageChunkPayload(message_id=new_ulid(), delta="x"),
             "agent-thinking-chunk": lambda: ws.AgentThinkingChunkPayload(message_id=new_ulid(), delta="x"),
         "pipeline-state": lambda: ws.PipelineStatePayload(pipeline_id=new_ulid()),
         "map-command": lambda: ws.MapCommandPayload(command="zoom-to", args={}),
         "session-state": lambda: ws.SessionStatePayload(),
         "error": lambda: ws.ErrorPayload(error_code="INTERNAL_ERROR", message="x"),
-        "spatial-input-request": lambda: ws.SpatialInputRequestPayload(
-            request_id=new_ulid(), mode="point", title="t", description="d"
-        ),
         # — per-Case secrets envelopes
         "secret-add": lambda: ws.SecretAddEnvelopePayload(
             provider="firms", case_id=new_ulid(), key_value="x"
