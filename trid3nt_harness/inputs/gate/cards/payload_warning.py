@@ -8,10 +8,7 @@ import logging
 import os
 from typing import Any
 
-from trid3nt_contracts.payload_warning import (
-    HARD_CAP_MB_DEFAULT,
-    WARNING_THRESHOLD_MB_DEFAULT,
-)
+from trid3nt_contracts.payload_warning import WARNING_THRESHOLD_MB_DEFAULT
 
 logger = logging.getLogger("trid3nt_harness.inputs.gate.cards.payload_warning")
 
@@ -30,22 +27,6 @@ def _get_warning_threshold_mb() -> float:
             WARNING_THRESHOLD_MB_DEFAULT,
         )
         return WARNING_THRESHOLD_MB_DEFAULT
-
-
-def _get_hard_cap_mb() -> float:
-    """Read the hard cap from env, falling back to the default."""
-    raw = os.environ.get("TRID3NT_PAYLOAD_HARDCAP_MB")
-    if raw is None:
-        return HARD_CAP_MB_DEFAULT
-    try:
-        return float(raw)
-    except ValueError:
-        logger.warning(
-            "TRID3NT_PAYLOAD_HARDCAP_MB=%r is not a float; using default %s",
-            raw,
-            HARD_CAP_MB_DEFAULT,
-        )
-        return HARD_CAP_MB_DEFAULT
 
 
 def _resolve_payload_estimator(tool_name: str, estimator_name: str) -> Any | None:

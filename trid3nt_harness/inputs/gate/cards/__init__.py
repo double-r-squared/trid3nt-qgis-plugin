@@ -3,13 +3,11 @@
 Pure payload and envelope builders: no websocket, no session state.
 """
 from .payload_warning import (
-    _get_hard_cap_mb,
     _get_warning_threshold_mb,
     _resolve_payload_estimator,
 )
 
 __all__ = [
-    "_get_hard_cap_mb",
     "_get_warning_threshold_mb",
     "_resolve_payload_estimator",
 ]

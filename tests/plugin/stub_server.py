@@ -2,7 +2,7 @@
 
 A real ``websockets`` server on a background thread speaking just enough of the
 envelope protocol to exercise the client end to end, with scripted triggers in
-the message text for the confirm gate, the hard cap and a dropped connection.
+the message text for the confirm gate and a dropped connection.
 Payloads are validated as the live ``extra="forbid"`` server would."""
 
 from __future__ import annotations
@@ -148,15 +148,6 @@ PAYLOAD_WARNING_ROW: dict[str, Any] = {
         "reason": "Coastal surge: 5-min frames animate the wave roll-in.",
     },
 }
-
-# The hard-cap variant: "proceed" is OMITTED from options (contract: the agent
-# removes it above HARD_CAP_MB_DEFAULT).
-PAYLOAD_WARNING_HARDCAP_ROW: dict[str, Any] = dict(
-    PAYLOAD_WARNING_ROW,
-    warning_id="01STUBWARNINGHARDCAPAAAAAA",
-    estimated_mb=400.0,
-    options=["cancel", "narrow_scope"],
-)
 
 STUB_CODE_EXEC_ID = "01STUBCODEEXECAAAAAAAAAAAA"
 
@@ -645,13 +636,8 @@ class StubAgentServer:
                     # Gate the "solve" behind a payload warning; the turn
                     # continues only on the matching confirmation (handled in
                     # the tool-payload-confirmation branch below).
-                    row = (
-                        PAYLOAD_WARNING_HARDCAP_ROW
-                        if "hardcap" in text
-                        else PAYLOAD_WARNING_ROW
-                    )
                     self._pending_gate_case = case_id
-                    await send("tool-payload-warning", row, case_id=case_id)
+                    await send("tool-payload-warning", PAYLOAD_WARNING_ROW, case_id=case_id)
                     continue
                 # F9: when the user-message carries
                 # show_thinking=True or the text contains "think", emit two

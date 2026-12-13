@@ -14,7 +14,7 @@ from trid3nt_contracts.processing_contracts import CodeExecRequestPayload
 from trid3nt_contracts.ws import ErrorPayload
 from trid3nt.entries import entry_named
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt_harness.inputs.gate.cards import _get_hard_cap_mb, _get_warning_threshold_mb, _resolve_payload_estimator
+from trid3nt_harness.inputs.gate.cards import _get_warning_threshold_mb, _resolve_payload_estimator
 from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS
 from trid3nt.settings import setting
 from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError
@@ -108,20 +108,13 @@ async def _maybe_gate_on_payload_warning(
         return True, params
 
     threshold_mb = _get_warning_threshold_mb()
-    hard_cap_mb = _get_hard_cap_mb()
     if estimated_mb < threshold_mb:
         return True, params
 
-    over_hard_cap = estimated_mb > hard_cap_mb
-    options = (
-        ["cancel", "narrow_scope"]
-        if over_hard_cap
-        else ["proceed", "cancel", "narrow_scope"]
-    )
+    options = ["proceed", "cancel", "narrow_scope"]
     recommendation = (
         f"Estimated payload {estimated_mb:.1f} MB exceeds the "
-        f"{'hard cap' if over_hard_cap else 'warning threshold'} "
-        f"({hard_cap_mb if over_hard_cap else threshold_mb:.0f} MB). "
+        f"warning threshold ({threshold_mb:.0f} MB). "
         "Consider narrowing bbox or other scope parameters."
     )
     # An OPTIONAL ``<estimator>_detail`` companion returns a one-line human string
@@ -142,7 +135,7 @@ async def _maybe_gate_on_payload_warning(
         tool_name=tool_name,
         tool_args=params,
         estimated_mb=estimated_mb,
-        threshold_mb=hard_cap_mb if over_hard_cap else threshold_mb,
+        threshold_mb=threshold_mb,
         recommendation=recommendation,
         options=options,
     )
@@ -160,12 +153,11 @@ async def _maybe_gate_on_payload_warning(
     state.payload_warning_audit_log.append(audit_entry)
 
     logger.info(
-        "payload-warning emitted session=%s tool=%s warning_id=%s estimated_mb=%.2f over_hard_cap=%s",
+        "payload-warning emitted session=%s tool=%s warning_id=%s estimated_mb=%.2f",
         state.session_id,
         tool_name,
         warning_id,
         estimated_mb,
-        over_hard_cap,
     )
 
     # Await the confirmation (TTL on the envelope is advisory; we honour it
@@ -218,18 +210,6 @@ async def _maybe_gate_on_payload_warning(
         )
         return False, params
     if decision_payload.decision == "proceed":
-        if over_hard_cap:
-            # Defense in depth: the warning envelope omitted ``proceed`` so a
-            # well-behaved client can't pick it. Refuse if it does anyway.
-            await _send_error(
-                websocket,
-                state.session_id,
-                "TOOL_PARAMS_INVALID",
-                f"tool {tool_name!r} exceeds hard cap "
-                f"({estimated_mb:.1f} > {hard_cap_mb:.0f} MB); "
-                "'proceed' is not an allowed response",
-            )
-            return False, params
         return True, params
     # narrow_scope
     revised = decision_payload.revised_args or {}

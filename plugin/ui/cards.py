@@ -967,7 +967,7 @@ class GateCard(QFrame):
             duration = self._edited_float(self.duration_edit) or 0.0
             frames = gate.estimate_frames(w.time_scale, interval, duration)
             self.frames_lbl.setText(f"~{frames} frames")
-        # Hard cap: Proceed stays enabled only when the choice maps to a decision the envelope allows.
+        # Proceed stays enabled only when the choice maps to a decision the envelope allows.
         if self._decided is None:
             decision = self._current_decision()
             self.proceed_btn.setEnabled(decision.decision is not None)

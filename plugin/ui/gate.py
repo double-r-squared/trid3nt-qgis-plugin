@@ -52,11 +52,6 @@ class PayloadWarning:
     raw: dict = field(default_factory=dict)
 
     @property
-    def can_proceed(self) -> bool:
-        """False on a hard-cap warning (the agent omitted "proceed")."""
-        return "proceed" in self.options
-
-    @property
     def can_narrow(self) -> bool:
         return "narrow_scope" in self.options
 
@@ -383,7 +378,6 @@ def resolve_gate_decision(
 ) -> GateDecision:
     """Map the card's UI state to the confirmation envelope. Any override
     becomes ``narrow_scope`` under the EXACT param keys the envelope named."""
-    # An unchanged sheet is ``proceed``, EXCEPT on a hard-cap warning (its options omit proceed): refused with a note.
     if cancel:
         return GateDecision("cancel", None)
 
@@ -423,13 +417,6 @@ def resolve_gate_decision(
             )
         return GateDecision("narrow_scope", revised)
 
-    if not warning.can_proceed:
-        return GateDecision(
-            None,
-            None,
-            "The estimate exceeds the hard cap -- proceeding unchanged is not "
-            "offered. Pick a coarser resolution (narrow scope) or cancel.",
-        )
     return GateDecision("proceed", None)
 
 
@@ -595,11 +582,6 @@ def summary_lines(warning: PayloadWarning) -> list:
     ]
     if warning.recommendation:
         lines.append(warning.recommendation)
-    if not warning.can_proceed:
-        lines.append(
-            "Hard cap exceeded: proceeding unchanged is not offered -- "
-            "narrow the scope or cancel."
-        )
     g = warning.granularity
     if g:
         suggested = warning.suggested_resolution_m

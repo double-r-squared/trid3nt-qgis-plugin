@@ -16,7 +16,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 from plugin.net import trid3nt_client as tc  # noqa: E402
 from plugin.ui import gate  # noqa: E402
 from stub_server import (  # noqa: E402
-    PAYLOAD_WARNING_HARDCAP_ROW,
     PAYLOAD_WARNING_ROW,
     STUB_TOKEN,
     STUB_WARNING_ID,
@@ -32,7 +31,6 @@ class TestGateParsing(unittest.TestCase):
         self.assertEqual(w.tool_name, "run_sfincs_simulation")
         self.assertEqual(w.estimated_mb, 48.0)
         self.assertEqual(w.threshold_mb, 25.0)
-        self.assertTrue(w.can_proceed)
         self.assertTrue(w.can_narrow)
         self.assertEqual(w.resolution_choices, [10.0, 30.0, 60.0, 120.0])
         self.assertEqual(w.suggested_resolution_m, 30.0)
@@ -41,13 +39,6 @@ class TestGateParsing(unittest.TestCase):
         # Malformed: no warning_id -> unusable
         self.assertIsNone(gate.parse_payload_warning({"tool_name": "x"}))
         self.assertIsNone(gate.parse_payload_warning("not-a-dict"))
-
-    def test_hardcap_removes_proceed(self):
-        w = gate.parse_payload_warning(PAYLOAD_WARNING_HARDCAP_ROW)
-        self.assertFalse(w.can_proceed)
-        self.assertTrue(w.can_narrow)
-        # summary carries the honest hard-cap line
-        self.assertTrue(any("Hard cap" in line for line in gate.summary_lines(w)))
 
     def test_summary_lines_state_the_cores(self):
         # The card states the cores the run is partitioned across, and no size
@@ -86,17 +77,6 @@ class TestGateParsing(unittest.TestCase):
         # cancel wins
         d = gate.resolve_gate_decision(w, cancel=True, chosen_resolution_m=60.0)
         self.assertEqual((d.decision, d.revised_args), ("cancel", None))
-
-    def test_resolve_gate_decision_hardcap(self):
-        w = gate.parse_payload_warning(PAYLOAD_WARNING_HARDCAP_ROW)
-        # unchanged -> REFUSED (proceed not offered), honest note
-        d = gate.resolve_gate_decision(w, chosen_resolution_m=30.0)
-        self.assertIsNone(d.decision)
-        self.assertIn("hard cap", d.note)
-        # coarser rung -> narrow_scope allowed
-        d = gate.resolve_gate_decision(w, chosen_resolution_m=120.0)
-        self.assertEqual(d.decision, "narrow_scope")
-        self.assertEqual(d.revised_args, {"grid_resolution_m": 120.0})
 
     def test_estimates_mirror_web_math(self):
         g = PAYLOAD_WARNING_ROW["granularity"]

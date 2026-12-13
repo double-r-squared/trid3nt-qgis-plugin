@@ -2,7 +2,7 @@
 
 A small payload dispatches directly; a medium one emits the warning and pauses;
 ``proceed`` dispatches, ``cancel`` raises PAYLOAD_WARNING_CANCELLED, ``narrow_scope``
-dispatches the revised args; a hard cap omits ``proceed`` from the options; every
+dispatches the revised args; a huge estimate is warned about, never refused; every
 decision is audited. The dummy tools live on a snapshot-restored registry."""
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def estimate_payload_mb(**kwargs: Any) -> float:
 
 
 def estimate_payload_mb_huge(**kwargs: Any) -> float:
-    """Always return a value past the hard cap (300 MB > 250 default)."""
+    """Always return a very large estimate (300 MB)."""
     return 300.0
 
 
@@ -141,7 +141,7 @@ def test_small_payload_skips_gate() -> None:
 
 
 def test_medium_payload_emits_warning_and_pauses() -> None:
-    """50 MB estimate crosses the warning threshold but is below the hard cap."""
+    """50 MB estimate crosses the warning threshold."""
     _register_dummy("medium_payload_tool")
     ws = MockWebSocket()
     state = SessionState(session_id=new_ulid())
@@ -255,73 +255,28 @@ def test_narrow_scope_decision_uses_revised_args() -> None:
     assert state.payload_warning_audit_log[0]["decision"] == "narrow_scope"
 
 
-def test_hard_cap_warning_omits_proceed_option() -> None:
-    """At >250 MB the warning options exclude ``proceed`` (cancel / narrow only)."""
-    # Use the huge estimator so the gate sees 300 MB regardless of args.
-    _register_dummy("hard_cap_tool", estimator_name="estimate_payload_mb_huge")
-    ws = MockWebSocket()
-    state = SessionState(session_id=new_ulid())
-
-    async def _run() -> None:
-        gate_task = asyncio.create_task(
-            _maybe_gate_on_payload_warning(
-                ws, state, "hard_cap_tool", {}
-            )
-        )
-        await _pump()
-        warning_env = next(
-            e for e in ws.sent if e["type"] == "tool-payload-warning"
-        )
-        payload = warning_env["payload"]
-        assert payload["estimated_mb"] == 300.0
-        assert "proceed" not in payload["options"]
-        assert "cancel" in payload["options"]
-        assert "narrow_scope" in payload["options"]
-        # Cancel to clean up.
-        wid = payload["warning_id"]
-        fut = server._PENDING_CONFIRMATIONS[wid][1]
-        fut.set_result(
-            PayloadConfirmationEnvelopePayload(
-                warning_id=wid, decision="cancel"
-            )
-        )
-        await gate_task
-
-    asyncio.run(_run())
-
-
-def test_hard_cap_rejects_proceed_decision() -> None:
-    """Defense-in-depth: if a misbehaving client returns ``proceed`` past the
-    hard cap, the gate refuses with TOOL_PARAMS_INVALID."""
-    _register_dummy("rude_client_tool", estimator_name="estimate_payload_mb_huge")
+def test_a_huge_payload_is_warned_and_never_refused() -> None:
+    """No size limit: a 300 MB estimate offers ``proceed`` beside cancel and narrow, and a proceed dispatches."""
+    _register_dummy("huge_tool", estimator_name="estimate_payload_mb_huge")
     ws = MockWebSocket()
     state = SessionState(session_id=new_ulid())
 
     async def _run() -> tuple[bool, dict]:
         gate_task = asyncio.create_task(
-            _maybe_gate_on_payload_warning(
-                ws, state, "rude_client_tool", {}
-            )
+            _maybe_gate_on_payload_warning(ws, state, "huge_tool", {})
         )
         await _pump()
-        warning_env = next(
-            e for e in ws.sent if e["type"] == "tool-payload-warning"
-        )
-        wid = warning_env["payload"]["warning_id"]
+        payload = next(e for e in ws.sent if e["type"] == "tool-payload-warning")["payload"]
+        assert payload["estimated_mb"] == 300.0
+        assert payload["options"] == ["proceed", "cancel", "narrow_scope"]
+        wid = payload["warning_id"]
         fut = server._PENDING_CONFIRMATIONS[wid][1]
-        fut.set_result(
-            PayloadConfirmationEnvelopePayload(
-                warning_id=wid, decision="proceed"
-            )
-        )
+        fut.set_result(PayloadConfirmationEnvelopePayload(warning_id=wid, decision="proceed"))
         return await gate_task
 
     should, _ = asyncio.run(_run())
-    assert should is False
-    errors = [e for e in ws.sent if e["type"] == "error"]
-    assert any(
-        e["payload"]["error_code"] == "TOOL_PARAMS_INVALID" for e in errors
-    )
+    assert should is True
+    assert not [e for e in ws.sent if e["type"] == "error"]
 
 
 def test_audit_log_records_every_event() -> None:

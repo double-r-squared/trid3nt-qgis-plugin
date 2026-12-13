@@ -2,8 +2,7 @@
 
 A dispatch whose ESTIMATED payload exceeds the warning threshold pauses until a
 confirmation carrying the same ``warning_id`` returns - no confirmation, no
-dispatch. Past the hard cap the warning still goes out but ``proceed`` is
-removed from the options, so the only ways forward are cancel or narrow.
+dispatch.
 """
 
 from __future__ import annotations
@@ -26,19 +25,14 @@ __all__ = [
     "ParamSheetRow",
     "TimeScaleSuggestion",
     "WARNING_THRESHOLD_MB_DEFAULT",
-    "HARD_CAP_MB_DEFAULT",
 ]
 
 
 #: Default warning threshold in megabytes, env-overridable per deployment.
 WARNING_THRESHOLD_MB_DEFAULT: float = 25.0
 
-#: Default hard cap in megabytes, env-overridable; above it ``proceed`` leaves the options.
-HARD_CAP_MB_DEFAULT: float = 250.0
 
-
-#: ``proceed`` is removed from the options above the hard cap; ``narrow_scope`` dispatches with the
-#: revised args the confirmation carries back.
+#: ``narrow_scope`` dispatches with the revised args the confirmation carries back.
 PayloadWarningOption = Literal["proceed", "cancel", "narrow_scope"]
 
 
@@ -284,7 +278,6 @@ class PayloadWarningEnvelopePayload(ContractModel):
     recommendation: str = Field(max_length=512)
     #: Drafted narrowing; permissive, and round-tripped through the target signature before dispatch.
     alternative_args: dict[str, Any] | None = None
-    #: Past the hard cap ``proceed`` is omitted here, so a client cannot offer it.
     options: list[PayloadWarningOption] = Field(
         default_factory=lambda: ["proceed", "cancel", "narrow_scope"],
         min_length=1,

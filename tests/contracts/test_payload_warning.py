@@ -1,8 +1,7 @@
 """Tests for the tool payload-warning envelopes.
 
 Both envelopes round-trip idempotently; ``options`` is a unique non-empty subset;
-``decision`` and ``revised_args`` hold their cross-field rule; a hard cap is a
-warning with ``proceed`` omitted from ``options``; both are reachable from the
+``decision`` and ``revised_args`` hold their cross-field rule; both are reachable from the
 routing registries; neither carries a cost, latency or quota field."""
 
 from __future__ import annotations
@@ -14,7 +13,6 @@ from pydantic import ValidationError
 
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.payload_warning import (
-    HARD_CAP_MB_DEFAULT,
     WARNING_THRESHOLD_MB_DEFAULT,
     GranularitySuggestion,
     ParamSheet,
@@ -143,24 +141,6 @@ def test_warning_rejects_empty_options() -> None:
             options=[],
         )
 
-
-def test_warning_hard_cap_shape_omits_proceed() -> None:
-    """At the hard cap, ``proceed`` is removed; ``cancel`` and ``narrow_scope``
-    remain."""
-    env = PayloadWarningEnvelopePayload(
-        warning_id=new_ulid(),
-        tool_name="noaa.hrrr",
-        tool_args={"bbox": [-100, 30, -90, 40]},
-        estimated_mb=HARD_CAP_MB_DEFAULT + 1.0,
-        threshold_mb=HARD_CAP_MB_DEFAULT,
-        recommendation="Hard cap exceeded; narrow scope or cancel.",
-        alternative_args={"bbox": [-95, 35, -94, 36]},
-        options=["cancel", "narrow_scope"],
-    )
-    wire = env.model_dump(mode="json")
-    assert "proceed" not in wire["options"]
-    assert "cancel" in wire["options"]
-    assert "narrow_scope" in wire["options"]
 
 
 # --- Numeric bounds --------------------------------------------------------- #
@@ -354,10 +334,8 @@ def test_time_scale_carries_no_cost_field() -> None:
 
 
 def test_default_thresholds_are_sane() -> None:
-    """Sanity check: warning < hard cap; both positive."""
-    assert 0.0 < WARNING_THRESHOLD_MB_DEFAULT < HARD_CAP_MB_DEFAULT
+    """Sanity check: the warning threshold is positive."""
     assert WARNING_THRESHOLD_MB_DEFAULT == 25.0
-    assert HARD_CAP_MB_DEFAULT == 250.0
 
 
 # --- Param sheet (the declarative form card) -------------------------------- #
