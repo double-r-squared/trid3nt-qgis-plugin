@@ -268,10 +268,14 @@ async def materialize(model: Model, form: Form) -> None:
                                        error_code="CODEGEN_DECK_MISMATCH")
         source.write()
         return
-    if not (model._chains or model._segment or model._initial_state is not None or model._time_limit is not None
-            or any(site["file"] == path.name for site in model._statements.values())):
-        return
     source = Source(path, original, original)
+    assigned = source.assignments()
+    picked = {name: requests for name, requests in form.choices.items()
+              if name not in model._chains and name not in model._plan and name not in model._stated
+              and isinstance(line := assigned.get(name), ast.Call) and ast.unparse(line.func) == "find"}
+    if not (picked or model._chains or model._segment or model._initial_state is not None
+            or model._time_limit is not None or any(site["file"] == path.name for site in model._statements.values())):
+        return
     if (owner := source.owner()) is not None and owner != model._template.upstream:
         _model_conflict()
     _segment_lines(source, model)
@@ -279,6 +283,16 @@ async def materialize(model: Model, form: Form) -> None:
                if name not in source.assignments() and link is model._workflow.input(name).default}
     if missing:
         source.insert(_link_lines(model, Lock(model._case.root), slots=missing))
+    if picked:
+        seed = model._case.model(model._template.upstream)
+        lines = [row for name, requests in picked.items() for row in _source_lines(seed, name, None, requests)]
+        source.overlay(Source(path, None, "\n".join(lines).encode()))
+        digest, refusal = await asyncio.to_thread(_check, source)
+        if refusal:
+            raise DeclarationError(refusal[1], error_code=refusal[0])
+        if digest != form.deck.sha256:
+            raise DeclarationError("The script's deck differs from the checked deck.",
+                                   error_code="CODEGEN_DECK_MISMATCH")
     source.write()
 
 

@@ -317,3 +317,50 @@ def test_source_rank_refuses_out_of_range_with_real_candidates(monkeypatch):
         asyncio.run(fill._select_source(None, Input(name="bed", data_class="terrain"),
                                         find("terrain").pick(1), {}))
     assert selected.value.entry.name == "usgs.three_dep.one_3_arcsec"
+
+
+def test_plan_case_states_every_picked_source_beside_a_template_chain_choice(tmp_path, monkeypatch):
+    """A template's own chain choice writes case.py before the plan's picks are known; the written case still
+    replays standalone, with no rank pick registered, to the sources the plan took."""
+    import runpy
+    from trid3nt import case
+    from trid3nt.assist import codegen
+    from trid3nt.runtime import fill
+    from trid3nt.assist.selection import Choice
+    from trid3nt.runtime.fill import Fill, SourceRequest, production
+    from trid3nt.workspace.model import Model, Staged
+
+    names = {"bed": "usgs.three_dep.one_3_arcsec", "thickness": "usgs.des_moines_mf6.thickness",
+             "water_table": "usgs.des_moines_mf6.water_table", "recharge": "usgs.conus_groundwater_recharge"}
+    taking = {"on": True}
+
+    async def prepare(self, warning, *, chains=None):
+        for node in (chains.addresses if chains is not None else ()):
+            if isinstance(node.action, Choice):
+                raise ExpandLink(node, Candidate("usgs.des_moines_mf6.k", "aquifer"), 1, 1)
+        state = Fill(self._workflow, model=self._named())
+        for name, ranked in names.items():
+            stated = self._stated.get(name)
+            if isinstance(stated, dict) and "source" in stated:
+                source = stated["source"]
+            elif taking["on"]:
+                source = ranked
+            else:
+                return Fill(self._workflow), None, ("DATA_SOURCE_UNSTATED", f"{name} states no source")
+            production(state).choices[name] = [SourceRequest(source, 1, 2, {})]
+        return state, Staged("RUN", {}, "deck"), None
+
+    monkeypatch.setattr(Model, "_prepare_fill", prepare)
+    monkeypatch.setattr(codegen, "_check", lambda source: ("deck", None))
+    monkeypatch.setitem(fill._RANKED, "takes", lambda choice: True)
+    planned = case(tmp_path, strict=True).model("modflow_water_table").run(plan=True)
+    assert planned.form.checked, planned.form.refusal
+    text = (tmp_path / "case.py").read_text()
+    for name, source in names.items():
+        assert f"m.{name} = {{'source': '{source}'}}  # ranked 1 of 2" in text, text
+    assert ".fetch('usgs.des_moines_mf6.k')" in text
+
+    monkeypatch.delitem(fill._RANKED, "takes")
+    taking["on"] = False
+    replayed = runpy.run_path(str(tmp_path / "case.py"))["m"].run(plan=True)
+    assert replayed.code is None and replayed.form.checked
