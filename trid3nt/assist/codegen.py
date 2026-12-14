@@ -345,7 +345,7 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
         from trid3nt.inputs.input import Input
 
         if isinstance(value, Choice):
-            return repr(value.rank)
+            return repr(value.argument)
         if isinstance(value, (Input, DeclarationRegion)):
             return f"m.inputs.{value.name}"
         return variables[value] if isinstance(value, Link) else _literal(value)

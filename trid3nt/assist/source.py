@@ -167,6 +167,16 @@ class Source:
         self.replace([(model.args[0], repr(entry.name)), (suffix, ""),
                       (comment, f"  # rank {selection.rank} of {count} for {query!r}: {entry.summary}")])
 
+    def note(self, node: ast.expr, text: str) -> tuple[ast.expr, str]:
+        """The edit that leaves ``text`` as the one trailing comment of the line ``node`` ends on."""
+        line = self.body.splitlines()[node.end_lineno - 1]
+        suffix = line[node.end_col_offset:]
+        if suffix.strip().startswith(b"#"):
+            span = _insertion(node.end_lineno, node.end_col_offset)
+            span.end_col_offset = len(line)
+            return span, f"  # {text}"
+        return _insertion(node.end_lineno, len(line)), f"  # {text}"
+
     def expand_link(self, edit: ExpandLink) -> None:
         from trid3nt.entries import CATALOGS
 
@@ -180,7 +190,7 @@ class Source:
                                    error_code="CASE_CHOICE_SPAN")
         separator = ""
         argument = call.args[0] if call.args else None
-        if argument is None or not isinstance(argument, ast.Constant) or argument.value != link.action.rank:
+        if argument is None or not isinstance(argument, ast.Constant) or argument.value != link.action.argument:
             raise DeclarationError("The link choice no longer matches its case.py argument.",
                                    error_code="CASE_CHOICE_SPAN")
         action = repr(edit.entry.name)
@@ -194,8 +204,9 @@ class Source:
             arguments += ",\n" + "\n".join(rendered) + "\n    "
         lines = self.body.splitlines()
         comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
+        noted = bool(link.action.name) and lines[call.end_lineno - 1][call.end_col_offset:].strip().startswith(b"#")
         changes = [*imports, (argument, arguments + separator),
-                   (comment, f"  # rank {edit.rank} of {edit.count}: {edit.entry.summary}")]
+                   *(() if noted else ((comment, f"  # rank {edit.rank} of {edit.count}: {edit.entry.summary}"),))]
         if call.func.attr == "pick":
             method = _insertion(call.func.end_lineno, call.func.end_col_offset - len("pick"))
             method.end_col_offset += len("pick")

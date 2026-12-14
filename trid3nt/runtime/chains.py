@@ -130,7 +130,7 @@ def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
     addresses, aliases = _addresses(slots)
     return {address: {"kind": link.kind,
                       "parent": addresses[link.parent] if isinstance(link.parent, Link) else declared(link.head.options),
-                      "call": ({"rank": link.action.rank, "query": link.choice_query}
+                      "call": ({"rank": link.action.argument, "query": link.choice_query}
                                if isinstance(link.action, Choice)
                                else _function(link.action)[0] if callable(link.action) else link.action),
                       "args": _canonical_args(_map_arguments(link.args, lambda node: {"link": addresses[node]})),
@@ -257,7 +257,7 @@ def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> 
     missing = tuple(port.name for port in chosen.inputs[1:] if port.name not in node.args)
     missing += tuple(name for name in chosen.facts.get("required", ()) if name not in node.args)
     settings = operation_settings(winner.name, node.args.keys())
-    raise ExpandLink(node, winner, node.action.rank, len(entries), missing, settings)
+    raise ExpandLink(node, winner, node.action.position(entries, winner), len(entries), missing, settings)
 
 
 class Chains:

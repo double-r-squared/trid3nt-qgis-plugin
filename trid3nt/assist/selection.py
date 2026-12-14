@@ -26,8 +26,29 @@ class Choice:
     rank: int
     site: Site | None = field(default=None, metadata={"source_span": True})
     revision: str | None = field(default=None, metadata={"source_span": True})
+    name: str = ""
+
+    @property
+    def argument(self) -> int | str:
+        """What case.py states: the entry's name, else its rank."""
+        return self.name or self.rank
+
+    def position(self, candidates: Sequence[Candidate], entry: Candidate) -> int:
+        """The one-based rank the chosen entry holds in ``candidates``."""
+        return next(rank for rank, held in enumerate(candidates, 1) if held.name == entry.name)
 
     def choose(self, candidates: Sequence[Candidate]) -> Candidate:
+        if self.name:
+            held = next((entry for entry in candidates if entry.name == self.name), None)
+            if held is None:
+                _, line, *span = self.site or ("case.py", 1)
+                column = span[0] + 1 if span else 1
+                choices = ", ".join(f"{rank}. {entry.name}" for rank, entry in enumerate(candidates, 1))
+                raise DeclarationError(
+                    f"case.py:{line}:{column}: {self.name!r} is not among these: {choices or 'no matches'}.",
+                    error_code="CASE_CHOICE_RANK",
+                )
+            return held
         if type(self.rank) is not int or not 1 <= self.rank <= len(candidates):
             _, line, *span = self.site or ("case.py", 1)
             column = span[0] + 1 if span else 1
@@ -54,7 +75,7 @@ class ExpandLink(Exception):
 source_snapshot: ContextVar[tuple[Path, bytes] | None] = ContextVar("case_choice_source", default=None)
 
 
-def at_site(rank: int, site: Site) -> Choice:
+def at_site(rank: int | str, site: Site) -> Choice:
     path = Path(site[0]).resolve()
     body = None
     held = source_snapshot.get()
@@ -64,7 +85,8 @@ def at_site(rank: int, site: Site) -> Choice:
         from .source import _bytes
 
         body = _bytes(path)
-    return Choice(rank, site, sha256(body).hexdigest() if body is not None else None)
+    revision = sha256(body).hexdigest() if body is not None else None
+    return Choice(0, site, revision, rank) if isinstance(rank, str) else Choice(rank, site, revision)
 
 
 def candidates(kind: str, intent: str) -> list[Candidate]:

@@ -307,7 +307,8 @@ you trust, as you would any Python module.
 In case.py, state `m = c.model("river dye transport").pick(1)` to choose a
 template by its catalog rank. Planning expands the direct declaration to a
 named model call and records the rank in a comment. Subsequent runs read the
-explicit name.
+explicit name. A rank in `.fetch(k)` or `.find(query).pipe(k)` is rewritten the same way, and each of those verbs also takes the
+name (`.fetch('<source>')`, `.find(query).pipe('<entry>')`); case.py never keeps a rank past a plan.
 
 The rain-on-grid and water-table templates assign values on `c.model("telemac2d")` and `c.model("mf6_gwf")`.
 The loader supplies `c` and `find` when it reads these files. In a case script, import `find`
@@ -517,7 +518,7 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
 ## QGIS Processing links
 
 `.pipe("native:slope", Z_FACTOR=...)` runs a QGIS Processing algorithm: the string is the algorithm's Processing id,
-its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.find(query).pipe(k)` expands to the k-th of the
+its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.find(query).pipe(k)` (or `.pipe('<name>')`) expands to the k-th (or the named) of the
 routines and algorithms that take the link's value and, at a slot, give what the slot declares, listed in the
 query rank order; `link.help()` lists compatible operations without a text query.
 Every algorithm of the machine's Processing registry (all providers) is an inventory node: its layer parameters are

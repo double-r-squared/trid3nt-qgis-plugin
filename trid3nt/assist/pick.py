@@ -2,9 +2,10 @@
 
 A decision names a search of the bound case (``q<n>``, else the last of its kind) and the row it chose, and carries
 only decisions and typed values - never code. Each kind is the smallest edit of case.py through ``Source``: a source
-is ``on = find(query, ...).fetch(k)``, a template ``m = c.model(query).pick(k)``, an algorithm ``on = on.find(query)
-.pipe(k, ...)``, a setting a key of the run call's ``settings=`` and a keyword one assignment line. The plan expands
-every rank to its entry and returns the checklist of what is still open.
+is ``on = find(query, ...).fetch('<name>')``, a template ``m = c.model('<name>')``, an algorithm ``on = on.find(query)
+.pipe('<name>', ...)`` (each with its rank comment: the row's name, never its rank, so a later ranking cannot change
+it), a setting a key of the run call's ``settings=`` and a keyword one assignment line. The plan returns the checklist
+of what is still open.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ class _Step:
     context: Mapping[str, Any]
     on: str
     values: Mapping[str, Any]
+    count: int = 0
 
 
 def _refuse(sentence: str, code: str) -> DeclarationError:
@@ -110,7 +112,7 @@ def _decided(case: Any, decision: Any) -> _Step:
         values = {slot.identifier: typed(slot, values["value"])}
     if found.kind == "keywords" and not set(values) <= {"value"}:
         raise _refuse("A keyword pick states at most values {\"value\": ...}.", "PICK_VALUES")
-    return _Step(found.kind, dict(row), found.query, found.context, on, dict(values))
+    return _Step(found.kind, dict(row), found.query, found.context, on, dict(values), len(found))
 
 
 def _variables(source: Source) -> dict[str, ast.expr]:
@@ -126,10 +128,18 @@ def _held(source: Source, on: str) -> ast.expr | None:
     return _variables(source).get(on) or source.assignments().get(on)
 
 
-def _args(rank: int, values: Mapping[str, Any]) -> str:
+def _args(name: str, values: Mapping[str, Any]) -> str:
     from .codegen import _literal
 
-    return ", ".join([str(rank), *(f"{name}={_literal(value)}" for name, value in values.items())])
+    return ", ".join([repr(name), *(f"{name}={_literal(value)}" for name, value in values.items())])
+
+
+def _rank(step: _Step) -> str:
+    return f"rank {step.row['k']} of {step.count}: {_first_sentence(step.row.get('what', ''))}".rstrip(": ")
+
+
+def _first_sentence(text: str) -> str:
+    return str(text).strip().partition("\n")[0]
 
 
 def _find_imported(source: Source) -> bool:
@@ -145,46 +155,52 @@ def _source(source: Source, step: _Step) -> None:
         source.replace([(_insertion(_first_line(source.tree()), 0), "from trid3nt import find\n")])
     asked = step.context.get("class") or step.query
     scope = "".join(f", {key}={_literal(step.context[key])}" for key in ("place", "window") if key in step.context)
-    expression = f"find({asked!r}{scope}).fetch({_args(step.row['k'], step.values)})"
+    expression = f"find({asked!r}{scope}).fetch({_args(step.row['name'], step.values)})"
     held = _held(source, step.on)
     if held is not None:
-        source.replace([(held, expression)])
+        source.replace([(held, expression), source.note(held, _rank(step))])
     else:
-        source.insert([f"{slot_target(step.on[2:]) if step.on.startswith('m.') else step.on} = {expression}"])
+        source.insert([f"{slot_target(step.on[2:]) if step.on.startswith('m.') else step.on} = {expression}  # {_rank(step)}"])
 
 
 def _template(source: Source, step: _Step) -> None:
     from .codegen import _RUN
 
-    line = f"c.model({step.query!r}).pick({step.row['k']})"
+    line = f"c.model({step.row['name']!r})"
     stated = next((item for item in source.statements()
                    if isinstance(item, ast.Assign) and len(item.targets) == 1
                    and isinstance(item.targets[0], ast.Name) and item.targets[0].id == "m"), None)
     if stated is None:
-        source.insert([f"m = {line}"])
+        source.insert([f"m = {line}  # {_rank(step)}"])
         if not _run_calls(source):
             source.body += _RUN.encode()
     elif (isinstance(stated.value, ast.Call) and isinstance(stated.value.func, ast.Attribute)
           and stated.value.func.attr == "pick" and isinstance(stated.value.func.value, ast.Call)):
-        source.replace([(stated.value, line)])
+        source.replace([(stated.value, line), source.note(stated.value, _rank(step))])
     else:
         _model_conflict()
+    model = source.model(step.row["name"])
+    held = source.assignments()
+    source.insert([f"m.{row.name} = ..." for row in model._workflow.inputs
+                   if row.required and row.name not in model._stated and row.name not in model._keywords
+                   and row.name not in held])
 
 
 def _algorithm(source: Source, step: _Step) -> None:
     held = _held(source, step.on)
     if held is None:
         raise _refuse(f"case.py assigns nothing to {step.on}: pick a source for it first.", "PICK_ON")
-    call = f".find({step.query!r}).pipe({_args(step.row['k'], step.values)})"
+    call = f".find({step.query!r}).pipe({_args(step.row['name'], step.values)})"
     if step.on.startswith("m.") or step.on not in _variables(source):
         text = ast.get_source_segment(source.body.decode(), held)
-        source.replace([(held, (text if isinstance(held, (ast.Call, ast.Name, ast.Attribute)) else f"({text})") + call)])
+        source.replace([(held, (text if isinstance(held, (ast.Call, ast.Name, ast.Attribute)) else f"({text})") + call),
+                        source.note(held, _rank(step))])
         return
     last = next(item for item in reversed(source.statements())
                 if isinstance(item, ast.Assign) and isinstance(item.targets[0], ast.Name) and item.targets[0].id == step.on)
     lines = source.body.splitlines()
     source.replace([(_insertion(last.end_lineno, len(lines[last.end_lineno - 1])),
-                     f"\n{step.on} = {step.on}{call}")])
+                     f"\n{step.on} = {step.on}{call}  # {_rank(step)}")])
 
 
 def _run_calls(source: Source) -> list[ast.Call]:

@@ -167,7 +167,8 @@ class OperationFind:
     parent: Link
     query: str
 
-    def pipe(self, rank: int, /, *, to: str | Path | None = None, **kwargs: Any) -> Link:
+    def pipe(self, rank: int | str, /, *, to: str | Path | None = None, **kwargs: Any) -> Link:
+        """Choose an operation of this search by rank or by name."""
         from trid3nt.assist.selection import at_site
 
         frame = sys._getframe(1)
@@ -176,5 +177,5 @@ class OperationFind:
         site = call_site(frame)
         return Link("pipe", self.parent, at_site(rank, site), kwargs, to, site=site, choice_query=self.query)
 
-    def pick(self, rank: int) -> Link:
+    def pick(self, rank: int | str) -> Link:
         return self.pipe(rank)

@@ -571,7 +571,7 @@ async def _select_source(env: _Env, decl: Input, node: Link, options: Mapping[st
                               [(name, row) for name, row in candidates if name == winner.name],
                               supplied=answerable)
     gaps = set(needed(winner.name, picked_row(chosen), need)) - supplied
-    raise ExpandLink(node, winner, node.action.rank, len(entries), tuple(sorted(gaps)))
+    raise ExpandLink(node, winner, node.action.position(entries, winner), len(entries), tuple(sorted(gaps)))
 
 
 async def _chain_fetch(env: _Env, decl: Input, source: str, request: Mapping[str, Any]) -> Any:

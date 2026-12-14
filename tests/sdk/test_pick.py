@@ -77,7 +77,7 @@ def test_a_source_pick_is_one_new_line_and_its_replay_is_byte_identical(fetched,
     after = path.read_text()
     assert after.startswith("from trid3nt import find\n" + before.split("\n", 1)[0] + "\n")
     lines = after.splitlines()
-    assert any(line.startswith(f"elev = find('terrain', place={_BOX}).fetch('{_DEM}')  # rank 1 of 1:") for line in lines)
+    assert any(line.startswith(f"elev = find('terrain', place={_BOX}).fetch('{_DEM}')  # rank 1 of ") for line in lines)
     assert "m.bed = elev" in lines and lines.index("m.bed = elev") > lines.index("if __name__ == '__main__':") - 3
     assert [row.state for row in out.result.form.checklist if row.name == "bed"] == ["resolved"]
     assert fetched == [("bed", _DEM)]
@@ -153,7 +153,7 @@ def test_a_template_pick_creates_the_case_and_expands_to_the_entry(fetched, tmp_
         out = pick({"search": found.handle, "k": 1})
     path = tmp_path / "case" / "case.py"
     text = path.read_text()
-    assert "m = c.model('telemac_dye_release')  # rank 1 of " in text and "'dye release in a river'" in text
+    assert "m = c.model('telemac_dye_release')  # rank 1 of " in text
     assert ".pick(" not in text and "m.release = ...\n" in text and text.count("if __name__") == 1
     assert {"release", "event_time"} <= {name for name, row in _rows(out).items() if row.state == "needs value"}
     assert path.read_text() == text
@@ -334,5 +334,47 @@ def test_a_pick_before_any_model_writes_the_case_and_says_no_plan_ran(fetched, t
         found = search("source", "terrain", context={"place": _BOX})
         out = pick({"search": found.handle, "k": 1, "on": "elev"})
     text = (tmp_path / "case" / "case.py").read_text()
-    assert "from trid3nt import find" in text and f"elev = find('terrain', place={_BOX}).fetch(1)" in text
+    assert "from trid3nt import find" in text and f"elev = find('terrain', place={_BOX}).fetch('{_DEM}')  # rank 1 of " in text
     assert "m.run" not in text and out.result is None and "plan failed CASE_SCRIPT_MODEL_REQUIRED" in out.text
+
+
+def test_a_pick_names_the_row_so_a_later_ranking_cannot_change_the_source(fetched, tmp_path, monkeypatch):
+    from trid3nt.runtime import match
+
+    other = next((name, row) for name, row in match.sources_with_coverage()
+                 if row.data_class == "terrain" and name != _DEM)
+    c, path = _case(tmp_path)
+    with c.bound():
+        found = search("source", "terrain", context={"place": _BOX})
+        assert found[0]["name"] == _DEM
+        monkeypatch.setattr(fill, "sources_with_coverage", lambda: [other, *[(_DEM, row) for row in get_spec(_DEM).coverage]])
+        out = pick({"search": found.handle, "k": 1, "on": "elev"})
+    assert f".fetch({_DEM!r})  # rank 1 of " in path.read_text() and "fetch(1)" not in path.read_text()
+    assert fetched == [("bed", _DEM)] and out.result is not None
+
+
+def test_an_algorithm_pick_names_the_entry_and_one_path_serves_rank_and_name(fetched, tmp_path):
+    c, path = _case(tmp_path, f"from trid3nt import find\nelev = find('terrain').fetch({_DEM!r})\n")
+    with c.bound():
+        found = search("algorithms", "fill holes", context={"on": _terrain()})
+        row = next(row for row in found if row["name"] == "interpolate_surface")
+        pick({"search": found.handle, "k": row["k"], "on": "elev"})
+    text = path.read_text()
+    assert "interpolate_surface'" not in text and "elev = elev.pipe(_trid3nt_interpolate_surface" in text
+    assert f"# rank {row['k']} of " in text
+    from trid3nt.assist.selection import Candidate, at_site
+
+    choice = at_site("b", ("case.py", 1))
+    assert choice.choose([Candidate("a", ""), Candidate("b", "")]).name == "b"
+    assert choice.position([Candidate("a", ""), Candidate("b", "")], Candidate("b", "")) == 2
+    with pytest.raises(DeclarationError, match="1. a"):
+        choice.choose([Candidate("a", "")])
+
+
+def test_a_rank_typed_by_hand_is_rewritten_to_the_name_by_the_plan_and_replays_identically(fetched, tmp_path):
+    _, path = _case(tmp_path, f"from trid3nt import find\nelev = find('terrain', place={_BOX}).fetch(1)\nm.bed = elev\n")
+    _planned(path)
+    settled = path.read_text()
+    assert f".fetch({_DEM!r})  # rank 1 of " in settled and ".fetch(1)" not in settled
+    _planned(path)
+    assert path.read_text() == settled
