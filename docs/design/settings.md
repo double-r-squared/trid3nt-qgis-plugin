@@ -31,6 +31,10 @@ also keeps fetched originals. At 2 it keeps all link results. An explicit
 `to=` always keeps the result. A fill may sweep a formerly retained managed file
 when no current or archived pin references it.
 
+`RETENTION` also sets the continuation states a case keeps (`runs/<run_id>/restart_domain.slf`): at 0 none, at 1 the
+newest of each model and engine, at 2 all. The state a finished segment would leave is pruned as its record is written,
+so at 0 `runs[-1].state()` refuses `RUN_STATE_GONE`. Products are never pruned.
+
 `CASES_ROOT` is the one directory case folders live in; empty is the `cases` folder of the config home. A bare name
 passed to `case()` is the folder of that name there. Only the person sets it.
 

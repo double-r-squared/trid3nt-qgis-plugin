@@ -8,7 +8,7 @@
       "shape": "",
       "size": 1,
       "unbounded": false,
-      "help": "Files a case keeps from its data chains. 0 keeps hashes and requests, 1 also keeps fetched originals, 2 keeps every link result. An explicit destination always keeps its result.",
+      "help": "Files a case keeps from its data chains. 0 keeps hashes and requests, 1 also keeps fetched originals, 2 keeps every link result. An explicit destination always keeps its result. The same level keeps a model's run states: 0 keeps none, 1 the newest of each model, 2 all.",
       "rubrique": [
         "storage"
       ],

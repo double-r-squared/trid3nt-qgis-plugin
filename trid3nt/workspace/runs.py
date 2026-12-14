@@ -235,6 +235,43 @@ def said(event: RunEvent) -> str:
     return kind
 
 
+def prune_state(case_root: str | Path, record: dict[str, Any]) -> dict[str, Any]:
+    """The segment record about to be written, with the continuation states ``RETENTION`` does not keep deleted
+    from the case folder: 0 deletes this segment's own state and drops it from the record, 1 deletes the older
+    segments' states of the same model and engine, 2 keeps them all. Only state files are touched, never products;
+    a state a later record still names reads back as ``RUN_STATE_GONE``."""
+    from trid3nt.settings import setting
+    from trid3nt.store.journal import read_records
+
+    mode = int(setting("RETENTION"))
+    held = record.get("state")
+    if not held or mode >= 2:
+        return record
+    root = Path(case_root)
+    if mode == 0:
+        _delete_state(root, held)
+        return {key: value for key, value in record.items() if key != "state"}
+    for earlier in read_records(root / "runs" / "run_journal.jsonl"):
+        if (earlier.get("state") and earlier.get("model") == record.get("model")
+                and earlier.get("engine") == record.get("engine")):
+            _delete_state(root, earlier["state"])
+    return record
+
+
+def _delete_state(root: Path, held: dict[str, Any]) -> None:
+    from trid3nt.store.objects import FileStore, split_object_uri
+
+    uri = str(held.get("uri") or "")
+    if uri.startswith("runs/"):
+        uri = f"s3://{uri}"
+    try:
+        _, bucket, key = split_object_uri(uri)
+    except Exception:  # noqa: BLE001 - a uri that names no object holds nothing to delete
+        return
+    if bucket == "runs":
+        FileStore(root).path("runs", key).unlink(missing_ok=True)
+
+
 @dataclass(frozen=True)
 class State:
     """A continuation state on its engine's absolute model clock."""

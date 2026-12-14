@@ -114,10 +114,13 @@ def run_origin(*, live_session: bool) -> str:
 def append_record(record: Mapping[str, Any]) -> Path | None:
     """Append one run record. Best-effort: a journal write never fails a run,
     because the run already happened and its outputs already exist."""
-    from trid3nt.store.objects import case_relative
+    from trid3nt.store.objects import bound_store, case_relative
+    from trid3nt.workspace.runs import prune_state
 
     path = store_journal.journal_path()
     try:
+        if bound_store() is not None:
+            record = prune_state(path.parent.parent, dict(record))
         path.parent.mkdir(parents=True, exist_ok=True)
         # A case directory's record names what it read and wrote by the path relative to the case, so the case moves whole.
         line = json.dumps(case_relative(json.loads(json.dumps(record, default=str))), separators=(",", ":"))
