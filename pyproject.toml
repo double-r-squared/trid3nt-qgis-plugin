@@ -177,6 +177,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+embeddings = ["sentence-transformers>=3,<6"]
 # The suite runs against the installed package; the dev TOOLING that is not
 # product carries its own dev/requirements.txt.
 dev = ["pytest>=7"]

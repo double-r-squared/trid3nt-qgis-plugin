@@ -197,9 +197,7 @@ def build_library_payload(*, use_cache: bool = True) -> dict[str, Any]:
 def _classes_named_by(query: str) -> list[str]:
     """The data classes an ask names, best overlap first. Read against the class vocabulary through the tool index's own tokenizer, since a covered
     source carries no corpus phrasing."""
-    from trid3nt_harness.tools.search.search_tools.search_tools import (
-        _STOPWORDS, _tokenize,
-    )
+    from trid3nt.assist.retrieval import _STOPWORDS, _tokenize
     from trid3nt_contracts.coverage import DATA_CLASSES
 
     asked = {t for t in _tokenize(query) if t not in _STOPWORDS}
@@ -217,6 +215,8 @@ async def build_library_search(query: str, top_k: int = 10, kind: str = "") -> d
     from trid3nt.tools import TOOL_REGISTRY
     from trid3nt_harness.tools.search.search_tools.search_tools import search_tools
 
+    if not isinstance(query, str) or not query.strip():
+        return {"query": query if isinstance(query, str) else "", "hits": []}
     try:
         k = max(1, min(_SEARCH_TOP_K, int(top_k)))
     except (TypeError, ValueError):
@@ -233,14 +233,20 @@ async def build_library_search(query: str, top_k: int = 10, kind: str = "") -> d
             for group in by_class.get(class_name, {}).get("kinds", ()):
                 hits.extend(dict(row, kind="row", group=f"{class_name} / {group['name']}")
                             for row in group["rows"])
+    from trid3nt.assist.retrieval import _get_entry_index, ranked_docs
+
     for scope in kinds:
-        found = await search_tools(query=query, top_k=k, kind=scope)
         records = TOOL_REGISTRY if scope == "tool" else CATALOGS[scope]
-        for ranked in found["results"]:
-            name = ranked.get("tool_name") or ranked["entry"]
+        if scope == "tool":
+            found = await search_tools(query=query, top_k=k, kind=scope)
+            ranked_rows = [(row["tool_name"], row["score"]) for row in found["results"]]
+        else:
+            index = _get_entry_index(scope)
+            ranked_rows = [(index.tool_names[at], score) for at, score in ranked_docs(query, index)[:k]]
+        for name, score in ranked_rows:
             entry = records[name]
             hits.append(dict(_tool_entry(name, entry), kind=scope, group=_subsystem_of(entry),
-                             score=ranked["score"]))
+                             score=score))
 
     return {"query": query, "hits": hits}
 

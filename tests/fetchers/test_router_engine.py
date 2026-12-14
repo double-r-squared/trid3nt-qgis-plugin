@@ -276,11 +276,12 @@ def test_promoted_signature_synthesized_from_spec(registered_spec):
 
 def test_promoted_tool_is_a_document_of_the_source_index_and_no_tool_of_the_tool_index(registered_spec):
     """A promoted row is found through find_sources: the source index holds it by name, the tool index never ranks it."""
+    from trid3nt.assist.retrieval import _build_source_index
     from trid3nt_harness.tools.search.search_tools import search_tools as st
 
     spec, name = registered_spec
     snapshot = {name: SOURCE_ENTRIES[name]}
-    assert name in st._build_source_index(registry_snapshot=snapshot).tool_names
+    assert name in _build_source_index(registry_snapshot=snapshot).tool_names
     assert name not in st._build_index(registry_snapshot=snapshot).tool_names
 
 

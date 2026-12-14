@@ -37,7 +37,7 @@ def daemon_store(tmp_path):
 async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatch, stale):
     from types import SimpleNamespace
 
-    from trid3nt.assist import selection
+    from trid3nt.assist import retrieval
     from trid3nt.errors import DeclarationError
     from trid3nt.inputs import review
     from trid3nt_server.server.dispatch import case_script, emitter
@@ -64,7 +64,7 @@ async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatc
         return "approved"
 
     monkeypatch.setattr(review, "gate_input_review", approve)
-    monkeypatch.setattr(selection, "_RANK", rerank)
+    monkeypatch.setattr(retrieval, "rank_entries", rerank)
     monkeypatch.setattr(emitter, "_invoke_entry", invoke)
     state = SimpleNamespace(emitter=None, current_turn_case_id=None, active_case_id=None)
     results = {"results": [

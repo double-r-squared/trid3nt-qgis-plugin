@@ -23,14 +23,14 @@ def registry():
 
 @pytest.fixture(scope="module")
 def source_index(registry):
-    import trid3nt_harness.tools.search.search_tools.search_tools as dd
+    import trid3nt.assist.retrieval as dd
 
     dd._reset_index_for_tests()
     return dd._get_source_index()
 
 
 def _ranked(text, index):
-    from trid3nt_harness.tools.search.tool_retrieval import ranked_docs
+    from trid3nt.assist.retrieval import ranked_docs
 
     return [index.tool_names[at] for at, _ in ranked_docs(text, index)]
 
@@ -89,7 +89,7 @@ async def test_a_row_carries_what_the_source_is_what_it_takes_and_the_request_it
 
 
 def test_every_source_with_phrasings_is_in_the_top_three_of_at_least_one_of_them(registry, source_index):
-    import trid3nt_harness.tools.search.search_tools.search_tools as dd
+    import trid3nt.assist.retrieval as dd
 
     corpus = dd._load_corpus()
     unreached = [name for name in sorted(source_index.tool_names) if corpus.get(name)
@@ -104,7 +104,7 @@ def test_every_source_is_among_the_rows_its_own_name_returns(registry, source_in
 
 
 def test_a_source_left_out_of_the_index_is_no_longer_found_by_its_phrasings(registry):
-    import trid3nt_harness.tools.search.search_tools.search_tools as dd
+    import trid3nt.assist.retrieval as dd
 
     snapshot = {name: entry for name, entry in registry.items() if name != "fema.nfhl.flood_hazard_zones"}
     index = dd._build_source_index(registry_snapshot=snapshot)

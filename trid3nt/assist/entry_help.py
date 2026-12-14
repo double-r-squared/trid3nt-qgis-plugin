@@ -5,7 +5,6 @@ from typing import Any
 
 from trid3nt.entries import CATALOGS
 from trid3nt.errors import DeclarationError
-from trid3nt.sources.declared import source_node
 from trid3nt.tools import register_tool
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
@@ -20,13 +19,13 @@ def _parameters(fn):
 
 
 @register_tool(AtomicToolMetadata(name="help", ttl_class="live-no-cache"))
-def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[str] = "",
+def help(entry: str = "", *, keyword: str | list[str] = "",
          limit: int = 12) -> dict[str, Any]:
     """Describe one catalog entry, its parameters and declared kinds, or read a module's keyword dictionary.
 
     Use template:name, source:name, routine:name or qgis:name, or a unique bare name. A source name is a dotted
-    path (publisher.dataset.layer); a source prefix (source:usgs) lists the sources and prefixes beneath it.
-    Use module:name or settings for dictionaries with optional keyword or query.
+    path (publisher.dataset.layer).
+    Use module:name or settings for dictionaries with an optional exact keyword.
     """
     from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 
@@ -34,17 +33,13 @@ def help(entry: str = "", *, keyword: str | list[str] = "", query: str | list[st
     kind, _, name = asked.partition(":")
     if kind == "module" or asked in {"", "settings"}:
         return describe_keywords(module=name if kind == "module" else asked,
-                                 keyword=keyword, query=query, limit=limit)
+                                 keyword=keyword, limit=limit)
     if kind not in CATALOGS:
         name = asked
         matches = [key for key, records in CATALOGS.items() if name in records]
-        if not matches and source_node(name) is not None:
-            matches = ["source"]
         if len(matches) != 1:
             raise DeclarationError("Use a qualified catalog entry name.", error_code="ENTRY_HELP_NAME")
         kind, = matches
-    if kind == "source" and name not in CATALOGS["source"] and (node := source_node(name)) is not None:
-        return {"name": name, "kind": kind, **node}
     if kind not in CATALOGS or name not in CATALOGS[kind]:
         raise DeclarationError("No such catalog entry.", error_code="ENTRY_HELP_NAME")
     indexed = CATALOGS[kind][name]

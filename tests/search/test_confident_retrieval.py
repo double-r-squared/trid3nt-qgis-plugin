@@ -14,6 +14,7 @@ import pytest
 import trid3nt_server.main as main
 import trid3nt_harness.tools.search.search_tools.search_tools as dd
 from trid3nt_harness.tools.search import tool_retrieval as tr
+from trid3nt.assist import retrieval as ranking
 
 main._import_tools_registry()
 
@@ -77,27 +78,27 @@ def _embedding_cache(encode, model_id):
 @pytest.fixture(scope="module")
 def warm_index():
     """The retrieval index, its sentence-transformers encoder answered from the disk store; the embeddings are the model's own."""
-    real = dd._select_dense_backend
+    real = ranking._select_dense_backend
     saves = []
 
     def select():
         backend = real()
         if backend is None or backend[2] != "sentence_transformers":
             return backend
-        cached, save = _embedding_cache(backend[0], os.environ.get("TRID3NT_EMBEDDING_MODEL", dd._DEFAULT_SENTENCE_TRANSFORMERS_MODEL))
+        cached, save = _embedding_cache(backend[0], os.environ.get("TRID3NT_EMBEDDING_MODEL", ranking._DEFAULT_SENTENCE_TRANSFORMERS_MODEL))
         saves.append(save)
         return cached, backend[1], backend[2]
 
-    dd._select_dense_backend = select
+    ranking._select_dense_backend = select
     try:
         index = dd._get_index()
         if index.backend_name == "sentence_transformers" and not saves:
-            cached, save = _embedding_cache(index.dense_encode_fn, os.environ.get("TRID3NT_EMBEDDING_MODEL", dd._DEFAULT_SENTENCE_TRANSFORMERS_MODEL))
+            cached, save = _embedding_cache(index.dense_encode_fn, os.environ.get("TRID3NT_EMBEDDING_MODEL", ranking._DEFAULT_SENTENCE_TRANSFORMERS_MODEL))
             index.dense_encode_fn = cached
             saves.append(save)
         yield
     finally:
-        dd._select_dense_backend = real
+        ranking._select_dense_backend = real
         for save in saves:
             save()
 
@@ -127,11 +128,11 @@ def test_the_embedding_model_loads_on_the_cpu(monkeypatch):
 
     monkeypatch.setattr(sentence_transformers, "SentenceTransformer", _Model)
     monkeypatch.setenv("TRID3NT_EMBEDDING_MODEL", "cpu-probe")
-    encode, _np, name = dd._try_sentence_transformers_backend()
+    encode, _np, name = ranking._try_sentence_transformers_backend()
     try:
         encode(["x"])
     finally:
-        dd._sentence_transformer.cache_clear()
+        ranking._sentence_transformer.cache_clear()
     assert name == "sentence_transformers" and seen == {"device": "cpu"}
 
 
@@ -153,7 +154,7 @@ def test_a_message_is_split_into_its_steps(text, steps):
 
 
 def test_the_best_tool_and_every_tool_within_the_margin_are_offered(monkeypatch, user_settings):
-    monkeypatch.setattr(dd, "_INDEX", _index([0.80, 0.78, 0.50, 0.20]))
+    monkeypatch.setattr(ranking, "_INDEX", _index([0.80, 0.78, 0.50, 0.20]))
     user_settings(MATCH_MARGIN=0.1, MIN_MATCH_SIMILARITY=0.1)
     assert [n for n, _ in tr.retrieve_matched_tools("anything", 8)] == ["tool_0", "tool_1"]
     user_settings(MATCH_MARGIN=0)
@@ -161,14 +162,14 @@ def test_the_best_tool_and_every_tool_within_the_margin_are_offered(monkeypatch,
 
 
 def test_nothing_is_offered_below_the_minimum_similarity(monkeypatch, user_settings):
-    monkeypatch.setattr(dd, "_INDEX", _index([0.25, 0.24]))
+    monkeypatch.setattr(ranking, "_INDEX", _index([0.25, 0.24]))
     user_settings(MATCH_MARGIN=0.5, MIN_MATCH_SIMILARITY=0.3)
     assert tr.retrieve_matched_tools("anything", 8) == []
     assert tr.retrieve_visible_tools("anything", None, 8) == set(tr.CORE_FLOOR)
 
 
 def test_k_is_a_ceiling_not_a_fill(monkeypatch, user_settings):
-    monkeypatch.setattr(dd, "_INDEX", _index([0.9, 0.5, 0.45, 0.4]))
+    monkeypatch.setattr(ranking, "_INDEX", _index([0.9, 0.5, 0.45, 0.4]))
     user_settings(MATCH_MARGIN=0.1, MIN_MATCH_SIMILARITY=0.1)
     assert len(tr.retrieve_matched_tools("anything", 8)) == 1
     user_settings(MATCH_MARGIN=1)
@@ -231,7 +232,7 @@ def _sources_index(monkeypatch, sims):
     from trid3nt.sources._router.registration import registered_spec_names
 
     names = sorted(registered_spec_names())[: len(sims)]
-    monkeypatch.setattr(dd, "_SOURCE_INDEX", _index(sims, names))
+    monkeypatch.setattr(ranking, "_SOURCE_INDEX", _index(sims, names))
     return names
 
 

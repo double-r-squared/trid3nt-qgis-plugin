@@ -22,9 +22,13 @@ from trid3nt_harness.tools.search.tool_retrieval import (
 
 @pytest.fixture(scope="module")
 def warm_index():
-    """Warm the discover index once (cheap: hashed backend, no model load)."""
-    dd._get_index()
-    yield
+    """Warm the discover index with the local hashed backend."""
+    from trid3nt.assist import retrieval
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(retrieval, "_try_sentence_transformers_backend", lambda: None)
+        dd._get_index()
+        yield
 
 
 def test_core_floor_covers_render_and_analysis_slots():
@@ -127,7 +131,7 @@ def test_fail_open_on_discovery_error(warm_index, monkeypatch):
 
 
 def test_fail_open_on_cold_index(monkeypatch):
-    monkeypatch.setattr(dd, "_INDEX", None)  # simulate not-yet-warmed
+    monkeypatch.setattr(dd.retrieval, "_INDEX", None)  # simulate not-yet-warmed
     _assert_full_failopen(retrieve_visible_tools("show me the lightning", None, DEFAULT_K))
 
 
@@ -140,7 +144,7 @@ def test_a_message_that_matches_nothing_gets_the_floor_and_the_called_tools(warm
 def test_cold_index_never_builds_on_hot_path(monkeypatch):
     """The hot path must NOT trigger a cold index build (which blocks on a model
     load); a cold _INDEX must fail-open without calling _get_index/_build_index."""
-    monkeypatch.setattr(dd, "_INDEX", None)
+    monkeypatch.setattr(dd.retrieval, "_INDEX", None)
     called = {"build": 0}
     monkeypatch.setattr(dd, "_get_index", lambda *a, **k: called.__setitem__("build", called["build"] + 1))
     monkeypatch.setattr(dd, "_build_index", lambda *a, **k: called.__setitem__("build", called["build"] + 1))
@@ -350,6 +354,7 @@ async def test_search_tools_orders_its_results_by_the_one_ranking(monkeypatch):
     monkeypatch.setattr(dd, "_get_index", lambda: index)
     out = await dd.search_tools("zzz", top_k=3)
     assert [r["tool_name"] for r in out["results"]] == ["beta_y", "alpha_x", "gamma_z"]
-    monkeypatch.setattr(trmod, "ranked_docs", lambda _q, _i: [(2, 0.3), (0, 0.2), (1, 0.1)])
+    from trid3nt.assist import retrieval
+    monkeypatch.setattr(retrieval, "ranked_docs", lambda _q, _i: [(2, 0.3), (0, 0.2), (1, 0.1)])
     out = await dd.search_tools("zzz", top_k=3)
     assert [r["tool_name"] for r in out["results"]] == ["gamma_z", "alpha_x", "beta_y"]

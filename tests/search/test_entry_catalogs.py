@@ -22,7 +22,8 @@ async def test_catalog_entries_stay_out_of_all_declaration_paths(monkeypatch):
     assert not names.intersection(decl.name for decl in build_tool_declarations(tools))
     assert CORE_FLOOR <= tools.keys()
 
-    monkeypatch.setattr(discovery, "_INDEX", None)
+    from trid3nt.assist import retrieval
+    monkeypatch.setattr(retrieval, "_INDEX", None)
     assert not names.intersection(retrieve_visible_tools("run a dye release", names))
     for name in ("telemac_dye_release", "interpolate_surface", "native:slope", "geocode_location"):
         assert _union_pinned_tool(name, tools, None) is tools

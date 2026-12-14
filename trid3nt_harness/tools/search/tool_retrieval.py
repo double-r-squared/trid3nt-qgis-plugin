@@ -12,14 +12,7 @@ from typing import Any
 
 from trid3nt.settings import setting
 from trid3nt.tools import TOOL_REGISTRY, mounted_tool_names
-from trid3nt_harness.tools.search.search_tools import search_tools as _dd
-from trid3nt_harness.tools.search.search_tools.search_tools import (
-    _NAME_RANKER_GENERICS,
-    _STOPWORDS,
-    _lexical_reinforcement,
-    _reciprocal_rank_fusion,
-    _tokenize,
-)
+from trid3nt.assist import retrieval
 
 __all__ = [
     "retrieve_visible_tools",
@@ -53,111 +46,7 @@ CORE_FLOOR: frozenset[str] = frozenset(
 )
 
 
-def doc_similarities(query_clean: str, index: Any) -> "list[float] | None":
-    """The cosine similarity of the query to every document of the index (its best row's), or ``None`` with no dense channel.
-
-    The dense matrix and the query vector are both normalized, so the product IS the cosine: the confidence a match is cut on."""
-    # A positive allowlist of CPU-local backends excludes any future network-backed one by default; a per-query network encode would be hot-path I/O.
-    if (
-        index.dense_matrix is None
-        or index.dense_encode_fn is None
-        or getattr(index, "backend_name", None)
-        not in ("sentence_transformers", "hashed", None)
-    ):
-        return None
-    try:
-        import numpy as _np
-
-        q_vec = index.dense_encode_fn([query_clean])
-        qn = _np.linalg.norm(q_vec, axis=1, keepdims=True)
-        qn[qn == 0.0] = 1.0
-        q_vec = q_vec / qn
-        rows = index.dense_matrix @ q_vec[0]
-        owner = getattr(index, "dense_owner", None)
-        if owner is None:
-            return [float(v) for v in rows]
-        best = _np.full(len(index.tool_names), -1.0, dtype="float32")
-        _np.maximum.at(best, _np.asarray(owner), rows)
-        return [float(v) for v in best]
-    except Exception:  # noqa: BLE001
-        logger.warning("tool_retrieval: dense channel failed", exc_info=True)
-        return None
-
-
-def _build_channel_rankings(
-    query_clean: str, index: Any
-) -> tuple[list[list[int]], list[int]]:
-    """The three sync ranking channels over the CACHED index, as rank lists of tool
-    indices. Pure CPU; NEVER builds the index. The BM25 rank list is returned separately for the lexical reinforcement."""
-    rankings: list[list[int]] = []
-    bm25_ranking: list[int] = []
-
-    if index.bm25 is not None:
-        q_tokens = _tokenize(query_clean)
-        if q_tokens:
-            try:
-                raw = index.bm25.get_scores(q_tokens)
-                order = sorted(range(len(raw)), key=lambda i: float(raw[i]), reverse=True)
-                bm25_ranking = [i for i in order if float(raw[i]) > 0.0]
-                if bm25_ranking:
-                    rankings.append(bm25_ranking)
-            except Exception:  # noqa: BLE001 -- drop the channel, keep the others
-                logger.warning("tool_retrieval: BM25 channel failed", exc_info=True)
-                bm25_ranking = []
-
-    sims = doc_similarities(query_clean, index)
-    if sims is not None:
-        dense_ranking = sorted(range(len(sims)), key=lambda i: sims[i], reverse=True)
-        if dense_ranking:
-            rankings.append(dense_ranking)
-
-    q_content = [
-        t for t in _tokenize(query_clean)
-        if t not in _STOPWORDS and t not in _NAME_RANKER_GENERICS
-    ]
-    if q_content:
-        scored: list[tuple[int, int]] = []
-        for i, name in enumerate(index.tool_names):
-            name_low = name.lower()
-            hits = sum(1 for t in q_content if t in name_low)
-            stem_hits = 0
-            for t in q_content:
-                stem = t
-                for suf in ("ing", "ed", "s"):
-                    if stem.endswith(suf) and len(stem) > len(suf) + 2:
-                        stem = stem[: -len(suf)]
-                        break
-                if stem != t and stem in name_low:
-                    stem_hits += 1
-            total = hits + stem_hits
-            if total > 0:
-                scored.append((total, i))
-        scored.sort(key=lambda p: p[0], reverse=True)
-        name_ranking = [i for _, i in scored]
-        if name_ranking:
-            rankings.append(name_ranking)
-
-    if not rankings:
-        # A substring fallback over tool names, so the routing still produces
-        # something when no channel ranked.
-        substr = [
-            i for i, name in enumerate(index.tool_names)
-            if query_clean.lower() in name.lower()
-        ]
-        if substr:
-            rankings = [substr]
-    return rankings, bm25_ranking
-
-
-def ranked_docs(query_clean: str, index: Any) -> list[tuple[int, float]]:
-    """THE ranking: the channels fused by RRF, then the lexical champion's bonus, as
-    ``[(doc_index, score)]`` descending over the CACHED index. ``[]`` when no
-    channel ranked."""
-    rankings, bm25_ranking = _build_channel_rankings(query_clean, index)
-    if not rankings:
-        return []
-    return _lexical_reinforcement(
-        _reciprocal_rank_fusion(rankings, k=60), bm25_ranking, k=60)
+from trid3nt.assist.retrieval import doc_similarities, ranked_docs
 
 
 #: Words that open an action phrase: an "and" followed by one joins two steps, not two nouns.
@@ -212,7 +101,7 @@ def retrieve_matched_tools(user_text: str, k: int = DEFAULT_K) -> list[tuple[str
     ``[]`` on a cold index, no dense channel or no step above the minimum similarity; a fault raises."""
     if not isinstance(user_text, str) or not user_text.strip():
         return []
-    index = _dd._INDEX  # live module global; None until the orchestrator warms it
+    index = retrieval._INDEX  # live module global; None until the orchestrator warms it
     if index is None or not getattr(index, "tool_names", None):
         return []  # cold -- never build on the hot path
     try:
@@ -264,7 +153,7 @@ def retrieve_visible_tools(
     if not isinstance(user_text, str) or not user_text.strip():
         return floor
 
-    index = _dd._INDEX
+    index = retrieval._INDEX
     if index is None or not getattr(index, "tool_names", None) or index.dense_matrix is None:
         logger.info("tool_retrieval: no dense index; FAIL-OPEN to full registry")
         return _full_registry_floor(floor)

@@ -14,7 +14,6 @@ from trid3nt.errors import DeclarationError
 from trid3nt.inputs.chain import Site, call_site
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from trid3nt.inputs.chain import Link
 
 
@@ -76,7 +75,6 @@ def at_site(rank: int, site: Site, *, implicit: bool = False) -> Selection:
     return Selection(rank, site, sha256(body).hexdigest() if body is not None else None, implicit)
 
 
-_RANK: Callable[[str, str], list[str]] | None = None
 _HELD: ContextVar[tuple[str, str, tuple[Candidate, ...]] | None] = ContextVar("case_choice_list", default=None)
 
 
@@ -90,38 +88,20 @@ def held_candidates(kind: str, intent: str, offered: Sequence[Candidate]):
         _HELD.reset(token)
 
 
-def register_entry_ranker(rank: Callable[[str, str], list[str]]) -> None:
-    """Register the catalog ranker a session uses for the same choices."""
-    global _RANK
-    _RANK = rank
-
-
 def candidates(kind: str, intent: str) -> list[Candidate]:
     """Read the relevant catalog and return its ordered candidates."""
-    import re
-
     from trid3nt.entries import CATALOGS
+    from .retrieval import rank_entries
 
     held = _HELD.get()
     if held is not None and held[:2] == (kind, intent):
         return list(held[2])
-    catalog = CATALOGS[kind]
-    tokens = set(re.findall(r"[a-z0-9]+", intent.lower()))
-    if not tokens:
+    if not intent.strip():
         return []
+    catalog = CATALOGS[kind]
     descriptions = {name: (getattr(entry.fn, "routing_doc", None) or entry.fn.__doc__ or "").strip()
                     for name, entry in catalog.items()}
-    if _RANK is not None:
-        names = [name for name in dict.fromkeys(_RANK(kind, intent)) if name in catalog]
-    else:
-        ranked = []
-        for name, description in descriptions.items():
-            key = set(re.findall(r"[a-z0-9]+", name.lower()))
-            prose = set(re.findall(r"[a-z0-9]+", description.lower()))
-            score = 3 * len(tokens & key) + len(tokens & prose)
-            if score:
-                ranked.append((-score, name))
-        names = [name for _, name in sorted(ranked)]
+    names = [name for name in dict.fromkeys(rank_entries(kind, intent)) if name in catalog]
     return [Candidate(name, descriptions[name].split("\n", 1)[0]) for name in names]
 
 

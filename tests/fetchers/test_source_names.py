@@ -72,14 +72,11 @@ def test_a_row_and_an_unknown_prefix_are_no_node():
     assert source_node("nobody") is None
 
 
-def test_help_lists_a_prefix_and_states_a_rows_stac_id():
-    listed = entry_help("source:usgs.comcat")
-    assert listed["kind"] == "source" and listed["children"] == source_node("usgs.comcat")["children"]
-    assert entry_help("source:")["children"] == source_node("")["children"]
-    assert entry_help("usgs.comcat")["sources"] == source_node("usgs.comcat")["sources"]
+def test_help_requires_an_exact_source_and_states_its_stac_id():
     assert entry_help("source:usgs.three_dep.one_3_arcsec")["stac_id"] == "usgs/3dep/1-3-arcsec"
-    with pytest.raises(DeclarationError):
-        entry_help("source:nobody")
+    for name in ("source:usgs.comcat", "source:", "usgs.comcat", "source:nobody"):
+        with pytest.raises(DeclarationError):
+            entry_help(name)
 
 
 def test_the_old_prefixed_names_are_gone():

@@ -17,17 +17,12 @@ from trid3nt.tools import TOOL_REGISTRY  # noqa: F401
 from trid3nt_harness.tools.search.search_tools import search_tools as discover_module
 from trid3nt.solver import solver  # noqa: F401 — registration side-effect
 
+from trid3nt.assist.retrieval import (
+    _close_vocab_matches, _lexical_reinforcement, _read_corpus_yaml,
+    _expand_query_tokens, _reciprocal_rank_fusion, _tokenize, CorpusFormatError,
+)
 from trid3nt_harness.tools.search.search_tools.search_tools import (
-    _close_vocab_matches,
-    _lexical_reinforcement,
-    _load_corpus,
-    _read_corpus_yaml,
-    _expand_query_tokens,
-    _reciprocal_rank_fusion,
-    _reset_index_for_tests,
-    _tokenize,
-    search_tools,
-    CorpusFormatError,
+    _load_corpus, _reset_index_for_tests, search_tools,
 )
 
 

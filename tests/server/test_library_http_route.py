@@ -231,17 +231,17 @@ def test_the_settings_door_lists_every_setting_with_the_level_it_resolves_at(use
 
 def test_the_settings_door_names_the_retrieval_backend_the_index_was_built_with(monkeypatch):
     from door_client import drive
-    from trid3nt_harness.tools.search.search_tools import search_tools
+    from trid3nt.assist import retrieval
 
     class _Index:
         backend_name = "sentence_transformers"
 
-    monkeypatch.setattr(search_tools, "_INDEX", _Index())
+    monkeypatch.setattr(retrieval, "_INDEX", _Index())
     assert drive("GET", "/api/settings").json()["retrieval_backend"] == "sentence_transformers"
     class _Lexical:
         backend_name = None
 
-    monkeypatch.setattr(search_tools, "_INDEX", _Lexical())
+    monkeypatch.setattr(retrieval, "_INDEX", _Lexical())
     assert drive("GET", "/api/settings").json()["retrieval_backend"] == "lexical"
-    monkeypatch.setattr(search_tools, "_INDEX", None)
+    monkeypatch.setattr(retrieval, "_INDEX", None)
     assert drive("GET", "/api/settings").json()["retrieval_backend"] is None
