@@ -61,15 +61,11 @@ def layered_conductivity(layers: Any, surfaces: Any) -> Any:
     """Keep the layer values and their surfaces as one conductivity input."""
     from .chain import Link
     from .input import Find
+    from trid3nt.errors import DeclarationError
 
-    def link(value):
-        if isinstance(value, Find):
-            return Link("fetch", Link("find", value))
-        if isinstance(value, Link) and value.kind == "find":
-            return Link("fetch", value)
-        return value
-
-    layers, surfaces = link(layers), link(surfaces)
+    if any(isinstance(value, Find) or isinstance(value, Link) and value.kind == "find"
+           for value in (layers, surfaces)):
+        raise DeclarationError("Choose each source with find(...).fetch(k).", error_code="CASE_CHOICE_RANK")
     if isinstance(layers, Link):
         return layers.pipe(_pair, surfaces=surfaces)
     if isinstance(surfaces, Link):

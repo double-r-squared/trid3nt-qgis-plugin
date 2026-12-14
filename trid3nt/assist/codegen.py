@@ -24,7 +24,7 @@ from trid3nt.inputs.chain import Link, Site
 from trid3nt.inputs.input import Find
 from trid3nt.workspace import Form, Model
 from trid3nt.runtime.fill import SourceRequest
-from .source import Source, _bytes, _call_on, _insertion, _model_conflict
+from .source import Source, _bytes, _call_on, _model_conflict
 
 __all__ = ["Script", "check_lines"]
 
@@ -61,8 +61,8 @@ def template_selection_script(path: Path, original: bytes | None, intent: str, r
         if source.owner() not in (None, template):
             _model_conflict()
         return source
-    body = "\n".join(["# %% Case", *_CASE_HEADER, "from trid3nt import select",
-                      f"m = c.model(template=select({rank}), intent={intent!r})", _RUN]).encode()
+    body = "\n".join(["# %% Case", *_CASE_HEADER,
+                      f"m = c.model({intent!r}).pick({rank})", _RUN]).encode()
     return Source(path, None, body)
 
 
@@ -216,7 +216,19 @@ def pin_missing_aquifer(model: Model, state: Any) -> None:
     assignments = source.assignments()
     source.replace([(assignments[name], "...") for name in missing if name in assignments])
     source.insert([f"{_target(name)} = ..." for name in missing if name not in assignments])
+    from trid3nt.assist.selection import Choice
+    from trid3nt.runtime.chains import _addresses
+
+    choices = [node.action for node in _addresses(model._chains)[0] if isinstance(node.action, Choice)]
+    if original is not None:
+        revision = hashlib.sha256(original).hexdigest()
+        if any(choice.site is not None and Path(choice.site[0]).resolve() == path
+               and choice.revision != revision for choice in choices):
+            raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
+    replay = source.model(model._template.key) if choices else None
     source.write()
+    if replay is not None:
+        object.__setattr__(model, "_chains", replay._chains)
     for name in missing:
         model._chains.pop(name, None)
         model._plan.pop(name, None)
@@ -267,7 +279,6 @@ async def materialize(model: Model, form: Form) -> None:
                if name not in source.assignments() and link is model._workflow.input(name).default}
     if missing:
         source.insert(_link_lines(model, Lock(model._case.root), slots=missing))
-    _pin_links(source, model, Lock(model._case.root))
     source.write()
 
 
@@ -309,9 +320,12 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
     lines = []
 
     def argument(value: Any) -> str:
+        from trid3nt.assist.selection import Choice
         from trid3nt.inputs.chain import DeclarationRegion
         from trid3nt.inputs.input import Input
 
+        if isinstance(value, Choice):
+            return repr(value.rank)
         if isinstance(value, (Input, DeclarationRegion)):
             return f"m.inputs.{value.name}"
         return variables[value] if isinstance(value, Link) else _literal(value)
@@ -340,6 +354,8 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
                     comment = f"  # ranked {row['rank']} of {row['count']}"
             elif isinstance(node.action, str):
                 action = repr(node.action)
+            elif hasattr(node.action, "rank"):
+                action = argument(node.action)
             else:
                 fn = node.action
                 module, name = getattr(fn, "__module__", ""), getattr(fn, "__qualname__", "")
@@ -352,45 +368,16 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
             if node.to is not None:
                 kwargs["to"] = str(node.to)
             args = ", ".join([action, *(f"{name}={argument(value)}" for name, value in kwargs.items())])
-            expr = f"{variables[node.parent]}.{node.kind}({args})"
+            parent = variables[node.parent]
+            if node.choice_query:
+                parent += f".find({node.choice_query!r})"
+            expr = f"{parent}.{node.kind}({args})"
         lines.append(f"{variables[node]} = {expr}{comment}")
     lines.extend(f"{_target(name)} = " +
                  (f"trid3nt.inputs.{node.form.__name__}({variables[node]})" if node.form else variables[node])
                  for name, node in addressed.items())
     return (["from trid3nt import find", *lines]
             if model._chains or any(isinstance(value, Find) for value in model._plan.values()) else lines)
-
-
-def _pin_links(source: Source, model: Model, lock: Any) -> None:
-    from trid3nt.runtime.chains import _addresses
-    from trid3nt.workspace.link_lock import graphs
-
-    graph = graphs(lock.data).get(model._template.key, {})
-    rows = graph.get("links", {})
-    edits = []
-    comments = {}
-    for node, address in _addresses(model._chains)[0].items():
-        row = rows.get(address)
-        if node.kind != "fetch" or not row or node.action:
-            continue
-        call = _call_on(source, node.site, "fetch")
-        if call is None:
-            continue
-        if call.args:
-            argument = call.args[0]
-            if not isinstance(argument, ast.Constant) or argument.value != "":
-                continue
-            edits.append((argument, repr(row["source"])))
-        else:
-            boundary = call.keywords[0] if call.keywords else call
-            line = boundary.lineno if call.keywords else call.end_lineno
-            offset = boundary.col_offset if call.keywords else call.end_col_offset - 1
-            edits.append((_insertion(line, offset), repr(row["source"]) + (", " if call.keywords else "")))
-        comments.setdefault(call.end_lineno, []).append(f"ranked {row['rank']} of {row['count']}")
-    for line, reasons in comments.items():
-        offset = len(source.body.splitlines()[line - 1])
-        edits.append((_insertion(line, offset), "  # " + ", ".join(reasons)))
-    source.replace(edits)
 
 
 @dataclass(frozen=True)
@@ -517,7 +504,7 @@ async def _ask(model: Model, name: str, expected: str, check: Any) -> Any:
 
 async def resolve_gaps(model: Model) -> None:
     """Fill exact declaration spans where a model or its links read Ellipsis."""
-    from trid3nt.assist.selection import Selection
+    from trid3nt.assist.selection import Choice
     from trid3nt.inputs.point import Point, point as as_point
     from trid3nt.runtime.chains import _addresses
     from trid3nt.workspace.model import _checked_row
@@ -550,7 +537,7 @@ async def resolve_gaps(model: Model) -> None:
     else:
         source = Source(path, original, original)
 
-    selections = [node.action for node in _addresses(model._chains)[0] if isinstance(node.action, Selection)]
+    selections = [node.action for node in _addresses(model._chains)[0] if isinstance(node.action, Choice)]
     if selections and any(choice.revision != hashlib.sha256(source.body).hexdigest() for choice in selections):
         raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
 

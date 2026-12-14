@@ -303,8 +303,7 @@ with `c.model`. The model holds the source it loaded. A declaration that fails
 to load or build its workflow raises `TEMPLATE_INVALID`. Load Python from cases
 you trust, as you would any Python module.
 
-In case.py, import `select` from `trid3nt` and state
-`m = c.model(template=select(1), intent="river dye transport")` to choose a
+In case.py, state `m = c.model("river dye transport").pick(1)` to choose a
 template by its catalog rank. Planning expands the direct declaration to a
 named model call and records the rank in a comment. Subsequent runs read the
 explicit name.
@@ -517,9 +516,9 @@ refuses where it is read (law 9): a river reach nobody states refuses `REACH_LEN
 ## QGIS Processing links
 
 `.pipe("native:slope", Z_FACTOR=...)` runs a QGIS Processing algorithm: the string is the algorithm's Processing id,
-its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.pipe(select(k))` expands to the k-th of the
+its parameters are keywords, and a second layer it takes (`OVERLAY`) is a link. `.find(query).pipe(k)` expands to the k-th of the
 routines and algorithms that take the link's value and, at a slot, give what the slot declares, listed in the
-ranker's order (`link.help()` lists them in the same order).
+query rank order; `link.help()` lists compatible operations without a text query.
 Every algorithm of the machine's Processing registry (all providers) is an inventory node: its layer parameters are
 input ports, its layer output the output port, and `trid3nt/assist/inventory_rows.yaml` states the meaning an output
 carries where QGIS's own help states it (slope is in degrees) or that it keeps its input's meaning (clip).
@@ -556,10 +555,10 @@ metadata so a finished version can reconstruct its inputs.
 ## Coverage and strictness
 
 ```python
-from trid3nt import find, select
+from trid3nt import find
 from trid3nt.routines.interpolate_surface import interpolate_surface
 
-bed = find("bathymetry").fetch(select(1))
+bed = find("bathymetry").fetch(1)
 m.bed = bed
 form = m.run(plan=True).form
 shortfall = form.coverage["bed"].shortfall
@@ -702,8 +701,8 @@ shorter before longer; a source's stated facts read against the run (provenance,
 distance, cell against the mesh, recency, frame - `runtime/match.py::fact_key`); the library's own help text, by how
 many of the caller's words (the quantity a slot asks for) it states; the wanted meaning is no word here, every candidate
 was admitted on it. A full tie keeps the order it came in. The fill ranks its survivors through it
-(`ranked_choice`), and `.pipe(select(k))` and `link.help()` order the operations that take a link through it, so one
-need ranks one way wherever it is asked.
+(`ranked_choice`). `link.help()` uses this order for compatible operations; `.find(query).pipe(k)` uses the SDK text
+search order over the compatible operations.
 
 
 

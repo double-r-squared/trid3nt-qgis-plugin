@@ -82,8 +82,8 @@ def test_pair_and_form(monkeypatch, tmp_path):
 
 def test_alternative_form_becomes_one_link(tmp_path):
     m=case(tmp_path/'case').model('modflow_water_table')
-    m.conductivity=Transmissivity(find('aquifer property',of='aquifer_transmissivity'))
-    m.water_table=DepthBelowSurface(find('groundwater level',of='water_table_depth'))
+    m.conductivity=Transmissivity(find('aquifer property',of='aquifer_transmissivity').fetch('usgs.conus_surficial_groundwater.transmissivity'))
+    m.water_table=DepthBelowSurface(find('groundwater level',of='water_table_depth').fetch('usgs.conus_surficial_groundwater.water_table_depth'))
     assert m._chains['conductivity'].form is Transmissivity
     assert m._chains['water_table'].form is DepthBelowSurface
 
@@ -137,6 +137,43 @@ def test_missing_canonical_source_leaves_a_typed_fixit(monkeypatch, tmp_path):
     refused = model.run(plan=True)
     assert refused.code == 'CASE_VALUE_REQUIRED'
     assert 'DepthBelowSurface' in refused.sentence
+
+
+def test_missing_fixit_refreshes_choice_revisions_before_refusal(monkeypatch, tmp_path):
+    from trid3nt.assist.codegen import pin_missing_aquifer, resolve_gaps
+    from trid3nt.errors import DeclarationError
+    from trid3nt.inputs import review
+    from trid3nt.runtime.fill import Fill, REJECTED, Verdict
+
+    monkeypatch.setattr(review, 'has_asker', lambda: False)
+    model = case(tmp_path / 'case').model('modflow_water_table')
+    state = Fill(model._workflow)
+    state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')
+    pin_missing_aquifer(model, state)
+    path = model._case.root / 'case.py'
+    written = path.read_bytes()
+    with pytest.raises(DeclarationError) as refused:
+        asyncio.run(resolve_gaps(model))
+    assert refused.value.error_code == 'CASE_VALUE_REQUIRED'
+    assert path.read_bytes() == written
+
+
+def test_missing_fixit_does_not_rebase_over_a_person_edit(tmp_path):
+    from trid3nt.assist.codegen import pin_missing_aquifer
+    from trid3nt.errors import DeclarationError
+    from trid3nt.runtime.fill import Fill, REJECTED, Verdict
+
+    model = case(tmp_path / 'case').model('modflow_water_table')
+    state = Fill(model._workflow)
+    state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')
+    pin_missing_aquifer(model, state)
+    path = model._case.root / 'case.py'
+    edited = path.read_bytes() + b'\n# person edit\n'
+    path.write_bytes(edited)
+    with pytest.raises(DeclarationError) as refused:
+        pin_missing_aquifer(model, state)
+    assert refused.value.error_code == 'CASE_SCRIPT_CHANGED'
+    assert path.read_bytes() == edited
 
 
 def test_missing_source_preserves_an_explicit_alternative_link(monkeypatch, tmp_path):

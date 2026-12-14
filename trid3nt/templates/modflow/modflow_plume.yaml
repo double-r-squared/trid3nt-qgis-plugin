@@ -9,8 +9,8 @@ values:
   thickness: {find: {data_class: aquifer property, of: aquifer_saturated_thickness}}
   conductivity:
     layered_conductivity:
-    - {find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}}
-    - {find: {data_class: aquifer property, of: aquifer_layer_elevation}}
+    - {find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}, fetch: {source: 1}}
+    - {find: {data_class: aquifer property, of: aquifer_layer_elevation}, fetch: {source: 1}}
   water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
   recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
   observe:

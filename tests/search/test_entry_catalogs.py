@@ -59,7 +59,7 @@ async def test_compatible_routine_search_and_link_help_use_the_same_kinds():
     assert [row["entry"] for row in result["results"]] == ["delineate_watershed"]
     assert {row["name"] for row in find("terrain").fetch("usgs.three_dep.one_3_arcsec").help()["operations"]} >= {
         "condition_dem", "delineate_watershed", "native:slope"}
-    assert find("terrain").fetch().help() == {
+    assert find("terrain").fetch(1).help() == {
         "output": {"form": "unknown", "classes": [], "geometry": None}, "operations": []}
 
 

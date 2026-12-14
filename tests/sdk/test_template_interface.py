@@ -112,9 +112,9 @@ def test_model_plan_expands_the_selected_template_and_keeps_user_statements(tmp_
     path = tmp_path / "case.py"
     script = (
         "from pathlib import Path\n"
-        "from trid3nt import case, select\n"
+        "from trid3nt import case\n"
         "c = case(Path(__file__).parent)\n"
-        "étude = 1; m = c.model(template=select(2), intent='flow')  # user note\n"
+        "étude = 1; m = c.model('flow', DURATION=300).pick(2)  # user note\n"
         "m.DURATION = 300\n"
         "result = m.run(plan=True)\n"
     )
@@ -125,9 +125,10 @@ def test_model_plan_expands_the_selected_template_and_keeps_user_statements(tmp_
     assert asked == [("template", "flow")]
     expanded = path.read_text()
     assert "étude = 1; m = c.model('telemac2d'" in expanded
-    assert "# user note" in expanded and "# rank 2 of 2: native flow" in expanded
+    assert "DURATION=300" in expanded
+    assert "# user note" in expanded and "# rank 2 of 2 for 'flow': native flow" in expanded
     assert "m.DURATION = 300" in expanded and "result = m.run(plan=True)" in expanded
-    assert "intent=" not in expanded and "select(2)" not in expanded
+    assert "intent=" not in expanded and ".pick(2)" not in expanded
     exec(compile(expanded, str(path), "exec"), {"__file__": str(path)})
     assert asked == [("template", "flow")]
 
@@ -142,9 +143,9 @@ def test_edited_pending_template_refuses_before_ranking_again(tmp_path, monkeypa
     path = tmp_path / "case.py"
     script = (
         "from pathlib import Path\n"
-        "from trid3nt import case, select\n"
+        "from trid3nt import case\n"
         "c = case(Path(__file__).parent)\n"
-        "m = c.model(template=select(1), intent='flow')\n"
+        "m = c.model('flow').pick(1)\n"
     )
     path.write_text(script)
     namespace = {"__file__": str(path)}

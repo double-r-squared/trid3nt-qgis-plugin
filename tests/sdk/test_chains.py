@@ -98,7 +98,7 @@ def test_a_named_source_outside_its_coverage_keeps_its_refusal(monkeypatch):
     assert "usgs.three_dep.one_3_arcsec" in str(refused.value)
 
 
-@pytest.mark.parametrize(("ordinal", "required"), [("select(1)", False), ("", False), ("select(1)", True)])
+@pytest.mark.parametrize(("ordinal", "required"), [("1", False), ("1", True)])
 def test_fetch_selection_expands_before_calling_the_selected_source(model, monkeypatch, ordinal, required):
     from trid3nt_contracts.source_spec import ParamSpec
     from trid3nt.sources._router.registration import _SPEC_REGISTRY, get_spec
@@ -106,7 +106,7 @@ def test_fetch_selection_expands_before_calling_the_selected_source(model, monke
     path = model._case.root / "case.py"
     script = (
         "from pathlib import Path\n"
-        "from trid3nt import case, find, select\n"
+        "from trid3nt import case, find\n"
         "c = case(Path(__file__).parent)\n"
         f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
         f"m.bed = find('terrain').fetch({ordinal})  # keep this note\n"
@@ -148,16 +148,20 @@ def test_two_choices_expand_before_fetch_and_freeze_operation_settings(model, mo
     from trid3nt.assist.ports import Port
 
     bed = Port("unknown", None, frozenset({"bathymetry", "terrain", "channel survey"}))
-    offered = [chain[0].id for chain in candidates(Need(bed, source_port("usgs.three_dep.one_3_arcsec", "terrain")))
-               if len(chain) == 1]
+    from trid3nt import search
+
+    port = source_port("usgs.three_dep.one_3_arcsec", "terrain")
+    allowed = {chain[0].id for chain in candidates(Need(None, port)) if len(chain) == 1}
+    offered = [row["name"] for row in search("algorithms", "interpolate", context={"on": port}, limit=10000)
+               if row["name"] in allowed]
     rank = offered.index("interpolate_surface") + 1
     path = model._case.root / "case.py"
     script = (
         "from pathlib import Path\n"
-        "from trid3nt import case, find, select\n"
+        "from trid3nt import case, find\n"
         "c = case(Path(__file__).parent)\n"
         f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
-        f"m.bed = find('terrain').fetch(select(1)).pipe(select({rank}))  # keep this note\n"
+        f"m.bed = find('terrain').fetch(1).find('interpolate').pipe({rank})  # keep this note\n"
     )
     rows = [("usgs.three_dep.one_3_arcsec", row) for row in get_spec("usgs.three_dep.one_3_arcsec").coverage]
     monkeypatch.setattr(fill, "sources_with_coverage", lambda: rows)
@@ -239,22 +243,45 @@ def test_shared_fetch_is_once_and_edits_only_recompute_descendants(model, fetche
         reset_run(token)
 
 
-def test_request_edits_keep_the_pin_until_its_fetch_record_is_cleared(model, fetched, monkeypatch):
+def test_request_edits_keep_the_named_source_after_its_fetch_record_is_cleared(model, fetched, monkeypatch):
     c = model._case
     discovery = fill.sources_with_coverage
     available = discovery()
     monkeypatch.setattr(fill, "sources_with_coverage", lambda: available)
-    model.bed = _find("").pipe(_depth)
+    model.bed = _find().pipe(_depth)
     assert model.run(plan=True).form.ready
     first = fetched[-1][0]
     available = [row for row in available if row[0] == "copernicus.cop_dem_glo_30"]
-    model.bed = _find("", bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth)
+    model.bed = _find(bbox=[-122.7, 45.5, -122.6, 45.6]).pipe(_depth)
     assert model.run(plan=True).form.ready
     assert len(fetched) == 2 and fetched[-1][0] == first
     with Lock.edited(c.root) as lock:
         lock.data["chains"]["models"][_TEMPLATE]["links"].pop("bed.fetch.1")
     assert model.run(plan=True).form.ready
-    assert len(fetched) == 3 and fetched[-1][0] == "copernicus.cop_dem_glo_30" != first
+    assert len(fetched) == 3 and fetched[-1][0] == first
+
+
+def test_named_request_never_falls_back_after_its_pin_is_cleared(monkeypatch):
+    from trid3nt.inputs.input import Input
+    from trid3nt.runtime.match import Need
+
+    async def need(*args, **kwargs):
+        return Need("bed", "terrain", lon=-122.66, lat=45.51)
+
+    async def ask(*args, **kwargs):
+        return {"bbox": [-122.7, 45.5, -122.6, 45.6]}
+
+    monkeypatch.setattr(fill, "_need", need)
+    monkeypatch.setattr(fill, "_ask_for", ask)
+    monkeypatch.setattr(fill, "sources_with_coverage", lambda: pytest.fail("a named source is not reselected"))
+    row = Input(name="bed", data_class="terrain")
+    name = "usgs.three_dep.one_3_arcsec"
+    first = asyncio.run(fill._chain_request(None, row, name, {}, {}, unchanged=False))
+    changed = asyncio.run(fill._chain_request(None, row, name, {"bbox": [-122.68, 45.5, -122.6, 45.6]},
+                                               first, unchanged=False))
+    cleared = asyncio.run(fill._chain_request(None, row, name, {}, {}, unchanged=False))
+    assert first["source"] == changed["source"] == cleared["source"] == name
+    assert changed["request"]["bbox"] == [-122.68, 45.5, -122.6, 45.6]
 
 
 def test_linked_keyword_uses_its_output_digest_and_shared_parent(model, fetched):
@@ -626,14 +653,15 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
     monkeypatch.setattr(fill, "_chain_fetch", source)
     monkeypatch.setattr("trid3nt.qgis.piped", piped)
     need = Need(None, source_port("usgs.three_dep.one_3_arcsec", "terrain"))
-    offered = [chain[0].id for chain in rank(need, candidates(need)) if chain[0].library in ("routine", "qgis")]
+    from trid3nt import search
+    offered = [row["name"] for row in search("algorithms", "slope", context={"on": need.have}, limit=10000)]
     path = model._case.root / "case.py"
-    recipe = ("from pathlib import Path\nfrom trid3nt import case, find, select\n"
+    recipe = ("from pathlib import Path\nfrom trid3nt import case, find\n"
               "from tests.sdk.test_chains import _depth_after_slope\n"
               "c = case(Path(__file__).parent)\n"
               f"m = c.model({_TEMPLATE!r}, **{_VALUES!r})\n"
               "terrain = find('terrain').fetch('usgs.three_dep.one_3_arcsec')\n"
-              f"measured = terrain.pipe(select({offered.index('native:slope') + 1}), Z_FACTOR=1.0)  # keep me\n"
+              f"measured = terrain.find('slope').pipe({offered.index('native:slope') + 1}, Z_FACTOR=1.0)  # keep me\n"
               "m.bed = measured.pipe(_depth_after_slope)\n").encode()
     path.write_bytes(recipe)
     selected = Source(path, recipe, recipe).model(_TEMPLATE)

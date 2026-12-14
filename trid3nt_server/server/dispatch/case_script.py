@@ -65,7 +65,7 @@ async def review_template_choice(websocket, state, intent: str, result: dict[str
     from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
     from trid3nt import case
     from trid3nt.assist.codegen import template_selection_script
-    from trid3nt.assist.selection import Candidate, held_candidates
+    from trid3nt.assist.selection import Candidate
     from trid3nt.assist.source import _bytes
     from trid3nt.entries import CATALOGS
     from trid3nt.errors import DeclarationError
@@ -102,9 +102,8 @@ async def review_template_choice(websocket, state, intent: str, result: dict[str
     rank = list(offered).index(selected) + 1
     case(root, strict=True)
     draft = template_selection_script(path, original, intent, rank, selected)
-    with held_candidates("template", intent, list(offered.values())):
-        draft.model(selected)
-        draft.write()
+    draft.model(selected, offered=list(offered.values()))
+    draft.write()
     return selected, await _invoke_entry(websocket, state, CATALOGS["template"][selected], {})
 
 

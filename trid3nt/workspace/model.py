@@ -320,9 +320,9 @@ class Model:
         if isinstance(value, _Measure) and isinstance(value.value, (Find, Link)):
             parent = value.value
             if isinstance(parent, Find):
-                parent = Link("fetch", Link("find", parent))
+                raise DeclarationError("Choose a source with find(...).fetch(k).", error_code="CASE_CHOICE_RANK")
             elif parent.kind == "find":
-                parent = parent.fetch()
+                raise DeclarationError("Choose a source with find(...).fetch(k).", error_code="CASE_CHOICE_RANK")
             value = replace(parent, form=type(value))
         if isinstance(value, Link):
             from trid3nt.assist.codegen import chain_gaps
@@ -337,7 +337,9 @@ class Model:
                 name, row = self._held(name)
             if not chain_gaps(value):
                 value.terminal(row).bind(row)
-            self._chains[name] = value.fetch() if value.kind == "find" else value
+            if value.kind == "find":
+                raise DeclarationError("Choose a source with find(...).fetch(k).", error_code="CASE_CHOICE_RANK")
+            self._chains[name] = value
             self._plan.pop(name, None)
             self._stated.pop(name, None)
             self._forget_taken(name)
@@ -667,7 +669,7 @@ class Model:
         """The fill, then the launch up to its written, checked deck where the fill is ready -> the fill, the deck,
         and the typed refusal the launch stopped on; the deck is held for the run, and the lock names what was read
         and written. Runs inside the case's binding."""
-        from trid3nt.assist.selection import ExpandLink, Selection
+        from trid3nt.assist.selection import ExpandLink, Choice
         from trid3nt.assist.source import Source, _bytes
         from trid3nt.runtime.chains import Chains, _addresses, bound
         from .link_lock import digest, graphs
@@ -683,10 +685,38 @@ class Model:
         scratch = self._case.root / "cache" / "chain-values"
         scratch.mkdir(parents=True, exist_ok=True)
         source = None
-        selected = [node.action for node in _addresses(self._chains)[0] if isinstance(node.action, Selection)]
+        selected = [node.action for node in _addresses(self._chains)[0] if isinstance(node.action, Choice)]
         if selected:
             path = self._case.root / "case.py"
-            if (original := _bytes(path)) is None:
+            external = {name: node for name, node in self._chains.items()
+                        if any(isinstance(part.action, Choice) and Path(part.action.site[0]).resolve() != path
+                               for part in _addresses({name: node})[0])}
+            original = _bytes(path)
+            if external:
+                from trid3nt.assist.codegen import _link_lines, _statements, draft
+                from trid3nt.assist.source import _insertion, _model_run
+
+                if original is None:
+                    source = draft(self, _statements(self), Form({}, False))
+                else:
+                    source = Source(path, original, original)
+                    if set(external) & source.assignments().keys():
+                        return Fill(self._workflow), None, ("CASE_SCRIPT_CHANGED", "The case already states this input.")
+                    lines = _link_lines(self, lock, slots=external)
+                    run = next((stmt for stmt in source.statements() if _model_run(stmt)), None)
+                    if run is None:
+                        source.insert(lines)
+                    else:
+                        source.replace([(_insertion(run.lineno, 0), "\n".join(lines) + "\n")])
+                try:
+                    replay = source.model(self._template.key)
+                    source.write()
+                except DeclarationError as error:
+                    return Fill(self._workflow), None, (error.error_code, said(error))
+                original = _bytes(path)
+                object.__setattr__(self, "_chains", replay._chains)
+                selected = [node.action for node in _addresses(self._chains)[0] if isinstance(node.action, Choice)]
+            if original is None:
                 return Fill(self._workflow), None, ("CASE_CHOICE_SPAN", "State link choices in case.py.")
             revision = hashlib.sha256(original).hexdigest()
             if any(choice.revision != revision for choice in selected):
@@ -1074,6 +1104,16 @@ class Model:
         if row.get("model") == self.version and row.get("finished"):
             object.__setattr__(self, "_base_run", row["finished"])
         return Result(run_id=record.get("run_id"), value=value, record=record, root=self._case.root)
+
+    def pick(self, rank: int):
+        """Choose a ranked template when the query also names a template exactly."""
+        from trid3nt.assist.selection import at_site
+        from trid3nt.inputs.chain import call_site
+        from .pending import PendingModel
+
+        pending = PendingModel(self._case, self._template.key, {**self._stated, **self._keywords, **self._plan})
+        pending._selection = at_site(rank, call_site(sys._getframe(1)))
+        return pending
 
     def run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None,
             until_step: int | None = None, until_time: Any = None, time_limit: Any = None) -> Result:

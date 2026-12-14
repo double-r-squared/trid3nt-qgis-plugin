@@ -44,8 +44,10 @@ def test_explicit_object_forms_are_typed_at_ingestion(slot, wire, form, value):
 
 def test_stating_typed_alternatives_replaces_each_default_find(tmp_path):
     model = case(tmp_path).model("modflow_water_table")
-    model.conductivity = Transmissivity(find("aquifer property", of="aquifer_transmissivity"))
-    model.water_table = DepthBelowSurface(find("groundwater level", of="water_table_depth"))
+    model.conductivity = Transmissivity(find("aquifer property", of="aquifer_transmissivity").fetch(
+        "usgs.conus_surficial_groundwater.transmissivity"))
+    model.water_table = DepthBelowSurface(find("groundwater level", of="water_table_depth").fetch(
+        "usgs.conus_surficial_groundwater.water_table_depth"))
     assert model._chains["conductivity"].form is Transmissivity
     assert model._chains["water_table"].form is DepthBelowSurface
     model.conductivity = 5.0

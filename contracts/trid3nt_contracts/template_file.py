@@ -64,8 +64,9 @@ def _check(value: Any, where: str, *, member: bool = False) -> None:
             raise ValueError(f"{where}: a chain has find, fetch and optional pipe")
         _find(value["find"], where)
         fetch = value["fetch"]
-        if not isinstance(fetch, dict) or not isinstance(fetch.get("source"), str) or not fetch["source"]:
-            raise ValueError(f"{where}: fetch names a source and request values")
+        if (not isinstance(fetch, dict) or not ((isinstance(fetch.get("source"), str) and fetch["source"])
+                                                or (type(fetch.get("source")) is int and fetch["source"] > 0))):
+            raise ValueError(f"{where}: fetch names a source or positive rank and request values")
         for key, item in fetch.items():
             _name(key, f"{where}: fetch option")
             _check(item, where)

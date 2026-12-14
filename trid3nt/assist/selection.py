@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from contextvars import ContextVar
-from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
-from sys import _getframe
 from typing import TYPE_CHECKING, Collection, Sequence
 
 from trid3nt.errors import DeclarationError
@@ -24,19 +22,18 @@ class Candidate:
 
 
 @dataclass(frozen=True)
-class Selection:
+class Choice:
     rank: int
-    site: Site
-    revision: str | None = None
-    implicit: bool = False
+    site: Site | None = field(default=None, metadata={"source_span": True})
+    revision: str | None = field(default=None, metadata={"source_span": True})
 
     def choose(self, candidates: Sequence[Candidate]) -> Candidate:
         if type(self.rank) is not int or not 1 <= self.rank <= len(candidates):
-            _, line, *span = self.site
+            _, line, *span = self.site or ("case.py", 1)
             column = span[0] + 1 if span else 1
             choices = ", ".join(f"{rank}. {entry.name}" for rank, entry in enumerate(candidates, 1))
             raise DeclarationError(
-                f"case.py:{line}:{column}: select({self.rank!r}) needs a rank from this list: {choices or 'no matches'}.",
+                f"case.py:{line}:{column}: pick({self.rank!r}) needs a rank from this list: {choices or 'no matches'}.",
                 error_code="CASE_CHOICE_RANK",
             )
         return candidates[self.rank - 1]
@@ -57,12 +54,7 @@ class ExpandLink(Exception):
 source_snapshot: ContextVar[tuple[Path, bytes] | None] = ContextVar("case_choice_source", default=None)
 
 
-def select(k: int) -> Selection:
-    """State a one-based choice to be resolved when the model runs."""
-    return at_site(k, call_site(_getframe(1)))
-
-
-def at_site(rank: int, site: Site, *, implicit: bool = False) -> Selection:
+def at_site(rank: int, site: Site) -> Choice:
     path = Path(site[0]).resolve()
     body = None
     held = source_snapshot.get()
@@ -72,20 +64,7 @@ def at_site(rank: int, site: Site, *, implicit: bool = False) -> Selection:
         from .source import _bytes
 
         body = _bytes(path)
-    return Selection(rank, site, sha256(body).hexdigest() if body is not None else None, implicit)
-
-
-_HELD: ContextVar[tuple[str, str, tuple[Candidate, ...]] | None] = ContextVar("case_choice_list", default=None)
-
-
-@contextmanager
-def held_candidates(kind: str, intent: str, offered: Sequence[Candidate]):
-    """Resolve the declaration against the exact list presented for approval."""
-    token = _HELD.set((kind, intent, tuple(offered)))
-    try:
-        yield
-    finally:
-        _HELD.reset(token)
+    return Choice(rank, site, sha256(body).hexdigest() if body is not None else None)
 
 
 def candidates(kind: str, intent: str) -> list[Candidate]:
@@ -93,9 +72,6 @@ def candidates(kind: str, intent: str) -> list[Candidate]:
     from trid3nt.entries import CATALOGS
     from .retrieval import rank_entries
 
-    held = _HELD.get()
-    if held is not None and held[:2] == (kind, intent):
-        return list(held[2])
     if not intent.strip():
         return []
     catalog = CATALOGS[kind]

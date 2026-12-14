@@ -121,6 +121,21 @@ def _same_state(before, after, original, pinned, seen, *, portable):
         assert before == after
 
 
+def test_portable_choice_keeps_rank_and_discards_editor_provenance():
+    from trid3nt.assist.selection import Candidate, Choice
+    from trid3nt.errors import DeclarationError
+    from trid3nt.workspace.deck_state import decode, encode
+
+    choice = Choice(2, ("/local/case.py", 5, 1, 5, 20), "local-revision")
+    document = json.loads(json.dumps(encode(choice, None, str)))
+    assert "/local/case.py" not in json.dumps(document)
+    restored = decode(document, None, Path)
+    assert restored.rank == 2 and restored.site is None and restored.revision is None
+    with pytest.raises(DeclarationError) as refused:
+        encode(Candidate("source", "summary"), None, str)
+    assert refused.value.error_code == "REMOTE_STATE_UNSUPPORTED"
+
+
 def test_portable_state_rebinds_only_registered_routines_and_keeps_qgis_layer_identity():
     from trid3nt.qgis import QgisLayerURI
     from trid3nt.routines.green_ampt_parameters import derived, green_ampt_parameters

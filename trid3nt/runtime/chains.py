@@ -7,12 +7,12 @@ import json
 import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
-from trid3nt.assist.selection import Selection
+from trid3nt.assist.selection import Choice
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.chain import DeclarationRegion, Link
 from trid3nt.inputs.coverage import CoverageScope, acknowledge_coverage
@@ -130,8 +130,8 @@ def declaration(slots: Mapping[str, Link]) -> dict[str, Any]:
     addresses, aliases = _addresses(slots)
     return {address: {"kind": link.kind,
                       "parent": addresses[link.parent] if isinstance(link.parent, Link) else declared(link.head.options),
-                      "call": (("" if link.action.implicit else {"select": link.action.rank})
-                               if isinstance(link.action, Selection)
+                      "call": ({"rank": link.action.rank, "query": link.choice_query}
+                               if isinstance(link.action, Choice)
                                else _function(link.action)[0] if callable(link.action) else link.action),
                       "args": _canonical_args(_map_arguments(link.args, lambda node: {"link": addresses[node]})),
                       "form": f"{link.form.__module__}:{link.form.__name__}" if link.form else None,
@@ -194,9 +194,17 @@ def _operations(decl: Any, node: Link, source: str, *, terminal: bool) -> list[A
     """The routine and QGIS nodes that take the link's upstream and, at a slot, give what it declares."""
     from trid3nt.assist.connections import Need, candidates, rank
 
-    need = Need(_destination(decl) if terminal else None, _upstream_port(node, source))
-    return [chain[0] for chain in rank(need, [chain for chain in candidates(need)
-                                              if len(chain) == 1 and chain[0].library in ("routine", "qgis")])]
+    need = Need(_destination(decl) if terminal and not node.choice_query else None, _upstream_port(node, source))
+    found = [chain for chain in candidates(need)
+             if len(chain) == 1 and chain[0].library in ("routine", "qgis")]
+    if node.choice_query:
+        from trid3nt.assist.search import search
+        from trid3nt.entries import CATALOGS
+
+        by_name = {chain[0].id: chain[0] for chain in found}
+        rows = search("algorithms", node.choice_query, context={"on": need.have}, limit=sum(len(CATALOGS[kind]) for kind in ("routine", "qgis")))
+        return [by_name[row["name"]] for row in rows if row["name"] in by_name]
+    return [chain[0] for chain in rank(need, found)]
 
 
 def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> None:
@@ -306,16 +314,12 @@ class Chains:
         if self._retention is None:
             self._retention = int(setting("RETENTION"))
         parents = ([node.parent] if isinstance(node.parent, Link) else []) + _dependencies(node.args)
-        if node.kind == "pipe" and isinstance(node.action, (Selection, str)):
+        if node.kind == "pipe" and isinstance(node.action, (Choice, str)):
             source = ""
-            if isinstance(node.parent, Link) and isinstance(node.parent.action, Selection):
-                before = next((self.previous[key] for key in self.aliases[node.parent] if key in self.previous), {})
-                if node.parent.action.implicit and before.get("source"):
-                    source = before["source"]
-                else:
-                    parent = await self._evaluate(env, decl, node.parent)
-                    source = parent.get("source", "")
-            if isinstance(node.action, Selection):
+            if isinstance(node.parent, Link) and isinstance(node.parent.action, Choice):
+                parent = await self._evaluate(env, decl, node.parent)
+                source = parent.get("source", "")
+            if isinstance(node.action, Choice):
                 _select_operation(decl, node, source, terminal=self.slots.get(decl.name) is node)
         step = self._qgis_step(decl, node, source) if _is_qgis(node) else None
         upstream = {link: await self._evaluate(env, decl, link) for link in dict.fromkeys(parents)}
@@ -369,12 +373,15 @@ class Chains:
                 args['context']['bbox'] = list(bounds)
         elif node.kind == "fetch":
             head = node.search(decl)
-            if isinstance(node.action, Selection):
-                if not node.action.implicit or not old.get("source"):
-                    await fill._select_source(env, head, node, options)
-                pinned = old["source"]
+            if isinstance(node.action, Choice):
+                await fill._select_source(env, head, node, options)
+                raise AssertionError("source selection must expand")
             else:
-                pinned = str(node.action or old.get("source") or "")
+                if not node.action:
+                    missing = Choice(0, node.site or ("case.py", 1))
+                    await fill._select_source(env, head, replace(node, action=missing), options)
+                    raise AssertionError("missing source choice must refuse")
+                pinned = str(node.action)
             question = upstream[node.parent]["semantic"]
             unchanged = old.get("question") == question and old.get("args") == json.loads(canonical(args))
             region = upstream[node.parent]['args']['context'].get('bbox') if node.head.options.get('region') is not None else None

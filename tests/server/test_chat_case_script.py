@@ -60,7 +60,7 @@ async def test_template_card_expands_the_exact_offered_rank(tmp_path, monkeypatc
     async def invoke(_ws, _state, entry, params):
         assert entry.metadata.name == "telemac2d" and not params
         assert "m = c.model('telemac2d'" in path.read_text()
-        assert "# rank 2 of 2: native flow" in path.read_text()
+        assert "# rank 2 of 2 for 'flow': native flow" in path.read_text()
         return "approved"
 
     monkeypatch.setattr(review, "gate_input_review", approve)

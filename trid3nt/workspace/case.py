@@ -37,7 +37,6 @@ from .template import Template, digest, load
 
 if TYPE_CHECKING:
     from .pending import PendingModel
-    from trid3nt.assist.selection import Selection
 
 logger = logging.getLogger("trid3nt.workspace.case")
 
@@ -145,22 +144,17 @@ class Case:
         lock.save()
         self.lock = lock
 
-    def model(self, path: str | os.PathLike[str] | None = None, *,
-              template: Selection | None = None, intent: str = "", **values: Any) -> Model | PendingModel:
-        """Open a named template or load a case-owned copy of one."""
-        if template is not None:
-            from trid3nt.assist.selection import Selection
-            from .pending import PendingModel
+    def model(self, query: str | os.PathLike[str], **values: Any) -> Model | PendingModel:
+        """Open a named template or search for a model to choose."""
+        from .pending import PendingModel
 
-            if not isinstance(template, Selection) or path is not None:
-                raise DeclarationError("State either a model name, a path, or a template selection.",
-                                       error_code="TEMPLATE_INVALID")
-            return PendingModel(self, template, intent, values)
-        if path is None or intent:
-            raise DeclarationError("State a model name, a path, or a template selection.",
-                                   error_code="TEMPLATE_INVALID")
-        if isinstance(path, str) and path.isidentifier():
-            return self._named_model(path, values)
+        if "intent" in values:
+            raise DeclarationError("State the model query positionally.", error_code="TEMPLATE_INVALID")
+        if isinstance(query, str) and _workflow(query) is not None:
+            return self._named_model(query, values)
+        if isinstance(query, str) and "/" not in query and not query.endswith(".py"):
+            return PendingModel(self, query, values)
+        path = query
         path = self._template_path(path)
         relative = path.relative_to(self.root).as_posix()
         lock = Lock(self.root)

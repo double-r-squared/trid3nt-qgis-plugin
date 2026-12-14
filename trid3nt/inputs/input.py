@@ -15,16 +15,13 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from trid3nt_contracts.coverage import DATA_CLASSES
 
 from trid3nt.errors import DeclarationError, GateRefusedError
 
 from .validate import scalar
-
-if TYPE_CHECKING:
-    from trid3nt.assist.selection import Selection
 
 __all__ = ["GEOMETRY_CLASS", "Input", "declared", "find", "hydrate", "take_name"]
 
@@ -342,9 +339,13 @@ class Find:
     options: Mapping[str, Any]
     site: Site | None = field(default=None, repr=False, compare=False, metadata={"source_span": True})
 
-    def fetch(self, source: str | Selection = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
+    def fetch(self, source: str | int = "", /, *, to: str | Path | None = None, **request: Any) -> Link:
         """Defer one source fetch for the data this search describes."""
         return Link("find", self).fetch(source, to=to, **request)
+
+    def pick(self, rank: int) -> Link:
+        """Choose a source by its rank."""
+        return Link("find", self).fetch(rank)
 
     def bind(self, row: Input) -> Input:
         if not row.is_row:
@@ -352,15 +353,19 @@ class Find:
         return replace(row, stated_only=False).find(**{k: v for k, v in self.options.items() if k != 'region'})
 
 
-def find(data_class: str = "", *, to: str | Path | None = None, **options: Any) -> Find | Link:
+def find(query: str = "", *, to: str | Path | None = None, **options: Any) -> Find | Link:
     """Search for the data class at the place and time the model states.
 
     Assign the request to the input it fills. Supply a value on that input to use it directly.
     """
     from sys import _getframe
 
+    if "data_class" in options:
+        if query:
+            raise DeclarationError("State one data search query.", error_code="CASE_CHOICE_QUERY")
+        query = options.pop("data_class")
     frame = _getframe(1)
-    head = Find({"data_class": data_class, **options}, site=call_site(frame))
+    head = Find({"data_class": query, **options}, site=call_site(frame))
     return Link("find", head, to=to) if to is not None else head
 
 

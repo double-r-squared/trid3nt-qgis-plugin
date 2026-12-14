@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Mapping
 
-from trid3nt.assist.selection import Selection, candidates
+from trid3nt.assist.selection import candidates
 from trid3nt.assist.source import Source, _bytes, _model_conflict
 from trid3nt.errors import DeclarationError
 
@@ -17,13 +17,21 @@ if TYPE_CHECKING:
 class PendingModel:
     """Accept declaration assignments pending the selected template's input types."""
 
-    def __init__(self, case: Case, selection: Selection, intent: str, values: dict[str, Any]) -> None:
+    def __init__(self, case: Case, query: str, values: dict[str, Any]) -> None:
         self._case = case
-        self._selection = selection
-        self._intent = intent
+        self._selection = None
+        self._intent = query
         self._path = case.root / "case.py"
         self._original = _bytes(self._path)
         self._values = values
+
+    def pick(self, rank: int) -> "PendingModel":
+        from sys import _getframe
+        from trid3nt.assist.selection import at_site
+        from trid3nt.inputs.chain import call_site
+
+        self._selection = at_site(rank, call_site(_getframe(1)))
+        return self
 
     def __setitem__(self, name: str, value: Any) -> None:
         self._values[name] = value
@@ -62,14 +70,16 @@ class PendingModel:
             return Result(form=Form({}, False, refusal=refusal), code=refusal[0], sentence=refusal[1])
         return await model._run(plan=plan, settings=settings, source=source)
 
-    def expanded_model(self, source: Source, *, expected: str | None = None):
+    def expanded_model(self, source: Source, *, expected: str | None = None, offered=None):
         if not isinstance(self._intent, str):
             raise DeclarationError("State the template intent as text.", error_code="CASE_CHOICE_INTENT")
-        found = candidates("template", self._intent)
+        found = offered if offered is not None else candidates("template", self._intent)
+        if self._selection is None:
+            raise DeclarationError("Choose a template with pick(k).", error_code="CASE_CHOICE_RANK")
         picked = self._selection.choose(found)
         if expected is not None and expected != picked.name:
             _model_conflict()
-        source.expand_template(self._selection, picked, len(found))
+        source.expand_template(self._selection, picked, len(found), self._intent)
         model = source.model(picked.name)
         absent = [row.name for row in model._workflow.inputs
                   if row.required and row.name not in model._stated and row.name not in model._keywords]

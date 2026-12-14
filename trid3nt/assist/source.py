@@ -5,16 +5,14 @@ from __future__ import annotations
 import ast
 from difflib import unified_diff
 from hashlib import sha256
-from io import StringIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from tokenize import COMMENT, DEDENT, ENDMARKER, INDENT, NEWLINE, NL, generate_tokens
 from typing import TYPE_CHECKING, Any, Mapping
 
 from trid3nt.errors import DeclarationError
 
 if TYPE_CHECKING:
-    from trid3nt.assist.selection import Candidate, ExpandLink, Selection
+    from trid3nt.assist.selection import Candidate, ExpandLink, Choice
     from trid3nt.inputs.chain import Site
     from trid3nt.inputs.coverage import CoverageRepair, Shortfall
     from trid3nt.workspace.model import Model
@@ -146,49 +144,25 @@ class Source:
             if self.body != self.original:
                 _write(self.path, self.body)
 
-    def expand_template(self, selection: Selection, entry: Candidate, count: int) -> None:
+    def expand_template(self, selection: Choice, entry: Candidate, count: int, query: str) -> None:
         if Path(selection.site[0]).resolve() != self.path or len(selection.site) != 5:
-            raise DeclarationError("Select the template directly on the case.py model declaration.",
-                                   error_code="CASE_CHOICE_SPAN")
+            raise DeclarationError("Choose the template directly in case.py.", error_code="CASE_CHOICE_SPAN")
         if selection.revision != sha256(self.body).hexdigest():
             raise DeclarationError("case.py changed before template selection.", error_code="CASE_SCRIPT_CHANGED")
-        calls = self.constructors()
-        if len(calls) != 1:
-            raise DeclarationError("case.py must contain one direct model declaration.",
-                                   error_code="CASE_CHOICE_SPAN")
-        call, = calls
-        ranked = next((keyword for keyword in call.keywords if keyword.arg == "template"), None)
-        intent = next((keyword for keyword in call.keywords if keyword.arg == "intent"), None)
-        if ranked is None or intent is None or _span(ranked.value) != selection.site[1:]:
-            raise DeclarationError("The template choice no longer matches its case.py declaration.",
-                                   error_code="CASE_CHOICE_SPAN")
+        call = _call_on(self, selection.site, "pick")
+        if call is None or not isinstance(call.func.value, ast.Call):
+            raise DeclarationError("State the model choice directly.", error_code="CASE_CHOICE_SPAN")
+        model = call.func.value
+        if not isinstance(model.func, ast.Attribute) or model.func.attr != "model":
+            raise DeclarationError("State the model choice directly.", error_code="CASE_CHOICE_SPAN")
+        if not model.args:
+            raise DeclarationError("State the model query directly.", error_code="CASE_CHOICE_SPAN")
+        suffix = _insertion(model.end_lineno, model.end_col_offset)
+        suffix.end_lineno, suffix.end_col_offset = call.end_lineno, call.end_col_offset
         lines = self.body.splitlines()
-        tokens = []
-        for token in generate_tokens(StringIO(self.body.decode()).readline):
-            if token.type in (NL, NEWLINE, INDENT, DEDENT, ENDMARKER):
-                continue
-            line, column = token.start
-            start = (line, len(lines[line - 1].decode()[:column].encode()))
-            if token.type == COMMENT:
-                if any((kw.lineno, kw.col_offset) <= start < (kw.end_lineno, kw.end_col_offset)
-                       for kw in (ranked, intent)):
-                    raise DeclarationError("Put the selection or intent comment beside the model declaration.",
-                                           error_code="CASE_CHOICE_SPAN")
-                continue
-            tokens.append((start, token.string))
-        before = [tok for tok in tokens if tok[0] < (intent.lineno, intent.col_offset)]
-        after = [tok for tok in tokens if tok[0] >= (intent.end_lineno, intent.end_col_offset)]
-        delimiters = after[:1] + before[-1:]
-        position = next((start for start, spelling in delimiters if spelling == ","), None)
-        if position is None:
-            raise DeclarationError("Keep the template and intent arguments in the direct model call.",
-                                   error_code="CASE_CHOICE_SPAN")
-        comma = _insertion(*position)
-        comma.end_col_offset += 1
-        explicit = repr(entry.name) if call.keywords[0] is ranked else f"path={entry.name!r}"
         comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
-        self.replace([(ranked, explicit), (intent, ""), (comma, ""),
-                      (comment, f"  # rank {selection.rank} of {count}: {entry.summary}")])
+        self.replace([(model.args[0], repr(entry.name)), (suffix, ""),
+                      (comment, f"  # rank {selection.rank} of {count} for {query!r}: {entry.summary}")])
 
     def expand_link(self, edit: ExpandLink) -> None:
         from trid3nt.entries import CATALOGS
@@ -196,25 +170,15 @@ class Source:
         link = edit.node
         if link.action.revision != sha256(self.body).hexdigest():
             raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
-        call = _call_on(self, link.site, link.kind)
+        call = _call_on(self, link.site, link.kind) or _call_on(self, link.site, "pick")
         if (call is None or len(link.action.site) != 5
                 or Path(link.action.site[0]).resolve() != self.path):
             raise DeclarationError("The link choice no longer matches its direct case.py argument.",
                                    error_code="CASE_CHOICE_SPAN")
         separator = ""
         argument = call.args[0] if call.args else None
-        if link.action.implicit:
-            if argument is None:
-                if call.keywords:
-                    first = call.keywords[0]
-                    argument, separator = _insertion(first.lineno, first.col_offset), ", "
-                else:
-                    argument = _insertion(call.end_lineno, call.end_col_offset - 1)
-            elif not isinstance(argument, ast.Constant) or argument.value != "":
-                raise DeclarationError("State the automatic choice directly on fetch().",
-                                       error_code="CASE_CHOICE_SPAN")
-        elif argument is None or _span(argument) != link.action.site[1:]:
-            raise DeclarationError("The link choice no longer matches its direct case.py argument.",
+        if argument is None or not isinstance(argument, ast.Constant) or argument.value != link.action.rank:
+            raise DeclarationError("The link choice no longer matches its case.py argument.",
                                    error_code="CASE_CHOICE_SPAN")
         action = repr(edit.entry.name)
         imports = []
@@ -227,8 +191,17 @@ class Source:
             arguments += ",\n" + "\n".join(rendered) + "\n    "
         lines = self.body.splitlines()
         comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
-        self.replace([*imports, (argument, arguments + separator),
-                      (comment, f"  # rank {edit.rank} of {edit.count}: {edit.entry.summary}")])
+        changes = [*imports, (argument, arguments + separator),
+                   (comment, f"  # rank {edit.rank} of {edit.count}: {edit.entry.summary}")]
+        if call.func.attr == "pick":
+            method = _insertion(call.func.end_lineno, call.func.end_col_offset - len("pick"))
+            method.end_col_offset += len("pick")
+            changes.append((method, link.kind))
+        if link.kind == "pipe" and isinstance(call.func.value, ast.Call):
+            operation = call.func.value
+            if isinstance(operation.func, ast.Attribute) and operation.func.attr == "find":
+                changes.append((operation, ast.get_source_segment(self.body.decode(), operation.func.value)))
+        self.replace(changes)
 
     def _operation_import(self, name: str) -> tuple[str, list[tuple[ast.expr, str]]]:
         from trid3nt.entries import CATALOGS
@@ -345,7 +318,7 @@ class Source:
                 break
         return alias, [(_insertion(start, 0), f"from {fn.__module__} import {fn.__name__} as {alias}\n")]
 
-    def model(self, template: str) -> Model:
+    def model(self, template: str, *, offered: list[Candidate] | None = None) -> Model:
         from trid3nt.assist.selection import source_snapshot
         from trid3nt.workspace.model import Model
         from trid3nt.workspace.pending import PendingModel
@@ -365,7 +338,7 @@ class Source:
             source_snapshot.reset(token)
         model = namespace.get("m")
         if isinstance(model, PendingModel) and model._case.root == self.path.parent:
-            return model.expanded_model(self, expected=template)
+            return model.expanded_model(self, expected=template, offered=offered)
         if not isinstance(model, Model) or model._case.root != self.path.parent:
             raise DeclarationError("case.py must state its model as m in this case.", error_code="CASE_SCRIPT_MODEL_REQUIRED")
         if model._template.key != template:
@@ -390,14 +363,14 @@ def _call_on(source: Source, site: Site | None, verb: str) -> ast.Call | None:
     for stmt in source.statements():
         if not isinstance(stmt, (ast.Assign, ast.AnnAssign)):
             continue
-        call = stmt.value
-        while isinstance(call, ast.Call):
+        for call in ast.walk(stmt.value):
+            if not isinstance(call, ast.Call):
+                continue
             fn = call.func
             name = fn.attr if isinstance(fn, ast.Attribute) else fn.id if isinstance(fn, ast.Name) else ""
             if name == verb:
                 if (_span(call) == site[1:] if len(site) == 5 else call.lineno <= site[1] <= call.end_lineno):
                     calls.append(call)
-            call = fn.value if isinstance(fn, ast.Attribute) else None
     return calls[0] if len(calls) == 1 else None
 
 

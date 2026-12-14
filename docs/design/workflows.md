@@ -1116,3 +1116,6 @@ Module surface
 - The settle and each input fill their own keywords by the engine's names; a template-stated keyword wins over the settle's, the floor over both.
 - The run holds one mapping keyed by plain name.
 - The committed dictionary is compared to the image's; a missing image skips and says so.
+
+A template source link may state a positive rank in `fetch.source`. Before planning, its case script states that
+rank explicitly; planning expands it to a named source and preserves the chosen rank in a comment.
