@@ -94,10 +94,12 @@ class DeclarativeError(RuntimeError):
 
     error_code = "DECLARATIVE_ERROR"
 
-    def __init__(self, message: str, *, error_code: str | None = None) -> None:
-        super().__init__(message)
+    def __init__(self, message: str, *, error_code: str | None = None, hint: str | None = None) -> None:
+        super().__init__(message if hint is None else f"{message} {hint}")
         if error_code:
             self.error_code = error_code
+        if hint is not None:
+            self.hint = hint
 
 
 class DeclarationError(DeclarativeError):

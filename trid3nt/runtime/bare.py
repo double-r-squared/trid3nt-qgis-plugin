@@ -10,14 +10,12 @@ from typing import Any, Callable, Mapping
 
 from pydantic import BaseModel, Field
 from trid3nt_contracts.common import SyntheticInput
-from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs.input import Input
 
 from .module import identify_on, keyword_floor
-from .review import _entries
 from .sheet import Keyword, run as solve_staged
 from .workflow import Deck, RunResult, Workflow
 from ..solver.stop import SolveStopped
@@ -82,8 +80,12 @@ class BareWorkflow(Workflow):
         return RunResult(await products(handle), {"solve": handle})
 
     async def review_native(self, deck: Deck) -> Deck:
-        from trid3nt.inputs.review import GateCard, gate_input_review, render_input_review_lines
+        """The native deck on the run gate: asked at the case script where one is managed, here otherwise."""
+        from trid3nt.inputs.review import confirm_run
         from .script import current
+
+        if (capture := current()) is not None and capture.managed:
+            return deck
 
         def shown(value: Any) -> Any:
             if isinstance(value, (list, tuple)):
@@ -92,17 +94,9 @@ class BareWorkflow(Workflow):
                 return f"{len(value)} named entries"
             return value
 
-        rows = [ParamSheetRow(name=name, value=shown(verdict.value), origin=verdict.origin, editable=False)
-                for name, verdict in deck.state.inputs.items() if verdict.value is not None]
-        sheet = ParamSheet(workflow=self.name, title=f"Review the {self.name} deck", rows=rows)
-        if (capture := current()) is not None and capture.managed:
-            capture.card = GateCard(lines=render_input_review_lines(_entries(rows)), param_sheet=sheet)
-            return deck
-        answer = await gate_input_review(tool_name=self.name, entries=_entries(rows), params={}, param_sheet=sheet)
-        if not answer.proceed:
-            raise DeclarationError(answer.cancel_reason or "The native deck was declined.",
-                                   error_code="NO_SESSION" if answer.cancel_code == "no_session"
-                                   else "USER_INPUT_CANCELLED")
+        await confirm_run(f"Run the {self.name} deck?", details=[
+            f"{name} = {shown(verdict.value)}" for name, verdict in deck.state.inputs.items()
+            if verdict.value is not None])
         return deck
 
 

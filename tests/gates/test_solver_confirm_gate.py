@@ -1,9 +1,4 @@
-"""The solver confirm gate on the DISPATCH path, not the inner composer.
-
-The gate builds its card from the pure extraction and emits it as a
-``tool-payload-warning``; approve injects ``confirmed=True`` while cancel and
-timeout fail closed with a typed error and NO dispatch;
-extraction failure falls through to the param error."""
+"""Session operations are catalog entries, not tools."""
 
 from __future__ import annotations
 

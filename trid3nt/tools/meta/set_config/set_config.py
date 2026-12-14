@@ -1,20 +1,17 @@
-"""``set_config`` - change one changeable setting, for the user or for the next run, after the person approves it on a card.
+"""``set_config`` - change one changeable setting, for the user or for the next run, after the person answers yes to it.
 
-Find a setting and its range with search("settings", ...). ``scope="user"`` writes the person's settings file and holds until reset. ``scope="run"`` binds the session's next run only. ``reset=True`` drops the value so the default stands. A value outside the entry's range refuses before any card opens, and the card shows the name, the value in force, the new value, the scope and what the setting decides.
+Find a setting and its range with search("settings", ...). ``scope="user"`` writes the person's settings file and holds until reset. ``scope="run"`` binds the session's next run only. ``reset=True`` drops the value so the default stands. A value outside the entry's range refuses before anything is asked, and the question shows the name, the value in force, the new value and the scope.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Mapping
+from typing import Any
 
-from trid3nt_contracts.common import SyntheticInput
-from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.inputs.review import UserDeclinedError
-from trid3nt.inputs.review import GateCard, gate_input_review
-from trid3nt.inputs.user_input import UserInputError
+from trid3nt.inputs.review import gate
 from trid3nt.settings import (
     entry, refuse_person_only, resolve, session_run, state_session_run, typed, user_values, write_user)
 from trid3nt.tools import register_tool
@@ -26,25 +23,14 @@ _SCOPES = ("user", "run")
 
 
 class SettingDeclinedError(UserDeclinedError):
-    """The person cancelled the card a setting change was shown on."""
+    """The person answered no to a setting change."""
 
     error_code: str = "USER_INPUT_CANCELLED"
 
     def __init__(self, name: str) -> None:
         super().__init__(
-            f"the change to setting {name} was cancelled on its card; nothing changed.",
-            f"The user cancelled the card for setting {name}. Nothing changed.")
-
-
-def _row(name: str, shown: Any, slot: Any, scope: str, was: tuple[Any, str],
-         refusal: str | None) -> ParamSheetRow:
-    value, level = was
-    return ParamSheetRow(
-        name=name, value=shown, units=slot.unit or None, desc=slot.desc[:512],
-        bounds=slot.whole_bounds, note=refusal or f"in force: {value} ({level}); sets for {scope}",
-        source_badge=(refusal or slot.source)[:200], group=slot.rubrique[0] if slot.rubrique else "",
-        options=[ParamOption(value=c, label=str(c)) for c in slot.choices]
-        if slot.choices and not isinstance(slot.choices, Mapping) else None)
+            f"the change to setting {name} was declined; nothing changed.",
+            f"The user answered no to the change of setting {name}. Nothing changed.")
 
 
 @register_tool(
@@ -53,7 +39,7 @@ def _row(name: str, shown: Any, slot: Any, scope: str, was: tuple[Any, str],
 )
 async def set_config(name: str, value: float | int | str | bool | None = None,
                      scope: str = "user", reset: bool = False) -> dict[str, Any]:
-    """Change one setting - for the user, or for the session's next run - once the person approves it on a card.
+    """Change one setting - for the user, or for the session's next run - once the person answers yes to it.
 
     ROUTING: the user asks to change a changeable judgment the system carries (how far a hole is filled, how large a merge may be,
     how long a card waits). Find the name and range with `search("settings", "fill distance")`.
@@ -77,40 +63,12 @@ async def set_config(name: str, value: float | int | str | bool | None = None,
         refuse_person_only(ident)
     new = None if reset else typed(slot, value)
     was = resolve(ident)
-    picked: dict[str, Any] = {"value": new}
-    refused: dict[str, str] = {}
-
-    def blocked() -> str | None:
-        return f"{ident} (refused)" if refused else None
-
-    async def card() -> GateCard:
-        shown = picked["value"] if picked["value"] is not None else slot.engine_default
-        title = (f"Reset {ident} for {scope}" if reset else f"Set {ident} for {scope}")
-        row = _row(ident, shown, slot, scope, was, refused.get("note"))
-        return GateCard(
-            lines=[f"{ident}: {was[0]} ({was[1]}) -> {shown if not reset else 'default ' + str(slot.engine_default)} for {scope}",
-                   slot.desc],
-            param_sheet=ParamSheet(workflow="set_config", rows=[row], title=title))
-
-    async def revise(revised: Mapping[str, Any]) -> None:
-        if ident not in revised:
-            return
-        try:
-            picked["value"] = typed(slot, revised[ident])
-            refused.clear()
-        except SlotRefused as exc:
-            refused["note"] = str(exc)
-
-    outcome = await gate_input_review(
-        tool_name="set_config", mode="user_gated",
-        entries=[SyntheticInput(param=ident, value=new, basis="user")], params={},
-        present=card, apply_revision=revise, blocked=blocked)
-    if not outcome.proceed:
-        if outcome.cancel_code == "declined":
-            raise SettingDeclinedError(ident)
-        raise UserInputError(outcome.cancel_reason or "set_config did not run.",
-                             code="USER_INPUT_CANCELLED")
-    final = None if reset else picked["value"]
+    shown = new if not reset else f"default {slot.engine_default}"
+    answer = await gate(
+        f"{'Reset' if reset else 'Set'} {ident} for {scope}: {was[0]} ({was[1]}) -> {shown}? {slot.desc}", always=True)
+    if answer != "yes":
+        raise SettingDeclinedError(ident)
+    final = new
     if scope == "user":
         previous = user_values().get(ident)
         where = str(await asyncio.to_thread(write_user, ident, final))

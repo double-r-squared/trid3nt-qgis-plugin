@@ -14,7 +14,7 @@ async def test_catalog_entries_stay_out_of_all_declaration_paths(monkeypatch):
 
     names = set().union(*CATALOGS.values())
     tools = _default_declarable_registry()
-    assert len(tools) == 13
+    assert len(tools) == 12
     from trid3nt import qgis_headless
 
     assert {kind: len(records) for kind, records in CATALOGS.items()} == {

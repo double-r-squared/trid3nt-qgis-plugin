@@ -1,6 +1,6 @@
 """Routing failures raise typed exceptions rather than returning ``None``.
 
-``ToolNotFoundError`` and ``PayloadWarningCancelledError`` route through the same
+``ToolNotFoundError`` routes through the same
 structured error envelope every typed tool exception uses, so the model can tell
 a failed dispatch from a tool that ran and returned nothing. Pinned: the error
 shape, the raise, the envelope, and the loop narrating rather than crashing."""

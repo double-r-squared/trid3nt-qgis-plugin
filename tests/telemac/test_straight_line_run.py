@@ -167,23 +167,6 @@ def test_a_launch_that_raises_carries_its_own_error_and_its_notes(monkeypatch):
         in caught.value.__notes__
 
 
-def test_what_the_card_seats_is_the_value_the_outputs_stage_binds(monkeypatch):
-    workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
-    calls: list = []
-    _faked(monkeypatch, calls)
-    name = next(iter(value_inputs(workflow))).name
-
-    async def sheet(*, seat, **_kwargs):
-        seat({name: "edited on the card"})
-        return {"name": "sheet"}
-
-    monkeypatch.setattr(tw, "fill_sheet", sheet)
-    state = Fill(workflow=workflow, carried={"restart_clean": False},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
-    asyncio.run(_whole(workflow, state))
-    assert dict(calls)["outputs"]["params"][name] == "edited on the card"
-
-
 def test_a_stated_moment_reaches_the_sheet_with_the_domains_own_point(monkeypatch):
     """UTC, and where on the earth: what a module needs to place the sun. A
     run that states no moment hands the sheet none."""

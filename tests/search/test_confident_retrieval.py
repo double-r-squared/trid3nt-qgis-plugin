@@ -30,7 +30,6 @@ MULTI_STEP = [
     ("simulate a tsunami from the rupture and then chart the water depth over time", ["geoclaw_tsunami_inundation", "generate_chart"]),
     ("compute the water table under recharge; then restyle the layer with a blue ramp", ["modflow_water_table", "restyle_layer"]),
     ("run the dye release in the river and then read the run diagnostics", ["telemac_dye_release", "read_run_diagnostics"]),
-    ("build a mesh for the harbor and then refine it near the breakwater", ["build_mesh", "mesh_op"]),
     ("fetch the polygons then clip the polygon layer to this mask", ["find_sources", "native:clip"]),
     ("simulate a contaminant plume in the aquifer and then make a chart of the concentration at the well", ["modflow_plume", "generate_chart"]),
     ("fetch the wind and current data then run an oil spill simulation", ["find_sources", "telemac_oil_spill"]),
@@ -183,10 +182,10 @@ def test_a_late_step_is_not_crowded_out_by_an_early_steps_runners_up(warm_index,
 
 
 def test_a_called_tool_stays_and_an_offered_unused_one_is_dropped(warm_index):
-    first = tr.retrieve_visible_tools("refine the mesh", None, 8)
-    assert "mesh_op" in first
+    first = tr.retrieve_visible_tools("probe the elevation at a point", None, 8)
+    assert "probe_point" in first and "restyle_layer" not in first
     later = tr.retrieve_visible_tools("show the weather", {"probe_point"}, 8)
-    assert "probe_point" in later and "mesh_op" not in later
+    assert "probe_point" in later and "build_mesh" not in later
 
 
 @pytest.mark.parametrize("text,needed", MULTI_STEP)

@@ -160,17 +160,16 @@ def said(monkeypatch):
 
 @pytest.fixture
 def card(monkeypatch):
-    """The review card: what it was handed, and the run a person picks on it (unpicked, the offered one)."""
+    """The gate a person answers: what it was handed, and the run they pick on it (unpicked, the first listed)."""
     from trid3nt.inputs import review as input_review
 
     seen: dict = {"pick": None}
 
-    async def review(*, tool_name, entries, params, **_):
-        seen.update(tool=tool_name, entries=[e.param for e in entries], offered=dict(params))
-        return input_review.ReviewOutcome(proceed=True, entries=list(entries),
-                                          params={**params, **({"run": seen["pick"]} if seen["pick"] else {})})
+    async def show(question, options, warnings):
+        seen.update(question=question, options=list(options))
+        return next((option for option in options if seen["pick"] and option.startswith(seen["pick"])), options[0])
 
-    monkeypatch.setattr(input_review, "gate_input_review", review)
+    monkeypatch.setattr(input_review, "_HOST", {"show": show})
     return seen
 
 
@@ -180,19 +179,20 @@ def _unstated(engines=("modflow",)):
 
 def test_an_unstated_run_is_the_case_s_one_finished_run(case, said, card):
     assert _unstated() == _RUN
-    assert "entries" not in card
+    assert "options" not in card
     assert said == [f"run is unstated, so it is this case's finished run {_RUN}, the one finished run of modflow "
                     "it holds"]
 
 
-def test_of_several_the_card_lists_them_newest_first_and_offers_the_newest(case, said, card):
+def test_of_several_the_gate_lists_them_newest_first(case, said, card):
     _hold(_NEWER)
     assert _unstated() == _NEWER
-    assert card["tool"] == "calibrate" and card["entries"] == [_NEWER, _RUN] and card["offered"] == {"run": _NEWER}
+    assert "calibrate" in card["question"]
+    assert [option.split(" - ")[0] for option in card["options"]] == [_NEWER, _RUN]
     assert said[-1].endswith(f"{_NEWER}, the newest of the 2 it holds of modflow")
 
 
-def test_the_run_picked_on_the_card_is_taken(case, said, card):
+def test_the_run_picked_on_the_gate_is_taken(case, said, card):
     _hold(_NEWER)
     card["pick"] = _RUN
     assert _unstated() == _RUN
@@ -202,7 +202,7 @@ def test_the_run_picked_on_the_card_is_taken(case, said, card):
 def test_a_run_of_another_engine_or_unfinished_is_no_candidate(case, said, card):
     _hold(_NEWER, engine="telemac")
     _hold("01M76H6GJN2RN18XTTVBSHFBZ7", stop={"reason": "until_step", "at_step": 10})
-    assert _unstated() == _RUN and "entries" not in card
+    assert _unstated() == _RUN and "options" not in card
 
 
 def test_a_case_holding_no_finished_run_of_the_engines_refuses_naming_them(case, said, card):

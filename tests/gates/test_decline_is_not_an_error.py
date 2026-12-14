@@ -1,10 +1,9 @@
 """A decline is not an error, and a timeout is not a decline.
 
-Each of the three gates - the payload-size warning, the ``PyQGIS`` code
-approval and the run confirmation - answers a cancel with ITS OWN wire code, a
+The ``PyQGIS`` code approval answers a no with ITS OWN wire code, a
 pipeline step marked cancelled rather than failed, and a plain declined result
 for the model; the circuit breaker leaves the declined tool's budget alone. A
-card nobody answers is a different outcome at all three of those seams."""
+card nobody answers is a different outcome at that seam."""
 
 from __future__ import annotations
 
@@ -15,71 +14,34 @@ from typing import Any
 import pytest
 
 from trid3nt_contracts import new_ulid
-from trid3nt_contracts.tool_registry import AtomicToolMetadata
-from trid3nt_contracts.ws import ErrorPayload, PayloadConfirmationEnvelopePayload
+from trid3nt_contracts.gate import GateAnswerPayload
+from trid3nt_contracts.ws import ErrorPayload
 
 from trid3nt_harness.model.adapters.adapter import summarize_tool_result
 from trid3nt_harness.model.guards.circuit_breaker import ToolCircuitBreaker
 from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS
-from trid3nt_server.server import SessionState, _invoke_tool_via_emitter
+from trid3nt_server.server import SessionState
 from trid3nt_harness.inputs.gate.errors import (
     CodeExecConfirmationCancelledError,
     GateConfirmationTimeoutError,
-    PayloadWarningCancelledError,
     UserDeclinedError,
 )
-from trid3nt.tools import TOOL_REGISTRY, RegisteredTool
 
 
-#: The declines, each with the tool whose gate raises it and the code it
-#: must carry, so every assertion below runs against all three.
+#: The decline, with the tool whose gate raises it and the code it must carry.
 DECLINES = [
-    ("payload_warning_gate_tool", PayloadWarningCancelledError, "PAYLOAD_WARNING_CANCELLED"),
     ("PyQGIS", CodeExecConfirmationCancelledError, "CODE_EXEC_CANCELLED"),
 ]
 
-#: Params that reach each tool's gate without touching the network: the gate
-#: answers before any tool body runs.
+#: Params that reach the tool's gate without touching the network: the gate answers before any tool body runs.
 PARAMS: dict[str, dict] = {
-    "payload_warning_gate_tool": {"mb": 50.0},
     "PyQGIS": {"code": "result = 1 + 1", "rationale": "proof"},
 }
-
-
-def estimate_payload_mb(**kwargs: Any) -> float:
-    """Dummy estimator resolved by name off this module; reads ``mb``."""
-    return float(kwargs.get("mb", 0.0))
-
-
-def _dummy_tool(**kwargs: Any) -> dict:
-    return {"received": dict(kwargs)}
 
 
 @pytest.fixture(autouse=True)
 def _cap_gate_waits(monkeypatch) -> None:
     monkeypatch.setattr("trid3nt_harness.inputs.gate.confirm.GATE_WAIT_CAP_S", 5)
-
-
-@pytest.fixture(autouse=True)
-def _register_the_payload_warning_tool() -> None:
-    """Add the one dummy beside the real registry; the other gate is the
-    real ``PyQGIS`` entry."""
-    name = "payload_warning_gate_tool"
-    TOOL_REGISTRY[name] = RegisteredTool(
-        metadata=AtomicToolMetadata(
-            name=name,
-            ttl_class="dynamic-1h",
-            source_class="dummy",
-            cacheable=True,
-            payload_mb_estimator_name="estimate_payload_mb",
-        ),
-        fn=_dummy_tool,
-        module=__name__,
-    )
-    try:
-        yield
-    finally:
-        TOOL_REGISTRY.pop(name, None)
 
 
 class _FakeWS:
@@ -100,19 +62,17 @@ async def _cancel_the_card() -> None:
         await asyncio.sleep(0.005)
     wid = next(iter(_PENDING_CONFIRMATIONS))
     _PENDING_CONFIRMATIONS[wid][1].set_result(
-        PayloadConfirmationEnvelopePayload(warning_id=wid, decision="cancel")
+        GateAnswerPayload(gate_id=wid, answer="no")
     )
 
 
 async def _dispatch_gate(ws, state, name):
-    params = dict(PARAMS[name])
-    if name == "PyQGIS":
-        from trid3nt.qgis import pyqgis
-        from trid3nt_server.server.dispatch.emitter import _ensure_emitter
+    from trid3nt.qgis import pyqgis
+    from trid3nt_server.server.dispatch.emitter import _ensure_emitter
 
-        _ensure_emitter(ws, state)
-        return await state.emitter.emit_tool_call(name=name, tool_name=name, invoke=lambda: pyqgis(**params))
-    return await _invoke_tool_via_emitter(ws, state, name, params)
+    params = dict(PARAMS[name])
+    _ensure_emitter(ws, state)
+    return await state.emitter.emit_tool_call(name=name, tool_name=name, invoke=lambda: pyqgis(**params))
 
 
 async def _decline(tool_name: str) -> tuple[_FakeWS, BaseException]:
@@ -138,7 +98,7 @@ async def _expire(tool_name: str) -> tuple[_FakeWS, BaseException]:
 
 def _expired(tool_name: str, monkeypatch) -> tuple[_FakeWS, BaseException]:
     """``_expire`` with both deadline knobs tightened - the code-approval card
-    reads its own, the other two the shared cap."""
+    reads its own, the shared cap bounds the wait."""
     monkeypatch.setattr("trid3nt_harness.inputs.gate.confirm.GATE_WAIT_CAP_S", 0.2)
     from trid3nt.settings import reader
 
@@ -202,8 +162,8 @@ def test_a_decline_does_not_consume_the_tools_retry_budget() -> None:
     declined past the threshold is still dispatchable."""
     breaker = ToolCircuitBreaker(threshold=2, cooldown_s=600.0)
     for _ in range(5):
-        breaker.record_failure("usgs.three_dep.one_3_arcsec", PayloadWarningCancelledError("usgs.three_dep.one_3_arcsec"))
-    assert breaker.is_tripped("usgs.three_dep.one_3_arcsec") is False
+        breaker.record_failure("PyQGIS", CodeExecConfirmationCancelledError("01TESTCXID"))
+    assert breaker.is_tripped("PyQGIS") is False
 
 
 @pytest.mark.parametrize("tool_name,exc_type,code", DECLINES)

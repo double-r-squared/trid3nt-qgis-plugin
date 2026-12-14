@@ -14,7 +14,6 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence
 
 from trid3nt_contracts import new_ulid
-from trid3nt_contracts.common import Origin
 from trid3nt_contracts.execution import LayerURI
 
 from trid3nt.inputs.input import Input
@@ -24,7 +23,7 @@ from trid3nt.runtime import DeclarationError, RunResult, Workflow
 from trid3nt.runtime.data import Producer
 from trid3nt.runtime.module import identify_on, keyword_floor
 from trid3nt.runtime.primitives import Primitive, field, max_over_time, outline, peak, publish_reads, series, unanchored
-from trid3nt.runtime.review import _seat_on, fill_sheet
+from trid3nt.runtime.review import fill_sheet
 from trid3nt.runtime.sheet import Keyword, Sheet, reference_time
 from trid3nt.runtime.sheet import run as run_sheet_
 from trid3nt.solver.cores import docker_cores
@@ -561,8 +560,7 @@ class GeoclawWorkflow(Workflow):
                         produced={**run, **{slot.name: run[held] for slot, held in slots.items() if held in run}},
                         params={key: run[key] for key in declared}, workflow=self.name,
                         title=self._states("REVIEW_TITLE", ""), keywords={**keywords, **grid},
-                        seat=_seat_on(env), write=write,
-                        user=[key for key, verdict in env.inputs.items() if verdict.origin is Origin.USER])
+                        write=write)
         except BaseException:
             # A run that does not reach the box leaves no staged copy behind.
             await asyncio.to_thread(discard_run, run_id, prefix, stem=self.engine)

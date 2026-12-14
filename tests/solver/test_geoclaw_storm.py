@@ -203,15 +203,21 @@ def test_fixed_grids_frames_start_at_the_runs_first_instant():
     assert fgout[2:5] == [33, -259200.0, 86400.0]
 
 
-def test_the_review_card_says_how_many_fixes_were_omitted_and_which_took_the_default_radius():
+def test_a_warning_says_how_many_fixes_were_omitted_and_which_took_the_default_radius(monkeypatch):
+    from trid3nt.inputs import review
+
+    warned = []
+    monkeypatch.setattr(review, "warn", lambda text, hint=None: warned.append(text))
     gaps = {"2008-09-13 06:00:00": {"USA_RMW": None}, "2008-09-13 09:00:00": {"USA_ROCI": None}}
     _, files = GEO.COMPOSITES["Storm"].apply(_stated(storm_tracks=_doc(**gaps)), _RUN)
-    rows, _ = GEO.sheet({}, files, {}).engine_rows()
+    GEO.sheet({}, files, {})
 
-    assert [row.name for row in rows] == ["storm_fixes"] and rows[0].editable is False
-    assert rows[0].value == "1 fixes omitted, 1 given the 500 km outer radius"
-    assert "2008-09-13 06:00:00" in rows[0].note and "2008-09-13 09:00:00" in rows[0].note
-    assert GEO.sheet({}, {"storm_01.storm": {"storm": storm_track(_doc(), offset=_LANDFALL, t0=0.0, tfinal=3600.0)}}, {}).engine_rows()[0] == []
+    text, = warned
+    assert "omits 1 fixes" in text and "gives 1 fixes the 500 km outer radius" in text
+    assert "2008-09-13 06:00:00" in text and "2008-09-13 09:00:00" in text
+    warned.clear()
+    GEO.sheet({}, {"storm_01.storm": {"storm": storm_track(_doc(), offset=_LANDFALL, t0=0.0, tfinal=3600.0)}}, {})
+    assert warned == []
 
 
 def test_a_fix_the_usa_agency_gives_no_strength_is_read_at_the_wmo_agencys():

@@ -300,12 +300,9 @@ class PestppWorkflow(Workflow):
             shutil.rmtree(study.work, ignore_errors=True)
 
     async def _ranked(self, studied: Any, chosen: Sequence[tuple[str, float, float, bool]],
-                      options: Mapping[str, Any], tune: int, *, stages: Sequence[str] = (),
-                      parameter_data: Mapping[str, Mapping[str, Any]] = {}, filtering: bool = True
+                      options: Mapping[str, Any], tune: int, *, filtering: bool = True
                       ) -> tuple[dict[str, Any], list[str], list[str]]:
-        """A Morris pass over every named parameter, ranked; the top ``tune`` confirmed on a card where a
-        person reviews, taken as ranked otherwise and said."""
-        from trid3nt.workspace.script_run import study_review
+        """A Morris pass over every named parameter, ranked; the top ``tune`` are tuned and the ranking is said."""
         from trid3nt.inputs.run_notes import journal_note
 
         from . import outputs
@@ -315,20 +312,7 @@ class PestppWorkflow(Workflow):
         handle, files, _parameters, _templates = await studied("sen", chosen, sen_options)
         sensitivity = outputs.read_sensitivity(files)
         order = ranked(sensitivity)
-        entries = [SyntheticInput(param=row["parameter"], value=round(float(row["sen_mean_abs"]), 6),
-                                  basis=Origin.DERIVED, real_source_if_any=f"pestpp-sen {handle['run_id']}",
-                                  note=f"rank {order.index(row['parameter']) + 1} by mean absolute elementary effect")
-                   for row in sensitivity]
-        if stages:
-            entries.append(SyntheticInput(param="stages", value=", ".join(stages), basis=Origin.USER))
-            entries.extend(SyntheticInput(param=f"{name} {column.upper()}", value=value, basis=Origin.USER)
-                           for name, row in parameter_data.items() for column, value in row.items())
-        outcome = await study_review(tool_name=self.name, entries=entries,
-                                          params={"tuned": order[:tune]} if filtering else {})
-        if not outcome.proceed:
-            raise PestppError(f"the ranking was not confirmed: {outcome.cancel_reason or 'declined'}",
-                              error_code="PESTPP_RANKING_DECLINED")
-        kept = [str(name).lower() for name in outcome.params.get("tuned") or order[:tune]]
+        kept = order[:tune]
         selection = f"; the study tunes {', '.join(kept)}" if filtering else ""
         journal_note(f"the sensitivity pass ranks {', '.join(order)}{selection}")
         return handle, order, kept
@@ -338,8 +322,8 @@ class PestppWorkflow(Workflow):
                         fields: Mapping[str, Mapping[str, Any]] = {}, localizing: bool = False,
                         offsets: Sequence[tuple[str, float, str]] = (), stages: Sequence[str] = (),
                         parameter_data: Mapping[str, Mapping[str, Any]] = {}) -> None:
-        """The study before it runs, on the one review card where a person reviews; a decline ends the run."""
-        from trid3nt.workspace.script_run import study_review
+        """The study before it runs, on the run gate where a person reviews; a no ends the run."""
+        from trid3nt.workspace.script_run import study_run_gate
 
         from .authoring.control import sigma_range
         from .weights import USER
@@ -380,15 +364,10 @@ class PestppWorkflow(Workflow):
         bounds += [SyntheticInput(param="stages", value=", ".join(stages), basis=Origin.USER)] if stages else []
         bounds += [SyntheticInput(param=f"{name} {column.upper()}", value=value, basis=Origin.USER)
                    for name, row in parameter_data.items() for column, value in row.items()]
-        outcome = await study_review(
-            tool_name=self.name,
-            entries=[*bounds, SyntheticInput(param="observations", value=len(observed), basis=Origin.PRODUCER),
-                     *sigmas, SyntheticInput(param="method", value=f"pestpp-{method}",
-                                             basis=Origin.USER if stated else Origin.TEMPLATE)],
-            params={PESTPP.MODULE_INPUT[k].keyword: v for k, v in options.items()})
-        if not outcome.proceed:
-            raise PestppError(f"the study was not run: {outcome.cancel_reason or 'declined'}",
-                              error_code="PESTPP_STUDY_DECLINED")
+        entries = [*bounds, SyntheticInput(param="observations", value=len(observed), basis=Origin.PRODUCER),
+                   *sigmas, SyntheticInput(param="method", value=f"pestpp-{method}",
+                                           basis=Origin.USER if stated else Origin.TEMPLATE)]
+        await study_run_gate(f"Run the pestpp-{method} study?", details=[f"{e.param} = {e.value}" for e in entries])
 
     async def _publish_calibrated(self, study: ModuleType, solved: Mapping[str, Any], *, phi: list,
                                   residuals: list, ensemble: Mapping[str, Mapping[str, float]], parameters: list,

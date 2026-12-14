@@ -136,14 +136,19 @@ def logging_run(run_id: str | None = None, *, printer: bool = False) -> Iterator
 
     ``printer`` shows the run's events as they happen, as far as VERBOSE says; only a run in the caller's own
     process asks it, as nothing reads what a daemon or a run's child prints."""
+    from trid3nt.inputs.review import bind_warnings, unbind_warnings
+
     held = _LOG.get()
     log = held if held is not None and not held.closed else RunLog()
     token = _LOG.set(log) if log is not held else None
     shown = _PRINT.set(True) if printer else None
+    fed = bind_warnings() if token is not None else None
     log.name(run_id)
     try:
         yield log
     finally:
+        if fed is not None:
+            unbind_warnings(fed)
         if shown is not None:
             _PRINT.reset(shown)
         if token is not None:

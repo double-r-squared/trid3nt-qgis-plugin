@@ -241,59 +241,36 @@ def _spanless_row() -> Input:
 
 
 @pytest.fixture
-def mode(monkeypatch):
-    """The AUTO setting, and the review card a person answers: what it showed, and the reach they give."""
-    from trid3nt.inputs import review as input_review
+def host(monkeypatch):
+    """A gate host that must never be shown anything: a missing reach is a refusal, not a question."""
+    from trid3nt.inputs import review
 
-    held = {"mode": "auto", "answer": None, "cards": []}
-    monkeypatch.setattr(input_review, "resolve_input_gate_mode", lambda forced=None: forced or held["mode"])
+    shown = []
 
-    async def review(*, tool_name, entries, params, present=None, **_):
-        held["cards"].append(await present())
-        given = {} if held["answer"] is None else {"reach_length_km": held["answer"]}
-        return input_review.ReviewOutcome(proceed=True, entries=[], params={**params, **given},
-                                          mode="user_gated")
+    async def show(question, options, warnings):
+        shown.append(question)
+        return options[0]
 
-    monkeypatch.setattr(input_review, "gate_input_review", review)
-    return held
+    monkeypatch.setattr(review, "_HOST", {"show": show})
+    return shown
 
 
-def test_auto_refuses_a_river_run_whose_reach_nobody_states(asked, mode):
+@pytest.mark.parametrize("auto", [False, True])
+def test_a_river_run_whose_reach_nobody_states_refuses_naming_it_and_asks_nothing(asked, host, user_settings, auto):
+    user_settings(AUTO=auto)
     env = fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={})
     with pytest.raises(fill.StepFailedError) as refused:
         asyncio.run(fill._matched(env, _spanless_row()))
     assert refused.value.error_code == "REACH_LENGTH_UNSTATED"
     assert "reach_length_km is unstated" in str(refused.value)
+    assert "walked downstream" in str(refused.value)
     # NLDI's own default walk is never taken in its place.
     assert [runner for runner, _ in asked] == ["usgs.nhdplus_hr.nhdarea.at_seed"]
-    assert mode["cards"] == []
+    assert host == []
 
 
-def test_a_person_reviewing_is_asked_the_reach_and_the_river_is_walked_that_far(asked, mode):
-    mode.update(mode="user_gated", answer=2.0)
-    env = fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={})
-    found = asyncio.run(fill._matched(env, _spanless_row()))
-    card, = mode["cards"]
-    row, = card.param_sheet.rows
-    assert row.name == "reach_length_km" and row.value is None and row.units == "km"
-    assert "walked downstream" in row.desc
-    assert env.run["reach_length_km"] == 2.0
-    assert [kw["distance_km"] for runner, kw in asked if runner == "usgs.nldi.navigation"] == [2.0]
-    assert "centerline" in found.companions
-
-
-def test_a_card_answered_with_no_reach_refuses_naming_it(asked, mode):
-    mode.update(mode="user_gated", answer=None)
-    env = fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={})
-    with pytest.raises(fill.StepFailedError) as refused:
-        asyncio.run(fill._matched(env, _spanless_row()))
-    assert refused.value.error_code == "REACH_LENGTH_UNSTATED"
-    assert len(mode["cards"]) == 1
-
-
-def test_a_stated_reach_or_a_template_s_own_span_asks_nothing(asked, mode):
-    mode.update(mode="user_gated", answer=99.0)
+def test_a_stated_reach_or_a_template_s_own_span_refuses_nothing(asked, host):
     stated = fill._Env(run={"release": list(_ETOWAH_RELEASE), "reach_length_km": 2.0}, data={})
     asyncio.run(fill._matched(stated, _spanless_row()))
     asyncio.run(fill._matched(fill._Env(run={"release": list(_ETOWAH_RELEASE)}, data={}), _domain_row(2.0)))
-    assert mode["cards"] == []
+    assert host == []

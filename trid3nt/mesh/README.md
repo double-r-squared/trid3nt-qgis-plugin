@@ -6,8 +6,7 @@ is defined by exactly one object: its RECIPE - three mesher-agnostic params
 (checked against the mesher's declared roster, recorded only when declared), and
 one ordered list of `mesh_op(...)` entries, which is the program that produces
 it. The router validates the recipe, a mesher executes it, a session holds it
-and regenerates WHOLESALE on every change, a gate presents it with its ops
-numbered, and an artifact record - carrying that recipe as its provenance - is
+and builds it, the gate puts it on the map, and an artifact record - carrying that recipe as its provenance - is
 what the solve reads. Cells may have any vertex count: a uniform triangle or
 quad mesh keeps its `.2dm` display face, a polygon mesh of any other arity is
 written CF-UGRID, and the probes measure edge over edge either way.
@@ -18,13 +17,12 @@ written CF-UGRID, and the probes measure edge over edge either way.
 | --- | --- |
 | `__init__.py` | The package door. Re-exports nothing. |
 | `artifact.py` | `MeshArtifact` - the accepted mesh's record (its files, counts, CRS, probes, boundary roles) and the case-scoped seam a later run rediscovers it through. |
-| `corpus.yaml` | The retrieval phrasings that route "build the mesh a solver runs on" to `build_mesh` and "change how this mesh was built" to `mesh_op`. |
-| `gate.py` | The mesh's face on the ONE gate (`inputs/gate/input_review.py`): it builds the round's card - the probes, the numbered recipe, the editable layer, and the rows for the size word, the revert and a hand-edited layer - and applies the reply back onto the session. One card path for every mesher, and no gate machine of its own. |
+| `corpus.yaml` | The retrieval phrasings that route "build the mesh a solver runs on" to `build_mesh`. |
+| `gate.py` | Builds the demanded mesh, puts it on the map, feeds its probes forward as warnings to the run gate, and accepts it; a stated edge over the mesh or solve limit refuses before anything is built. |
 | `grid_geometry.py` | Regular-grid domain math - a geographic bbox plus a metre resolution to the canonical origin, spans, cell size and row/col counts. |
 | `inputs.py` | The ONE typed conversion a data-valued op kwarg passes through: a typed slot value -> its own collection, raster -> the readable raster, layer -> the geometry document. Nothing is guessed. |
-| `op_tool.py` | `mesh_op` - the runtime face of the word a recipe is written in: append, alter by index or remove one call on the open session's recipe, then regenerate. |
-| `recipe.py` | `MeshRecipe` - the one mesh-defining object, its editing methods, its JSON form and the plain mapping a plan step carries it as. |
-| `session.py` | `MeshSession` - the mesh under construction: it holds THE recipe, regenerates on every change, and journals the edit events to `mesh_recipe.jsonl`. |
+| `recipe.py` | `MeshRecipe` - the one mesh-defining object, its JSON form and the plain mapping a plan step carries it as. |
+| `session.py` | `MeshSession` - the mesh under construction: it holds THE recipe, builds it, and journals the build events to `mesh_recipe.jsonl`. |
 | `step.py` | The declared MESH step: the template's frozen recipe, built under the gate, as the one step every plan puts before its author stage. |
 | `tool.py` | `build_mesh` - the router. Builds a validated recipe, and is the author word `tool.build_mesh` reaches. |
 | `water.py` | `water_polygon` - the water a mapped coastline leaves inside a box, which is the polygon a mesh is cut from: OSM draws land on the LEFT of a way, so the ways split the box into faces and what no way calls land is what is meshed. |

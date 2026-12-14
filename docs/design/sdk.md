@@ -266,8 +266,8 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   of the case launches the pinned one; a digest docker no longer holds refuses `ENGINE_IMAGE_MISSING` naming the pin,
   with no pull and no fallback to the tag.
 - `RUN_UNSTATED` - unattended, an input that takes a finished run of this case, left unstated where the case
-  holds several, refuses with the run ids as its remedies; the review card offers them to a person as before. A
-  value the fill derives deterministically and a gate offers is still taken, labeled.
+  holds several, refuses with the run ids as its remedies; a person is offered them on a gate (one of a list). A
+  value the fill derives deterministically is still taken and warned, labeled.
 
 ## What loads when
 
@@ -372,10 +372,8 @@ declaration that precedes assignment-style recipes supplies its defaults through
 the constructor. Only direct assignments and link arguments are editable by the
 run. A named branch and ordinary Python statements keep their source spans.
 
-A direct `...` asks for the named input or link argument. The registered review
-host supplies a value through the input's validation. When the run
-cannot obtain one, it leaves the partial file and refuses with the location in
-`case.py`, the expected value and the blocked inputs. An ellipsis inside a
+A direct `...` is a refusal: the run leaves the partial file and refuses `CASE_VALUE_REQUIRED` with the location in
+`case.py`, the expected value and the blocked inputs; the value is stated in `case.py`. An ellipsis inside a
 payload or computed expression is outside the editable spans.
 
 The generated `case.py` uses jupytext percent cells and runs as
@@ -391,11 +389,10 @@ A chat case has one ordinary editable model. A different model returns a typed
 conflict directing the caller to a new case. Native studies keep their own
 study scripts and the finished model they read.
 
-The SDK calls `run(plan=True)` on the case script. The review card shows the
-unified diff against the recipe for the first plan and against the preceding
-case script for later edits. Card revisions assign the new values and plan
-again. At approval the script bytes, lock, input graph and staged deck must
-still agree with the latest review. A change triggers a new plan and review.
+The SDK calls `run(plan=True)` on the case script. The run gate (`docs/design/gates.md`) is asked once over the
+planned case; a value is changed in `case.py` and planned again, never on the gate. At approval the script bytes,
+lock, input graph and staged deck must still agree with what the gate was asked about. A change triggers a new plan
+and a new ask.
 
 The runner calls `m.run()` by executing a snapshot of the approved script bytes
 in a fresh interpreter and process group. The handoff binds the script digest, the model
@@ -411,7 +408,7 @@ available partial products. Chat binds its case folder as the object store of th
 
 The editable pair lives in the case folder, `<case root>/<case title>/`. A chat run snapshots exactly as an SDK run
 does: every fetch the turn makes is read through the case's lock and pinned under the case's `data/` (a chain's
-retained files follow `RETENTION`), and each outside input a card names is copied there. Each approved run
+retained files follow `RETENTION`), and each outside input a case names is copied there. Each approved run
 keeps its own pair under `runs/<run_id>/` in the case, with every file the lock pins hard-linked beside it, so the
 run folder is a case of its own: the lock is the record, and `case(<run folder>)` replays it with no store and no
 pack step. The deployment runner uses the validated staged handoff.
@@ -439,7 +436,7 @@ core and solve time budgets.
 The daemon WebSocket carries the run instruction, progress, correlated review
 requests and replies, Stop, and the final record using the reviewed run's JSON
 messages. The private child channel keeps its typed local handoff. The
-submitting daemon renders cards and publishes outputs from the returned record.
+submitting daemon shows gates and publishes outputs from the returned record.
 The record's `runner` field holds the runner hostname. Completed calibration
 files travel through the same shared store and remain available to the case.
 
@@ -484,9 +481,8 @@ resolve deck and solves it through the same engine.
 
 Chat also keeps a separately downloadable `calibrate.py` with a lock and the
 base version pin. The reviewed child runs its stages. When a review needs
-results from an earlier stage, the child sends a JSON request and the daemon
-renders the existing card and returns the decision. This uses the same review
-mode as the rest of the chat run.
+a person's answer, the child sends a JSON gate request and the daemon shows the gate and returns the answer
+(`study_run_gate`). This uses the same AUTO setting as the rest of the chat run.
 
 Configure `c.model('calibrate', ...)` with its normal inputs and PEST++ dictionary keywords. Set
 `m.stages = ["calibrate"]` to fit without re-solving the physical model. `m.run()` returns a
@@ -511,8 +507,8 @@ the parameter mapping for pyEMU options. See [PEST++](pestpp.md#calibrate).
 
 ## The stance
 
-A model is held `unattended` (`trid3nt/inputs/review.py`): every gate proceeds with its inputs labeled, nothing
-is asked, no run refuses `NO_SESSION`, and the person's AUTO setting is never read. What no source states still
+A model is held `unattended` (`trid3nt/inputs/review.py`): the run gate proceeds (calling `m.run()` is the yes), nothing
+is shown, a choice from a list refuses naming its options, no run refuses `NO_SESSION`, and the person's AUTO setting is never read. What no source states still
 refuses where it is read (law 9): a river reach nobody states refuses `REACH_LENGTH_UNSTATED` as AUTO does.
 
 ## QGIS Processing links
@@ -584,8 +580,8 @@ shortfall = form.coverage["bed"].shortfall
 
 A bed that fits offers no coverage repair. A linked bed with unmeasured wet cells reports
 `BED_WET_HOLE`, counts, shares and the farthest distance to a measured cell. Its scope
-identifies the graph output, the wet polygon and the run's vertical frame. The review card
-offers eligible repairs for that scope and writes the chosen operation into `case.py` before
+identifies the graph output, the wet polygon and the run's vertical frame. The gate
+offers eligible repairs for that scope as a list and writes the chosen operation into `case.py` before
 planning again. The SDK form exposes the same proposals in `shortfall.repairs`.
 
 - `grid_soundings` takes measured survey points and preserves their datum and quantity.

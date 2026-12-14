@@ -89,7 +89,7 @@ def test_the_registry_names_every_tool_and_imports_no_fetcher() -> None:
         OUT = {"names": len(tools.TOOL_REGISTRY), "source": "usgs.three_dep.one_3_arcsec" in CATALOGS["source"],
                "tool": "usgs.three_dep.one_3_arcsec" in tools.TOOL_REGISTRY}
         """)
-    assert out == {"names": 10, "source": True, "tool": False}
+    assert out == {"names": 9, "source": True, "tool": False}
     assert _fetcher_modules(modules) == []
     assert _engines(modules) == set()
     assert _under(modules, "trid3nt.templates") == []

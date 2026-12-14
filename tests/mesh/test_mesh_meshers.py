@@ -160,44 +160,6 @@ def test_read_2dm_reads_a_quad_mesh_whole_and_refuses_a_mix(tmp_path):
         read_2dm_mesh(str(path))
 
 
-def test_an_adopted_layer_drops_the_meta_bound_to_the_topology_it_replaced(tmp_path):
-    """A hand-edited layer is a different topology, so the per-solver geometry the
-    mesher wrote and the probes measured on the old cells must not ride into the
-    accepted artifact under the edited mesh's name."""
-    from trid3nt.mesh.meshers import Mesh
-    from trid3nt.mesh.session import MeshSession
-    from trid3nt.mesh.tool import tool
-
-    pts = np.array([[500000.0, 3880000.0], [500100.0, 3880000.0],
-                    [500000.0, 3880100.0], [500100.0, 3880100.0]])
-    cells = np.array([[0, 1, 2], [1, 3, 2]])
-    z = np.array([10.0, 11.0, 12.0, 13.0])
-    edited = tmp_path / "edited.2dm"
-    edited.write_text(write_2dm_arrays(pts, cells, z))
-
-    session = MeshSession(
-        tool.build_mesh(mesher="reg_grid", extent=(-83.5, 35.0, -83.4, 35.09),
-                        resolution_m=2000.0),
-        workdir=tmp_path)
-    session._mesh = Mesh(
-        points=pts[:3], cells=np.array([[0, 1, 2]]), crs_authid="EPSG:32616",
-        bed=z[:3],
-        meta={"utm_epsg": 32616,
-              "probes": {"open_node_count": 93},
-              "artifact": {
-                           "open_boundary_info": {"open_node_count": 93},
-                           "provenance": {"mesher": "om2d"}}})
-
-    session.adopt_layer(str(edited))
-    after = session.mesh
-
-    assert after.node_count == 4 and after.element_count == 2
-    assert "probes" not in after.meta, "probes survived the adopted layer"
-    # What is ABOUT the domain rather than about its cells still rides.
-    assert after.meta["utm_epsg"] == 32616
-    assert after.meta["artifact"]["provenance"]["mesher"] == "om2d"
-
-
 def test_read_2dm_rejects_empty(tmp_path):
     p = tmp_path / "empty.2dm"
     p.write_text("MESH2D\n")

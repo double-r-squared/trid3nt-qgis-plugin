@@ -259,8 +259,7 @@ async def screen(study: Study) -> str:
         return result
 
     handle, order, kept = await study.workflow._ranked(
-        studied, chosen, study.options, tune, stages=study.plan if study.explicit_plan else (),
-        parameter_data=study.rows, filtering=filtering)
+        studied, chosen, study.options, tune, filtering=filtering)
     if filtering:
         selected = {groups.get(name, name) for name in kept}
         study.chosen = [row for row in chosen if row[0].lower() in selected]

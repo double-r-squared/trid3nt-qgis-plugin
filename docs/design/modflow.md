@@ -159,8 +159,8 @@ whose `status` is CONSTANT in any period holds its stage, so it keeps the strict
 within 0.001 m (USGS's tolerance for a lake's z-values against its hydro-flattened surface) provided the mode covers more
 than half of the pixel centres (a nodata pixel counts against it), else the lake is not placed. A gauge stage is a stated
 number or a `field`; nothing is fetched for it. The journal says one line of counts: the lakes placed and embedded, and
-"N waterbodies are not placed" - no ids, areas or spreads reach the model. The review card carries ONE more row (a coverage
-row, counted only over the waterbodies left out for the mesh's resolution: a polygon on the mesh holding no cell centre and not
+"N waterbodies are not placed" - no ids, areas or spreads reach the model. The run gate carries ONE more line (a coverage
+line, counted only over the waterbodies left out for the mesh's resolution: a polygon on the mesh holding no cell centre and not
 inside one solved cell, or inside a cell another lake holds; a lake left out for its stage is not counted, a finer mesh does not
 change it): "N waterbodies are smaller than the mesh resolves and not placed; refine toward the waterbodies layer:
 mesh_op(fn='set_region_size', geometry=<waterbodies layer>, edge_length_m=<edge, m>)". The user states the refinement, on the

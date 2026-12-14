@@ -12,416 +12,61 @@ from typing import Optional
 __all__ = [
     "CodeExecRequest",
     "CodeExecResult",
-    "GateDecision",
-    "PayloadWarning",
+    "GateRequest",
     "SecretRow",
     "ToolCandidate",
     "ToolCandidatesRequest",
+    "answered_line",
     "code_exec_result_chip",
     "code_exec_result_lines",
-    "estimate_cells",
-    "estimate_eta_seconds",
-    "estimate_frames",
+    "is_yes_no",
     "parse_code_exec_request",
-    "parse_payload_warning",
+    "parse_gate_request",
     "parse_secrets_list",
     "parse_tool_candidates",
     "resolve_code_exec_decision",
-    "resolve_gate_decision",
     "resolve_tool_choice",
     "secrets_list_lines",
-    "summary_lines",
     "tool_choice_summary",
 ]
 
 
 @dataclass
-class PayloadWarning:
-    """Parsed ``tool-payload-warning`` payload (defensive; raw kept)."""
+class GateRequest:
+    """Parsed ``gate-request`` payload: the question, the options it is answered by, the warnings shown above it."""
 
-    warning_id: str
-    tool_name: str
-    estimated_mb: float
-    threshold_mb: float
-    recommendation: str
+    gate_id: str
+    question: str
     options: list
-    tool_args: dict = field(default_factory=dict)
-    alternative_args: Optional[dict] = None
-    granularity: Optional[dict] = None
-    time_scale: Optional[dict] = None
-    raw: dict = field(default_factory=dict)
-
-    @property
-    def can_narrow(self) -> bool:
-        return "narrow_scope" in self.options
-
-    @property
-    def resolution_choices(self) -> list:
-        """The granularity ladder rungs (may be empty)."""
-        if not self.granularity:
-            return []
-        rungs = self.granularity.get("resolution_choices") or []
-        return [r for r in rungs if isinstance(r, (int, float)) and r > 0]
-
-    @property
-    def suggested_resolution_m(self) -> Optional[float]:
-        if not self.granularity:
-            return None
-        value = self.granularity.get("suggested_resolution_m")
-        return float(value) if isinstance(value, (int, float)) and value > 0 else None
+    warnings: list = field(default_factory=list)
 
 
-def parse_payload_warning(payload: dict) -> Optional[PayloadWarning]:
-    """Parse a raw ``tool-payload-warning`` payload dict; None when the
-    envelope is unusable (no warning_id -- nothing to confirm against)."""
+def parse_gate_request(payload: dict) -> Optional[GateRequest]:
+    """Parse a raw ``gate-request`` payload dict; None when it carries no id to answer against or no option to answer
+    with - a gate with no way to close it would hang the turn."""
     if not isinstance(payload, dict):
         return None
-    warning_id = payload.get("warning_id")
-    if not isinstance(warning_id, str) or not warning_id:
+    gate_id = payload.get("gate_id")
+    options = [str(o) for o in payload.get("options") or [] if isinstance(o, str) and o]
+    if not isinstance(gate_id, str) or not gate_id or not options:
         return None
-    options = payload.get("options")
-    if not isinstance(options, list) or not options:
-        # A malformed envelope gets the full default so the user always has a button.
-        options = ["proceed", "cancel", "narrow_scope"]
-    granularity = payload.get("granularity")
-    time_scale = payload.get("time_scale")
-    alternative = payload.get("alternative_args")
-    tool_args = payload.get("tool_args")
-
-    def _num(key: str) -> float:
-        value = payload.get(key)
-        return float(value) if isinstance(value, (int, float)) else 0.0
-
-    return PayloadWarning(
-        warning_id=warning_id,
-        tool_name=str(payload.get("tool_name") or "unknown tool"),
-        estimated_mb=_num("estimated_mb"),
-        threshold_mb=_num("threshold_mb"),
-        recommendation=str(payload.get("recommendation") or ""),
-        options=[o for o in options if o in ("proceed", "cancel", "narrow_scope")],
-        tool_args=tool_args if isinstance(tool_args, dict) else {},
-        alternative_args=alternative if isinstance(alternative, dict) else None,
-        granularity=granularity if isinstance(granularity, dict) else None,
-        time_scale=time_scale if isinstance(time_scale, dict) else None,
-        raw=payload,
-    )
+    warnings = [{"text": str(w.get("text") or ""), "hint": w.get("hint") if isinstance(w.get("hint"), str) else None}
+                for w in payload.get("warnings") or [] if isinstance(w, dict) and w.get("text")]
+    return GateRequest(gate_id=gate_id, question=str(payload.get("question") or ""), options=options,
+                       warnings=warnings)
 
 
-# The sheet rides an OPTIONAL payload field; its presence makes the gate card an editable
-# property grid, and a submit-with-edits IS the approval (the server does not re-present it).
+def is_yes_no(request: GateRequest) -> bool:
+    """Whether the gate is the yes/no kind: two buttons rather than a list."""
+    return request.options == ["yes", "no"]
 
 
-@dataclass
-class SourceOptionRow:
-    """One weighed source and the facts it was ranked on."""
-
-    fetcher: str
-    kind: str = ""
-    distance: str = ""
-    resolution: str = ""
-    recency: str = ""
-    datum: str = ""
-    extent: str = ""
-    excluded: str = ""
+def answered_line(request: GateRequest, answer: str) -> str:
+    """The one line a gate folds to once answered."""
+    return f"Answered {answer}." if is_yes_no(request) else f"Chose: {answer}"
 
 
-@dataclass
-class SourceChoiceRow:
-    """The ranked list a matched DATA slot was filled from."""
-
-    slot: str
-    data_class: str = ""
-    rows: list = field(default_factory=list)
-    picked: str = ""
-    sentence: str = ""
-    tie: bool = False
-    loosened: str = ""
-    picked_by_user: bool = False
-
-
-@dataclass
-class ParamRow:
-    """One editable row of a resolved param sheet."""
-
-    name: str
-    value: object = None
-    units: Optional[str] = None
-    desc: str = ""
-    # One word of the server's closed set; empty on a row that is not a filled slot (no chip).
-    origin: str = ""
-    source_badge: str = ""
-    bounds: Optional[tuple] = None
-    editable: bool = True
-    advanced: bool = False
-    group: str = ""
-    note: Optional[str] = None
-    # The ranked list behind a matched DATA slot; None on every other row.
-    choices: Optional[SourceChoiceRow] = None
-    # EXACTLY what this input accepts, as ``(value, label)``; None where the value is typed.
-    options: Optional[list] = None
-    # "required" or "rejected" on a key-ask row, whose value goes to the credential store and never to the server in a reply.
-    secret: str = ""
-
-    @property
-    def is_numeric(self) -> bool:
-        """A bounded row is a MEASUREMENT, so its editor parses numbers.
-        ``bool`` is excluded on purpose: it is an ``int`` in Python, and a flag
-        is not a measurement."""
-        return isinstance(self.value, (int, float)) and not isinstance(self.value, bool)
-
-    @property
-    def label(self) -> str:
-        return f"{self.name} ({self.units})" if self.units else self.name
-
-    def display(self) -> str:
-        """The value as the editor shows it -- never ``None`` spelled out."""
-        if self.value is None:
-            return ""
-        if isinstance(self.value, float):
-            return f"{self.value:g}"
-        if isinstance(self.value, (list, tuple)):
-            return ", ".join(str(v) for v in self.value)
-        return str(self.value)
-
-
-@dataclass
-class ParamSheetRequest:
-    """Parsed ``param_sheet`` (defensive; raw kept)."""
-
-    workflow: str
-    title: str = ""
-    rows: list = field(default_factory=list)
-    raw: dict = field(default_factory=dict)
-
-    @property
-    def basic(self) -> list:
-        return [r for r in self.rows if not r.advanced]
-
-    @property
-    def advanced(self) -> list:
-        return [r for r in self.rows if r.advanced]
-
-
-def parse_param_sheet(payload: dict) -> Optional[ParamSheetRequest]:
-    """Parse the ``param_sheet`` off a payload warning; None when absent OR
-    malformed, so the card falls back to its plain provenance text -- a worse
-    form, never a broken one."""
-    if not isinstance(payload, dict):
-        return None
-    sheet = payload.get("param_sheet")
-    if not isinstance(sheet, dict):
-        return None
-    raw_rows = sheet.get("rows")
-    if not isinstance(raw_rows, list) or not raw_rows:
-        return None
-    rows = [_parse_param_row(r) for r in raw_rows if isinstance(r, dict)]
-    rows = [r for r in rows if r is not None]
-    if not rows:
-        return None
-    return ParamSheetRequest(
-        workflow=str(sheet.get("workflow") or payload.get("tool_name") or "this run"),
-        title=str(sheet.get("title") or ""),
-        rows=rows,
-        raw=sheet,
-    )
-
-
-def _parse_param_row(raw: dict) -> Optional[ParamRow]:
-    name = raw.get("name")
-    if not isinstance(name, str) or not name:
-        return None
-    bounds = raw.get("bounds")
-    pair = None
-    if isinstance(bounds, (list, tuple)) and len(bounds) == 2:
-        try:
-            pair = (float(bounds[0]), float(bounds[1]))
-        except (TypeError, ValueError):
-            pair = None
-    return ParamRow(
-        name=name,
-        value=raw.get("value"),
-        units=raw.get("units") if isinstance(raw.get("units"), str) else None,
-        desc=str(raw.get("desc") or ""),
-        origin=str(raw.get("origin") or ""),
-        source_badge=str(raw.get("source_badge") or ""),
-        bounds=pair,
-        editable=bool(raw.get("editable", True)),
-        advanced=bool(raw.get("advanced")),
-        group=str(raw.get("group") or ""),
-        note=raw.get("note") if isinstance(raw.get("note"), str) else None,
-        choices=_parse_source_choice(raw.get("choices")),
-        options=_parse_options(raw.get("options")),
-        secret=raw.get("secret") if raw.get("secret") in ("required", "rejected") else "",
-    )
-
-
-def _parse_options(raw: object) -> Optional[list]:
-    """The accepted values off the wire as ``(value, label)``;"""
-    if not isinstance(raw, list):
-        return None
-    return [(o.get("value"), str(o.get("label") or o.get("value")))
-            for o in raw if isinstance(o, dict) and "value" in o]
-
-
-def _parse_source_choice(raw: object) -> Optional[SourceChoiceRow]:
-    """The ranked list off the wire, or ``None`` where the row carries none."""
-    if not isinstance(raw, dict) or not raw.get("slot"):
-        return None
-    options = [
-        SourceOptionRow(
-            fetcher=str(row.get("fetcher") or ""),
-            kind=str(row.get("kind") or ""),
-            distance=str(row.get("distance") or ""),
-            resolution=str(row.get("resolution") or ""),
-            recency=str(row.get("recency") or ""),
-            datum=str(row.get("datum") or ""),
-            extent=str(row.get("extent") or ""),
-            excluded=str(row.get("excluded") or ""))
-        for row in (raw.get("rows") or []) if isinstance(row, dict)]
-    return SourceChoiceRow(
-        slot=str(raw.get("slot")), data_class=str(raw.get("data_class") or ""),
-        rows=options, picked=str(raw.get("picked") or ""),
-        sentence=str(raw.get("sentence") or ""), tie=bool(raw.get("tie")),
-        loosened=str(raw.get("loosened") or ""),
-        picked_by_user=bool(raw.get("picked_by_user")))
-
-
-def resolve_param_sheet_edits(rows: list, edited: dict) -> dict:
-    """The ``revised_args`` for a submitted sheet: only the rows that actually
-    MOVED. An unparseable numeric edit is DROPPED, and an unchanged row is not
-    an edit -- sending it would stamp user authorship on an untouched value."""
-    by_name = {r.name: r for r in rows}
-    revised = {}
-    for name, text in (edited or {}).items():
-        row = by_name.get(name)
-        if row is None or not row.editable or row.secret:
-            continue
-        if row.options is not None:
-            if text != row.value and any(text == v for v, _l in row.options):
-                revised[name] = text
-            continue
-        text = "" if text is None else str(text).strip()
-        if text == row.display().strip():
-            continue
-        if row.is_numeric or row.bounds is not None:
-            try:
-                revised[name] = float(text)
-            except (TypeError, ValueError):
-                continue
-        elif text:
-            revised[name] = text
-    return revised
-
-
-def param_sheet_summary(sheet: ParamSheetRequest, revised: dict) -> str:
-    """The folded chip line for an ANSWERED form card. It claims no launch: a
-    run short of ready is answered with the card drawn again, naming why."""
-    if not revised:
-        return f"Run asked with the inputs as shown ({len(sheet.rows)} rows)"
-    return "Inputs sent with edits: " + ", ".join(sorted(revised))
-
-
-def estimate_cells(granularity: dict, chosen_resolution_m: float) -> int:
-    """Projected active cells at ``chosen_resolution_m`` (area-invariant
-    scaling off the suggested rung's authoritative numbers)."""
-    base = granularity.get("estimated_active_cells") or 0
-    suggested = granularity.get("suggested_resolution_m") or 0
-    if chosen_resolution_m <= 0 or suggested <= 0:
-        return int(base)
-    ratio = float(suggested) / float(chosen_resolution_m)
-    return int(round(base * ratio * ratio))
-
-
-def estimate_eta_seconds(granularity: dict, chosen_resolution_m: float) -> float:
-    """Projected solve wall-clock at ``chosen_resolution_m`` (scales with the
-    cell ratio)."""
-    base_cells = granularity.get("estimated_active_cells") or 0
-    base_eta = granularity.get("estimated_solve_seconds") or 0.0
-    if base_cells <= 0:
-        return float(base_eta)
-    cells = estimate_cells(granularity, chosen_resolution_m)
-    return float(base_eta) * (cells / float(base_cells))
-
-
-def estimate_frames(time_scale: dict, interval_min: float, duration_hr: float) -> int:
-    """Projected animation frames -- ``duration_hr*60 / interval`` floored at
-    ``min_interval_min`` and clamped to ``[1, max_frames]``."""
-    floor_min = time_scale.get("min_interval_min") or 1.0
-    if floor_min <= 0:
-        floor_min = 1.0
-    interval = max(float(floor_min), interval_min if interval_min > 0 else float(floor_min))
-    duration = duration_hr if duration_hr > 0 else float(time_scale.get("suggested_duration_hr") or 0)
-    if interval <= 0 or duration <= 0:
-        return 1
-    raw = int(round(duration * 60.0 / interval))
-    max_frames = time_scale.get("max_frames") or 0
-    if max_frames > 0:
-        raw = min(raw, int(max_frames))
-    return max(1, raw)
-
-
-@dataclass
-class GateDecision:
-    """What the card should send: ``decision`` + ``revised_args`` (or an
-    honest refusal when the combination is not allowed by ``options``)."""
-
-    decision: Optional[str]  # "proceed" | "cancel" | "narrow_scope" | None
-    revised_args: Optional[dict]
-    note: str = ""
-
-
-def resolve_gate_decision(
-    warning: PayloadWarning,
-    cancel: bool = False,
-    chosen_resolution_m: Optional[float] = None,
-    duration_hr: Optional[float] = None,
-) -> GateDecision:
-    """Map the card's UI state to the confirmation envelope. Any override
-    becomes ``narrow_scope`` under the EXACT param keys the envelope named."""
-    if cancel:
-        return GateDecision("cancel", None)
-
-    revised: dict = {}
-    g = warning.granularity
-    if g and chosen_resolution_m is not None:
-        suggested = warning.suggested_resolution_m
-        param = g.get("resolution_param")
-        if (
-            isinstance(param, str)
-            and param
-            and suggested is not None
-            and chosen_resolution_m > 0
-            and chosen_resolution_m != suggested
-        ):
-            revised[param] = chosen_resolution_m
-    ts = warning.time_scale
-    if ts:
-        # The CADENCE is not an override: a run sets it by its module's printout-period keyword.
-        duration_param = ts.get("duration_param") or "duration_hr"
-        suggested_duration = ts.get("suggested_duration_hr")
-        if (
-            duration_hr is not None
-            and duration_hr > 0
-            and duration_hr != suggested_duration
-        ):
-            revised[duration_param] = duration_hr
-
-    if revised:
-        if not warning.can_narrow:
-            return GateDecision(
-                None,
-                None,
-                "This warning does not offer narrow_scope; only "
-                + " / ".join(warning.options)
-                + " are allowed.",
-            )
-        return GateDecision("narrow_scope", revised)
-
-    return GateDecision("proceed", None)
-
-
-# The decision rides the ordinary payload-confirmation envelope with ``warning_id`` = ``code_exec_id``.
-# The server fail-closes all but ``proceed``, so the card offers Run and Deny and ``revised_args`` is None.
+# The approval rides the gate-answer envelope with ``gate_id`` = ``code_exec_id``; the server fail-closes all but ``yes``.
 
 
 @dataclass
@@ -455,11 +100,9 @@ def parse_code_exec_request(payload: dict) -> Optional[CodeExecRequest]:
     )
 
 
-def resolve_code_exec_decision(approve: bool) -> GateDecision:
-    """Map the card's Run or Deny click to the confirmation envelope.
-    ``revised_args`` is ALWAYS None: proceed and cancel forbid it, and
-    ``narrow_scope`` is never offered here."""
-    return GateDecision("proceed" if approve else "cancel", None)
+def resolve_code_exec_decision(approve: bool) -> str:
+    """Map the card's Run or Deny click to the gate-answer: ``yes`` or ``no``."""
+    return "yes" if approve else "no"
 
 
 # Candidates arrive ranked best-first and MAY be empty on a retrieval degrade (free text and
@@ -568,57 +211,6 @@ def tool_choice_summary(tool_name: Optional[str], free_text: Optional[str]) -> s
     if free_text:
         return "sent guidance to the agent"
     return "agent decided"
-
-
-def summary_lines(warning: PayloadWarning) -> list:
-    """The card's body lines. Every number is a structured envelope field,
-    never re-derived from prose."""
-    lines = [
-        f"Tool: {warning.tool_name}",
-        (
-            f"Estimated response ~{warning.estimated_mb:g} MB "
-            f"(warning threshold {warning.threshold_mb:g} MB)"
-        ),
-    ]
-    if warning.recommendation:
-        lines.append(warning.recommendation)
-    g = warning.granularity
-    if g:
-        suggested = warning.suggested_resolution_m
-        if suggested is not None:
-            cells = g.get("estimated_active_cells")
-            eta = g.get("estimated_solve_seconds")
-            vcpus = g.get("vcpus")
-            bits = [f"Suggested resolution {suggested:g} m"]
-            if isinstance(cells, (int, float)):
-                bits.append(f"~{int(cells):,} cells")
-            if isinstance(eta, (int, float)):
-                bits.append(f"est ~{eta:g}s")
-            if isinstance(vcpus, (int, float)) and vcpus >= 1:
-                cores = int(vcpus)
-                bits.append(f"{cores} core" + ("s" if cores > 1 else ""))
-            lines.append(", ".join(bits))
-        reason = g.get("reason")
-        if reason:
-            lines.append(str(reason))
-        if g.get("coarsened"):
-            lines.append(
-                "Note: the suggestion is COARSER than requested (cell cap)."
-            )
-    ts = warning.time_scale
-    if ts:
-        interval = ts.get("suggested_interval_min")
-        duration = ts.get("suggested_duration_hr")
-        frames = ts.get("estimated_frame_count")
-        if isinstance(interval, (int, float)) and isinstance(duration, (int, float)):
-            line = f"Animation: ~{interval:g} min/frame over {duration:g} h"
-            if isinstance(frames, (int, float)):
-                line += f" (~{int(frames)} frames)"
-            lines.append(line)
-        reason = ts.get("reason")
-        if reason:
-            lines.append(str(reason))
-    return lines
 
 
 # The outcome of the session-run code, joined to its approving card by ``code_exec_id``; the status is never dressed up.

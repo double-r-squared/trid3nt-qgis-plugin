@@ -68,7 +68,6 @@ __all__ = [
     "run_server",
     "SessionState",
     "_invoke_tool_via_emitter",
-    "_maybe_gate_on_payload_warning",
     "get_persistence",
     "set_persistence",
     "_emit_case_list",

@@ -8,10 +8,8 @@ from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
 from trid3nt_contracts.common import Origin
-from trid3nt_contracts.payload_warning import ParamSheetRow
 
 from ....runtime.module import Output
-from ....runtime.review import _group
 from ....runtime.sheet import Filled, Provenance, Sheet, _placed, complete, filled_by
 from .module import PROCESSORS, fits_the_box
 
@@ -122,71 +120,6 @@ class TelemacSheet(Sheet):
                      for token, row in wrapper.table(under).items()
                      if token not in wrapper.LISTING and token != wrapper.TRACER]
         return tuple(rows)
-
-    def engine_rows(self) -> tuple[list[ParamSheetRow], set[str]]:
-        """The card's engine sections: what each coupled deck states and what each deck writes, and the printouts keyword each deck generates."""
-        return (_coupled_rows(self) + _written_rows(self),
-                {body.PRINTOUTS for body, _, _ in _decks(self)})
-
-
-def _decks(sheet: TelemacSheet) -> list[tuple[Any, list[str], Mapping[str, Any]]]:
-    """Every body this run writes a deck for, its tracers, and what that deck states - the row a variable's condition is read against."""
-    from . import wrapper_for
-
-    return ([(sheet.body, [row.name for row in sheet.tracers], sheet.stated())]
-            + [(wrapper_for(body["module"]), [], dict(body.get("slots") or {}))
-               for body in sheet.coupled])
-
-
-def _coupled_rows(sheet: TelemacSheet) -> list[ParamSheetRow]:
-    """What each COUPLED deck of this run states, one group per deck in deck order.
-    Read against that module's own dictionary, so the row carries its unit and bounds and the group names the body (two modules may spell one keyword).
-    Not editable: the review's own filter answers for the carrier's sheet."""
-    from . import wrapper_for
-
-    rows = []
-    for body in sheet.coupled:
-        module = body["module"]
-        wrapper = wrapper_for(module)
-        user = set(body.get("stated", ()))
-        for identifier, value in body["slots"].items():
-            # KEYWORDS ONLY: a coupled body holds composites unexpanded until the serializer fills it, and a composite has no unit or range.
-            slot = wrapper.MODULE_INPUT.get(identifier)
-            if slot is None or value is None:
-                continue
-            rows.append(ParamSheetRow(
-                name=f"{module}.{identifier}",
-                value=value if isinstance(value, (int, float, str, bool, list))
-                else str(value),
-                desc=slot.desc[:512],
-                origin=(Origin.USER if identifier in user
-                        else Origin.DERIVED if identifier in body.get("derived", ())
-                        else Origin.TEMPLATE),
-                units=slot.unit or None, bounds=slot.whole_bounds,
-                editable=False, group=f"{module}: {_group(slot)}",
-                source_badge=(f"stated on this run as {module}: {slot.keyword}"
-                              if identifier in user
-                              else "read off this run's inputs"
-                              if identifier in body.get("derived", ())
-                              else f"the {module} deck this run couples")))
-    return rows
-
-
-def _written_rows(sheet: TelemacSheet) -> list[ParamSheetRow]:
-    """What each deck of this run WRITES, expanded, in the module's own order.
-    Generated from the module's table, so the card states it rather than reading a slot nobody filled."""
-    rows = []
-    for body, tracers, stated in _decks(sheet):
-        if not body.PRINTOUTS:
-            continue
-        slot = body.slot(body.PRINTOUTS)
-        table = body.table(stated)
-        rows.append(ParamSheetRow(
-            name=f"{body.MODULE}.{slot.identifier}",
-            value=[table[token].name for token in body.written(stated)] + tracers,
-            desc=slot.desc[:512], editable=False, group=_group(slot),
-            source_badge=f"the {body.MODULE} module's own variable table"))
-    return rows
 
 
 def _coupled_filled(content: Mapping[str, Any],

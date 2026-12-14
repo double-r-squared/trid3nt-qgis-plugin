@@ -39,7 +39,7 @@ def test_every_span_stating_template_lists_the_reach_with_its_own_default(name, 
 def test_a_template_stating_no_span_whose_seed_may_stand_in_a_river_lists_the_reach_as_asked():
     workflow = TEMPLATE_ENTRIES["telemac3d_stratified_flow"].fn.workflow
     reach = next(r for r in workflow.inputs if r.name == REACH_LENGTH.name)
-    assert reach.stated_only and "states none, so a run on a river asks for it" in reach.desc
+    assert reach.stated_only and "states none, so a run on a river refuses REACH_LENGTH_UNSTATED" in reach.desc
     _workflow, row = _row("telemac3d_stratified_flow")
     assert _span_km(_Env(data={}, run={}), row) is None
     assert _span_km(_Env(data={}, run={"reach_length_km": 4.0}), row) == 4.0

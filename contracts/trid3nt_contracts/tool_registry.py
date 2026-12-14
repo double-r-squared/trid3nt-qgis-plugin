@@ -50,18 +50,6 @@ class AtomicToolMetadata(ContractModel):
     #: Derived from ``ttl_class``: every class but ``live-no-cache`` is cached; stated, it must agree.
     cacheable: bool | None = None
 
-    payload_mb_estimator_name: str | None = Field(
-        default=None,
-        description=(
-            "Optional reference (Python identifier) to a callable in the tool "
-            "module's ``__init__`` that estimates expected payload MB given "
-            "the tool's args. The callable signature is "
-            "``estimate_payload_mb(**args) -> float``. The chat-warning system "
-            "(``tool-payload-warning`` envelope) reads this metadata to decide "
-            "when to gate a large fetch behind explicit user confirmation."
-        ),
-    )
-
     engine: str | None = Field(default=None, description="Owning engine slug, when declared.")
     tier: EngineTier = Field(default="general", description="A general tool or a template.")
 

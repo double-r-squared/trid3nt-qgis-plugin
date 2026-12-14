@@ -6,7 +6,7 @@ import asyncio
 import logging
 from pydantic import ValidationError
 from trid3nt_contracts.case import CaseCommandEnvelopePayload
-from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload
+from trid3nt_contracts.gate import GateAnswerPayload
 from trid3nt_contracts.processing_contracts import ProcessingResponsePayload
 from trid3nt_contracts.secrets import SecretAddEnvelopePayload
 from trid3nt_contracts.ws import CancelPayload, ErrorPayload, LayerResponsePayload, SessionResumePayload, UserMessagePayload
@@ -302,43 +302,33 @@ def _make_handler(settings: ModelSettings):
                             except (asyncio.CancelledError, asyncio.TimeoutError):
                                 pass
 
-                    elif msg_type == "tool-payload-confirmation":
-                        # Route the confirmation to the paused dispatch. The
-                        # envelope is validated here, so a malformed payload
-                        # cannot poison the future.
+                    elif msg_type == "gate-answer":
+                        # Route the answer to the paused gate. The envelope is validated here, so a malformed
+                        # payload cannot poison the future.
                         try:
-                            conf = (
-                                PayloadConfirmationEnvelopePayload.model_validate(
-                                    payload_dict
-                                )
-                            )
+                            conf = GateAnswerPayload.model_validate(payload_dict)
                         except ValidationError as ve:
                             await _send_error(
                                 websocket,
                                 state.session_id,
                                 "TOOL_PARAMS_INVALID",
-                                f"tool-payload-confirmation invalid: {ve.errors()[0]['msg']}",
+                                f"gate-answer invalid: {ve.errors()[0]['msg']}",
                             )
                             continue
-                        # Resolve through the SESSION-scoped registry: the gate
-                        # may have been registered on a sibling connection of
-                        # this same session.
-                        if not _PENDING_CONFIRMATIONS.resolve(
-                            state.session_id, conf.warning_id, conf
-                        ):
+                        # Resolve through the SESSION-scoped registry: the gate may have been shown on a sibling
+                        # connection of this same session.
+                        if not _PENDING_CONFIRMATIONS.resolve(state.session_id, conf.gate_id, conf):
                             logger.warning(
-                                "tool-payload-confirmation for unknown/closed "
-                                "warning_id=%s session=%s",
-                                conf.warning_id,
+                                "gate-answer for unknown/closed gate_id=%s session=%s",
+                                conf.gate_id,
                                 state.session_id,
                             )
                             continue
                         logger.info(
-                            "tool-payload-confirmation accepted session=%s "
-                            "warning_id=%s decision=%s",
+                            "gate-answer accepted session=%s gate_id=%s answer=%s",
                             state.session_id,
-                            conf.warning_id,
-                            conf.decision,
+                            conf.gate_id,
+                            conf.answer,
                         )
 
                     elif msg_type == "processing-response":

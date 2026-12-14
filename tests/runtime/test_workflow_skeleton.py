@@ -217,32 +217,6 @@ def test_a_stated_seated_input_reaches_the_sheet_as_the_users():
     assert sheet["vertical_frame"].origin == "user"
 
 
-def test_a_param_edited_on_the_review_card_is_what_the_run_records():
-    """The record and the provenance are read after the launch, so a value a
-    person changed on the card is written as the user's and never as the
-    template's starting one."""
-    import asyncio
-
-    from trid3nt.runtime import RunResult
-    from trid3nt.runtime.fill import Fill, fill
-    from trid3nt.engines.telemac.workflow import _seat_on
-
-    class Edited(_Stub):
-        async def launch(self, state):
-            _seat_on(state.env)({"rate": 9.0})
-            return RunResult(value=_Layer())
-
-    wf = Edited(metadata=_metadata("skeleton_probe"), template=_module(lambda o: ()),
-                inputs=(Input(name="rate", desc="a rate", default=6.0, bounds=(0.0, 60.0)),))
-
-    async def _run():
-        return await wf._launched(await fill(Fill(workflow=wf), {}))
-
-    run = asyncio.run(_run())
-    row, entry = run.inputs["rate"], run.entries[0]
-    assert (row.value, row.origin, entry.value, entry.basis) == (9.0, "user", 9.0, "user")
-
-
 # --- (4) a chart builder is the function, with no string fallback ----------- #
 
 

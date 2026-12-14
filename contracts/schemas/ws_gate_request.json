@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "GateWarning": {
+      "additionalProperties": false,
+      "description": "Something noticed on the way to the gate: shown above the question, never a reason to stop.",
+      "properties": {
+        "hint": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hint"
+        },
+        "text": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "GateWarning",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "``gate-request``: a question the person answers yes/no or by one of a list.",
+  "properties": {
+    "envelope_type": {
+      "const": "gate-request",
+      "default": "gate-request",
+      "title": "Envelope Type",
+      "type": "string"
+    },
+    "gate_id": {
+      "title": "Gate Id",
+      "type": "string"
+    },
+    "options": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Options",
+      "type": "array"
+    },
+    "question": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "ttl_seconds": {
+      "default": 300,
+      "minimum": 1,
+      "title": "Ttl Seconds",
+      "type": "integer"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/GateWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "gate_id",
+    "question",
+    "options"
+  ],
+  "title": "GateRequestPayload",
+  "type": "object"
+}

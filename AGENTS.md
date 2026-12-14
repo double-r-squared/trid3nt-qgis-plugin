@@ -106,9 +106,10 @@ feature you touch before writing code.
    emitted - one registry, never two. Cadence is the module's own
    printout-period KEYWORD, stated by each deck as its opinion and
    overridden by the user under that name, and failure retracts
-   nothing. Gates are DECLARED (GateSpec metadata + pure estimate/pin
-   providers owned by the engine). Hand-wired emission or gating in a
-   composer is a defect.
+   nothing. Gates are few and generic: the run gate answers yes/no and
+   a ranked list is a choice; everything else is a warning (fed forward
+   to the next gate) or a refusal (a typed error with a hint).
+   Hand-wired emission or gating in a composer is a defect.
 
 9. NEVER INVENT THE WORLD. No demo/synthetic physics baked into
    product code - a physics-consequential value with no real data

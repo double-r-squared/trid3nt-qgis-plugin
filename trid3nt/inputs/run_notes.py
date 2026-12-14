@@ -45,16 +45,18 @@ def drain_notes(token: contextvars.Token) -> list[str]:
     return list(notes)
 
 
-#: What the cut covers (share of water and land painted, what nothing measured); the card reads it before the solve, the journal after.
+#: What the cut covers (share of water and land painted, what nothing measured); the run restates it on its record.
 _COVERAGE: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar(
     "trid3nt_run_coverage", default=None)
 
 
 def cut_coverage(text: str) -> None:
-    """State what the cut covers, on the journal AND on the run's own card."""
-    journal_note(text)
+    """State what the cut covers: a warning, so it is on the journal AND shown with the run gate before the solve."""
+    from trid3nt.inputs.review import warn
+
+    warn(text)
     covered = _COVERAGE.get()
-    # A card edit stages the run again, which says the same line again.
+    # A re-plan stages the run again, which says the same line again.
     if covered is not None and str(text) not in covered:
         covered.append(str(text))
 

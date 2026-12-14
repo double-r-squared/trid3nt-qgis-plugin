@@ -229,14 +229,9 @@ class AgentWorker(QObject):
             return self.client.request_case_list_refresh()
         return False
 
-    def confirm_payload(
-        self,
-        warning_id: str,
-        decision: str = "proceed",
-        revised_args: Optional[dict] = None,
-    ) -> None:
+    def answer_gate(self, gate_id: str, answer: str) -> None:
         if self.client is not None:
-            self.client.confirm_payload(warning_id, decision, revised_args)
+            self.client.answer_gate(gate_id, answer)
 
     def push_secret(self, provider_id: str, key_value: str) -> None:
         if self.client is not None:
@@ -390,14 +385,9 @@ class AgentBridge(QObject):
             return self._worker.refresh_case_list()
         return False
 
-    def confirm_payload(
-        self,
-        warning_id: str,
-        decision: str = "proceed",
-        revised_args: Optional[dict] = None,
-    ) -> None:
+    def answer_gate(self, gate_id: str, answer: str) -> None:
         if self._worker is not None:
-            self._worker.confirm_payload(warning_id, decision, revised_args)
+            self._worker.answer_gate(gate_id, answer)
 
     def push_secret(self, provider_id: str, key_value: str) -> None:
         if self._worker is not None:

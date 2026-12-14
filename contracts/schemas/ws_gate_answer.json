@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "description": "``gate-answer``: the reply that closes a paused gate; ``answer`` is one of the request's options.",
+  "properties": {
+    "answer": {
+      "minLength": 1,
+      "title": "Answer",
+      "type": "string"
+    },
+    "envelope_type": {
+      "const": "gate-answer",
+      "default": "gate-answer",
+      "title": "Envelope Type",
+      "type": "string"
+    },
+    "gate_id": {
+      "title": "Gate Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "gate_id",
+    "answer"
+  ],
+  "title": "GateAnswerPayload",
+  "type": "object"
+}

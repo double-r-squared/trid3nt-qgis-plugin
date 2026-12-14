@@ -9,7 +9,7 @@ from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.sources._fetch_common import KeyAskError, UpstreamAPIError
+from trid3nt.sources._fetch_common import UpstreamAPIError
 from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
 from trid3nt_harness.tools.tool_arg_normalizer import autofill_missing_bbox, normalize_args
 from trid3nt.render.emission import bind_turn_case
@@ -21,16 +21,15 @@ from trid3nt_server.server.config import _env_flag
 from trid3nt_server.server.dispatch.aoi import pin_case_aoi_from_solve
 from trid3nt_server.server.dispatch.persist import _VALID_ERROR_CODES, _persist_chart_record, _persist_chat_turn, _persist_tool_card
 from trid3nt_server.server.dispatch.results import _run_to_completion_shielded
-from trid3nt_harness.inputs.gate.cards.key_ask import ask_for_key
 from trid3nt.credentials.resolver import bind_session, unbind_session
-from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError, PayloadWarningCancelledError, UserDeclinedError
+from trid3nt_harness.inputs.gate.errors import UserDeclinedError
 from trid3nt_server.server.errors import ToolNotFoundError
 from trid3nt_server.server.session.case_state import _persist_case_layer_handles, _persist_case_loaded_layers, _turn_case_bbox, _turn_case_id
 from trid3nt_server.server.session.state import SessionState
 from trid3nt.inputs.extent import as_bbox
 from trid3nt_server.server.spatial import _last_zoom_to_bbox
 from trid3nt_server.server.turn.wire import _emit_turn_complete, _send_error
-from typing import Any, Awaitable, Callable
+from typing import Any
 from websockets.asyncio.server import ServerConnection
 
 logger = logging.getLogger("trid3nt_server.server")
@@ -273,10 +272,6 @@ async def _invoke_tool_via_emitter(
 
 async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry: Any, params: dict) -> Any:
     """Apply the dispatch gates and emit transitions for a resolved entry or tool."""
-    from trid3nt_harness.inputs.gate.confirm import (
-        _maybe_gate_on_payload_warning,
-    )
-
     tool_name = entry.metadata.name
     _ensure_emitter(websocket, state)
 
@@ -284,30 +279,6 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
     # rewrite ``params``: the early input-only frame's args must equal the completion
     # frame's, so the card shows the same input the model sent both live and at completion.
     _original_tool_args = dict(params)
-
-    async def _through_gate(
-        gate: Awaitable[tuple[bool, dict]],
-        decline: Callable[[dict], BaseException],
-    ) -> dict:
-        # Returns the approved params. Either refusal still gets a CARD: the step is minted and
-        # ended through the emitter (DECLINED -> cancelled, unanswered -> failed). The trailing
-        # raise keeps the gate FAIL-CLOSED even if the emitter returned instead of re-raising.
-        try:
-            should_run, effective = await gate
-        except GateConfirmationTimeoutError as expired:
-            refusal: BaseException = expired
-        else:
-            if should_run:
-                return effective
-            refusal = decline(effective)
-
-        async def _refuse() -> Any:
-            raise refusal
-
-        await state.emitter.emit_tool_call(
-            name=entry.metadata.name, tool_name=tool_name, invoke=_refuse
-        )
-        raise refusal
 
     # Bind this dispatch to the turn's Case ONCE, up front. The .qgs routing, tool-card persist, and
     # layer attribution below all use this capture -- a mid-dispatch ``case-command(select)`` must
@@ -319,15 +290,6 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
     # to the emission seam through ``current_turn_case()``, not through params.
     if "case_id" in params:
         params = {k: v for k, v in params.items() if k != "case_id"}
-
-    # Payload-warning gate. When the tool declares a ``payload_mb_estimator_name`` and the estimate
-    # exceeds the warning threshold, emit ``tool-payload-warning`` and await
-    # ``tool-payload-confirmation``. A cancel raises PayloadWarningCancelledError (non-retryable) so the model
-    # reads a DECLINED result naming the card instead of an uninterpretable no_result.
-    params = await _through_gate(
-        _maybe_gate_on_payload_warning(websocket, state, tool_name, params),
-        lambda _approved: PayloadWarningCancelledError(tool_name),
-    )
 
     # Centralized kwarg sweep: the model routinely invents kwargs that don't exist on our tools
     # (``run_name``, ``scenario_id``, ``return_period_years`` when the tool accepts
@@ -469,16 +431,11 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
                 out = entry.fn(**params)
             return _restamp(await out) if asyncio.iscoroutine(out) else _restamp(out)
 
-        # A keyed fetch reads the key of the session it runs for; one the provider asks for is asked of the
-        # person on a card and the call runs once more, never through the model.
+        # A keyed fetch reads the key of the session it runs for; one the provider asks for refuses KEY_REQUIRED
+        # (or KEY_REJECTED) naming the key and the plugin's Settings.
         session_token = bind_session(state.session_id)
         try:
-            try:
-                return await _call()
-            except KeyAskError as asked:
-                if not await ask_for_key(tool_name, asked, emitter=state.emitter):
-                    raise
-                return await _call()
+            return await _call()
         finally:
             unbind_session(session_token)
 

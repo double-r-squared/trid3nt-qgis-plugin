@@ -12,12 +12,12 @@ from typing import Dict, List, Optional, Tuple
 from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
@@ -835,15 +835,14 @@ class _AssistantEntry:
 
 
 class GateCard(QFrame):
-    """Inline confirmation card for one ``tool-payload-warning``: the honest
-    envelope numbers, the granularity ladder and time scale when they ride
-    along, and Proceed or Cancel."""
+    """The one gate widget: the warnings above the question, then the question's options - yes/no as two buttons, a
+    list as a list to choose from. It locks after exactly one answer and folds to a one-line chip."""
 
-    def __init__(self, warning: gate.PayloadWarning, on_decide, parent=None):
+    def __init__(self, request: gate.GateRequest, on_answer, parent=None):
         super().__init__(parent)
-        self._warning = warning
-        self._on_decide = on_decide
-        self._decided: Optional[str] = None
+        self._request = request
+        self._on_answer = on_answer
+        self._answered: Optional[str] = None
         self.setObjectName("gatecard")  # scope the fill; no text highlight
         self.setStyleSheet(_GATE_CARD_STYLE)
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -852,7 +851,7 @@ class GateCard(QFrame):
         outer.setContentsMargins(8, 6, 8, 6)
         outer.setSpacing(3)
 
-        # The collapsed one-line summary, shown once answered; "show details" re-expands ``self._body`` read-only (see ``_commit``).
+        # The collapsed one-line summary, shown once answered; "show details" re-expands ``self._body`` read-only.
         summary_row = QHBoxLayout()
         self.summary_lbl = _label("", _GATE_TITLE_STYLE, wrap=True)
         summary_row.addWidget(self.summary_lbl, 1)
@@ -867,163 +866,56 @@ class GateCard(QFrame):
         self._summary_container.setVisible(False)
         outer.addWidget(self._summary_container)
 
-        # The full card content, hidden behind the summary once answered.
         self._body = QWidget()
         lay = QVBoxLayout(self._body)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(3)
         outer.addWidget(self._body)
 
-        title = "Confirm run settings" if warning.granularity else "Large response expected"
-        title_lbl = _label(title, _GATE_TITLE_STYLE)
-        lay.addWidget(title_lbl)
-        _case_diff(lay, warning)
+        for warning in request.warnings:
+            text = warning["text"] + (f" ({warning['hint']})" if warning.get("hint") else "")
+            lay.addWidget(_label(f"Note: {text}", _GATE_NOTE_STYLE, wrap=True))
+        lay.addWidget(_label(request.question, _GATE_BODY_STYLE, wrap=True))
 
-        for line in gate.summary_lines(warning):
-            lbl = _label(line, _GATE_BODY_STYLE, wrap=True)
-            lay.addWidget(lbl)
-
-        self.res_combo: Optional[QComboBox] = None
-        self.res_estimate_lbl: Optional[QLabel] = None
-        rungs = warning.resolution_choices
-        suggested = warning.suggested_resolution_m
-        if warning.granularity and suggested is not None:
-            if suggested not in rungs:
-                rungs = sorted(set(rungs) | {suggested})
+        self.option_buttons: List[QPushButton] = []
+        self.option_list: Optional[QListWidget] = None
+        self.choose_btn: Optional[QPushButton] = None
+        if gate.is_yes_no(request):
             row = QHBoxLayout()
-            row.addWidget(_label("Resolution:", _GATE_BODY_STYLE))
-            self.res_combo = QComboBox()
-            for rung in rungs:
-                label = f"{rung:g} m" + (" (suggested)" if rung == suggested else "")
-                self.res_combo.addItem(label, rung)
-            self.res_combo.setCurrentIndex(rungs.index(suggested))
-            self.res_combo.currentIndexChanged.connect(self._refresh_estimates)
-            row.addWidget(self.res_combo)
-            self.res_estimate_lbl = _label("", _GATE_NOTE_STYLE)
-            row.addWidget(self.res_estimate_lbl, 1)
+            row.addStretch(1)
+            for option in request.options:
+                button = QPushButton(option.capitalize())
+                button.clicked.connect(lambda _checked=False, answer=option: self._answer(answer))
+                row.addWidget(button)
+                self.option_buttons.append(button)
+            lay.addLayout(row)
+        else:
+            self.option_list = QListWidget()
+            self.option_list.addItems(request.options)
+            self.option_list.setCurrentRow(0)
+            self.option_list.setMaximumHeight(160)
+            lay.addWidget(self.option_list)
+            row = QHBoxLayout()
+            row.addStretch(1)
+            self.choose_btn = QPushButton("Choose")
+            self.choose_btn.clicked.connect(self._choose)
+            row.addWidget(self.choose_btn)
             lay.addLayout(row)
 
-        self.interval_edit: Optional[QLineEdit] = None
-        self.duration_edit: Optional[QLineEdit] = None
-        self.frames_lbl: Optional[QLabel] = None
-        ts = warning.time_scale
-        if ts:
-            row = QHBoxLayout()
-            row.addWidget(_label("Frame every", _GATE_BODY_STYLE))
-            self.interval_edit = QLineEdit(f"{ts.get('suggested_interval_min') or 0:g}")
-            self.interval_edit.setMaximumWidth(56)
-            self.interval_edit.textChanged.connect(self._refresh_estimates)
-            row.addWidget(self.interval_edit)
-            row.addWidget(_label("min over", _GATE_BODY_STYLE))
-            self.duration_edit = QLineEdit(f"{ts.get('suggested_duration_hr') or 0:g}")
-            self.duration_edit.setMaximumWidth(56)
-            self.duration_edit.textChanged.connect(self._refresh_estimates)
-            row.addWidget(self.duration_edit)
-            row.addWidget(_label("h", _GATE_BODY_STYLE))
-            self.frames_lbl = _label("", _GATE_NOTE_STYLE)
-            row.addWidget(self.frames_lbl, 1)
-            lay.addLayout(row)
+    def _choose(self) -> None:
+        item = self.option_list.currentItem() if self.option_list is not None else None
+        if item is not None:
+            self._answer(item.text())
 
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        self.proceed_btn = QPushButton("Proceed")
-        self.proceed_btn.clicked.connect(self._proceed)
-        btn_row.addWidget(self.proceed_btn)
-        self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.clicked.connect(self._cancel)
-        btn_row.addWidget(self.cancel_btn)
-        lay.addLayout(btn_row)
-
-        self.result_lbl = _label("", _GATE_NOTE_STYLE)
-        self.result_lbl.setVisible(False)
-        lay.addWidget(self.result_lbl)
-
-        self._refresh_estimates()
-
-    def _chosen_resolution(self) -> Optional[float]:
-        if self.res_combo is None:
-            return None
-        value = self.res_combo.currentData()
-        return float(value) if isinstance(value, (int, float)) else None
-
-    def _edited_float(self, edit: Optional[QLineEdit]) -> Optional[float]:
-        if edit is None:
-            return None
-        try:
-            value = float(edit.text())
-        except (TypeError, ValueError):
-            return None
-        return value if value > 0 else None
-
-    def _refresh_estimates(self, *_args) -> None:
-        w = self._warning
-        chosen = self._chosen_resolution()
-        if w.granularity and chosen and self.res_estimate_lbl is not None:
-            cells = gate.estimate_cells(w.granularity, chosen)
-            eta = gate.estimate_eta_seconds(w.granularity, chosen)
-            self.res_estimate_lbl.setText(f"~{cells:,} cells, est ~{eta:.0f}s")
-        if w.time_scale and self.frames_lbl is not None:
-            interval = self._edited_float(self.interval_edit) or 0.0
-            duration = self._edited_float(self.duration_edit) or 0.0
-            frames = gate.estimate_frames(w.time_scale, interval, duration)
-            self.frames_lbl.setText(f"~{frames} frames")
-        # Proceed stays enabled only when the choice maps to a decision the envelope allows.
-        if self._decided is None:
-            decision = self._current_decision()
-            self.proceed_btn.setEnabled(decision.decision is not None)
-            self.proceed_btn.setToolTip(decision.note or "")
-
-    def _current_decision(self) -> gate.GateDecision:
-        return gate.resolve_gate_decision(
-            self._warning,
-            cancel=False,
-            chosen_resolution_m=self._chosen_resolution(),
-            duration_hr=self._edited_float(self.duration_edit),
-        )
-
-    def _proceed(self) -> None:
-        decision = self._current_decision()
-        if decision.decision is None:
-            self.result_lbl.setText(decision.note)
-            self.result_lbl.setVisible(True)
-            return
-        self._commit(decision)
-
-    def _cancel(self) -> None:
-        self._commit(gate.resolve_gate_decision(self._warning, cancel=True))
-
-    def _commit(self, decision: gate.GateDecision) -> None:
-        if self._decided is not None:
+    def _answer(self, answer: str) -> None:
+        if self._answered is not None:
             return  # locked -- a gate is answered exactly once
-        self._decided = decision.decision
-        self._on_decide(self._warning.warning_id, decision.decision, decision.revised_args)
-        for widget in (self.proceed_btn, self.cancel_btn, self.res_combo,
-                       self.interval_edit, self.duration_edit):
+        self._answered = answer
+        self._on_answer(self._request.gate_id, answer)
+        for widget in (*self.option_buttons, self.option_list, self.choose_btn):
             if widget is not None:
                 widget.setEnabled(False)
-        summary = {
-            "proceed": "Confirmed -- proceeding.",
-            "cancel": "Cancelled.",
-            "narrow_scope": f"Confirmed with overrides: {decision.revised_args}",
-        }.get(decision.decision or "", "")
-        self.result_lbl.setText(summary)
-        self.result_lbl.setVisible(True)
-        self._collapse()
-
-    def _collapse(self) -> None:
-        """Fold to a single amber summary line once answered."""
-        chosen = self._chosen_resolution()
-        if self._decided == "proceed" and chosen is not None:
-            line = f"Resolution gate: proceeded at {chosen:g} m"
-        elif self._decided == "proceed":
-            line = "Resolution gate: proceeded"
-        elif self._decided == "cancel":
-            line = "Resolution gate: cancelled"
-        elif self._decided == "narrow_scope":
-            line = "Resolution gate: proceeded with overrides"
-        else:
-            line = f"Resolution gate: {self._decided or 'answered'}"
-        self.summary_lbl.setText(line)
+        self.summary_lbl.setText(gate.answered_line(self._request, answer))
         self._summary_container.setVisible(True)
         self._body.setVisible(False)
         self.details_toggle.setChecked(False)
@@ -1126,16 +1018,16 @@ class CodeExecCard(QFrame):
     def _deny(self) -> None:
         self._commit(gate.resolve_code_exec_decision(False))
 
-    def _commit(self, decision: gate.GateDecision) -> None:
+    def _commit(self, answer: str) -> None:
         if self._decided is not None:
             return  # locked -- a gate is answered exactly once
-        self._decided = decision.decision
-        self._on_decide(self._request.code_exec_id, decision.decision)
+        self._decided = answer
+        self._on_decide(self._request.code_exec_id, answer)
         for widget in (self.run_btn, self.deny_btn):
             widget.setEnabled(False)
         self.result_lbl.setText(
             "Approved -- running the code."
-            if decision.decision == "proceed"
+            if answer == "yes"
             else "Denied -- the code will not run."
         )
         self.result_lbl.setVisible(True)
@@ -1148,7 +1040,7 @@ class CodeExecCard(QFrame):
         (buttons already disabled) so "show details" can re-expand a read-only view."""
         self.summary_lbl.setText(
             "Code run: approved"
-            if self._decided == "proceed"
+            if self._decided == "yes"
             else "Code run: denied"
         )
         self._summary_container.setVisible(True)
@@ -1162,7 +1054,7 @@ class CodeExecCard(QFrame):
         """Fold the run OUTCOME into this card. The chip carries the HONEST
         terminal status -- a blocked or timed-out run is never dressed up as
         ok. A NO-OP on a denied card: the deny chip stands."""
-        if self._decided != "proceed":
+        if self._decided != "yes":
             return
         self.summary_lbl.setText(gate.code_exec_result_chip(result))
         for line in gate.code_exec_result_lines(result):
@@ -1572,244 +1464,3 @@ class SimCard(QFrame):
         # Live at ANY time: a RUNNING card can be folded.
         self._body.setVisible(checked)
         self.details_toggle.setText("hide details" if checked else "show details")
-
-
-def _case_diff(layout: QVBoxLayout, warning: gate.PayloadWarning) -> None:
-    diff = warning.raw.get("script_diff")
-    if not isinstance(diff, str) or not diff:
-        return
-    view = QPlainTextEdit()
-    view.setReadOnly(True)
-    view.setAccessibleName("case.py changes")
-    view.setPlainText(diff)
-    view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-    view.setMaximumHeight(180)
-    layout.addWidget(view)
-
-
-class FormCard(QFrame):
-    """The declarative FORM gate: the resolved param sheet, editable in place,
-    each row badged with where its value came from. SUBMIT IS THE APPROVAL, so
-    an empty edit set approves rather than revises."""
-
-    def __init__(self, warning: gate.PayloadWarning, sheet: gate.ParamSheetRequest,
-                 on_decide, on_secret=None, parent=None):
-        super().__init__(parent)
-        self._warning = warning
-        self._sheet = sheet
-        self._on_decide = on_decide
-        # ``on_secret(name, value)`` takes a typed key to the credential store; the reply never carries it.
-        self._on_secret = on_secret
-        self._decided: Optional[str] = None
-        self._editors: Dict[str, QWidget] = {}
-        self.setObjectName("formcard")  # scope the fill to the frame
-        self.setStyleSheet(_FORM_CARD_STYLE)
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(8, 6, 8, 6)
-        outer.setSpacing(3)
-
-        # Collapsed summary (hidden until answered) + "show details".
-        summary_row = QHBoxLayout()
-        self.summary_lbl = _label("", _FORM_TITLE_STYLE, wrap=True)
-        summary_row.addWidget(self.summary_lbl, 1)
-        self.details_toggle = QPushButton("show details")
-        self.details_toggle.setFlat(True)
-        self.details_toggle.setCheckable(True)
-        self.details_toggle.setStyleSheet(_THINKING_TOGGLE_STYLE)
-        self.details_toggle.clicked.connect(self._toggle_details)
-        summary_row.addWidget(self.details_toggle)
-        self._summary_container = QWidget()
-        self._summary_container.setLayout(summary_row)
-        self._summary_container.setVisible(False)
-        outer.addWidget(self._summary_container)
-
-        self._body = QWidget()
-        lay = QVBoxLayout(self._body)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(3)
-        outer.addWidget(self._body)
-
-        title_lbl = _label(sheet.title or f"Review the inputs for {sheet.workflow}",
-                           _FORM_TITLE_STYLE, wrap=True)
-        lay.addWidget(title_lbl)
-
-        _case_diff(lay, warning)
-        lay.addWidget(self._grid(sheet.basic))
-
-        self._advanced = None
-        if sheet.advanced:
-            self._advanced = self._grid(sheet.advanced)
-            n_adv = len(sheet.advanced)
-            self.advanced_toggle = _fold(self._advanced,
-                                         f"show advanced ({n_adv})",
-                                         f"hide advanced ({n_adv})")
-            lay.addWidget(self.advanced_toggle)
-            lay.addWidget(self._advanced)
-
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        self.submit_btn = QPushButton("Run with these inputs")
-        self.submit_btn.clicked.connect(self._submit)
-        btn_row.addWidget(self.submit_btn)
-        self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.clicked.connect(self._cancel)
-        btn_row.addWidget(self.cancel_btn)
-        lay.addLayout(btn_row)
-
-        self.result_lbl = _label("", _GATE_NOTE_STYLE, wrap=True)
-        self.result_lbl.setVisible(False)
-        lay.addWidget(self.result_lbl)
-
-    def _grid(self, rows: List[gate.ParamRow]) -> QWidget:
-        """One property-grid block: label, editor and source badge per row."""
-        holder = QWidget()
-        grid = QGridLayout(holder)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(2)
-        i = -1
-        heading = None
-        for row in rows:
-            i += 1
-            if row.group and row.group != heading:
-                heading = row.group
-                group_lbl = _label(heading, _FORM_TITLE_STYLE)
-                grid.addWidget(group_lbl, i, 0, 1, 3)
-                i += 1
-            name_lbl = _label(row.label, _GATE_BODY_STYLE, tip=row.desc)
-            grid.addWidget(name_lbl, i, 0)
-
-            editor = self._editor(row)
-            editor.setEnabled(row.editable)
-            editor.setToolTip(self._editor_tooltip(row))
-            grid.addWidget(editor, i, 1)
-            self._editors[row.name] = editor
-
-            badge = _label(
-                row.origin or row.source_badge,
-                _FORM_ORIGIN_CHIP_STYLE if row.origin else _FORM_BADGE_STYLE,
-                wrap=not row.origin,
-                tip=row.source_badge if row.origin else (row.note or ""),
-            )
-            grid.addWidget(badge, i, 2)
-            if row.choices is not None:
-                i += 1
-                grid.addWidget(self._ranked(row.choices), i, 0, 1, 3)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(2, 1)
-        return holder
-
-    @staticmethod
-    def _editor(row: gate.ParamRow) -> QWidget:
-        """A dropdown of exactly what the row accepts, blank until picked; a typed row's line
-        edit otherwise."""
-        if row.secret:
-            editor = QLineEdit()
-            editor.setEchoMode(QLineEdit.EchoMode.Password)
-            editor.setPlaceholderText("paste the key")
-            return editor
-        if row.options is None:
-            editor = QLineEdit(row.display())
-            if row.bounds is not None:
-                editor.setPlaceholderText(
-                    f"{row.bounds[0]:g} to {row.bounds[1]:g}")
-            return editor
-        combo = QComboBox()
-        combo.addItem("" if row.options else "nothing in this case is accepted",
-                      None)
-        for value, label in row.options:
-            combo.addItem(label, value)
-        at = combo.findData(row.value) if row.value is not None else -1
-        combo.setCurrentIndex(max(at, 0))
-        return combo
-
-    @staticmethod
-    def _picked(editor: QWidget) -> object:
-        return editor.currentData() if isinstance(editor, QComboBox) \
-            else editor.text()
-
-    @staticmethod
-    def _ranked(choice: gate.SourceChoiceRow) -> QLabel:
-        """The ranked list under a matched slot, the pick marked. Every source that was weighed
-        and why it was or was not taken, so a reader can see the run was not handed its bed
-        by a name somebody typed."""
-        lines = [choice.sentence] if choice.sentence else []
-        for row in choice.rows:
-            mark = "*" if row.fetcher == choice.picked else " "
-            facts = ", ".join(f for f in (row.kind, row.distance,
-                                          row.resolution, row.recency,
-                                          row.datum, row.extent) if f)
-            tail = f" - {row.excluded}" if row.excluded else ""
-            lines.append(f"  {mark} {row.fetcher}: {facts}{tail}")
-        if choice.picked_by_user:
-            lines.append(f"  the run picks {choice.picked}, which is the "
-                         "user's choice")
-        if choice.loosened:
-            lines.append(f"  the run states {choice.loosened} loosened, which "
-                         "is the user's choice")
-        return _label("\n".join(lines), _GATE_NOTE_STYLE, wrap=True)
-
-    @staticmethod
-    def _editor_tooltip(row: gate.ParamRow) -> str:
-        bits = [row.desc] if row.desc else []
-        if row.bounds is not None:
-            bits.append(f"allowed range {row.bounds[0]:g} to {row.bounds[1]:g}"
-                        f"{' ' + row.units if row.units else ''}")
-        if row.origin in ("derived", "producer"):
-            bits.append("editing this overrides the derivation; the values "
-                        "computed from it are re-derived server-side")
-        if row.note:
-            bits.append(row.note)
-        return "\n".join(bits)
-
-    def _edits(self) -> dict:
-        return gate.resolve_param_sheet_edits(
-            self._sheet.rows,
-            {name: self._picked(editor) for name, editor in self._editors.items()},
-        )
-
-    def _submit(self) -> None:
-        if self._decided is not None:
-            return  # locked -- a gate is answered exactly once
-        revised = self._edits()
-        self._store_keys()
-        self._decided = "narrow_scope" if revised else "proceed"
-        # A sheet with no edits is an APPROVAL: an empty revised_args would claim the user re-supplied every value.
-        self._commit(self._decided, revised or None,
-                     gate.param_sheet_summary(self._sheet, revised))
-
-    def _store_keys(self) -> None:
-        """Hand each typed key to the credential store, before the reply that lets the server read it."""
-        for row in self._sheet.rows:
-            editor = self._editors.get(row.name)
-            if not row.secret or editor is None or self._on_secret is None:
-                continue
-            value = editor.text().strip()
-            editor.clear()
-            if value:
-                self._on_secret(row.name, value)
-
-    def _cancel(self) -> None:
-        if self._decided is not None:
-            return
-        self._decided = "cancel"
-        self._commit("cancel", None, "Inputs declined -- the run did not start")
-
-    def _commit(self, decision: str, revised: Optional[dict], summary: str) -> None:
-        for widget in [self.submit_btn, self.cancel_btn, *self._editors.values()]:
-            widget.setEnabled(False)
-        self._on_decide(self._warning.warning_id, decision, revised)
-        self.result_lbl.setText(summary)
-        self.result_lbl.setVisible(True)
-        self.summary_lbl.setText(summary)
-        self._summary_container.setVisible(True)
-        self._body.setVisible(False)
-        self.details_toggle.setChecked(False)
-        self.details_toggle.setText("show details")
-
-    def _toggle_details(self, checked: bool) -> None:
-        self._body.setVisible(checked)
-        self.details_toggle.setText("hide details" if checked else "show details")
-

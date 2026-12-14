@@ -1,8 +1,7 @@
 """The code-exec approval gate, offline.
 
 The parse maps the envelope's fields and answers None on a malformed one rather
-than crashing; the decision resolves Run to proceed and Deny to cancel with
-``revised_args`` ALWAYS None; the reply rides the EXISTING confirm envelope with
+than crashing; the decision resolves Run to yes and Deny to no; the reply rides the gate-answer envelope with
 ``warning_id == code_exec_id``. An approval is followed by the code itself as a
 processing-request the session answers; a denial ends the turn cancelled."""
 
@@ -65,10 +64,8 @@ class TestCodeExecParsing(unittest.TestCase):
         self.assertEqual(req.rationale, "")
 
     def test_decision_mapping(self):
-        d = gate.resolve_code_exec_decision(True)
-        self.assertEqual((d.decision, d.revised_args), ("proceed", None))
-        d = gate.resolve_code_exec_decision(False)
-        self.assertEqual((d.decision, d.revised_args), ("cancel", None))
+        self.assertEqual(gate.resolve_code_exec_decision(True), "yes")
+        self.assertEqual(gate.resolve_code_exec_decision(False), "no")
 
     def test_outcome_chip_and_lines_are_honest(self):
         ok = gate.CodeExecResult(STUB_CODE_EXEC_ID, "ok", stdout_tail="hi\n",
@@ -118,11 +115,8 @@ class TestCodeExecRoundTrip(unittest.TestCase):
         ev = self._await_kind("code-exec-request")
         req = gate.parse_code_exec_request(ev.data)
         self.assertEqual(req.code_exec_id, STUB_CODE_EXEC_ID)
-        decision = gate.resolve_code_exec_decision(True)
-        # The reply is the EXISTING confirm verb: warning_id == code_exec_id.
-        self.client.confirm_payload(
-            req.code_exec_id, decision.decision, decision.revised_args
-        )
+        # The reply is the gate answer: gate_id == code_exec_id.
+        self.client.answer_gate(req.code_exec_id, gate.resolve_code_exec_decision(True))
         # The approved code comes back to THIS session to run, joined to the
         # card by code_exec_id; the answer resumes the turn.
         proc = self._await_kind("processing-request")
@@ -138,24 +132,17 @@ class TestCodeExecRoundTrip(unittest.TestCase):
         done = self._await_kind("turn-complete")
         self.assertFalse(done.data.get("cancelled"))
         conf = self.server.confirmations[-1]
-        self.assertEqual(conf["warning_id"], STUB_CODE_EXEC_ID)
-        self.assertEqual(conf["decision"], "proceed")
-        self.assertIsNone(conf["revised_args"])  # contract cross-rule
+        self.assertEqual(conf, {"gate_id": STUB_CODE_EXEC_ID, "answer": "yes"})
         self.assertEqual(self.server.processing_responses[-1]["status"], "ok")
 
     def test_deny_round_trip(self):
         self.client.send_chat("please run-code the depth analysis")
         ev = self._await_kind("code-exec-request")
-        decision = gate.resolve_code_exec_decision(False)
-        self.client.confirm_payload(
-            ev.data["code_exec_id"], decision.decision, decision.revised_args
-        )
+        self.client.answer_gate(ev.data["code_exec_id"], gate.resolve_code_exec_decision(False))
         done = self._await_kind("turn-complete")
         self.assertTrue(done.data.get("cancelled"))
         conf = self.server.confirmations[-1]
-        self.assertEqual(conf["warning_id"], STUB_CODE_EXEC_ID)
-        self.assertEqual(conf["decision"], "cancel")
-        self.assertIsNone(conf["revised_args"])
+        self.assertEqual(conf, {"gate_id": STUB_CODE_EXEC_ID, "answer": "no"})
 
 
 if __name__ == "__main__":

@@ -53,7 +53,6 @@ def test_metadata_flags_twin_identical(spec):
     assert m.source_class == "jrc_global_surface_water"
     assert m.cacheable is True
 
-    assert m.payload_mb_estimator_name == "estimate_payload_mb"
 
 
 def test_per_band_nodata_map(spec):

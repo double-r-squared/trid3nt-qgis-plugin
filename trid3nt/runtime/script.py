@@ -41,7 +41,6 @@ class Capture:
     path: Path | None = None
     host: Host | None = None
     managed: bool = False
-    card: Any = None
     reviewed: Any = None
 
     def fetch(self, name: str, request: dict[str, Any], fetch: Callable[[], Any]) -> Any:
@@ -135,31 +134,18 @@ class Reviewed:
 
 
 async def review_coverage(model: Any, source: Any, shortfall: Any) -> None:
-    """Offer repairs for an observed link result and write the choice before planning again."""
-    from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
+    """Offer the ranked repairs for an observed link result as a choice, and write the pick before planning again."""
     from trid3nt.assist.source import _bytes
-    from trid3nt.inputs.review import gate_input_review
+    from trid3nt.inputs.review import gate
 
     lock = _bytes(source.path.parent / "trid3nt.lock")
-    options = [ParamOption(value=str(rank), label=f"{rank}. {repair.summary}"[:200])
-               for rank, repair in enumerate(shortfall.repairs, 1)]
-    sheet = ParamSheet(workflow=model._template.key, title="Choose a coverage repair", rows=[
-        ParamSheetRow(name="coverage", value="1", options=options,
-                      desc=(f"{shortfall.input} has {shortfall.cells} unmeasured wet cells." if shortfall.cells
-                            else f"{shortfall.input} needs a datum move." if shortfall.repairs[0].operation == "to_datum"
-                            else f"{shortfall.input} needs conversion to elevation." if shortfall.repairs[0].operation == "to_elevation"
-                            else f"{shortfall.input} needs a grid of its measured survey points."))
-    ])
-    decision = await gate_input_review(tool_name=model._template.key, entries=[],
-                                       params={"coverage": "1"}, param_sheet=sheet)
-    if not decision.proceed:
-        raise DeclarationError(decision.cancel_reason or "The coverage review was cancelled.",
-                               error_code="NO_SESSION" if decision.cancel_code == "no_session"
-                               else "USER_INPUT_CANCELLED")
-    selection = decision.params.get("coverage")
-    if not isinstance(selection, str) or selection not in {option.value for option in options}:
-        raise DeclarationError("Select a coverage repair shown on this card.", error_code="CASE_CHOICE_RANK")
-    rank = int(selection)
+    options = [f"{rank}. {repair.summary}"[:200] for rank, repair in enumerate(shortfall.repairs, 1)]
+    need = (f"{shortfall.input} has {shortfall.cells} unmeasured wet cells." if shortfall.cells
+            else f"{shortfall.input} needs a datum move." if shortfall.repairs[0].operation == "to_datum"
+            else f"{shortfall.input} needs conversion to elevation." if shortfall.repairs[0].operation == "to_elevation"
+            else f"{shortfall.input} needs a grid of its measured survey points.")
+    rank = options.index(await gate(f"{need} Choose a coverage repair.", options,
+                                    line=f"the {shortfall.input} line of case.py")) + 1
     source.apply_coverage(model, shortfall, shortfall.repairs[rank - 1], rank, len(options))
     source.model(model._template.key)
     source.write(lock_revision=lock)
@@ -167,10 +153,8 @@ async def review_coverage(model: Any, source: Any, shortfall: Any) -> None:
 
 async def run_reviewed(workflow: Any, capture: Capture) -> Any:
     """Plan the editable script and run the byte-identical approved snapshot."""
-    from trid3nt_contracts.payload_warning import ParamSheet
-    from trid3nt.inputs.review import GateCard, gate_input_review
+    from trid3nt.inputs.review import confirm_run
     from trid3nt.runtime.fill import production
-    from trid3nt.runtime.review import _entries, _param_row
     from trid3nt.runtime.workflow import Deck
     from trid3nt.solver.staging import discard_run
     from trid3nt import case
@@ -213,18 +197,16 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             if coverage.shortfall is not None and len(traces) == 1 and name not in model._chains:
                 source.declare_fetch(name, workflow.input(name).data_class, traces[0])
 
-    round_base = source.original
     recipe = source.recipe
     pending = source
     prepared = None
-    edits: Mapping[str, Any] = {}
     from trid3nt.settings import setting
 
     async def abandon() -> None:
         nonlocal prepared
         if prepared is None:
             return
-        deck, staged, reviewed, _card = prepared
+        deck, staged, reviewed = prepared
         prepared = None
         await asyncio.to_thread(discard_run, deck.run_id, deck.prefix, stem=workflow.engine)
         with Lock.edited(c.root) as lock:
@@ -232,10 +214,9 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
             if row.get("model") == reviewed.model and (row.get("deck") or {}).get("sha256") == staged.sha256:
                 row["deck"] = None
 
-    async def present() -> GateCard:
-        nonlocal prepared, edits, pending
-        if prepared is not None:
-            return prepared[3]
+    async def plan() -> list[str]:
+        """Plan the script and stage its deck -> the lines the run gate shows."""
+        nonlocal prepared, pending
         for _attempt in range(int(setting("MAX_ROUNDS"))):
             current = _bytes(path)
             source, pending = pending, None
@@ -244,12 +225,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                     raise DeclarationError("Restore case.py and plan it again.", error_code="CASE_SCRIPT_REQUIRED")
                 source = Source(path, current, recipe)
             model = source.model(template)
-            if edits:
-                source.revise(model, edits)
-                model = source.model(template)
-                edits = {}
             model._taken.update(pins)
-            capture.card = None
             result = await model._run(plan=True, source=source)
             if result.code:
                 short = next((report.shortfall for report in result.form.coverage.values()
@@ -267,7 +243,7 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                 raise DeclarationError(result.sentence, error_code=result.code)
             staged = result.form.deck
             if staged is None or model._written is None:
-                raise DeclarationError("Review requires a checked deck.", error_code="CODEGEN_DECK_MISSING")
+                raise DeclarationError("The run requires a checked deck.", error_code="CODEGEN_DECK_MISSING")
             deck = model._written.deck
             try:
                 script_bytes = _bytes(path)
@@ -279,31 +255,19 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                         continue
                 lock = Lock(c.root)
                 files = pinned_files(lock)
-                shown = Source(path, round_base, recipe)
-                shown.body = source.body
                 reviewed = Reviewed(source.body, lock.path.read_bytes(), model.version, input_identity(lock, template),
                                     staged.sha256, files)
-                card = capture.card
-                if card is None:
-                    rows = [_param_row(name, verdict.value, True) for name, verdict in deck.state.inputs.items()
-                            if isinstance(verdict.value, (int, float, str, bool))]
-                    card = GateCard([], ParamSheet(workflow=template, rows=rows) if rows else None)
-                card = replace(card, script_diff=shown.diff)
-                prepared = deck, staged, reviewed, card
-                return card
+                prepared = deck, staged, reviewed
+                return [f"{name} = {verdict.value}" for name, verdict in deck.state.inputs.items()
+                        if isinstance(verdict.value, (int, float, str, bool))]
             finally:
                 if prepared is None:
                     await asyncio.to_thread(discard_run, deck.run_id, deck.prefix, stem=workflow.engine)
         raise DeclarationError("The case changed while it was being planned.", error_code="CASE_REVIEW_EXHAUSTED")
 
-    async def revise(values: Mapping[str, Any]) -> None:
-        nonlocal edits, round_base
-        round_base = prepared[2].source
-        await abandon()
-        edits = values
-
-    async def blocked() -> str | None:
-        deck, staged, reviewed, *_ = prepared
+    async def unchanged() -> bool:
+        """Whether case.py, its lock and the staged deck are still what the gate was asked about."""
+        deck, staged, reviewed = prepared
 
         def still_reviewed() -> bool:
             with _held(c.root):
@@ -315,26 +279,18 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
         from botocore.exceptions import ClientError
 
         try:
-            if await asyncio.to_thread(still_reviewed):
-                return None
+            return await asyncio.to_thread(still_reviewed)
         except (OSError, ClientError):
-            pass
-        await revise({})
-        return "case.py, its lock, or the staged deck changed"
+            return False
 
     try:
         for _attempt in range(int(setting("MAX_ROUNDS"))):
-            card = await present()
-            entries = _entries(card.param_sheet.rows) if card.param_sheet is not None else []
-            decision = await gate_input_review(tool_name=template, entries=entries, params={},
-                                               present=present, apply_revision=revise, blocked=blocked)
-            if not decision.proceed:
-                raise DeclarationError(decision.cancel_reason or "The case was cancelled.",
-                                       error_code="NO_SESSION" if decision.cancel_code == "no_session"
-                                       else "USER_INPUT_CANCELLED")
-            if await blocked():
+            details = await plan()
+            await confirm_run(f"Run {template}?", details=details)
+            if not await unchanged():
+                await abandon()
                 continue
-            deck, _staged, reviewed, *_ = prepared
+            deck, _staged, reviewed = prepared
             capture.reviewed = reviewed
             try:
                 await archive(deck)
@@ -345,8 +301,8 @@ async def run_reviewed(workflow: Any, capture: Capture) -> Any:
                 capture.reviewed = None
                 if refused.error_code != "SCRIPT_DECK_STALE":
                     raise
-                await revise({})
+                await abandon()
     finally:
         if capture.reviewed is None:
             await abandon()
-    raise DeclarationError("The case changed before approval. Review it again.", error_code="CASE_REVIEW_EXHAUSTED")
+    raise DeclarationError("The case changed before approval. Run it again.", error_code="CASE_REVIEW_EXHAUSTED")

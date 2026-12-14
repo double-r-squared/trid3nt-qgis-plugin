@@ -1,57 +1,58 @@
-"""The review reads the Form's display values without changing its wire rows."""
+"""The run gate of a sheet: asked once, over the filled sheet; a managed case script asks it at the script instead."""
 
+from __future__ import annotations
+
+import asyncio
 from types import SimpleNamespace
 
-from trid3nt.workspace.model import Form
-from trid3nt.runtime.fill import ACCEPTED, Verdict
-from trid3nt.runtime.journal import bind_choices, drain_choices
-from trid3nt.runtime.review import card_rows
-from trid3nt_contracts.common import Origin
-from trid3nt_contracts.coverage import SourceChoice, SourceOption
+import pytest
+
+from trid3nt.errors import DeclarationError
+from trid3nt.inputs import review as gate
+from trid3nt.runtime import script
+from trid3nt.runtime.review import _review
 
 
-def test_form_review_choices_keep_the_wire_rows_and_order():
-    source = SourceChoice(slot="bed", data_class="terrain", picked="usgs.three_dep.one_3_arcsec", sentence="bed: measured",
-                          rows=[SourceOption(fetcher="usgs.three_dep.one_3_arcsec")])
-    slot = SimpleNamespace(desc="Depth", unit="m", whole_bounds=None, rubrique=("Depth",))
-    row = SimpleNamespace(value=4, slot=slot, provenance=SimpleNamespace(origin=Origin.USER))
-    sheet = SimpleNamespace(body=SimpleNamespace(MODULE_INPUT={}), filled={"DEPTH": row},
-                            required=lambda: (), engine_rows=lambda: ([], set()))
-    token = bind_choices([source])
-    try:
-        previous = card_rows(sheet)
-    finally:
-        drain_choices(token)
-    form = Form({"DEPTH": Verdict(ACCEPTED, 4, origin=Origin.USER)}, True, review_choices=(source,))
-    assert card_rows(sheet, form) == previous
+def _sheet():
+    return SimpleNamespace(filled={"A": 1}, required=lambda: ())
 
 
-async def _edited_card(monkeypatch):
-    from trid3nt.inputs import review as gate
-    from trid3nt.runtime import script
-    from trid3nt.runtime.review import _review
+async def _fill(values, edits):
+    assert edits == {}
+    return _sheet()
 
-    sheet = SimpleNamespace(body=SimpleNamespace(MODULE_INPUT={}), filled={},
-                            required=lambda: (), engine_rows=lambda: ([], set()))
 
-    async def fill(values, edits):
-        return sheet
+def test_the_sheet_is_held_on_one_run_gate_that_lists_what_runs(monkeypatch):
+    seen = []
 
-    async def answer(**review):
-        await review["apply_revision"]({"spill_duration_s": 360})
-        card = await review["present"]()
-        assert card.param_sheet.rows[0].value == 360
-        return gate.ReviewOutcome(proceed=True, entries=review["entries"], params=review["params"])
+    async def show(question, options, warnings):
+        seen.append((question, options))
+        return "yes"
 
-    monkeypatch.setattr(gate, "gate_input_review", answer)
+    monkeypatch.setattr(gate, "_HOST", {"show": show})
+    sheet = asyncio.run(_review(_fill, {"spill_duration_s": 300}, workflow="telemac_dye_release", title="Review it"))
+    assert sheet.filled == {"A": 1}
+    question, options = seen[0]
+    assert options == ("yes", "no") and question.startswith("Run telemac_dye_release?")
+    assert "spill_duration_s = 300" in question and "Review it" in question
+
+
+def test_a_no_ends_the_run_with_the_decline_code(monkeypatch):
+    async def show(question, options, warnings):
+        return "no"
+
+    monkeypatch.setattr(gate, "_HOST", {"show": show})
+    with pytest.raises(DeclarationError) as refused:
+        asyncio.run(_review(_fill, {}, workflow="w", title=""))
+    assert refused.value.error_code == "USER_INPUT_CANCELLED"
+
+
+def test_a_managed_case_script_asks_nothing_here(monkeypatch):
+    async def show(question, options, warnings):
+        raise AssertionError("asked")
+
+    monkeypatch.setattr(gate, "_HOST", {"show": show})
     monkeypatch.setattr(script, "_HOST", lambda: lambda *args: {})
-    with script.capture({"spill_duration_s": 300}) as captured:
-        await _review(fill, {"spill_duration_s": 300}, steering=SimpleNamespace(ASSERTED={"duration": "spill_duration_s"}),
-                      workflow="telemac_dye_release", title="", spent=())
-        assert captured.params == {"spill_duration_s": 360}
-
-
-def test_revised_value_is_captured_after_the_card(monkeypatch):
-    import asyncio
-
-    asyncio.run(_edited_card(monkeypatch))
+    with script.capture({}) as captured:
+        captured.managed = True
+        asyncio.run(_review(_fill, {}, workflow="w", title=""))

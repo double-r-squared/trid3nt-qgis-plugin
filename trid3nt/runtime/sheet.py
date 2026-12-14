@@ -114,12 +114,6 @@ class Sheet:
                      for slot in self.open()],
         }
 
-    def engine_rows(self) -> tuple[list[Any], set[str]]:
-        """The card's engine sections: what each coupled deck states and what each deck writes, and the printouts keyword each deck generates.
-
-        A sheet carries none; the engine's sheet answers."""
-        return [], set()
-
 
 def _in_dictionary_order(body: type,
                       filled: Mapping[str, Filled]) -> list[tuple[str, Filled]]:

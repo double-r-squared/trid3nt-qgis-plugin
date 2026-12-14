@@ -72,21 +72,35 @@ def reset_pin(token: contextvars.Token) -> None:
 
 
 
+#: A fetch the row's estimate puts at or over this many megabytes is warned, never refused.
+PAYLOAD_WARNING_MB = 25.0
+
+
 def synthesize_metadata(spec: SourceSpec) -> AtomicToolMetadata:
     """Synthesize ``AtomicToolMetadata`` from the row."""
     return AtomicToolMetadata(
         name=spec.name,
         ttl_class=spec.cache.ttl_class,
         source_class=spec.source_class,          # cache prefix (NOT the error prefix)
-
-        payload_mb_estimator_name="estimate_payload_mb",
-
         tier="general",
     )
 
 
+def _warn_payload(spec: SourceSpec, params: dict[str, Any]) -> None:
+    """Warn, before a fetch that reaches the network, that the row's estimate of its size is large."""
+    from trid3nt.inputs.review import warn
+
+    try:
+        megabytes = float(synthesize_payload_estimator(spec)(**params))
+    except Exception:  # noqa: BLE001 -- an estimate that cannot be made warns nothing
+        return
+    if megabytes >= PAYLOAD_WARNING_MB:
+        warn(f"{spec.name}: about {megabytes:.0f} MB to fetch.",
+             hint="A smaller bbox or window fetches less.")
+
+
 def synthesize_payload_estimator(spec: SourceSpec) -> Callable[..., float]:
-    """Synthesize ``estimate_payload_mb(**args) -> float`` from the row for the 25 MB warn / 250 MB block seam."""
+    """Synthesize ``estimate_payload_mb(**args) -> float`` from the row."""
     pe = spec.payload_estimate
 
     def _sq_deg(bbox: Any) -> float:
@@ -443,11 +457,15 @@ def _route(
 
     # A ``shape: record`` source caches its JSON dict bytes and returns the parsed dict, no LayerURI.
     if spec.output.layer_type == "record":
+        def fetch_record() -> Any:
+            _warn_payload(spec, params)
+            return executor(spec, params)
+
         result = read_through(
             metadata=metadata,
             params=params,
             ext=spec.output.ext,
-            fetch_fn=lambda: executor(spec, params),
+            fetch_fn=fetch_record,
             record_shape=record_shape(spec),
         )
         assert result.data is not None, "record source is cacheable; data must be set"
@@ -460,6 +478,7 @@ def _route(
     def fetch_and_name() -> Any:
         # The sidecar names the source, so a layer read later finds its fields map without a live registry.
         record_provenance({"source": spec.name})
+        _warn_payload(spec, params)
         return executor(spec, params)
 
     result = read_through(

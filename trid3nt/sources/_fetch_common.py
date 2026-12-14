@@ -45,7 +45,7 @@ class UpstreamAPIError(FetchError):
     retryable = True
 
 class KeyAskError(FetchError):
-    """A source needs a key from the person at the card: ``credential`` is the name a key is stored under and ``link`` the
+    """A source needs a key from the person in the plugin's Settings: ``credential`` is the name a key is stored under and ``link`` the
     one URL the provider's own answer carried, if any. The message never holds a key value."""
 
     retryable = False
@@ -68,8 +68,8 @@ class KeyRequiredError(KeyAskError):
     error_code = "KEY_REQUIRED"
 
     def _words(self) -> str:
-        words = (f"{self.source} needs a {self.label} key and none is stored. The person is asked for it on a card in the "
-                 "plugin; it never goes through the chat.")
+        words = (f"{self.source} needs a {self.label} key ({self.credential}) and none is stored. The person enters it in the "
+                 "plugin's Settings, under Keys; it never goes through the chat.")
         return f"{words} The provider points to {self.link}." if self.link else words
 
 
@@ -79,8 +79,8 @@ class KeyRejectedError(KeyAskError):
     error_code = "KEY_REJECTED"
 
     def _words(self) -> str:
-        words = (f"{self.source} was refused: the provider rejected the stored {self.label} key. The person is asked for a "
-                 "new one on a card in the plugin; it never goes through the chat.")
+        words = (f"{self.source} was refused: the provider rejected the stored {self.label} key ({self.credential}). The "
+                 "person enters a new one in the plugin's Settings, under Keys; it never goes through the chat.")
         return f"{words} The provider points to {self.link}." if self.link else words
 
 

@@ -145,7 +145,6 @@ def test_missing_fixit_refreshes_choice_revisions_before_refusal(monkeypatch, tm
     from trid3nt.inputs import review
     from trid3nt.runtime.fill import Fill, REJECTED, Verdict
 
-    monkeypatch.setattr(review, 'has_asker', lambda: False)
     model = case(tmp_path / 'case').model('modflow_water_table')
     state = Fill(model._workflow)
     state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')

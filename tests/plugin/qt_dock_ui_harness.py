@@ -183,11 +183,10 @@ dock._pending = pre_entry  # what _send does
 pre_entry.append_delta("Planning the run -- this needs your confirmation.")
 dock._show_gate_card(
     {
-        "warning_id": "w-harness-1",
-        "tool_name": "run_solver",
-        "estimated_mb": 120,
-        "threshold_mb": 50,
-        "recommendation": "confirm the resolution before running",
+        "gate_id": "01HARNESSGATEAAAAAAAAAAAAA",
+        "question": "Run run_solver?",
+        "options": ["yes", "no"],
+        "warnings": [{"text": "about 120 MB to fetch", "hint": "a smaller bbox fetches less"}],
     }
 )
 pump()
@@ -204,6 +203,32 @@ print(f"[bug4] layout order pre-entry={i_pre} card={i_card} post-entry={i_post}"
 assert 0 <= i_pre < i_card < i_post, (
     f"gate card out of order: pre={i_pre} card={i_card} post={i_post}"
 )
+
+# The one gate widget: yes/no as two buttons with the warnings above the question, a list as a list.
+gate_answers = []
+dock.bridge.answer_gate = lambda gate_id, answer: gate_answers.append((gate_id, answer))
+yes_no = cards[0]
+from qgis.PyQt.QtWidgets import QLabel as _GateLabel  # noqa: E402
+
+yes_no_texts = [l.text() for l in yes_no.findChildren(_GateLabel)]
+assert any("about 120 MB to fetch (a smaller bbox fetches less)" in t for t in yes_no_texts), yes_no_texts
+assert [b.text() for b in yes_no.option_buttons] == ["Yes", "No"] and yes_no.option_list is None
+yes_no.option_buttons[0].click()
+pump()
+assert gate_answers == [("01HARNESSGATEAAAAAAAAAAAAA", "yes")], gate_answers
+assert not any(b.isEnabled() for b in yes_no.option_buttons), "answered gate still takes answers"
+yes_no.option_buttons[1].click()
+assert len(gate_answers) == 1, "a gate answered twice"
+dock._show_gate_card({"gate_id": "01HARNESSGATEBBBBBBBBBBBBB", "question": "Choose a model template.",
+                      "options": ["1. telemac2d", "2. geoclaw"], "warnings": []})
+pump()
+picker = [c for c in dock.messages_host.findChildren(GateCard) if c.option_list is not None][0]
+assert picker.option_list.count() == 2 and picker.option_buttons == []
+picker.option_list.setCurrentRow(1)
+picker.choose_btn.click()
+pump()
+assert gate_answers[-1] == ("01HARNESSGATEBBBBBBBBBBBBB", "2. geoclaw"), gate_answers
+print("[gate] one widget: yes/no buttons with warnings above, a list for a choice, answered once")
 
 # ---- 6. MARKDOWN: stream plain, finalize rich --------- #
 
@@ -636,14 +661,13 @@ print("[N6] sim card title reads TELEMAC / telemac2d")
 # agent blocked on its confirm gate forever). The dock must render the
 # approval card inline, close out the streaming entry (BUG-4/N5 discipline),
 # show the rationale + a COLLAPSED read-only verbatim code preview, and send
-# the tool-payload-confirmation reply (warning_id == code_exec_id,
-# revised_args None) on Run/Deny -- then fold to a one-line state chip.
+# the gate-answer reply (gate_id == code_exec_id, yes or no) on Run/Deny -- then fold to a one-line state chip.
 
 from plugin.ui.cards import CodeExecCard, _ToolCard  # noqa: E402
 
 sent_confirms = []
-dock.bridge.confirm_payload = (
-    lambda wid, dec, rev=None: sent_confirms.append((wid, dec, rev))
+dock.bridge.answer_gate = (
+    lambda gate_id, answer: sent_confirms.append((gate_id, answer))
 )
 sent_processing = []
 dock.bridge.send_processing_response = (
@@ -691,10 +715,10 @@ from qgis.PyQt.QtWidgets import QLabel as _QLabel  # noqa: E402
 
 ce_texts = [l.text() for l in ce_card.findChildren(_QLabel)]
 assert any("Compute a sum" in t for t in ce_texts), "rationale missing from card"
-# Run -> ONE confirmation (proceed, revised None), locked + folded to a chip.
+# Run -> ONE answer (yes), locked + folded to a chip.
 ce_card.run_btn.click()
 pump()
-assert sent_confirms == [("01HARNESSCODEEXECAAAAAAAAA", "proceed", None)], (
+assert sent_confirms == [("01HARNESSCODEEXECAAAAAAAAA", "yes")], (
     f"unexpected confirmation send: {sent_confirms!r}"
 )
 assert not ce_card.run_btn.isEnabled() and not ce_card.deny_btn.isEnabled(), (
@@ -743,8 +767,8 @@ deny_card = [
 ][0]
 deny_card.deny_btn.click()
 pump()
-assert sent_confirms[-1] == ("01HARNESSCODEEXECBBBBBBBBB", "cancel", None), (
-    f"deny did not send cancel: {sent_confirms[-1]!r}"
+assert sent_confirms[-1] == ("01HARNESSCODEEXECBBBBBBBBB", "no"), (
+    f"deny did not send no: {sent_confirms[-1]!r}"
 )
 assert "denied" in deny_card.summary_lbl.text().lower(), "deny chip wrong"
 # Malformed envelope: an honest error note, never a card / crash.
@@ -756,7 +780,7 @@ assert len(dock.messages_host.findChildren(CodeExecCard)) == n_ce_cards, (
 )
 dock._on_event("turn-complete", {})
 print("[code-exec] approval card: inline order, collapsed verbatim preview, "
-      "Run=proceed / Deny=cancel via tool-payload-confirmation, lock + chip, "
+      "Run=yes / Deny=no via gate-answer, lock + chip, "
       "the session runs the approved code and folds the outcome in")
 
 # ---- 9. F3: a no-tool turn mints ZERO tool cards ---------------------------- #

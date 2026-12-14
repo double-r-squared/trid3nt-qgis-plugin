@@ -10,13 +10,11 @@ to pin.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Mapping
 
 from trid3nt_contracts.common import Origin
-from trid3nt_contracts.payload_warning import ParamSheetRow
 
 from ....runtime.module import Module
 from ....runtime.sheet import Filled, Provenance, Sheet
@@ -574,24 +572,16 @@ def _friction(wrapper: type, filled: dict[str, Any]) -> None:
                 f"zero), and CLAW_NUM_AUX is {aux if aux is not None else 'unstated'}: state a CLAW_NUM_AUX of at least {slot}.")
 
 
-@dataclass(frozen=True, slots=True)
-class GeoclawSheet(Sheet):
-    """A filled GeoClaw deck: the sheet, plus the card row stating what the storm file leaves out."""
+def _storm_fixes_warning(sheet: Sheet) -> None:
+    """Warn of the fixes Clawpack's storm writer omits or gives the 500 km outer radius, where the storm file has any."""
+    from trid3nt.inputs.review import warn
 
-    def engine_rows(self) -> tuple[list[ParamSheetRow], set[str]]:
-        """The card's engine section: what the storm file leaves out or defaults.
-
-        The storm row is stated only when the writer omits or defaults a fix."""
-        rows: list[ParamSheetRow] = []
-        for content in self.files.values():
-            track = content.get("storm") if isinstance(content, Mapping) else None
-            if track and (track["omitted"] or track["default_radius"]):
-                rows.append(ParamSheetRow(
-                    name="storm_fixes", value=f"{len(track['omitted'])} fixes omitted, {len(track['default_radius'])} given the 500 km outer radius",
-                    desc="Clawpack's storm writer omits a fix with no radius of maximum wind and gives a fix with no outer radius 500 km. Read-only.",
-                    note="omitted: " + (", ".join(track["omitted"]) or "none") + "; 500 km outer radius: " + (", ".join(track["default_radius"]) or "none"),
-                    origin=Origin.DERIVED, editable=False, source_badge="Clawpack Storm.write", group="Storm"))
-        return rows, set()
+    for content in sheet.files.values():
+        track = content.get("storm") if isinstance(content, Mapping) else None
+        if track and (track["omitted"] or track["default_radius"]):
+            warn(f"Clawpack's storm writer omits {len(track['omitted'])} fixes with no radius of maximum wind "
+                 f"({', '.join(track['omitted']) or 'none'}) and gives {len(track['default_radius'])} fixes the 500 km "
+                 f"outer radius ({', '.join(track['default_radius']) or 'none'}).")
 
 
 class GeoclawModule(Module):
@@ -615,6 +605,6 @@ class GeoclawModule(Module):
         Variable friction reads its coefficient from an aux slot, so a stated Manning law beside it, or too few aux slots, refuse."""
         _fixed(cls, filled)
         _friction(cls, filled)
-        return GeoclawSheet(body=cls, filled=MappingProxyType(filled),
-                     files=MappingProxyType(files),
-                     run=MappingProxyType(run))
+        sheet = Sheet(body=cls, filled=MappingProxyType(filled), files=MappingProxyType(files), run=MappingProxyType(run))
+        _storm_fixes_warning(sheet)
+        return sheet

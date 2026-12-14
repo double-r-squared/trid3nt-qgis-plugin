@@ -74,8 +74,6 @@ class Form:
     coverage: Mapping[str, Coverage] = field(default_factory=dict)
     warnings: tuple[Shortfall | TemplateDrift | StudyStale, ...] = ()
     choices: Mapping[str, tuple[SourceRequest, ...]] = field(default_factory=dict)
-    review_choices: tuple[Any, ...] = ()
-    review_coverage: tuple[str, ...] = ()
     #: A plan's one row per data slot, case-scope link, ``...`` and refused input, each resolved, open or blocked.
     checklist: tuple[Row, ...] = ()
 

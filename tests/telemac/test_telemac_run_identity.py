@@ -66,24 +66,6 @@ def test_every_slot_of_a_template_s_default_fill_carries_one_of_the_four(
         assert provenance.origin in expected, f"{tool_name}.{name}"
 
 
-@pytest.mark.parametrize("tool_name,_module", TEMPLATE_MODULES)
-def test_a_card_names_the_origin_of_every_set_row_and_of_no_other(
-        tool_name, _module):
-    """The chip is rendered off the sheet: a SET row always has one, and a row
-    holding no filled value - open, or left to the engine - has none to claim."""
-    from trid3nt.runtime.sheet import _standing
-    from trid3nt.engines.telemac.modules.sheet import TelemacSheet
-    from trid3nt.runtime.review import card_rows
-
-    body = _steering(tool_name)
-    _body, standing, _pending = _standing(body)
-    for row in card_rows(TelemacSheet(body=body, filled=standing)):
-        if row.name in standing:
-            assert isinstance(row.origin, Origin), row.name
-        if row.advanced or row.value is None:
-            assert row.origin is None, row.name
-
-
 def test_the_run_record_carries_the_engine_and_the_module_and_the_template_it_is_handed():
     """A run is recorded under the engine and the module that ran it, and the template the
     publish stage names; a record built naming none carries none, and the template still
@@ -135,61 +117,3 @@ def test_a_template_s_own_name_is_what_its_slots_are_stamped_with(
             assert str(provenance) == f"template: {tool_name}"
 
 
-def test_what_the_cut_covers_is_on_the_card_before_the_solve():
-    """R82's whole answer: a share the person would refuse at is stated where
-    they meet the fill, not discovered on the journal after the run."""
-    from trid3nt.inputs.run_notes import bind_coverage, cut_coverage, drain_coverage
-    from trid3nt.runtime.review import _coverage_rows
-
-    token = bind_coverage()
-    try:
-        cut_coverage("Over the WATER the bed is measured by fetch_gebco 70.0%, "
-                     "and 30.0% of it is measured by nothing.")
-        rows = _coverage_rows()
-    finally:
-        drain_coverage(token)
-    assert [row.name for row in rows] == ["coverage 1"]
-    assert "30.0%" in rows[0].value and not rows[0].editable
-
-
-def test_a_run_that_cut_nothing_states_no_coverage_row():
-    from trid3nt.runtime.review import _coverage_rows
-
-    assert _coverage_rows() == []
-
-
-def test_the_source_a_slot_was_filled_from_is_on_the_card():
-    from trid3nt_contracts.coverage import SourceChoice
-    from trid3nt.runtime.journal import (
-        bind_choices, drain_choices, slot_choice)
-    from trid3nt.runtime.review import _source_rows
-
-    token = bind_choices()
-    try:
-        slot_choice(SourceChoice(slot="bed", data_class="elevation", picked="fetch_gebco",
-                                 sentence="fetch_gebco covers the whole extent."))
-        rows = _source_rows()
-    finally:
-        drain_choices(token)
-    assert [(row.name, row.value) for row in rows] == [("bed source", "fetch_gebco")]
-    assert not rows[0].editable
-
-
-def test_a_composed_bed_names_each_surface_so_the_sheet_rows_stay_unique():
-    from trid3nt_contracts.coverage import SourceChoice
-    from trid3nt.runtime.journal import (
-        bind_choices, drain_choices, slot_choice)
-    from trid3nt.runtime.review import _source_rows
-
-    token = bind_choices()
-    try:
-        for picked in ("fetch_a", "fetch_b", "fetch_c"):
-            slot_choice(SourceChoice(slot="bed", data_class="elevation", picked=picked, sentence="x"))
-        slot_choice(SourceChoice(slot="wind", data_class="wind", picked="fetch_w", sentence="x"))
-        rows = _source_rows()
-    finally:
-        drain_choices(token)
-    assert [row.name for row in rows] == [
-        "bed source 1", "bed source 2", "bed source 3", "wind source"]
-    assert len({row.name for row in rows}) == 4
-    assert "composed" in rows[1].desc and "composed" not in rows[3].desc

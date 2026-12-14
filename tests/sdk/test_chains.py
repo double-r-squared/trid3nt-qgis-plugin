@@ -567,7 +567,7 @@ async def test_concurrent_fills_conflict_and_cancelled_fill_leaves_the_committed
 
 
 def test_missing_link_argument_names_the_shared_branch_consumers(model, fetched, monkeypatch):
-    monkeypatch.setattr("trid3nt.inputs.review._ASK", {})
+    monkeypatch.setattr("trid3nt.inputs.review._HOST", {})
     path = model._case.root / "case.py"
     text = (
         "from pathlib import Path\n"

@@ -61,8 +61,6 @@ def test_metadata_flags(spec):
     assert m.ttl_class == "static-30d"
     assert m.cacheable is True
 
-    assert m.payload_mb_estimator_name == "estimate_payload_mb"
-
 
 def test_payload_estimate_declared(spec):
     """The large-payload seam resolves a real per-area estimate, not a guess."""

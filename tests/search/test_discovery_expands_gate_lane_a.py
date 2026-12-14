@@ -104,8 +104,8 @@ def _stub_search(monkeypatch):
     extra = "test_search_expansion"
     monkeypatch.setitem(agent_tools.TOOL_REGISTRY, extra, RegisteredTool(
         metadata=AtomicToolMetadata(name=extra, ttl_class="live-no-cache"), fn=lambda: None, module=__name__))
-    hits = _discoverable_names(10)  # more than the +8 cap
-    assert len(hits) == 10, "need >=10 non-hot-set tools for the cap test"
+    hits = _discoverable_names(9)  # more than the +8 cap
+    assert len(hits) == 9, "need >=9 non-hot-set tools for the cap test"
 
     async def _fn(**_kwargs):
         return {"results": [{"tool_name": h, "score": 0.1} for h in hits]}
@@ -170,7 +170,7 @@ async def test_discovery_expand_fires_and_caps_at_8(_stub_search, monkeypatch, c
 
     # None of the discovered tools were visible before the search.
     assert not (set(hits) & pre_loop), "discovered tools must start OUT of the gate"
-    # Exactly 8 (the cap) of the 10 discovered tools were unioned in.
+    # Exactly 8 (the cap) of the 9 discovered tools were unioned in.
     added = set(hits) & rebuilt
     assert len(added) == 8, f"expected the +8 cap, got {len(added)}: {sorted(added)}"
     # The rebuilt gate is a superset of the pre-loop gate (union, never shrink).

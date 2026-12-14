@@ -1,7 +1,7 @@
 """The code-exec approval gate in front of ``PyQGIS``: fail-closed.
 
 The gate emits the card with the verbatim code, injects the approval only on a
-``proceed`` reply, refuses a cancel, and a card nobody answers expires into a
+``yes`` answer, refuses a cancel, and a card nobody answers expires into a
 typed error with its pending entry dropped."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import json
 import pytest
 
 from trid3nt_contracts import new_ulid
-from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload
+from trid3nt_contracts.gate import GateAnswerPayload
 
 from trid3nt_harness.inputs.gate import confirm
 from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS
@@ -33,14 +33,14 @@ class _FakeState:
         self.session_id = new_ulid()
 
 
-async def _reply_when_registered(decision: str) -> None:
+async def _reply_when_registered(answer: str) -> None:
     for _ in range(200):
         if _PENDING_CONFIRMATIONS:
             break
         await asyncio.sleep(0.005)
     cx_id = next(iter(_PENDING_CONFIRMATIONS))
     _PENDING_CONFIRMATIONS[cx_id][1].set_result(
-        PayloadConfirmationEnvelopePayload(warning_id=cx_id, decision=decision)
+        GateAnswerPayload(gate_id=cx_id, answer=answer)
     )
 
 
@@ -48,7 +48,7 @@ async def _reply_when_registered(decision: str) -> None:
 async def test_approve_injects_confirmed_and_the_card_carries_the_code() -> None:
     ws, state = _FakeWS(), _FakeState()
     params = {"code": "result = 1 + 1", "rationale": "add"}
-    replier = asyncio.create_task(_reply_when_registered("proceed"))
+    replier = asyncio.create_task(_reply_when_registered("yes"))
     should_run, effective = await confirm._gate_on_code_exec(ws, state, params)  # type: ignore[arg-type]
     await replier
     assert should_run is True
@@ -63,7 +63,7 @@ async def test_approve_injects_confirmed_and_the_card_carries_the_code() -> None
 @pytest.mark.asyncio
 async def test_cancel_blocks_dispatch_and_leaks_nothing() -> None:
     ws, state = _FakeWS(), _FakeState()
-    replier = asyncio.create_task(_reply_when_registered("cancel"))
+    replier = asyncio.create_task(_reply_when_registered("no"))
     should_run, effective = await confirm._gate_on_code_exec(ws, state, {"code": "result = 1"})  # type: ignore[arg-type]
     await replier
     assert should_run is False

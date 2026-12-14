@@ -78,7 +78,7 @@ def test_the_same_bed_under_strict_refuses_with_observed_coverage(monkeypatch, t
     assert m.run(plan=True).form.ready
 
 
-def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(monkeypatch, tmp_path):
+def test_the_choice_writes_one_acknowledgement_for_the_exact_input_and_cut(monkeypatch, tmp_path):
     from trid3nt.assist.source import Source
     from trid3nt.inputs import review
     from trid3nt.runtime.script import review_coverage
@@ -103,11 +103,10 @@ def test_the_choice_card_writes_one_acknowledgement_for_the_exact_input_and_cut(
     assert [repair.operation for repair in short.repairs][-2:] == [INTERPOLATE, ACCEPT]
     assert all(repair.source != "usgs.three_dep.one_3_arcsec" for repair in short.repairs)
 
-    async def choose(**kwargs):
-        options = kwargs["param_sheet"].rows[0].options
-        return review.ReviewOutcome(True, [], {"coverage": options[-1].value})
+    async def choose(question, options, warnings):
+        return options[-1]
 
-    monkeypatch.setitem(review._ASK, "review", choose)
+    monkeypatch.setitem(review._HOST, "show", choose)
     asyncio.run(review_coverage(m, source, short))
     acknowledged = source.model("telemac_dye_release")
     second = acknowledged.run(plan=True)
@@ -315,10 +314,12 @@ def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, ba
     model = Source(path, script, script).model('telemac_dye_release')
     asked = []
     if mode == 'review':
-        async def choose(**kwargs):
-            asked.extend(kwargs['param_sheet'].rows[0].options)
-            return review.ReviewOutcome(True, [], {'datum_move': '1'})
-        monkeypatch.setattr(review, 'gate_input_review', choose)
+        async def choose(question, options, warnings):
+            asked.append(question)
+            return options[0]
+        monkeypatch.setitem(review._HOST, 'show', choose)
+    warned = []
+    monkeypatch.setattr(review, 'warn', lambda text, hint=None: warned.append(text))
     with review.unattended() if mode == 'auto' else nullcontext():
         planned = model.run(plan=True)
     assert planned.form.ready, planned
@@ -328,5 +329,4 @@ def test_a_merge_datum_refusal_expands_one_ranked_move(monkeypatch, tmp_path, ba
     merge = Source(path, path.read_bytes(), path.read_bytes()).model('telemac_dye_release')._chains['bed']
     moved = merge.parent if bad_source == 'usgs.three_dep.one_3_arcsec' else merge.args['other']
     assert moved.action is to_datum
-    if mode == 'review':
-        assert len(asked) == 1 and asked[0].value == '1'
+    assert asked == [] and any('moved from CRD to NAVD88' in text or 'before the merge' in text for text in warned), warned

@@ -8,7 +8,7 @@ is never a param here; a bed and a role are OPS."""
 from __future__ import annotations
 
 import inspect
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Iterable, Mapping
 
@@ -138,48 +138,8 @@ class MeshRecipe:
     def __reduce__(self) -> tuple:
         return MeshRecipe, (self.mesher, self.kind, self.extent, self.resolution_m, dict(self.build), self.ops)
 
-    def appending(self, op: MeshOp) -> "MeshRecipe":
-        """The recipe with one more entry at the end."""
-        return replace(self, ops=self.ops + (op,))
-
-    def altering(self, index: int, op: MeshOp) -> "MeshRecipe":
-        """The recipe with entry ``index`` replaced."""
-        self._in_range(index, "alter")
-        ops = list(self.ops)
-        ops[index] = op
-        return replace(self, ops=tuple(ops))
-
-    def without(self, index: int) -> "MeshRecipe":
-        """The recipe with entry ``index`` removed."""
-        self._in_range(index, "remove")
-        ops = list(self.ops)
-        ops.pop(index)
-        return replace(self, ops=tuple(ops))
-
-    def with_params(self, **params: Any) -> "MeshRecipe":
-        """The recipe with agnostic params replaced. The ops are untouched."""
-        unknown = [name for name in params
-                   if name not in ("kind", "extent", "resolution_m")]
-        if unknown:
-            raise MeshToolError(
-                "MESH_RECIPE_UNKNOWN_PARAM",
-                f"a recipe has three agnostic params - kind, extent, "
-                f"resolution_m - and {unknown} is not among them; engine "
-                "vocabulary is an op.")
-        return build_recipe(
-            mesher=self.mesher, ops=self.ops,
-            **{"kind": self.kind, "extent": self.extent,
-               "resolution_m": self.resolution_m, **params})
-
-    def _in_range(self, index: int, what: str) -> None:
-        if not (0 <= int(index) < len(self.ops)):
-            raise MeshToolError(
-                "MESH_OP_INDEX",
-                f"this recipe has {len(self.ops)} op(s), numbered 0 to "
-                f"{len(self.ops) - 1}; there is no entry {index} to {what}.")
-
     def numbered(self) -> list[str]:
-        """The ops as the numbered lines a gate card and a journal quote."""
+        """The ops as the numbered lines a probe readout and a journal quote."""
         return [f"{i}: {op!r}" for i, op in enumerate(self.ops)]
 
     def to_json(self) -> dict[str, Any]:

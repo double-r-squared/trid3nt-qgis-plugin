@@ -152,12 +152,6 @@ def test_a_declared_build_flows_json_plan_and_key_round_trip():
         _MESHERS.pop(mesher.name, None)
 
 
-def test_set_params_still_refuses_build_as_an_agnostic_param():
-    with pytest.raises(MeshToolError) as excinfo:
-        _reg_recipe().with_params(build={"x": 1})
-    assert excinfo.value.error_code == "MESH_RECIPE_UNKNOWN_PARAM"
-
-
 def test_ragged_cells_count_and_probe_edge_over_edge():
     mesh = _mixed_ragged()
     assert mesh.ragged and mesh.element_count == 3
@@ -238,11 +232,3 @@ def test_a_ragged_mesh_replays_from_its_journal(tmp_path):
     session._journal()
     lines = session.recipe_path.read_text()
     assert "recipe" in lines
-    # A hand-edit onto a ragged mesh still refuses to replay.
-    session.regen_note = "edited"
-    session._events.append({"event": "adopt", "source": "hand.2dm",
-                            "digest": "sha256:0"})
-    session._journal()
-    with pytest.raises(MeshToolError) as excinfo:
-        replay_recipe(session.recipe_path)
-    assert excinfo.value.error_code == "MESH_RECIPE_NOT_REPLAYABLE"

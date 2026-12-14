@@ -28,8 +28,6 @@ def _md() -> AtomicToolMetadata:
         ttl_class="static-30d",
         source_class="prov_probe",
         cacheable=True,
-
-        payload_mb_estimator_name="estimate_payload_mb",
     )
 
 

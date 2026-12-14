@@ -413,20 +413,6 @@ def test_a_value_the_coupled_dictionary_refuses_refuses_at_the_fill():
     assert "K2 REAERATION COEFFICIENT" in str(caught.value)
 
 
-def test_the_card_groups_the_coupled_deck_under_its_own_body():
-    """One group per coupled deck, every row showing its body, its unit and the
-    range it is taken inside."""
-    from trid3nt.runtime.review import card_rows
-
-    sheet = _filled(keywords={"waqtel: K2 REAERATION COEFFICIENT": 6.0})
-    rows = {row.name: row for row in card_rows(sheet)}
-    row = rows["waqtel.K2_REAERATION_COEFFICIENT"]
-    assert row.value == pytest.approx(6.0)
-    assert row.group.startswith("waqtel:")
-    assert row.origin == "user"
-    assert rows["waqtel.WATER_SALINITY"].origin == "template"
-
-
 async def _normalized(workflow, args):
     """The accepted params of one fill, and the refusal where one was rejected;
     the rows the fill produces are stood in for, so the params alone answer."""

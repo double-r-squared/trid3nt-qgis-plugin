@@ -12,14 +12,11 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from pydantic import Field
-from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
 
-from trid3nt.errors import DeclarationError
-from trid3nt.inputs.review import gate_input_review
+from trid3nt.inputs.review import confirm_run
 
 from ...runtime.bare import BareWorkflow, NativeResult, native_assets, native_files
 from ...runtime.fill import production
-from ...runtime.review import _entries
 from ...runtime.sheet import run as solve_staged
 from ...runtime.workflow import Deck, RunResult
 from ...solver.staging import discard_run
@@ -294,21 +291,12 @@ class AssimilateWorkflow(BareWorkflow):
         deck = Deck(state, run_id=staged["run_id"], prefix=self.engine, staged=staged,
                     held={"assimilate": bound})
         try:
-            rows = [
-                ParamSheetRow(name=name, value=value if isinstance(value, (str, int)) else json.dumps(value),
-                              origin="user", editable=False)
-                for name, value in (("model", held["model"]), ("cycles", bound["windows"]),
+            details = [f"{name} = {value if isinstance(value, (str, int)) else json.dumps(value)}"
+                       for name, value in (("model", held["model"]), ("cycles", bound["windows"]),
                                     ("parameters", bound["parameters"]),
                                     ("observations", bound["observations"]),
-                                    ("state", bound["state"]))
-            ]
-            review = ParamSheet(workflow=self.name, title="Review the sequential DA study", rows=rows)
-            answer = await gate_input_review(tool_name=self.name, entries=_entries(rows),
-                                             params={}, param_sheet=review)
-            if not answer.proceed:
-                raise DeclarationError(answer.cancel_reason or "The sequential DA study was declined.",
-                                       error_code="NO_SESSION" if answer.cancel_code == "no_session"
-                                       else "USER_INPUT_CANCELLED")
+                                    ("state", bound["state"]))]
+            await confirm_run("Run the sequential DA study?", details=details)
             return deck
         except BaseException:
             await asyncio.to_thread(discard_run, deck.run_id, self.engine, stem=self.engine)

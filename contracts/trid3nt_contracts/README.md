@@ -19,7 +19,7 @@ consumer branches on its discriminator rather than on a string it recognised.
 | `execution.py` | The solver-execution shapes: setup, handle, result, and `LayerURI`. |
 | `export_schemas.py` | Render every contract's JSON Schema into `contracts/schemas`, idempotently. |
 | `message.py` | The adapters' message IR: `Message`, `Part`, `ToolCall`, `ToolResponse`, `ToolDeclaration`. |
-| `payload_warning.py` | The payload-warning envelope and its confirmation. |
+| `gate.py` | The gate wire pair: `gate-request` (question, options, warnings) and `gate-answer` (the option chosen). |
 | `processing_contracts.py` | The session processing pair - a request the plugin runs in QGIS and its response - and the code approval card in front of a code request. |
 | `py.typed` | The marker that says these annotations are shipped. |
 | `secrets.py` | The per-Case secret envelopes; `secret-add` is the only one that carries key material. |

@@ -119,10 +119,6 @@ class SessionState:
     # gates the layer replay. A session mounts two sockets each sending keepalives, so this flips
     # after the FIRST resume on THIS connection; explicit user intent still rebinds unconditionally.
     did_first_resume: bool = False
-    # Per-session audit log of payload-warning events. Each entry is a dict carrying ``warning_id``,
-    # ``tool_name``, ``estimated_mb``, ``threshold_mb``, ``decision`` (set on confirmation), and the
-    # ULID timestamps. Persisted to the active Case with the chat turn record (best-effort).
-    payload_warning_audit_log: list[dict] = field(default_factory=list)
     # The tools the model has called this session: they stay offered every later turn, while a tool
     # offered and never called drops. A new session starts fresh.
     called_tools: set[str] = field(default_factory=set)

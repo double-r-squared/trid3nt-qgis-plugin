@@ -93,8 +93,8 @@ trial runs, and the calibrated run's solve and publish. A run of an engine with 
 (`PESTPP_ENGINE_UNCALIBRATED`) naming the engines a study calibrates (`workflow.ENGINES`: MODFLOW and TELEMAC), and
 what is tunable is the piece's own. Each piece reads its own observation row - the wells (`observe`) for MODFLOW, the
 gauges (`gauges`) for TELEMAC - and a stated row the run's piece does not read refuses (`PESTPP_OBSERVATIONS_UNREAD`). Unstated, `run` is this case's finished run of one of those engines: the one there is,
-taken; of several, the one confirmed on the review card, which lists them newest first and offers the newest (AUTO
-takes it, said on the run); none refuses `RUN_NONE_IN_CASE` naming the engines. A stated run wins.
+taken; of several, the one a person picks on a gate that lists them newest first (unattended, none is taken and the call
+refuses `RUN_UNSTATED` naming them); none refuses `RUN_NONE_IN_CASE` naming the engines. A stated run wins.
 
 Beside the run: the method (`method`, `ies` unstated: an ensemble smoother whose realizations are drawn inside the
 bounds; or `glm`, regression of one parameter set from the run's own values over a finite-difference Jacobian; any
@@ -158,8 +158,8 @@ per-parameter columns take precedence over their corresponding global columns.
    sigma (Weights, below). An OBS file the study adds reads the heads; a run of more than one layer or one time step
    refuses.
 3. Where `tune` is below the number of parameters, a pestpp-sen pass ranks them by the mean absolute elementary
-   effect and the top ones are confirmed on the review card (AUTO takes them as ranked, said).
-4. The study is reviewed on the one review card (the method on it), then the method's tool runs: pestpp-ies, or
+   effect and the top ones are tuned as ranked, said on the run.
+4. The study is put to the run gate (the method and the bounds on it), then the method's tool runs: pestpp-ies, or
    pestpp-glm. noptmax unstated refuses for either.
 5. The deck is solved again with the calibrated parameters - the base realization's last (ies), the best set
    (glm) - staged and solved as an ordinary MODFLOW run (`stage_run` with MODFLOW's staged check, the MODFLOW
@@ -254,7 +254,7 @@ study holds pilot points it states that prior to PEST++ as `parcov` (`study_prio
 every other parameter and one COVARIANCE_MATRIX, `study_prior.cov`, for the points), each group's points correlated by
 their variogram and scaled to that variance as pyEMU's `geostatistical_draws` scales it (sqrt(v_i v_j) off the
 diagonal); pestpp-ies draws its initial ensemble from it, and pestpp-glm reads it for its FOSM. A run stating its own
-parcov beside pilot points refuses `PESTPP_OPTION_CONFLICT`. The review card states each parameter's prior (mean, sd,
+parcov beside pilot points refuses `PESTPP_OPTION_CONFLICT`. The run gate states each parameter's prior (mean, sd,
 its source) and each field (spacing, range and their sources); the study record states, per parameter group, the prior
 (mean, bounds, transform, sd and its source, the variogram, the points' count and spacing with their sources) and, for
 an ensemble study, the mean and spread across the prior ensemble PEST++ drew and the last one with how many of their
@@ -287,7 +287,7 @@ source cites elsewhere (the member's table, or for a per-record field the widest
 in quadrature with what it does cite, marked `floor`; where its source cites no accuracy at all it starts at 1 in
 the run's unit (`unit start`). A sigma the user states per group (`sigma`, `{"not_cited": 0.3}`, in the run's unit)
 wins (`stated by the user`); a group the study does not hold refuses `PESTPP_SIGMA_GROUP_UNKNOWN`. Each group's
-sigma range is on the review card.
+sigma range is on the run gate.
 
 Group balancing runs only when asked (`balance`): PEST++'s own `ies_phi_factor_file`, each group an equal share of
 the initial ensemble's phi; pestpp-glm has no such mechanism, so a balanced glm study refuses

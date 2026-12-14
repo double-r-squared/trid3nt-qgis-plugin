@@ -80,14 +80,10 @@ def _synthesize_doc(spec: SourceSpec) -> str:
     return "\n".join(lines)
 
 
-def _estimator_module(spec: SourceSpec) -> str:
-    """Create a per-spec synthetic module carrying ``estimate_payload_mb``; the payload seam resolves it off ``entry.module``."""
-    from . import router
-
+def _spec_module(spec: SourceSpec) -> str:
+    """Create the per-spec synthetic module the promoted callable reports as its ``__module__``."""
     mod_name = f"trid3nt.sources._router._promoted.{spec.name}"
-    mod = types.ModuleType(mod_name)
-    mod.estimate_payload_mb = router.synthesize_payload_estimator(spec)  # type: ignore[attr-defined]
-    sys.modules[mod_name] = mod
+    sys.modules[mod_name] = types.ModuleType(mod_name)
     return mod_name
 
 
@@ -171,7 +167,7 @@ def _promote(spec: SourceSpec, sig: inspect.Signature, annotations: dict[str, An
     from . import router
 
     name = spec.name
-    mod_name = _estimator_module(spec)
+    mod_name = _spec_module(spec)
 
     def _promoted(**kwargs: Any):
         return router.route(spec, kwargs)

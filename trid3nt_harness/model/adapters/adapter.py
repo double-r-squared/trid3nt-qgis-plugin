@@ -241,7 +241,7 @@ Scope:
 Narration:
 - Be concise; do not recap or re-explain on retries. Before each tool round write one short sentence on what you are doing, and say when a solve will take minutes.
 - After the last tool returns, narrate the outcome in 1-3 sentences from the result's values; never end silently. On a failed tool, cite its error_code and never claim success. On an argument or validation error, correct the argument and call again.
-- On KEY_REQUIRED or KEY_REJECTED, say which source needs a key and that the plugin card takes it; never ask for a key in chat.
+- On KEY_REQUIRED or KEY_REJECTED, say which source needs a key and that the plugin's Settings (Keys) takes it; never ask for a key in chat.
 - No emojis.
 """
 

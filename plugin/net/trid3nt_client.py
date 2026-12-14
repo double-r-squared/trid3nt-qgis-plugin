@@ -1502,24 +1502,9 @@ class AgentClient:
             "cancel", {"reason": reason}, case_id=self.case_id, queue_if_closed=True
         )
 
-    def confirm_payload(
-        self,
-        warning_id: str,
-        decision: str = "proceed",
-        revised_args: Optional[dict] = None,
-    ) -> None:
-        """Answer a ``tool-payload-warning`` gate. ``narrow_scope`` REQUIRES a
-        ``revised_args`` dict (possibly empty) while ``proceed`` and ``cancel``
-        forbid one; enforced here, so a UI slip cannot emit a rejected shape."""
-        if decision == "narrow_scope":
-            revised: Optional[dict] = revised_args if isinstance(revised_args, dict) else {}
-        else:
-            revised = None
-        self._send(
-            "tool-payload-confirmation",
-            {"warning_id": warning_id, "decision": decision, "revised_args": revised},
-            queue_if_closed=True,
-        )
+    def answer_gate(self, gate_id: str, answer: str) -> None:
+        """Answer a ``gate-request``: ``answer`` is one of the options it carried."""
+        self._send("gate-answer", {"gate_id": gate_id, "answer": answer}, queue_if_closed=True)
 
     def push_secret(self, provider_id: str, key_value: str) -> None:
         """Push one credential VALUE over ``secret-add``, the ONLY envelope a
@@ -1657,10 +1642,10 @@ class AgentClient:
             if isinstance(opened, str) and opened:
                 self.case_id = opened
             return AgentEvent("case-open", payload)
-        if etype == "tool-payload-warning":
-            return AgentEvent("payload-warning", payload)
+        if etype == "gate-request":
+            return AgentEvent("gate-request", payload)
         if etype == "code-exec-request":
-            # The agent BLOCKS until a ``tool-payload-confirmation`` whose ``warning_id`` equals ``code_exec_id`` arrives.
+            # The agent BLOCKS until a ``gate-answer`` whose ``gate_id`` equals ``code_exec_id`` arrives.
             return AgentEvent("code-exec-request", payload)
         if etype == "processing-request":
             # Gate WAIT: the agent PAUSES until the processing-response lands.

@@ -37,7 +37,7 @@ from trid3nt.inputs.temporal import Series
 from trid3nt.render.emission import current_emitter
 from trid3nt.render.formats import record_run_outputs
 from trid3nt.workspace.runner import main
-from trid3nt.workspace.script_run import current, study_review
+from trid3nt.workspace.script_run import current, study_run_gate
 from trid3nt.store import objects, journal
 from trid3nt.runtime.workflow import RunResult
 from trid3nt.solver.stop import Stopped
@@ -70,8 +70,7 @@ async def solve(self, deck):
         current().event('progress', {'run_id': deck.run_id, 'step': 'first'})
         current().event('progress', {'run_id': deck.run_id, 'step': 'second'})
         if mode == 'reviewed':
-            decision = await study_review(tool_name="calibrate", entries=[], params={"tuned": ["k"]})
-            assert decision.proceed and decision.params == {"tuned": ["rhk"]}
+            await study_run_gate("Run the calibration?", details=["tuned = k"])
         if mode == 'killed':
             os.kill(os.getpid(), signal.SIGKILL)
         if mode == 'refused':
@@ -488,7 +487,7 @@ async def test_remote_stop_writes_the_runner_record_once_locally(prepared, paire
 
 
 @pytest.mark.asyncio
-async def test_runner_review_is_answered_through_the_local_gate(prepared, paired, monkeypatch):
+async def test_runner_gate_is_answered_through_the_local_host(prepared, paired, monkeypatch):
     from trid3nt.inputs import review
     from trid3nt_server.server.dispatch import remote_run
 
@@ -498,15 +497,15 @@ async def test_runner_review_is_answered_through_the_local_gate(prepared, paired
     monkeypatch.setattr(remote_run, "append_record", lambda record: None)
     asked = []
 
-    async def gate(**card):
-        asked.append(card)
-        return review.ReviewOutcome(proceed=True, entries=[], params={"tuned": ["rhk"]})
+    async def show(question, options, warnings):
+        asked.append((question, options))
+        return "yes"
 
-    monkeypatch.setattr(review, "gate_input_review", gate)
+    monkeypatch.setattr(review, "_HOST", {"show": show})
     async with _runner() as url:
         result = await asyncio.wait_for(remote_run.submit(url, path, deck, receipt, script_child._Relay(Emitter())), 15)
     assert result.value.name == "Depth"
-    assert asked == [{"tool_name": "calibrate", "entries": [], "params": {"tuned": ["k"]}, "mode": None}]
+    assert asked == [("Run the calibration?\n- tuned = k", ("yes", "no"))]
 
 
 def test_completed_calibration_is_pinned_back_into_the_callers_case(tmp_path, transport):

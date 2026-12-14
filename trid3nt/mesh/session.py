@@ -1,8 +1,6 @@
 """``MeshSession`` - the mesh under construction, and the recipe that IS its state.
 
-One recipe per session: every change swaps it and regenerates the mesh WHOLESALE,
-never patching. The journal beside the mesh files is append-only AUDIT and not
-state; a hand-edit is ADOPTED and flagged rather than pretended into the recipe."""
+One recipe per session, built WHOLESALE. The journal beside the mesh files is append-only AUDIT and not state."""
 
 from __future__ import annotations
 
@@ -40,12 +38,10 @@ from trid3nt.mesh.artifact import (
 from trid3nt.mesh.meshers import (
     Mesh,
     Mesher,
-    MeshOp,
     MeshToolError,
     get_mesher,
-    input_digest,
 )
-from trid3nt.mesh.inputs import SolveEstimate, over_limit_accepted, solve_estimated_by
+from trid3nt.mesh.inputs import SolveEstimate, solve_estimated_by
 from trid3nt.mesh.recipe import MeshRecipe
 
 logger = logging.getLogger("trid3nt.mesh.session")
@@ -70,15 +66,9 @@ class MeshSession:
             _work_dir() / f"mesh-{self.mesh_id}")
         self.workdir.mkdir(parents=True, exist_ok=True)
         self._mesh: Mesh | None = None
-        #: The stated edge a person accepted at the gate though it passes MESH_MAX_NODES or SOLVE_BUDGET_S.
-        self.accepted_edge_m: float | None = None
         #: The engine's estimate of its solve on this mesh, which bounds the edge by SOLVE_BUDGET_S.
         self.solve_estimate = solve_estimate
         self._display: tuple[Path, str] | None = None
-        self._events: list[dict[str, Any]] = []
-        #: Why this mesh cannot be regenerated from its recipe, once a hand-edit
-        #: has replaced the topology the recipe produces.
-        self.regen_note: str | None = None
 
     @property
     def mesh(self) -> Mesh:
@@ -92,88 +82,9 @@ class MeshSession:
 
     def _ensure_built(self) -> None:
         if self._mesh is None:
-            with over_limit_accepted(self.accepted_edge_m), solve_estimated_by(self.solve_estimate):
+            with solve_estimated_by(self.solve_estimate):
                 self._mesh = _build(self.mesher, self.recipe)
             self._journal()
-
-    def _regenerate(self, event: dict[str, Any]) -> dict[str, Any]:
-        """Swap the recipe and rebuild the whole mesh -> the new probes."""
-        if self.regen_note is not None:
-            raise MeshToolError(
-                "MESH_REGEN_WOULD_DISCARD_HAND_EDIT", self.regen_note)
-        self._mesh = None
-        self._display = None
-        self._events.append(event)
-        self._ensure_built()
-        return self.probes()
-
-    def append_op(self, op: MeshOp) -> dict[str, Any]:
-        """Add one op to the end of the recipe and regenerate -> the probes."""
-        self.recipe = self.recipe.appending(op)
-        return self._regenerate({"event": "append", "op": repr(op)})
-
-    def alter_op(self, index: int, op: MeshOp) -> dict[str, Any]:
-        """Replace the op at ``index`` and regenerate -> the probes."""
-        self.recipe = self.recipe.altering(int(index), op)
-        return self._regenerate(
-            {"event": "alter", "index": int(index), "op": repr(op)})
-
-    def remove_op(self, index: int) -> dict[str, Any]:
-        """Drop the op at ``index`` and regenerate -> the probes."""
-        dropped = repr(self.recipe.ops[int(index)]) if 0 <= int(index) < len(
-            self.recipe.ops) else None
-        self.recipe = self.recipe.without(int(index))
-        return self._regenerate(
-            {"event": "remove", "index": int(index), "op": dropped})
-
-    def set_params(self, **params: Any) -> dict[str, Any]:
-        """Replace the recipe's agnostic params and regenerate -> the probes."""
-        self.recipe = self.recipe.with_params(**params)
-        return self._regenerate({"event": "params", **{
-            k: str(v) for k, v in params.items()}})
-
-    def reset(self) -> dict[str, Any]:
-        """Put the recipe back to the DECLARATION and rebuild -> the probes.
-
-        Everything appended, altered or removed at this gate goes."""
-        self.recipe = self.declared
-        self.regen_note = None
-        return self._regenerate({"event": "reset"})
-
-    def adopt_layer(self, layer: str) -> dict[str, Any]:
-        """Adopt a hand-edited ``.2dm`` as this mesh -> the probes.
-
-        The mesh is FLAGGED and any later recipe edit refuses."""
-        import dataclasses
-
-        from trid3nt.mesh.shared.nodes import read_2dm_mesh
-
-        mesh = self.mesh
-        if not mesh.has_cells:
-            raise MeshToolError(
-                "MESH_ADOPT_NOT_STAGEABLE",
-                "this mesh states no cells of its own - the engine realizes them "
-                "- so an adopted layer cannot be reconciled with what a solve "
-                "would be staged from.")
-        points, cells, z = read_2dm_mesh(str(layer))
-        # A .2dm always carries a node z column, so the edited layer cannot say whether a bed was painted; the replaced mesh knows.
-        # Probes described the replaced cells and are dropped.
-        carried = {k: v for k, v in mesh.meta.items()
-                   if k not in ("probes", "lonlat")}
-        self._mesh = dataclasses.replace(
-            mesh, points=points, cells=cells,
-            bed=(z if mesh.has_bed else None), meta=carried)
-        self._display = None
-        self.regen_note = (
-            f"this mesh was hand-edited at the gate (layer digest "
-            f"{input_digest(layer)}); its topology is not what the recipe "
-            "produces, so regenerating would discard the edit. Accept it, or "
-            "reset to the declared recipe and start again.")
-        self._events.append({"event": "adopt", "source": str(layer),
-                             "digest": input_digest(layer),
-                             "replayable": False})
-        self._journal()
-        return self.probes()
 
     def probes(self) -> dict[str, Any]:
         """The numeric facts a human or an agent judges the mesh on."""
@@ -222,8 +133,6 @@ class MeshSession:
                       **({"bed_notes":
                           [str(n) for n in mesh.meta["bed_notes"]]}
                          if mesh.meta.get("bed_notes") else {}),
-                      **({"regen_note": self.regen_note}
-                         if self.regen_note else {}),
                       **dict(declared.pop("provenance", None) or {})}
         art = MeshArtifact(
             mesh_id=self.mesh_id, name=self.name, mode=self.mesher.name,
@@ -247,7 +156,7 @@ class MeshSession:
     def _display_face(self) -> tuple[Path, str]:
         """The display file this mesh renders as, written and staged ONCE per build.
 
-        Dropped on every regeneration, so it can never answer for a dead mesh."""
+        Held for the one build of this session."""
         # Not a cache of STATE - the recipe is that. This memoizes a WRITE: the
         # display face is asked for by every present, by the snapshot and twice
         # more by accept, and each miss is a file write plus an object-store put.
@@ -287,7 +196,7 @@ class MeshSession:
         return f"s3://{bucket}/{key}"
 
     def recipe_lines(self) -> list[dict[str, Any]]:
-        """The journal as records: the declaration, then one per edit event.
+        """The journal as records: the declaration.
 
         The line for the mesh standing NOW names what actually painted its bed."""
         head: dict[str, Any] = {"recipe": self.declared.to_json()}
@@ -297,8 +206,6 @@ class MeshSession:
         if not self.mesher.deterministic:
             head["determinism"] = False
         lines = [head]
-        for event in self._events:
-            lines.append({**event, "recipe": self.recipe.to_json()})
         source = (self._mesh.meta.get("bed_source") if self._mesh else None)
         if source:
             lines[-1]["bed_source"] = str(source)
@@ -508,7 +415,7 @@ def replay_recipe(source: str | os.PathLike[str] | Sequence[Mapping[str, Any]]
                   ) -> Mesh:
     """Rebuild a mesh from its journal -> the :class:`Mesh` its recipe describes.
 
-    The LAST recipe recorded is what a replay runs; a hand-edit REFUSES."""
+    The LAST recipe recorded is what a replay runs."""
     if isinstance(source, (str, os.PathLike)):
         lines = [json.loads(ln) for ln in
                  Path(source).read_text().splitlines() if ln.strip()]
@@ -519,14 +426,6 @@ def replay_recipe(source: str | os.PathLike[str] | Sequence[Mapping[str, Any]]
             "MESH_RECIPE_MALFORMED",
             "a mesh journal starts with the recipe it was declared from; this "
             "one does not.")
-    adopted = [ln for ln in lines if ln.get("event") == "adopt"]
-    if adopted:
-        raise MeshToolError(
-            "MESH_RECIPE_NOT_REPLAYABLE",
-            f"this mesh was hand-edited at the gate ({adopted[-1].get('source')}, "
-            f"digest {adopted[-1].get('digest')}); the topology it carries is not "
-            "what its recipe produces, so it cannot be rebuilt from the record. "
-            "Keep the accepted mesh, or rebuild from the recipe and edit again.")
     recipe = MeshRecipe.from_json(lines[-1]["recipe"])
     return _build(get_mesher(recipe.mesher), recipe)
 

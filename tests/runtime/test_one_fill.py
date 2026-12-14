@@ -1,7 +1,6 @@
 """The one fill: every input answers on arrival, and READY is what launch reads."""
 
 import asyncio
-import sys
 import types
 
 import pytest
@@ -275,7 +274,7 @@ def _fill_in_a_session(monkeypatch, *, gate: bool):
 
     monkeypatch.setattr(fill_mod, "_produce", _produce)
     if not gate:
-        monkeypatch.setattr(review, "_ASK", {})
+        monkeypatch.setattr(review, "_HOST", {})
     token = emission._CURRENT_EMITTER.set(types.SimpleNamespace(session_id="s1"))
     try:
         return asyncio.run(fill(Fill(workflow=_wf()), dict(_DYE))), asked
@@ -344,37 +343,6 @@ def _journal(monkeypatch, line):
     monkeypatch.setattr(journal, "read_records", lambda: [line])
 
 
-def test_a_card_edit_refills_through_the_modules_accept_rule(monkeypatch):
-    seen = []
-    real = accept
-
-    def _spy(body, name, value):
-        seen.append(name)
-        return real(body, name, value)
-
-    from trid3nt.runtime import review
-    from trid3nt.runtime import review as tw
-
-    monkeypatch.setattr(review, "accept", _spy)
-    monkeypatch.setattr(review, "card_rows", lambda sheet: [])
-    steering = _wf().steering
-
-    async def _fill(values, edits):
-        return types.SimpleNamespace(values=dict(values), edits=dict(edits),
-                                     filled={}, files={})
-
-    async def _gate(*, apply_revision, present, **_):
-        await apply_revision({"LAW OF BOTTOM FRICTION": 4})
-        return types.SimpleNamespace(proceed=True)
-
-    monkeypatch.setitem(sys.modules["trid3nt.inputs.review"].__dict__,
-                        "gate_input_review", _gate)
-    sheet = asyncio.run(tw._review(_fill, {}, steering=steering, workflow="w",
-                                   title="", spent=()))
-    assert seen == ["LAW OF BOTTOM FRICTION"]
-    assert sheet.edits == {"LAW OF BOTTOM FRICTION": 4}
-
-
 def _place_registers_a_row(monkeypatch):
     from trid3nt.inputs.slots import DOMAIN
 
@@ -408,35 +376,6 @@ def test_an_untyped_fault_is_refused_and_its_trace_logged(monkeypatch, caplog):
             decl.name: {"layer": "L1"}}))
     assert state.inputs[decl.name].code == "INPUT_REFUSED"
     assert any(r.exc_info and r.levelname == "WARNING" for r in caplog.records)
-
-
-@pytest.mark.parametrize("cancel_code,code", [
-    ("no_session", "NO_SESSION"),
-    ("declined", "USER_INPUT_CANCELLED"),
-])
-def test_a_refusal_keeps_the_code_of_its_reason_through_the_review(
-        monkeypatch, cancel_code, code):
-    from trid3nt.errors import DeclarativeError
-    from trid3nt.inputs import review as input_review
-    from trid3nt.inputs.review import ReviewOutcome
-    from trid3nt.runtime import review
-    from trid3nt.runtime import review as tw
-
-    monkeypatch.setattr(review, "card_rows", lambda sheet: [])
-
-    async def _fill(values, edits):
-        return types.SimpleNamespace(values=dict(values), edits=dict(edits),
-                                     filled={}, files={})
-
-    async def _gate(**kwargs):
-        return ReviewOutcome(proceed=False, entries=[], params={}, cancelled=True,
-                             cancel_reason="declined", cancel_code=cancel_code)
-
-    monkeypatch.setitem(input_review.__dict__, "gate_input_review", _gate)
-    with pytest.raises(DeclarativeError) as caught:
-        asyncio.run(tw._review(_fill, {}, steering=_wf().steering, workflow="w",
-                               title="", spent=()))
-    assert caught.value.error_code == code
 
 
 def test_what_producing_said_at_the_fill_is_restated_on_the_run(monkeypatch, user_settings):
@@ -501,7 +440,7 @@ def test_a_keyword_stated_as_none_is_not_stated_with_or_without_a_module_default
     assert state.ready == _filled(_DYE).ready
 
 
-def test_a_coverage_line_a_restaged_run_says_again_stands_on_the_card_once():
+def test_a_coverage_line_a_restaged_run_says_again_stands_once():
     from trid3nt.inputs.run_notes import bind_coverage, cut_coverage, drain_coverage, run_coverage
 
     token = bind_coverage()

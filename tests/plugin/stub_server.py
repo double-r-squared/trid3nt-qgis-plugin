@@ -107,53 +107,23 @@ S3_VECTOR_LAYER_ROW: dict[str, Any] = {
     "temporal": False,
 }
 
-STUB_WARNING_ID = "01STUBWARNINGAAAAAAAAAAAAA"
+STUB_GATE_ID = "01STUBGATEAAAAAAAAAAAAAAAA"
 
-# A tool-payload-warning payload with the #154 granularity + time_scale
-# enrichments -- field-for-field the PayloadWarningEnvelopePayload contract
-# (contracts .../payload_warning.py).
-PAYLOAD_WARNING_ROW: dict[str, Any] = {
-    "envelope_type": "tool-payload-warning",
-    "warning_id": STUB_WARNING_ID,
-    "tool_name": "run_sfincs_simulation",
-    "tool_args": {"bbox": [-82.6, 35.55, -82.5, 35.65], "grid_resolution_m": 30.0},
-    "estimated_mb": 48.0,
-    "threshold_mb": 25.0,
-    "recommendation": "Consider a coarser grid for this AOI.",
-    "alternative_args": {"grid_resolution_m": 60.0},
-    "options": ["proceed", "cancel", "narrow_scope"],
+# A gate-request payload field-for-field the GateRequestPayload contract (contracts .../gate.py).
+GATE_REQUEST_ROW: dict[str, Any] = {
+    "envelope_type": "gate-request",
+    "gate_id": STUB_GATE_ID,
+    "question": "Run run_sfincs_simulation?\n- grid_resolution_m = 30.0",
+    "options": ["yes", "no"],
+    "warnings": [{"text": "run_sfincs_simulation: about 48 MB to fetch.", "hint": "A smaller bbox fetches less."}],
     "ttl_seconds": 300,
-    "granularity": {
-        "engine": "sfincs",
-        "resolution_param": "grid_resolution_m",
-        "suggested_resolution_m": 30.0,
-        "resolution_choices": [10.0, 30.0, 60.0, 120.0],
-        "estimated_active_cells": 46000,
-        "estimated_solve_seconds": 70.0,
-        "vcpus": 8,
-        "cell_cap": 2000000,
-        "coarsened": False,
-        "reason": "30 m keeps the AOI under the cell cap.",
-        "spot_label": None,
-    },
-    "time_scale": {
-        "suggested_interval_min": 5.0,
-        "interval_choices": [5.0, 10.0, 15.0],
-        "duration_param": "duration_hr",
-        "suggested_duration_hr": 6.0,
-        "estimated_frame_count": 72,
-        "max_frames": 144,
-        "min_interval_min": 1.0,
-        "is_coastal": True,
-        "reason": "Coastal surge: 5-min frames animate the wave roll-in.",
-    },
 }
 
 STUB_CODE_EXEC_ID = "01STUBCODEEXECAAAAAAAAAAAA"
 
 # A code-exec-request payload field-for-field the CodeExecRequestPayload
 # contract (contracts .../processing_contracts.py). The confirmation reply
-# rides the EXISTING tool-payload-confirmation envelope with warning_id ==
+# rides the gate-answer envelope with gate_id ==
 # code_exec_id (the server's shared confirm-gate seam, _gate_on_code_exec --
 # no new client verb). Without plugin handling for this envelope the agent
 # blocks on the gate forever. On approval the live server sends the code to
@@ -337,7 +307,7 @@ class StubAgentServer:
         self.paths: list[str] = []
         self.connection_count = 0
         self.resume_case_ids: list[Optional[str]] = []  # session-resume payloads
-        self.confirmations: list[dict] = []  # tool-payload-confirmation payloads
+        self.confirmations: list[dict] = []  # gate-answer payloads
         self.secret_adds: list[dict] = []  # secret-add payloads
         self.tool_choices: list[dict] = []  # tool-choice payloads
         #: processing-response payloads (the session's answers).
@@ -633,11 +603,11 @@ class StubAgentServer:
                     )
                     continue
                 if "simulate" in text:
-                    # Gate the "solve" behind a payload warning; the turn
-                    # continues only on the matching confirmation (handled in
-                    # the tool-payload-confirmation branch below).
+                    # Gate the "solve" behind the run gate; the turn
+                    # continues only on the matching answer (handled in
+                    # the gate-answer branch below).
                     self._pending_gate_case = case_id
-                    await send("tool-payload-warning", PAYLOAD_WARNING_ROW, case_id=case_id)
+                    await send("gate-request", GATE_REQUEST_ROW, case_id=case_id)
                     continue
                 # F9: when the user-message carries
                 # show_thinking=True or the text contains "think", emit two
@@ -786,15 +756,15 @@ class StubAgentServer:
                     case_id=case_id,
                 )
                 await send("turn-complete", {}, case_id=case_id)
-            elif etype == "tool-payload-confirmation":
+            elif etype == "gate-answer":
                 payload = env.get("payload") or {}
                 self.confirmations.append(payload)
                 gate_case = getattr(self, "_pending_gate_case", None)
-                decision = payload.get("decision")
-                if payload.get("warning_id") == STUB_CODE_EXEC_ID:
-                    # The code-exec confirm reply (warning_id == code_exec_id;
-                    # the live server FAIL-CLOSES anything != "proceed").
-                    if decision == "proceed":
+                answer = payload.get("answer")
+                if payload.get("gate_id") == STUB_CODE_EXEC_ID:
+                    # The code-exec approval (gate_id == code_exec_id;
+                    # the live server FAIL-CLOSES anything but "yes").
+                    if answer == "yes":
                         # The approved code goes to the SESSION as a
                         # processing-request; the turn stays paused until the
                         # processing-response arrives (handled below).
@@ -814,18 +784,16 @@ class StubAgentServer:
                         await send(
                             "turn-complete", {"cancelled": True}, case_id=gate_case
                         )
-                elif decision == "cancel":
+                elif answer == "no":
                     await send(
                         "turn-complete", {"cancelled": True}, case_id=gate_case
                     )
                 else:
-                    revised = payload.get("revised_args") or {}
-                    resolution = revised.get("grid_resolution_m", 30.0)
                     await send(
                         "agent-message-chunk",
                         {
                             "message_id": "m-gate",
-                            "delta": f"Starting the run at {resolution:g} m.",
+                            "delta": "Starting the run.",
                             "done": True,
                         },
                         case_id=gate_case,

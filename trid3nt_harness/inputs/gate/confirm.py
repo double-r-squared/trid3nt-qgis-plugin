@@ -1,6 +1,6 @@
-"""The user-decision gates that park a turn on a card: the payload warning and the code approval.
+"""The code approval gate, which parks a turn on a card.
 
-Each blocks on a future the inbound confirmation handler resolves; a wait that runs out
+It blocks on a future the inbound gate-answer handler resolves; a wait that runs out
 resolves the parked call with a typed error rather than hanging it.
 """
 
@@ -8,13 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from trid3nt_contracts import new_ulid, now_utc
-from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload, PayloadWarningEnvelopePayload
+from trid3nt_contracts import new_ulid
+from trid3nt_contracts.gate import GateAnswerPayload
 from trid3nt_contracts.processing_contracts import CodeExecRequestPayload
 from trid3nt_contracts.ws import ErrorPayload
-from trid3nt.entries import entry_named
-from trid3nt.tools import TOOL_REGISTRY
-from trid3nt_harness.inputs.gate.cards import _get_warning_threshold_mb, _resolve_payload_estimator
 from trid3nt_harness.inputs.gate.pending import _PENDING_CONFIRMATIONS
 from trid3nt.settings import setting
 from trid3nt_harness.inputs.gate.errors import GateConfirmationTimeoutError
@@ -71,150 +68,6 @@ def _gate_wait_timeout() -> float:
         return min(effective, GATE_WAIT_CAP_S)
     return effective
 
-async def _maybe_gate_on_payload_warning(
-    websocket: ServerConnection,
-    state: Any,
-    tool_name: str,
-    params: dict,
-) -> tuple[bool, dict]:
-    """Run the payload-warning gate before dispatching ``tool_name``.
-
-    A gate FAULT never raises: it logs and falls through, the gate being a UX nudge. A
-    card nobody answers raises the typed timeout."""
-    # Returns (should_dispatch, effective_params): (True, params) when no warning is
-    # needed or the user proceeds; (True, revised_args) on narrow_scope; (False, params)
-    # on cancel, where the caller surfaces a typed decline to chat. An audit entry is
-    # appended to ``state.payload_warning_audit_log`` on emission AND decision.
-    entry = TOOL_REGISTRY.get(tool_name) or entry_named(tool_name)
-    if entry is None:
-        return True, params
-    estimator_name = entry.metadata.payload_mb_estimator_name
-    if not estimator_name:
-        return True, params
-    estimator_fn = _resolve_payload_estimator(tool_name, estimator_name)
-    if estimator_fn is None:
-        return True, params
-    try:
-        # Offloaded: a sampled estimator may read the network to MEASURE a small
-        # native window, and it must stay off the event loop so it cannot stall
-        # the WS keepalive.
-        estimated_mb = float(await asyncio.to_thread(estimator_fn, **params))
-    except Exception:  # noqa: BLE001 -- never let the gate kill a tool
-        logger.exception(
-            "payload-warning: estimator raised tool=%s name=%s; skipping gate",
-            tool_name,
-            estimator_name,
-        )
-        return True, params
-
-    threshold_mb = _get_warning_threshold_mb()
-    if estimated_mb < threshold_mb:
-        return True, params
-
-    options = ["proceed", "cancel", "narrow_scope"]
-    recommendation = (
-        f"Estimated payload {estimated_mb:.1f} MB exceeds the "
-        f"warning threshold ({threshold_mb:.0f} MB). "
-        "Consider narrowing bbox or other scope parameters."
-    )
-    # An OPTIONAL ``<estimator>_detail`` companion returns a one-line human string
-    # carrying the measured-vs-analytic kind plus a concrete coarsening suggestion; it is
-    # appended to the recommendation. Best-effort.
-    detail_fn = _resolve_payload_estimator(tool_name, f"{estimator_name}_detail")
-    if detail_fn is not None:
-        try:
-            detail = await asyncio.to_thread(detail_fn, **params)
-        except Exception:  # noqa: BLE001 -- detail is a nicety, never fatal
-            detail = None
-        if detail:
-            recommendation = f"{recommendation} {detail}"[:512]
-
-    warning_id = new_ulid()
-    warning_payload = PayloadWarningEnvelopePayload(
-        warning_id=warning_id,
-        tool_name=tool_name,
-        tool_args=params,
-        estimated_mb=estimated_mb,
-        threshold_mb=threshold_mb,
-        recommendation=recommendation,
-        options=options,
-    )
-
-    # Audit-log the emission.
-    audit_entry: dict = {
-        "warning_id": warning_id,
-        "tool_name": tool_name,
-        "estimated_mb": estimated_mb,
-        "threshold_mb": warning_payload.threshold_mb,
-        "options": list(options),
-        "emitted_at": now_utc().isoformat(),
-        "decision": None,
-    }
-    state.payload_warning_audit_log.append(audit_entry)
-
-    logger.info(
-        "payload-warning emitted session=%s tool=%s warning_id=%s estimated_mb=%.2f",
-        state.session_id,
-        tool_name,
-        warning_id,
-        estimated_mb,
-    )
-
-    # Await the confirmation (TTL on the envelope is advisory; we honour it
-    # with an asyncio timeout so the dispatch coroutine doesn't hang forever).
-    wait_s = _gate_wait_timeout()
-    try:
-        decision_payload: PayloadConfirmationEnvelopePayload = (
-            await _PENDING_CONFIRMATIONS.park(
-                state.session_id, warning_id,
-                lambda: _send(websocket, state.session_id,
-                    "tool-payload-warning", warning_payload),
-                wait_s))
-    except asyncio.TimeoutError:
-        audit_entry["decision"] = "timeout"
-        logger.warning(
-            "payload-warning timeout session=%s tool=%s warning_id=%s",
-            state.session_id,
-            tool_name,
-            warning_id,
-        )
-        await _send_error(
-            websocket,
-            state.session_id,
-            "CONFIRMATION_TIMEOUT",
-            f"tool {tool_name!r} payload-warning gate timed out",
-        )
-        # The audit row says timeout and so does the model's narration: a card
-        # that expired is not the user cancelling the fetch.
-        raise GateConfirmationTimeoutError(
-            "payload-size warning card", tool_name, wait_s
-        ) from None
-
-    audit_entry["decision"] = decision_payload.decision
-    audit_entry["decided_at"] = now_utc().isoformat()
-    logger.info(
-        "payload-warning decision session=%s tool=%s warning_id=%s decision=%s",
-        state.session_id,
-        tool_name,
-        warning_id,
-        decision_payload.decision,
-    )
-
-    if decision_payload.decision == "cancel":
-        await _send_error(
-            websocket,
-            state.session_id,
-            "PAYLOAD_WARNING_CANCELLED",
-            f"tool {tool_name!r} cancelled by user at payload-warning gate "
-            f"(estimated {estimated_mb:.1f} MB)",
-        )
-        return False, params
-    if decision_payload.decision == "proceed":
-        return True, params
-    # narrow_scope
-    revised = decision_payload.revised_args or {}
-    return True, revised
-
 async def _gate_on_code_exec(
     websocket: ServerConnection,
     state: Any,
@@ -223,7 +76,7 @@ async def _gate_on_code_exec(
 ) -> tuple[bool, dict]:
     """Confirm gate for ``PyQGIS`` -- MANDATORY, fail-closed.
 
-    The user approves the EXACT code first; ``narrow_scope`` is not offered and is a cancel,
+    The user approves the EXACT code first; anything but yes is a decline,
     and a card nobody answers raises the typed timeout."""
     # Returns (should_dispatch, effective_params): on approval, params plus
     # ``confirmed`` and the ``code_exec_id`` the request card carried, so the request
@@ -259,7 +112,7 @@ async def _gate_on_code_exec(
     # error so the turn COMPLETES instead of hanging on it.
     approval_timeout_s = _code_exec_approval_timeout_s()
     try:
-        decision_payload: PayloadConfirmationEnvelopePayload = (
+        decision_payload: GateAnswerPayload = (
             await _PENDING_CONFIRMATIONS.park(
                 state.session_id, code_exec_id,
                 lambda: (emit("code-exec-request", request_payload) if emit is not None else
@@ -285,18 +138,18 @@ async def _gate_on_code_exec(
         ) from None
 
     logger.info(
-        "code-exec confirm decision session=%s code_exec_id=%s decision=%s",
+        "code-exec confirm answer session=%s code_exec_id=%s answer=%s",
         state.session_id,
         code_exec_id,
-        decision_payload.decision,
+        decision_payload.answer,
     )
 
-    if decision_payload.decision != "proceed":
-        # cancel OR narrow_scope (the latter is meaningless for code; fail-closed).
+    if decision_payload.answer != "yes":
+        # Anything but yes is a decline: the gate fails closed.
         await report_error(
             "CODE_EXEC_CANCELLED",
             f"PyQGIS {code_exec_id!r} declined by user "
-            f"(decision={decision_payload.decision!r}); the code did not run",
+            f"(answer={decision_payload.answer!r}); the code did not run",
         )
         return False, {**params, "code_exec_id": code_exec_id}
 

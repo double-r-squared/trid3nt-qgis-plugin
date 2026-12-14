@@ -103,14 +103,12 @@ def _case_runs(engines: Sequence[str]) -> list[Mapping[str, Any]]:
 
 async def case_run(engines: Sequence[str], *, label: str = "run", tool: str = "") -> str:
     """The run id of this case's finished run of ``engines`` where none is named: the one there is, taken; of
-    several, the one confirmed on the review card, which lists them newest first and offers the newest (AUTO
-    takes it), and unattended none is taken: the run refuses naming them. None refuses naming the engines.
+    several, the one the person picks on a gate that lists them newest first, and unattended none is taken: the run
+    refuses naming them. None refuses naming the engines.
     What was taken is said on the run."""
     import asyncio
 
-    from trid3nt_contracts.common import Origin, SyntheticInput
-
-    from trid3nt.inputs.review import gate_input_review, is_unattended
+    from trid3nt.inputs.review import gate, is_unattended
     from trid3nt.inputs.run_notes import journal_note
 
     found = await asyncio.to_thread(_case_runs, tuple(engines))
@@ -128,17 +126,10 @@ async def case_run(engines: Sequence[str], *, label: str = "run", tool: str = ""
             f"{label} is unstated, and this case holds {len(found)} finished runs of {kinds}: name the one "
             f"{label} takes by its run id.", remedies=[str(record["run_id"]) for record in found])
     if len(found) > 1:
-        outcome = await gate_input_review(
-            tool_name=tool or label,
-            entries=[SyntheticInput(param=str(record["run_id"]),
-                                    value=f"{record.get('engine')} run of {record.get('origin') or 'a template'}",
-                                    basis=Origin.PRODUCER, note=f"recorded {record.get('recorded_at') or ''}".strip())
-                     for record in found],
-            params={label: chosen})
-        if not outcome.proceed:
-            raise FinishedRunError("RUN_NOT_CHOSEN", f"{label} was not chosen: "
-                                   f"{outcome.cancel_reason or 'declined'}")
-        chosen = str(outcome.params.get(label) or chosen)
+        labelled = {f"{record['run_id']} - {record.get('engine')} run of {record.get('origin') or 'a template'}"
+                    f" recorded {record.get('recorded_at') or ''}".strip(): str(record["run_id"]) for record in found}
+        chosen = labelled[await gate(f"Which finished run does {tool or label} take?", list(labelled),
+                                     line=f"the {label} argument")]
     journal_note(f"{label} is unstated, so it is this case's finished run {chosen}"
                  + (f", the newest of the {len(found)} it holds of {kinds}"
                     if len(found) > 1 and chosen == str(found[0]["run_id"]) else

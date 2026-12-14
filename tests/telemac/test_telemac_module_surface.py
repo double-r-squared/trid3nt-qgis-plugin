@@ -979,77 +979,6 @@ def test_the_artemis_forcing_composite_carries_the_file_and_not_its_name():
     assert AGITATION.ASSERTED["BOUNDARY_CONDITIONS_FILE"] == BOUNDARY_FILENAME
 
 
-def test_the_card_shows_what_is_set_and_open_and_folds_the_rest_by_rubrique():
-    """Set slots and open mandatory ones are the review; the whole rest of the
-    module is under advanced, grouped by the dictionary's own section and
-    carrying the engine default it will otherwise run on."""
-    from trid3nt.runtime.review import card_rows
-
-    sheet = _filled(**{"LAW OF BOTTOM FRICTION": 4})
-    rows = {row.name: row for row in card_rows(sheet)}
-    # Every keyword, with the generated one standing as the row the MODULE
-    # states - the variables it writes, expanded - instead of as a fold row
-    # carrying an engine default no run of this sheet uses.
-    assert len(rows) == len(T2D.MODULE_INPUT)
-    assert "VARIABLES_FOR_GRAPHIC_PRINTOUTS" not in rows
-    written = rows["telemac2d.VARIABLES_FOR_GRAPHIC_PRINTOUTS"]
-    assert written.value[:3] == ["VELOCITY U", "VELOCITY V", "WATER DEPTH"]
-    assert not written.editable and not written.advanced
-    assert not rows["LAW_OF_BOTTOM_FRICTION"].advanced
-    assert rows["LAW_OF_BOTTOM_FRICTION"].origin == "user"
-    assert rows["LAW_OF_BOTTOM_FRICTION"].source_badge == "user"
-    # The two OBLIG files this bare fill leaves open are shown, not folded.
-    for identifier in ("GEOMETRY_FILE", "BOUNDARY_CONDITIONS_FILE"):
-        assert not rows[identifier].advanced
-        assert "required" in rows[identifier].source_badge
-    folded = rows["MAXIMUM_NUMBER_OF_FRICTION_DOMAINS"]
-    assert folded.advanced and folded.value == 10
-    assert folded.source_badge == "engine default"
-    assert folded.group == "HYDRO"
-    # A section is contiguous: the fold is read down the dictionary's sections.
-    groups = [row.group for row in card_rows(sheet) if row.advanced]
-    assert len(set(groups)) == len([g for i, g in enumerate(groups)
-                                    if i == 0 or g != groups[i - 1]])
-
-
-def test_a_set_keyword_row_shows_the_unit_it_is_read_in_and_the_range_it_is_taken_in():
-    """The dictionary carries the unit only in the prose of its help, so the
-    bounds sidecar states it as data and the card row renders both."""
-    from trid3nt.runtime.review import card_rows
-
-    rows = {row.name: row for row in card_rows(_filled(DURATION=600.0))}
-    assert rows["DURATION"].units == "s"
-    assert rows["DURATION"].bounds == (60.0, 25920000.0)
-    # A keyword nothing bounds renders neither, rather than an invented range.
-    assert rows["LAW_OF_BOTTOM_FRICTION"].units is None
-    assert rows["LAW_OF_BOTTOM_FRICTION"].bounds is None
-
-
-def test_a_keyword_bounded_per_element_offers_the_card_no_single_range():
-    """A speed beside a bearing has no one range an editor could clamp to; the
-    refusal at the fill is what names the element that missed."""
-    from trid3nt.runtime.review import card_rows
-
-    sheet = _filled(**{"SPEED AND DIRECTION OF WIND": [4.0, 90.0]})
-    row = {r.name: r for r in card_rows(sheet)}["SPEED_AND_DIRECTION_OF_WIND"]
-    assert row.units == "m/s, deg" and row.bounds is None
-    with pytest.raises(SlotRefused, match="at position 2"):
-        _filled(**{"SPEED AND DIRECTION OF WIND": [4.0, 400.0]})
-
-
-def test_an_open_slot_under_the_fold_says_the_dictionary_answers_it_for_nobody():
-    """An engine default that does not exist is not rendered as one: the row says
-    the dictionary gives the keyword none, which is what makes a substitution
-    the engine makes visible rather than assumed."""
-    from trid3nt.runtime.review import card_rows
-
-    sheet = fill(T2D)
-    rows = {row.name: row for row in card_rows(sheet)}
-    open_row = rows["NAMES_OF_TRACERS"]
-    assert open_row.advanced and open_row.value is None
-    assert open_row.source_badge == "open: the dictionary gives it no default"
-
-
 # -- the steering format has ONE writer -------------------------------------- #
 
 
@@ -1150,85 +1079,10 @@ def test_a_module_dictionary_is_parsed_once_per_process():
     assert load_module_input("khione", directory=module_input_dir()) is load_module_input("khione", directory=module_input_dir())
 
 
-class _Emitter:
-    """A live session that records every card it is handed."""
-
-    session_id = "sess-card"
-
-    def __init__(self) -> None:
-        self.sent: list = []
-
-    async def send_envelope(self, message_type: str, payload) -> None:
-        self.sent.append(payload)
-
-
-async def _answer(emitter: _Emitter, *replies) -> None:
-    """Answer each card as it appears, in order: (decision, revised_args)."""
-    import asyncio
-
-    from trid3nt_contracts.payload_warning import PayloadConfirmationEnvelopePayload
-    from trid3nt_harness.inputs.gate import pending
-
-    for index, (decision, revised) in enumerate(replies):
-        while len(emitter.sent) <= index or \
-                emitter.sent[index].warning_id not in pending._PENDING_CONFIRMATIONS:
-            await asyncio.sleep(0.005)
-        _session, fut = pending._PENDING_CONFIRMATIONS[emitter.sent[index].warning_id]
-        fut.set_result(PayloadConfirmationEnvelopePayload(
-            warning_id=emitter.sent[index].warning_id, decision=decision,
-            revised_args=revised))
-
-
 class _CARD(T2D):
     DURATION = 600.0
     from trid3nt.engines.telemac.modules.telemac2d import Wind
     wind = Wind(speed_mps="storm_mm_per_day", from_deg=270.0)
-
-
-def _card_run(monkeypatch, *replies, spent=(), seat=None,
-              write=None, rate=6.0, user=()):
-    import asyncio
-
-    from trid3nt.render import emission as pe
-    from trid3nt.engines.telemac.workflow import fill_sheet
-
-    emitter = _Emitter()
-    monkeypatch.setattr(pe, "current_emitter", lambda: emitter)
-
-    async def go():
-        answering = asyncio.create_task(_answer(emitter, *replies))
-        try:
-            return await fill_sheet(
-                steering=_CARD, produced=_SETTLED, params={"storm_mm_per_day": rate},
-                workflow="probe", title="", keywords={},
-                spent=spent, seat=seat, write=write, user=user)
-        finally:
-            answering.cancel()
-
-    return asyncio.run(go()), emitter
-
-
-def test_a_template_param_edited_on_the_card_lands_and_the_card_redraws(
-        monkeypatch):
-    sheet, emitter = _card_run(
-        monkeypatch, ("narrow_scope", {"storm_mm_per_day": 9.0}),
-        ("proceed", None))
-    assert dict(sheet.resolved())["SPEED AND DIRECTION OF WIND"][0] == 9.0
-    drawn = [{row.name: row.value for row in card.param_sheet.rows}
-             for card in emitter.sent]
-    assert [card["storm_mm_per_day"] for card in drawn] == [6.0, 9.0]
-
-
-def test_the_deck_is_written_before_each_card_is_drawn(monkeypatch):
-    seen = []
-
-    async def write(sheet):
-        seen.append(dict(sheet.resolved())["SPEED AND DIRECTION OF WIND"][0])
-
-    _sheet, emitter = _card_run(
-        monkeypatch, ("narrow_scope", {"storm_mm_per_day": 9.0}),
-        ("proceed", None), write=write)
-    assert seen == [6.0, 9.0] and len(emitter.sent) == 2
 
 
 def test_a_staged_run_goes_to_the_box_and_nothing_else_runs_after_a_proceed(
@@ -1251,103 +1105,51 @@ def test_a_staged_run_goes_to_the_box_and_nothing_else_runs_after_a_proceed(
     assert out["run_id"] == "R" and out["cores"] == 4
 
 
-def test_a_param_edited_on_the_card_reaches_the_chart_reference(monkeypatch):
-    """The card seats an edit in the run's one mapping, which is what the
-    outputs stage reads a chart reference's params off."""
-    import asyncio
-    from types import SimpleNamespace
-
-    from seated import resolve_params
-    from trid3nt.inputs.input import Input
-    from trid3nt.engines.telemac.workflow import _seat_on
-
-    class _P:
-        storm_mm_per_day = Input(desc="The storm rate the run is forced with.", default=6.0,
-                         bounds=(0.0, 60.0))
-
-    env = SimpleNamespace(inputs=asyncio.run(resolve_params(_P, {})),
-                          run={"storm_mm_per_day": 6.0})
-    _card_run(monkeypatch, ("narrow_scope", {"storm_mm_per_day": 9.0}),
-              ("proceed", None), seat=_seat_on(env))
-    assert env.run == {"storm_mm_per_day": 9.0}
-    assert env.inputs["storm_mm_per_day"].origin == "user"
-
-
-@pytest.mark.parametrize("supplied,origin", [
-    ({"storm_mm_per_day": 9.0}, "user"),
-    ({}, "template"),
-])
-def test_the_card_the_provenance_and_the_journal_say_one_origin(
-        monkeypatch, supplied, origin):
-    """One word for where a value came from, wherever it is written: a stated
-    param and a defaulted one each read the same on all three."""
+def _gate_run(monkeypatch, *answers, write=None, rate=6.0, auto=False):
+    """``fill_sheet`` over the probe sheet with a host that answers each gate it is shown, in order."""
     import asyncio
 
-    from seated import resolve_params
-    from trid3nt.runtime import journal, provenance_entries
-    from trid3nt.inputs.input import Input
-
-    class _P:
-        storm_mm_per_day = Input(desc="The storm rate the run is forced with.",
-                                 default=6.0, bounds=(0.0, 60.0))
-
-    params = asyncio.run(resolve_params(_P, supplied))
-    _sheet, emitter = _card_run(
-        monkeypatch, ("proceed", None), rate=params["storm_mm_per_day"].value,
-        user=[name for name, row in params.items() if row.origin == "user"])
-    card = next(row for row in emitter.sent[0].param_sheet.rows
-                if row.name == "storm_mm_per_day")
-    from seated import value_inputs
-
-    entry = provenance_entries(params, value_inputs(_P))[0]
-    record = journal.build_record(
-        run_id="R", engine="telemac", module="telemac2d",
-        inputs={name: {"value": row.value, "origin": row.origin.value}
-                for name, row in params.items()},
-        result=None, wall_seconds=0.0, origin="headless", notes=[])
-    assert (card.origin.value, entry.basis.value,
-            record["inputs"]["storm_mm_per_day"]["origin"]) == (origin,) * 3
-
-
-def test_a_keyword_edited_on_the_card_lands(monkeypatch):
-    sheet, _ = _card_run(monkeypatch, ("narrow_scope", {"SOLVER": 2}),
-                         ("proceed", None))
-    assert dict(sheet.resolved())["SOLVER"] == 2
-
-
-def test_a_name_that_is_no_input_of_the_run_refuses_by_name(monkeypatch):
-    with pytest.raises(SlotRefused) as caught:
-        _card_run(monkeypatch, ("narrow_scope", {"NOT_AN_INPUT": 1}))
-    assert "NOT_AN_INPUT is not an input of probe" in str(caught.value)
-
-
-def test_a_param_another_stage_reads_refuses_by_name(monkeypatch):
-    with pytest.raises(SlotRefused) as caught:
-        _card_run(monkeypatch, ("narrow_scope", {"storm_mm_per_day": 9.0}),
-                  spent=("storm_mm_per_day",))
-    assert "State storm_mm_per_day on the run instead" in str(caught.value)
-
-
-def test_an_unstated_mode_with_no_session_refuses_and_fills_nothing(monkeypatch):
-    import asyncio
-
-    from trid3nt.errors import DeclarativeError
-    from trid3nt.render import emission as pe
     from trid3nt.engines.telemac.workflow import fill_sheet
+    from trid3nt.inputs import review
 
-    monkeypatch.setattr(pe, "current_emitter", lambda: None)
+    shown: list = []
+
+    async def show(question, options, warnings):
+        shown.append((question, options))
+        return answers[len(shown) - 1]
+
+    monkeypatch.setattr(review, "_HOST", {"show": show})
+    sheet = asyncio.run(fill_sheet(steering=_CARD, produced=_SETTLED, params={"storm_mm_per_day": rate},
+                                   workflow="probe", title="", keywords={}, write=write))
+    return sheet, shown
+
+
+def test_the_deck_is_written_before_the_run_gate_is_asked_and_the_gate_lists_the_params(monkeypatch):
+    order = []
+
+    async def write(sheet):
+        order.append("write")
+
+    sheet, shown = _gate_run(monkeypatch, "yes", write=write)
+    assert order == ["write"] and len(shown) == 1
+    question, options = shown[0]
+    assert options == ("yes", "no") and question.startswith("Run probe?")
+    assert "storm_mm_per_day = 6.0" in question
+    assert dict(sheet.resolved())["SPEED AND DIRECTION OF WIND"][0] == 6.0
+
+
+def test_a_no_ends_the_run_with_the_decline_code(monkeypatch):
+    from trid3nt.errors import DeclarativeError
+
     with pytest.raises(DeclarativeError) as caught:
-        asyncio.run(fill_sheet(steering=_CARD, produced=_SETTLED,
-                               params={"storm_mm_per_day": 6.0}, workflow="probe",
-                               title="", keywords={}))
-    assert caught.value.error_code == "NO_SESSION"
-    assert "AUTO on" in str(caught.value)
+        _gate_run(monkeypatch, "no")
+    assert caught.value.error_code == "USER_INPUT_CANCELLED"
 
 
-def test_auto_launches_at_once_with_no_card(monkeypatch, user_settings):
+def test_auto_launches_at_once_asking_nothing(monkeypatch, user_settings):
     user_settings(AUTO=True)
-    sheet, emitter = _card_run(monkeypatch)
-    assert emitter.sent == [] and dict(sheet.resolved())["DURATION"] == 600.0
+    sheet, shown = _gate_run(monkeypatch)
+    assert shown == [] and dict(sheet.resolved())["DURATION"] == 600.0
 
 
 # -- the forcing composites a run states by name ---------------------------- #

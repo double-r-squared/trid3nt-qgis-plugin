@@ -8,7 +8,6 @@ instruction; a bare follow-up fetch whose AOI resolves to it does not re-fetch."
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 
 import pytest
@@ -31,7 +30,6 @@ from trid3nt_contracts.case import CaseCommandEnvelopePayload
 from trid3nt_contracts.common import new_ulid
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
-from trid3nt_contracts.ws import PayloadConfirmationEnvelopePayload
 
 from tests._fakes import MockMCPClient, _fresh_case_summary
 
@@ -39,39 +37,9 @@ from tests._fakes import MockMCPClient, _fresh_case_summary
 _CASE_AOI = (-82.0, 26.5, -81.8, 26.7)
 
 
-@pytest.fixture(autouse=True)
-def _cap_gate_waits(monkeypatch):
-    """Cap every user-decision gate wait so a headless run never hangs.
-
-    Production leaves ``GATE_WAIT_CAP_S`` unset, so this is a fail-closed
-    backstop rather than the path the fetch tests take."""
-    monkeypatch.setattr("trid3nt_harness.inputs.gate.confirm.GATE_WAIT_CAP_S", 5)
-
-
-async def _invoke_with_gate_proceed(ws, state, tool_name: str, params: dict):
-    """Invoke a fetcher, answering any gate it parks on with ``proceed``.
-
-    A background approver replies; the layer then materializes and the reuse guard governs after it."""
-
-    async def _watch() -> None:
-        while True:
-            for wid, entry in list(server._PENDING_CONFIRMATIONS.items()):
-                fut = entry[1]
-                if not fut.done():
-                    fut.set_result(
-                        PayloadConfirmationEnvelopePayload(
-                            warning_id=wid, decision="proceed"
-                        )
-                    )
-            await asyncio.sleep(0.002)
-
-    approver = asyncio.create_task(_watch())
-    try:
-        return await server._invoke_tool_via_emitter(ws, state, tool_name, params)
-    finally:
-        approver.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await approver
+async def _invoke_fetch(ws, state, tool_name: str, params: dict):
+    """Invoke a fetcher; the layer materializes and the reuse guard governs after it."""
+    return await server._invoke_tool_via_emitter(ws, state, tool_name, params)
 
 
 class MockWebSocket:
@@ -259,9 +227,9 @@ def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
     assert _turn_case_bbox(state) == list(_CASE_AOI)
 
     # First fetch at the Case AOI: the DEM layer lands on the map (the
-    # fetch-confirm gate is answered 'proceed' via the harness approver).
+    # fetch asks nothing).
     first = asyncio.run(
-        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
+        _invoke_fetch(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     )
     assert isinstance(first, LayerURI)
     assert len(_FETCHES) == 1
@@ -294,7 +262,7 @@ def test_bare_followup_refetches_without_case_bbox(
     assert _turn_case_bbox(state) is None
 
     asyncio.run(
-        _invoke_with_gate_proceed(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
+        _invoke_fetch(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
     )
     assert len(_FETCHES) == 1
 

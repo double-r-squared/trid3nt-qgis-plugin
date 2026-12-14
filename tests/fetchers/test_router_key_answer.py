@@ -51,6 +51,14 @@ def test_a_declared_row_asks_for_a_key_on_any_401_or_403():
     assert (asked.source, asked.credential) == (KEYED, "airnow")
 
 
+def test_a_missing_key_is_a_refusal_naming_the_key_and_the_plugins_settings():
+    asked = key_error_from(get_spec(KEYED), _raised_from(_denied(403, "Forbidden")))
+    assert asked.error_code == "KEY_REQUIRED" and asked.retryable is False
+    text = str(asked)
+    assert KEYED in text and "airnow" in text and "Settings" in text and "Keys" in text
+    assert "card" not in text
+
+
 def test_a_stored_key_the_provider_refuses_is_rejected_not_required():
     resolver.set_session_credential("s", "airnow", "stored-test-value")
     token = resolver.bind_session("s")

@@ -2,7 +2,7 @@
 
 A registered tool that runs in the user's QGIS session is a ``processing-request`` the plugin runs and answers with
 ``processing-response``. A code request is preceded by the ``code-exec-request`` card, and the approval rides back on
-the payload-confirmation keyed by ``code_exec_id``.
+the gate-answer keyed by ``code_exec_id``.
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ ProcessingKind = Literal["algorithm", "code"]
 
 class CodeExecRequestPayload(ContractModel):
     """``code-exec-request``, emitted BEFORE a code request reaches the session.
-    Approval returns on a payload-confirmation whose ``warning_id`` equals
-    ``code_exec_id``; anything but ``proceed`` fails closed."""
+    Approval returns on a gate-answer whose ``gate_id`` equals
+    ``code_exec_id``; anything but ``yes`` fails closed."""
 
     MESSAGE_TYPE: ClassVar[str] = "code-exec-request"
 

@@ -10,13 +10,11 @@ recipe refuse by name.
 
 from __future__ import annotations
 
-import asyncio
 import importlib.util
 from pathlib import Path
 
 import pytest
 
-from trid3nt_harness.inputs.gate import pending
 from trid3nt.render import emission as pe
 from trid3nt.mesh import gate as mesh_gate
 from trid3nt.mesh.meshers import MeshToolError
@@ -115,11 +113,6 @@ def test_a_flagregion_op_lands_as_the_flagregion_record(tmp_path):
     assert "'coast'" in (wrote / "flagregions.data").read_text()
 
 
-@pytest.fixture(autouse=True)
-def _no_mesh_at_the_gate(monkeypatch):
-    monkeypatch.setattr(mesh_gate, "_AT_GATE", None)
-
-
 class _Emitter:
     session_id = "sess-claw-grid"
 
@@ -136,42 +129,24 @@ class _Emitter:
         pass
 
 
-async def _proceed():
-    for _ in range(1000):
-        fresh = [fut for _wid, (_s, fut) in pending._PENDING_CONFIRMATIONS.items()
-                 if not fut.done()]
-        if fresh:
-            from trid3nt_contracts.payload_warning import (
-                PayloadConfirmationEnvelopePayload,
-            )
-
-            wid = next(iter(pending._PENDING_CONFIRMATIONS))
-            fresh[0].set_result(PayloadConfirmationEnvelopePayload(
-                warning_id=wid, decision="proceed", revised_args=None))
-            return
-        await asyncio.sleep(0.005)
-    raise AssertionError("no gate card appeared")
-
-
 @pytest.mark.asyncio
-async def test_the_gate_card_names_the_finest_cell_and_the_cells_per_level(
-        tmp_path, monkeypatch):
+async def test_the_probe_warnings_name_the_finest_cell_and_the_cells_per_level(tmp_path, monkeypatch):
+    from trid3nt.inputs import review
+
     fake = _Emitter()
     monkeypatch.setattr(pe, "current_emitter", lambda: fake)
     session = MeshSession(_recipe(mesh_op("flagregion", **_COAST)), workdir=tmp_path)
-    driver = asyncio.create_task(_proceed())
+    token = review.bind_warnings()
+    try:
+        await mesh_gate.gate_mesh_build(session, tool_name="geoclaw_probe")
+        warned = [caution.text for caution in review.take_warnings()]
+    finally:
+        review.unbind_warnings(token)
 
-    await mesh_gate.gate_mesh_build(session, tool_name="geoclaw_probe")
-    await driver
-
-    envelope = fake.sent[0]
-    rows = {row.name: row.value for row in envelope.param_sheet.rows}
-    assert "finest cell 18553.3 m meridian" in envelope.recommendation
-    assert rows["finest_cell"] == (
-        "18553.3 m meridian x 16067.7 m parallel = 600.00 arc-seconds")
-    assert rows["grid"].startswith("level-1 grid 30 x 30 cells")
-    assert rows["level[2]"] == "100 cells forced, up to 100 allowed"
-    assert rows["level[3]"] == "0 cells forced, up to 3600 allowed"
+    assert any("finest cell 18553.3 m meridian x 16067.7 m parallel = 600.00 arc-seconds" in text for text in warned)
+    assert any("level-1 grid 30 x 30 cells" in text for text in warned)
+    assert any("level[2] 100 cells forced, up to 100 allowed" in text for text in warned)
+    assert any("level[3] 0 cells forced, up to 3600 allowed" in text for text in warned)
 
 
 def _copalis_ops():

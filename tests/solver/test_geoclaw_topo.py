@@ -215,7 +215,7 @@ def test_topofiles_cover_a_level1_cell_beyond_the_grid():
     assert refused.value.error_code == 'GEOCLAW_TOPO_COVERAGE'
 
 
-@pytest.mark.parametrize('mode', ['auto', 'decline', 'referenced'])
+@pytest.mark.parametrize('mode', ['auto', 'referenced'])
 def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_path, mode):
     from trid3nt import case, find
     from trid3nt.engines.geoclaw.workflow import GeoclawWorkflow
@@ -223,7 +223,6 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
     from trid3nt.runtime.workflow import Deck
     from trid3nt.workspace.model import Staged
     from trid3nt.assist import codegen
-    from trid3nt.inputs import review
     from trid3nt_contracts.execution import LayerURI
 
     coarse, fine = _ladder(tmp_path)
@@ -248,10 +247,6 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
     monkeypatch.setattr(GeoclawWorkflow, 'prepare', prepare)
     monkeypatch.setattr('trid3nt.workspace.model._staged', lambda *_a, **_k: Staged('SYNTHETIC', {}, 'deck'))
     monkeypatch.setattr(codegen, '_check', lambda source: ('deck', None))
-    if mode == 'decline':
-        async def decline(**_kwargs):
-            return review.ReviewOutcome(False, [], {})
-        monkeypatch.setattr(review, 'gate_input_review', decline)
     ring = [[-80, -30], [-70, -30], [-70, -20], [-80, -20]]
     model = case(tmp_path / 'case', strict=True).model(
         'geoclaw_tsunami_inundation', seed=[-75, -25],
@@ -261,10 +256,6 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
         model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('noaa.ncei.etopo_2022', surface='relief')
     model.extent = [-120, -60, -60, 0]
     planned = model.run(plan=True)
-    if mode == 'decline':
-        assert planned.code == 'BED_INVALID' and 'to_datum' in planned.sentence
-        assert not (model._case.root / 'case.py').exists()
-        return
     assert planned.form.ready, planned
     script = (model._case.root / 'case.py').read_text()
     assert 'm.deep_bed' in script and 'find(' in script and 'noaa.ncei.etopo_2022' in script

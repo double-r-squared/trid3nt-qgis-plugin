@@ -1,4 +1,4 @@
-"""Gate card parsing and the round trip over the wire.
+"""Gate request parsing and the round trip over the wire.
 
 No QGIS required - Qt widgets are excluded.
 """
@@ -16,85 +16,38 @@ sys.path.insert(0, os.path.dirname(__file__))
 from plugin.net import trid3nt_client as tc  # noqa: E402
 from plugin.ui import gate  # noqa: E402
 from stub_server import (  # noqa: E402
-    PAYLOAD_WARNING_ROW,
+    GATE_REQUEST_ROW,
+    STUB_GATE_ID,
     STUB_TOKEN,
-    STUB_WARNING_ID,
     StubAgentServer,
 )
 
 
-
 class TestGateParsing(unittest.TestCase):
-    def test_parse_payload_warning_fields(self):
-        w = gate.parse_payload_warning(PAYLOAD_WARNING_ROW)
-        self.assertEqual(w.warning_id, STUB_WARNING_ID)
-        self.assertEqual(w.tool_name, "run_sfincs_simulation")
-        self.assertEqual(w.estimated_mb, 48.0)
-        self.assertEqual(w.threshold_mb, 25.0)
-        self.assertTrue(w.can_narrow)
-        self.assertEqual(w.resolution_choices, [10.0, 30.0, 60.0, 120.0])
-        self.assertEqual(w.suggested_resolution_m, 30.0)
-        self.assertEqual(w.alternative_args, {"grid_resolution_m": 60.0})
-        self.assertIsNotNone(w.time_scale)
-        # Malformed: no warning_id -> unusable
-        self.assertIsNone(gate.parse_payload_warning({"tool_name": "x"}))
-        self.assertIsNone(gate.parse_payload_warning("not-a-dict"))
+    def test_parse_gate_request_fields(self):
+        request = gate.parse_gate_request(GATE_REQUEST_ROW)
+        self.assertEqual(request.gate_id, STUB_GATE_ID)
+        self.assertEqual(request.options, ["yes", "no"])
+        self.assertTrue(gate.is_yes_no(request))
+        self.assertEqual(request.warnings[0]["hint"], "A smaller bbox fetches less.")
+        self.assertIn("grid_resolution_m = 30.0", request.question)
 
-    def test_summary_lines_state_the_cores(self):
-        # The card states the cores the run is partitioned across, and no size
-        # name: there is no tier vocabulary left to render.
-        import copy
+    def test_a_gate_with_no_id_or_no_option_is_unusable(self):
+        self.assertIsNone(gate.parse_gate_request({"question": "x", "options": ["yes"]}))
+        self.assertIsNone(gate.parse_gate_request({"gate_id": "g", "question": "x", "options": []}))
+        self.assertIsNone(gate.parse_gate_request("not-a-dict"))
 
-        row = copy.deepcopy(PAYLOAD_WARNING_ROW)
-        row["granularity"]["vcpus"] = 8
-        joined = "\n".join(gate.summary_lines(gate.parse_payload_warning(row)))
-        self.assertIn("8 cores", joined)
-        self.assertNotIn("vCPU", joined)
-        row["granularity"]["vcpus"] = 1
-        joined = "\n".join(gate.summary_lines(gate.parse_payload_warning(row)))
-        self.assertIn("1 core", joined)
-        self.assertNotIn("1 cores", joined)
-
-    def test_resolve_gate_decision_rules(self):
-        w = gate.parse_payload_warning(PAYLOAD_WARNING_ROW)
-        # unchanged rung -> proceed, revised None (web ResolutionPickerCard rule)
-        d = gate.resolve_gate_decision(w, chosen_resolution_m=30.0)
-        self.assertEqual((d.decision, d.revised_args), ("proceed", None))
-        # changed rung -> narrow_scope with the EXACT resolution_param key
-        d = gate.resolve_gate_decision(w, chosen_resolution_m=60.0)
-        self.assertEqual(d.decision, "narrow_scope")
-        self.assertEqual(d.revised_args, {"grid_resolution_m": 60.0})
-        # changed resolution + window merge into the SAME revised dict; the
-        # cadence carries no args key - a run writes its frames on its module's
-        # own printout-period keyword.
-        d = gate.resolve_gate_decision(
-            w, chosen_resolution_m=60.0, duration_hr=12.0
-        )
-        self.assertEqual(
-            d.revised_args,
-            {"grid_resolution_m": 60.0, "duration_hr": 12.0},
-        )
-        # cancel wins
-        d = gate.resolve_gate_decision(w, cancel=True, chosen_resolution_m=60.0)
-        self.assertEqual((d.decision, d.revised_args), ("cancel", None))
-
-    def test_estimates_mirror_web_math(self):
-        g = PAYLOAD_WARNING_ROW["granularity"]
-        # same rung -> authoritative numbers unchanged
-        self.assertEqual(gate.estimate_cells(g, 30.0), 46000)
-        self.assertAlmostEqual(gate.estimate_eta_seconds(g, 30.0), 70.0)
-        # coarser (60 m): cells scale by (30/60)^2 = 1/4
-        self.assertEqual(gate.estimate_cells(g, 60.0), 11500)
-        self.assertAlmostEqual(gate.estimate_eta_seconds(g, 60.0), 17.5)
-        # frames: duration_hr*60/interval clamped to [1, max_frames]
-        ts = PAYLOAD_WARNING_ROW["time_scale"]
-        self.assertEqual(gate.estimate_frames(ts, 5.0, 6.0), 72)
-        self.assertEqual(gate.estimate_frames(ts, 1.0, 24.0), 144)  # capped
-        self.assertEqual(gate.estimate_frames(ts, 0.25, 6.0), 144)  # floored at 1 min
+    def test_a_list_gate_is_not_yes_no(self):
+        request = gate.parse_gate_request(
+            {"gate_id": "g", "question": "Which?", "options": ["1. a", "2. b"], "warnings": [{"text": "w"}]})
+        self.assertFalse(gate.is_yes_no(request))
+        self.assertEqual(request.warnings, [{"text": "w", "hint": None}])
+        self.assertEqual(gate.answered_line(request, "2. b"), "Chose: 2. b")
+        self.assertEqual(gate.answered_line(gate.parse_gate_request(GATE_REQUEST_ROW), "yes"), "Answered yes.")
 
 
 class TestGateRoundTrip(unittest.TestCase):
-    """confirm_payload round trips against the stub's gated 'simulate' turn."""
+    """answer_gate round trips against the stub's gated 'simulate' turn."""
 
     def setUp(self):
         self.server = StubAgentServer()
@@ -113,44 +66,24 @@ class TestGateRoundTrip(unittest.TestCase):
                 return ev
         self.fail(f"no {kind!r} event within {deadline_s}s")
 
-    def test_proceed_round_trip(self):
+    def test_yes_round_trip(self):
         self.client.send_chat("simulate a flood here")
-        warning = self._await_kind("payload-warning")
-        parsed = gate.parse_payload_warning(warning.data)
-        self.assertEqual(parsed.warning_id, STUB_WARNING_ID)
-        # sim must NOT have started: no chunk before the confirmation
-        self.client.confirm_payload(parsed.warning_id, "proceed")
+        request = gate.parse_gate_request(self._await_kind("gate-request").data)
+        self.assertEqual(request.gate_id, STUB_GATE_ID)
+        # the run must NOT have started: no chunk before the answer
+        self.client.answer_gate(request.gate_id, "yes")
         chunk = self._await_kind("chunk")
-        self.assertEqual(chunk.data["delta"], "Starting the run at 30 m.")
+        self.assertEqual(chunk.data["delta"], "Starting the run.")
         self._await_kind("turn-complete")
-        conf = self.server.confirmations[-1]
-        self.assertEqual(conf["warning_id"], STUB_WARNING_ID)
-        self.assertEqual(conf["decision"], "proceed")
-        self.assertIsNone(conf["revised_args"])  # contract cross-rule
+        self.assertEqual(self.server.confirmations[-1], {"gate_id": STUB_GATE_ID, "answer": "yes"})
 
-    def test_cancel_round_trip(self):
+    def test_no_round_trip(self):
         self.client.send_chat("simulate a flood here")
-        warning = self._await_kind("payload-warning")
-        self.client.confirm_payload(warning.data["warning_id"], "cancel")
+        request = self._await_kind("gate-request")
+        self.client.answer_gate(request.data["gate_id"], "no")
         done = self._await_kind("turn-complete")
         self.assertTrue(done.data.get("cancelled"))
-        conf = self.server.confirmations[-1]
-        self.assertEqual(conf["decision"], "cancel")
-        self.assertIsNone(conf["revised_args"])
-
-    def test_narrow_scope_round_trip_carries_revised_args(self):
-        self.client.send_chat("simulate a flood here")
-        warning = self._await_kind("payload-warning")
-        parsed = gate.parse_payload_warning(warning.data)
-        decision = gate.resolve_gate_decision(parsed, chosen_resolution_m=60.0)
-        self.client.confirm_payload(
-            parsed.warning_id, decision.decision, decision.revised_args
-        )
-        chunk = self._await_kind("chunk")
-        self.assertEqual(chunk.data["delta"], "Starting the run at 60 m.")
-        conf = self.server.confirmations[-1]
-        self.assertEqual(conf["decision"], "narrow_scope")
-        self.assertEqual(conf["revised_args"], {"grid_resolution_m": 60.0})
+        self.assertEqual(self.server.confirmations[-1]["answer"], "no")
 
 
 if __name__ == "__main__":

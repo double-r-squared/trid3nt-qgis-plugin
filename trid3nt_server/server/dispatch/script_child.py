@@ -97,11 +97,10 @@ class _Relay:
                                      SimpleNamespace(status="failed", error_code=code))
         await self.end("cancelled" if cancelled else "failed", code, str(_refusal(code)))
 
-    async def answer(self, request: ReviewRequest) -> Any:
-        from trid3nt.inputs.review import gate_input_review
+    async def answer(self, request: ReviewRequest) -> str:
+        from trid3nt.inputs.review import Caution, gate
 
-        return await gate_input_review(tool_name=request.tool_name, entries=request.entries,
-                                       params=request.params, mode=request.mode)
+        return await gate(request.question, request.options, warnings=[Caution(**row) for row in request.warnings])
 
     def cancel_review(self) -> None:
         if self.review is not None:

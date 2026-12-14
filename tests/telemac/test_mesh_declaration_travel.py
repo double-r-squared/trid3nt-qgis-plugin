@@ -7,6 +7,8 @@ its own name and kwargs, and the ORDER is preserved, duplicates included."""
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from trid3nt.mesh.tool import (
@@ -80,9 +82,9 @@ def test_two_entries_of_one_op_survive_the_trip_in_order():
     """Two distance-sizing lines refine two corridors, so both must arrive."""
     template = get("telemac_rain_on_grid").fn.workflow.template
 
-    declared = template.MESH.appending(
-        mesh_op("distance_sizing_from_line_function", line_file="/tmp/second.geojson",
-                rate=0.05))
+    declared = dataclasses.replace(template.MESH, ops=(
+        *template.MESH.ops,
+        mesh_op("distance_sizing_from_line_function", line_file="/tmp/second.geojson", rate=0.05)))
     ask = recipe_plan_value(declared)
     sizing = [entry for entry in ask["ops"]
               if entry["op"] == "distance_sizing_from_line_function"]

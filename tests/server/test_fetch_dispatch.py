@@ -1,7 +1,7 @@
 """``fetch(source, args)`` IS a call of the source: the dispatch translates it before anything keys on the name.
 
 Offline over every spec-served source. The source's own fn is a stub that surfaces its layer through the same emission seam
-route() uses, so what is compared is the dispatch: the arguments the source receives, the gates and the reuse guard (asked
+route() uses, so what is compared is the dispatch: the arguments the source receives, the reuse guard (asked
 by the source's name), the card steps, and exactly one layer on the map - not the fetch itself."""
 
 from __future__ import annotations
@@ -39,21 +39,15 @@ def _registry():
 def world(monkeypatch):
     """The source stubbed to surface one layer through the emit-on-fetch seam, and every gate and guard recording the name it is asked about."""
     from trid3nt import tools as agent_tools
-    from trid3nt_harness.inputs.gate import confirm
     from trid3nt_server.server.dispatch import emitter
 
     reset_uri_registries_for_tests()
-    asked: dict[str, list] = {"fn": [], "payload": [], "reuse": [], "seam": []}
-
-    async def payload(ws, state, tool_name, params):
-        asked["payload"].append((tool_name, dict(params)))
-        return True, params
+    asked: dict[str, list] = {"fn": [], "reuse": [], "seam": []}
 
     def reuse(state, tool_name, params):
         asked["reuse"].append((tool_name, dict(params)))
         return None
 
-    monkeypatch.setattr(confirm, "_maybe_gate_on_payload_warning", payload)
     monkeypatch.setattr(emitter, "_reusable_fetch_layer", reuse)
     from trid3nt.render import layer_uri_emit
 

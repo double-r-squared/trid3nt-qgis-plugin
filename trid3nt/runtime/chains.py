@@ -308,9 +308,8 @@ class Chains:
     async def repair_datum(self, env: Any, refused: Exception) -> None:
         from . import fill
         from trid3nt.assist.codegen import DatumFix
-        from trid3nt.inputs.review import gate_input_review
+        from trid3nt.inputs.review import warn
         from trid3nt.inputs.vertical_datum import datum_of
-        from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
 
         if getattr(refused, 'remedies', ()) != ('to_datum',):
             return
@@ -322,15 +321,9 @@ class Chains:
             if env.run.get(name) is not source:
                 continue
             datum = datum_of(source)
-            sheet = ParamSheet(workflow=self.model, title='Choose a datum move', rows=[
-                ParamSheetRow(name='datum_move', value='1',
-                              options=[ParamOption(value='1', label=f'1. Move {datum} to {target}')],
-                              desc='Align this surface to the run frame.')])
-            decision = await gate_input_review(tool_name=self.model, entries=[],
-                                               params={'datum_move': '1'}, param_sheet=sheet)
-            if decision.proceed and decision.params.get('datum_move') == '1':
-                raise DatumFix(node, f'slot:{name}', target, await fill._question_seed(env)) from refused
-            return
+            warn(f"{name} moved from {datum} to {target}, the run frame, and the move is written into case.py.",
+                 hint="Delete the datum move from case.py to state another.")
+            raise DatumFix(node, f'slot:{name}', target, await fill._question_seed(env)) from refused
 
     def coverage_scope(self, slot: str, region: Mapping[str, Any], frame: str | None) -> tuple[CoverageScope, Mapping[str, Any]]:
         link = self.slots[slot]
@@ -522,17 +515,10 @@ class Chains:
                         for branch, link, layer in candidates:
                             datum = datum_of(layer)
                             if isinstance(link, Link) and datum and not one_frame([datum, target]):
-                                from trid3nt.inputs.review import gate_input_review
-                                from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
+                                from trid3nt.inputs.review import warn
 
-                                sheet = ParamSheet(workflow=self.model, title='Choose a datum move', rows=[
-                                    ParamSheetRow(name='datum_move', value='1',
-                                                  options=[ParamOption(value='1', label=f'1. Move {datum} to {target}')],
-                                                  desc='Align this surface before merging.')])
-                                decision = await gate_input_review(tool_name=self.model, entries=[],
-                                                                   params={'datum_move': '1'}, param_sheet=sheet)
-                                if not decision.proceed or decision.params.get('datum_move') != '1':
-                                    raise refused
+                                warn(f"The {branch} surface moved from {datum} to {target} before the merge, and the move "
+                                     "is written into case.py.", hint="Delete the datum move from case.py to state another.")
                                 raise DatumFix(node, branch, target, await fill._question_seed(env)) from refused
                     if getattr(refused, "retryable", False):
                         from trid3nt.assist.codegen import fix_link

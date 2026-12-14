@@ -161,11 +161,11 @@ def _read(name, *a, **k):
 
 review.setting = _read
 
-async def _ask(**card):
-    asked.append(card.get("tool_name"))
+async def _ask(question, options, warnings):
+    asked.append(question)
     raise AssertionError("a gate was asked")
 
-review.register_gate(review=_ask)
+review.register_gate(show=_ask)
 from trid3nt.runtime.workflow import RunResult, Workflow
 from trid3nt.engines.telemac.workflow import TelemacWorkflow
 
@@ -175,8 +175,7 @@ class Published:
         return self
 
 async def launch(self, state):
-    outcome = await review.gate_input_review(tool_name=self.name, entries=[], params={})
-    assert outcome.proceed
+    await review.confirm_run(f"Run {self.name}?")
     return RunResult(value=Published(), results={})
 
 TelemacWorkflow.prepare, TelemacWorkflow.solve, TelemacWorkflow.launch = Workflow.prepare, Workflow.solve, launch

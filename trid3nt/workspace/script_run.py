@@ -11,15 +11,13 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from multiprocessing.connection import Connection
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, Sequence
 from uuid import uuid4
 
 from pydantic import BaseModel
-from trid3nt_contracts.common import SyntheticInput
 
 from trid3nt.errors import DeclarationError
 from trid3nt.inputs import slots
-from trid3nt.inputs.review import InputGateMode, ReviewOutcome
 from trid3nt.inputs.temporal import Series
 from trid3nt.workspace import runs
 from trid3nt.workspace.run_messages import RunEvent
@@ -106,52 +104,38 @@ def load_deck(data: bytes, workflow: Any) -> Any:
 
 
 class ReviewRequest(BaseModel):
-    """A request for the host to render an input review card."""
+    """A gate a reviewed run's child asks its host to show."""
 
     kind: Literal["review-request"] = "review-request"
     id: str
-    tool_name: str
-    entries: list[SyntheticInput]
-    params: dict[str, Any]
-    mode: InputGateMode | None = None
+    question: str
+    options: list[str]
+    warnings: list[dict[str, Any]] = []
 
 
 class ReviewResponse(BaseModel):
-    """The host's recorded decision for one review request."""
+    """The host's answer to one gate: the option chosen, or ``None`` where nobody answered it."""
 
     kind: Literal["review-response"] = "review-response"
     id: str
-    proceed: bool
-    entries: list[SyntheticInput]
-    params: dict[str, Any]
-    cancelled: bool = False
-    cancel_reason: str | None = None
-    cancel_code: str | None = None
-    mode: InputGateMode = "auto"
-    rounds_used: int = 0
-
-    @classmethod
-    def from_outcome(cls, id: str, result: ReviewOutcome) -> ReviewResponse:
-        return cls(id=id, **asdict(result))
-
-    def outcome(self) -> ReviewOutcome:
-        return ReviewOutcome(proceed=self.proceed, entries=self.entries, params=self.params,
-                             cancelled=self.cancelled, cancel_reason=self.cancel_reason,
-                             cancel_code=self.cancel_code, mode=self.mode, rounds_used=self.rounds_used)
+    answer: str | None = None
 
 
-async def study_review(**card: Any) -> ReviewOutcome:
-    """Ask the host when a reviewed study has deferred a card to its execution."""
+async def study_run_gate(question: str, *, details: Sequence[str] = ()) -> None:
+    """The run gate of a reviewed study, shown by the host that holds the person; raises ``USER_INPUT_CANCELLED`` on a no."""
+    from trid3nt.inputs.review import confirm_run, take_warnings
+
     if (child := current()) is None:
-        from trid3nt.inputs.review import gate_input_review
-
-        return await gate_input_review(**card)
-    request = ReviewRequest(id=uuid4().hex, **card)
+        return await confirm_run(question, details=details)
+    request = ReviewRequest(id=uuid4().hex, question="\n".join([question, *(f"- {line}" for line in details)]),
+                            options=["yes", "no"], warnings=[asdict(c) for c in take_warnings()])
     child.event("review", request.model_dump(mode="json"))
     response = ReviewResponse.model_validate(await asyncio.to_thread(child.channel.recv))
     if response.id != request.id:
-        raise DeclarationError("The study review reply did not match its card.", error_code="SCRIPT_REVIEW_MISMATCH")
-    return response.outcome()
+        raise DeclarationError("The study review reply did not match its gate.", error_code="SCRIPT_REVIEW_MISMATCH")
+    if response.answer != "yes":
+        raise DeclarationError(f"{question} The person answered no, so it did not run.",
+                               error_code="USER_INPUT_CANCELLED")
 
 
 @dataclass

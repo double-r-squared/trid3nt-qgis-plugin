@@ -1,6 +1,6 @@
 """Each engine's launch splits at its deck: the first half writes and checks the deck and solves nothing, the
-second solves the deck the first wrote without meshing or writing again, and the daemon runs both with the review
-card between them."""
+second solves the deck the first wrote without meshing or writing again, and the daemon runs both with the run
+gate between them."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from types import SimpleNamespace
 import pytest
 
 from trid3nt.inputs.point import Point
-from trid3nt.inputs.review import ReviewOutcome
 from trid3nt.workspace.script_run import load_deck, save_deck
 from trid3nt.entries import CATALOGS
 TEMPLATES = CATALOGS["template"]
@@ -108,23 +107,24 @@ def test_the_first_half_writes_the_deck_and_solves_nothing_and_the_second_solves
     assert run.results["solve"]["staged"] is reviewed.staged
 
 
-def test_the_daemon_shows_the_card_between_the_written_deck_and_the_solve(monkeypatch):
-    """The card is the real review over the written sheet: its deck is written before it is drawn, and a proceed
-    is followed by the solve alone."""
+def test_the_daemon_asks_the_run_gate_between_the_written_deck_and_the_solve(monkeypatch):
+    """The gate is asked over the written sheet: its deck is written before it is asked, and a yes is followed by the
+    solve alone."""
     from trid3nt.inputs import review as gate
     from trid3nt.runtime import review
 
     calls: list = []
     state = _stubbed(monkeypatch, "telemac_dye_release", calls)
-    sheet = SimpleNamespace(filled={}, engine_rows=lambda: ([], set()), required=lambda: [], open=lambda: [],
+    sheet = SimpleNamespace(filled={}, required=lambda: [], open=lambda: [],
                             body=SimpleNamespace(MODULE_INPUT={}, __name__="T2D"))
 
-    async def card(**_kwargs):
-        calls.append("card")
-        return ReviewOutcome(proceed=True, entries=[], params={})
+    async def show(question, options, warnings):
+        calls.append("gate")
+        assert question.startswith("Run ") and options == ("yes", "no")
+        return "yes"
 
     monkeypatch.setattr(review, "fill_slots", lambda *_a, **_k: sheet)
-    monkeypatch.setattr(gate, "gate_input_review", card)
+    monkeypatch.setattr(gate, "_HOST", {"show": show})
     monkeypatch.setattr(tw, "fill_sheet", tw.partial(review.fill_sheet, engine="telemac", floor=tw._floor))
     asyncio.run(state.workflow._launched(state))
-    assert [call for call in calls if call in ("write", "card", "solve")] == ["write", "card", "solve"]
+    assert [call for call in calls if call in ("write", "gate", "solve")] == ["write", "gate", "solve"]

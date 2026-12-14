@@ -465,15 +465,10 @@ from .secrets import (  # noqa: E402 - imported below the dict literals
     SECRET_CLIENT_TO_AGENT_PAYLOADS,
 )
 
-from .payload_warning import (  # noqa: E402
-    PayloadConfirmationEnvelopePayload,
-    PayloadWarningEnvelopePayload,
-)
+from .gate import GateAnswerPayload, GateRequestPayload  # noqa: E402
 
 CLIENT_TO_AGENT_PAYLOADS.update(SECRET_CLIENT_TO_AGENT_PAYLOADS)
-CLIENT_TO_AGENT_PAYLOADS[
-    PayloadConfirmationEnvelopePayload.MESSAGE_TYPE
-] = PayloadConfirmationEnvelopePayload
+CLIENT_TO_AGENT_PAYLOADS[GateAnswerPayload.MESSAGE_TYPE] = GateAnswerPayload
 
 AGENT_TO_CLIENT_PAYLOADS: dict[str, type[ContractModel]] = {
     AgentMessageChunkPayload.MESSAGE_TYPE: AgentMessageChunkPayload,
@@ -489,8 +484,8 @@ AGENT_TO_CLIENT_PAYLOADS: dict[str, type[ContractModel]] = {
 }
 AGENT_TO_CLIENT_PAYLOADS.update(SECRET_AGENT_TO_CLIENT_PAYLOADS)
 AGENT_TO_CLIENT_PAYLOADS[
-    PayloadWarningEnvelopePayload.MESSAGE_TYPE
-] = PayloadWarningEnvelopePayload
+    GateRequestPayload.MESSAGE_TYPE
+] = GateRequestPayload
 
 from .chart_contracts import (  # noqa: E402
     CHART_AGENT_TO_CLIENT_PAYLOADS,

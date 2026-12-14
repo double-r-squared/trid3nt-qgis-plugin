@@ -409,27 +409,6 @@ def test_a_coupled_module_states_the_tracers_it_appends_and_its_own_table():
     assert GAIA.APPENDS({"slots": {"bed": {}}}) == ()
 
 
-def test_the_card_carries_every_variable_each_deck_writes():
-    """The keyword is generated, so no slot carries it: the card states what
-    each deck writes, expanded, in the module's own order."""
-    from trid3nt.runtime.review import card_rows
-
-    sheet = fill(T2D, NUMBER_OF_TRACERS=1,
-                 NAMES_OF_TRACERS=["MARKER          MG/L"],
-                 coupling=[GAIA.bed(
-                     geometry="a.slf", boundary="a.cli", MASS_BALANCE=True,
-                     gradation=None, presets={}, CLASSES_SEDIMENT_DIAMETERS=[0.0002], LAYERS_INITIAL_THICKNESS=[5.0],
-                     BED_LOAD_TRANSPORT_FORMULA_FOR_ALL_SANDS=1, HIDING_FACTOR_FORMULA=1,
-                     MORPHOLOGICAL_FACTOR=10.0)])
-    rows = {row.name: row for row in card_rows(sheet)}
-    assert rows["telemac2d.VARIABLES_FOR_GRAPHIC_PRINTOUTS"].value == [
-        "VELOCITY U", "VELOCITY V", "WATER DEPTH", "FREE SURFACE", "BOTTOM",
-        "FROUDE NUMBER", "SCALAR FLOWRATE", "SCALAR VELOCITY", "WIND ALONG X",
-        "WIND ALONG Y", "MARKER"]
-    assert rows["gaia.VARIABLES_FOR_GRAPHIC_PRINTOUTS"].value == [
-        "CUMUL BED EVOL", "MEAN DIAMETER M", "BED SHEAR STRESS"]
-
-
 def test_the_published_order_is_the_table_order_across_host_and_coupled(
         monkeypatch, fake_s3, telemac_result):
     """Nothing leads: every layer is surfaced, the host's table first and each
@@ -478,25 +457,6 @@ def test_the_published_order_is_the_table_order_across_host_and_coupled(
     assert record.uri.endswith("/RID/r2d.slf")
     assert record.style == {"kind": "reference"}
     assert record.layer_id == "telemac-RID"
-
-
-def test_the_card_carries_a_generated_keyword_once_per_deck():
-    """A keyword the sheet GENERATES is not an engine default: it states the
-    module's own variable table once, and never again under the advanced fold."""
-    from trid3nt.runtime.review import card_rows
-
-    sheet = fill(T2D, coupling=[GAIA.bed(
-        geometry="a.slf", boundary="a.cli", MASS_BALANCE=True, gradation=None,
-        presets={}, CLASSES_SEDIMENT_DIAMETERS=[0.0002], LAYERS_INITIAL_THICKNESS=[5.0], BED_LOAD_TRANSPORT_FORMULA_FOR_ALL_SANDS=1,
-        HIDING_FACTOR_FORMULA=1, MORPHOLOGICAL_FACTOR=10.0)])
-    printouts = [row for row in card_rows(sheet)
-                 if row.name.endswith(".VARIABLES_FOR_GRAPHIC_PRINTOUTS")
-                 or row.name == "VARIABLES_FOR_GRAPHIC_PRINTOUTS"]
-    assert [row.name for row in printouts] == [
-        "telemac2d.VARIABLES_FOR_GRAPHIC_PRINTOUTS",
-        "gaia.VARIABLES_FOR_GRAPHIC_PRINTOUTS"]
-    assert all(row.source_badge.endswith("own variable table")
-               for row in printouts)
 
 
 def test_every_module_that_appends_rows_is_on_the_modules_page():

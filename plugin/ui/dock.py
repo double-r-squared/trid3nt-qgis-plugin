@@ -34,7 +34,6 @@ from .charts_window import ChartsWindow
 from .library_window import LibraryWindow
 from .cards import (
     CodeExecCard,
-    FormCard,
     GateCard,
     SimCard,
     ToolCandidatesCard,
@@ -73,7 +72,6 @@ from ..net.trid3nt_client import (
 )
 from ..net.ws_bridge import AgentBridge
 from ..plugin_settings import PluginSettings
-from ..net.auth_broker import AuthBroker
 from ..render import probe
 from ..render.layer_request import run_layer_request
 from ..render.processing import run_processing_request
@@ -1354,7 +1352,7 @@ class Trid3ntDock(QDockWidget):
             raw = data.get("raw_args")
             if isinstance(sid, str) and sid and isinstance(raw, str):
                 self._tool_args_by_step[sid] = _short_args_summary(raw)
-        elif kind == "payload-warning":
+        elif kind == "gate-request":
             self._show_gate_card(data)
         elif kind == "code-exec-request":
             # The code-exec HARD confirm gate: the agent BLOCKS until the reply lands; never drop this envelope.
@@ -1753,43 +1751,18 @@ class Trid3ntDock(QDockWidget):
         self._scroll_to_bottom()
 
     def _show_gate_card(self, payload: dict) -> None:
-        warning = gate.parse_payload_warning(payload)
-        if warning is None:
+        request = gate.parse_gate_request(payload)
+        if request is None:
             self._note(
-                "Received a malformed tool-payload-warning (no warning_id) -- "
-                "cannot confirm it; the run will time out server-side.",
+                "Received a malformed gate-request (no gate_id or no options) -- "
+                "cannot answer it; the run will time out server-side.",
                 error=True,
             )
             return
-        # One envelope, two renderers, chosen by what the payload CARRIES: a
-        # param sheet is an editable property grid, not a paragraph of
-        # provenance text.
-        sheet = gate.parse_param_sheet(payload)
-        if sheet is not None:
-            self._note_key_asks(sheet)
-            card = FormCard(warning, sheet, self._on_gate_decision, self._on_card_key)
-        else:
-            card = GateCard(warning, self._on_gate_decision)
-        self._present_card(card)
+        self._present_card(GateCard(request, self._on_gate_answer))
 
-    def _note_key_asks(self, sheet) -> None:
-        """Remember which sources asked for a key, and which were refused, for the Keys list."""
-        for row in sheet.rows:
-            if row.secret:
-                self.settings.note_key_ask(row.name, row.source_badge or row.name, rejected=row.secret == "rejected")
-
-    def _on_card_key(self, name: str, value: str) -> None:
-        """A key typed on a card goes to QgsAuthManager and ``secret-add``, never into the reply."""
-        AuthBroker().remember(name, value)
-        self.settings.clear_key_rejection(name)
-        if self.bridge.running:
-            self.bridge.push_secret(name, value)
-
-    def _on_gate_decision(
-        self, warning_id: str, decision: str, revised_args: Optional[dict]
-    ) -> None:
-        self._reply("confirmation", self.bridge.confirm_payload,
-                    warning_id, decision, revised_args)
+    def _on_gate_answer(self, gate_id: str, answer: str) -> None:
+        self._reply("gate answer", self.bridge.answer_gate, gate_id, answer)
 
     # -- code-exec approval card ----------------------------------------------- #
 
@@ -1811,10 +1784,9 @@ class Trid3ntDock(QDockWidget):
         self._code_exec_cards[request.code_exec_id] = card
         self._present_card(card)
 
-    def _on_code_exec_decision(self, code_exec_id: str, decision: str) -> None:
-        """Send the code-exec confirmation."""
-        self._reply("code-exec confirmation", self.bridge.confirm_payload,
-                    code_exec_id, decision, None)
+    def _on_code_exec_decision(self, code_exec_id: str, answer: str) -> None:
+        """Send the code-exec approval as the answer to its gate."""
+        self._reply("code-exec confirmation", self.bridge.answer_gate, code_exec_id, answer)
 
     def _on_layer_request(self, payload: dict) -> None:
         """Open the borrowed provider layer in this session and answer it."""

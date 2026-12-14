@@ -1,122 +1,76 @@
-# gates -- the one card a person answers before a run
+# gates -- the one question a person answers
 
-`trid3nt_harness/inputs/gate/` is where a turn waits on a person. Its files are
-listed in that folder's README; this page says how the one card works.
+Everything the system used to ask is exactly one of three outcomes. Nothing else asks: no rows to edit, no forms,
+no drawing, no revise rounds. A value is changed in `case.py` (by the person or the model), never on a card.
 
-## Who asks
+1. GATE - a question answered yes/no, or by one of a list. `gate(question, options=("yes", "no"), *, warnings=())`
+   in `trid3nt/inputs/review.py`. A ranker's ordered list is the list; a choice is the person's, never a default.
+2. WARNING - something noticed along the way (a datum move made, a download estimate, a mesh probe, a keyword value
+   taken from a module's dictionary). `warn(text, hint=None)` journals it on the run and feeds it forward: it is shown
+   above the next gate and logged by the SDK. A warning never stops anything.
+3. REFUSAL - a missing value (a point, a shape, a `...`, a reach length, a key) or an impossible one. A typed error
+   naming what is missing and where (the case.py line) and a `hint` that nudges the next step (the form it needs,
+   the ranked options, the setting that loosens it). `DeclarativeError` carries `hint`; a value is never assumed.
 
-The SDK never asks a person itself. Its review asks the gate
-registered on `trid3nt/inputs/review.py` (`register_gate`), which owns the card's
-types (`GateCard`, `ReviewOutcome`) and the decline every card
-cancel raises (`UserDeclinedError`). Importing `trid3nt_harness` registers this
-folder's machine there, so the daemon asks exactly as below. With nothing
-registered nothing asks: `auto` proceeds with every input labeled, and a review
-that would ask refuses `NO_SESSION` by name, at the fill for a workflow. The
-gate machine (`confirm.py`) sends its cards through the one send the daemon
-registers (`register_wire`); the harness imports nothing of the daemon.
+## Who answers
 
-## One gate machine
+- The plugin (chat): one widget - the question, its options as buttons (yes/no) or a list, the warnings above it.
+  The wire is one pair: `gate-request` (server to plugin: `gate_id`, `question`, `options`, `warnings`) and
+  `gate-answer` (plugin to server: `gate_id`, `answer`, one of the options). `trid3nt_harness/inputs/gate/ask.py`
+  registers how a gate is shown (`register_gate(show=...)`) and parks the turn until the answer returns.
+- The SDK: nothing prompts. `m.run()` is the yes to running: `confirm_run` returns where no host is registered and
+  logs the warnings it would have shown. Any other gate is a refusal `GATE_ANSWER_REQUIRED` whose hint lists the
+  options and the case.py line to write, so the next run carries the answer. A rerun with the answers in case.py
+  meets no gate and no refusal.
+- Settings loosen: AUTO (the person's one boolean, never stated by a call or a run) answers yes to yes/no gates. A
+  choice from a list is never answered by AUTO. A gate that must always ask (`set_config`) is asked with `always`.
+- Unattended (the SDK's model, a run's child): the person's AUTO setting is never read; yes/no is yes and a choice
+  refuses naming its options.
 
-`gate_input_review` (`input_review.py`) presents, asks and accepts every
-user-gated thing. A caller with a thing of its own under review hands it three
-callbacks and nothing else:
+## What is a gate, a warning, a refusal
 
-- `present` - the round's card with its lines, sheet of rows and optional case script diff.
-- `apply_revision` - a reply's edits taken as a change to that thing, after
-  which the card is drawn again.
-- `blocked` - what keeps a proceed from launching, in words; a proceed while it
-  answers anything launches nothing and the card is drawn again.
+| thing | outcome |
+| --- | --- |
+| run this? (whole case, a PEST++ study before its solve, a native deck) | GATE yes/no, asked once over the planned case; AUTO answers yes; the SDK's `m.run()` is the yes |
+| `set_config` at user or run scope | GATE yes/no, always asked |
+| which finished run a tool takes (several in the case) | GATE one of a list; unattended refuses naming them |
+| which template; which coverage repair | GATE one of a list (the ranked options); the SDK refuses with them |
+| datum move; unstated keyword taken from a module's dictionary; storm fixes the writer defaults; mesh probes | WARNING (made, labeled, written into case.py where it is a move) |
+| download size | WARNING from the SDK fetch ("about N MB", the source row's estimate); no download is refused for size |
+| mesh over `MESH_MAX_NODES` or `SOLVE_BUDGET_S` | REFUSAL (`MESH_TOO_LARGE`, `SOLVE_OVER_BUDGET`) naming the estimate, the limit and the setting |
+| `...` in case.py; a point or shape not stated; a river reach length | REFUSAL (`CASE_VALUE_REQUIRED`, `POINT_REQUIRED`, `REACH_LENGTH_UNSTATED`) |
+| a key a source needs | REFUSAL `KEY_REQUIRED` / `KEY_REJECTED` naming the key and the plugin's Settings (Keys) |
 
-The workflow projects its current verdicts, source choices, and coverage into
-the SDK run plan for the card. A case script revision assigns the new values
-and calls `run(plan=True)` to stage a fresh deck and update the diff. The proceed check verifies
-the script, lock and staged bytes. A change blocks that proceed and opens
-another round over the rebuilt case. The runner executes the approved
-snapshot, whose `m.run()` verifies the handoff before solving.
+## The run gate in chat
 
-The mode is the person's alone: the boolean `AUTO` setting (off by default: the run pauses for a person; on: the system proceeds without one),
-changed at user level in Settings. No call carries it and no run states it: a call naming
-`input_mode` refuses as an unknown argument, and a `settings: AUTO` statement on a run
-or a `set_config(scope="run")` refuses by name. Auto launches a ready run at once;
-user-gated parks the turn on the card, and with no live session to present on it
-refuses by name rather than runs. A gate that must always ask (`set_config`, the key ask) forces `user_gated` over the setting. A workflow says that refusal at its fill
-(`NO_SESSION` on `AUTO`), before any unstated row is fetched or a mesh built; the
-gate's own is what a tool with no workflow gets. A caller with no person to ask - the
-SDK's model - holds its run `unattended` (`review.py`): every gate proceeds with its
-inputs labeled, nothing is drawn, nothing refuses `NO_SESSION`, and the AUTO setting is
-never read. An explicit `...` on a case declaration uses the registered
-input asker when one exists. A missing value without an answer produces a
-typed refusal naming its source location.
+`run_reviewed` (`runtime/script.py`) plans the case script, stages and checks its deck, asks `confirm_run` once, then
+verifies that case.py, its lock and the staged deck are still what the gate was asked about before it archives and
+runs the byte-identical snapshot. A change under the question re-plans and asks again. Engines that fill a sheet
+outside a managed script (`runtime/review.py::fill_sheet`) ask the same gate after the deck is written and checked,
+so a yes is followed by the solve alone. A reviewed study's child asks its host the same way
+(`workspace/script_run.py::study_run_gate`, one `review-request` / `review-response` message pair over the run
+channel).
 
-## The key card
+## The mesh
 
-A keyed source the provider asks a key for - none stored, or the stored one refused (`KEY_REQUIRED`,
-`KEY_REJECTED`, read in one place off the provider's own 401/403/498/499 answer) - is asked of the person
-on a card (`cards/key_ask.py`) and the call runs once more.
-
-- One row, named by the credential, drawn masked (`ParamSheetRow.secret`: `required` or `rejected`).
-  A link shows only when the provider's own answer carried one.
-- The plugin keeps the typed key: QgsAuthManager, then `secret-add`, before the reply. The reply is a
-  decision with no value, so the key never rides the confirmation, the chat or the model.
-- READY is a key held that differs from the refused one; a proceed short of it redraws the card.
-- Cancel is a decline (`USER_INPUT_CANCELLED`), not an error. The retry is once: a key refused again
-  surfaces as `KEY_REJECTED` to the model, which relays it and never asks for the key in chat.
-- A fetch nested in a workflow re-runs under the whole tool call; the cache makes the repeat cheap.
-
-## The mesh on the gate
-
-`mesh/gate.py` builds the round's card for a mesh under construction and
-hands it to the same gate: under user-gated the built mesh is presented as an
-editable layer with its numeric probes as the card's lines; its rows are the
-size word, the recipe ops (read-only - `mesh_op` writes one), the revert and a
-hand-edited layer to adopt. Proceed accepts the mesh, a revision rebuilds and
-re-presents, cancel refuses the run.
-
-A mesh builds in a child forked from multiprocessing's forkserver (`session.py`),
-never a fork of the threaded daemon, which would copy any lock another thread held
-and could wait on it forever. The forkserver is a fresh single-threaded interpreter
-that imports the tool registry once, so a build starts without re-importing it, and
-the next build starts it again when it has died. It keeps the environment and cores
-of its own start, so each child is handed the run's context as it is at the build -
-its bound context variables that pickle, stated settings, session keys, environment
-and CPU affinity, which `LOCAL_CORES` then bounds - and a mesh input that cannot
-cross refuses `MESH_BUILD_INPUT_UNCROSSABLE`. A cancelled turn kills the child's
-process group and keeps nothing. In AUTO and user-gated
-alike, a build whose estimated node count (the domain's area over one
-equilateral-triangle node's share of it, every element at the finest edge)
-passes the `MESH_MAX_NODES` setting refuses before building, naming the
-estimate, the limit and `mesh_resolution_m`; with no edge stated, the mesh takes
-the finest edge that estimate fits under the setting (the estimate inverted),
-never finer than the finest data, and the run notes say so. The setting is
-overridden like any other. User-gated, a stated edge over the limit is an ask on the
-mesh's own gate instead, with nothing built: proceed builds it as stated, a
-`resolution_m` reply (prefilled with the finest edge that fits) builds that and the
-run notes say so, cancel refuses; AUTO has no one to ask and refuses.
-
-Where the engine hands the mesh a solve estimate (TELEMAC 2D: the estimated nodes, the run length
-over the step the settle derives for that edge, and the cores the solve has) and `SOLVE_BUDGET_S`
-is set (off, 0, by default; meant for quick test runs), the setting bounds the edge the same way: unstated, the edge is the finest that fits
-both limits and the run note names the one that set it; stated over the budget, user-gated asks
-and AUTO refuses `SOLVE_OVER_BUDGET` naming the estimate, the budget, `mesh_resolution_m` and the setting.
+`mesh/gate.py` builds the demanded mesh. With AUTO off the mesh is put on the map and its probes are warnings that
+ride with the run gate; AUTO builds inline. A mesh is defined by its recipe in the case declaration; a change to it
+is a change to case.py, and the mesh is rebuilt from it. A build runs in a child forked from multiprocessing's
+forkserver (`session.py`), never a fork of the threaded daemon, which would copy any lock another thread held and
+could wait on it forever. A stated edge whose node estimate passes `MESH_MAX_NODES`, or whose solve estimate passes
+`SOLVE_BUDGET_S` (off, 0, by default) refuses before anything is built; with no edge stated, the mesh takes the
+finest edge that fits and the run notes say which limit set it.
 
 ## Invariants
 
-- ONE gate machine. A card contract, a gate loop or a tool surface of a
-  caller's own is a defect.
-- A DECLINE IS NOT AN ERROR: a cancel raises a `UserDeclinedError` carrying the
-  card's own code; the step is marked cancelled, the model is told the card was
-  declined, and the tool's retry budget is untouched.
-- A TIMEOUT IS NOT A DECLINE: `CONFIRMATION_TIMEOUT`, the step failed, the
-  narration says the card expired unanswered.
-- The rule that validates an input is the rule that fills its dropdown; nothing
-  is listed per tool.
-- A key is entered on the key card or in Settings and nowhere else; no tool argument carries one.
-- The model never invents physics for an input nothing measures: such an input
-  declares no default, and the fill refuses it unstated before any card opens.
-- A borrowed provider row names the credential it needs; the session resolves it in its own credential store and attaches it as the uri's `authcfg=` token, so a key never reaches the wire, a log or the daemon. A row whose credential nothing stored refuses by name toward the keys form.
-- A key a source needs is stated once, on the source's own row (name, label, env var); the resolver takes the session's pushed key first, then the row's env var.
-- The mesh recipe is the one mesh-defining object: no record, no edit chain. A change swaps the recipe and rebuilds the whole mesh; a hand edit is adopted and flagged, and a later recipe edit refuses rather than discard it.
-
-Source confirmation and payload metadata use the resolved source entry after
-`fetch` resolves a named source or request handle. A tool-choice pin can widen
-declarations only within the callable tool registry.
+- ONE gate. A card contract, a gate loop or a tool surface of a caller's own is a defect.
+- A DECLINE IS NOT AN ERROR: a no raises a `UserDeclinedError` (or the run gate's `USER_INPUT_CANCELLED`); the step is
+  marked cancelled, the model is told the answer was no, and the tool's retry budget is untouched.
+- A TIMEOUT IS NOT A DECLINE: `CONFIRMATION_TIMEOUT`, the step failed, the narration says the gate expired unanswered.
+- The model never invents physics for an input nothing measures: such an input declares no default, and the fill
+  refuses it unstated.
+- A key is entered in the plugin's Settings and nowhere else; no tool argument carries one.
+- A borrowed provider row names the credential it needs; the session resolves it in its own credential store and
+  attaches it as the uri's `authcfg=` token, so a key never reaches the wire, a log or the daemon.
+- The code approval of `PyQGIS` (`gate/confirm.py`) rides the same `gate-answer` keyed by `code_exec_id`; anything
+  but `yes` fails closed.

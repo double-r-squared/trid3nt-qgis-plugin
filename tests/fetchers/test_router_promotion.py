@@ -119,13 +119,8 @@ def test_pilot_registered_as_general_tool(name: str) -> None:
     assert getattr(entry.metadata, "tier", "general") == "general"
     assert entry.metadata.source_class == PROMOTED[name]["source_class"]
     assert entry.metadata.cacheable is PROMOTED[name].get("cacheable", True)
-    # The callable resolves through the router engine's synthetic module (so the
-    # payload-warning seam finds the synthesized estimate_payload_mb).
+    # The callable reports the router engine's synthetic module as its own.
     assert entry.module.endswith(f"_router._promoted.{name}")
-    import importlib
-
-    mod = importlib.import_module(entry.module)
-    assert callable(getattr(mod, "estimate_payload_mb"))
 
 
 @pytest.mark.parametrize("name", sorted(PROMOTED))

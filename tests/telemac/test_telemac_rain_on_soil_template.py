@@ -349,18 +349,12 @@ def test_the_soil_slot_validates_the_bundle_derived_over_recorded_soilgrids(tmp_
 
 
 @pytest.fixture()
-def card(monkeypatch, ros_run):
-    """The ask's gate: the cards it drew, answered by ``held['answer']``; the mode is ``held['mode']``."""
-    import trid3nt.inputs.review as review_mod
+def warned(monkeypatch, ros_run):
+    """The warnings the ask makes, each as (text, hint)."""
+    import trid3nt.runtime.review as review_mod
 
-    held = {"mode": "user_gated", "answer": {}, "cards": []}
-
-    async def gate(*, tool_name, entries, params, present, **_kw):
-        held["cards"].append(await present())
-        return review_mod.ReviewOutcome(proceed=True, entries=[], params={**params, **held["answer"]}, mode="user_gated")
-
-    monkeypatch.setattr(review_mod, "gate_input_review", gate)
-    monkeypatch.setattr(review_mod, "resolve_input_gate_mode", lambda forced=None: held["mode"])
+    held = []
+    monkeypatch.setattr(review_mod, "warn", lambda text, hint=None: held.append((text, hint)))
     return held
 
 
@@ -376,51 +370,21 @@ def _asked(keywords=None):
 
 
 @pytest.mark.asyncio
-async def test_the_card_offers_the_derived_pair_labelled_and_asks_the_initial_content_bare(card):
-    card["answer"] = {"INITIAL_WATER_CONTENT": 0.27}
-    taken = await _asked()
-    rows = {row.name: row for row in card["cards"][0].param_sheet.rows}
-    assert set(rows) == {"SUCTION", "SATURATED_WATER_CONTENT", "INITIAL_WATER_CONTENT"}
-    assert rows["SUCTION"].value == pytest.approx((8.89 + 2 * 11.01 + 2 * 16.68 + 31.63) / 6 / 100, abs=1e-9)
-    assert rows["SATURATED_WATER_CONTENT"].value == pytest.approx((0.434 + 2 * 0.412 + 2 * 0.486 + 0.385) / 6, abs=1e-9)
-    assert rows["SUCTION"].source_badge == rows["SATURATED_WATER_CONTENT"].source_badge == "derived from soil"
-    assert rows["INITIAL_WATER_CONTENT"].value is None and "derived" not in rows["INITIAL_WATER_CONTENT"].source_badge
-    # the pair is left to the soil, so the deck's origin stays derived; only the answered value is stated
-    assert taken == {"INITIAL_WATER_CONTENT": 0.27}
-
-
-@pytest.mark.asyncio
-async def test_an_answer_over_an_offer_is_stated_and_one_equal_to_it_is_not(card):
-    offer = (8.89 + 2 * 11.01 + 2 * 16.68 + 31.63) / 6 / 100
-    card["answer"] = {"INITIAL_WATER_CONTENT": 0.27, "SUCTION": 0.25, "SATURATED_WATER_CONTENT": 0.45}
-    assert await _asked() == {"INITIAL_WATER_CONTENT": 0.27, "SUCTION": 0.25, "SATURATED_WATER_CONTENT": 0.45}
-    card["answer"] = {"INITIAL_WATER_CONTENT": 0.27, "SUCTION": offer}
-    assert await _asked() == {"INITIAL_WATER_CONTENT": 0.27}
-
-
-@pytest.mark.asyncio
-async def test_an_unanswered_initial_water_content_refuses_naming_it(card):
-    with pytest.raises(SlotRefused) as refused:
-        await _asked()
-    assert "INITIAL WATER CONTENT is unstated" in str(refused.value)
-
-
-@pytest.mark.asyncio
-async def test_a_run_stating_all_three_is_asked_nothing(card):
-    stated = {"INITIAL_WATER_CONTENT": 0.27, "SUCTION": 0.25, "SATURATED_WATER_CONTENT": 0.45}
-    assert await _asked(stated) == stated and card["cards"] == []
-
-
-@pytest.mark.asyncio
-async def test_auto_takes_the_derived_pair_and_says_so_and_leaves_the_initial_content_to_refuse(card):
-    from trid3nt.inputs.run_notes import bind_notes, drain_notes
-
-    card["mode"] = "auto"
-    token = bind_notes()
+async def test_the_derived_pair_is_taken_and_warned_and_the_initial_content_is_left_to_refuse(warned):
     assert await _asked() == {}
-    notes = drain_notes(token)
-    assert card["cards"] == []
-    assert sum("derived from soil" in note for note in notes) == 2 and not any("INITIAL" in note for note in notes)
+    texts = [text for text, _hint in warned]
+    assert len(texts) == 2 and all("derived from soil" in text for text in texts)
+    suction = (8.89 + 2 * 11.01 + 2 * 16.68 + 31.63) / 6 / 100
+    saturated = (0.434 + 2 * 0.412 + 2 * 0.486 + 0.385) / 6
+    assert f"{suction:.4g}" in texts[0] and f"{saturated:.4g}" in texts[1]
+    assert not any("INITIAL" in text for text in texts)
+    assert all(hint and "State" in hint for _text, hint in warned)
+
+
+@pytest.mark.asyncio
+async def test_a_run_stating_all_three_is_warned_of_nothing(warned):
+    stated = {"INITIAL_WATER_CONTENT": 0.27, "SUCTION": 0.25, "SATURATED_WATER_CONTENT": 0.45}
+    assert await _asked(stated) == stated and warned == []
 
 
 @pytest.mark.asyncio

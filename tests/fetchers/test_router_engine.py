@@ -117,8 +117,25 @@ def test_synthesize_metadata_mirrors_twin():
     assert md.source_class == "demo_raster"
     assert md.cacheable is True
 
-    assert md.payload_mb_estimator_name == "estimate_payload_mb"
 
+def test_a_fetch_the_estimate_puts_over_the_threshold_is_warned_never_refused(monkeypatch):
+    from trid3nt.inputs import review
+
+    spec = _raster_spec()
+    warned = []
+    monkeypatch.setattr(review, "warn", lambda text, hint=None: warned.append((text, hint)))
+    monkeypatch.setattr(router, "synthesize_payload_estimator", lambda _spec: lambda **_params: 80.0)
+    router._warn_payload(spec, {"bbox": [-117.5, 33.5, -116.5, 34.5]})
+    (text, hint), = warned
+    assert text == "demo_raster: about 80 MB to fetch." or "about 80 MB" in text
+    assert hint
+    warned.clear()
+    monkeypatch.setattr(router, "synthesize_payload_estimator", lambda _spec: lambda **_params: 3.0)
+    router._warn_payload(spec, {})
+    assert warned == []
+    monkeypatch.setattr(router, "synthesize_payload_estimator", lambda _spec: lambda **_params: 1 / 0)
+    router._warn_payload(spec, {})
+    assert warned == []
 
 
 def test_payload_estimator_bbox_area():

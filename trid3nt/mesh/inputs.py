@@ -17,12 +17,8 @@ from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.mesh.meshers import MeshToolError
 
 __all__ = ["MeshTooLarge", "SolveEstimate", "finest_edge", "op_geometry", "op_input",
-           "op_raster", "over_limit_accepted", "raster_cell_m", "raster_scope",
+           "op_raster", "raster_cell_m", "raster_scope",
            "solve_estimated_by"]
-
-#: The stated edge a person accepted over MESH_MAX_NODES or SOLVE_BUDGET_S, which is then built as stated.
-_ACCEPTED_EDGE: ContextVar[float | None] = ContextVar("mesh_accepted_edge", default=None)
-
 
 #: The engine's estimate of the wall seconds its solve takes on a mesh of ``nodes`` at ``edge_m``; the mesh knows no engine, so the caller hands it in.
 SolveEstimate = Callable[[int, float], float]
@@ -38,17 +34,8 @@ def solve_estimated_by(estimate: SolveEstimate | None) -> Iterator[None]:
         _SOLVE.reset(token)
 
 
-@contextmanager
-def over_limit_accepted(edge_m: float | None) -> Iterator[None]:
-    token = _ACCEPTED_EDGE.set(edge_m)
-    try:
-        yield
-    finally:
-        _ACCEPTED_EDGE.reset(token)
-
-
 class MeshTooLarge(MeshToolError):
-    """The refusal a gate card quotes: the stated edge, its estimates, the limits and the finest edge that fits both.
+    """The refusal a stated edge over a limit raises: the stated edge, its estimates, the limits and the finest edge that fits both.
 
     MESH_TOO_LARGE where the node estimate passes MESH_MAX_NODES; SOLVE_OVER_BUDGET where the engine's solve estimate passes SOLVE_BUDGET_S."""
 
@@ -82,7 +69,7 @@ def finest_edge(stated: Any, ops: Iterable[Any],
     of the rasters the recipe names, because the mesh library requires one and nothing finer is measured.
     Unstated, the edge is the coarser of that cell and the finest edge both MESH_MAX_NODES and, where the engine hands in a solve
     estimate, SOLVE_BUDGET_S (0, the default, is off) let the domain hold, and the run notes say which limit set it; a stated edge whose mesh would pass
-    either refuses here, before anything is built, unless that edge was accepted at the gate."""
+    either refuses here, before anything is built."""
     from trid3nt.settings import setting
 
     edge, note = _finest_edge(stated, ops, bbox)
@@ -106,8 +93,6 @@ def finest_edge(stated: Any, ops: Iterable[Any],
                        f"derived from {by} (the cell of the finest data is {edge:g} m)")
             journal_note(derived)
             return fit, derived
-        return edge, note
-    if _ACCEPTED_EDGE.get() == edge:
         return edge, note
     estimate = _estimated_nodes(edge, area)
     if estimate > limit:

@@ -159,27 +159,6 @@ async def test_offload_rule_respected_on_run_path(
     assert captured["ident"] != loop_ident
 
 
-@pytest.mark.asyncio
-async def test_payload_warning_gate_composes_on_run_path(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    seen: dict = {}
-
-    async def _spy_gate(websocket, state, tool_name, params):
-        seen["tool_name"] = tool_name
-        return True, params  # proceed
-
-    monkeypatch.setattr(server, "_maybe_gate_on_payload_warning", _spy_gate)
-    ws = FakeWS()
-    state = server.SessionState(session_id=new_ulid())
-    await server._handle_dev_tool_invoke(
-        ws, state, {"name": _PROBE_NAME, "args": {"echo": 1}}
-    )
-    await _await_inflight(state)
-    # The gate seam was invoked for the direct dispatch.
-    assert seen.get("tool_name") == _PROBE_NAME
-
-
 class _TypedToolError(RuntimeError):
     """A stand-in for a tool's typed exception (MeshGenerationError etc.)."""
 

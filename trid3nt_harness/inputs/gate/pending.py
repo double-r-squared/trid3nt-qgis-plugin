@@ -13,7 +13,7 @@ __all__ = [
 ]
 
 
-#: warning_id / code_exec_id of a confirmation card.
-_PENDING_CONFIRMATIONS = PendingReplies("tool-payload-confirmation")
+#: gate_id / code_exec_id of a gate or code-approval card.
+_PENDING_CONFIRMATIONS = PendingReplies("gate-answer")
 #: request_id of a tool-candidates card.
 _PENDING_TOOL_CHOICES = PendingReplies("tool-choice")

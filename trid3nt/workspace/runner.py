@@ -121,13 +121,12 @@ async def _messages(channel: Connection, process: Any, relay: Any, handoff: dict
             request = ReviewRequest.model_validate(args[0])
             relay.review = asyncio.create_task(relay.answer(request))
             try:
-                outcome = await relay.review
+                answer = await relay.review
             except asyncio.CancelledError:
-                outcome = ReviewResponse(id=request.id, proceed=False, entries=request.entries,
-                                         params=request.params, cancelled=True).outcome()
+                answer = None
             finally:
                 relay.review = None
-            response = ReviewResponse.from_outcome(request.id, outcome)
+            response = ReviewResponse(id=request.id, answer=answer)
             await asyncio.to_thread(channel.send, response.model_dump(mode="json"))
             continue
         found = await relay.event(kind, *args)
@@ -456,12 +455,12 @@ class _Watch:
             return (kind, *args)
         return None
 
-    async def answer(self, request: ReviewRequest) -> Any:
-        from trid3nt.inputs.review import gate_input_review, unattended
+    async def answer(self, request: ReviewRequest) -> str:
+        from trid3nt.inputs.review import Caution, gate, unattended
 
         with unattended():
-            return await gate_input_review(tool_name=request.tool_name, entries=request.entries,
-                                           params=request.params, mode=request.mode)
+            return await gate(request.question, request.options,
+                              warnings=[Caution(**row) for row in request.warnings])
 
     def cancel_review(self) -> None:
         if self.review is not None:

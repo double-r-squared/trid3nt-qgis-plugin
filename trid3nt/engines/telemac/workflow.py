@@ -46,7 +46,7 @@ from trid3nt.runtime.primitives import (
 )
 from trid3nt.engines.telemac.modules.outputs import (Solved, reading,
                                                               solved_run)
-from trid3nt.runtime.review import _seat_on, ask_unstated, fill_sheet
+from trid3nt.runtime.review import ask_unstated, fill_sheet
 from trid3nt.runtime.sheet import (
     Keyword,
     SheetIncomplete,
@@ -644,10 +644,7 @@ class TelemacWorkflow(Workflow):
                         settled=run[_SETTLED].get("keywords") or {},
                         workflow=self.name,
                         title=self._states("REVIEW_TITLE", ""), keywords=keywords,
-                        spent=sorted(mark.name for mark in placed),
-                        seat=_seat_on(env), write=write,
-                        user=[name for name, verdict in env.inputs.items()
-                              if verdict.origin is Origin.USER])
+                        write=write)
         except BaseException:
             # A run that does not reach the box leaves no staged copy behind.
             await asyncio.to_thread(discard_run, run_id, prefix,

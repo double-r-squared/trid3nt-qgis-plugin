@@ -1,4 +1,4 @@
-"""Typed gate refusals: a declined card, an expired card, a bad draw reply.
+"""Typed gate refusals: a declined card, an expired card.
 
 Each carries an ``error_code`` and a ``retryable`` flag the result summarizer harvests.
 A DECLINE (``UserDeclinedError``) is the user's own answer and apart from a failure; a
@@ -29,24 +29,6 @@ class GateConfirmationTimeoutError(RuntimeError):
         self.card = card
         self.subject = subject
         self.timeout_s = timeout_s
-
-
-class PayloadWarningCancelledError(UserDeclinedError):
-    """Raised when the user cancels the payload-warning card, so the gate skips
-    dispatch; ``retryable=False``, so the model narrates the decision rather
-    than re-issuing the same call at the same scope."""
-
-    error_code: str = "PAYLOAD_WARNING_CANCELLED"
-
-    def __init__(self, tool_name: str) -> None:
-        super().__init__(
-            f"tool {tool_name!r} dispatch cancelled via payload-warning gate "
-            "(the user chose 'cancel')",
-            f"The user declined the payload-size warning card for {tool_name}, "
-            "which asked whether to fetch a payload this large. The tool did "
-            "not run.",
-        )
-        self.tool_name = tool_name
 
 
 class CodeExecConfirmationCancelledError(UserDeclinedError):

@@ -118,23 +118,14 @@ TOOL_REGISTRY = ToolRegistry()
 def register_tool(
     metadata: AtomicToolMetadata,
     *,
-    payload_mb_estimator_name: str | None = None,
     _registry: ToolRegistry | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """A decorator recording ``fn`` + ``metadata`` in ``TOOL_REGISTRY`` and giving
-    back ``fn`` UNCHANGED. A kwarg left ``None`` keeps what the metadata declares;
-    a duplicate name raises ``ToolRegistrationError`` at IMPORT time."""
+    back ``fn`` UNCHANGED. A duplicate name raises ``ToolRegistrationError`` at IMPORT time."""
     if not isinstance(metadata, AtomicToolMetadata):
         raise TypeError(
             f"register_tool expects AtomicToolMetadata, got {type(metadata).__name__}"
         )
-
-    # ``model_copy`` re-runs the validators (``validate_assignment``), so a bad combination fails at import.
-    overrides: dict[str, Any] = {}
-    if payload_mb_estimator_name is not None:
-        overrides["payload_mb_estimator_name"] = payload_mb_estimator_name
-    if overrides:
-        metadata = metadata.model_copy(update=overrides)
 
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         registry = TOOL_REGISTRY if _registry is None else _registry

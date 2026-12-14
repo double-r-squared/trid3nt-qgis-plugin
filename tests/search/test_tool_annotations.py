@@ -3,8 +3,8 @@
 from trid3nt.tools import get_registered_tools
 
 
-def test_session_tool_registry_has_thirteen_entries():
-    assert len(get_registered_tools()) == 13
+def test_session_tool_registry_has_twelve_entries():
+    assert len(get_registered_tools()) == 12
 
 
 def test_processing_entries_are_separate_from_the_tool_registry():

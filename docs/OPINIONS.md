@@ -22,7 +22,7 @@ enforced opinion becomes a law in AGENTS.md. Laws and conventions already writte
     A bare entry leaves values to the caller and the module's own defaults. Template prefills carry the model judgments.
 
 ## Inputs and data
-12. Precedence for any value: stated by the user, then fetched from a cited source, then derived from fetched data, then a refusal. A derived value is offered, not applied: a reviewing user is asked with it shown; AUTO takes it and says so on the run.
+12. Precedence for any value: stated by the user, then fetched from a cited source, then derived from fetched data, then a refusal. A derived value is applied and labeled: it is written into case.py and shown as a warning before the run gate, in every mode; the user changes it in case.py, never on a card.
 13. Engine-native wins: its developers know the engine better than we do, and its defaults are what its users already expect.
 14. What a gauge provides is never stated by hand.
 15. A fetch keeps every field its source returns; code reads named fields the source's field map declares.

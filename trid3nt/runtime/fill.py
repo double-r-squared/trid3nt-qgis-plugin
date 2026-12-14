@@ -281,7 +281,7 @@ async def _matched(env: _Env, decl: Input) -> Any:
                     error_code="DATA_NEED_UNMATCHED", step=_data_step_label(decl.name))
             decl = verified
     if decl.slot is DOMAIN and _asked_of(decl, await _seed(env, decl)) == "flowline" and _span_km(env, decl) is None:
-        await _reach_length_asked(env, decl)
+        await _reach_length_unstated(env, decl)
     # The INGESTION rides INSIDE the probe: a source whose rows the slot finds nothing
     # usable in held nothing for this run, so the next survivor takes its turn.
     beside = await _beside(env, decl)
@@ -373,47 +373,19 @@ async def _kind_of_the_water_under(env: _Env, decl: Input) -> Input:
     return dataclasses.replace(decl, kind=kind)
 
 
-async def _reach_length_asked(env: _Env, decl: Input) -> None:
-    """A river run whose reach nobody stated asks for it on the review card; AUTO, or a card left unanswered, refuses naming it.
+async def _reach_length_unstated(env: _Env, decl: Input) -> None:
+    """A river run whose reach nobody stated refuses naming it.
 
     The network's own walk length is never taken in its place: how far the reach runs is the run's choice."""
-    from trid3nt_contracts.common import Origin
-    from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
-
-    from trid3nt.inputs.review import GateCard, gate_input_review, resolve_input_gate_mode
     from .workflow import REACH_LENGTH
 
     controls = (f"the {decl.name} stands on a river, so it is the reach walked downstream from the point it is found "
                 f"from and cut square at its two ends: {REACH_LENGTH.name} is how far, in km, and this template "
                 "states none")
-    refused = (f"{REACH_LENGTH.name} is unstated: {controls}. State {REACH_LENGTH.name} (greater than 0); a longer "
-               "reach is a bigger mesh and a longer solve.")
-    if resolve_input_gate_mode() == "auto":
-        raise StepFailedError(refused, error_code="REACH_LENGTH_UNSTATED", step=_data_step_label(decl.name))
-
-    async def card() -> GateCard:
-        row = ParamSheetRow(name=REACH_LENGTH.name, value=None, units="km", desc=controls[:512],
-                            note="nothing states it, and it is never assumed")
-        return GateCard(lines=[f"{REACH_LENGTH.name} = ? km: {controls}"],
-                        param_sheet=ParamSheet(workflow=env.workflow or decl.name, rows=[row],
-                                               title="How long is the river reach?"))
-
-    outcome = await gate_input_review(tool_name=env.workflow or decl.name, entries=[], params={}, present=card)
-    answered = (outcome.params or {}).get(REACH_LENGTH.name) if outcome.proceed else None
-    try:
-        km = float(answered)
-    except (TypeError, ValueError):
-        km = math.nan
-    if not km > 0.0:
-        raise StepFailedError(refused if outcome.proceed else f"{refused} ({outcome.cancel_reason})",
-                              error_code="REACH_LENGTH_UNSTATED", step=_data_step_label(decl.name))
-    env.run[REACH_LENGTH.name] = km
-    env.inputs[REACH_LENGTH.name] = Verdict(ACCEPTED, km, origin=Origin.USER)
-    from .script import current
-
-    if (capture := current()) is not None:
-        capture.params[REACH_LENGTH.name] = km
-    journal_note(f"{decl.name}: the river reach is {km:g} km, as answered on the review card.")
+    raise StepFailedError(
+        f"{REACH_LENGTH.name} is unstated: {controls}. State {REACH_LENGTH.name} (greater than 0); a longer "
+        "reach is a bigger mesh and a longer solve.",
+        error_code="REACH_LENGTH_UNSTATED", step=_data_step_label(decl.name))
 
 
 async def _bed_surface(env: _Env, decl: Input, ingest: Any = None) -> Any:

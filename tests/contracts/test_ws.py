@@ -585,19 +585,10 @@ def test_every_a3_a4_a4b_payload_round_trips(session_id: str) -> None:
             provider="firms", case_id=new_ulid(), key_value="x"
         ),
         "secrets-list": lambda: ws.SecretsListEnvelopePayload(),
-        # — tool payload-warning envelopes
-        "tool-payload-warning": lambda: ws.PayloadWarningEnvelopePayload(
-            warning_id=new_ulid(),
-            tool_name="usgs.three_dep.one_3_arcsec",
-            tool_args={},
-            estimated_mb=50.0,
-            threshold_mb=25.0,
-            recommendation="narrow",
-        ),
-        "tool-payload-confirmation": lambda: ws.PayloadConfirmationEnvelopePayload(
-            warning_id=new_ulid(),
-            decision="proceed",
-        ),
+        # — the one gate pair
+        "gate-request": lambda: ws.GateRequestPayload(
+            gate_id=new_ulid(), question="Run it?", options=["yes", "no"]),
+        "gate-answer": lambda: ws.GateAnswerPayload(gate_id=new_ulid(), answer="yes"),
         # — chart-emission envelope (conversational analysis)
         "chart-emission": lambda: ChartEmissionPayload(
             chart_id=new_ulid(),

@@ -328,7 +328,7 @@ class _Forward(script_child._Relay):
         self.replies[request.id] = reply
         try:
             await self.socket.send(RunEvent.event("review", request.model_dump(mode="json")).model_dump_json())
-            return (await reply).outcome()
+            return (await reply).answer
         finally:
             self.replies.pop(request.id)
 
@@ -409,12 +409,12 @@ async def _events(websocket, relay):
             request = ReviewRequest.model_validate(args[0])
             relay.review = asyncio.create_task(relay.answer(request))
             try:
-                outcome = await relay.review
+                answer = await relay.review
             except asyncio.CancelledError:
                 continue
             finally:
                 relay.review = None
-            await websocket.send(ReviewResponse.from_outcome(request.id, outcome).model_dump_json())
+            await websocket.send(ReviewResponse(id=request.id, answer=answer).model_dump_json())
             continue
         ended = await relay.event(kind, *args)
         if ended is not None:

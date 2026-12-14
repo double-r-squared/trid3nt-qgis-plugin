@@ -113,7 +113,7 @@ async def build_mesh(
             for claw_grid (om2d and reg_grid take none).
         ops: the ordered program, [{"fn": name, ...kwargs}], calling the mesh
             library's own functions plus set_bed and set_boundary_roles. Omit for
-            the mesher's defaults; refine a built one with mesh_op.
+            the mesher's defaults.
     """
     import asyncio
 
@@ -144,8 +144,6 @@ async def build_mesh(
         ops=None if ops is None else [_wire_op(entry) for entry in ops])
     name = location or f"{mesher} mesh"
     session = MeshSession(recipe, case_id=current_turn_case(), name=name)
-    # user_gated stops at the gate - presented, editable, accepted by the reply;
-    # auto and a headless call accept inline. The gate owns both.
     await gate_mesh_build(session, tool_name="build_mesh")
     return session.snapshot()
 

@@ -62,14 +62,14 @@ def host():
 
 async def review_template_choice(websocket, state, intent: str, result: dict[str, Any]) -> tuple[str, Any] | None:
     """Resolve the template among the entries that the session just found."""
-    from trid3nt_contracts.payload_warning import ParamOption, ParamSheet, ParamSheetRow
     from trid3nt import case
     from trid3nt.assist.codegen import template_selection_script
     from trid3nt.assist.selection import Candidate
     from trid3nt.assist.source import _bytes
     from trid3nt.entries import CATALOGS
     from trid3nt.errors import DeclarationError
-    from trid3nt.inputs.review import gate_input_review
+    from trid3nt.inputs.review import gate
+    from trid3nt.render.emission import _CURRENT_EMITTER
     from trid3nt_server.server.dispatch.emitter import _invoke_entry
     from trid3nt_server.server.session.case_state import _turn_case_id
 
@@ -83,20 +83,13 @@ async def review_template_choice(websocket, state, intent: str, result: dict[str
         raise DeclarationError("Open a case to choose its template.", error_code="CASE_SCRIPT_REQUIRED")
     path = root / "case.py"
     original = _bytes(path)
-    first = next(iter(offered))
-    options = [ParamOption(value=entry.name, label=f"{rank}. {entry.name} - {entry.summary}"[:200])
-               for rank, entry in enumerate(offered.values(), 1)]
-    sheet = ParamSheet(workflow="template", title="Choose a model template", rows=[
-        ParamSheetRow(name="template", value=first, desc="Choose a template for this case.", options=options)
-    ])
-    decision = await gate_input_review(tool_name="template", entries=[], params={"template": first},
-                                       param_sheet=sheet, emitter=state.emitter)
-    if not decision.proceed:
-        raise DeclarationError(decision.cancel_reason or "The template choice was cancelled.",
-                               error_code="USER_INPUT_CANCELLED")
-    selected = decision.params.get("template")
-    if not isinstance(selected, str) or selected not in offered:
-        raise DeclarationError("Select a template shown on this card.", error_code="CASE_CHOICE_RANK")
+    options = [f"{rank}. {entry.name} - {entry.summary}"[:200] for rank, entry in enumerate(offered.values(), 1)]
+    token = _CURRENT_EMITTER.set(state.emitter)
+    try:
+        answer = await gate("Choose a model template.", options, line="the c.model(...) line of case.py")
+    finally:
+        _CURRENT_EMITTER.reset(token)
+    selected = list(offered)[options.index(answer)]
     if _bytes(path) != original:
         raise DeclarationError("case.py changed while choosing its template.", error_code="CASE_SCRIPT_CHANGED")
     rank = list(offered).index(selected) + 1

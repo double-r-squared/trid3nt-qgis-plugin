@@ -9,6 +9,5 @@ TOOL_ROWS = (
     ('wait_for_completion', 'trid3nt.solver.tool'),
     ('set_config', 'trid3nt.tools.meta.set_config.set_config'),
     ('build_mesh', 'trid3nt.mesh.tool'),
-    ('mesh_op', 'trid3nt.mesh.op_tool'),
     ('help', 'trid3nt.assist.entry_help'),
 )

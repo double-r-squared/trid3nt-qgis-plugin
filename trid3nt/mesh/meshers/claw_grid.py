@@ -207,21 +207,18 @@ def _with_facts(mesh: Mesh, grid: RegularGrid, ratios: list[int],
     }
     finest = (f"{finest_m[0]:.1f} m meridian x {finest_m[1]:.1f} m parallel = "
               f"{finest_deg[1] * _ARCSEC:.2f} arc-seconds")
-    notes = [f"finest cell {finest}"]
-    rows = [
-        ("grid", f"level-1 grid {grid.ncol} x {grid.nrow} cells of "
-                 f"{facts['level1_cell_m'][0]:.0f} m meridian x "
-                 f"{facts['level1_cell_m'][1]:.0f} m parallel; "
-                 f"{len(ratios) + 1} level(s), ratios {ratios}"),
-        ("finest_cell", finest),
-        *[(f"level[{c['level']}]", f"{c['forced']} cells forced, up to "
-           f"{c['allowed']} allowed") for c in counts[1:]],
-    ]
+    notes = [f"finest cell {finest}",
+             f"level-1 grid {grid.ncol} x {grid.nrow} cells of "
+             f"{facts['level1_cell_m'][0]:.0f} m meridian x "
+             f"{facts['level1_cell_m'][1]:.0f} m parallel; "
+             f"{len(ratios) + 1} level(s), ratios {ratios}",
+             *[f"level[{c['level']}] {c['forced']} cells forced, up to {c['allowed']} allowed"
+               for c in counts[1:]]]
     if abs(grid.dlat * METRES_PER_DEGREE - float(stated_m)) > 1e-6 * float(stated_m):
         notes.append(f"the stated {float(stated_m):g} m was fitted to the "
                      "extent as a whole number of cells")
     return dataclasses.replace(mesh, meta={
-        **dict(mesh.meta), "edge_notes": notes, "card_rows": rows,
+        **dict(mesh.meta), "edge_notes": notes,
         "probes": {**dict(mesh.meta.get("probes") or {}), PROBE_KEY: facts}})
 
 

@@ -6,7 +6,7 @@ for the engine workflow and reads its routing prose and queries from the adjacen
 into each input, which ACCEPTS it or REJECTS it naming the remedy; a READY fill
 launches on an explicit act, and the engine's run is straight-line code in one order - full
 fill, mesh, settle, one review, solve. The launch is split at its deck: the engine's `prepare` runs up to and
-including the written, checked deck and its review card and returns a `Deck` (the fill, the run's tag, the staged
+including the written, checked deck and the run gate's ask and returns a `Deck` (the fill, the run's tag, the staged
 run, what the run said on the way); its `solve` hands that deck to the box and publishes. The daemon calls both in
 order on a direct launch (`Workflow._launched`). The SDK resolves and prepares through `Model.run()`.
 A chat review uses `run(plan=True)` and executes the approved script's `run()` after the handoff checks. The skeleton is `runtime/workflow.py`; the TELEMAC
@@ -410,7 +410,7 @@ same way. A row handed a case layer by its handle - bare or as `{"layer": id}` -
 is read at that layer's uri, and nothing judges a workflow's input before the
 fill does: a direct run reaches it with its args as typed.
 
-The fill produces every row a stage reads without the mesh (`named_rows(held)`: the domain, the named rows, the mesh ask's rows unless a mesh was supplied, the level, the inflow, a measurement's line, the rows a module fills from), and only a row asked near a placed point waits for the settle. `Workflow.judged` answers before any unstated row is fetched: `NO_SESSION` for an engine run with no session and, on TELEMAC, `TELEMAC_CONTINUATION_REFUSED` and `TELEMAC_SHEET_INCOMPLETE` judged from the deck's assertions and the stated keywords. The sheet stage writes the deck and runs the staged check before every card it draws, so a proceed is followed by the box alone: the card is the last stage of `prepare`, and `solve` begins at the box. Each half runs under the run's own domain and collectors (`Workflow._within`); the solve's are opened on what the deck's writing said, so the run's notes, outputs, choices, coverage and settings are one list across both halves. A launch that is not split (PEST++'s study) keeps its whole `launch`, which the skeleton's `solve` runs; its deck holds the fill alone. The run holds one tag from its first staging to dispatch: a card edit re-stages into the same local directory and the same prefix, each emptied first, and a run that does not reach the box (the review cancelled, the staged check or completeness refusing, a raise before dispatch) removes both.
+The fill produces every row a stage reads without the mesh (`named_rows(held)`: the domain, the named rows, the mesh ask's rows unless a mesh was supplied, the level, the inflow, a measurement's line, the rows a module fills from), and only a row asked near a placed point waits for the settle. `Workflow.judged` answers before any unstated row is fetched: `NO_SESSION` for an engine run with no session and, on TELEMAC, `TELEMAC_CONTINUATION_REFUSED` and `TELEMAC_SHEET_INCOMPLETE` judged from the deck's assertions and the stated keywords. The sheet stage writes the deck and runs the staged check before it asks the run gate, so a yes is followed by the box alone: the gate is the last stage of `prepare`, and `solve` begins at the box. Each half runs under the run's own domain and collectors (`Workflow._within`); the solve's are opened on what the deck's writing said, so the run's notes, outputs, choices, coverage and settings are one list across both halves. A launch that is not split (PEST++'s study) keeps its whole `launch`, which the skeleton's `solve` runs; its deck holds the fill alone. The run holds one tag from its first staging to dispatch: a re-plan re-stages into the same local directory and the same prefix, each emptied first, and a run that does not reach the box (the gate answered no, the staged check or completeness refusing, a raise before dispatch) removes both.
 
 A row resolves in ONE order (pinned by `tests/runtime/test_resolution_order.py`):
 what the caller supplied, then the row's one source - its producer, or the
@@ -526,7 +526,7 @@ not model declarations and never enter the case script's input choices; their
 fetches still read through the case lock. An aside may take a ranked source when
 its parent is permitted to match, including when the parent names its own source.
 A refusal of the ask itself (a malformed
-value) is not an empty answer and stops the walk. A domain the run's own search found is cut to the box it was searched in (the stated point reached the row's `span_km`), so a national river-area polygon becomes the reach asked about (the call states the reach as `reach_length_km`, greater than 0, and the template's `span_km` is its default); a domain handed in is never cut, and a search with no water inside its box held nothing. A domain seed that arrived with no kind of its own (a bare pair, not a typed pick) is first asked the mapped water surface around it through the same match (`fill.py::_kind_of_the_water_under`); standing inside an NHD StreamRiver area (FType 460) makes it a place on a flowline, so the domain is the reach walked `span_km` DOWNSTREAM from the seed and cut square at its two ends, not every river area in the box; the upstream end is cut one `mesh_resolution_m` ABOVE the seed, so a source stated there stands off the inflow face the rim is meshed on (a network starting closer above the seed refuses `DOMAIN_SEED_AT_NETWORK_START`). A seed in no StreamRiver area is then asked the waterbody under it through the same match (`usgs.nhdplus_hr.nhdwaterbody.at_seed`); standing inside an NHD LakePond or Reservoir makes it a lake run, whose domain is that waterbody (a reservoir on a river - Allatoona on the Etowah - is a lake run too, since NHD maps its pool as the waterbody and not as the river's water). A seed in a canal, a harbour or an estuary, or on water nothing maps, is matched as it came; a typed pick and a template's own `kind` are read and nothing is asked. A river run whose reach nobody states (no `reach_length_km` on the call and no `span_km` on the template - `telemac3d_stratified_flow`, which seats `reach_length_km` for this) never takes NLDI's own default walk: with a person reviewing, the review card asks `reach_length_km` and says what it controls; in AUTO, or answered with none, the run refuses `REACH_LENGTH_UNSTATED` naming it (`fill.py::_reach_length_asked`). The window comes off `event_time`, which the engine declares,
+value) is not an empty answer and stops the walk. A domain the run's own search found is cut to the box it was searched in (the stated point reached the row's `span_km`), so a national river-area polygon becomes the reach asked about (the call states the reach as `reach_length_km`, greater than 0, and the template's `span_km` is its default); a domain handed in is never cut, and a search with no water inside its box held nothing. A domain seed that arrived with no kind of its own (a bare pair, not a typed pick) is first asked the mapped water surface around it through the same match (`fill.py::_kind_of_the_water_under`); standing inside an NHD StreamRiver area (FType 460) makes it a place on a flowline, so the domain is the reach walked `span_km` DOWNSTREAM from the seed and cut square at its two ends, not every river area in the box; the upstream end is cut one `mesh_resolution_m` ABOVE the seed, so a source stated there stands off the inflow face the rim is meshed on (a network starting closer above the seed refuses `DOMAIN_SEED_AT_NETWORK_START`). A seed in no StreamRiver area is then asked the waterbody under it through the same match (`usgs.nhdplus_hr.nhdwaterbody.at_seed`); standing inside an NHD LakePond or Reservoir makes it a lake run, whose domain is that waterbody (a reservoir on a river - Allatoona on the Etowah - is a lake run too, since NHD maps its pool as the waterbody and not as the river's water). A seed in a canal, a harbour or an estuary, or on water nothing maps, is matched as it came; a typed pick and a template's own `kind` are read and nothing is asked. A river run whose reach nobody states (no `reach_length_km` on the call and no `span_km` on the template - `telemac3d_stratified_flow`, which seats `reach_length_km` for this) never takes NLDI's own default walk: the run refuses `REACH_LENGTH_UNSTATED` naming it and what it controls (`fill.py::_reach_length_unstated`), in AUTO or not. The window comes off `event_time`, which the engine declares,
 and the frame off `vertical_frame`, which the bed declares, so a template states
 neither.
 
@@ -853,14 +853,13 @@ It is the soil's value at the cell under the node, and a node the soil states no
 
 SUCTION, SATURATED WATER CONTENT and INITIAL WATER CONTENT are single keywords the routine reads once over
 the domain, and the module declares them `ASKED` of the soil row (`T2D.ASKED`): unstated, the person states
-them. Before the sheet stage the launch runs `review.py::ask_unstated`: user-gated, a card offers SUCTION and
-SATURATED WATER CONTENT the soil's value, labelled "derived from soil" (the mean over the mesh, each node
+them. Before the sheet stage the launch runs `review.py::ask_unstated`, which takes SUCTION and
+SATURATED WATER CONTENT at the soil's value, warned as "derived from soil" (the mean over the mesh, each node
 weighted by a third of the area of every triangle it holds, of the wetting-front suction - cm read as m - and
 of the EFFECTIVE porosity, since Eq. 1's available porosity is effective porosity minus the initial content),
-and asks INITIAL WATER CONTENT with no offer (nothing measures antecedent moisture). An answer equal to an offer
-leaves the keyword derived (`FILLED_BY` "soil", origin derived on the deck); a different answer is stated. A
-stated keyword wins and is never asked. AUTO takes the derived pair and says so in a run note; INITIAL WATER
-CONTENT unstated refuses by name in AUTO and when the card leaves it unanswered. Contents outside
+and leaves INITIAL WATER CONTENT, which has no offer (nothing measures antecedent moisture), to refuse by name where
+the deck reads it. A taken value stays derived (`FILLED_BY` "soil", origin derived on the deck); a stated keyword
+wins and is never offered, and a different value is stated in `case.py`. Contents outside
 0 <= initial <= saturated <= 1 refuse. The engine's own defaults (0.2 m, 0.5, 0.0) are never started from.
 
 A measured storm compiles the routine OF THE DECK'S MODEL with the block-hyetograph branch
@@ -967,9 +966,9 @@ number of cells, and said so), the integer `refinement_ratios` as a build
 parameter (one list for x, y and t), and `flagregion` ops, each one Clawpack
 FlagRegion over a lon/lat rectangle or a ruled rectangle (`ruled`: Clawpack's RuledRectangle fields `ixy`, `s`, `lower`, `upper`, `method` and the `filename` it is written to by RuledRectangle.write, the record's `spatial_region_type` 2; cell counts use its polygon). It builds the level-1 lattice; its finest
 cell (metres and arc-seconds) and the cells each level is forced and allowed
-by the flagregions ride the one mesh gate card as read-only rows, with a wall-time
-estimate per simulated hour, worded "up to about N min" as an upper bound (every cell the regions allow refined at every step; the run flags fewer) with its measured basis; the sheet card states the
-run's total (that rate times the stated `CLAW_TFINAL`, redrawn when either is edited) as a
+by the flagregions ride the run gate as warnings, with a wall-time
+estimate per simulated hour, worded "up to about N min" as an upper bound (every cell the regions allow refined at every step; the run flags fewer) with its measured basis; the run gate states the
+run's total (that rate times the stated `CLAW_TFINAL`) as a
 read-only row off the same probe fact; no budget is enforced, the resolution being the
 user's lever. Refinement is stated as flagregions only:
 old-style `REGION_REGIONS` refuses by name pointing at `FLAGREGION_FLAGREGIONS`. A
@@ -1103,7 +1102,7 @@ returns for ONE storm (several refuse naming them) and writes the fixes spanning
 file through Clawpack's `Storm` writer, in SI units (`engines/geoclaw/authoring/storm.py`), setting `SURGE_STORM_FILE`. The
 wind model, drag law and refinement are the body's own keywords (`SURGE_STORM_SPECIFICATION_TYPE` takes any model the engine
 reads a track for, by its integer or Clawpack's own lower-case name; the DeMaria model is stated as 7, since the writer lower-cases a name and its table keys that one 'DeMaria'); Clawpack's writer omits a kept fix without the radius of maximum wind and gives one without the outer radius its 500 km
-default, the review card saying how many fixes were omitted and which took the default; a track that begins after the run or ends
+default, a warning saying how many fixes were omitted and which took the default; a track that begins after the run or ends
 before it, or that has fewer than two fixes with a radius of maximum wind spanning the run, refuses. The
 workflow fetches the track (`storm_name` and `season` over the level-1 box) and, with no stated `event_time`, counts the run
 from the storm's last landfall fix (`USA_RECORD` L). The run opens three days before landfall, so FixedGrids and the overland

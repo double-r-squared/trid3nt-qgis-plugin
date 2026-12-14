@@ -16,7 +16,7 @@ produces. Pydantic v2 throughout; every model subclasses `ContractModel`
 | `user` | The `User` account record |
 | `case` | The Case envelopes: summary, persisted chat message, tool-card record, rehydration state, lifecycle command |
 | `secrets` | Per-Case secret records, and `secret-add`, the one envelope that carries key material |
-| `payload_warning` | The payload gate: the warning envelope, its confirmation, and the granularity, time-scale and param-sheet rows |
+| `gate` | The gate pair: the request (question, options, warnings) and the answer |
 | `chart_contracts` | The `chart-emission` envelope, its Vega-Lite structural check, and the persisted chart record |
 | `processing_contracts` | The session processing request/response pair and the code approval card |
 | `collections` | The persisted session document and its parts, and the sessions TTL config |

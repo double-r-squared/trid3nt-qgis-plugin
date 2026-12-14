@@ -7,11 +7,8 @@ different bytes and re-fetches, and ``force_refetch`` bypasses the guard."""
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 
 import pytest
-import pytest_asyncio
 
 from trid3nt_server import server
 from trid3nt import tools as agent_tools
@@ -21,44 +18,6 @@ from trid3nt.render.uri_registry import reset_uri_registries_for_tests
 from trid3nt_contracts.common import new_ulid
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
-from trid3nt_contracts.ws import PayloadConfirmationEnvelopePayload
-
-
-@pytest.fixture(autouse=True)
-def _cap_gate_waits(monkeypatch):
-    """Cap every user-decision gate wait so a headless run never hangs.
-
-    Production leaves ``GATE_WAIT_CAP_S`` unset; the approver below answers
-    in milliseconds, so the cap is a fail-closed backstop, not the path exercised."""
-    monkeypatch.setattr("trid3nt_harness.inputs.gate.confirm.GATE_WAIT_CAP_S", 5)
-
-
-@pytest_asyncio.fixture(autouse=True)
-async def _auto_proceed_fetch_gate():
-    """Answer the fetch-resolution gate with ``proceed`` as each card appears.
-
-    ``usgs.three_dep.one_3_arcsec`` parks on the gate before the fetcher runs, and these exercise the
-    REUSE guard rather than the gate, so a background approver lets it through."""
-
-    async def _watch() -> None:
-        while True:
-            for wid, entry in list(server._PENDING_CONFIRMATIONS.items()):
-                fut = entry[1]
-                if not fut.done():
-                    fut.set_result(
-                        PayloadConfirmationEnvelopePayload(
-                            warning_id=wid, decision="proceed"
-                        )
-                    )
-            await asyncio.sleep(0.002)
-
-    task = asyncio.create_task(_watch())
-    try:
-        yield
-    finally:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
 
 
 class FakeWS:

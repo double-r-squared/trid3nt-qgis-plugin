@@ -499,36 +499,11 @@ def _missing_error(path: Path, node: ast.expr | None, expected: str, blocked: li
                             error_code="CASE_VALUE_REQUIRED")
 
 
-async def _ask(model: Model, name: str, expected: str, check: Any) -> Any:
-    from trid3nt_contracts.payload_warning import ParamSheet, ParamSheetRow
-    from trid3nt.inputs.review import gate_input_review, has_asker
-
-    if not has_asker():
-        return Ellipsis
-    tool = model._template.upstream
-    taken = Ellipsis
-
-    async def revise(values: Mapping[str, Any]) -> None:
-        nonlocal taken
-        if name in values and values[name] is not None:
-            taken = await check(values[name])
-
-    result = await gate_input_review(
-        tool_name=tool, entries=[], params={}, mode="user_gated",
-        param_sheet=ParamSheet(workflow=tool, rows=[ParamSheetRow(name=name, desc=expected[:512])]),
-        apply_revision=revise, blocked=lambda: name if taken is Ellipsis else None)
-    if result.proceed and name in result.params and taken is Ellipsis:
-        return await check(result.params[name])
-    return taken if result.proceed else Ellipsis
-
-
 async def resolve_gaps(model: Model, collect: list[Any] | None = None) -> None:
-    """Fill exact declaration spans where a model or its links read Ellipsis. A gap nothing answers refuses
-    ``CASE_VALUE_REQUIRED``; with ``collect`` it is a needs-value row appended there instead, one per name it holds."""
+    """Refuse every declaration span where a model or its links read Ellipsis: ``CASE_VALUE_REQUIRED`` at its line;
+    with ``collect`` it is a needs-value row appended there instead, one per name it holds."""
     from trid3nt.assist.selection import Choice
-    from trid3nt.inputs.point import Point, point as as_point
     from trid3nt.runtime.chains import _addresses
-    from trid3nt.workspace.model import _checked_row
 
     links = [*model._chains.items(), *model._scratch.items(),
              *((name, value) for name, value in model._plan.items() if isinstance(value, Find))]
@@ -562,74 +537,26 @@ async def resolve_gaps(model: Model, collect: list[Any] | None = None) -> None:
     if selections and any(choice.revision != hashlib.sha256(source.body).hexdigest() for choice in selections):
         raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
 
-    edits, stated, refused, rows = [], {}, [], []
+    refused, rows = [], []
     for name, row, site in tuple(model._missing.values()):
         expr = source.assignments().get(name)
         if not isinstance(expr, ast.Constant) or expr.value is not Ellipsis:
             expr = None
         shape = getattr(row, "type", None)
         expected = f"{name} ({getattr(row, 'desc', '') or getattr(getattr(row, 'slot', None), 'desc', '') or getattr(shape, '__name__', None) or 'declared value'})"
+        refused.append(error := _missing_error(path, expr, expected, [name], site))
+        rows.append((name, error))
 
-        async def take(value: Any) -> Any:
-            if shape is Point:
-                value = await as_point(value, label=name)
-                value = [value.lon, value.lat]
-            if row.is_row:
-                _checked_row(row, value)
-            else:
-                row.accept(value)
-            _literal(value)
-            return value
-
-        value = await _ask(model, name, expected, take) if expr is not None else Ellipsis
-        if value is Ellipsis:
-            refused.append(error := _missing_error(path, expr, expected, [name], site))
-            rows.append((name, error))
-            continue
-        edits.append((expr, _literal(value)))
-        stated[name] = value
-
-    answers = {}
-    for key, (gap, blocked) in gaps.items():
+    for gap, blocked in gaps.values():
         expr = _argument(source, gap)
         at = gap.argument == "at"
         expected = f"{gap.verb}.{gap.argument}" + (" (longitude, latitude)" if at else "")
         annotation = _annotation(gap)
         if annotation is not inspect.Parameter.empty and not at:
             expected += f" ({getattr(annotation, '__name__', annotation)})"
+        refused.append(error := _missing_error(path, expr, expected, blocked, gap.site))
+        rows.extend((name, error) for name in blocked)
 
-        async def take_arg(raw: Any) -> Any:
-            if at:
-                value = await as_point(raw, label="at")
-                return [value.lon, value.lat]
-            if isinstance(annotation, type) and not isinstance(raw, annotation):
-                raise DeclarationError(f"State {expected}.", error_code="CASE_VALUE_REFUSED")
-            if isinstance(gap.owner, Link) and gap.verb == "fetch" and gap.argument in gap.owner.args:
-                from trid3nt.sources._router.registration import get_spec
-                from trid3nt.sources._router.router import validate_options
-
-                if spec := get_spec(gap.owner.action):
-                    validate_options(spec, {gap.argument: raw})
-            _literal(raw)
-            return raw
-
-        value = await _ask(model, gap.argument, expected, take_arg) if expr is not None else Ellipsis
-        if value is Ellipsis:
-            refused.append(error := _missing_error(path, expr, expected, blocked, gap.site))
-            rows.extend((name, error) for name in blocked)
-            continue
-        edits.append((expr, _literal(value)))
-        answers[key] = value
-
-    if edits:
-        source.replace(edits)
-        replay = source.model(model._template.key) if selections else None
-        source.write()
-        for name, value in stated.items():
-            model[name] = value
-        replace_links(model, answers)
-        if replay is not None:
-            model._adopt(replay)
     if collect is not None:
         collect.extend(of_error(name, error.error_code, str(error)) for name, error in rows)
     elif refused:
