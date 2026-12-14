@@ -168,7 +168,7 @@ def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, 
     values = {"mesh_resolution_m": 100.0}
     model = case(tmp_path, strict=True).model('modflow_water_table', **values)
 
-    async def filled(self, warning):
+    async def filled(self, warning, rows=None):
         state = Fill(self._workflow, model=self._named())
         production(state).choices["bed"] = [SourceRequest(
             "usgs.three_dep.one_3_arcsec", 2, 3, {"bbox": [-93.6729, 41.6625, -93.6369, 41.6895]})]
@@ -481,7 +481,7 @@ def test_coupled_modflow_generated_case_plans_again(monkeypatch, tmp_path):
     from trid3nt.runtime.fill import ACCEPTED, Fill, Verdict
     from trid3nt.workspace.model import Model, Staged
 
-    async def filled(self, warning):
+    async def filled(self, warning, rows=None):
         state = Fill(self._workflow)
         state.inputs.update({name: Verdict(ACCEPTED, value) for name, value in self._keywords.items()})
         with unattended():
@@ -508,7 +508,7 @@ def test_materialize_returns_standalone_error_details(monkeypatch, tmp_path):
     from trid3nt.runtime.fill import Fill, production
     from trid3nt.workspace.model import Model, Staged
 
-    async def filled(self, warning):
+    async def filled(self, warning, rows=None):
         state = Fill(self._workflow, model=self._named())
         production(state).choices["bed"] = [SourceRequest("usgs.three_dep.one_3_arcsec", 1, 1, {})]
         return state, Staged("RUN", {}, "offline-deck"), None

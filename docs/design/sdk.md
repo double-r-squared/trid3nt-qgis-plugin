@@ -10,7 +10,7 @@ runtime's own (`docs/design/workflows.md`).
     c = case("dye-l1")                 # the folder dye-l1 under the case root, opened or created
     m = c.model('telemac_dye_release', release=(lon, lat), spill_duration_s=1800, DURATION=1800.0)
     m.FRICTION_COEFFICIENT = 35        # checked on set
-    plan = m.run(plan=True)            # inspect plan.form for input verdicts and the checked deck
+    plan = m.run(plan=True)            # inspect plan.form for input verdicts, the checklist of every open slot and the checked deck
     result = m.run()                   # a Result with the solve or the items that stopped it
 
 - `case.<template>(**values)` makes a Model over any registered template; each value is set as an attribute is.
@@ -49,7 +49,8 @@ which is `waqtel.cas` for WAQTEL. The module and any required process come from 
 
 - `m.run()` resolves the model's declarations, beginning with the domain. Where the inputs are ready it
   prepares and checks the deck, then launches under the case's runner. A refused input or deck check stops
-  before solving. `m.run(plan=True)` stops after planning even when the deck is ready.
+  before solving. `m.run(plan=True)` stops after planning even when the deck is ready, and returns a checklist of every open slot
+  (`docs/design/workflows.md`, "The plan's checklist").
 - Both return a `Result`. `result.form` reports each input's verdict, coverage, and any checked `deck` with its
   staged file hashes. An open item carries a typed `result.code` and `result.sentence` with its remedy. A solve
   reports `run_id`, the typed published `value` and the journal `record`. A runner error uses the same code and

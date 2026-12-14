@@ -1450,6 +1450,8 @@ class Verdict:
     source: str = ""
     #: What the fill did with the name on its way in: a name stated on the wrong side of ``keywords`` is moved, and says so.
     note: str = ""
+    #: The inputs a row waiting on (``FILL_NOT_READY``) stands on.
+    blocked_on: tuple[str, ...] = ()
 
 
 @dataclass
@@ -1475,6 +1477,8 @@ class Fill:
     model: Mapping[str, str] | None = None
     #: What each input's data covers, by name, as its ingestion reported it.
     coverage: dict[str, Any] = field(default_factory=dict)
+    #: The inputs a plan leaves unanswered because the case states them ``...``: nothing is fetched or matched for them.
+    left_open: frozenset[str] = frozenset()
 
     @property
     def ready(self) -> bool:
@@ -1702,6 +1706,8 @@ async def _coerced(state: Fill) -> tuple[dict[str, Any], set[str]]:
 async def _answer(state: Fill, name: str, held: Any, value: Any) -> None:
     """ONE input answers: its own accept rule takes the stated value or its default, a row is
     fetched or read and ingested first, and the verdict carries where the value came from."""
+    if name in state.left_open:
+        return
     row = getattr(held, "is_row", False)
     stated = held.default if value is None else value
     if name == getattr(state.workflow, "moment", "") and isinstance(stated, str) and stated.strip().lower() == NO_MOMENT_WORD:
@@ -1735,7 +1741,8 @@ async def _answer(state: Fill, name: str, held: Any, value: Any) -> None:
             else await _instead(state.env, held, picked or "") if picked or code == _UNSTATED
             else (f"a value between {held.bounds[0]} and {held.bounds[1]}",)
             if getattr(held, "bounds", None)
-            else await _otherwise(held, value) if row and code != _WAITS else ())
+            else await _otherwise(held, value) if row and code != _WAITS else (),
+            blocked_on=tuple(getattr(exc, "blocked_on", ())))
         return
     note = getattr(held, "note", "")
     if note and note not in state.notes:
@@ -1804,13 +1811,19 @@ def _handed(value: Any) -> Any:
     return lookup_uri_for_handle(held) or held if isinstance(held, str) else held
 
 
+def _waiting(message: str, on: Sequence[str]) -> StepFailedError:
+    """The refusal of an input that stands on inputs not answered yet, naming them."""
+    error = StepFailedError(message, error_code=_WAITS)
+    error.blocked_on = tuple(on)
+    return error
+
+
 async def _row(state: Fill, decl: Input, value: Any) -> None:
     """A sourced input: fetched or read, and ingested, BEFORE it answers."""
-    if any(state.inputs[row.name].state == REJECTED for row in state.workflow.inputs
-           if not row.is_row and row.name in state.inputs):
-        raise StepFailedError(
-            f"{decl.name} stands on the run's params, and one of them was "
-            "refused.", error_code=_WAITS)
+    refused = [row.name for row in state.workflow.inputs
+               if not row.is_row and row.name in state.inputs and state.inputs[row.name].state == REJECTED]
+    if refused:
+        raise _waiting(f"{decl.name} stands on the run's params, and one of them was refused.", refused)
     env = production(state)
     _stated(env, decl, value)
     if decl.slot not in (DOMAIN, EXTENT):
@@ -1836,6 +1849,8 @@ async def _place_first(state: Fill, env: _Env, decl: Input) -> None:
     for row in list(env.data.values()):
         if row.slot is not DOMAIN or row.name in env.run:
             continue
+        if row.name in state.left_open:
+            raise _waiting(f"{decl.name} stands on the run's {row.name}, which is left open.", (row.name,))
         if getattr(state.inputs.get(row.name), "state", None) != REJECTED:
             try:
                 await _taken(env, row)
@@ -1850,9 +1865,7 @@ async def _place_first(state: Fill, env: _Env, decl: Input) -> None:
                     REJECTED, None, code=code,
                     reason=f"{row.name!r} could not be produced: {exc}",
                     remedies=await (_instead(env, row, "") if code == _UNSTATED else _otherwise(row, None)))
-        raise StepFailedError(
-            f"{decl.name} stands on the run's {row.name}, which was refused.",
-            error_code=_WAITS)
+        raise _waiting(f"{decl.name} stands on the run's {row.name}, which was refused.", (row.name,))
 
 
 async def _otherwise(decl: Input, value: Any) -> tuple[str, ...]:

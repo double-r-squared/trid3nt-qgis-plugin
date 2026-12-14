@@ -109,7 +109,7 @@ def test_planning_pins_empty_before_repeating_the_fill(tmp_path, monkeypatch):
     )
     m = runpy.run_path(str(path))["m"]
     calls = []
-    async def filling(self, warning):
+    async def filling(self, warning, rows=None):
         calls.append(dict(self._stated))
         state = fill.Fill(self._workflow, inputs={"river_areas": fill.Verdict(fill.ACCEPTED, None)})
         return state, None, None

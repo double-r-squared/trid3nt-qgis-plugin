@@ -33,6 +33,7 @@ from trid3nt.runtime.sheet import Keyword
 from trid3nt.runtime.workflow import Deck
 
 from . import runs
+from .checklist import Row, build, lines as checklist_lines
 from .template import Template, TemplateDrift
 
 if TYPE_CHECKING:
@@ -61,7 +62,8 @@ class Form:
     """What the fill answered: every input's verdict by name, whether the run is ready, the ``(code, sentence)``
     that keeps it from ready, the deck it wrote, and whether that staged deck passed the engine's own check
     (a deck is staged only once it has; where the check refused, the refusal's code is ``<ENGINE>_STAGED_*``).
-    The form carries each input's coverage, unresolved shortfalls allowed under non-strict mode, and template drift."""
+    The form carries each input's coverage, unresolved shortfalls allowed under non-strict mode, and template drift.
+    A plan's form also carries the checklist of every open slot, and ``refusal`` is its first open row's code."""
 
     verdicts: Mapping[str, Verdict]
     ready: bool
@@ -74,6 +76,8 @@ class Form:
     choices: Mapping[str, tuple[SourceRequest, ...]] = field(default_factory=dict)
     review_choices: tuple[Any, ...] = ()
     review_coverage: tuple[str, ...] = ()
+    #: A plan's one row per data slot, case-scope link, ``...`` and refused input, each resolved, open or blocked.
+    checklist: tuple[Row, ...] = ()
 
     def __getitem__(self, name: str) -> Verdict:
         return self.verdicts[name]
@@ -86,6 +90,7 @@ class Form:
                          + (f" [{origin}{', ' + verdict.source if verdict.source else ''}]" if origin else "")
                          + (f" {verdict.code}: {verdict.reason}" if verdict.code else "")
                          + (f" candidates: {', '.join(verdict.remedies)}" if verdict.remedies else ""))
+        lines.extend(checklist_lines(self.checklist))
         for name, covered in self.coverage.items():
             lines.append(f"  {name} coverage: " + ", ".join(f"{source} {share:.4g}" for source, share in covered.shares)
                          + f", unmeasured {covered.unmeasured:.4g}")
@@ -573,8 +578,8 @@ class Model:
                                       **({"plan": self._plan_state()} if self._plan or composites else {}),
                                       **({"chains": declaration(self._chains)} if self._chains else {})}, default=encode))
 
-    def _wire(self) -> dict[str, Any]:
-        return {**self._stated, **self._chains, **self._segment,
+    def _wire(self, skip: frozenset[str] = frozenset()) -> dict[str, Any]:
+        return {**self._stated, **{name: link for name, link in self._chains.items() if name not in skip}, **self._segment,
                 **({"time_limit": self._time_limit} if self._time_limit is not None else {}),
                 **({"initial_state": self._initial_state} if self._initial_state is not None else {}),
                 **({"keywords": dict(self._keywords)} if self._keywords else {})}
@@ -632,9 +637,11 @@ class Model:
             return
         values = defaults if defaults is not None else {
             name: value for name, value in self._keywords.items() if name in interface.body.MODULE_INPUT}
-        heads = self._chain_heads()
+        left = self._open_names()
+        heads = {name: head for name, head in self._chain_heads().items() if name not in left}
+        planned = {name: value for name, value in self._plan.items() if name not in left}
         workflow = interface.build(base.metadata, base.template,
-                                   {**values, **self._plan, **heads, **composites}, stated=active)
+                                   {**values, **planned, **heads, **composites}, stated=active)
         object.__setattr__(self, "_workflow", workflow)
 
     def _assembly_keywords(self) -> dict[str, Any]:
@@ -672,10 +679,21 @@ class Model:
     def _template_warning(self) -> TemplateDrift | None:
         return self._template.warning(self._case._upstream_source(self._template.upstream))
 
-    async def _filling(self, warning: TemplateDrift | None) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
+    def _open_names(self) -> frozenset[str]:
+        """The inputs a ``...`` leaves open: the fill leaves them unanswered, and the plan's checklist names them."""
+        from trid3nt.assist.codegen import chain_gaps
+        from trid3nt.inputs.chain import Link
+        from trid3nt.inputs.input import Find
+
+        return frozenset(self._missing) | {name for name, link in {**self._chains, **self._plan}.items()
+                                           if isinstance(link, (Link, Find)) and chain_gaps(link)}
+
+    async def _filling(self, warning: TemplateDrift | None, rows: list[Row] | None = None
+                       ) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
         """The fill, then the launch up to its written, checked deck where the fill is ready -> the fill, the deck,
         and the typed refusal the launch stopped on; the deck is held for the run, and the lock names what was read
-        and written. Runs inside the case's binding."""
+        and written. A plan passes ``rows``: the inputs a ``...`` leaves open are left out of the fill, and the
+        links the others resolved are pinned even where another refuses. Runs inside the case's binding."""
         from trid3nt.assist.selection import ExpandLink, Choice
         from trid3nt.assist.source import Source, _bytes
         from trid3nt.runtime.chains import Chains, _addresses, bound
@@ -688,7 +706,7 @@ class Model:
                     for name, site in self._statements.items()
                     if name in self._stated or name in self._keywords}
         if not (self._chains or evidence or self._template.key in graphs(lock.data)):
-            return await self._prepare_fill(warning)
+            return await self._prepare_fill(warning, skip=self._open_names() if rows is not None else frozenset())
         scratch = self._case.root / "cache" / "chain-values"
         scratch.mkdir(parents=True, exist_ok=True)
         source = None
@@ -733,12 +751,14 @@ class Model:
         datum_fixes = 0
         choices: dict[str, tuple[int, int]] = {}
         while True:
+            skip = self._open_names() if rows is not None else frozenset()
             with tempfile.TemporaryDirectory(dir=scratch) as pending:
-                chains = Chains(lock, self._template.key, self._chains, evidence, Path(pending),
-                                choices=choices, workflow=self._workflow)
+                chains = Chains(lock, self._template.key,
+                                {name: link for name, link in self._chains.items() if name not in skip},
+                                evidence, Path(pending), choices=choices, workflow=self._workflow)
                 with bound(chains):
                     try:
-                        state, staged, refusal = await self._prepare_fill(warning, chains=chains)
+                        state, staged, refusal = await self._prepare_fill(warning, chains=chains, skip=skip)
                     except ExpandLink as edit:
                         try:
                             source.expand_link(edit)
@@ -747,7 +767,12 @@ class Model:
                             if edit.node.kind == "fetch":
                                 choices[chains.addresses[edit.node]] = (edit.rank, edit.count)
                             self._adopt(replay)
-                            await resolve_gaps(self)
+                            if rows is None:
+                                await resolve_gaps(self)
+                            else:
+                                fresh: list[Row] = []
+                                await resolve_gaps(self, fresh)
+                                rows[:] = [row for row in rows if row.name not in skip] + fresh
                             current_bytes = _bytes(source.path)
                             source = Source(source.path, current_bytes, source.recipe)
                         except DeclarativeError as error:
@@ -788,8 +813,8 @@ class Model:
                 state.notes.append("CASE_FIXIT_APPLIED: AUTO applied the watershed fix-it to at.")
             return state, staged, refusal
 
-    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None
-                            ) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
+    async def _prepare_fill(self, warning: TemplateDrift | None, *, chains: Any = None,
+                            skip: frozenset[str] = frozenset()) -> tuple[Fill, Staged | None, tuple[str, str] | None]:
         self._drop()
         self._refresh_interface()
         stale = self._study_warnings()
@@ -797,15 +822,15 @@ class Model:
             return Fill(self._workflow), None, (stale[-1].code, str(stale[-1]))
         if warning is not None and self.strict:
             return Fill(self._workflow), None, (warning.code, "The upstream template differs from its pin.")
-        wire = self._wire()
-        state = await self._workflow.filled(wire, model=self._named())
+        wire = self._wire(skip)
+        state = await self._workflow.filled(wire, model=self._named(), **({"left_open": skip} if skip else {}))
         from trid3nt_contracts.common import Origin
 
         for key in self._study_origins:
             if key in state.inputs:
                 state.inputs[key] = replace(state.inputs[key], origin=Origin.STUDY)
         deck, refusal = None, None
-        if state.ready:
+        if state.ready and not skip:
             try:
                 overlay = self._study_deck
                 if overlay and not stale and overlay[1] == self.version and overlay[0].resolved:
@@ -827,6 +852,14 @@ class Model:
         staged = _staged(self._case.root, deck)
         if chains is not None and self._chains and (not state.ready or refusal is not None) \
                 and not chains.coverage_pending(state):
+            from trid3nt.runtime.scratch import publish
+            from .lock import Lock
+
+            try:
+                publish(self._case.root, chains, self._template.key, carry=True)
+            except DeclarativeError as failed:
+                return state, None, (failed.error_code, said(failed))
+            self._case.lock.data = Lock(self._case.root).data
             return state, None, refusal
         try:
             self._locked(state, staged, chains=chains)
@@ -858,29 +891,37 @@ class Model:
         child.verify()
         return written
 
-    async def _plan_run(self, warning: TemplateDrift | None, settings_id: str | None = None) -> Result:
+    async def _plan_run(self, warning: TemplateDrift | None, settings_id: str | None = None,
+                        rows: list[Row] | None = None) -> Result:
+        """Fill and expand the model without a solve -> its form. ``rows`` makes it a plan that collects: the rows
+        found before the fill go in, the form carries the checklist of every slot, and one refused slot does not
+        stop the rest; with none the first refusal is the form's."""
         from trid3nt.assist.codegen import materialize, pin_empty, pin_missing_aquifer
         from trid3nt.runtime.scratch import resolve_case_links
 
         try:
-            await resolve_case_links(self)
+            await resolve_case_links(self, rows)
         except DeclarativeError as refused:
             self._drop()
             code, sentence = refused.error_code, said(refused)
             runs.record("refused", code, sentence)
-            return Result(form=_form(Fill(self._workflow), refusal=(code, sentence)), code=code, sentence=sentence)
-        state, staged, refusal = await self._filling(warning)
+            return Result(form=replace(_form(Fill(self._workflow), refusal=(code, sentence)),
+                                       checklist=tuple(rows or ())), code=code, sentence=sentence)
+        state, staged, refusal = await self._filling(warning, rows)
         form = _form(state, staged, refusal, strict=self.strict, warning=warning)
         try:
             pin_missing_aquifer(self, state)
             if pin_empty(self, state):
-                state, staged, refusal = await self._filling(warning)
+                state, staged, refusal = await self._filling(warning, rows)
                 form = _form(state, staged, refusal, strict=self.strict, warning=warning)
-            await materialize(self, form)
+            if not any(row.open for row in rows or ()):
+                await materialize(self, form)
         except DeclarativeError as refused:
             self._drop()
             form = replace(form, ready=False, checked=False, deck=None,
                            refusal=(refused.error_code, said(refused)))
+        if rows is not None:
+            form = self._listed(form, rows)
         form = replace(form, warnings=(*form.warnings, *self._study_warnings()),
                        verdicts=self._study_verdicts(form.verdicts))
         if self._written is not None:
@@ -889,6 +930,19 @@ class Model:
         if code is not None:
             runs.record("refused", code, sentence)
         return Result(form=form, code=code, sentence=sentence)
+
+    def _listed(self, form: Form, rows: list[Row]) -> Form:
+        """The plan's form with its checklist. A row found before the fill that is open keeps the plan from ready, and
+        its code leads the refusal beside the fill's own."""
+        from .link_lock import graphs
+
+        graph = graphs(self._case.lock.data).get(self._template.key, {})
+        form = replace(form, checklist=build(rows, self._chains, form.verdicts, graph))
+        if held := [row for row in rows if row.open]:
+            self._drop()
+            said_so = dict.fromkeys([*(row.detail for row in held), *([form.refusal[1]] if form.refusal else [])])
+            form = replace(form, ready=False, checked=False, deck=None, refusal=(held[0].code, "\n".join(said_so)))
+        return form
 
     @staticmethod
     def _refuse_reviewed() -> None:
@@ -1004,7 +1058,8 @@ class Model:
             check_owner(self)
             if source is not None:
                 source.write()
-            await resolve_gaps(self)
+            rows: list[Row] | None = [] if plan else None
+            await resolve_gaps(self, rows)
             await asyncio.to_thread(self._pin_inputs)
         except (DeclarativeError, StorageError) as refused:
             code, sentence = refused.error_code, said(refused)
@@ -1033,7 +1088,7 @@ class Model:
                         runs.close()
                         return await self._attached(held)
                 if written is None:
-                    result = await self._plan_run(warning, settings_id)
+                    result = await self._plan_run(warning, settings_id, rows)
                     if plan or not result.form.ready:
                         return result
                     written = self._written

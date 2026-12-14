@@ -11,6 +11,7 @@ picks a source; the method is `docs/design/sdk.md`.
 | --- | --- |
 | `__init__.py` | The door: `case`, `Case`, `Model`, `Form`, `Result`. |
 | `cases.py` | The case folders under the case root, the only list of cases: `case.json` (id, title, area), create, list, find, rename, set the area, delete, the overview a client opens one by, and the zip export. |
+| `checklist.py` | The plan's checklist: one `Row` per data slot, case-scope link, `...` and refused input - resolved (source and pin), needs pick, needs value, refused or blocked (on what) - carried on the plan's `Form`, whose text shows every row. |
 | `case.py` | `case(path, strict=False)` -> a `Case`, the directory opened or created (a bare name is a folder under the case root; `case.json` is written). Registered-template attributes and `model(name_or_path)` make models. It exports and re-pins templates, copies outside data and supports `link(store)` and `pack()`; `help()` lists the templates and bare entries it can open. |
 | `deck_state.py` | Encode reviewed state as a JSON graph and rebind it to pinned declarations and local files. |
 | `link_lock.py` | Verify link value bundles, publish retained files under the case hold and sweep unreferenced managed checkpoints. |

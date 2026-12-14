@@ -109,7 +109,7 @@ def test_plan_declares_the_domain_without_its_internal_asides(asked, monkeypatch
     from trid3nt.assist import codegen
     from trid3nt.workspace.model import Model, Staged
 
-    async def filled(self, warning):
+    async def filled(self, warning, rows=None):
         state = fill.Fill(self._workflow, model=self._named())
         env = fill.production(state)
         env.run["release"] = list(_ETOWAH_RELEASE)
@@ -145,7 +145,7 @@ def test_strict_plan_replays_asides_with_the_domains_permission(asked, monkeypat
         await fill._matched(env, row)
         return state
 
-    async def filled(self, warning):
+    async def filled(self, warning, rows=None):
         return await matched(self), Staged("RUN", {}, "recorded-deck"), None
 
     def standalone(source):

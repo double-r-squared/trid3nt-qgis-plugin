@@ -66,6 +66,19 @@ preposition; ISO dates, a month and year, or a year after a preposition. What th
 and refuses `CASE_VALUE_REQUIRED` at its line. A bare place name is geocoded through `geocode_location` and
 pinned in the lock, so a replay asks nothing.
 
+### The plan's checklist
+
+`m.run(plan=True)` reports every open slot, not the first refusal. The plan's `Form` carries a checklist, one row
+per data slot, case-scope link, `...` and refused input, and `Form.__repr__` shows it after the verdicts: `resolved`
+(the source and the pin the lock holds), `needs pick` (the ranked list of a refused choice), `needs value` (a `...`
+at its case.py line, `CASE_VALUE_REQUIRED`, or an input nothing stated), `refused` (the typed code and sentence) and
+`blocked` (it stands on an open input, named). The fill leaves an input a `...` holds unanswered, evaluates every
+other slot and case-scope link, and pins the ones that resolved in the lock beside the refused, so a replay reads
+their pins and a blocked slot keeps the pin it held. `Form.refusal` leads with the code of the first open row found
+before the fill (a `...` or a case-scope link) and says the fill's own refusal after it; a refusal that is not per-slot
+(a changed case.py, a template drift, the deck check) stays the plan's one refusal. A plan with every row resolved
+reads ready. `m.run()` keeps the first refusal and carries no checklist.
+
 The pipe reads a vector as a GeoDataFrame with its CRS, a raster as a rioxarray
 DataArray, and a temporal record as a pandas Series or a DataFrame with a
 DatetimeIndex. Scientific metadata is retained with the result. Vector slots accept

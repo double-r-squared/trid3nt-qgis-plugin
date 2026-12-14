@@ -123,7 +123,7 @@ def test_missing_canonical_source_leaves_a_typed_fixit(monkeypatch, tmp_path):
     from trid3nt.runtime.fill import Fill, REJECTED, Verdict
     from trid3nt.workspace.model import Model
 
-    async def filling(self, warning):
+    async def filling(self, warning, rows=None):
         state = Fill(self._workflow)
         state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')
         return state, None, None
@@ -180,7 +180,7 @@ def test_missing_source_preserves_an_explicit_alternative_link(monkeypatch, tmp_
     from trid3nt.runtime.fill import Fill, REJECTED, Verdict
     from trid3nt.workspace.model import Model
 
-    async def filling(self, warning):
+    async def filling(self, warning, rows=None):
         state = Fill(self._workflow)
         state.inputs['water_table'] = Verdict(REJECTED, code='DATA_NEED_UNMATCHED', reason='No elevation source.')
         return state, None, None
@@ -211,7 +211,7 @@ def test_a_failed_source_is_not_rewritten_as_a_missing_value(monkeypatch, tmp_pa
     from trid3nt.runtime.fill import Fill, REJECTED, Verdict
     from trid3nt.workspace.model import Model
 
-    async def filling(self, warning):
+    async def filling(self, warning, rows=None):
         state = Fill(self._workflow)
         state.inputs['water_table'] = Verdict(REJECTED, code='SOURCE_FAILED', reason='The source failed.')
         return state, None, None

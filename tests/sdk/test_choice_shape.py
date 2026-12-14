@@ -133,7 +133,7 @@ def test_template_choices_are_written_into_case_before_fill(tmp_path, monkeypatc
     from trid3nt.runtime.fill import Fill
     from trid3nt.workspace.model import Model
 
-    async def prepare(self, warning, *, chains=None):
+    async def prepare(self, warning, *, chains=None, skip=frozenset()):
         return Fill(self._workflow), None, None
 
     monkeypatch.setattr(Model, "_prepare_fill", prepare)
@@ -154,7 +154,7 @@ def test_template_choices_precede_existing_run(tmp_path, monkeypatch):
     from trid3nt.runtime.fill import Fill
     from trid3nt.workspace.model import Model
 
-    async def prepare(self, warning, *, chains=None):
+    async def prepare(self, warning, *, chains=None, skip=frozenset()):
         return Fill(self._workflow), None, None
 
     monkeypatch.setattr(Model, "_prepare_fill", prepare)
@@ -195,7 +195,7 @@ def test_template_rank_choices_expand_and_replay(tmp_path, monkeypatch):
     from trid3nt.runtime.fill import Fill
     from trid3nt.workspace.model import Model
 
-    async def prepare(self, warning, *, chains=None):
+    async def prepare(self, warning, *, chains=None, skip=frozenset()):
         for node in chains.addresses:
             if isinstance(node.action, Choice):
                 quantity = node.head.options.get("of")
@@ -334,7 +334,7 @@ def test_plan_case_states_every_picked_source_beside_a_template_chain_choice(tmp
              "water_table": "usgs.des_moines_mf6.water_table", "recharge": "usgs.conus_groundwater_recharge"}
     taking = {"on": True}
 
-    async def prepare(self, warning, *, chains=None):
+    async def prepare(self, warning, *, chains=None, skip=frozenset()):
         for node in (chains.addresses if chains is not None else ()):
             if isinstance(node.action, Choice):
                 raise ExpandLink(node, Candidate("usgs.des_moines_mf6.k", "aquifer"), 1, 1)

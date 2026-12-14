@@ -17,14 +17,14 @@ from tempfile import TemporaryDirectory
 from typing import Any, Mapping
 
 from trid3nt.assist.selection import Choice, ExpandLink
-from trid3nt.errors import DeclarationError
+from trid3nt.errors import DeclarationError, DeclarativeError
 from trid3nt.inputs.chain import Link
 from trid3nt.inputs.input import Input
 from trid3nt.settings import setting
 from trid3nt.workspace.link_lock import SCHEMA_VERSION, graphs, sweep
 from trid3nt.workspace.lock import Lock, _held
 
-__all__ = ["SCRATCH", "auto_bind", "case_links", "resolve_case_links", "resolve_link", "unbound"]
+__all__ = ["SCRATCH", "auto_bind", "case_links", "publish", "resolve_case_links", "resolve_link", "unbound"]
 
 #: The key of the case's graph of unbound case-scope links in the lock's link table.
 SCRATCH = "scratch"
@@ -94,13 +94,15 @@ def auto_bind(model: Any) -> None:
     model._adopt(replay)
 
 
-async def resolve_case_links(model: Any) -> None:
-    """Bind, then resolve, the case-scope links a model's case.py holds; what they fetched is pinned in the lock."""
+async def resolve_case_links(model: Any, collect: list[Any] | None = None) -> None:
+    """Bind, then resolve, the case-scope links a model's case.py holds; what they fetched is pinned in the lock.
+    The first link that refuses stops it; with ``collect`` every link is evaluated and each one's checklist row is
+    appended there, the resolved ones pinned beside the refused."""
     auto_bind(model)
     links = unbound(model)
     if not links and SCRATCH not in graphs(model._case.lock.data):
         return
-    await _resolve(model._case, links, SCRATCH, model)
+    await _resolve(model._case, links, SCRATCH, model, collect=collect)
 
 
 def resolve_link(link: Link, name: str = "") -> Any:
@@ -136,34 +138,49 @@ def _digest(link: Link) -> str:
     return digest(declaration({"link": link}))[:8]
 
 
-async def _resolve(case: Any, links: Mapping[str, Link], key: str, model: Any, *, decode: bool = False) -> dict[str, Any]:
+async def _resolve(case: Any, links: Mapping[str, Link], key: str, model: Any, *, decode: bool = False,
+                   collect: list[Any] | None = None) -> dict[str, Any]:
     """Evaluate ``links`` at their own scope and publish the graph under ``key``; a ranked choice is written into
     case.py where the model's script states it, else it refuses naming the entry the rank reaches."""
     from trid3nt.assist.codegen import chain_gaps
     from trid3nt.assist.place import case_area
+    from trid3nt.workspace.checklist import RESOLVED, Row, of_error, pinned
 
     from . import fill
     from .chains import Chains, bound
 
     choices: dict[str, tuple[int, int]] = {}
     for _ in range(int(setting("MAX_ROUNDS"))):
+        held: dict[str, Row] = {}
+        todo = dict(links)
         for name, link in links.items():
             if gaps := chain_gaps(link):
                 site = gaps[0].site
                 where = f"case.py:{site[1]}: " if site else ""
                 stated = ", ".join(f"{gap.verb}.{gap.argument}" for gap in gaps)
-                raise DeclarationError(f"{where}state {stated}.", error_code="CASE_VALUE_REQUIRED")
+                error = DeclarationError(f"{where}state {stated}.", error_code="CASE_VALUE_REQUIRED")
+                if collect is None:
+                    raise error
+                held[name] = of_error(name, error.error_code, str(error))
+                del todo[name]
         scratch = case.root / "cache" / "chain-values"
         scratch.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=scratch) as pending:
-            chains = Chains(Lock(case.root), key, links, {}, Path(pending), choices=choices)
+            chains = Chains(Lock(case.root), key, todo, {}, Path(pending), choices=choices)
             env = fill._Env(data={}, workflow=key, area=case_area())
             values: dict[str, Any] = {}
             with bound(chains):
                 try:
-                    for name, link in links.items():
+                    for name, link in todo.items():
                         decl = Input(name=name, data_class=link.head.options.get("data_class", ""))
-                        stored = await chains._evaluate(env, decl, link)
+                        try:
+                            stored = await chains._evaluate(env, decl, link)
+                        except DeclarativeError as refused:
+                            if collect is None:
+                                raise
+                            held[name] = of_error(name, refused.error_code, str(refused),
+                                                  blocked_on=getattr(refused, "blocked_on", ()))
+                            continue
                         fetch = link
                         while fetch.kind != "fetch" and isinstance(fetch.parent, Link):
                             fetch = fetch.parent
@@ -174,7 +191,12 @@ async def _resolve(case: Any, links: Mapping[str, Link], key: str, model: Any, *
                 except ExpandLink as edit:
                     links = _written(case, model, chains, edit, choices)
                     continue
-            _publish(case.root, chains, key)
+            publish(case.root, chains, key, carry=collect is not None)
+            if collect is not None:
+                graph = chains.record()
+                named = {row.name for row in collect}
+                collect.extend(held.get(name) or Row(name, RESOLVED, pinned(graph, name))
+                               for name in links if name not in named)
             return values
     raise DeclarationError("case.py changed while its data links resolved.", error_code="CASE_REVIEW_EXHAUSTED")
 
@@ -201,15 +223,16 @@ def _written(case: Any, model: Any, chains: Any, edit: ExpandLink, choices: dict
     return unbound(model)
 
 
-def _publish(root: Path, chains: Any, key: str) -> None:
-    """The graph the evaluation built, written to the lock with the files it keeps."""
-    graph = chains.record()
+def publish(root: Path, chains: Any, key: str, *, carry: bool = False) -> None:
+    """The graph the evaluation built, written to the lock with the files it keeps. With ``carry`` the rows of the
+    addresses it did not reach stay pinned beside the new ones."""
+    graph = chains.record(carry)
     with _held(root):
         lock = Lock(root)
         if graphs(lock.data).get(key, {}) != chains.old:
             raise DeclarationError("This case's data links changed while they resolved.",
                                    error_code="CHAIN_FILL_CONFLICT")
-        with chains.values.publish(graph["links"], chains.old):
+        with chains.values.publish(chains.rows if carry else graph["links"], chains.old):
             lock.data.setdefault("chains", {"version": SCHEMA_VERSION, "models": {}})["models"][key] = graph
             lock.save()
         sweep(lock, chains.old)

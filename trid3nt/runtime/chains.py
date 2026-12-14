@@ -280,9 +280,14 @@ class Chains:
         self.prior = {row["semantic"]: row for row in self.old.get("links", {}).values() if row["cacheable"]}
         self.previous = {alias: row for row in self.old.get("links", {}).values() for alias in row["addresses"]}
 
-    def record(self) -> dict[str, Any]:
+    def record(self, carry: bool = False) -> dict[str, Any]:
+        """The graph the fill built; with ``carry`` it keeps the pinned rows of the addresses this fill did not reach,
+        which a fill that refused part-way leaves for the replay."""
+        held = {address: row for address, row in self.old.get("links", {}).items()
+                if address in set(self.addresses.values())} if carry else {}
         return json.loads(canonical({"slots": {name: self.addresses[node] for name, node in self.slots.items()},
-                                     "links": self.rows, "stated": self.evidence, "coverage": self.coverage}))
+                                     "links": {**held, **self.rows}, "stated": self.evidence,
+                                     "coverage": self.coverage}))
 
     def covered(self, name: str, coverage: Any) -> None:
         if coverage is not None:
@@ -388,8 +393,7 @@ class Chains:
             placed = node.head.options.get("at")
             if isinstance(placed, str) and (placed in env.run or placed in env.data) \
                     and await fill.read(env, placed) is None:
-                raise fill.StepFailedError(f"{decl.name} is found at {placed!r}, which the run does not state yet.",
-                                           error_code=fill._WAITS)
+                raise fill._waiting(f"{decl.name} is found at {placed!r}, which the run does not state yet.", (placed,))
             env, placed_box, point = await _scope(env, node.head.options)
             head = _asked(head, node.head.options, point)
             region = node.head.options.get('region')

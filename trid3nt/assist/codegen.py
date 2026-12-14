@@ -23,6 +23,7 @@ from trid3nt.errors import DeclarationError, DeclarativeError
 from trid3nt.inputs.chain import Link, Site
 from trid3nt.inputs.input import Find
 from trid3nt.workspace import Form, Model
+from trid3nt.workspace.checklist import of_error
 from trid3nt.runtime.fill import SourceRequest
 from .source import Source, _bytes, _call_on, _model_conflict
 
@@ -516,8 +517,9 @@ async def _ask(model: Model, name: str, expected: str, check: Any) -> Any:
     return taken if result.proceed else Ellipsis
 
 
-async def resolve_gaps(model: Model) -> None:
-    """Fill exact declaration spans where a model or its links read Ellipsis."""
+async def resolve_gaps(model: Model, collect: list[Any] | None = None) -> None:
+    """Fill exact declaration spans where a model or its links read Ellipsis. A gap nothing answers refuses
+    ``CASE_VALUE_REQUIRED``; with ``collect`` it is a needs-value row appended there instead, one per name it holds."""
     from trid3nt.assist.selection import Choice
     from trid3nt.inputs.point import Point, point as as_point
     from trid3nt.runtime.chains import _addresses
@@ -555,7 +557,7 @@ async def resolve_gaps(model: Model) -> None:
     if selections and any(choice.revision != hashlib.sha256(source.body).hexdigest() for choice in selections):
         raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
 
-    edits, stated, refused = [], {}, []
+    edits, stated, refused, rows = [], {}, [], []
     for name, row, site in tuple(model._missing.values()):
         expr = source.assignments().get(name)
         if not isinstance(expr, ast.Constant) or expr.value is not Ellipsis:
@@ -576,7 +578,8 @@ async def resolve_gaps(model: Model) -> None:
 
         value = await _ask(model, name, expected, take) if expr is not None else Ellipsis
         if value is Ellipsis:
-            refused.append(_missing_error(path, expr, expected, [name], site))
+            refused.append(error := _missing_error(path, expr, expected, [name], site))
+            rows.append((name, error))
             continue
         edits.append((expr, _literal(value)))
         stated[name] = value
@@ -607,7 +610,8 @@ async def resolve_gaps(model: Model) -> None:
 
         value = await _ask(model, gap.argument, expected, take_arg) if expr is not None else Ellipsis
         if value is Ellipsis:
-            refused.append(_missing_error(path, expr, expected, blocked, gap.site))
+            refused.append(error := _missing_error(path, expr, expected, blocked, gap.site))
+            rows.extend((name, error) for name in blocked)
             continue
         edits.append((expr, _literal(value)))
         answers[key] = value
@@ -621,7 +625,9 @@ async def resolve_gaps(model: Model) -> None:
         replace_links(model, answers)
         if replay is not None:
             model._adopt(replay)
-    if refused:
+    if collect is not None:
+        collect.extend(of_error(name, error.error_code, str(error)) for name, error in rows)
+    elif refused:
         raise DeclarationError("\n".join(map(str, refused)), error_code="CASE_VALUE_REQUIRED")
 
 
