@@ -190,7 +190,7 @@ async def test_the_soil_graph_pins_each_fetch_and_replays_the_bundle(monkeypatch
 
     monkeypatch.setattr(fill, "_chain_fetch", fetch)
     token = bind_domain(Domain(bbox=(-97.3, 29.0, -97.2, 29.1)))
-    settings = bind_run({"CHAIN_RETENTION": 2})
+    settings = bind_run({"RETENTION": 2})
     try:
         project = case(tmp_path)
         lock = project.lock

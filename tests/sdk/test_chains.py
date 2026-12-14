@@ -219,7 +219,7 @@ def test_shared_fetch_is_once_and_edits_only_recompute_descendants(model, fetche
     monkeypatch.setattr(fill, "call", count)
     model.bed = (shared := _find()).pipe(_replace_depth, offset=1)
     model.level = shared.pipe(_depth)
-    token = bind_run({"CHAIN_RETENTION": 2})
+    token = bind_run({"RETENTION": 2})
     try:
         form = model.run(plan=True).form
         assert form.ready, form
@@ -283,7 +283,7 @@ def test_pipe_source_and_upstream_request_edits_invalidate_kept_results(model, f
 
     monkeypatch.setattr(fill, "call", track)
     model.bed = _find().pipe(depth)
-    token = bind_run({"CHAIN_RETENTION": 2})
+    token = bind_run({"RETENTION": 2})
     try:
         assert model.run(plan=True).form["bed"].value.depth_m == 4
         assert model.run(plan=True).form.ready and len(calls) == 1
@@ -322,7 +322,7 @@ def test_pipe_executes_the_registered_tools_routine_body_and_replays_its_raster(
 
     monkeypatch.setattr(fill, "_chain_fetch", fetch)
     model.bed = _find().pipe(interpolated_layer, algorithm="inverse_distance", max_distance=2)
-    token = bind_run({"CHAIN_RETENTION": 0})
+    token = bind_run({"RETENTION": 0})
     try:
         first = model.run(plan=True).form
         assert first.ready, first
@@ -353,7 +353,7 @@ def test_retention_modes_and_dropped_link_replay(model, fetched, monkeypatch, mo
     monkeypatch.setattr(fill, "call", depth)
     model.bed = _find().pipe(_depth)
     c = model._case
-    token = bind_run({"CHAIN_RETENTION": mode})
+    token = bind_run({"RETENTION": mode})
     try:
         assert model.run(plan=True).form.ready
         graph = _graph(c)
@@ -374,13 +374,13 @@ def test_retention_modes_and_dropped_link_replay(model, fetched, monkeypatch, mo
 def test_explicit_checkpoints_survive_mode_changes_and_managed_files_are_swept(model, fetched):
     c = model._case
     model.bed = _find().pipe(_depth, to="outputs/bed.json")
-    token = bind_run({"CHAIN_RETENTION": 2})
+    token = bind_run({"RETENTION": 2})
     try:
         assert model.run(plan=True).form.ready
         originals = list(_row(c, "fetch")["files"])
     finally:
         reset_run(token)
-    token = bind_run({"CHAIN_RETENTION": 0})
+    token = bind_run({"RETENTION": 0})
     try:
         assert model.run(plan=True).form.ready and len(fetched) == 1
     finally:
@@ -637,18 +637,18 @@ def test_processing_link_expands_and_replays_only_with_the_pinned_provider(model
               "m.bed = measured.pipe(_depth_after_slope)\n").encode()
     path.write_bytes(recipe)
     selected = Source(path, recipe, recipe).model(_TEMPLATE)
-    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).form.ready
+    assert selected.run(plan=True, settings={"RETENTION": 2}).form.ready
     assert ".pipe('native:slope', Z_FACTOR=1.0)" in path.read_text() and "# keep me" in path.read_text()
     row = _row(model._case, "pipe")
     assert row["call"] == {"name": "native:slope", "output": "OUTPUT", "provider_version": "native:v1"}
-    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).form.ready
+    assert selected.run(plan=True, settings={"RETENTION": 2}).form.ready
     assert acquired == ["fetch"] and calls == ["native:slope"]
     held[0] = "v2"
     inventory.refresh()
-    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "QGIS_PROVIDER_CHANGED"
+    assert selected.run(plan=True, settings={"RETENTION": 2}).code == "QGIS_PROVIDER_CHANGED"
     here[0] = False
     inventory.refresh()
-    assert selected.run(plan=True, settings={"CHAIN_RETENTION": 2}).code == "QGIS_ALGORITHM_UNAVAILABLE"
+    assert selected.run(plan=True, settings={"RETENTION": 2}).code == "QGIS_ALGORITHM_UNAVAILABLE"
     inventory.refresh()
 
 

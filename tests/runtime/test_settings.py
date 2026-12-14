@@ -37,7 +37,7 @@ def test_every_entry_carries_its_family_default_and_where_the_default_comes_from
     assert "The default is 100 pixels" in table["FILL_MAX_DISTANCE"].source
     assert table["MERGE_BUFFER_CELLS"].engine_default == 0
     assert "by default 0" in table["MERGE_BUFFER_CELLS"].source
-    retention = table["CHAIN_RETENTION"]
+    retention = table["RETENTION"]
     assert retention.engine_default == 1
     assert [retention.check(mode) for mode in (0, 1, 2)] == [0, 1, 2]
     for mode in (-1, 3):

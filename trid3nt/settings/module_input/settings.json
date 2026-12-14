@@ -2,8 +2,8 @@
   "module": "settings",
   "keywords": [
     {
-      "keyword": "CHAIN_RETENTION",
-      "identifier": "CHAIN_RETENTION",
+      "keyword": "RETENTION",
+      "identifier": "RETENTION",
       "type": "INTEGER",
       "shape": "",
       "size": 1,

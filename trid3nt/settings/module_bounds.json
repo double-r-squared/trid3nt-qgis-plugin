@@ -1,6 +1,6 @@
 {
   "settings": {
-    "CHAIN_RETENTION": {
+    "RETENTION": {
       "unit": "",
       "bounds": [
         0,

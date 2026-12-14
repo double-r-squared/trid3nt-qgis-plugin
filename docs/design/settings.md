@@ -25,7 +25,7 @@ dictionary file carries no number for them.
 
 `MESH_MAX_NODES` and `SOLVE_BUDGET_S` are the mesh's two size limits: the nodes a build may hold and the wall seconds an engine's solve may take. The seconds setting is off by default (0) and meant for quick test runs; set, it is judged against the engine's own estimate.
 
-`CHAIN_RETENTION` controls which data-chain artifacts the next successful SDK
+`RETENTION` controls which data-chain artifacts the next successful SDK
 fill retains. At 0 the lock keeps hashes and requests. At 1, the default, it
 also keeps fetched originals. At 2 it keeps all link results. An explicit
 `to=` always keeps the result. A fill may sweep a formerly retained managed file

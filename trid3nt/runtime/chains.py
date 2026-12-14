@@ -304,7 +304,7 @@ class Chains:
         if address in self.rows:
             return self.rows[address]
         if self._retention is None:
-            self._retention = int(setting("CHAIN_RETENTION"))
+            self._retention = int(setting("RETENTION"))
         parents = ([node.parent] if isinstance(node.parent, Link) else []) + _dependencies(node.args)
         if node.kind == "pipe" and isinstance(node.action, (Selection, str)):
             source = ""

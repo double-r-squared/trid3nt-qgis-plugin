@@ -410,7 +410,7 @@ available partial products. Chat binds its case folder as the object store of th
 
 The editable pair lives in the case folder, `<case root>/<case title>/`. A chat run snapshots exactly as an SDK run
 does: every fetch the turn makes is read through the case's lock and pinned under the case's `data/` (a chain's
-retained files follow `CHAIN_RETENTION`), and each outside input a card names is copied there. Each approved run
+retained files follow `RETENTION`), and each outside input a card names is copied there. Each approved run
 keeps its own pair under `runs/<run_id>/` in the case, with every file the lock pins hard-linked beside it, so the
 run folder is a case of its own: the lock is the record, and `case(<run folder>)` replays it with no store and no
 pack step. The deployment runner uses the validated staged handoff.

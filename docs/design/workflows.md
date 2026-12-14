@@ -72,7 +72,7 @@ succeeds, using the case hold and atomic lock replacement.
 
 `to=` keeps the link result at a named path under the case directory. An
 existing path must belong to this link and match the result's digest. Automatic
-checkpoints use `data/<hash>.<ext>` and follow `CHAIN_RETENTION`. Link and pack
+checkpoints use `data/<hash>.<ext>` and follow `RETENTION`. Link and pack
 carry the graph's retained files. Existing fetched and model rows remain
 readable. Run the case script to replay its data declarations.
 
