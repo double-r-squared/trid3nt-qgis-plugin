@@ -242,7 +242,9 @@ def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[
                 data: bool = True) -> Path:
     """Package a case folder as one zip -> its path: every kept file at its path under the folder's name, never the
     cache. A case linked to a store is packed first, so the zip holds every pinned object; unzipped anywhere,
-    ``case(path)`` opens it and replays it byte for byte."""
+    ``case(path)`` opens it and replays it byte for byte. ``data=False`` is the light form: no runs and no pinned
+    file but the held template sources, so the case replays by refetching and refuses ``DIGEST_MISMATCH`` where a
+    source now answers other bytes."""
     from .case import Case
 
     root = find_case(case_id)
@@ -252,12 +254,19 @@ def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[
     if held.lock.data.get("served"):
         with held.bound():
             held.pack()
+    left_out: set[str] = set()
+    if not data:
+        from .case import _template_hashes, pinned_files
+
+        templates = {f"data/{sha256}.py" for sha256 in _template_hashes(held.lock.data)}
+        left_out = set(pinned_files(held.lock)) - templates
     target = Path(destination) if destination is not None else Path.cwd() / f"{root.name}.zip"
     part = target.with_name(f".{target.name}.part")
     with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(root.rglob("*")):
             relative = path.relative_to(root)
             if (path.is_file() and relative.parts[0] != _EXPENDABLE
+                    and (data or relative.parts[0] != "runs" and relative.as_posix() not in left_out)
                     and not any(part.startswith(".") for part in relative.parts)):
                 archive.write(path, (Path(root.name) / relative).as_posix())
     part.replace(target)

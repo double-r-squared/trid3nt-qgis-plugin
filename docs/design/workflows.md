@@ -83,6 +83,10 @@ in the case is assigned that file's case path, the script it rewrites is first c
 only when absent, else `TIDY_SOURCE_HELD`), and the other kept files are listed in a trailing comment. With nothing
 held (`RETENTION` 0) it refuses `TIDY_NOTHING_HELD`. Tidy deletes nothing and has no restore verb.
 
+`export_case(case, dest, data=False)` and `Case.export(dest, data=False)` zip a light case: the folder minus `runs/`,
+`cache/` and every file the lock pins except the held template sources. It opens and replays by refetching; a source
+that now answers other bytes refuses `DIGEST_MISMATCH`, and one that no longer answers refuses with its own error.
+
 Inputs still validate and coerce the values handed to them. A place name handed
 to a Point or an Extent refuses naming `geocode_location`.
 

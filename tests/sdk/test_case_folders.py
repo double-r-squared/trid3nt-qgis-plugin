@@ -190,6 +190,28 @@ def test_an_export_unzipped_anywhere_opens_as_the_same_case_byte_for_byte(tmp_pa
         json.loads((held.root / "case.json").read_text(encoding="utf-8"))["case_id"]).case_id
 
 
+def test_a_light_export_leaves_out_runs_and_pinned_data_but_keeps_the_lock_and_template_sources(tmp_path):
+    from trid3nt.workspace.lock import Lock
+
+    held = case("light")
+    uri, row = held.take(str(_pinned_file(tmp_path)))
+    source = b"TEMPLATE = 1\n"
+    import hashlib
+
+    digest = hashlib.sha256(source).hexdigest()
+    (held.root / "data" / f"{digest}.py").write_bytes(source)
+    (held.root / "runs" / "run_journal.jsonl").write_text('{"run_id": "01RUN"}\n', encoding="utf-8")
+    with Lock.edited(held.root) as lock:
+        lock.data["fetched"] = {"bed": {"uri": row["uri"], "sha256": row["sha256"]}}
+        lock.data["called_templates"] = {"dye": {"sha256": digest}}
+
+    names = zipfile.ZipFile(held.export(tmp_path / "light.zip", data=False)).namelist()
+    assert "light/trid3nt.lock" in names and f"light/data/{digest}.py" in names
+    assert f"light/{row['uri']}" not in names and not [name for name in names if "/runs/" in name]
+    full = zipfile.ZipFile(held.export(tmp_path / "full.zip")).namelist()
+    assert f"light/{row['uri']}" in full and "light/runs/run_journal.jsonl" in full
+
+
 def test_an_export_of_an_unknown_case_refuses(tmp_path):
     with pytest.raises(DeclarationError) as refused:
         cases.export_case("01ARZ3NDEKTSV4RRFFQ69G5FAV", tmp_path / "x.zip")
