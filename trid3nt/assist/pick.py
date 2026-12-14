@@ -1,11 +1,13 @@
 """The pick editor: a batch of decisions written into case.py, then one plan.
 
 A decision names a search of the bound case (``q<n>``, else the last of its kind) and the row it chose, and carries
-only decisions and typed values - never code. Each kind is the smallest edit of case.py through ``Source``: a source
-is ``on = find(query, ...).fetch('<name>')``, a template ``m = c.model('<name>')``, an algorithm ``on = on.find(query)
-.pipe('<name>', ...)`` (each with its rank comment: the row's name, never its rank, so a later ranking cannot change
-it), a setting a key of the run call's ``settings=`` and a keyword one assignment line. The plan returns the checklist
-of what is still open.
+only decisions and typed values - never code. Each kind is the smallest edit of case.py through ``Source``, written
+as the plan's expansion writes it, so the plan makes no edit to the line: a source is
+``on = find(query, ...).fetch('<name>', <open parameter>=...)``, a template ``m = c.model('<name>')`` with each
+required input left open as ``...``, an algorithm ``on = on.pipe(<entry>, <open argument>=..., ...)`` (a routine by
+its imported alias). Each carries its rank comment: the row's name, never its rank, so a later ranking cannot change
+it. A setting is a key of the run call's ``settings=`` and a keyword one assignment line. The plan returns the
+checklist of what is still open.
 """
 
 from __future__ import annotations
@@ -128,10 +130,29 @@ def _held(source: Source, on: str) -> ast.expr | None:
     return _variables(source).get(on) or source.assignments().get(on)
 
 
-def _args(name: str, values: Mapping[str, Any]) -> str:
+def _call(arguments: str, values: Mapping[str, Any]) -> str:
+    """The entry's rendered arguments followed by the values the decision states."""
     from .codegen import _literal
 
-    return ", ".join([repr(name), *(f"{name}={_literal(value)}" for name, value in values.items())])
+    return ", ".join([arguments, *(f"{name}={_literal(value)}" for name, value in values.items())])
+
+
+def _source_gaps(step: _Step) -> tuple[str, ...]:
+    """The required parameters a source takes that nothing in the search or the decision answers - what the plan's
+    source choice writes as ``...``. A parameter that only the model's own place answers is left to the plan."""
+    from trid3nt.runtime.match import Need, needed, sources_with_coverage
+    from .search import _place_sync
+
+    coverage = step.row.get("coverage") or {}
+    data_class = coverage.get("data_class") or step.context.get("class")
+    rows = [row for name, row in sources_with_coverage() if name == step.row["name"]
+            and data_class in (None, row.data_class) and coverage.get("kind") in (None, row.kind)]
+    if not rows:
+        return ()
+    _, lon, lat = _place_sync(step.context.get("place"))
+    need = Need(slot=rows[0].data_class, data_class=rows[0].data_class, lon=lon, lat=lat)
+    return tuple(gap for gap in sorted(needed(step.row["name"], rows[0], need))
+                 if gap not in step.values and (lon is not None or gap != "seed_point"))
 
 
 def _rank(step: _Step) -> str:
@@ -155,7 +176,8 @@ def _source(source: Source, step: _Step) -> None:
         source.replace([(_insertion(_first_line(source.tree()), 0), "from trid3nt import find\n")])
     asked = step.context.get("class") or step.query
     scope = "".join(f", {key}={_literal(step.context[key])}" for key in ("place", "window") if key in step.context)
-    expression = f"find({asked!r}{scope}).fetch({_args(step.row['name'], step.values)})"
+    arguments, _ = source.link_arguments("fetch", step.row["name"], _source_gaps(step), ())
+    expression = f"find({asked!r}{scope}).fetch({_call(arguments, step.values)})"
     held = _held(source, step.on)
     if held is not None:
         source.replace([(held, expression), source.note(held, _rank(step))])
@@ -187,10 +209,20 @@ def _template(source: Source, step: _Step) -> None:
 
 
 def _algorithm(source: Source, step: _Step) -> None:
-    held = _held(source, step.on)
-    if held is None:
+    from trid3nt.runtime.chains import operation_gaps
+    from .inventory import inventory
+    from .selection import operation_settings
+
+    if _held(source, step.on) is None:
         raise _refuse(f"case.py assigns nothing to {step.on}: pick a source for it first.", "PICK_ON")
-    call = f".find({step.query!r}).pipe({_args(step.row['name'], step.values)})"
+    name = step.row["name"]
+    entry = next(node for node in inventory("routine", "qgis") if node.id == name)
+    arguments, imports = source.link_arguments("pipe", name, operation_gaps(entry, step.values),
+                                               operation_settings(name, step.values))
+    if imports:
+        source.replace(imports)
+    held = _held(source, step.on)
+    call = f".pipe({_call(arguments, step.values)})"
     if step.on.startswith("m.") or step.on not in _variables(source):
         text = ast.get_source_segment(source.body.decode(), held)
         source.replace([(held, (text if isinstance(held, (ast.Call, ast.Name, ast.Attribute)) else f"({text})") + call),

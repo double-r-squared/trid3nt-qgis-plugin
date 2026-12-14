@@ -166,3 +166,45 @@ def test_a_wrapped_typed_empty_is_an_absence(monkeypatch):
     monkeypatch.setattr(fill, "slot_choice", lambda choice: None)
     result = asyncio.run(fill._probe(fill._Env(data={}), row, "hydrography", "waterbodies"))
     assert result == (empty, None)
+
+
+def test_an_upstream_failure_on_an_empty_slot_is_a_refused_row_and_the_fill_goes_on(tmp_path, monkeypatch):
+    from trid3nt import case
+    from trid3nt.sources._router.errors import router_upstream_error
+    from trid3nt.workspace.checklist import REFUSED, of_verdict
+
+    model = case(tmp_path).model("modflow_water_table")
+    model._refresh_interface()
+    answered = []
+
+    async def row(state, decl, value):
+        if decl.name == "waterbodies":
+            raise router_upstream_error("NHD_HR", "HTTP 504", retryable=True)
+        answered.append(decl.name)
+
+    monkeypatch.setattr(fill, "_row", row)
+    state = fill.Fill(model._workflow)
+    rows = {held.name: held for held in model._workflow.inputs if held.is_row}
+    for name, held in rows.items():
+        asyncio.run(fill._answer(state, name, held, None))
+    verdict = state.inputs["waterbodies"]
+    assert verdict.state == fill.REJECTED and verdict.code == "NHD_HR_UPSTREAM_ERROR"
+    assert "HTTP 504" in verdict.reason and len(answered) == len(rows) - 1
+    held = of_verdict("waterbodies", verdict)
+    assert held.state == REFUSED and held.code == "NHD_HR_UPSTREAM_ERROR"
+
+
+def test_an_upstream_failure_on_a_slot_that_may_not_be_empty_still_raises(tmp_path, monkeypatch):
+    from trid3nt import case
+    from trid3nt.sources._router.errors import RouterUpstreamError, router_upstream_error
+
+    model = case(tmp_path).model("modflow_water_table")
+    model._refresh_interface()
+    held = next(row for row in model._workflow.inputs if row.is_row and not row.empty_allowed)
+
+    async def row(state, decl, value):
+        raise router_upstream_error("NHD_HR", "HTTP 504", retryable=True)
+
+    monkeypatch.setattr(fill, "_row", row)
+    with pytest.raises(RouterUpstreamError):
+        asyncio.run(fill._answer(fill.Fill(model._workflow), held.name, held, None))

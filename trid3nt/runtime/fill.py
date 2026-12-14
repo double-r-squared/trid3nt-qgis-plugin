@@ -1703,6 +1703,14 @@ async def _coerced(state: Fill) -> tuple[dict[str, Any], set[str]]:
     return args, refused
 
 
+def _upstream(exc: BaseException) -> bool:
+    """Whether the server a source asked failed: a slot that may be empty refuses it, with the source's own code,
+    where an empty answer would say the data is absent."""
+    from trid3nt.sources._fetch_common import UpstreamAPIError
+
+    return isinstance(exc, UpstreamAPIError)
+
+
 async def _answer(state: Fill, name: str, held: Any, value: Any) -> None:
     """ONE input answers: its own accept rule takes the stated value or its default, a row is
     fetched or read and ingested first, and the verdict carries where the value came from."""
@@ -1726,7 +1734,7 @@ async def _answer(state: Fill, name: str, held: Any, value: Any) -> None:
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # noqa: BLE001 - the refusal is the verdict
-        if getattr(exc, "retryable", False):
+        if getattr(exc, "retryable", False) and not (row and held.empty_allowed and _upstream(exc)):
             raise
         picked = None
         if row and state.env is not None:

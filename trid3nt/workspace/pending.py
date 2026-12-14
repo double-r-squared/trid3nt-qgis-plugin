@@ -25,7 +25,7 @@ class PendingModel:
         self._original = _bytes(self._path)
         self._values = values
 
-    def pick(self, rank: int) -> "PendingModel":
+    def pick(self, rank: int | str) -> "PendingModel":
         from sys import _getframe
         from trid3nt.assist.selection import at_site
         from trid3nt.inputs.chain import call_site
@@ -79,7 +79,7 @@ class PendingModel:
         picked = self._selection.choose(found)
         if expected is not None and expected != picked.name:
             _model_conflict()
-        source.expand_template(self._selection, picked, len(found), self._intent)
+        source.expand_template(self._selection, picked, self._selection.position(found, picked), len(found), self._intent)
         model = source.model(picked.name)
         absent = [row.name for row in model._workflow.inputs
                   if row.required and row.name not in model._stated and row.name not in model._keywords]

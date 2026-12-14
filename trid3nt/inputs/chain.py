@@ -118,7 +118,7 @@ class Link:
             raise DeclarationError("State an operation query.", error_code="CASE_CHOICE_QUERY")
         return OperationFind(self, query)
 
-    def pick(self, rank: int) -> Link:
+    def pick(self, rank: int | str) -> Link:
         if self.kind == "find":
             return self.fetch(rank)
         raise DeclarationError("Write link.find(query).pick(k) to choose an operation.",

@@ -10,7 +10,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from trid3nt.assist.selection import Choice
 from trid3nt.errors import DeclarationError
@@ -246,6 +246,13 @@ def _operations(decl: Any, node: Link, source: str, *, terminal: bool) -> list[A
     return [chain[0] for chain in rank(need, found)]
 
 
+def operation_gaps(step: Any, stated: Iterable[str]) -> tuple[str, ...]:
+    """The arguments ``step`` requires beyond the value it is piped that ``stated`` does not hold."""
+    stated = set(stated)
+    return (tuple(port.name for port in step.inputs[1:] if port.name not in stated)
+            + tuple(name for name in step.facts.get("required", ()) if name not in stated))
+
+
 def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> None:
     from trid3nt.assist.selection import Candidate, ExpandLink, operation_settings
     from trid3nt.entries import CATALOGS
@@ -254,8 +261,7 @@ def _select_operation(decl: Any, node: Link, source: str, *, terminal: bool) -> 
                for step in _operations(decl, node, source, terminal=terminal)]
     winner = node.action.choose(entries)
     chosen = next(step for step in _operations(decl, node, source, terminal=terminal) if step.id == winner.name)
-    missing = tuple(port.name for port in chosen.inputs[1:] if port.name not in node.args)
-    missing += tuple(name for name in chosen.facts.get("required", ()) if name not in node.args)
+    missing = operation_gaps(chosen, node.args)
     settings = operation_settings(winner.name, node.args.keys())
     raise ExpandLink(node, winner, node.action.position(entries, winner), len(entries), missing, settings)
 

@@ -1175,8 +1175,8 @@ class Model:
             object.__setattr__(self, "_base_run", row["finished"])
         return Result(run_id=record.get("run_id"), value=value, record=record, root=self._case.root)
 
-    def pick(self, rank: int):
-        """Choose a ranked template when the query also names a template exactly."""
+    def pick(self, rank: int | str):
+        """Choose a ranked template by its rank or its name when the query also names a template exactly."""
         from trid3nt.assist.selection import at_site
         from trid3nt.inputs.chain import call_site
         from .pending import PendingModel

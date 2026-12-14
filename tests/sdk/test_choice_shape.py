@@ -364,3 +364,41 @@ def test_plan_case_states_every_picked_source_beside_a_template_chain_choice(tmp
     taking["on"] = False
     replayed = runpy.run_path(str(tmp_path / "case.py"))["m"].run(plan=True)
     assert replayed.code is None and replayed.form.checked
+
+
+@pytest.mark.parametrize("argument", ["1", "'native:slope'"])
+@pytest.mark.parametrize("verb", ["pipe", "pick"])
+def test_an_operation_is_chosen_by_rank_or_name_through_one_path(tmp_path, verb, argument):
+    path = tmp_path / "case.py"
+    original = ("from trid3nt import find\n"
+                "bed = find('terrain').fetch('usgs.three_dep.one_3_arcsec')\n"
+                f"slope = bed.find('slope in degrees').{verb}({argument})\n").encode()
+    path.write_bytes(original)
+    namespace = {"__file__": str(path)}
+    exec(compile(original, str(path), "exec"), namespace)
+    source = Source(path, original, original)
+    source.expand_link(ExpandLink(namespace["slope"], Candidate("native:slope", "slope"), 1, 3))
+    assert "slope = bed.pipe('native:slope')" in source.body.decode()
+
+
+@pytest.mark.parametrize("choice", ["2", "'telemac_rain_on_grid'"])
+def test_a_template_is_chosen_by_rank_or_name_and_expands_to_the_same_line(tmp_path, monkeypatch, choice):
+    from trid3nt.assist.codegen import template_selection_script
+    from trid3nt.workspace import pending
+
+    monkeypatch.setattr(pending, "candidates", lambda *_: [
+        Candidate("telemac2d", "flow"), Candidate("telemac_rain_on_grid", "rain")])
+    path = tmp_path / "case.py"
+    draft = template_selection_script(path, None, "river model", eval(choice), "telemac_rain_on_grid")
+    draft.model("telemac_rain_on_grid")
+    assert "c.model('telemac_rain_on_grid')  # rank 2 of 2 for 'river model'" in draft.body.decode()
+
+
+def test_every_choosing_verb_accepts_a_rank_or_a_name_of_the_same_node():
+    from trid3nt.runtime.chains import declaration
+
+    parent = find("terrain").fetch("usgs.three_dep.one_3_arcsec")
+    assert (declaration({"bed": find("terrain").pick("usgs.three_dep.one_3_arcsec")})
+            == declaration({"bed": find("terrain").fetch("usgs.three_dep.one_3_arcsec")}))
+    assert (declaration({"bed": parent.find("slope").pick("native:slope")})
+            == declaration({"bed": parent.find("slope").pipe("native:slope")}))

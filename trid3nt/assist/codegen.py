@@ -63,7 +63,7 @@ def template_selection_script(path: Path, original: bytes | None, intent: str, r
             _model_conflict()
         return source
     body = "\n".join(["# %% Case", *_CASE_HEADER,
-                      f"m = c.model({intent!r}).pick({rank})", _RUN]).encode()
+                      f"m = c.model({intent!r}).pick({rank!r})", _RUN]).encode()
     return Source(path, None, body)
 
 

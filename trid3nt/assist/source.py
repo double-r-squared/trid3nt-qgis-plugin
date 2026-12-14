@@ -7,7 +7,7 @@ from difflib import unified_diff
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from trid3nt.errors import DeclarationError
 
@@ -147,7 +147,7 @@ class Source:
             if self.body != self.original:
                 _write(self.path, self.body)
 
-    def expand_template(self, selection: Choice, entry: Candidate, count: int, query: str) -> None:
+    def expand_template(self, selection: Choice, entry: Candidate, rank: int, count: int, query: str) -> None:
         if Path(selection.site[0]).resolve() != self.path or len(selection.site) != 5:
             raise DeclarationError("Choose the template directly in case.py.", error_code="CASE_CHOICE_SPAN")
         if selection.revision != sha256(self.body).hexdigest():
@@ -165,7 +165,7 @@ class Source:
         lines = self.body.splitlines()
         comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
         self.replace([(model.args[0], repr(entry.name)), (suffix, ""),
-                      (comment, f"  # rank {selection.rank} of {count} for {query!r}: {entry.summary}")])
+                      (comment, f"  # rank {rank} of {count} for {query!r}: {entry.summary}")])
 
     def note(self, node: ast.expr, text: str) -> tuple[ast.expr, str]:
         """The edit that leaves ``text`` as the one trailing comment of the line ``node`` ends on."""
@@ -178,8 +178,6 @@ class Source:
         return _insertion(node.end_lineno, len(line)), f"  # {text}"
 
     def expand_link(self, edit: ExpandLink) -> None:
-        from trid3nt.entries import CATALOGS
-
         link = edit.node
         if link.action.revision != sha256(self.body).hexdigest():
             raise DeclarationError("case.py changed before link selection.", error_code="CASE_SCRIPT_CHANGED")
@@ -193,15 +191,7 @@ class Source:
         if argument is None or not isinstance(argument, ast.Constant) or argument.value != link.action.argument:
             raise DeclarationError("The link choice no longer matches its case.py argument.",
                                    error_code="CASE_CHOICE_SPAN")
-        action = repr(edit.entry.name)
-        imports = []
-        if link.kind == "pipe" and edit.entry.name in CATALOGS["routine"]:
-            action, imports = self._operation_import(edit.entry.name)
-        arguments = ", ".join([action, *(f"{name}=..." for name in edit.gaps)])
-        if edit.settings:
-            rendered = [f"    {name}={value!r}{',' if i < len(edit.settings) - 1 else ''}"
-                        f"  # from settings: {key}" for i, (name, key, value) in enumerate(edit.settings)]
-            arguments += ",\n" + "\n".join(rendered) + "\n    "
+        arguments, imports = self.link_arguments(link.kind, edit.entry.name, edit.gaps, edit.settings)
         lines = self.body.splitlines()
         comment = _insertion(call.end_lineno, len(lines[call.end_lineno - 1]))
         noted = bool(link.action.name) and lines[call.end_lineno - 1][call.end_col_offset:].strip().startswith(b"#")
@@ -216,6 +206,22 @@ class Source:
             if isinstance(operation.func, ast.Attribute) and operation.func.attr == "find":
                 changes.append((operation, ast.get_source_segment(self.body.decode(), operation.func.value)))
         self.replace(changes)
+
+    def link_arguments(self, kind: str, name: str, gaps: Sequence[str],
+                       settings: Sequence[tuple[str, str, object]]) -> tuple[str, list[tuple[ast.expr, str]]]:
+        """The text a chosen entry takes in its call - the entry (a routine by its imported alias), each open
+        argument as ``...``, each approved setting with its source - and the imports that text needs."""
+        from trid3nt.entries import CATALOGS
+
+        action, imports = repr(name), []
+        if kind == "pipe" and name in CATALOGS["routine"]:
+            action, imports = self._operation_import(name)
+        arguments = ", ".join([action, *(f"{gap}=..." for gap in gaps)])
+        if settings:
+            rendered = [f"    {arg}={value!r}{',' if i < len(settings) - 1 else ''}"
+                        f"  # from settings: {key}" for i, (arg, key, value) in enumerate(settings)]
+            arguments += ",\n" + "\n".join(rendered) + "\n    "
+        return arguments, imports
 
     def _operation_import(self, name: str) -> tuple[str, list[tuple[ast.expr, str]]]:
         from trid3nt.entries import CATALOGS

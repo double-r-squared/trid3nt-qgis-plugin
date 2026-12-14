@@ -3,7 +3,8 @@ planned once, a bad decision changing nothing, handles held per case."""
 
 import pytest
 
-from trid3nt import case, pick, search
+from trid3nt import case, find, pick, search
+from trid3nt.assist.source import Source
 from trid3nt.assist import retrieval
 from trid3nt.errors import DeclarationError
 from trid3nt.runtime import fill
@@ -378,3 +379,99 @@ def test_a_rank_typed_by_hand_is_rewritten_to_the_name_by_the_plan_and_replays_i
     assert f".fetch({_DEM!r})  # rank 1 of " in settled and ".fetch(1)" not in settled
     _planned(path)
     assert path.read_text() == settled
+
+
+def _unplanned(path, decision, *, search_args):
+    """case.py as the pick wrote it, before the plan: the plan's run is withheld, so the file keeps the picks."""
+    import trid3nt.workspace.runner as runner
+
+    real = runner.blocking
+
+    def withheld(_fn):
+        raise RuntimeError("no plan")
+
+    runner.blocking = withheld
+    try:
+        with search_args[0].bound():
+            found = search(*search_args[1], context=search_args[2])
+            pick({"search": found.handle, **decision(found)})
+    finally:
+        runner.blocking = real
+    return path.read_text()
+
+
+def _only_added(before, after):
+    from difflib import ndiff
+
+    return not [line for line in ndiff(before.splitlines(), after.splitlines()) if line.startswith("- ")]
+
+
+def test_an_algorithm_pick_writes_what_the_plan_would_and_the_plan_leaves_the_line(fetched, tmp_path):
+    c, path = _case(tmp_path, f"from trid3nt import find\nelev = find('terrain').fetch({_DEM!r})\n")
+    written = _unplanned(path, lambda found: {"k": next(row["k"] for row in found if row["name"] == "interpolate_surface"),
+                                             "on": "elev", "values": {"max_distance": 20}},
+                         search_args=(c, ("algorithms", "fill holes"), {"on": _terrain()}))
+    assert "from trid3nt.routines.interpolate_surface import interpolate_surface as _trid3nt_interpolate_surface" in written
+    assert "elev = elev.pipe(_trid3nt_interpolate_surface,\n    algorithm=" in written and ".find(" not in written
+    assert "  # from settings: FILL_ALGORITHM" in written and "max_distance=20)  # rank " in written
+    _planned(path)
+    assert _only_added(written, path.read_text())
+    settled = path.read_text()
+    _planned(path)
+    assert path.read_text() == settled
+
+
+def test_a_qgis_algorithm_pick_writes_its_open_arguments_as_the_plan_would(fetched, tmp_path):
+    c, path = _case(tmp_path, f"from trid3nt import find\nelev = find('terrain').fetch({_DEM!r})\n")
+    written = _unplanned(path, lambda found: {"k": next(row["k"] for row in found if row["name"] == "native:alignrasters"),
+                                             "on": "elev"},
+                         search_args=(c, ("algorithms", "align rasters"), {"on": _terrain()}))
+    assert "elev = elev.pipe('native:alignrasters', LAYERS=...)  # rank " in written
+    _planned(path)
+    assert _only_added(written, path.read_text())
+
+
+def test_a_template_pick_writes_what_the_plan_would_and_the_plan_leaves_the_lines(fetched, tmp_path):
+    c = case(tmp_path / "case")
+    path = tmp_path / "case" / "case.py"
+    written = _unplanned(path, lambda found: {"k": 1}, search_args=(c, ("templates", "dye release in a river"), {}))
+    assert "m = c.model('telemac_dye_release')  # rank 1 of " in written and "m.release = ...\n" in written
+    _planned(path)
+    assert path.read_text() == written
+
+
+def test_a_source_pick_states_its_open_parameters_as_the_plan_would(fetched, tmp_path):
+    from trid3nt.assist.selection import Candidate, ExpandLink
+
+    era5 = "copernicus.reanalysis_era5_single_levels"
+    c, path = _case(tmp_path)
+    place = {"place": _BOX, "class": "weather forcing"}
+    written = _unplanned(path, lambda found: {"name": era5, "on": "wx"}, search_args=(c, ("source", "era5 reanalysis"), place))
+    line = next(line for line in written.splitlines() if line.startswith("wx = "))
+    assert line.startswith(f"wx = find('weather forcing', place={_BOX}).fetch({era5!r}, variable=...)  # rank ")
+    (tmp_path / "typed").mkdir()
+    typed = tmp_path / "typed" / "case.py"
+    body = f"from trid3nt import find\nwx = find('weather forcing', place={_BOX}).fetch(1)\n".encode()
+    typed.write_bytes(body)
+    namespace = {"__file__": str(typed)}
+    exec(compile(body, str(typed), "exec"), namespace)
+    source = Source(typed, body, body)
+    source.expand_link(ExpandLink(namespace["wx"], Candidate(era5, "reanalysis"), 5, 8, ("variable",)))
+    assert f".fetch({era5!r}, variable=...)" in source.body.decode()
+    assert line.split("  # ")[0].split(" = ", 1)[1] in source.body.decode()
+
+
+@pytest.mark.parametrize("by", ["rank", "name"])
+def test_a_source_pick_by_rank_or_name_builds_the_node_the_action_verb_does(fetched, tmp_path, by):
+    from trid3nt.runtime.chains import declaration
+
+    first, one = _case(tmp_path / "a")
+    with first.bound():
+        found = search("source", "terrain", context={"place": _BOX})
+        decision = {"k": 1} if by == "rank" else {"name": _DEM}
+        pick({"search": found.handle, "on": "elev", **decision})
+    second, two = _case(tmp_path / "b", f"elev = find('terrain', place={_BOX}).fetch({_DEM!r})\nm.bed = elev\n")
+    two.write_text("from trid3nt import find\n" + two.read_text())
+    _planned(two)
+    assert _lock(one)["chains"]["models"]["telemac_dye_release"] == _lock(two)["chains"]["models"]["telemac_dye_release"]
+    assert declaration({"bed": find("terrain").pick(_DEM)}) == declaration({"bed": find("terrain").fetch(_DEM)})

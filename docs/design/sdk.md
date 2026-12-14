@@ -307,7 +307,7 @@ you trust, as you would any Python module.
 In case.py, state `m = c.model("river dye transport").pick(1)` to choose a
 template by its catalog rank. Planning expands the direct declaration to a
 named model call and records the rank in a comment. Subsequent runs read the
-explicit name. A rank in `.fetch(k)` or `.find(query).pipe(k)` is rewritten the same way, and each of those verbs also takes the
+explicit name; `.pick` takes the template's name as well as its rank. A rank in `.fetch(k)` or `.find(query).pipe(k)` is rewritten the same way, and each of those verbs also takes the
 name (`.fetch('<source>')`, `.find(query).pipe('<entry>')`); case.py never keeps a rank past a plan.
 
 The rain-on-grid and water-table templates assign values on `c.model("telemac2d")` and `c.model("mf6_gwf")`.

@@ -90,13 +90,15 @@ search. A decision per kind is the smallest edit of case.py:
 
 | kind | edit |
 | --- | --- |
-| source | `on = find(query, place=..., window=...).fetch('<source name>', **values)  # rank k of n: ...`, or the slot `m.<slot> = ...`; an existing assignment of `on` is replaced |
+| source | `on = find(query, place=..., window=...).fetch('<source name>', <required parameter>=..., **values)  # rank k of n: ...`, or the slot `m.<slot> = ...`; an existing assignment of `on` is replaced |
 | templates | `m = c.model('<template name>')  # rank k of n: ...`, with `m.<input> = ...` for each required input left open |
-| algorithms | `on = on.find(query).pipe('<entry name>', **values)  # rank k of n: ...` after the last assignment of `on` (a slot assignment is wrapped in place) |
+| algorithms | `on = on.pipe(<entry>, <required argument>=..., <approved setting>=...  # from settings: KEY, **values)  # rank k of n: ...` after the last assignment of `on` (a slot assignment is wrapped in place); a routine is its imported alias (`from ... import <routine> as _trid3nt_<routine>` is added), a QGIS algorithm its id |
+
+Each line is the one the plan's expansion writes (`Source.link_arguments` renders both), so the plan after a pick makes no edit to it. A source's parameter that only the model's own place answers (`seed_point` with no place in the search) is left to the plan.
 | settings | `m.run(settings={NAME: value})`, merged into a literal `settings=`; a person-only name refuses |
 | keywords | one assignment line, `m[...] = value` or the module's own spelling, `...` without a value |
 
-The command takes the rank the search showed; case.py gets the entry's name, so a later ranking cannot change what the pick chose. A rank typed by hand (`.fetch(k)`, `.find(query).pipe(k)`, `.pick(k)`) is rewritten to the name, with its rank comment, by the plan or a run, and the case replays the same.
+The command takes the rank the search showed; case.py gets the entry's name, so a later ranking cannot change what the pick chose. Every choosing verb (`.fetch`, `.pipe`, `.pick` on `find(...)`, `link.find(...)` and `c.model(...)`) takes a rank or the row name through one path, and builds the same node either way. A rank typed by hand (`.fetch(k)`, `.find(query).pipe(k)`, `.pick(k)`) is rewritten to the name, with its rank comment, by the plan or a run, and the case replays the same.
 
 Template decisions apply first, since the slots the others state exist only after them; the rest apply in the order
 given. A required argument a decision leaves out is `...` in case.py and the plan lists it as needing a value.

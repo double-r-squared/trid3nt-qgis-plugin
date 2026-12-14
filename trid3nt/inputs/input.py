@@ -343,8 +343,8 @@ class Find:
         """Defer one source fetch for the data this search describes."""
         return Link("find", self).fetch(source, to=to, **request)
 
-    def pick(self, rank: int) -> Link:
-        """Choose a source by its rank."""
+    def pick(self, rank: int | str) -> Link:
+        """Choose a source by its rank or its name."""
         return Link("find", self).fetch(rank)
 
     def bind(self, row: Input) -> Input:
