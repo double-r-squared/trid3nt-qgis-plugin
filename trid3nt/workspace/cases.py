@@ -123,14 +123,23 @@ def list_cases() -> list[CaseSummary]:
     return sorted(rows, key=lambda row: row.updated_at, reverse=True)
 
 
-def find_case(case_id: str) -> Path | None:
-    """The folder of the case with this id, or ``None``."""
-    known = _FOUND.get(case_id)
-    if known is not None and (held := _read(known)) is not None and held.case_id == case_id:
-        return known
-    _FOUND.pop(case_id, None)
-    list_cases()
-    return _FOUND.get(case_id)
+def find_case(case_id: str | os.PathLike[str]) -> Path | None:
+    """The folder of the case this id, folder name under the case root, or path names, or ``None``; never creates one."""
+    if isinstance(case_id, str):
+        known = _FOUND.get(case_id)
+        if known is not None and (held := _read(known)) is not None and held.case_id == case_id:
+            return known
+        _FOUND.pop(case_id, None)
+        list_cases()
+        if case_id in _FOUND:
+            return _FOUND[case_id]
+    text = os.fspath(case_id).strip()
+    if not text:
+        return None
+    bare = isinstance(case_id, str) and "/" not in text and os.sep not in text and text not in {".", ".."} \
+        and not text.startswith("~")
+    folder = cases_root() / text if bare else Path(text).expanduser()
+    return folder.resolve() if (folder / CASE_FILE).is_file() else None
 
 
 def get_case(case_id: str) -> CaseSummary | None:
@@ -236,8 +245,8 @@ def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[
     ``case(path)`` opens it and replays it byte for byte."""
     from .case import Case
 
-    root = Path(case_id) if isinstance(case_id, os.PathLike) else (find_case(case_id) or Path(case_id))
-    if not (root / CASE_FILE).is_file():
+    root = find_case(case_id)
+    if root is None:
         raise DeclarationError(f"{case_id} is not a case folder.", error_code="CASE_NOT_FOUND")
     held = Case(root)
     if held.lock.data.get("served"):

@@ -31,6 +31,17 @@ def test_a_created_case_is_a_folder_named_by_its_title_with_its_id_inside():
     assert list(cases.get_case(made.case_id).bbox) == [-82.9, 27.5, -82.3, 28.1]
 
 
+def test_a_case_is_found_by_its_id_its_folder_name_or_its_path_and_finding_never_creates_one(tmp_path):
+    made = cases.create_case("Find Me")
+    folder = cases.find_case(made.case_id)
+
+    assert cases.find_case("Find Me") == folder.resolve()
+    assert cases.find_case(str(folder)) == folder.resolve() and cases.find_case(folder) == folder.resolve()
+    assert cases.find_case("Nobody") is None and not (_root() / "Nobody").exists()
+    assert cases.find_case(tmp_path / "elsewhere") is None and not (tmp_path / "elsewhere").exists()
+    assert cases.case_overview("Find Me") == cases.case_overview(made.case_id)
+
+
 def test_a_title_taken_numbers_the_next_folder():
     first, second = cases.create_case("Same"), cases.create_case("Same")
 
