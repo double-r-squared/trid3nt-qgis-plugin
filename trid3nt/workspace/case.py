@@ -81,6 +81,8 @@ class Case:
             (self.root / name).mkdir(parents=True, exist_ok=True)
         self.name = self.root.name
         self.lock = Lock(self.root)
+        #: Each search made inside this case's binding by its handle ``q<n>``, for a pick to name.
+        self.searches: dict[str, Any] = {}
 
     @property
     def lock(self) -> Lock:

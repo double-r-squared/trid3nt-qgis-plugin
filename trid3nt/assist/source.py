@@ -67,9 +67,12 @@ class Source:
         self.insert(new)
 
     def insert(self, new: list[str]) -> None:
+        """Add lines before the script's run: its ``__main__`` guard or its own top-level ``m.run`` statement,
+        else at the end."""
         if new:
             main = next((stmt for stmt in self.tree().body
-                         if isinstance(stmt, ast.If) and ast.unparse(stmt.test) == "__name__ == '__main__'"), None)
+                         if (isinstance(stmt, ast.If) and ast.unparse(stmt.test) == "__name__ == '__main__'")
+                         or _model_run(stmt)), None)
             lines = self.body.splitlines(keepends=True)
             index = len(lines) if main is None else main.lineno - 1
             lines[index:index] = [("\n" + "\n".join(new) + "\n").encode()]
@@ -309,21 +312,16 @@ class Source:
             return alias, []
         if imports or stored or any(isinstance(item, ast.Name) and item.id == alias for item in ast.walk(tree)):
             raise DeclarationError(f"Rename the existing case name {alias}.", error_code="CASE_CHOICE_SPAN")
-        start = 1
-        for index, item in enumerate(tree.body):
-            if not ((index == 0 and isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant)
-                     and isinstance(item.value.value, str))
-                    or (isinstance(item, ast.ImportFrom) and item.module == "__future__")):
-                start = item.lineno
-                break
-        return alias, [(_insertion(start, 0), f"from {fn.__module__} import {fn.__name__} as {alias}\n")]
+        return alias, [(_insertion(_first_line(tree), 0), f"from {fn.__module__} import {fn.__name__} as {alias}\n")]
 
-    def model(self, template: str, *, offered: list[Candidate] | None = None) -> Model:
+    def model(self, template: str | None = None, *, offered: list[Candidate] | None = None) -> Model:
+        """The model the script declares as ``m``, its case-scope links read off the script; ``template`` names the
+        one the caller expects, and none accepts whichever the script declares."""
         from trid3nt.assist.selection import source_snapshot
         from trid3nt.workspace.model import Model
         from trid3nt.workspace.pending import PendingModel
 
-        if (owner := self.owner()) is not None and owner != template:
+        if template is not None and (owner := self.owner()) is not None and owner != template:
             _model_conflict()
         namespace = {"__name__": "<run_path>", "__file__": str(self.path)}
         token = source_snapshot.set((self.path, self.body))
@@ -341,12 +339,22 @@ class Source:
             return model.expanded_model(self, expected=template, offered=offered)
         if not isinstance(model, Model) or model._case.root != self.path.parent:
             raise DeclarationError("case.py must state its model as m in this case.", error_code="CASE_SCRIPT_MODEL_REQUIRED")
-        if model._template.key != template:
+        if template is not None and model._template.key != template:
             _model_conflict()
         from trid3nt.runtime.scratch import case_links
 
         object.__setattr__(model, "_scratch", case_links(namespace))
         return model
+
+
+def _first_line(tree: ast.Module) -> int:
+    """The line of the first statement after the docstring and the ``__future__`` imports, where an import goes."""
+    for index, item in enumerate(tree.body):
+        if not ((index == 0 and isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant)
+                 and isinstance(item.value.value, str))
+                or (isinstance(item, ast.ImportFrom) and item.module == "__future__")):
+            return item.lineno
+    return 1
 
 
 def _span(node: ast.AST) -> tuple[int, int, int, int]:

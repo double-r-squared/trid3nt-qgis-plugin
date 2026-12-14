@@ -730,4 +730,7 @@ search order over the compatible operations.
 Source context can state `class`, `place` and `window`. Keyword context states `module`. Algorithm context may state
 `on` as a Link or Port; the connections layer excludes incompatible operations before ranking. The caller resolves a
 case variable name to its Link. The dense embedding backend is optional; lexical retrieval remains available.
-`help` describes a known entry or exact keyword; use `search` for words.
+`help` describes a known entry or exact keyword; use `search` for words. Inside `with case.bound():` a search is
+held by the case under `q<n>` and returns `Found`, a list that also carries `handle`, `kind`, `query` and `context`;
+`pick(decisions)` (`assist/pick.py`) writes the decisions of a turn into that case's case.py and plans once (workflows.md,
+"The pick batch").

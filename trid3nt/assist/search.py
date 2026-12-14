@@ -85,8 +85,19 @@ def _sources(query: str, context: dict[str, Any], limit: int) -> list[dict[str, 
     return found
 
 
-def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limit: int = 8) -> list[dict[str, Any]]:
-    """Return ranked entries in one kind, optionally scoped by place, time, module or input port."""
+class Found(list):
+    """The ranked rows of one search. Made inside a bound case it carries the handle ``q<n>`` the case remembers it
+    under, which a pick names; outside one ``handle`` is empty."""
+
+    handle: str = ""
+    kind: str = ""
+    query: str = ""
+    context: dict[str, Any]
+
+
+def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limit: int = 8) -> Found:
+    """Return ranked entries in one kind, optionally scoped by place, time, module or input port. A bound case
+    remembers the search under its next handle ``q<n>``, never reused."""
     context = context or {}
     if kind not in {"source", "templates", "algorithms", "settings", "keywords"}:
         raise DeclarationError("Choose source, templates, algorithms, settings or keywords.", error_code="SEARCH_KIND")
@@ -148,7 +159,14 @@ def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limi
             if step and not step.available:
                 missing.append(step.why_not or "unavailable")
             found.append({"name": name, "what": what, "ready": not missing, "needs": missing, "why": why})
-    return [{"k": k, **row} for k, row in enumerate(found[:limit], 1)]
+    rows = Found({"k": k, **row} for k, row in enumerate(found[:limit], 1))
+    rows.kind, rows.query, rows.context = kind, query, dict(context)
+    from trid3nt.workspace.case import _BOUND
+
+    if (held := _BOUND.get()) is not None:
+        rows.handle = f"q{len(held[0].searches) + 1}"
+        held[0].searches[rows.handle] = rows
+    return rows
 
 
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",

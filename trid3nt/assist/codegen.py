@@ -67,6 +67,11 @@ def template_selection_script(path: Path, original: bytes | None, intent: str, r
     return Source(path, None, body)
 
 
+def blank_script(path: Path) -> Source:
+    """A case script that declares the case and no model yet."""
+    return Source(path, None, "\n".join(["# %% Case", *_CASE_HEADER, ""]).encode())
+
+
 def _render_source(model: Model, values: Mapping[str, Any], form: Form) -> Source:
     path = model._case.root / _script_name(model._template.upstream)
     recipe = "\n".join(["# %% Case", *_CASE_HEADER,

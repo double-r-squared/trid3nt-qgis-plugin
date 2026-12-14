@@ -79,6 +79,33 @@ before the fill (a `...` or a case-scope link) and says the fill's own refusal a
 (a changed case.py, a template drift, the deck check) stays the plan's one refusal. A plan with every row resolved
 reads ready. `m.run()` keeps the first refusal and carries no checklist.
 
+### The pick batch
+
+`pick(decisions)` (`from trid3nt import pick`, inside `with case.bound():`) writes a turn's decisions into the bound
+case's case.py, then plans once and returns `Picked(text, diff, result)`; `text` is `Form.__repr__`, so the checklist
+above is the feedback of a batch. A decision is `{search: "q<n>", k | name, on, values, provenance}` and carries
+decisions and typed values, never code. Every `search` made inside the binding is held by the case under `q<n>`
+(never reused, one numbering per case); with no `search` a decision takes the last of its `kind`, else the last
+search. A decision per kind is the smallest edit of case.py:
+
+| kind | edit |
+| --- | --- |
+| source | `on = find(query, place=..., window=...).fetch(k, **values)`, or the slot `m.<slot> = ...`; an existing assignment of `on` is replaced |
+| templates | `m = c.model(query).pick(k)`; the plan expands it to the concrete `c.model("...")` line |
+| algorithms | `on = on.find(query).pipe(k, **values)` after the last assignment of `on` (a slot assignment is wrapped in place) |
+| settings | `m.run(settings={NAME: value})`, merged into a literal `settings=`; a person-only name refuses |
+| keywords | one assignment line, `m[...] = value` or the module's own spelling, `...` without a value |
+
+Template decisions apply first, since the slots the others state exist only after them; the rest apply in the order
+given. A required argument a decision leaves out is `...` in case.py and the plan lists it as needing a value.
+The batch refuses whole, before any edit, for an unknown handle, a `k` outside the search's rows, a name no row
+holds, a field a decision may not carry, a setting with no value or a person-only one; it refuses
+`CASE_SCRIPT_CHANGED` if case.py changed while it was edited. case.py is written once every edit has applied; a plan
+that cannot run (a `NameError` in the script, no model declared) returns `plan failed <code>: <sentence>` and
+leaves case.py as picked. The daemon logger records, per batch, the decisions JSON (with each value's stated
+`provenance`, never detected), the case.py diff and the exact text returned. A rank names the entry the search showed
+only where the search is scoped as the expansion ranks: an algorithm search states `context={"on": <link or port>}`.
+
 The pipe reads a vector as a GeoDataFrame with its CRS, a raster as a rioxarray
 DataArray, and a temporal record as a pandas Series or a DataFrame with a
 DatetimeIndex. Scientific metadata is retained with the result. Vector slots accept
