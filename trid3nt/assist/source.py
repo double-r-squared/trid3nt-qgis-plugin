@@ -343,6 +343,9 @@ class Source:
             raise DeclarationError("case.py must state its model as m in this case.", error_code="CASE_SCRIPT_MODEL_REQUIRED")
         if model._template.key != template:
             _model_conflict()
+        from trid3nt.runtime.scratch import case_links
+
+        object.__setattr__(model, "_scratch", case_links(namespace))
         return model
 
 

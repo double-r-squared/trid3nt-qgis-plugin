@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import re
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Any
 
 from trid3nt.errors import DeclarationError
-from .retrieval import _get_entry_index, _match_synthetic_queries, ranked_docs
+from .retrieval import _get_entry_index, _match_synthetic_queries, _tokenize, ranked_docs
 
 
 def _place_sync(value: Any):
@@ -17,8 +20,9 @@ def _place_sync(value: Any):
         asyncio.get_running_loop()
     except RuntimeError:
         return asyncio.run(_place(value))
+    context = contextvars.copy_context()
     with ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(lambda: asyncio.run(_place(value))).result()
+        return pool.submit(context.run, lambda: asyncio.run(_place(value))).result()
 
 
 def _sources(query: str, context: dict[str, Any], limit: int) -> list[dict[str, Any]]:
@@ -145,3 +149,135 @@ def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limi
                 missing.append(step.why_not or "unavailable")
             found.append({"name": name, "what": what, "ready": not missing, "needs": missing, "why": why})
     return [{"k": k, **row} for k, row in enumerate(found[:limit], 1)]
+
+
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+           "november", "december")
+_MONTH = "|".join(month[:3] + "(?:" + month[3:] + ")?" if month != "may" else "may" for month in _MONTHS)
+_ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?)Z?)?\b")
+_MONTH_YEAR = re.compile(rf"\b({_MONTH})\.?\s+((?:19|20)\d{{2}})\b", re.I)
+_YEAR = re.compile(r"\b(?:in|during|for|of|from|since|until|to)\s+((?:19|20)\d{2})\b", re.I)
+_RELATIVE = re.compile(
+    rf"\b(?:(?:last|past|previous|this|next|coming)\s+(?:week|month|year|day|hour|summer|winter|spring|fall|autumn|{_MONTH})"
+    r"|yesterday|today|tomorrow|tonight|recent(?:ly)?|currently|nowadays|latest|\d+\s+(?:hours?|days?|weeks?|months?|years?)\s+ago)\b",
+    re.I)
+_PAIR = re.compile(r"[\[(]\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*[\])]")
+_BOX = re.compile(r"[\[(]\s*((?:-?\d+(?:\.\d+)?\s*,\s*){3}-?\d+(?:\.\d+)?)\s*[\])]")
+_NAME = re.compile(r"\b(?:in|near|around|over|at|within|across|for|of|from)\s+"
+                   r"([A-Z][\w.'-]*(?:(?:,\s*|\s+)(?:(?:of|de|la|le|del|du)\s+)?[A-Z][\w.'-]*)*)")
+_NOT_PLACE = frozenset({*_MONTHS, *(month[:3] for month in _MONTHS), "monday", "tuesday", "wednesday", "thursday",
+                        "friday", "saturday", "sunday", "the", "this", "last", "next", "a", "an"})
+_JOINED = re.compile(r"\s*(?:to|through|thru|until|and|-)\s*", re.I)
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What the free words of a data question state: its class, place and window. ``None`` is not stated and
+    ``...`` is stated ambiguously, so the line refuses until a person fills it."""
+
+    data_class: Any
+    place: Any = None
+    window: Any = None
+
+
+def _stamp(date: str, clock: str | None) -> str:
+    return f"{date}T{clock}{':00' if clock and clock.count(':') == 1 else ''}Z" if clock else date
+
+
+def _month_span(month: str, year: str) -> tuple[str, str]:
+    import calendar
+
+    number = [m[:3] for m in _MONTHS].index(month.lower()[:3]) + 1
+    return (f"{year}-{number:02d}-01T00:00:00Z",
+            f"{year}-{number:02d}-{calendar.monthrange(int(year), number)[1]:02d}T23:59:59Z")
+
+
+def _window_in(text: str) -> tuple[Any, list[tuple[int, int]]]:
+    """The window the words state, and the spans they state it in."""
+    spans: list[tuple[int, int]] = []
+    dates, ranges = [], []
+    for found in _ISO.finditer(text):
+        dates.append((found.start(), _stamp(found.group(1), found.group(2))))
+        spans.append(found.span())
+    for found in _MONTH_YEAR.finditer(text):
+        ranges.append((found.start(), _month_span(found.group(1), found.group(2)), found.span()))
+        spans.append(found.span())
+    for found in _YEAR.finditer(text):
+        if not any(start <= found.start(1) < end for start, end in spans):
+            year = found.group(1)
+            ranges.append((found.start(), (f"{year}-01-01T00:00:00Z", f"{year}-12-31T23:59:59Z"), found.span(1)))
+            spans.append(found.span(1))
+    if _RELATIVE.search(text) or (dates and ranges):
+        return Ellipsis, spans
+    if dates:
+        stamps = sorted(stamp for _, stamp in dates)
+        return (stamps[0] if len(stamps) == 1 else stamps if len(stamps) == 2 else Ellipsis), spans
+    if len(ranges) == 1:
+        return list(ranges[0][1]), spans
+    if len(ranges) == 2:
+        first, second = sorted(ranges)
+        if _JOINED.fullmatch(text[first[2][1]:second[2][0]]):
+            return [first[1][0], second[1][1]], spans
+    return (Ellipsis if ranges else None), spans
+
+
+def _place_in(text: str) -> tuple[Any, list[tuple[int, int]]]:
+    """The place the words state - bracketed coordinates or a capitalised name after a preposition - and its spans."""
+    spans, stated = [], []
+    for found in _BOX.finditer(text):
+        stated.append([float(part) for part in found.group(1).split(",")])
+        spans.append(found.span())
+    for found in _PAIR.finditer(text):
+        if not any(start <= found.start() < end for start, end in spans):
+            stated.append([float(found.group(1)), float(found.group(2))])
+            spans.append(found.span())
+    names = []
+    for found in _NAME.finditer(text):
+        also = re.match(r"\s*,?\s*(?:and|or|&)\s+([A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*)*)", text[found.end(1):])
+        names.extend([also.group(1)] if also else [])
+        tokens = [token for token in re.split(r"(?:,\s*|\s+)", found.group(1))]
+        while tokens and tokens[-1].lower().rstrip(".") in _NOT_PLACE:
+            tokens.pop()
+        if tokens and tokens[0].lower() not in _NOT_PLACE:
+            names.append(re.sub(r"\s+", " ", found.group(1)[:found.group(1).rfind(tokens[-1]) + len(tokens[-1])]))
+            spans.append((found.start(1), found.start(1) + len(names[-1])))
+    stated += list(dict.fromkeys(names))
+    return (None if not stated else stated[0] if len(stated) == 1 else Ellipsis), spans
+
+
+_GLUE_WORDS = frozenset({"of", "the", "in", "over", "near", "for", "and", "from", "at", "an", "to", "on", "with",
+                         "around", "within", "across", "by", "data", "show", "get", "fetch", "find", "give"})
+
+
+def _class_in(text: str) -> Any:
+    """The data class the words state: the one class named in them, else the one class every source whose own
+    discovery text holds all of the words serves."""
+    from trid3nt_contracts.coverage import DATA_CLASSES
+
+    named = {name for name in DATA_CLASSES if re.search(rf"\b{re.escape(name)}s?\b", text, re.I)}
+    if named:
+        return next(iter(named)) if len(named) == 1 else Ellipsis
+    words = [word for word in _tokenize(text) if word not in _GLUE_WORDS and len(word) > 2]
+    if not words:
+        return Ellipsis
+    from trid3nt.sources._router.registration import get_spec
+
+    index = _get_entry_index("source")
+    classes: set[str] = set()
+    for name, tokens in zip(index.tool_names, index.corpus_tokens):
+        held = set(tokens)
+        if all(word in held or word.rstrip("s") in held or word + "s" in held for word in words):
+            spec = get_spec(name)
+            classes.update(row.data_class for row in spec.coverage) if spec is not None else None
+    return next(iter(classes)) if len(classes) == 1 else Ellipsis
+
+
+def read_query(text: str) -> Reading:
+    """Read the class, place and window out of the free words of a data question, each only where the words
+    state it without ambiguity."""
+    window, window_spans = _window_in(text)
+    place, place_spans = _place_in(text)
+    rest = list(text)
+    for start, end in (*window_spans, *place_spans):
+        rest[start:end] = " " * (end - start)
+    return Reading(_class_in("".join(rest)), place, window)

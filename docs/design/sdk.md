@@ -552,6 +552,22 @@ must agree. Cloud also accepts a single Series. Single-series parquet files use
 the same ingestion. Stated scientific values are content-pinned with their
 metadata so a finished version can reconstruct its inputs.
 
+## Case-scope links
+
+`find(query, *, place=None, window=None)` takes a data class or free words. A link a case.py assigns to a plain
+variable and no slot consumes resolves without a model: `link.resolve()` inside `with case.bound():` (or in its
+own case.py) returns the value, and `m.run()` resolves every such link of the script before the fill. Each
+resolves at its own `place` and `window`, else the case's area, and its rows are pinned under `scratch` in the
+lock's link table, so a replay reads the pin. A link states its scope, never its destination: assigned to a slot
+(`m.bed = link`), it is read at the model's place and time unless it states its own.
+
+    terrain = find("terrain near Port Huron in June 2024").fetch(1)   # resolves at that place and window
+    m.bed = terrain                                                   # written by the SDK where the class fits one free slot
+
+An unbound resolve refuses `CASE_UNBOUND`. Words state a class, place or window only where unambiguous, else `...`
+(`CASE_VALUE_REQUIRED` at the line). A place name is geocoded once and pinned. `Source.model` and `Model.run`
+read the case-scope links off the script's namespace; the fill is the only caller that evaluates them.
+
 ## Coverage and strictness
 
 ```python

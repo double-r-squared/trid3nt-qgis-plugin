@@ -350,13 +350,22 @@ class Find:
     def bind(self, row: Input) -> Input:
         if not row.is_row:
             raise DeclarationError(f"{row.name} takes a value. Assign find() to a data input.")
-        return replace(row, stated_only=False).find(**{k: v for k, v in self.options.items() if k != 'region'})
+        return replace(row, stated_only=False).find(
+            **{k: v for k, v in self.options.items() if k not in _OWN_SCOPE})
 
 
-def find(query: str = "", *, to: str | Path | None = None, **options: Any) -> Find | Link:
+#: The options of a find that scope it by itself: the model's own place and window yield to them.
+_OWN_SCOPE = frozenset({"region", "place", "window"})
+
+
+def find(query: str = "", *, to: str | Path | None = None, place: Any = None, window: Any = None,
+         **options: Any) -> Find | Link:
     """Search for the data class at the place and time the model states.
 
-    Assign the request to the input it fills. Supply a value on that input to use it directly.
+    ``query`` is a data class or free words. Words state the class, place and window only where they do so without
+    ambiguity; what they leave open reads ``...`` and refuses at its line. ``place`` is a point, a box, GeoJSON or a
+    place name, and ``window`` an instant or a start and an end, each overriding what the model states. Assign the
+    request to the input it fills, or to a variable of the case. Supply a value on that input to use it directly.
     """
     from sys import _getframe
 
@@ -364,6 +373,14 @@ def find(query: str = "", *, to: str | Path | None = None, **options: Any) -> Fi
         if query:
             raise DeclarationError("State one data search query.", error_code="CASE_CHOICE_QUERY")
         query = options.pop("data_class")
+    if isinstance(query, str) and query.strip() and query not in DATA_CLASSES:
+        from trid3nt.assist.search import read_query
+
+        read = read_query(query)
+        query = read.data_class
+        place = read.place if place is None else place
+        window = read.window if window is None else window
+    options.update({name: value for name, value in (("place", place), ("window", window)) if value is not None})
     frame = _getframe(1)
     head = Find({"data_class": query, **options}, site=call_site(frame))
     return Link("find", head, to=to) if to is not None else head

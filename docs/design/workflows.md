@@ -40,12 +40,31 @@ m.bed = terrain.pipe(prepare_bed, libraries=("numpy",), to="inputs/bed.tif")
 ```
 
 `find` states the data class and its search context. `fetch` names a registered source
-and takes its request overrides. An empty source reuses the fetch pin when one
-exists and ranks available sources when the fetch record is cleared. A request
+or a rank and takes its request overrides; an empty fetch refuses with the ranked options. A request
 edit uses the pinned source. `pipe(fn, **kwargs)` passes the whole result to a
 Python callable. A TRID3NT routine uses its native inputs and the lock records
 its registered name and code version. Linked keyword values carry the digests
 of their results.
+
+### Case-scope links
+
+A link assigned to a plain variable that no model slot consumes resolves without a model, at the place and
+window its `find` states (`place=` a point, box, GeoJSON or a place name; `window=` an instant or a start
+and an end), else at the case's pinned area. It reaches the map through the fetch's `purpose`, and its rows
+are pinned in the lock's link table under `scratch`. It resolves when its case plans (`m.run`), or when called:
+`link.resolve()` inside `with case.bound():`, or in the case's own case.py; an unbound call refuses
+`CASE_UNBOUND`. A replay reads the pin and fetches nothing.
+
+A variable whose class fits exactly one free slot of the model is bound by a visible `m.<slot> = <variable>`
+line written into case.py before the model runs, and is then read at the model's place and time, as a link
+stated on the slot is. A slot the person stated, a slot two variables fit, or a variable that fits two slots
+is left alone. A slot nothing binds fills from the template's own find.
+
+`find` reads free words for what they state without ambiguity: a class name, or the one class every source
+whose own discovery text holds the words serves; bracketed coordinates or a capitalised place name after a
+preposition; ISO dates, a month and year, or a year after a preposition. What the words leave open reads `...`
+and refuses `CASE_VALUE_REQUIRED` at its line. A bare place name is geocoded through `geocode_location` and
+pinned in the lock, so a replay asks nothing.
 
 The pipe reads a vector as a GeoDataFrame with its CRS, a raster as a rioxarray
 DataArray, and a temporal record as a pandas Series or a DataFrame with a

@@ -172,6 +172,8 @@ class _Env:
     lays_own_bed: bool = False
     #: The CRS the consumer reads an input in, by input name; a source that takes a target CRS is asked in it.
     read_frames: Mapping[str, str] = field(default_factory=dict)
+    #: The box a find that states no place is asked in where no domain does: a case-scope find reads the case's area.
+    area: Sequence[float] | None = None
 
 
 def _data_step_label(name: str) -> str:

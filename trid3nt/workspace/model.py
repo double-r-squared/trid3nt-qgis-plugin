@@ -212,6 +212,8 @@ class Model:
         object.__setattr__(self, "_chains", {row.name: row.default for row in workflow.inputs
                                              if isinstance(row.default, Link)})
         object.__setattr__(self, "_statements", {})
+        #: The chains the model's case.py holds under plain variable names, by name; a script run or read states them.
+        object.__setattr__(self, "_scratch", {})
         object.__setattr__(self, "_missing", {})
         for name, value in getattr(workflow.template, "ASSIGNMENTS", {}).items():
             if value is Ellipsis:
@@ -414,6 +416,11 @@ class Model:
         self._forget_taken(key)
         if getattr(self._base_workflow, "bare", False) and key in {"files", "inp", "simulation", "steering"}:
             object.__setattr__(self, "_native_pending", True)
+
+    def _adopt(self, replay: "Model") -> None:
+        """Take the chains a script run again declared, with the case-scope links of that same run."""
+        object.__setattr__(self, "_chains", replay._chains)
+        object.__setattr__(self, "_scratch", replay._scratch)
 
     def _forget_taken(self, name: str) -> None:
         for key in tuple(self._taken):
@@ -714,7 +721,7 @@ class Model:
                 except DeclarationError as error:
                     return Fill(self._workflow), None, (error.error_code, said(error))
                 original = _bytes(path)
-                object.__setattr__(self, "_chains", replay._chains)
+                self._adopt(replay)
                 selected = [node.action for node in _addresses(self._chains)[0] if isinstance(node.action, Choice)]
             if original is None:
                 return Fill(self._workflow), None, ("CASE_CHOICE_SPAN", "State link choices in case.py.")
@@ -739,7 +746,7 @@ class Model:
                             source.write()
                             if edit.node.kind == "fetch":
                                 choices[chains.addresses[edit.node]] = (edit.rank, edit.count)
-                            object.__setattr__(self, "_chains", replay._chains)
+                            self._adopt(replay)
                             await resolve_gaps(self)
                             current_bytes = _bytes(source.path)
                             source = Source(source.path, current_bytes, source.recipe)
@@ -767,7 +774,7 @@ class Model:
                             source.apply_datum(edit.node, edit.branch, edit.target, edit.at)
                             replay = source.model(self._template.key)
                             source.write()
-                            object.__setattr__(self, '_chains', replay._chains)
+                            self._adopt(replay)
                         except DeclarativeError as error:
                             return Fill(self._workflow), None, (error.error_code, said(error))
                         continue
@@ -853,7 +860,15 @@ class Model:
 
     async def _plan_run(self, warning: TemplateDrift | None, settings_id: str | None = None) -> Result:
         from trid3nt.assist.codegen import materialize, pin_empty, pin_missing_aquifer
+        from trid3nt.runtime.scratch import resolve_case_links
 
+        try:
+            await resolve_case_links(self)
+        except DeclarativeError as refused:
+            self._drop()
+            code, sentence = refused.error_code, said(refused)
+            runs.record("refused", code, sentence)
+            return Result(form=_form(Fill(self._workflow), refusal=(code, sentence)), code=code, sentence=sentence)
         state, staged, refusal = await self._filling(warning)
         form = _form(state, staged, refusal, strict=self.strict, warning=warning)
         try:
@@ -1129,6 +1144,11 @@ class Model:
         controls = {"until_step": until_step, "until_time": seconds(until_time, "until_time") if until_time is not None else None}
         object.__setattr__(self, "_segment", {name: value for name, value in controls.items() if value is not None})
         object.__setattr__(self, "_time_limit", seconds(time_limit, "time_limit") if time_limit is not None else None)
+        caller = sys._getframe(1)
+        if Path(caller.f_code.co_filename).resolve() == self._case.root / "case.py":
+            from trid3nt.runtime.scratch import case_links
+
+            object.__setattr__(self, "_scratch", case_links(caller.f_globals))
         try:
             return blocking(lambda: self._run(plan=plan, settings=settings))
         finally:

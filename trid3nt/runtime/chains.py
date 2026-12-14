@@ -169,6 +169,45 @@ def _addresses(slots: Mapping[str, Link]) -> tuple[dict[Link, str], dict[Link, l
     return addresses, aliases
 
 
+#: The run key a find's own window is held under, read as the run's moment.
+_OWN_WINDOW = "@window"
+
+
+async def _scope(env: Any, options: Mapping[str, Any]) -> tuple[Any, list[float] | None, tuple[float, float] | None]:
+    """The run a find is asked in and the place it states: its own window over the run's moment, its own place (else
+    the case's area where the run states none) as a box and the point it is ranked against. A point is no box."""
+    from trid3nt.assist.place import _is_pair, _place, window_of
+    from trid3nt.inputs.instant import instant_or_none
+
+    stated = options.get("place")
+    place = stated if stated is not None else getattr(env, "area", None)
+    box = point = None
+    if place is not None:
+        found, lon, lat = await _place(place)
+        point = None if lon is None else (lon, lat)
+        box = None if _is_pair(place) else found
+    if env is not None and options.get("window") is not None:
+        opens, until = window_of(options["window"])
+        opened, closed = instant_or_none(opens), instant_or_none(until)
+        env = replace(env, run={**env.run, _OWN_WINDOW: opens or None}, moment=_OWN_WINDOW,
+                      window_s=None if opened is None or closed is None else (closed - opened).total_seconds())
+    return env, box, point
+
+
+def _asked(head: Any, options: Mapping[str, Any], point: tuple[float, float] | None) -> Any:
+    """``head`` ranked and asked at the point and the moment the find states itself."""
+    from types import MappingProxyType
+
+    if point is None and options.get("window") is None:
+        return head
+    told = dict(head.coercion)
+    if point is not None:
+        told["near"] = point
+    if options.get("window") is not None:
+        told.pop("when", None)
+    return replace(head, coercion=MappingProxyType(told))
+
+
 def _destination(decl: Any):
     from trid3nt.assist.ports import Port
 
@@ -351,7 +390,11 @@ class Chains:
                     and await fill.read(env, placed) is None:
                 raise fill.StepFailedError(f"{decl.name} is found at {placed!r}, which the run does not state yet.",
                                            error_code=fill._WAITS)
+            env, placed_box, point = await _scope(env, node.head.options)
+            head = _asked(head, node.head.options, point)
             region = node.head.options.get('region')
+            if region is not None and node.head.options.get("place") is not None:
+                raise DeclarationError("A link states a region or a place, not both.", error_code="CHAIN_REGION_INVALID")
             if region is not None:
                 from trid3nt.inputs.input import Input
                 from trid3nt.inputs.extent import as_bbox
@@ -365,7 +408,7 @@ class Chains:
                 if self.workflow is not None:
                     bounds = self.workflow.source_region(decl.name, bounds, env.run)
             else:
-                bounds = None
+                bounds = placed_box
             question = {k: ({'declaration': v.name} if k == 'region' else v)
                         for k, v in node.head.options.items()}
             args = {"question": question, "context": await fill._chain_context(env, head)}
@@ -373,6 +416,8 @@ class Chains:
                 args['context']['bbox'] = list(bounds)
         elif node.kind == "fetch":
             head = node.search(decl)
+            env, placed_box, point = await _scope(env, node.head.options)
+            head = _asked(head, node.head.options, point)
             if isinstance(node.action, Choice):
                 await fill._select_source(env, head, node, options)
                 raise AssertionError("source selection must expand")
@@ -384,7 +429,8 @@ class Chains:
                 pinned = str(node.action)
             question = upstream[node.parent]["semantic"]
             unchanged = old.get("question") == question and old.get("args") == json.loads(canonical(args))
-            region = upstream[node.parent]['args']['context'].get('bbox') if node.head.options.get('region') is not None else None
+            region = (upstream[node.parent]['args']['context'].get('bbox') if node.head.options.get('region') is not None
+                      else placed_box)
             external = await fill._chain_request(env, head, pinned, options, old, unchanged=unchanged, region=region)
             if address in self.choices:
                 external["rank"], external["count"] = self.choices[address]

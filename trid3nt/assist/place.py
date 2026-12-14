@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from trid3nt.inputs.extent import extent as ingest_extent
 from trid3nt.inputs.instant import instant as ingest_instant
 from trid3nt.inputs.point import point as ingest_point
+from trid3nt.inputs.user_input import PlaceNameError
 from trid3nt.runtime.match import AROUND_PLACE_DEG
 
 
@@ -16,6 +18,7 @@ async def _place(value: Any) -> tuple[list[float] | None, float | None,
     """The place as the box a source is called with and the point it is ranked against.
 
     Four numbers, a drawn area or GeoJSON is a box; a point is the ground it stands on, a box a source called by one can answer.
+    A bare place name is geocoded and pinned in the bound case's lock; with no case bound it refuses as a name.
     Nothing given is no place, and the match ranks on class alone."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return (None, None, None)
@@ -26,7 +29,13 @@ async def _place(value: Any) -> tuple[list[float] | None, float | None,
         return ([pt.lon - AROUND_PLACE_DEG, pt.lat - AROUND_PLACE_DEG,
                  pt.lon + AROUND_PLACE_DEG, pt.lat + AROUND_PLACE_DEG],
                 pt.lon, pt.lat)
-    area = await ingest_extent(value, label="place")
+    try:
+        area = await ingest_extent(value, label="place")
+    except PlaceNameError:
+        found = await geocoded(value)
+        if found is None:
+            raise
+        area = found
     if area is None:
         return (None, None, None)
     west, south, east, north = (float(v) for v in area.bbox)
@@ -65,3 +74,30 @@ def _read(value: Any) -> str | None:
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     return ingest_instant(value, label="window")
+
+
+async def geocoded(name: str) -> Any:
+    """The box the SDK geocode source answers for a place name, read through the bound case's lock so a replay
+    asks nothing; ``None`` where no case is bound."""
+    from trid3nt.entries import CATALOGS
+    from trid3nt.inputs.extent import Extent
+    from trid3nt.workspace.case import _BOUND
+
+    held = _BOUND.get()
+    if held is None:
+        return None
+    ask = CATALOGS["source"]["geocode_location"].fn
+    text = name.strip()
+    answer = await asyncio.to_thread(held[1].pin, "geocode_location", {"query": text},
+                                     lambda: ask(query=text))
+    return Extent(tuple(float(v) for v in answer["bbox"]), answer.get("name") or text)
+
+
+def case_area() -> list[float] | None:
+    """The area the bound case is about (west, south, east, north), or ``None`` where none is bound or pinned."""
+    from trid3nt.workspace.case import _BOUND
+    from trid3nt.workspace.cases import ensure_identity
+
+    held = _BOUND.get()
+    area = ensure_identity(held[0].root).bbox if held is not None else None
+    return None if area is None else [float(v) for v in area]

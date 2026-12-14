@@ -228,7 +228,7 @@ def pin_missing_aquifer(model: Model, state: Any) -> None:
     replay = source.model(model._template.key) if choices else None
     source.write()
     if replay is not None:
-        object.__setattr__(model, "_chains", replay._chains)
+        model._adopt(replay)
     for name in missing:
         model._chains.pop(name, None)
         model._plan.pop(name, None)
@@ -509,8 +509,8 @@ async def resolve_gaps(model: Model) -> None:
     from trid3nt.runtime.chains import _addresses
     from trid3nt.workspace.model import _checked_row
 
-    links = [*model._chains.items(), *((name, value) for name, value in model._plan.items()
-                                    if isinstance(value, Find))]
+    links = [*model._chains.items(), *model._scratch.items(),
+             *((name, value) for name, value in model._plan.items() if isinstance(value, Find))]
     gaps: dict[tuple[int, str], tuple[Gap, list[str]]] = {}
     for name, link in links:
         for gap in chain_gaps(link):
@@ -606,7 +606,7 @@ async def resolve_gaps(model: Model) -> None:
             model[name] = value
         replace_links(model, answers)
         if replay is not None:
-            object.__setattr__(model, "_chains", replay._chains)
+            model._adopt(replay)
     if refused:
         raise DeclarationError("\n".join(map(str, refused)), error_code="CASE_VALUE_REQUIRED")
 
@@ -646,6 +646,8 @@ def replace_links(model: Model, answers: Mapping[tuple[int, str], Any]) -> None:
     for name, head in model._plan.items():
         if isinstance(head, Find):
             model._plan[name] = rebuild(head)
+    for name, node in model._scratch.items():
+        model._scratch[name] = rebuild(node)
 
 
 _VERIFY = """\

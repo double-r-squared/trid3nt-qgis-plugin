@@ -99,6 +99,8 @@ class Link:
             from trid3nt.entries import CATALOGS
 
             query = self.head.options.get("data_class", "")
+            if not isinstance(query, str):
+                raise DeclarationError("State the data class before choosing a source.", error_code="CASE_VALUE_REQUIRED")
             context = {"class": query} if query in DATA_CLASSES else {}
             rows = search("source", query, context=context, limit=max(1, len(CATALOGS["source"])))
             at_site(0, site).choose([Candidate(row["name"], row["what"]) for row in rows])
@@ -142,6 +144,14 @@ class Link:
                 raise DeclarationError("The pipe positional arguments need named parameters.", error_code="CHAIN_ARGUMENTS")
             kwargs = {**dict(zip(names, positional)), **kwargs}
         return Link("pipe", self, fn, kwargs, to, tuple(libraries), call_site(sys._getframe(1)))
+
+    def resolve(self, *, name: str = "") -> Any:
+        """Resolve this link without a model -> its value, at the place and window its find states (else the case's
+        area), pinned in the lock of the bound case. The same link resolves once; a replay reads the pin. An unbound
+        call refuses ``CASE_UNBOUND``: bind a case with ``with case.bound():``."""
+        from trid3nt.runtime.scratch import resolve_link
+
+        return resolve_link(self, name)
 
     def help(self, destination=None):
         """Describe the declared result and the operations that take it, as the connections reveal them."""
