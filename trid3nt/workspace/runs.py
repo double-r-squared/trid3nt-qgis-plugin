@@ -194,7 +194,7 @@ def submit(event: RunEvent) -> None:
 def show(event: RunEvent) -> None:
     """Print one event where VERBOSE reaches its level."""
     if LEVELS.get(event.kind, 1) <= _verbose():
-        say(_said(event))
+        say(said(event))
 
 
 def say(text: str) -> None:
@@ -211,7 +211,8 @@ def _verbose() -> int:
         return 1
 
 
-def _said(event: RunEvent) -> str:
+def said(event: RunEvent) -> str:
+    """One event as the line the printer shows."""
     args = event.args
     kind = event.kind
     if kind == "stage-start":
@@ -289,6 +290,11 @@ class Runs:
                 raise DeclarationError(f"This case has no recorded run {index}.", error_code="RUN_UNKNOWN")
             return Run(record, self.root)
         return Run(records[index], self.root)
+
+    def __iter__(self) -> Iterator[Run]:
+        from trid3nt.store.journal import read_records
+
+        return iter([Run(record, self.root) for record in read_records(self.root / "runs" / "run_journal.jsonl")])
 
     def log(self, run_id: str, level: int = 2) -> list[RunEvent]:
         """The events of ``run_id`` at or below VERBOSE ``level``, in the order they happened (0 the result and

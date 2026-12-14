@@ -229,7 +229,8 @@ def case_layers(case_id: str) -> list[dict[str, Any]]:
     return list(found.values())
 
 
-def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[str] | None = None) -> Path:
+def export_case(case_id: str | os.PathLike[str], destination: str | os.PathLike[str] | None = None, *,
+                data: bool = True) -> Path:
     """Package a case folder as one zip -> its path: every kept file at its path under the folder's name, never the
     cache. A case linked to a store is packed first, so the zip holds every pinned object; unzipped anywhere,
     ``case(path)`` opens it and replays it byte for byte."""

@@ -412,11 +412,11 @@ class Case:
         self.lock = lock
         return self.root
 
-    def export(self, destination: str | os.PathLike[str] | None = None) -> Path:
+    def export(self, destination: str | os.PathLike[str] | None = None, *, data: bool = True) -> Path:
         """Package this case folder as one zip (every kept file, never the cache) -> its path."""
         from .cases import export_case
 
-        return export_case(self.root, destination)
+        return export_case(self.root, destination, data=data)
 
     def __repr__(self) -> str:
         return f"Case({str(self.root)!r})"
