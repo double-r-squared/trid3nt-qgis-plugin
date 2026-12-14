@@ -76,6 +76,13 @@ checkpoints use `data/<hash>.<ext>` and follow `RETENTION`. Link and pack
 carry the graph's retained files. Existing fetched and model rows remain
 readable. Run the case script to replay its data declarations.
 
+`m.tidy("format")` makes one model's declarations in `case.py` contiguous, in the template's input order; a
+declaration's comment lines and trailing comment travel with it, every other line stays, and a declaration that reads
+`m` refuses `TIDY_ORDER_DEPENDENT`. `m.tidy("fold")` needs a planned lock: each slot whose final link result is held
+in the case is assigned that file's case path, the script it rewrites is first copied to `case.source.py` (written
+only when absent, else `TIDY_SOURCE_HELD`), and the other kept files are listed in a trailing comment. With nothing
+held (`RETENTION` 0) it refuses `TIDY_NOTHING_HELD`. Tidy deletes nothing and has no restore verb.
+
 Inputs still validate and coerce the values handed to them. A place name handed
 to a Point or an Extent refuses naming `geocode_location`.
 

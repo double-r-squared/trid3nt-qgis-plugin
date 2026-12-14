@@ -1095,6 +1095,15 @@ class Model:
             object.__setattr__(self, "_segment", {})
             object.__setattr__(self, "_time_limit", None)
 
+    def tidy(self, mode: str) -> str:
+        """Present this model's declarations in the case script -> the diff of what changed. ``"format"`` makes them
+        contiguous in the template's input order, keeping their comments and every other line; ``"fold"`` replaces each
+        chain whose result the case holds by that file's case path, after copying the script to ``case.source.py``
+        (refused while that file exists, and when no result is held). Nothing is deleted."""
+        from trid3nt.assist.tidy import tidy
+
+        return tidy(self, mode)
+
     def help(self, name: str | None = None) -> str:
         """Every input and stated keyword with its value in force, origin and one-line description; a name returns
         that input's or engine keyword's full description. An unknown name refuses with the nearest names."""
