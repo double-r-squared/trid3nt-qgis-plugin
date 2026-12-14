@@ -31,7 +31,7 @@ PYTEST = venvs/agent/bin/python -m pytest \
 
 test-fetchers:      ; $(PYTEST) tests/fetchers
 test-spatial:       ; $(PYTEST) tests/derive tests/render tests/mesh
-test-engines:       ; $(PYTEST) tests/telemac tests/runtime tests/solver tests/search tests/sdk
+test-engines:       ; $(PYTEST) tests/telemac tests/runtime tests/solver tests/search tests/sdk tests/cli
 test-server:        ; $(PYTEST) tests/server tests/inputs tests/gates tests/credentials tests/scripts
 test-model-surface: ; $(PYTEST) tests/adapters tests/tools
 test-packages:      ; $(PYTEST) tests/contracts tests/plugin

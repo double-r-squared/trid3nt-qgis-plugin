@@ -128,3 +128,11 @@ def test_the_sdk_imports_whole_with_neither_higher_package_importable() -> None:
     assert done.returncode == 0, done.stdout[-4000:] + done.stderr[-4000:]
     # A registration that swallows an import error logs its traceback and imports on, short of a row.
     assert "Traceback" not in done.stderr, done.stderr[-4000:]
+
+
+def test_cli_imports_without_higher_packages() -> None:
+    script = ('import sys; sys.modules["trid3nt_harness"] = None; '
+              'sys.modules["trid3nt_server"] = None; import trid3nt.cli')
+    done = subprocess.run([sys.executable, "-c", script], cwd=REPO,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr

@@ -11,6 +11,7 @@ rest and make up the sixth slice.
 | `_fakes/` | shared doubles: the MCP client, the websocket, the case summary, the reach chain, the read-through injector | - | - |
 | `fixtures/` | data the tests read; no code | - | - |
 | `adapters/` | provider adapters, the message IR, the turn loop, the stream persistence | 23 | 274 |
+| `cli/` | command line over the SDK | 1 | 5 |
 | `contracts/` | the typed wire and registry contracts, the schema mirror and its drift, the one-way package imports | 17 | 367 |
 | `credentials/` | credential resolution, the access-token gate and the connect handshake | 4 | 50 |
 | `derive/` | the derive tools (the coverage operations among them), the two session tools | 5 | 64 |
@@ -47,7 +48,7 @@ Six slices by subsystem, each its own foreground invocation, from the repo root:
 
     make test-fetchers        # tests/fetchers                                                                              2759
     make test-spatial         # tests/derive tests/render tests/mesh                                         894
-    make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk                                  3892
+    make test-engines         # tests/telemac tests/runtime tests/solver tests/search tests/sdk tests/cli                                3892
     make test-server          # tests/server tests/inputs tests/gates tests/credentials tests/scripts       1352
     make test-model-surface   # tests/adapters tests/tools                                                                   630
     make test-packages        # tests/contracts tests/plugin                                                                  801

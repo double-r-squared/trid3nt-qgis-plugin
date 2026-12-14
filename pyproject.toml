@@ -189,6 +189,7 @@ mesh = [
 ]
 
 [project.scripts]
+trid3nt = "trid3nt.cli:main"
 trid3nt-server = "trid3nt_server.main:run"
 
 [tool.pytest.ini_options]
