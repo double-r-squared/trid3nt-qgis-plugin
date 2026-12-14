@@ -12,7 +12,7 @@
 | `cases export CASE [--light]` | `export_case(CASE, data=...)` |
 | `models CASE` | `case_overview(CASE)["models"]` |
 | `runs CASE` | iterate `Runs` |
-| `logs CASE RUN [-v 0..2]` | `Runs.log`, formatted by `said` |
+| `logs CASE RUN [-v 0..2]` | `Runs.log`, formatted by `event_line` |
 | `cancel CASE RUN [--force]` | `Runs.cancel` |
 | `settings [NAME [VALUE]]` | `listing()` or `write_user()` |
 

@@ -194,7 +194,7 @@ def submit(event: RunEvent) -> None:
 def show(event: RunEvent) -> None:
     """Print one event where VERBOSE reaches its level."""
     if LEVELS.get(event.kind, 1) <= _verbose():
-        say(said(event))
+        say(event_line(event))
 
 
 def say(text: str) -> None:
@@ -211,7 +211,7 @@ def _verbose() -> int:
         return 1
 
 
-def said(event: RunEvent) -> str:
+def event_line(event: RunEvent) -> str:
     """One event as the line the printer shows."""
     args = event.args
     kind = event.kind

@@ -10,7 +10,7 @@ from typing import Any
 from trid3nt.errors import DeclarativeError
 from trid3nt.settings import reader
 from trid3nt.workspace import cases
-from trid3nt.workspace.runs import Runs, said
+from trid3nt.workspace.runs import Runs, event_line
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
             _print([run.record for run in _runs(args.case)])
         elif args.command == "logs":
             for event in _runs(args.case).log(args.run, level=args.v):
-                print(said(event))
+                print(event_line(event))
         elif args.command == "cancel":
             _print(_runs(args.case).cancel(args.run, force=args.force))
         elif args.value is not None:
