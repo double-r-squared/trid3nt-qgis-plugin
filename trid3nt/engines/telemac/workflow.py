@@ -93,7 +93,7 @@ _SETTLED = "settled"
 #: The measurements the workflow takes of this question's world, by the KIND a composite asks for: the runner and the stage
 #: it is taken at (before meshing, before the settle, as the settle, or against the settled run).
 _MEASURES: Mapping[str, tuple[str, str, str]] = MappingProxyType({
-    "footprint": ("trid3nt.inputs.structure.structure", "prep", "world"),
+    "footprint": ("trid3nt.inputs.structure.buffer", "prep", "world"),
     "transect": ("trid3nt.inputs.structure.transect", "prep", "world"),
     "rating": (f"{_TELEMAC}.authoring.rating_curve.settle_outlet_rating",
                "author", "produce"),
@@ -557,12 +557,27 @@ class TelemacWorkflow(Workflow):
 
         run.update(stated(steering=self.steering, keywords=keywords))
         await measure("world")
+        if run.get("footprint") is not None and "mesh" not in run:
+            from trid3nt.inputs.domain import difference
+
+            run[domain] = difference(await read(env, domain), run["footprint"])
         mesh = recipe if recipe is not None else self._mesh(domain, slots)
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:
+            asked = await self._recipe(env, mesh, untaken)
+            edges = ([(asked["resolution_m"], mesh.resolution_m if isinstance(mesh.resolution_m, str)
+                       else "mesh_resolution_m")] if asked["resolution_m"] is not None else [])
+            active = [op for op in mesh.ops if not _names_untaken(op.kwargs.get("geometry"), untaken)]
+            for declared, resolved in zip(active, asked["ops"]):
+                for key in ("min_edge_length", "min_edgelength"):
+                    if key in resolved["kwargs"]:
+                        named = declared.kwargs.get(key)
+                        edges.append((resolved["kwargs"][key], named if isinstance(named, str) else key))
+            resolution_name = min(edges, key=lambda row: row[0])[1] if edges else "mesh_resolution_m"
             await stage("mesh", build_declared_mesh,
-                        mesh=await self._recipe(env, mesh, untaken),
+                        mesh=asked,
                         name=await read(env, domain),
+                        resolution_name=resolution_name,
                         fresh=bool(state.carried.get("restart_clean")),
                         solve_estimate=self._solve_estimate(run))
         else:

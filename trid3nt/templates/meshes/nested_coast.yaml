@@ -1,0 +1,58 @@
+mesher: claw_grid
+values:
+  kind: amr_grid
+  extent:
+    ref: extent
+  resolution_m:
+    ref: level1_cell_m
+  build:
+    refinement_ratios:
+    - 2
+    - 5
+    - 2
+    - 2
+    - 2
+    - 3
+pipe:
+- flagregion:
+    name: Region_domain
+    minlevel: 1
+    maxlevel: 2
+    t1: 0.0
+    t2: 1000000000.0
+    extent:
+      ref: extent
+- flagregion:
+    name: Region_dtopo
+    minlevel: 4
+    maxlevel: 4
+    t1: 0.0
+    t2: 10.0
+    extent:
+      ref: source
+    with_rupture: true
+- flagregion:
+    name: Region_12sec
+    minlevel: 3
+    maxlevel: 4
+    t1: 10.0
+    t2: 1000000000.0
+    extent:
+      ref: approach
+- flagregion:
+    name: Region_coast
+    minlevel: 7
+    maxlevel: 7
+    t1: 0.0
+    t2: 1000000000.0
+    extent:
+      ref: domain
+search:
+  summary: Nested rectangular grid refined toward source and coast.
+  routing: Build a seven-level adaptive rectangular grid with separate source, approach,
+    domain and coast refinement regions.
+  returns: A level-one rectangular grid and four declared nested refinement regions.
+  queries:
+  - seven level adaptive grid refined at the coast and source
+  - nested rectangular mesh from source to coastal domain
+  - build adaptive mesh with approach and coast refinement

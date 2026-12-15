@@ -16,7 +16,7 @@ from .workflow import Workflow
 from .resolution import SensitivityDecl
 
 FIELDS = {
-    "mesh_recipe": "MESH",
+    "mesh": "MESH",
     "steering_file": "STEERING_FILE",
     "sea_level_datum": "SEA_LEVEL_DATUM",
     "rise_shape": "RISE_SHAPE",

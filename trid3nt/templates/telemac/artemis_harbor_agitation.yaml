@@ -15,8 +15,11 @@ values:
   barrier_width_m: 20.0
   transect_length_m: 1500.0
   open_depth_threshold_m: -12.0
-  mesh_recipe:
-    HARBOUR_MESH: null
+  mesh:
+    template: coast
+    values:
+      enforce_mesh_gradation:
+        gradation: {ref: mesh_grade}
   steering_file: art_agitation.cas
   GEOMETRY_FILE: harbour.slf
   BOUNDARY_CONDITIONS_FILE: artemis.cli
@@ -54,7 +57,7 @@ search:
   summary: The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a declared structure or free-field.
   routing: 'THE tool for "does this breakwater shelter the berths", "how much does swell amplify inside this harbour",
     "wave agitation / tranquility in the basin". ARTEMIS phase-RESOLVING elliptic mild-slope (Berkhoff) over a mesh
-    cut from the real shoreline, the structure punched out and the seaward stretches open: fringes and standing
+    cut from the real shoreline, the structure joined to the land and the seaward stretches open: fringes and standing
     waves are the answer, not an average. Wave: `WAVE PERIOD` 8 s, `DIRECTION OF WAVE PROPAGATION` 90 deg (trig
     from +x) - set either by name. `structure=` a breakwater layer (`openstreetmap.features`) or a drawn line, with
     its `reflection_coef`; leave both out for the free field. Give `domain=` the water as an outline or a polygon

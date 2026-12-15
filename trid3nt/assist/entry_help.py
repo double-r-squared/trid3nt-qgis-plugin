@@ -27,6 +27,11 @@ def help(entry: str = "", *, keyword: str | list[str] = "",
     from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 
     asked = entry.strip()
+    if asked in {"mesh_resolution_m", "min_edge_length", "min_edgelength"}:
+        from trid3nt.mesh.recipe import RESOLUTION
+
+        return {"name": asked, "kind": "parameter", "description": RESOLUTION.doc_line,
+                "exclusive_minimum": RESOLUTION.minimum, "units": RESOLUTION.units}
     kind, _, name = asked.partition(":")
     if kind == "module" or asked in {"", "settings"}:
         return describe_keywords(module=name if kind == "module" else asked,

@@ -1,0 +1,19 @@
+mesher: triangle
+values:
+  kind: unstructured_tri
+  extent:
+    ref: domain
+  resolution_m:
+    ref: mesh_resolution_m
+pipe:
+- set_bed:
+    source:
+      ref: bed
+search:
+  summary: Triangular mesh over a polygon with bed elevations.
+  routing: Triangulate a polygon domain and attach the bed surface to the mesh nodes.
+  returns: An unstructured triangular mesh carrying the bed at its nodes.
+  queries:
+  - triangulate a polygon and attach bed elevations
+  - triangle mesh over an aquifer domain
+  - generate unstructured triangular cells on a terrain surface

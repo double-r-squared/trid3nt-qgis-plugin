@@ -20,7 +20,7 @@ values:
       when: {ref: snapshot}
       every: true
       measured: {ref: solute}
-  mesh_recipe: {BED_TRIANGLES: null}
+  mesh: {template: triangles}
   DISV_LENGTH_UNITS: meters
   TDIS_TIME_UNITS: days
   NPF_ICELLTYPE: {value: 1, reason: an unconfined water table is the question}

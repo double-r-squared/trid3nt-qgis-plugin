@@ -72,6 +72,7 @@ def finest_edge(stated: Any, ops: Iterable[Any],
     either refuses here, before anything is built."""
     from trid3nt.settings import setting
 
+    ops = tuple(ops)
     edge, note = _finest_edge(stated, ops, bbox)
     area = _domain_area_m2(bbox, area_m2)
     limit = int(setting("MESH_MAX_NODES"))
@@ -82,7 +83,9 @@ def finest_edge(stated: Any, ops: Iterable[Any],
     fit_nodes = _edge_for_nodes(limit, area)
     fit_solve = _edge_for_solve(solve, budget, area) if solve is not None else 0.0
     fit = max(fit_nodes, fit_solve)
-    if stated in (None, ""):
+    explicit = stated not in (None, "") or any(
+        key in op.kwargs for op in ops for key in ("min_edge_length", "min_edgelength"))
+    if not explicit:
         if fit > edge:
             from trid3nt.inputs.run_notes import journal_note
 
@@ -156,8 +159,13 @@ def _edge_for_solve(solve: SolveEstimate, budget_s: float, area_m2: float) -> fl
 
 def _finest_edge(stated: Any, ops: Iterable[Any],
                  bbox: tuple[float, float, float, float]) -> tuple[float, str | None]:
-    if stated not in (None, ""):
-        return float(stated), None
+    from trid3nt.mesh.recipe import RESOLUTION
+
+    values = ([RESOLUTION.validate(stated, name="resolution_m")] if stated not in (None, "") else [])
+    values += [RESOLUTION.validate(op.kwargs[key], name=key)
+               for op in ops for key in ("min_edge_length", "min_edgelength") if key in op.kwargs]
+    if values:
+        return min(values), None
     finest = min((cell for op in ops for cell in _cells(op, bbox)), default=None)
     if finest is None:
         raise MeshToolError(

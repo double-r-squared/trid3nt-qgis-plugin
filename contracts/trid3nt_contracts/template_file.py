@@ -16,7 +16,7 @@ from pydantic import Field, field_validator, model_validator
 
 from .common import ContractModel
 
-__all__ = ["Outputs", "TemplateSearch", "TemplateFile", "bare_references"]
+__all__ = ["Outputs", "TemplateSearch", "TemplateFile", "MeshTemplateFile", "bare_references"]
 
 #: Words a mapping key may not be: each one names a statement, not a value.
 _STATEMENTS = frozenset({"call", "args", "kwargs", "expr", "eval", "exec", "lambda"})
@@ -177,4 +177,29 @@ class TemplateFile(ContractModel):
         for pair in self.outputs.sensitivity:
             if len(pair) != 2:
                 raise ValueError("a sensitivity entry is [quantity, class]")
+        return self
+
+
+class MeshTemplateFile(ContractModel):
+    """A mesher and its ordered recipe, with its discovery text."""
+
+    mesher: str
+    values: dict[str, Any]
+    pipe: list[dict[str, dict[str, Any]]]
+    search: TemplateSearch
+
+    @model_validator(mode="after")
+    def _recipe(self) -> "MeshTemplateFile":
+        _name(self.mesher, "mesher")
+        for key, value in self.values.items():
+            _name(key, "value")
+            _check(value, f"values.{key}")
+        for step in self.pipe:
+            if len(step) != 1:
+                raise ValueError("a mesh pipe step names one operation")
+            name, options = next(iter(step.items()))
+            _name(name, "operation")
+            for key, value in options.items():
+                _name(key, "operation option")
+                _check(value, f"pipe.{name}.{key}")
         return self

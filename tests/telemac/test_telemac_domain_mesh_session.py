@@ -69,7 +69,8 @@ def _mesh_record(*, min_edge_m: float | None = None) -> dict:
             "node_count": artifact.node_count,
             "element_count": artifact.element_count,
             "min_edge_m": measured_min_edge_m(artifact),
-            "provenance": dict(artifact.provenance)}
+            "provenance": dict(artifact.provenance),
+            "resolution_name": "mesh_resolution_m"}
 
 
 @pytest.fixture()

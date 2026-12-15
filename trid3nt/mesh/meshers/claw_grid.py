@@ -14,7 +14,6 @@ from typing import Any, Mapping, Sequence
 from trid3nt.inputs.geometry import COS_LAT_FLOOR, METRES_PER_DEGREE
 from trid3nt.mesh.grid_geometry import RegularGrid
 from trid3nt.mesh.meshers import (
-    POST,
     Mesh,
     MeshOp,
     MeshToolError,
@@ -270,7 +269,7 @@ CLAW_GRID = register_mesher(
     "claw_grid",
     build,
     kinds=("amr_grid",),
-    namespaces=(OpNamespace(origin="clawpack", phase=POST, module=_OPS),),
+    namespaces=(OpNamespace(origin="clawpack", phase="attach", module=_OPS),),
     build_params=("refinement_ratios",),
     default_ops=(),
 )

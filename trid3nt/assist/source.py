@@ -49,6 +49,37 @@ class Source:
             raise DeclarationError(f"case.py:{error.lineno}:{error.offset}: correct the Python syntax.",
                                    error_code="CASE_SCRIPT_SYNTAX") from error
 
+    def fold_mesh(self, chain: Any) -> None:
+        """Fold direct mesh assignments into the first declaration."""
+        from .expansion import mesh_expression
+
+        statements = [stmt for stmt in self.statements()
+                      if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+                      and isinstance(stmt.targets[0], ast.Attribute)
+                      and isinstance(stmt.targets[0].value, ast.Name)
+                      and stmt.targets[0].value.id == "m" and stmt.targets[0].attr == "mesh"]
+        if not statements:
+            return
+        rendered = mesh_expression(chain.name, chain.recipe, rank=chain.rank, count=chain.count,
+                                   summary=chain.summary, op_choices=chain.op_choices)
+        first_line = self.body.splitlines()[statements[0].lineno - 1].decode()
+        if not chain.rank and "  # rank " in first_line:
+            head, tail = rendered.split("\n", 1)
+            rendered = head + first_line[first_line.index("  # rank "):] + "\n" + tail
+        import re
+
+        old = "\n".join(line.decode() for line in self.body.splitlines()[statements[0].lineno - 1:statements[0].end_lineno])
+        comments = dict(re.findall(r"\.pipe\(['\"]([^'\"]+)['\"][^\n]*?\s+(# rank [^\n]+)", old))
+        lines = rendered.splitlines()
+        for i, line in enumerate(lines):
+            match = re.search(r"\.pipe\(['\"]([^'\"]+)", line)
+            if match and match.group(1) in comments and "  # rank " not in line:
+                lines[i] += "  " + comments[match.group(1)]
+        rendered = "\n".join(lines)
+        edits = [(statements[0], "m.mesh = " + rendered)]
+        edits.extend((stmt, "") for stmt in statements[1:])
+        self.replace(edits)
+
     def revise(self, model: Model, values: Mapping[str, Any]) -> None:
         from .codegen import _set
 

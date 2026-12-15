@@ -14,8 +14,6 @@ import numpy as np
 import pytest
 
 from trid3nt.mesh.meshers import (
-    POST,
-    PRE,
     Mesh,
     MeshToolError,
     get_mesher,
@@ -52,25 +50,25 @@ def test_the_wrapper_registers_the_librarys_own_names_tagged_by_phase():
     for sizing in ("feature_sizing_function", "wavelength_sizing_function",
                    "enforce_mesh_gradation", "distance_sizing_from_line_function"):
         space, fn = resolve_op(OM2D.OM2D, sizing)
-        assert (space.origin, space.phase) == ("oceanmesh", PRE)
+        assert (space.origin, space.phase) == ("oceanmesh", "generation" if sizing == "enforce_mesh_gradation" else "sizing")
         assert fn is None, "the library lives in the image, not in this process"
     for on_a_mesh in ("delete_boundary_faces", "laplacian2", "fix_mesh",
                       "identify_ocean_boundary_sections"):
         space, _ = resolve_op(OM2D.OM2D, on_a_mesh)
-        assert (space.origin, space.phase) == ("oceanmesh", POST)
+        assert (space.origin, space.phase) == ("oceanmesh", "attach" if on_a_mesh == "identify_ocean_boundary_sections" else "clean")
 
 
 def test_the_shared_primitives_ride_along_for_this_mesher_too():
     for primitive in ("set_bed", "set_boundary_roles"):
         space, fn = resolve_op(OM2D.OM2D, primitive)
-        assert (space.origin, space.phase) == ("primitives", POST)
+        assert (space.origin, space.phase) == ("primitives", "attach")
         assert callable(fn), "a primitive binds against its REAL signature"
 
 
 def test_the_mesher_owns_the_domain_primitives_the_library_has_no_word_for():
-    for primitive in ("set_obstacle", "set_region_size", "set_rim_size"):
+    for primitive in ("set_region_size", "set_rim_size"):
         space, _ = resolve_op(OM2D.OM2D, primitive)
-        assert (space.origin, space.phase) == ("om2d", PRE)
+        assert (space.origin, space.phase) == ("om2d", "lattice")
 
 
 def test_an_unknown_op_refuses_with_the_nearest_names():
@@ -156,6 +154,14 @@ def _stub_om2d(monkeypatch, tmp_path, *, pfix=None, stats=None,
                                for path in Path(sent["rundir"]).glob("*.geojson")})
 
     class _Fake:
+        @staticmethod
+        def _m_per_deg(latitude):
+            return 100_000.0
+
+        @staticmethod
+        def _dropped_polygons(path, points, cells, edge):
+            return int((stats or {}).get("dropped_polygons", 0))
+
         def op_build(self, config):
             snapshot(config)
             sent["configs"].append(("build", config))

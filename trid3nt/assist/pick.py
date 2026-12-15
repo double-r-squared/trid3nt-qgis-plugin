@@ -211,6 +211,22 @@ def _template(source: Source, step: _Step) -> None:
 
 
 def _algorithm(source: Source, step: _Step) -> None:
+    if step.row.get("mesh_operation"):
+        if step.on != "m.mesh":
+            raise _refuse("A mesh operation is applied on m.mesh.", "PICK_ON")
+        from dataclasses import replace
+        from .expansion import mesh_expression
+
+        model = source.model()
+        chain = model.mesh.pipe(step.row["name"], **step.values)
+        choices = tuple(item for item in chain.op_choices if item[0] != step.row["name"])
+        chain = replace(chain, op_choices=(*choices, (step.row["name"], step.row["k"], step.count,
+                                                     step.row.get("what", ""))))
+        if "mesh" in source.assignments():
+            source.fold_mesh(chain)
+        else:
+            source.insert(["m.mesh = " + mesh_expression(chain.name, chain.recipe, op_choices=chain.op_choices)])
+        return
     from trid3nt.runtime.chains import operation_gaps
     from .inventory import inventory
     from .selection import operation_settings

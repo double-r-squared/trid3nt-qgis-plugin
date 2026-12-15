@@ -13,7 +13,7 @@ values:
   water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
   recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
   observe: {find: {data_class: groundwater level, geometry: point}}
-  mesh_recipe: {BED_TRIANGLES: null}
+  mesh: {template: triangles}
   DISV_LENGTH_UNITS: meters
   TDIS_TIME_UNITS: days
   NPF_SAVE_FLOWS: true

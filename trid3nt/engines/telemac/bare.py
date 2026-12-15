@@ -17,7 +17,6 @@ from trid3nt_contracts.common import Origin
 from trid3nt.inputs.input import Input, hydrate
 from trid3nt.inputs.slots import BED, CLOUD, DISCHARGE, DOMAIN, EXTENT, LEVEL, LINE, OBSERVE, RAIN, SOIL, WAVE, WEATHER
 from trid3nt.mesh.recipe import GRADE, MAX_EDGE, RESOLUTION
-from trid3nt.mesh.tool import mesh_op, tool
 
 from ...runtime.bare import NATIVE_EPSG, NATIVE_FILES, BareWorkflow, Declared, native_files, native_name
 from ...runtime.fill import MISSING, REJECTED, Fill, Verdict, production
@@ -41,49 +40,6 @@ COUPLING = Input(type=list[dict],
                  desc="Coupled bodies. State module and any required process. The steering filename is optional.").stated()
 
 
-def _channel_mesh(grade: float):
-    return tool.build_mesh(
-        mesher="om2d",
-        kind="unstructured_tri",
-        extent="domain",
-        resolution_m="mesh_resolution_m",
-        ops=[
-            mesh_op("distance_sizing_from_line_function", line_file="rivers",
-                    rate=grade, max_edge_length="mesh_max_edge_m"),
-            mesh_op("set_rim_size"),
-            mesh_op("enforce_mesh_gradation", gradation=grade),
-            mesh_op("delete_boundary_faces"),
-            mesh_op("delete_faces_connected_to_one_face"),
-            mesh_op("make_mesh_boundaries_traversable"),
-            mesh_op("fix_mesh", delete_unused=True),
-            mesh_op("set_bed", source="bed", condition="pit_fill"),
-            mesh_op("set_boundary_roles", runs="domain"),
-        ],
-    )
-
-
-CHANNEL_MESH = _channel_mesh(0.20)
-
-
-def _coast_mesh(obstacle: bool):
-    ops = ([mesh_op("set_obstacle", geometry="footprint")] if obstacle else []) + [
-        mesh_op("feature_sizing_function"),
-        mesh_op("set_rim_size"),
-        mesh_op("enforce_mesh_gradation", **({"gradation": "mesh_grade"} if obstacle else {})),
-        mesh_op("delete_boundary_faces"),
-        mesh_op("delete_faces_connected_to_one_face"),
-        mesh_op("make_mesh_boundaries_traversable"),
-        mesh_op("fix_mesh", delete_unused=True),
-        mesh_op("set_bed", source="bed"),
-        mesh_op("identify_ocean_boundary_sections", depth_threshold="open_depth_threshold_m"),
-    ]
-    return tool.build_mesh(mesher="om2d", kind="unstructured_tri", extent="domain",
-                           resolution_m="mesh_resolution_m", ops=ops)
-
-
-COAST_MESH = _coast_mesh(False)
-HARBOUR_MESH = _coast_mesh(True)
-
 _MODULES = "trid3nt.engines.telemac.modules"
 _WRAPPER = f"{_MODULES}.telemac2d"
 
@@ -99,9 +55,6 @@ VOCABULARY: Mapping[str, str] = MappingProxyType({
     "reference_line": f"{_MODULES}.outputs",
     "drogues": f"{_MODULES}.outputs",
     "streeter_phelps": f"{_MODULES}.streeter_phelps",
-    "CHANNEL_MESH": __name__,
-    "COAST_MESH": __name__,
-    "HARBOUR_MESH": __name__,
     "IncidentWave": f"{_MODULES}.artemis",
     "Column": f"{_MODULES}.telemac3d",
     "VerticalGrid": f"{_MODULES}.telemac3d",

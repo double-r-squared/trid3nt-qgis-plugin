@@ -433,7 +433,7 @@ class ModflowWorkflow(Workflow):
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:
             if self.template.MESH is None:
-                raise DeclarationError("State mesh_recipe or supply a mesh.", error_code="MODFLOW_GRID_UNSTATED")
+                raise DeclarationError("State a mesh recipe or supply a mesh.", error_code="MODFLOW_GRID_UNSTATED")
             await stage("mesh", build_declared_mesh,
                         mesh=await self._recipe(env, self.template.MESH, set()),
                         name=await read(env, domain),

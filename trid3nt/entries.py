@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 from functools import partial
 
-from .entry_rows import DECLARED, FILE_TEMPLATES, LEGACY_SOURCES, ROUTINES
+from .entry_rows import DECLARED, FILE_TEMPLATES, MESH_TEMPLATES, LEGACY_SOURCES, ROUTINES
 from .qgis_headless import registry as qgis_registry
 from .sources.declared import source_rows
 from .tools import ToolRegistry, register_tool
@@ -46,7 +46,7 @@ for _kind, _rows in (("source", LEGACY_SOURCES),
     for _name, _module in _rows:
         CATALOGS[_kind].declare(_name, partial(importlib.import_module, _module))
 
-for _name in (*FILE_TEMPLATES, *DECLARED):
+for _name in (*FILE_TEMPLATES, *MESH_TEMPLATES, *DECLARED):
     CATALOGS["template"].declare(_name, partial(_load_template, _name))
 
 for _row in qgis_registry()["algorithms"]:

@@ -81,7 +81,8 @@ def test_all_templates_registered_in_the_catalog():
     from trid3nt.entries import CATALOGS
 
     reg = CATALOGS["template"]
-    assert set(reg) == EXPECTED_TEMPLATES
+    meshes = {"channel", "coast", "nested_coast", "nested_domain", "triangles"}
+    assert set(reg) == EXPECTED_TEMPLATES | meshes
     assert EXPECTED_TEMPLATES.isdisjoint(_full_registry())
     for name in EXPECTED_TEMPLATES:
         entry = reg[name]

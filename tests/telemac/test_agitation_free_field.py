@@ -71,7 +71,9 @@ def test_a_reflection_without_its_structure_or_the_reverse_refuses(
 
 
 def _recipe(untaken):
-    from trid3nt.engines.telemac.bare import HARBOUR_MESH as MESH
+    from trid3nt.templates import mesh
+
+    MESH = mesh("coast")
 
     env = SimpleNamespace(data={}, run={
         "domain": "domain-uri", "mesh_resolution_m": None, "mesh_grade": 0.2,
@@ -80,8 +82,7 @@ def _recipe(untaken):
     return asyncio.run(_workflow()._recipe(env, MESH, untaken))
 
 
-def test_an_unstated_structure_composes_no_obstacle_op():
+def test_the_coast_recipe_has_no_structure_op():
     with_structure = [op["op"] for op in _recipe(set())["ops"]]
     free_field = [op["op"] for op in _recipe({"footprint"})["ops"]]
-    assert "set_obstacle" in with_structure
-    assert free_field == [fn for fn in with_structure if fn != "set_obstacle"]
+    assert free_field == with_structure

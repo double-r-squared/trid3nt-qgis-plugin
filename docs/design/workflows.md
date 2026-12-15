@@ -1,6 +1,6 @@
 # Workflows - a template over one engine module
 
-A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. Wave and 3D templates use their engine interfaces and named coastal mesh recipes; the steering filename is a stated run value and the TELEMAC-3D interface uses its horizontal-level count as the sensitivity lever. The GeoClaw tsunami and storm-surge templates are values over the GeoClaw interface: named grid recipes, and the tidal datum and the rupture's rise shape as stated values. The bare interface owns the input types,
+A template supplies default values for one engine module. River templates state their searches, deck values and output reads in one yaml; TELEMAC owns their input rows, oil presets and oxygen-profile output builder. Mesh templates declare a mesher and its ordered recipe in `templates/meshes/`; model templates select one through `mesh: {template: name}` and may state operation arguments under `values`. Wave and 3D templates use their engine interfaces and named coastal mesh recipes; the steering filename is a stated run value and the TELEMAC-3D interface uses its horizontal-level count as the sensitivity lever. The GeoClaw tsunami and storm-surge templates are values over the GeoClaw interface: named grid recipes, and the tidal datum and the rupture's rise shape as stated values. The bare interface owns the input types,
 coercions, measurements and presets used by its pieces. A value script assigns searches, native keywords and output reads on that interface. The library loads the script as a namespace
 for the engine workflow and reads its routing prose and queries from the adjacent YAML file. A FILL puts a value
 into each input, which ACCEPTS it or REJECTS it naming the remedy; a READY fill
@@ -28,6 +28,16 @@ bounds the reach request. NHD waterbody polygons and complete watershed delineat
 own boundary into the run.
 
 ## Data chains in the SDK
+
+A mesh template opens as `c.mesh(name)` and its operations are written as one
+`.pipe` per line. Piping an existing operation updates its arguments; a new
+operation is inserted at its declared phase. Planning folds appended mesh
+assignments into that chain, preserving written order after generation.
+Template search includes model and mesh declarations. When scoped to a model,
+it returns mesh templates of kinds the model accepts. A mesh rank resolves from
+the case's last template search and is written as its name and rank comment.
+`m.mesh.find(query)` searches the selected mesher's operations; its `pipe(k)`
+chooses a ranked operation and writes its name and rank on the mesh chain.
 
 A case script can assign a deferred data chain to an input. The template supplies
 the recipe, the case script holds the editable declarations, and the lock records
@@ -237,9 +247,11 @@ conditional primitive, only the seams the parts already ride. A coupled body
 whose `given` inputs all hold nothing states nothing (an unstated decaying
 substance leaves the dye conservative); a world measurement (`Measured`) whose
 `value` input holds nothing is not taken, and what is set on it is not composed
-either - the mesh op whose `geometry` names it, the profile read `along` it (an
-unstated structure leaves the harbour free-field: no obstacle, no reflecting
-face, no transect). A value whose meaning is the part's - a structure's
+either - the profile read `along` it. A stated harbour structure is buffered
+when it is a line, then subtracted from the water domain before meshing. Its
+outline is shoreline and its boundary nodes carry the stated reflection. An
+unstated structure leaves the harbour free-field: no cut, reflecting face or
+transect. A value whose meaning is the part's - a structure's
 reflection coefficient - is stated with that part and only with it, and the
 author that reads both refuses either alone by name. Composing a part from an
 ad hoc script that edits the composition, beyond the parts a template declares,

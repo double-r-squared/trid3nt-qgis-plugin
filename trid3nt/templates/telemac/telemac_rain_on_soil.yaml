@@ -71,8 +71,7 @@ values:
     find:
       data_class: precipitation series
   mesh_max_edge_m: 300.0
-  mesh_recipe:
-    CHANNEL_MESH: null
+  mesh: {template: channel}
   GEOMETRY_FILE: rog.slf
   BOUNDARY_CONDITIONS_FILE: rog.cli
   RESULTS_FILE: r2d_rog.slf

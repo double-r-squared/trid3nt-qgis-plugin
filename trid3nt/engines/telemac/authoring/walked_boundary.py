@@ -97,6 +97,25 @@ def _segments_utm(polylines: Sequence[Any], utm_epsg: int) -> list[list[float]]:
     return out
 
 
+def _structure_lines(drawn: Any) -> tuple[list, list]:
+    """Read line structures and polygon boundaries in the same coordinates."""
+    from trid3nt.inputs.geometry import flatten_geometries
+
+    lines, rings = [], []
+    for geometry in flatten_geometries(drawn.features):
+        kind, coords = geometry.get("type"), geometry.get("coordinates")
+        if kind == "LineString":
+            lines.append(coords)
+        elif kind == "MultiLineString":
+            lines.extend(coords)
+        elif kind == "Polygon":
+            rings.extend(coords)
+        elif kind == "MultiPolygon":
+            rings.extend(ring for polygon in coords for ring in polygon)
+    return ([line for line in lines if len(line) >= 2],
+            [ring for ring in rings if len(ring) >= 2])
+
+
 def _refuse_unpaired_reflection(structure: Any, reflection_coef: Any) -> None:
     if structure is not None and reflection_coef is None:
         raise TelemacError(
@@ -130,7 +149,7 @@ async def settle_harbour(
 
     A mesh naming no liquid boundary refuses; with no structure the field is free.
     """
-    from trid3nt.inputs.shape import polylines as _lines, shape
+    from trid3nt.inputs.shape import shape
 
     _refuse_unpaired_reflection(structure, reflection_coef)
 
@@ -147,17 +166,22 @@ async def settle_harbour(
 
     drawn = await asyncio.to_thread(
         shape, structure, label="structure", code="ARTEMIS_STRUCTURE_INVALID")
-    polylines = (_lines(drawn, label="structure", code="ARTEMIS_STRUCTURE_INVALID")
-                 if drawn is not None else [])
+    polylines, rings = _structure_lines(drawn) if drawn is not None else ([], [])
+    if drawn is not None and not (polylines or rings):
+        raise TelemacError("The structure carries no line or polygon boundary.",
+                           error_code="ARTEMIS_STRUCTURE_INVALID")
     segments = await asyncio.to_thread(
         _segments_utm, polylines, utm_epsg) if polylines else []
-    # The structure footprint is the centreline buffered by half the declared width, the outline the
-    # mesher punched with. Boundary nodes are measured against that outline plus the mesh's own edge:
+    ring_segments = await asyncio.to_thread(
+        _segments_utm, rings, utm_epsg) if rings else []
+    # A line footprint is the centreline buffered by half the declared width. Boundary nodes are
+    # measured against that outline plus the mesh's own edge:
     # relaxation places nodes on a locked outline only to within the edge (e.g. one population at 9-11 m
     # off a 20 m structure), so an exact-equality cut would split it. A structure face wins a contested
     # node: an incident-wave barrier would radiate the sheltering away from the lee.
     band_m = float(structure_width_m) / 2.0 + float(facts["mesh_size_m"])
     on_structure = set(_nodes_near(segments, points_utm, boundary_nodes, band_m))
+    on_structure.update(_nodes_near(ring_segments, points_utm, boundary_nodes, float(facts["mesh_size_m"])))
     structure_nodes, open_nodes = _settled_walk(
         boundary_nodes, on_structure, set(open_nodes) - on_structure)
 
@@ -179,7 +203,7 @@ async def settle_harbour(
         "cli_text": cli_text,
         "open_nodes": open_nodes,
         "structure_nodes": structure_nodes,
-        "structure_segments": [[float(v) for v in seg] for seg in segments],
+        "structure_segments": [[float(v) for v in seg] for seg in segments + ring_segments],
         "boundary_nodes": len(boundary_nodes),
         "open_boundary_nodes": len(open_nodes),
         "structure_boundary_nodes": len(structure_nodes),

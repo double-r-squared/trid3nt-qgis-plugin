@@ -15,7 +15,7 @@ from typing import Any
 
 from .shape import polygons, polylines, shape
 
-__all__ = ["StructureError", "structure", "transect"]
+__all__ = ["StructureError", "buffer", "transect"]
 
 logger = logging.getLogger("trid3nt.inputs.structure")
 
@@ -33,7 +33,7 @@ class StructureError(RuntimeError):
         self.error_code = error_code
 
 
-def structure(value: Any, *, width_m: Any, asked: str = "the structure",
+def buffer(value: Any, *, width_m: Any, asked: str = "the structure",
               label: str = "structure", code: str = _CODE) -> dict[str, Any]:
     """THE ingestion: a drawn line, a mapped structure or a polygon -> a footprint.
 

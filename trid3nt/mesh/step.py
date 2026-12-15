@@ -38,7 +38,8 @@ _NAMING = frozenset({"name", "label", "layer_id", "title"})
 
 async def build_declared_mesh(*, mesh: dict[str, Any], name: Any = None,
                               fresh: bool = False,
-                              solve_estimate: Any = None) -> dict[str, Any]:
+                              solve_estimate: Any = None,
+                              resolution_name: str = "mesh_resolution_m") -> dict[str, Any]:
     """The mesh a solve runs on -> the accepted mesh's record, with its ``key``.
 
     One KEPT under this recipe's content key is reused unless ``fresh``;
@@ -62,18 +63,38 @@ async def build_declared_mesh(*, mesh: dict[str, Any], name: Any = None,
             journal_note(f"the mesh kept under content key {key} is reused, "
                          f"built by run {builder}: nothing the mesher reads has "
                          "changed")
-            return {**mesh_record(art), "key": key, "reused": True,
+            _warn_dropped(art, resolution_name)
+            return {**mesh_record(art), "resolution_name": resolution_name, "key": key, "reused": True,
                     "built_by": run}
     recipe = recipe_from_plan_value(mesh)
     session = await asyncio.to_thread(
         MeshSession, recipe, case_id=current_turn_case(),
         name=_session_name(name, recipe.mesher), solve_estimate=solve_estimate)
     art = await gate_mesh_build(session, tool_name=GATE_LABEL)
+    _warn_dropped(art, resolution_name)
     logger.info("mesh accepted: %s -> %d nodes / %d elements, min edge %s m",
                 art.mesh_id, art.node_count, art.element_count,
                 measured_min_edge_m(art))
     await asyncio.to_thread(_mesh_coverage, recipe.extent, art)
-    return {**mesh_record(art), "key": key}
+    return {**mesh_record(art), "resolution_name": resolution_name, "key": key}
+
+
+def dropped_caution(artifact: Any, resolution_name: str):
+    from trid3nt.inputs.review import Caution
+
+    count = int((getattr(artifact, "probes", None) or {}).get("dropped_polygons", 0))
+    if not count:
+        return None
+    return Caution(f"The mesh could not resolve {count} polygon feature(s).",
+                   f"Raise or lower {resolution_name} to adjust the finest edge.")
+
+
+def _warn_dropped(artifact: Any, resolution_name: str) -> None:
+    from trid3nt.inputs.review import warn
+
+    caution = dropped_caution(artifact, resolution_name)
+    if caution is not None:
+        warn(caution.text, caution.hint)
 
 
 def mesh_key(recipe: Mapping[str, Any]) -> str:

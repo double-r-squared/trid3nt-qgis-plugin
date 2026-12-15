@@ -36,9 +36,7 @@ __all__ = [
     "resolve_op",
 ]
 
-#: The two phases an op can run in. Which one an op is in is DERIVED from the
-#: namespace it was registered in - the caller never says it, and a namespace
-#: that spans both would make the derivation a guess.
+#: Driver execution groups, derived from the declared operation phase.
 PRE = "pre"
 POST = "post"
 
@@ -133,11 +131,11 @@ class OpNamespace:
     names: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.phase not in (PRE, POST):
+        if self.phase not in ("sizing", "lattice", "generation", "clean", "attach"):
             raise MeshToolError(
                 "MESH_NAMESPACE_PHASE",
                 f"namespace {self.origin!r} declares phase {self.phase!r}; a "
-                f"namespace runs in {PRE!r} or {POST!r}.")
+                "namespace declares sizing, lattice, generation, clean or attach.")
         if self.module is None and not self.names:
             raise MeshToolError(
                 "MESH_NAMESPACE_EMPTY",
@@ -170,7 +168,7 @@ def _shared_primitives() -> tuple[OpNamespace, ...]:
     # written against :class:`Mesh`, which is declared here.
     from trid3nt.mesh.shared import primitives
 
-    return (OpNamespace(origin="primitives", phase=POST, module=primitives),)
+    return (OpNamespace(origin="primitives", phase="attach", module=primitives),)
 
 
 @dataclass(frozen=True)
@@ -241,7 +239,8 @@ def bind_ops(mesher: "Mesher",
                     "runs it binds them against the real signature")
         else:
             _bind_signature(mesher, op, fn)
-        bound.append(BoundOp(op=op, origin=space.origin, phase=space.phase,
+        phase = PRE if space.phase in ("sizing", "lattice", "generation") else POST
+        bound.append(BoundOp(op=op, origin=space.origin, phase=phase,
                              fn=fn, note=note))
     return tuple(bound)
 

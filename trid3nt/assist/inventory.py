@@ -137,6 +137,11 @@ def _source_node(name: str) -> Node:
 
 def _template_node(name: str) -> Node:
     from trid3nt.templates import get
+    from trid3nt.entry_rows import MESH_TEMPLATES
+
+    if name in MESH_TEMPLATES:
+        from trid3nt.entries import CATALOGS
+        return Node(name, "template", help=inspect.getdoc(CATALOGS["template"][name].fn) or "")
 
     entry = get(name)
     workflow = getattr(getattr(entry, "fn", None), "workflow", None)

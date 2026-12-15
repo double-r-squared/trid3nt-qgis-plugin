@@ -22,10 +22,6 @@ from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.mesh.meshers import MeshToolError
 
 
-#: How wide the finest-edge band around an obstacle outline is, in units of that
-#: finest edge. One edge is the narrowest band a triangle can actually resolve.
-_OBSTACLE_BAND_EDGES = 1.0
-
 #: The parameters a recipe writes in METRES and the library reads in degrees.
 #: The library works in DEGREES at the domain's own latitude and everything above
 #: it works in metres, so these are converted here whether the author stated them
@@ -140,35 +136,6 @@ def _thin(points: np.ndarray, spacing: float) -> np.ndarray:
     return np.asarray(kept, dtype=np.int64)
 
 
-class _Holes(om.Domain):
-    """The obstacle union as an oceanmesh domain: a signed distance in degrees.
-
-    Being a ``Domain`` is what lets ``om.Difference`` subtract it."""
-
-    def __init__(self, geoms, step: float, bbox) -> None:
-        self.union = unary_union(geoms)
-        pts: list[tuple[float, float]] = []
-        for geom in geoms:
-            for ring in _outline_coords(geom):
-                pts.extend(_resample(ring, step))
-        # Thinned to HALF the finest edge, not to it: a breakline is followed
-        # exactly, and locking its vertices no closer than the finest edge cost
-        # measured conformal accuracy (an outline vertex 33 m from the nearest
-        # node at a 20 m ask, against 23 m at half). The edges along a punched
-        # outline therefore run under the size word by design - they are the cut
-        # the author asked for, not the rim the ask sizes.
-        raw = np.asarray(pts, dtype=float)
-        self.outline = raw[_thin(raw, 0.5 * step)]
-        self.tree = cKDTree(self.outline)
-        super().__init__(bbox, self.signed)
-
-    def signed(self, x: np.ndarray) -> np.ndarray:
-        xq = np.nan_to_num(np.asarray(x, dtype=float), nan=1.0e9)
-        d, _ = self.tree.query(xq, k=1)
-        inside = contains_xy(self.union, xq[:, 0], xq[:, 1])
-        return np.where(inside, -d, d)
-
-
 # The domain is a POLYGON and ``om.Shoreline`` cannot be it: that class meshes
 # only water touching the region boundary and cannot mesh a fully enclosed
 # interior, so the signed distance is measured against the polygon's own
@@ -243,6 +210,51 @@ def _stacked(parts) -> np.ndarray:
     return np.vstack(usable) if usable else np.empty((0, 2), dtype=float)
 
 
+def _dropped_polygons(path: str, points: np.ndarray, cells: np.ndarray, edge: float) -> int:
+    """Count input polygon features missing or narrower than the mesh edge."""
+    from shapely.geometry import Polygon
+    from trid3nt.mesh.shared.nodes import boundary_contours
+
+    doc = json.load(open(path))
+    geometries = _load_geoms(path)
+    parts = [part for geometry in geometries for part in
+             (geometry.geoms if geometry.geom_type == "MultiPolygon" else [geometry])]
+    cuts = [_shape(item) for item in doc.get("mesh_cuts", ())]
+    actual = Polygon()
+    for ring in boundary_contours(cells):
+        polygon = Polygon(points[np.asarray(ring, dtype=np.int64)]).buffer(0)
+        actual = actual.symmetric_difference(polygon)
+
+    def narrow(polygon) -> bool:
+        rectangle = polygon.minimum_rotated_rectangle
+        if rectangle.geom_type != "Polygon":
+            return True
+        coords = list(rectangle.exterior.coords)
+        return min(math.dist(a, b) for a, b in zip(coords, coords[1:])) < edge
+
+    count = 0
+    represented = actual.boundary.buffer(edge)
+    cut_boundaries = unary_union(cuts).buffer(edge) if cuts else None
+    for part in parts:
+        missing_part = actual.intersection(part).area <= 0.0
+        missing_edge = part.exterior.difference(represented)
+        if cut_boundaries is not None:
+            missing_edge = missing_edge.difference(cut_boundaries)
+        if narrow(part) or missing_part or not missing_edge.is_empty:
+            count += 1
+        for ring in part.interiors:
+            island = Polygon(ring)
+            if any(cut.covers(island.representative_point()) for cut in cuts):
+                continue
+            missing_ring = not island.boundary.difference(represented).is_empty
+            if narrow(island) or missing_part or missing_ring or actual.covers(island.representative_point()):
+                count += 1
+    for cut in cuts:
+        if narrow(cut) or actual.covers(cut.representative_point()) or not actual.intersects(cut.buffer(edge)):
+            count += 1
+    return count
+
+
 def _shore_points(points: np.ndarray, open_faces) -> np.ndarray:
     """One walked ring, minus each open run's own stretch of it.
 
@@ -273,7 +285,7 @@ def _arc(size: int, start: int, end: int) -> list[int]:
 
 
 class _Build:
-    """What the pre ops act on: the domain, the sizing stack, the obstacles.
+    """What the pre ops act on: the domain, the sizing stack.
 
     A sizing SOURCE pushes onto the stack; a TRANSFORM consumes and replaces it."""
 
@@ -288,8 +300,6 @@ class _Build:
         self.active: list[str] = []
         self.threaded: dict[str, dict] = {}
         self.sizing: list = []
-        self.holes = None
-        self.hole_geoms: list = []
         self.rim = np.empty((0, 2), dtype=float)
         self.rim_walk = np.empty(0, dtype=np.int64)
         self.rim_target = None
@@ -339,52 +349,22 @@ class _Build:
                                    % len(self.sizing))
             return combined
         self.active.append("uniform(min_edge)")
-        holes = self.holes
         min_deg, max_deg = self.min_deg, self.max_deg
 
         def uniform(x: np.ndarray) -> np.ndarray:
             xq = np.nan_to_num(np.asarray(x, dtype=float), nan=1.0e9)
             h = np.full(xq.shape[0], min_deg)
-            if holes is not None:
-                near = np.abs(holes.signed(xq))
-                h = np.where(near <= _OBSTACLE_BAND_EDGES * min_deg, min_deg, h)
             return np.clip(h, min_deg, max_deg)
 
         return uniform
 
     def domain(self):
-        """The domain ``generate_mesh`` cuts from, obstacles subtracted."""
-        if self.holes is None:
-            return self.sdf
-        return om.Difference([self.sdf, self.holes])
+        """The domain ``generate_mesh`` cuts from."""
+        return self.sdf
 
     def pfix(self) -> np.ndarray:
-        """The outline vertices DistMesh locks, inside the domain only.
-
-        A vertex outside the domain would pin a node the domain excludes."""
-        locked = [self.rim]
-        if self.holes is not None:
-            outline = self.holes.outline
-            locked.append(outline[self.sdf.eval(outline) < 0.0])
-        stacked = np.vstack(locked) if any(a.shape[0] for a in locked) \
-            else np.empty((0, 2), dtype=float)
-        return stacked
-
-
-def set_obstacle(build: _Build, geometry: str, constrain: bool = True) -> None:
-    """Punch a geometry out of the domain and lock its outline into the mesh.
-
-    The band around the outline is SEEDED at the finest edge, and no wider."""
-    build.hole_geoms.extend(_load_geoms(geometry))
-    build.holes = _Holes(build.hole_geoms, build.min_deg, build.bbox)
-    if not constrain:
-        build.holes.outline = np.empty((0, 2), dtype=float)
-    grid = build.combined()
-    if grid is not None and hasattr(grid, "create_grid"):
-        _seed(grid, build, lambda flat: np.abs(build.holes.signed(flat))
-              <= _OBSTACLE_BAND_EDGES * build.min_deg, build.min_deg)
-    build.active.append("obstacle(%d part(s),constrain=%s)"
-                        % (len(build.hole_geoms), bool(constrain)))
+        """The rim vertices DistMesh locks."""
+        return self.rim
 
 
 def set_region_size(build: _Build, geometry: str, edge_length_m: float) -> None:
@@ -491,8 +471,7 @@ def _seed(grid, build: _Build, inside, target: float) -> None:
     grid.build_interpolant()
 
 
-_PRIMITIVES = {"set_obstacle": set_obstacle,
-               "set_region_size": set_region_size,
+_PRIMITIVES = {"set_region_size": set_region_size,
                "set_rim_size": set_rim_size}
 
 
@@ -647,7 +626,12 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
         ((tri[:, 1] - tri[:, 0]) ** 2).sum(1),
         ((tri[:, 2] - tri[:, 1]) ** 2).sum(1),
         ((tri[:, 0] - tri[:, 2]) ** 2).sum(1)])) * build.mpd
+    from trid3nt.mesh.meshers.om2d import _clean_once
+
+    accepted_points, accepted_cells, _ = _clean_once(points, cells)
+    dropped = _dropped_polygons(cfg["domain_geojson"], accepted_points, accepted_cells, build.min_deg)
     stats = {
+        "dropped_polygons": dropped,
         "rim_edge_length_m": _rim_edges(points, cells, build),
         "engine": "oceanmesh(CHLNDDEV OceanMesh2D port) v%s"
                   % getattr(om, "__version__", "?"),

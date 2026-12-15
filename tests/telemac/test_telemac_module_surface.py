@@ -760,7 +760,9 @@ def test_every_open_water_recipe_sizes_the_domain_rim_it_meshes():
     AOI's box is not one, so an undeclared rim comes back an order of magnitude past
     the size word. The op runs after the sizing and before the gradation."""
     from trid3nt.mesh.tool import recipe_plan_value
-    from trid3nt.engines.telemac.bare import HARBOUR_MESH as HARBOUR
+    from trid3nt.templates import mesh
+
+    HARBOUR = mesh("coast")
 
     for recipe in (HARBOUR,):
         ops = [op["op"] for op in recipe_plan_value(recipe)["ops"]]

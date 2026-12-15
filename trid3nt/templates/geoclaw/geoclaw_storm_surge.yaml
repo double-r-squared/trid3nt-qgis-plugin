@@ -19,8 +19,7 @@ values:
   sea_level_datum:
     value: MHW
     reason: the tidal datum the sea stands at when the storm is far away, measured at the seed on the run's frame
-  mesh_recipe:
-    STORM_SURGE_MESH: null
+  mesh: {template: nested_domain}
   CLAW_NUM_AUX:
     value: 7
     reason: 3 shallow, 1 friction, 3 storm fields

@@ -13,7 +13,6 @@ from trid3nt_contracts import new_ulid
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.point import Point
 from trid3nt.inputs.slots import BED, DOMAIN, EXTENT
-from trid3nt.mesh.tool import mesh_op, tool
 from trid3nt.runtime.match import Need, match, sources_with_coverage
 
 from ...runtime.bare import NATIVE_FILES, BareWorkflow, Declared, native_files
@@ -28,32 +27,7 @@ from .workflow import _DISPATCH as _DISPATCH, GeoclawWorkflow, fill_sheet, publi
 VERTICAL_FRAME = Input(type=str, desc="The datum the stated topography and water levels are measured on.").stated()
 
 
-def _grid(ratios: list[int], regions: list) -> object:
-    """The level-1 grid over ``extent`` refined by ``ratios`` per finer level, flagged by ``regions``."""
-    return tool.build_mesh(mesher="claw_grid", kind="amr_grid", extent="extent", resolution_m="level1_cell_m",
-                           build={"refinement_ratios": ratios}, ops=regions)
-
-
-#: Seven levels, 4' -> 2' -> 24" -> 12" -> 6" -> 3" -> 1": the whole grid to level 2, the rupture's sea at level 4
-#: while it moves, the sea to the coast to level 4, and the coast at the finest level from t = 0. The source sea
-#: stays refined for 10 s of a static rupture, or until a stated kinematic rupture ends.
-TSUNAMI_MESH = _grid([2, 5, 2, 2, 2, 3], [
-    mesh_op("flagregion", name="Region_domain", minlevel=1, maxlevel=2, t1=0.0, t2=1.0e9, extent="extent"),
-    mesh_op("flagregion", name="Region_dtopo", minlevel=4, maxlevel=4, t1=0.0, t2=10.0, extent="source",
-            with_rupture=True),
-    mesh_op("flagregion", name="Region_12sec", minlevel=3, maxlevel=4, t1=10.0, t2=1.0e9, extent="approach"),
-    mesh_op("flagregion", name="Region_coast", minlevel=7, maxlevel=7, t1=0.0, t2=1.0e9, extent="domain"),
-])
-
-#: Five levels: every level but the finest may be flagged anywhere (by the wave, the speed, the wind and the
-#: distance from the eye), and the coast is held at the finest from the first instant.
-STORM_SURGE_MESH = _grid([2, 2, 2, 6], [
-    mesh_op("flagregion", name="Region_domain", minlevel=1, maxlevel=4, t1=-1.0e9, t2=1.0e9, extent="extent"),
-    mesh_op("flagregion", name="Region_coast", minlevel=5, maxlevel=5, t1=-1.0e9, t2=1.0e9, extent="domain"),
-])
-
-#: Where each name a template document may call or assign is imported from.
-VOCABULARY: Mapping[str, str] = MappingProxyType({"TSUNAMI_MESH": __name__, "STORM_SURGE_MESH": __name__})
+VOCABULARY: Mapping[str, str] = MappingProxyType({})
 
 _SEED = Input(name="seed", type=Point, desc=(
     "A point on the water off the coast: where the vertical datum offset is measured and where the "

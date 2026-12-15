@@ -374,13 +374,15 @@ class Workflow:
         """The mesh ask with every input it names read off the run: the extent,
         a resolution stated as a name, and each op argument that takes one.
         An op set on a measurement the run did not take is not composed."""
-        from trid3nt.mesh.recipe import recipe_plan_value, takes_name
+        from trid3nt.mesh.recipe import RESOLUTION, recipe_plan_value, takes_name
         from trid3nt.runtime.fill import read
 
         asked = recipe_plan_value(recipe)
         for key in ("extent", "resolution_m"):
             if isinstance(asked[key], str):
                 asked[key] = await read(env, asked[key])
+        if asked["resolution_m"] is not None:
+            RESOLUTION.validate(asked["resolution_m"], name="mesh_resolution_m")
         composed = []
         for op, entry in zip(recipe.ops, asked["ops"]):
             if _names_untaken(op.kwargs.get("geometry"), untaken):
@@ -388,6 +390,9 @@ class Workflow:
             entry["kwargs"] = {
                 key: await read(env, value) if takes_name(recipe, op, key)
                 else value for key, value in entry["kwargs"].items()}
+            for key in ("min_edge_length", "min_edgelength"):
+                if key in entry["kwargs"]:
+                    RESOLUTION.validate(entry["kwargs"][key], name=key)
             composed.append(entry)
         asked["ops"] = composed
         return asked

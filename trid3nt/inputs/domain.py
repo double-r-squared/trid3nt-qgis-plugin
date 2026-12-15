@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -18,7 +18,7 @@ from .boundary import RUN_TYPES, WALL, BoundaryRun, boundary_runs
 from .geometry import flatten_geometries, read_geometry_doc, source_uri
 from .user_input import EmptyResultError, UserInputError, lonlat_bbox, polygon_ring
 
-__all__ = ["REACH_FETCH", "Domain", "above_on", "domain", "domain_ring", "flowline_ids", "kind_under",
+__all__ = ["REACH_FETCH", "Domain", "above_on", "difference", "domain", "domain_ring", "flowline_ids", "kind_under",
            "measured_footprint", "needs_beside", "place_kind", "walked_bbox"]
 
 logger = logging.getLogger("trid3nt.inputs.domain")
@@ -67,6 +67,7 @@ class Domain:
     #: - a reach's centerline, a catchment's snapped outlet. A drawn outline
     #: carries none.
     companions: Mapping[str, dict[str, Any]] = field(default_factory=dict)
+    cuts: tuple[dict[str, Any], ...] = ()
 
     def __getattr__(self, name: str) -> Any:
         """A named companion geometry, read as an attribute of the domain.
@@ -107,7 +108,7 @@ class Domain:
         """This domain as the one collection every geometry reader opens.
 
         WHOLE (polygon, runs, companions), so the round trip back through ``domain`` is lossless."""
-        return {"type": "FeatureCollection", "features": [
+        return {"type": "FeatureCollection", **({"mesh_cuts": list(self.cuts)} if self.cuts else {}), "features": [
             {"type": "Feature", "properties": {"role": "domain", "part": "domain",
                                                "name": self.name},
              "geometry": dict(self.geometry)},
@@ -260,6 +261,22 @@ def domain(value: Any, *, label: str = "domain", code: str = _CODE,
     return Domain(_closed(ring or []))
 
 
+def difference(value: Domain, cut: Any) -> Domain:
+    """Subtract polygon geometry from a domain, preserving its named boundary runs."""
+    from shapely.geometry import mapping, shape as as_shape
+    from shapely.ops import unary_union
+
+    shapes = [as_shape(g) for g in flatten_geometries(cut)]
+    original = as_shape(value.geometry)
+    removed = original.intersection(unary_union(shapes))
+    result = original.difference(removed)
+    if result.is_empty or result.geom_type not in ("Polygon", "MultiPolygon"):
+        raise UserInputError("The difference leaves no polygon domain.", code=_CODE)
+    cuts = tuple(mapping(part) for part in getattr(removed, "geoms", [removed])
+                 if part.geom_type == "Polygon" and not part.is_empty)
+    return replace(value, geometry=mapping(result), uri=None, cuts=(*value.cuts, *cuts))
+
+
 def measured_footprint(raster: Any, *, label: str = "domain",
                        code: str = _CODE) -> dict[str, Any]:
     """Where a raster ACTUALLY measured anything, as one polygon in EPSG:4326.
@@ -317,7 +334,8 @@ def _carried_by(doc: Any, name: str | None, uri: str | None,
                 f"the {label} produced by {uri} holds no water inside the box it was searched in.", code=code)
     if polygons:
         return Domain(_one_polygon(polygons), name, uri,
-                      stated or _prescribed(doc, label, code), _companions(doc))
+                      stated or _prescribed(doc, label, code), _companions(doc),
+                      tuple(doc.get("mesh_cuts", ())) if isinstance(doc, Mapping) else ())
     if not any(str(g.get("type")) in ("LineString", "MultiLineString")
                for g in geometries):
         if not geometries:

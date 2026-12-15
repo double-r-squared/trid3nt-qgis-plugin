@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import functools
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -106,8 +107,60 @@ def _case_link(name: str):
         return namespace.get(name)
     if len(parts) == 2 and parts[0] == "m" and parts[1].isidentifier():
         model = namespace.get("m")
+        if model is not None and parts[1] == "mesh":
+            return model.mesh
         return model._chains.get(parts[1]) if model is not None else None
     raise DeclarationError("Name an input variable or model slot.", error_code="SEARCH_CONTEXT")
+
+
+def _template_model(context: dict[str, Any]):
+    from trid3nt.workspace.model import Model
+    from trid3nt.workspace.case import _BOUND
+    from trid3nt.assist.source import Source
+
+    stated = context.get("on")
+    if isinstance(stated, Model):
+        return stated
+    if stated is not None and stated not in ("m", "m.mesh"):
+        raise DeclarationError("Template context names the model m.", error_code="SEARCH_CONTEXT")
+    held = _BOUND.get()
+    if held is None:
+        if stated is not None:
+            raise DeclarationError("Open a case to name a model.", error_code="SEARCH_CONTEXT")
+        return None
+    path = held[0].root / "case.py"
+    if not path.exists():
+        return None
+    import ast
+
+    body = path.read_bytes()
+    tree = ast.parse(body)
+    index = next((i for i, stmt in enumerate(tree.body)
+                  if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+                  and isinstance(stmt.targets[0], ast.Name) and stmt.targets[0].id == "m"), None)
+    if index is None:
+        if stated is not None:
+            raise DeclarationError("The case has no model m.", error_code="SEARCH_CONTEXT")
+        return None
+    tree.body = tree.body[:index + 1]
+    declaration = ast.unparse(tree).encode()
+    try:
+        return Source(path, declaration, declaration).model()
+    except DeclarationError as error:
+        if stated is None and error.error_code == "CASE_CHOICE_RANK":
+            return None
+        raise
+
+
+def _mesh_kinds(model: Any) -> set[str]:
+    from trid3nt.inputs.slots import MESH
+
+    rows = [row for row in model._workflow.inputs if row.slot is MESH]
+    kinds = {kind for row in rows for kind in row.coercion.get("kinds", ())}
+    recipe = getattr(model._workflow.template, "MESH", None)
+    if not kinds and recipe is not None:
+        kinds.add(recipe.kind)
+    return kinds
 
 
 class Found(list):
@@ -120,6 +173,30 @@ class Found(list):
     context: dict[str, Any]
 
 
+@functools.lru_cache(maxsize=None)
+def _mesh_index(mesher: str):
+    import yaml
+    from pathlib import Path
+    from trid3nt.mesh.meshers import get_mesher, op_names
+    from .retrieval import _assemble
+
+    path = Path(__file__).resolve().parents[1] / "mesh/meshers/om2d_discovery.yaml"
+    corpus = yaml.safe_load(path.read_text())
+    names = sorted(set(op_names(get_mesher(mesher))) & set(corpus))
+    summaries = [corpus[name]["summary"] for name in names]
+    queries = [corpus[name]["queries"] for name in names]
+    index = _assemble(names, summaries, queries,
+                      ["\n".join([name, summary, *qs]) for name, summary, qs in zip(names, summaries, queries)])
+    return names, summaries, queries, index
+
+
+def _mesh_operations(query: str, chain: Any) -> list[dict[str, Any]]:
+    names, summaries, queries, index = _mesh_index(chain.recipe.mesher)
+    return [{"name": names[i], "what": summaries[i], "ready": True, "needs": [],
+             "why": _match_synthetic_queries(query, queries[i]), "mesh_operation": True}
+            for i, _ in ranked_docs(query, index)]
+
+
 def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limit: int = 8) -> Found:
     """Return ranked entries in one kind, optionally scoped by place, time, module or input port. A bound case
     remembers the search under its next handle ``q<n>``, never reused."""
@@ -130,7 +207,14 @@ def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limi
         return []
     if type(limit) is not int or limit < 1:
         raise DeclarationError("Search limit must be a positive integer.", error_code="SEARCH_LIMIT")
-    if kind == "source":
+    mesh_scope = context.get("on") if kind == "algorithms" else None
+    if isinstance(mesh_scope, str) and mesh_scope == "m.mesh":
+        mesh_scope = _case_link(mesh_scope)
+    from trid3nt.mesh.recipe import MeshChain
+
+    if isinstance(mesh_scope, MeshChain):
+        found = _mesh_operations(query, mesh_scope)
+    elif kind == "source":
         found = _sources(query, context, limit)
     elif kind in {"settings", "keywords"}:
         from trid3nt.tools.meta.describe_keywords.describe_keywords import (
@@ -155,6 +239,12 @@ def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limi
     else:
         kinds = ("template",) if kind == "templates" else ("routine", "qgis")
         allowed = None
+        if kind == "templates" and (model := _template_model(context)) is not None:
+            from trid3nt.entry_rows import MESH_TEMPLATES
+            from trid3nt.templates import document
+
+            accepted = _mesh_kinds(model)
+            allowed = {name for name in MESH_TEMPLATES if document(name).values.get("kind") in accepted}
         if kind == "algorithms" and "on" in context:
             from trid3nt.assist.connections import Need, candidates, link_port
             from trid3nt.assist.ports import Port

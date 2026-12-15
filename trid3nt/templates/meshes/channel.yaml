@@ -1,0 +1,39 @@
+mesher: om2d
+values:
+  kind: unstructured_tri
+  extent:
+    ref: domain
+  resolution_m:
+    ref: mesh_resolution_m
+pipe:
+- distance_sizing_from_line_function:
+    line_file:
+      ref: rivers
+    rate: 0.2
+    max_edge_length:
+      ref: mesh_max_edge_m
+- set_rim_size: {}
+- enforce_mesh_gradation:
+    gradation: 0.2
+- delete_boundary_faces: {}
+- delete_faces_connected_to_one_face: {}
+- make_mesh_boundaries_traversable: {}
+- fix_mesh:
+    delete_unused: true
+- set_bed:
+    source:
+      ref: bed
+    condition: pit_fill
+- set_boundary_roles:
+    runs:
+      ref: domain
+search:
+  summary: Triangular domain mesh refined near river lines.
+  routing: Size triangles by distance from the river network, constrain the rim and
+    attach bed elevations and declared boundary roles.
+  returns: A graded unstructured triangular mesh for a channel-shaped or watershed
+    domain.
+  queries:
+  - mesh a river network with finer triangles near channels
+  - graded triangle mesh around river lines
+  - refine catchment elements toward the drainage network

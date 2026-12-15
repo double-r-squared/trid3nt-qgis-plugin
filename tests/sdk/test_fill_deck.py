@@ -226,7 +226,7 @@ def test_template_copy_preserves_source_deck_and_catalog(monkeypatch, tmp_path):
     _planned(monkeypatch)
     _, original = _template_source(monkeypatch, tmp_path)
     registered = dict(CATALOGS["template"])
-    assert len(registered) == 32
+    assert len(registered) == 37
     c = case(tmp_path / "copy")
     path = c.export_template(_TEMPLATE)
     assert path.read_bytes() == original

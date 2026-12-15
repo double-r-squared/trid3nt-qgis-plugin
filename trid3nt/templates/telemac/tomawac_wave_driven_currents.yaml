@@ -24,8 +24,7 @@ values:
       data_class: wave series
       of: WAVE HEIGHT HM0
   open_depth_threshold_m: -12.0
-  mesh_recipe:
-    COAST_MESH: null
+  mesh: {template: coast}
   steering_file: t2d_wave_driven.cas
   GEOMETRY_FILE: coast.slf
   BOUNDARY_CONDITIONS_FILE: coast.cli

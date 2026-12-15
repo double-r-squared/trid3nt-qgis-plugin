@@ -18,8 +18,6 @@ import numpy as np
 import pytest
 
 from trid3nt.mesh.meshers import (
-    POST,
-    PRE,
     MeshToolError,
     get_mesher,
     op_names,
@@ -67,23 +65,23 @@ def test_the_roster_names_all_six_meshers():
 def test_the_triangle_names_are_triangles_own_and_phase_derived():
     for name in ("add_polygon", "add_hole", "add_region"):
         space, fn = resolve_op(get_mesher("triangle"), name)
-        assert (space.origin, space.phase) == ("triangle", PRE)
+        assert (space.origin, space.phase) == ("triangle", "lattice")
         assert fn is None, "the library runs in the build, not as a registered op"
         space, _ = resolve_op(get_mesher("voronoi"), name)
-        assert (space.origin, space.phase) == ("triangle", PRE)
+        assert (space.origin, space.phase) == ("triangle", "lattice")
 
 
 def test_the_gridgen_names_are_gridgens_own():
     for name in ("add_active_domain", "add_refinement_features"):
         space, fn = resolve_op(get_mesher("gridgen"), name)
-        assert (space.origin, space.phase) == ("gridgen", PRE)
+        assert (space.origin, space.phase) == ("gridgen", "lattice")
         assert fn is None
 
 
 def test_the_shared_primitives_ride_along_for_these_meshers_too():
     for mesher in ("triangle", "voronoi", "gridgen"):
         space, fn = resolve_op(get_mesher(mesher), "set_bed")
-        assert (space.origin, space.phase) == ("primitives", POST)
+        assert (space.origin, space.phase) == ("primitives", "attach")
         assert callable(fn), "a primitive binds against its REAL signature"
 
 
@@ -622,7 +620,7 @@ def test_the_op_names_are_everything_the_box_may_be_asked_to_call():
 def test_every_flopy_mesher_answers_to_the_one_refine_word():
     for mesher in ("triangle", "voronoi", "gridgen"):
         space, fn = resolve_op(get_mesher(mesher), "set_region_size")
-        assert (space.origin, space.phase) == ("flopy_grid", PRE)
+        assert (space.origin, space.phase) == ("flopy_grid", "lattice")
         assert fn is None
 
 

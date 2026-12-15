@@ -358,7 +358,14 @@ def _link_lines(model: Model, lock: Any, *, slots: Mapping[str, Link] | None = N
     if slots is None:
         for name, head in model._plan.items():
             if name not in exclude:
-                lines.append(f"{_target(name)} = {find_call(head) if isinstance(head, Find) else _literal(head)}")
+                if name == "mesh" and (chain := model.__dict__.get("_mesh_chain")) is not None:
+                    from .expansion import mesh_expression
+
+                    expression = mesh_expression(chain.name, chain.recipe, rank=chain.rank,
+                                                 count=chain.count, summary=chain.summary, op_choices=chain.op_choices)
+                else:
+                    expression = find_call(head) if isinstance(head, Find) else _literal(head)
+                lines.append(f"{_target(name)} = {expression}")
     for node, address in addresses.items():
         comment = ""
         if node.kind == "find":

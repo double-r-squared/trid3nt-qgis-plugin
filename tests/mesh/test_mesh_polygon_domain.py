@@ -32,6 +32,85 @@ _POINTS = np.array([[-75.78, 36.12], [-75.74, 36.12],
 _CELLS = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int64)
 
 
+def test_unresolved_parts_islands_and_attached_cuts_are_counted(tmp_path):
+    from shapely.geometry import Polygon, box, mapping
+    from shapely.ops import unary_union
+    from trid3nt.inputs.domain import difference, domain
+    from trid3nt.mesh.meshers.om2d_build import _dropped_polygons
+
+    water = Polygon([(0, 0), (10, 0), (10, 10), (0, 10)],
+                    holes=[[(3, 3), (3.2, 3), (3.2, 3.2), (3, 3.2), (3, 3)]])
+    water = unary_union([water, box(12, 0, 12.2, 0.2)])
+    value = difference(domain(mapping(water)), mapping(box(4, -1, 4.2, 3)))
+    path = tmp_path / "domain.geojson"
+    path.write_text(json.dumps({"type": "GeometryCollection", "geometries": [value.geometry],
+                                "mesh_cuts": value.cuts}))
+    points = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], dtype=float)
+    cells = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
+    assert _dropped_polygons(str(path), points, cells, 1.0) == 3
+    replay = domain(value.as_feature_collection())
+    assert replay.cuts == value.cuts
+
+
+@pytest.mark.parametrize("parameter", ["mesh_resolution_m", "min_edge_length"])
+def test_dropped_count_reaches_one_warning_and_plan(parameter):
+    from types import SimpleNamespace
+    from trid3nt.inputs.review import bind_warnings, take_warnings, unbind_warnings
+    from trid3nt.mesh.step import _warn_dropped
+    from trid3nt.runtime.fill import Fill, _Env
+    from trid3nt.workspace.model import _form
+
+    artifact = SimpleNamespace(probes={"dropped_polygons": 3})
+    token = bind_warnings()
+    try:
+        _warn_dropped(artifact, parameter)
+        warnings = take_warnings()
+    finally:
+        unbind_warnings(token)
+    assert len(warnings) == 1
+    assert "3" in warnings[0].text and parameter in warnings[0].hint
+    state = Fill(SimpleNamespace())
+    state.env = _Env(data={}, run={"mesh": {"artifact": artifact, "resolution_name": parameter}})
+    text = repr(_form(state))
+    assert text.count("warning The mesh could not resolve 3") == 1
+    assert parameter in text
+
+
+def test_stubbed_build_count_is_carried_to_mesh_probes():
+    domain = OM2D._Domain(bbox=_AOI, source="domain", polygon_name="domain.geojson")
+    mesh, _ = OM2D._read_built(_POINTS, _CELLS, np.empty((0, 2)),
+                               {"dropped_polygons": 3}, domain, 60.0, (), stated=True)
+    assert mesh.meta["probes"]["dropped_polygons"] == 3
+
+
+def test_resolved_island_is_not_counted(tmp_path):
+    from trid3nt.mesh.meshers.om2d_build import _dropped_polygons
+
+    polygon = {"type": "Polygon", "coordinates": [
+        [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]],
+        [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]}
+    path = tmp_path / "domain.geojson"
+    path.write_text(json.dumps(polygon))
+    points = np.array([[0, 0], [10, 0], [10, 10], [0, 10],
+                       [4, 4], [6, 4], [6, 6], [4, 6]], dtype=float)
+    cells = np.array([[0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5],
+                      [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]])
+    assert _dropped_polygons(str(path), points, cells, 1.0) == 0
+
+
+def test_a_dropped_narrow_extension_counts_its_domain_part(tmp_path):
+    from shapely.geometry import box, mapping
+    from shapely.ops import unary_union
+    from trid3nt.mesh.meshers.om2d_build import _dropped_polygons
+
+    polygon = unary_union([box(0, 0, 10, 10), box(10, 4, 20, 4.2)])
+    path = tmp_path / "domain.geojson"
+    path.write_text(json.dumps(mapping(polygon)))
+    points = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], dtype=float)
+    cells = np.array([[0, 1, 2], [0, 2, 3]])
+    assert _dropped_polygons(str(path), points, cells, 1.0) == 1
+
+
 def _recipe(**over):
     ask = {"mesher": "om2d", "extent": json.dumps(_BASIN), "resolution_m": 60.0,
            "ops": []}
@@ -320,8 +399,6 @@ def _stub_build(driver):
     build.notes = []
     build.active = []
     build.sizing = []
-    build.holes = None
-    build.hole_geoms = []
     build.smoothed = None
     build.region = None
     build.domain_rings = [ring for ring in _BASIN["coordinates"]]

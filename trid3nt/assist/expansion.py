@@ -19,6 +19,21 @@ _WIDTH = 100
 _COMMENT = "#"
 
 
+def mesh_expression(name: str, recipe: Any, *, rank: int = 0, count: int = 0, summary: str = "",
+                    op_choices: tuple = ()) -> str:
+    """Render the named recipe as the replayable mesh chain."""
+    rows = [f"(c.mesh({name!r})"]
+    if rank:
+        rows[0] += f"  # rank {rank} of {count}: {summary.splitlines()[0]}"
+    for op in recipe.ops:
+        args = ", ".join([repr(op.fn), *(f"{key}={value!r}" for key, value in op.kwargs.items())])
+        comment = next((f"  # rank {k} of {total}: {text.splitlines()[0]}"
+                        for held, k, total, text in op_choices if held == op.fn), "")
+        rows.append(f" .pipe({args}){comment}")
+    rows.append(")")
+    return "\n".join(rows)
+
+
 def expand(doc: TemplateFile, vocabulary: Mapping[str, str], inputs: Collection[str] = ()) -> str:
     """The statements declaring ``doc``'s model, its imports first; a name the engine does not declare refuses."""
     writer = _Writer(vocabulary, frozenset(doc.values), frozenset(inputs))
@@ -82,6 +97,10 @@ class _Writer:
 
     def render(self, value: Any, indent: int, offset: int) -> str:
         """``indent`` is the column the statement's continuation lines sit at, ``offset`` what precedes this value on its line."""
+        if isinstance(value, dict) and "template" in value and set(value) <= {"template", "values"}:
+            from trid3nt.templates import mesh
+
+            return mesh_expression(value["template"], mesh(value["template"], values=value.get("values")))
         if isinstance(value, dict) and "find" in value and "fetch" in value:
             result = self.render({"find": value["find"]}, indent, offset)
             fetch = value["fetch"]

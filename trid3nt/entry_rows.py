@@ -3,7 +3,9 @@
 from pathlib import Path
 
 #: A template that is one yaml document: ``templates/<engine>/<name>.yaml``, named by its file stem.
-FILE_TEMPLATES = {path.stem: path for path in sorted((Path(__file__).parent / "templates").glob("*/*.yaml"))}
+_FILES = tuple(sorted((Path(__file__).parent / "templates").glob("*/*.yaml")))
+FILE_TEMPLATES = {path.stem: path for path in _FILES if path.parent.name != "meshes"}
+MESH_TEMPLATES = {path.stem: path for path in _FILES if path.parent.name == "meshes"}
 
 #: An operation of ours: ``routines/<name>.py``, named by its file stem, which registers it with ``register_entry``.
 ROUTINES = tuple(path.stem for path in sorted((Path(__file__).parent / "routines").glob("[a-z]*.py")))

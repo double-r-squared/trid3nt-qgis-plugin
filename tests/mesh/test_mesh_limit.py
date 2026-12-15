@@ -13,6 +13,66 @@ from trid3nt.mesh.tool import tool
 _AOI = (-83.50, 35.00, -83.40, 35.09)
 
 
+@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), True])
+def test_mesh_edge_rejects_nonpositive_and_nonfinite_values(value):
+    from trid3nt import help
+    from trid3nt.errors import GateRefusedError
+    from trid3nt.mesh.recipe import RESOLUTION
+
+    with pytest.raises(GateRefusedError, match="greater than 0 m") as caught:
+        RESOLUTION.accept(value)
+    assert "greater than 0 m" in caught.value.hint
+    assert "greater than 0 m" in RESOLUTION.doc_line
+    for name in ("mesh_resolution_m", "min_edge_length"):
+        assert help(name)["exclusive_minimum"] == RESOLUTION.minimum
+
+
+@pytest.mark.asyncio
+async def test_recipe_refuses_invalid_operation_edge_before_build():
+    from types import SimpleNamespace
+    from trid3nt.errors import GateRefusedError
+    from trid3nt.mesh.tool import mesh_op
+    from trid3nt.runtime.workflow import Workflow
+
+    recipe = tool.build_mesh(mesher="om2d", extent={}, resolution_m=40,
+                             ops=[mesh_op("feature_sizing_function", min_edge_length=0)])
+    with pytest.raises(GateRefusedError, match="min_edge_length.*greater than 0 m"):
+        await Workflow._recipe(None, SimpleNamespace(run={}, data={}), recipe, set())
+
+
+@pytest.mark.asyncio
+async def test_case_edge_is_refused_by_fill_with_range(tmp_path):
+    from trid3nt import case
+    from trid3nt.assist.source import Source
+    from trid3nt.mesh.recipe import RESOLUTION
+    from trid3nt.runtime.fill import Fill, _answer
+
+    c = case(tmp_path)
+    path = tmp_path / "case.py"
+    path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n"
+                    "m = c.model('artemis_harbor_agitation')\nm.mesh_resolution_m = 0\n")
+    source = Source(path, path.read_bytes(), path.read_bytes())
+    model = source.model()
+    assert model._stated["mesh_resolution_m"] == 0
+    assert "greater than 0 m" in model.help("mesh_resolution_m")
+    state = Fill(model._workflow)
+    await _answer(state, "mesh_resolution_m", RESOLUTION, 0)
+    assert state.inputs["mesh_resolution_m"].state == "rejected"
+    assert "greater than 0 m" in state.inputs["mesh_resolution_m"].reason
+
+
+def test_operation_minimum_sets_the_finest_edge():
+    from trid3nt.mesh.inputs import finest_edge
+    from trid3nt.mesh.tool import mesh_op
+
+    token = settings.bind_run({"MESH_MAX_NODES": 1_000_000})
+    try:
+        ops = [mesh_op("feature_sizing_function", min_edge_length=20)]
+        assert finest_edge(40, ops, (0, 0, 0.001, 0.001))[0] == 20
+    finally:
+        settings.reset_run(token)
+
+
 def _session(tmp_path, resolution_m=400.0) -> MeshSession:
     return MeshSession(tool.build_mesh(
         mesher="reg_grid", kind="structured_grid", extent=_AOI,

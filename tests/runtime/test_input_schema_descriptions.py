@@ -23,9 +23,11 @@ def templates():
 
     _main._import_tools_registry()
     from trid3nt.entries import CATALOGS
+    from trid3nt.entry_rows import MESH_TEMPLATES
 
+    # A mesh template has no model inputs: its values are op arguments, not schema inputs.
     return {name: entry for name, entry in CATALOGS["template"].items()
-            if getattr(entry.metadata, "tier", "") == "template"}
+            if getattr(entry.metadata, "tier", "") == "template" and name not in MESH_TEMPLATES}
 
 
 def _lead(row: Input) -> str:

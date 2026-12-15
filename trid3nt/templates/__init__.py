@@ -11,7 +11,7 @@ import importlib
 from pathlib import Path
 from typing import Any
 
-from trid3nt.entry_rows import DECLARED, FILE_TEMPLATES
+from trid3nt.entry_rows import DECLARED, FILE_TEMPLATES, MESH_TEMPLATES
 
 
 def get(name: str) -> Any:
@@ -39,7 +39,7 @@ def search(name: str) -> Any:
     import yaml
     from trid3nt_contracts.template_file import TemplateSearch
 
-    if name in FILE_TEMPLATES:
+    if name in FILE_TEMPLATES or name in MESH_TEMPLATES:
         return document(name).search
     entries = Path(__file__).parents[1].joinpath(*DECLARED[name].split(".")[1:-1], "entries.yaml")
     return TemplateSearch.model_validate(yaml.safe_load(entries.read_text(encoding="utf-8"))[name])
@@ -48,9 +48,35 @@ def search(name: str) -> Any:
 def document(name: str) -> Any:
     """The validated yaml document of a file template."""
     import yaml
-    from trid3nt_contracts.template_file import TemplateFile
+    from trid3nt_contracts.template_file import MeshTemplateFile, TemplateFile
 
-    return TemplateFile.model_validate(yaml.safe_load(FILE_TEMPLATES[name].read_text(encoding="utf-8")))
+    path = (FILE_TEMPLATES | MESH_TEMPLATES)[name]
+    body = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return (MeshTemplateFile if "mesher" in body else TemplateFile).model_validate(body)
+
+
+def mesh(name: str, *, values: dict[str, dict[str, Any]] | None = None) -> Any:
+    """Load a mesh template through the template document loader."""
+    from trid3nt.mesh.recipe import build_recipe, mesh_op
+
+    if name not in MESH_TEMPLATES:
+        raise ValueError(f"Unknown mesh template {name!r}.")
+    doc = document(name)
+    def resolve(value: Any) -> Any:
+        if isinstance(value, dict):
+            if set(value) == {"ref"}:
+                return value["ref"]
+            return {key: resolve(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [resolve(item) for item in value]
+        return value
+    changes = values or {}
+    names = {name for step in doc.pipe for name in step}
+    if set(changes) - names:
+        raise ValueError(f"Mesh template {name!r} has no operations {sorted(set(changes) - names)}.")
+    return build_recipe(mesher=doc.mesher, **resolve(doc.values),
+                        ops=[mesh_op(op, **{**resolve(options), **resolve(changes.get(op, {}))})
+                             for step in doc.pipe for op, options in step.items()])
 
 
 def source(name: str) -> bytes | None:
@@ -76,11 +102,22 @@ def _interface(model: str) -> Any:
 
 def queries() -> dict[str, list[str]]:
     """The phrasing index of every template and declared entry."""
-    return {name: search(name).queries for name in (*FILE_TEMPLATES, *DECLARED)}
+    return {name: search(name).queries for name in (*FILE_TEMPLATES, *MESH_TEMPLATES, *DECLARED)}
 
 
 def register(name: str) -> None:
     """Register one entry as a tool: its workflow and its search text."""
+    if name in MESH_TEMPLATES:
+        from trid3nt.entries import register_entry
+        from trid3nt_contracts.tool_registry import AtomicToolMetadata
+
+        def entry():
+            return mesh(name)
+
+        info = search(name)
+        entry.__doc__ = f"{info.summary}\n\n{info.routing}\n\n{info.returns}"
+        register_entry("template", AtomicToolMetadata(name=name, ttl_class="live-no-cache", tier="template"))(entry)
+        return
     from trid3nt.runtime.workflow import workflow_tool
 
     if name in DECLARED:

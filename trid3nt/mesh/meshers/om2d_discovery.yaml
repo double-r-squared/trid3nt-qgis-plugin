@@ -1,0 +1,138 @@
+bathymetric_gradient_sizing_function:
+  summary: Size elements using bathymetry gradients.
+  queries:
+  - refine mesh where seabed gradients are steep
+  - size triangles by bathymetric slope
+  - use depth gradient to choose element size
+compute_minimum:
+  summary: Combine sizing grids using their minimum edge.
+  queries:
+  - take minimum of sizing fields
+  - combine edge length grids by smallest value
+  - merge mesh size functions using minimum
+distance_sizing_from_line_function:
+  summary: Grow element size with distance from input lines.
+  queries:
+  - refine mesh around a line
+  - size triangles by distance from rivers
+  - increase edge length away from a line
+distance_sizing_from_point_function:
+  summary: Grow element size with distance from input points.
+  queries:
+  - refine mesh around points
+  - size triangles by distance from a point
+  - increase element size away from locations
+distance_sizing_function:
+  summary: Grow element size with distance from shoreline.
+  queries:
+  - coarsen mesh away from shore
+  - increase edge length with distance from coastline
+  - refine near shoreline and coarsen offshore
+enforce_mesh_size_bounds_elevation:
+  summary: Constrain mesh edge sizes using elevation.
+  queries:
+  - bound mesh size by bed elevation
+  - limit element size at different depths
+  - enforce size limits over elevation ranges
+feature_sizing_function:
+  summary: Size elements using shoreline feature width.
+  queries:
+  - refine narrow channels by shoreline width
+  - fit multiple elements across water features
+  - size triangles from local waterway width
+multiscale_sizing_function:
+  summary: Combine a hierarchy of sizing functions.
+  queries:
+  - combine nested mesh size fields
+  - build multiscale edge length hierarchy
+  - merge a hierarchy of mesh resolutions
+wavelength_sizing_function:
+  summary: Size elements from estimated wave wavelength.
+  queries:
+  - refine mesh for wave wavelength
+  - choose edge length using wave period and depth
+  - resolve waves with multiple elements per wavelength
+enforce_mesh_gradation:
+  summary: Bound how quickly adjacent mesh sizes grow.
+  queries:
+  - limit mesh gradation between fine and coarse
+  - smooth edge length transitions
+  - control growth rate of element size
+delete_boundary_faces:
+  summary: Remove boundary faces with poor quality.
+  queries:
+  - delete poor quality boundary triangles
+  - clean low quality faces on mesh boundary
+  - remove bad boundary elements
+delete_exterior_faces:
+  summary: Remove small disconnected exterior mesh pieces.
+  queries:
+  - remove disconnected exterior mesh faces
+  - delete small disconnected mesh components
+  - clean exterior fragments of triangles
+delete_faces_connected_to_one_face:
+  summary: Iteratively remove faces connected to only one other face.
+  queries:
+  - remove singly connected mesh triangles
+  - delete dangling faces with one neighbor
+  - clean isolated tails of triangular mesh
+delete_interior_faces:
+  summary: Remove interior faces whose vertices are boundary vertices.
+  queries:
+  - delete interior triangles joining boundary vertices
+  - clean faces with multiple boundary vertices
+  - remove interior faces formed from boundary nodes
+fix_mesh:
+  summary: Remove duplicate and unused nodes and orient faces.
+  queries:
+  - fix duplicate mesh vertices and face orientation
+  - clean unused mesh nodes and orient triangles
+  - repair triangle mesh numbering and orientation
+laplacian2:
+  summary: Smooth vertices toward the average of neighboring vertices.
+  queries:
+  - apply Laplacian smoothing to mesh nodes
+  - move vertices toward neighbors to smooth mesh
+  - improve elements with Laplacian mesh smoothing
+make_mesh_boundaries_traversable:
+  summary: Clean mesh boundaries so they can be traversed.
+  queries:
+  - make mesh boundary walk traversable
+  - clean nontraversable triangular boundaries
+  - repair boundary topology for a continuous walk
+mesh_clean:
+  summary: Remove poor quality elements and boundary faces.
+  queries:
+  - clean bad quality mesh elements
+  - remove poor triangular faces and boundary cells
+  - repair low quality triangular mesh
+identify_ocean_boundary_sections:
+  summary: Identify contiguous ocean boundary sections by depth.
+  queries:
+  - identify open ocean boundaries using bed depth
+  - find deep seaward boundary segments
+  - classify ocean boundary stretches by depth
+set_region_size:
+  summary: Set a target mesh size inside a polygon region.
+  queries:
+  - refine elements inside a drawn region
+  - set mesh edge length within a polygon
+  - apply local mesh resolution in an area
+set_rim_size:
+  summary: Set spacing on the domain rim.
+  queries:
+  - set mesh edge spacing along the outer rim
+  - constrain domain boundary element length
+  - size the mesh rim at its resolution
+set_bed:
+  summary: Attach bed elevations sampled from a surface to mesh nodes.
+  queries:
+  - paint bathymetry on mesh nodes
+  - attach terrain elevations to the mesh
+  - sample bed levels at triangle vertices
+set_boundary_roles:
+  summary: Assign declared roles to contiguous mesh boundary runs.
+  queries:
+  - label inflow and outflow mesh boundary nodes
+  - assign roles to mesh boundary stretches
+  - identify boundary runs for prescribed conditions

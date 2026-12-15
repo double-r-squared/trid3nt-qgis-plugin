@@ -65,7 +65,6 @@ _OCEANMESH_SIZING = (
     "distance_sizing_from_line_function",
     "distance_sizing_from_point_function",
     "distance_sizing_function",
-    "enforce_mesh_gradation",
     "enforce_mesh_size_bounds_elevation",
     "feature_sizing_function",
     "multiscale_sizing_function",
@@ -77,7 +76,6 @@ _OCEANMESH_ON_A_MESH = (
     "delete_faces_connected_to_one_face",
     "delete_interior_faces",
     "fix_mesh",
-    "identify_ocean_boundary_sections",
     "laplacian2",
     "make_mesh_boundaries_traversable",
     "mesh_clean",
@@ -85,7 +83,7 @@ _OCEANMESH_ON_A_MESH = (
 
 #: om2d's own pre-generation primitives, under their driver ``def`` names. Each imposes state on the domain the library has no single
 #: word for: locking an outline in, sizing inside a drawn polygon, sizing the extent's own rim.
-_OM2D_PRIMITIVES = ("set_obstacle", "set_region_size", "set_rim_size")
+_OM2D_PRIMITIVES = ("set_region_size", "set_rim_size")
 
 #: The ops an undeclared ask gets: the rim at the size word, then the library's clean passes. It sizes no interior. The rim is the exception:
 #: no library sizing function measures the extent's outline, so the open boundary would run far past the size word. A declared recipe replaces this list wholesale.
@@ -141,6 +139,13 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
     mesh, stats = _read_built(points, cells, pfix, stats, domain, resolution_m, ops,
                               stated=recipe.resolution_m not in (None, ""))
     mesh = _apply_tail(mesh, post[split:], rundir, resolution_m, notes)
+    if any(op.origin == "oceanmesh" for op in post[split:]):
+        driver = _driver()
+        count = driver._dropped_polygons(
+            config["domain_geojson"], mesh.meta["lonlat"], mesh.cells,
+            resolution_m / driver._m_per_deg((domain.bbox[1] + domain.bbox[3]) / 2))
+        mesh = dataclasses.replace(mesh, meta={**dict(mesh.meta),
+            "probes": {**dict(mesh.meta.get("probes") or {}), "dropped_polygons": count}})
     mesh = _emitted(mesh, rundir, domain, stats, notes)
     return (dataclasses.replace(mesh, meta={**dict(mesh.meta),
                                             "edge_notes": [edge_note]})
@@ -185,6 +190,7 @@ def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
                 **({"degenerate_elements_repaired": repaired} if repaired else {}),
                 **({"clean_notes": list(stats["clean_notes"])}
                    if stats.get("clean_notes") else {}),
+                "dropped_polygons": int(stats.get("dropped_polygons", 0)),
             },
             "artifact": {
                 "provenance": {
@@ -401,7 +407,8 @@ def _domain(extent: Any, rundir: Path) -> _Domain:
             "over - drawn, the user's own layer, or one a producer measured.")
     box = (isinstance(extent, (tuple, list)) and len(extent) == 4
            and all(isinstance(v, (int, float)) for v in extent))
-    polygons = [] if box else _polygons(op_geometry(extent))
+    document = {} if box else op_geometry(extent)
+    polygons = _polygons(document)
     if not polygons:
         raise MeshToolError(
             "MESH_DOMAIN_NOT_A_POLYGON",
@@ -411,7 +418,8 @@ def _domain(extent: Any, rundir: Path) -> _Domain:
             "polygon that leaves is what is meshed.")
     name = "domain.geojson"
     (rundir / name).write_text(json.dumps(
-        {"type": "GeometryCollection", "geometries": polygons}))
+        {"type": "GeometryCollection", "geometries": polygons,
+         **({"mesh_cuts": document["mesh_cuts"]} if document.get("mesh_cuts") else {})}))
     source = f"domain polygon ({len(polygons)} part(s))"
     bbox = _lonlat_bounds(_geometry_bounds(polygons), source)
     return _Domain(bbox=bbox, source=source, polygon_name=name,
@@ -771,9 +779,11 @@ OM2D = register_mesher(
     build,
     kinds=("unstructured_tri",),
     namespaces=(
-        OpNamespace(origin="oceanmesh", phase=PRE, names=_OCEANMESH_SIZING),
-        OpNamespace(origin="oceanmesh", phase=POST, names=_OCEANMESH_ON_A_MESH),
-        OpNamespace(origin="om2d", phase=PRE, names=_OM2D_PRIMITIVES),
+        OpNamespace(origin="oceanmesh", phase="sizing", names=_OCEANMESH_SIZING),
+        OpNamespace(origin="oceanmesh", phase="generation", names=("enforce_mesh_gradation",)),
+        OpNamespace(origin="oceanmesh", phase="clean", names=_OCEANMESH_ON_A_MESH),
+        OpNamespace(origin="oceanmesh", phase="attach", names=("identify_ocean_boundary_sections",)),
+        OpNamespace(origin="om2d", phase="lattice", names=_OM2D_PRIMITIVES),
     ),
     default_ops=_DEFAULT_OPS,
     # Five in-container rebuilds from one config return one mesh (shoreline-cut coastal and feature-sized harbour domains);

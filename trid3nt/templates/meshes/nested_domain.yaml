@@ -1,0 +1,39 @@
+mesher: claw_grid
+values:
+  kind: amr_grid
+  extent:
+    ref: extent
+  resolution_m:
+    ref: level1_cell_m
+  build:
+    refinement_ratios:
+    - 2
+    - 2
+    - 2
+    - 6
+pipe:
+- flagregion:
+    name: Region_domain
+    minlevel: 1
+    maxlevel: 4
+    t1: -1000000000.0
+    t2: 1000000000.0
+    extent:
+      ref: extent
+- flagregion:
+    name: Region_coast
+    minlevel: 5
+    maxlevel: 5
+    t1: -1000000000.0
+    t2: 1000000000.0
+    extent:
+      ref: domain
+search:
+  summary: Nested rectangular grid refined across domain and coast.
+  routing: Build a five-level adaptive rectangular grid with refinement regions covering
+    the domain and the coastal edge.
+  returns: A level-one rectangular grid and two declared nested refinement regions.
+  queries:
+  - five level adaptive grid fine near the coast
+  - nested rectangular mesh over domain and shoreline
+  - build a domain wide adaptive mesh with coastal refinement

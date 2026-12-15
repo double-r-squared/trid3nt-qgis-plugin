@@ -29,6 +29,10 @@ no drawing, no revise rounds. A value is changed in `case.py` (by the person or 
 
 ## What is a gate, a warning, a refusal
 
+An om2d build counts unresolved domain parts, island rings and recorded cuts.
+The count travels with the accepted mesh and produces one warning naming the
+finest-edge parameter. Its valid range is finite and greater than zero.
+
 | thing | outcome |
 | --- | --- |
 | run this? (whole case, a PEST++ study before its solve, a native deck) | GATE yes/no, asked once over the planned case; AUTO answers yes; the SDK's `m.run()` is the yes |

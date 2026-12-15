@@ -1,0 +1,32 @@
+mesher: om2d
+values:
+  kind: unstructured_tri
+  extent:
+    ref: domain
+  resolution_m:
+    ref: mesh_resolution_m
+pipe:
+- feature_sizing_function: {}
+- set_rim_size: {}
+- enforce_mesh_gradation: {}
+- delete_boundary_faces: {}
+- delete_faces_connected_to_one_face: {}
+- make_mesh_boundaries_traversable: {}
+- fix_mesh:
+    delete_unused: true
+- set_bed:
+    source:
+      ref: bed
+- identify_ocean_boundary_sections:
+    depth_threshold:
+      ref: open_depth_threshold_m
+search:
+  summary: Triangular water mesh refined by shoreline feature width.
+  routing: Size triangles from the water polygon shoreline, constrain its outer rim
+    and identify open water sections from bed depth.
+  returns: A graded unstructured triangular mesh with bed elevations and identified
+    ocean boundaries.
+  queries:
+  - mesh a coastal water polygon with triangles fine near shore
+  - triangulate a coastline and narrow channels
+  - build shoreline feature sized coastal mesh

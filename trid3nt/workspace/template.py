@@ -93,6 +93,10 @@ class _Assignments:
         object.__setattr__(self, "values", values)
 
     def __setitem__(self, name: str, value):
+        from trid3nt.mesh.recipe import MeshChain
+
+        if name == "mesh" and isinstance(value, MeshChain):
+            value = value.recipe
         self.values[name] = value
 
     __setattr__ = __setitem__
@@ -129,6 +133,13 @@ class _Declarations:
 
 
 class _ScriptCase:
+    @staticmethod
+    def mesh(name: str, *, values: dict | None = None):
+        from trid3nt.templates import mesh
+        from trid3nt.mesh.recipe import MeshChain
+
+        return MeshChain(name, mesh(name, values=values))
+
     def model(self, name: str, **values):
         from trid3nt.entry_rows import DECLARED
         from trid3nt.templates import declared, get

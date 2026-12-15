@@ -93,6 +93,28 @@ class Case:
     def lock(self, value: Lock) -> None:
         self._lock = value
 
+    def mesh(self, name: str | int, *, values: dict[str, dict[str, Any]] | None = None):
+        """Select the recipe declared by a mesh template."""
+        from trid3nt.templates import mesh
+        from trid3nt.mesh.recipe import MeshChain
+
+        rank, count, summary = 0, 0, ""
+        if type(name) is int:
+            bound = _BOUND.get()
+            owner = bound[0] if bound is not None and bound[0].root == self.root else self
+            found = next((rows for rows in reversed(list(owner.searches.values())) if rows.kind == "templates"), None)
+            if found is None or not 1 <= name <= len(found):
+                raise DeclarationError("Choose a rank from the case's last template search.", error_code="CASE_CHOICE_RANK")
+            rank, count = name, len(found)
+            row = found[name - 1]
+            name, summary = row["name"], row["what"]
+            from trid3nt.entry_rows import MESH_TEMPLATES
+
+            if name not in MESH_TEMPLATES:
+                raise DeclarationError("The selected row is a model template; choose a mesh template.",
+                                       error_code="CASE_CHOICE_RANK")
+        return MeshChain(name, mesh(name, values=values), rank, count, summary)
+
     def _named_model(self, template: str, values: dict[str, Any]) -> Model:
         lock = Lock(self.root)
         pin = self._called(lock, template)
@@ -220,8 +242,9 @@ class Case:
     def templates() -> list[str]:
         """Every registered template a model can be made over, by name."""
         from trid3nt.templates import names
+        from trid3nt.entry_rows import MESH_TEMPLATES
 
-        return list(names())
+        return [name for name in names() if name not in MESH_TEMPLATES]
 
     def help(self, name: str | None = None) -> str:
         """Every template and bare entry this case can open, by name and its routing summary; a name returns that

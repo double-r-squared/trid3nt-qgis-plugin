@@ -17,7 +17,6 @@ from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
 from trid3nt.inputs.slots import BED, CONDUCTIVITY, DOMAIN, OBSERVE, THICKNESS, WATER_TABLE
-from trid3nt.mesh.tool import mesh_op, tool
 
 from ...runtime.bare import NATIVE_EPSG, BareWorkflow, Declared, NativeResult
 from ...runtime.fill import ACCEPTED, MISSING, REJECTED, Fill, Verdict, production
@@ -39,18 +38,11 @@ NATIVE_SIMULATION = Input(type=str, desc=(
     "Existing mfsim.nam on the SDK or the URI of a staged ZIP of the native simulation.")).stated()
 
 
-#: Triangles over the domain, the bed painted on their nodes.
-BED_TRIANGLES = tool.build_mesh(
-    mesher="triangle", kind="unstructured_tri", extent="domain",
-    resolution_m="mesh_resolution_m", ops=[mesh_op("set_bed", source="bed")],
-)
-
 #: Where each name a template document may call or assign is imported from.
 VOCABULARY: Mapping[str, str] = MappingProxyType({
     "layered_conductivity": "trid3nt.inputs",
     "mass_balance": "trid3nt.runtime.primitives",
     "series": "trid3nt.runtime.primitives",
-    "BED_TRIANGLES": __name__,
 })
 
 

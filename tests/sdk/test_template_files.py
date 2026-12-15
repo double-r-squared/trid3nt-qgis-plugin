@@ -271,10 +271,92 @@ def test_geoclaw_templates_are_values_over_the_geoclaw_interface(name):
     workflow = get(name).fn.workflow
     assert doc.model == "geoclaw" and interface.body.MODULE == "geoclaw"
     assert interface.produced == ("finite_fault", "sift_unit_sources", "storm_tracks")
-    assert doc.values["mesh_recipe"] in ({"TSUNAMI_MESH": None}, {"STORM_SURGE_MESH": None})
+    assert doc.values["mesh"] in ({"template": "nested_coast"}, {"template": "nested_domain"})
     assert (workflow.template.SEA_LEVEL_DATUM, workflow.template.REVIEW_TITLE) == ("MHW", doc.values["review_title"])
     assert workflow.input("seed").type.__name__ == "Point" and [c.__name__ for c in workflow.coercions][0] == "point:seed"
     assert CATALOGS["template"][name].fn.workflow is workflow
+
+
+@pytest.mark.parametrize(("name", "key"), [
+    ("channel", "143d427451803ec4da82f165"),
+    ("coast", "86ed7666e83be00fa86dfc08"),
+    ("nested_coast", "ac942c76dc18918f89502fe4"),
+    ("nested_domain", "cb9b44b2e5794be1fe472021"),
+    ("triangles", "95531b4793ae2a55a2dc9a57"),
+])
+def test_moved_mesh_recipe_keeps_its_content_key(name, key, monkeypatch):
+    from trid3nt.mesh import step
+    from trid3nt.mesh.recipe import recipe_plan_value
+
+    # Pin the pre-move code digest so later mesher changes do not obscure recipe parity.
+    monkeypatch.setattr(step, "_mesh_code", lambda: "fa0f959b0b22b875")
+    assert step.mesh_key(recipe_plan_value(templates.mesh(name))) == key
+
+
+def test_mesh_template_expands_and_can_be_assigned_in_a_case(tmp_path):
+    from trid3nt import case
+    from trid3nt.mesh.recipe import recipe_plan_value
+
+    c = case(tmp_path)
+    model = c.model("artemis_harbor_agitation")
+    assert "m.mesh = (c.mesh('coast')" in templates.source("artemis_harbor_agitation").decode()
+    model.mesh = c.mesh("coast")
+    model._refresh_interface()
+    assert recipe_plan_value(model._workflow.template.MESH) == recipe_plan_value(templates.mesh("coast"))
+
+
+def test_artemis_gradation_is_read_from_its_stated_mesh_grade():
+    workflow = templates.get("artemis_harbor_agitation").fn.workflow
+    gradation = next(op for op in workflow.template.MESH.ops if op.fn == "enforce_mesh_gradation")
+    assert gradation.kwargs["gradation"] == "mesh_grade"
+    assert workflow.input("mesh_grade").default == 0.2
+
+
+@pytest.mark.parametrize(("name", "model_name"), [
+    ("coast", "artemis_harbor_agitation"),
+    ("channel", "telemac_rain_on_grid"),
+])
+def test_mesh_chain_written_and_replayed_keeps_recipe_key(tmp_path, name, model_name):
+    from trid3nt import case
+    from trid3nt.assist.expansion import mesh_expression
+    from trid3nt.assist.source import Source
+    from trid3nt.mesh.recipe import recipe_plan_value
+    from trid3nt.mesh.step import mesh_key
+
+    c = case(tmp_path)
+    chain = c.mesh(name)
+    path = tmp_path / "case.py"
+    body = f"from trid3nt import case\nc = case({str(tmp_path)!r})\nm = c.model({model_name!r})\nm.mesh = {mesh_expression(name, chain.recipe)}\n"
+    path.write_text(body)
+    replay = Source(path, path.read_bytes(), path.read_bytes()).model()
+    assert mesh_key(recipe_plan_value(replay.mesh.recipe)) == mesh_key(recipe_plan_value(templates.mesh(name)))
+
+
+def test_mesh_pipe_updates_and_inserts_in_phase(tmp_path):
+    from trid3nt import case
+    from trid3nt.assist.expansion import mesh_expression
+    from trid3nt.assist.source import Source
+
+    c = case(tmp_path)
+    base = c.mesh("coast")
+    assert c.model("artemis_harbor_agitation").mesh.name == "coast"
+    edited = base.pipe("distance_sizing_function", rate=0.15).pipe("feature_sizing_function", r=4)
+    names = [op.fn for op in edited.recipe.ops]
+    assert names.index("feature_sizing_function") < names.index("distance_sizing_function") < names.index("set_rim_size")
+    assert names.count("feature_sizing_function") == 1
+    assert edited.recipe.ops[names.index("feature_sizing_function")].kwargs["r"] == 4
+    path = tmp_path / "case.py"
+    body = f"from trid3nt import case\nc = case({str(tmp_path)!r})\nm = c.model('artemis_harbor_agitation')\nm.mesh = {mesh_expression('coast', base.recipe)}\nm.mesh = m.mesh.pipe('distance_sizing_function', rate=0.15)\nm.mesh = m.mesh.pipe('feature_sizing_function', r=4)\n"
+    path.write_text(body)
+    source = Source(path, path.read_bytes(), path.read_bytes())
+    model = source.model()
+    source.fold_mesh(model.mesh)
+    assert source.body.decode().count("m.mesh =") == 1
+    replay = source.model()
+    assert replay.mesh.recipe.to_json() == edited.recipe.to_json()
+    before = source.body
+    source.fold_mesh(replay.mesh)
+    assert source.body == before
 
 
 def test_the_deep_bed_is_a_chain_cut_to_the_extent_row_and_the_levels_are_the_templates():

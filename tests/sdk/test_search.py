@@ -81,3 +81,157 @@ def test_selection_uses_the_sdk_ranker_without_registration():
 
     expected = retrieval.rank_entries("template", "dye release")
     assert expected and [row.name for row in candidates("template", "dye release")] == expected
+
+
+def test_each_mesh_template_is_catalogued_and_ranks_for_its_queries():
+    from trid3nt.entries import CATALOGS
+    from trid3nt.entry_rows import MESH_TEMPLATES
+    from trid3nt.templates import document
+
+    assert set(MESH_TEMPLATES) <= set(CATALOGS["template"])
+    for name in MESH_TEMPLATES:
+        assert CATALOGS["template"][name].fn
+        for query in document(name).search.queries:
+            assert name in [row["name"] for row in search("templates", query, limit=8)]
+
+
+def test_template_search_scoped_to_model_masks_other_kinds(tmp_path):
+    from trid3nt import case
+    from trid3nt.entry_rows import MESH_TEMPLATES
+
+    model = case(tmp_path).model("artemis_harbor_agitation")
+    rows = search("templates", "nested coast shoreline mesh", context={"on": model}, limit=100)
+    assert rows and all(row["name"] in MESH_TEMPLATES for row in rows)
+    assert "nested_coast" not in {row["name"] for row in rows}
+    assert "coast" in {row["name"] for row in rows}
+
+    path = tmp_path / "case.py"
+    path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n"
+                    "m = c.model('artemis_harbor_agitation')\n")
+    with case(tmp_path).bound():
+        implicit = search("templates", "coastal shoreline mesh", limit=100)
+    assert implicit and all(row["name"] in MESH_TEMPLATES for row in implicit)
+
+
+def test_template_search_in_a_case_without_a_model_shows_both_heads(tmp_path):
+    from trid3nt import case
+    from trid3nt.entry_rows import MESH_TEMPLATES
+
+    c = case(tmp_path)
+    (tmp_path / "case.py").write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n")
+    with c.bound():
+        rows = search("templates", "coastal wave model mesh", limit=100)
+    names = {row["name"] for row in rows}
+    assert names & set(MESH_TEMPLATES)
+    assert names - set(MESH_TEMPLATES)
+
+
+def test_mesh_rank_is_written_as_name_and_comment(tmp_path):
+    from trid3nt import case
+    from trid3nt.assist.source import Source
+
+    c = case(tmp_path)
+    path = tmp_path / "case.py"
+    path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n"
+                    "m = c.model('artemis_harbor_agitation')\nm.mesh = c.mesh(1)\n")
+    with c.bound():
+        rows = search("templates", "coastal water shoreline triangle mesh", context={"on": "m"})
+        assert rows[0]["name"] in ("coast", "channel", "triangles")
+        original = path.read_bytes()
+        source = Source(path, original, original)
+        model = source.model()
+        source.fold_mesh(model.mesh)
+        source.write()
+        written = path.read_text()
+        assert f"c.mesh({rows[0]['name']!r})  # rank 1 of {len(rows)}:" in written
+        replay = Source(path, path.read_bytes(), path.read_bytes())
+        replay.fold_mesh(replay.model().mesh)
+        assert replay.body.decode() == written
+
+
+def test_mesh_operation_catalog_and_query_rank(tmp_path):
+    import yaml
+    from pathlib import Path
+    from trid3nt import case
+    from trid3nt.mesh.meshers import get_mesher, op_names
+    from trid3nt.assist.search import _mesh_index
+
+    _mesh_index.cache_clear()
+    mesh = case(tmp_path).mesh("coast")
+    path = Path(__file__).resolve().parents[2] / "trid3nt/mesh/meshers/om2d_discovery.yaml"
+    entries = yaml.safe_load(path.read_text())
+    expected = {
+        "bathymetric_gradient_sizing_function", "compute_minimum", "distance_sizing_from_line_function",
+        "distance_sizing_from_point_function", "distance_sizing_function", "enforce_mesh_size_bounds_elevation",
+        "feature_sizing_function", "multiscale_sizing_function", "wavelength_sizing_function",
+        "enforce_mesh_gradation", "delete_boundary_faces", "delete_exterior_faces",
+        "delete_faces_connected_to_one_face", "delete_interior_faces", "fix_mesh", "laplacian2",
+        "make_mesh_boundaries_traversable", "mesh_clean", "identify_ocean_boundary_sections",
+        "set_region_size", "set_rim_size", "set_bed", "set_boundary_roles",
+    }
+    assert set(op_names(get_mesher("om2d"))) == set(entries) == expected
+    for name, entry in entries.items():
+        assert entry["summary"] and len(entry["queries"]) >= 3
+        for query in entry["queries"]:
+            assert name in [row["name"] for row in search("algorithms", query, context={"on": mesh})]
+    triangle = case(tmp_path).mesh("triangles")
+    results = search("algorithms", "refine mesh by distance from shoreline", context={"on": triangle}, limit=100)
+    assert {row["name"] for row in results} <= set(op_names(get_mesher("triangle")))
+    assert "distance_sizing_function" not in {row["name"] for row in results}
+
+
+def test_mesh_operation_rank_and_pick_insert_by_phase(tmp_path, monkeypatch):
+    from trid3nt import case, pick
+    from trid3nt.assist.search import _mesh_index
+    from trid3nt.assist.source import Source
+    from trid3nt.workspace.model import Form, Result
+    from trid3nt.workspace import runner
+
+    _mesh_index.cache_clear()
+    c = case(tmp_path)
+    path = tmp_path / "case.py"
+    path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n"
+                    "m = c.model('artemis_harbor_agitation')\nm.mesh = c.mesh('coast')\n")
+    def stub(coro):
+        coro.close()
+        return Result(form=Form({}, False))
+
+    monkeypatch.setattr(runner, "blocking", stub)
+    with c.bound():
+        rows = search("algorithms", "coarsen mesh away from shore", context={"on": "m.mesh"})
+        row = next(item for item in rows if item["name"] == "distance_sizing_function")
+        pick({"search": rows.handle, "k": row["k"], "on": "m.mesh", "values": {"rate": 0.15}})
+        text = path.read_text()
+        assert text.index(".pipe('feature_sizing_function')") < text.index(".pipe('distance_sizing_function'") < text.index(".pipe('set_rim_size')")
+        assert f"# rank {row['k']} of {len(rows)}:" in text
+        source = Source(path, path.read_bytes(), path.read_bytes())
+        source.fold_mesh(source.model().mesh)
+        assert source.body.decode() == text
+        found = c.mesh("coast").find("coarsen mesh away from shore")
+        picked = found.pipe(next(item["k"] for item in found.rows if item["name"] == "distance_sizing_function"), rate=0.15)
+        names = [op.fn for op in picked.recipe.ops]
+        assert names.index("feature_sizing_function") < names.index("distance_sizing_function") < names.index("set_rim_size")
+        picked_directly = c.mesh("coast").pipe(next(item["k"] for item in found.rows
+                                                   if item["name"] == "distance_sizing_function"), rate=0.15)
+        assert picked_directly.recipe.to_json() == picked.recipe.to_json()
+
+
+def test_mesh_find_rank_rewrites_to_name_and_replays(tmp_path):
+    from trid3nt import case
+    from trid3nt.assist.search import _mesh_index
+    from trid3nt.assist.source import Source
+
+    _mesh_index.cache_clear()
+    c = case(tmp_path)
+    path = tmp_path / "case.py"
+    path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n"
+                    "m = c.model('artemis_harbor_agitation')\n"
+                    "m.mesh = c.mesh('coast').find('coarsen mesh away from shore').pipe(1, rate=0.15)\n")
+    with c.bound():
+        source = Source(path, path.read_bytes(), path.read_bytes())
+        model = source.model()
+        source.fold_mesh(model.mesh)
+        written = source.body
+        assert b".pipe('distance_sizing_function', rate=0.15)  # rank 1 of" in written
+        source.fold_mesh(source.model().mesh)
+        assert source.body == written

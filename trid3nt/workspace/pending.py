@@ -74,6 +74,9 @@ class PendingModel:
         if not isinstance(self._intent, str):
             raise DeclarationError("State the template intent as text.", error_code="CASE_CHOICE_INTENT")
         found = offered if offered is not None else candidates("template", self._intent)
+        from trid3nt.entry_rows import MESH_TEMPLATES
+
+        found = [entry for entry in found if entry.name not in MESH_TEMPLATES]
         if self._selection is None:
             raise DeclarationError("Choose a template with pick(k).", error_code="CASE_CHOICE_RANK")
         picked = self._selection.choose(found)

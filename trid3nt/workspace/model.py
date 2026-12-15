@@ -93,7 +93,11 @@ class Form:
             lines.append(f"  {name} coverage: " + ", ".join(f"{source} {share:.4g}" for source, share in covered.shares)
                          + f", unmeasured {covered.unmeasured:.4g}")
         for warning in self.warnings:
-            if isinstance(warning, TemplateDrift):
+            from trid3nt.inputs.review import Caution
+
+            if isinstance(warning, Caution):
+                lines.append(f"  warning {warning.text}" + (f" {warning.hint}" if warning.hint else ""))
+            elif isinstance(warning, TemplateDrift):
                 lines.append(f"  warning {warning.code} {warning.template}: "
                              f"{warning.pinned_sha256} -> {warning.current_sha256}")
             elif getattr(warning, "code", "") == "STUDY_STALE":
@@ -283,12 +287,24 @@ class Model:
         return self._initial_state
 
     def __getitem__(self, name: str) -> Any:
+        if name == "mesh" and (chain := self.__dict__.get("_mesh_chain")) is not None:
+            return chain
         if name.upper() in self._native_study:
             return self._native_study[name.upper()]
         from trid3nt.runtime.interface import FIELDS
 
-        if self._interface is not None and name in FIELDS:
-            return self._plan.get(name, getattr(self._base_workflow.template, FIELDS[name], None))
+        if self._interface is not None and name in FIELDS and (name != "mesh" or name not in self._stated):
+            value = self._plan.get(name, getattr(self._base_workflow.template, FIELDS[name], None))
+            if name == "mesh" and value is not None:
+                from trid3nt.entry_rows import FILE_TEMPLATES
+                from trid3nt.mesh.recipe import MeshChain, MeshRecipe
+                from trid3nt.templates import document
+
+                if isinstance(value, MeshRecipe) and self._template.upstream in FILE_TEMPLATES:
+                    selection = document(self._template.upstream).values.get("mesh", {})
+                    if isinstance(selection, Mapping) and "template" in selection:
+                        return MeshChain(selection["template"], value)
+            return value
         key, held = self._held(name)
         return self._value(key, held)[0]
 
@@ -311,8 +327,18 @@ class Model:
             site = site.relative_to(self._case.root)
         else:
             site = Path(site.name)
-        if self._interface is not None and name in FIELDS:
+        from trid3nt.mesh.recipe import MeshChain, MeshRecipe
+
+        if name == "mesh" and isinstance(value, MeshChain):
+            object.__setattr__(self, "_mesh_chain", value)
+            value = value.recipe
+        elif name == "mesh":
+            object.__setattr__(self, "_mesh_chain", None)
+
+        if self._interface is not None and name in FIELDS and (name != "mesh" or isinstance(value, MeshRecipe)):
             self._plan[name] = value
+            if name == "mesh":
+                self._stated.pop(name, None)
             return
         from trid3nt.inputs.aquifer import _Measure, typed
         from trid3nt.inputs.slots import CONDUCTIVITY, THICKNESS, WATER_TABLE
@@ -402,8 +428,11 @@ class Model:
             self._forget_taken(key)
             self._study_origins.pop(key, None)
             return
+        from trid3nt.mesh.recipe import _PositiveEdge
+
         if isinstance(held, Keyword) or not held.is_row:
-            held.accept(value)
+            if not (isinstance(held, _PositiveEdge) and site == Path("case.py")):
+                held.accept(value)
         elif not (isinstance(value, str) and _outside(value)):
             value = _checked_row(held, value)
         if isinstance(held, Keyword) and held.carried:
@@ -1064,6 +1093,14 @@ class Model:
                 refuse_person_only(slot.identifier)
                 overrides[slot.identifier] = typed(slot, value)
             check_owner(self)
+            if plan and (chain := self.__dict__.get("_mesh_chain")) is not None:
+                from trid3nt.assist.source import Source, _bytes
+
+                path = self._case.root / "case.py"
+                if source is None and (original := _bytes(path)) is not None:
+                    source = Source(path, original, original)
+                if source is not None:
+                    source.fold_mesh(chain)
             if source is not None:
                 source.write()
             rows: list[Row] | None = [] if plan else None
@@ -1402,6 +1439,13 @@ def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | 
     coverage = dict(state.coverage)
     warnings = () if strict else tuple(c.shortfall for c in coverage.values()
                                        if c.shortfall is not None and not c.shortfall.accepted)
+    from trid3nt.mesh.step import dropped_caution
+
+    mesh = (state.env.run.get("mesh") or {}) if state.env is not None else {}
+    caution = (dropped_caution(mesh.get("artifact"), mesh.get("resolution_name", "mesh_resolution_m"))
+               if isinstance(mesh, Mapping) else None)
+    if caution is not None:
+        warnings = (*warnings, caution)
     return Form(verdicts=dict(state.inputs), ready=ready,
                 refusal=None if ready else (refusal or state.refusal()),
                 notes=(*state.notes, *state.said[0], *state.moved),

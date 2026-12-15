@@ -8,7 +8,8 @@ is never a param here; a bed and a role are OPS."""
 from __future__ import annotations
 
 import inspect
-from dataclasses import dataclass, field
+import math
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any, Iterable, Mapping
 
@@ -26,6 +27,7 @@ from trid3nt.mesh.meshers import (
 __all__ = [
     "MeshOp",
     "MeshRecipe",
+    "MeshChain",
     "GRADE",
     "INPUTS",
     "MAX_EDGE",
@@ -43,7 +45,33 @@ __all__ = [
 #: template restates it only to say what the edge has to resolve for its question.
 #: Stated-only: the user's granularity, and absent the mesh takes the finest
 #: edge MESH_MAX_NODES and the engine's SOLVE_BUDGET_S allow, never finer than the data it stands on - the bed raster's own cell.
-RESOLUTION = Input(
+class _PositiveEdge(Input):
+    """A finite positive edge in metres."""
+
+    # The sizing lattice and node estimate divide by the edge; zero is invalid.
+    minimum = 0.0
+
+    def validate(self, value: Any, *, name: str) -> float:
+        from trid3nt.errors import GateRefusedError
+
+        try:
+            number = float(value) if not isinstance(value, bool) else float("nan")
+        except (TypeError, ValueError):
+            number = float("nan")
+        if not math.isfinite(number) or number <= self.minimum:
+            raise GateRefusedError(f"{name} is outside its valid range.",
+                                   hint=f"State a finite value greater than {self.minimum:g} m.")
+        return number
+
+    def accept(self, value: Any) -> Any:
+        return self.validate(value, name=self.name)
+
+    @property
+    def doc_line(self) -> str:
+        return super().doc_line + f"; range greater than {self.minimum:g} m"
+
+
+RESOLUTION = _PositiveEdge(
     name="mesh_resolution_m", type=float, units="m",
     desc="Target element edge or cell length the mesh is built at. The "
          "granularity is the USER's; a stated edge whose mesh would pass the "
@@ -166,6 +194,84 @@ class MeshRecipe:
                    extent=doc.get("extent"),
                    resolution_m=doc.get("resolution_m"),
                    build=doc.get("build") or {}, ops=ops)
+
+
+@dataclass(frozen=True)
+class MeshChain:
+    """A named mesh template and its current ordered recipe."""
+
+    name: str
+    recipe: MeshRecipe
+    rank: int = 0
+    count: int = 0
+    summary: str = ""
+    op_choices: tuple[tuple[str, int, int, str], ...] = ()
+
+    def find(self, query: str) -> "MeshFind":
+        from trid3nt.errors import DeclarationError
+        from trid3nt.assist.search import search
+
+        if not isinstance(query, str) or not query.strip():
+            raise DeclarationError("State an operation query.", error_code="CASE_CHOICE_QUERY")
+        return MeshFind(self, search("algorithms", query, context={"on": self}, limit=100))
+
+    def pipe(self, op: str | int, **kwargs: Any) -> "MeshChain":
+        """Update an existing operation or insert a new one in its phase."""
+        if type(op) is int:
+            from trid3nt.errors import DeclarationError
+            from trid3nt.workspace.case import _BOUND
+
+            bound = _BOUND.get()
+            searches = [] if bound is None else list(bound[0].searches.values())
+            found = next((rows for rows in reversed(searches)
+                          if rows.kind == "algorithms" and rows and rows[0].get("mesh_operation")), None)
+            if found is None:
+                raise DeclarationError("Search mesh operations before choosing a rank.", error_code="CASE_CHOICE_RANK")
+            scope = found.context.get("on")
+            if isinstance(scope, MeshChain) and scope.recipe.mesher != self.recipe.mesher:
+                raise DeclarationError("The operation search belongs to a different mesher.",
+                                       error_code="CASE_CHOICE_RANK")
+            return MeshFind(self, found).pipe(op, **kwargs)
+        mesher = get_mesher(self.recipe.mesher)
+        space, _ = resolve_op(mesher, op)
+        ops = list(self.recipe.ops)
+        matches = [i for i, held in enumerate(ops) if held.fn == op]
+        if len(matches) > 1 and "name" in kwargs:
+            matches = [i for i in matches if ops[i].kwargs.get("name") == kwargs["name"]]
+        if matches:
+            i = matches[0]
+            ops[i] = MeshOp(op, {**ops[i].kwargs, **kwargs})
+        else:
+            phases = ("sizing", "lattice", "generation", "clean", "attach")
+            target = phases.index(space.phase)
+            i = len(ops)
+            if target < 3:
+                i = next((j for j, held in enumerate(ops)
+                          if phases.index(resolve_op(mesher, held.fn)[0].phase) > target), len(ops))
+            ops.insert(i, MeshOp(op, kwargs))
+        return replace(self, recipe=replace(self.recipe, ops=tuple(ops)))
+
+
+@dataclass(frozen=True)
+class MeshFind:
+    """An operation search scoped to one mesh chain."""
+
+    parent: MeshChain
+    rows: Any
+
+    def pipe(self, choice: int | str, **kwargs: Any) -> MeshChain:
+        from trid3nt.errors import DeclarationError
+
+        row = (self.rows[choice - 1] if type(choice) is int and 1 <= choice <= len(self.rows)
+               else next((item for item in self.rows if item["name"] == choice), None))
+        if row is None:
+            raise DeclarationError("Choose an operation from this search.", error_code="CASE_CHOICE_RANK")
+        result = self.parent.pipe(row["name"], **kwargs)
+        choices = tuple(item for item in result.op_choices if item[0] != row["name"])
+        return replace(result, op_choices=(*choices, (row["name"], row["k"], len(self.rows), row["what"])))
+
+    def pick(self, choice: int | str) -> MeshChain:
+        return self.pipe(choice)
 
 
 def build_recipe(*, mesher: str, kind: Any = None, extent: Any = None,
