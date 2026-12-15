@@ -129,6 +129,27 @@ def _resample(coords, step: float) -> list[tuple[float, float]]:
     return out
 
 
+def _on_open_faces(points: np.ndarray, faces, tolerance: float) -> np.ndarray:
+    """Which ``points`` lie on a face the water crosses (within ``tolerance``)."""
+    from shapely import distance, points as as_points
+    from shapely.geometry import LineString
+
+    hit = np.zeros(points.shape[0], dtype=bool)
+    for face in faces or ():
+        if len(face) >= 2 and points.shape[0]:
+            hit |= distance(LineString(face), as_points(points)) <= tolerance
+    return hit
+
+
+def _spaced(points: np.ndarray, spacing: np.ndarray) -> np.ndarray:
+    """The INDICES of an ordered walk kept so each is at least its own local ``spacing`` from the last kept."""
+    kept: list[int] = []
+    for index, point in enumerate(points):
+        if not kept or float(np.hypot(*(point - points[kept[-1]]))) >= float(spacing[index]):
+            kept.append(index)
+    return np.asarray(kept, dtype=np.int64)
+
+
 def _thin(points: np.ndarray, spacing: float) -> np.ndarray:
     """The INDICES of points no closer together than ``spacing``, in input order."""
     kept: list[int] = []
@@ -315,6 +336,7 @@ class _Build:
         self.domain_rings = [ring for geom in geoms
                              for ring in _outline_coords(geom)]
         open_faces = _open_faces(cfg.get("open_runs_geojson"))
+        self.open_faces = open_faces
         self.shoreline = _EdgeShoreline(self.domain_rings, open_faces,
                                         self.min_deg, self.bbox)
         self.active.append("polygon_sdf(interior)")
@@ -418,8 +440,19 @@ def set_rim_size(build: _Build, edge_length_m: float | None = None,
         walk.extend(range(cursor, cursor + len(piece)))
         cursor += len(piece) + 2
     points = np.asarray(ring, dtype=float)
-    keep = _thin(points, target)
-    points, positions = points[keep], np.asarray(walk, dtype=np.int64)[keep]
+    positions = np.asarray(walk, dtype=np.int64)
+    grid = build.combined()
+    sized = grid is not None and hasattr(grid, "create_grid")
+    # The stretches where the extent's box crosses open water are locked like the rest of the rim (the mesh follows the
+    # straight edge) but spaced at the sizing field's own edge there: open water past the box is not the area of
+    # interest, and only the ask's shoreline is held to the rim's edge.
+    on_open = _on_open_faces(points, build.open_faces, 0.5 * target)
+    keep = np.sort(np.concatenate((
+        np.flatnonzero(~on_open)[_thin(points[~on_open], target)],
+        np.flatnonzero(on_open)[_spaced(points[on_open], grid.build_interpolant().eval(points[on_open])
+                                        if sized and on_open.any() else np.full(int(on_open.sum()), target))])))
+    shore = ~on_open[keep]
+    points, positions = points[keep], positions[keep]
     build.rim_target = target
     # ``tolerance`` is the band the built rim is MEASURED in, as a factor either
     # side of the ask. A relaxation places nodes, it does not lay them out: an
@@ -442,11 +475,11 @@ def set_rim_size(build: _Build, edge_length_m: float | None = None,
     else:
         build.rim = np.empty((0, 2), dtype=float)
         build.rim_walk = np.empty(0, dtype=np.int64)
-    grid = build.combined()
-    if grid is not None and hasattr(grid, "create_grid"):
-        tree = cKDTree(points)
-        _seed(grid, build, lambda flat: tree.query(flat, k=1)[0] <= target,
-              target)
+    if sized:
+        if shore.any():
+            tree = cKDTree(points[shore])
+            _seed(grid, build, lambda flat: tree.query(flat, k=1)[0] <= target,
+                  target)
     elif not math.isclose(target, build.min_deg):
         # Locked but not SIZED: with no lattice built yet there is nothing to
         # write the rim's edge onto, so the elements behind the rim keep whatever
