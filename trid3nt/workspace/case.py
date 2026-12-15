@@ -93,11 +93,15 @@ class Case:
     def lock(self, value: Lock) -> None:
         self._lock = value
 
-    def mesh(self, name: str | int, *, values: dict[str, dict[str, Any]] | None = None):
+    def mesh(self, name: str | int | None = None, *, values: dict[str, dict[str, Any]] | None = None):
         """Select the recipe declared by a mesh template."""
         from trid3nt.templates import mesh
         from trid3nt.mesh.recipe import MeshChain
 
+        if name is None:
+            from trid3nt.mesh.recipe import build_recipe
+
+            return MeshChain(None, build_recipe(mesher="om2d", ops=()))
         rank, count, summary = 0, 0, ""
         if type(name) is int:
             bound = _BOUND.get()

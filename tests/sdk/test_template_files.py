@@ -409,3 +409,39 @@ def test_an_input_a_value_refs_is_on_the_wire_though_no_composite_names_it():
     assert "snapshot" in _spelled(find("water quality sample", when="snapshot", measured="solute"))
     assert "solute" in _spelled(find("water quality sample", when="snapshot", measured="solute").fetch("x"))
     assert not _spelled(find(data_class="soil", of="soil"))
+
+
+def test_bare_mesh_chain_replays_and_matches_coast_ops(tmp_path):
+    from trid3nt import case
+    from trid3nt.assist.expansion import mesh_expression
+    from trid3nt.assist.source import Source
+    from trid3nt.mesh.recipe import recipe_plan_value
+    from trid3nt.mesh.step import mesh_key
+
+    c = case(tmp_path)
+    bare = c.mesh()
+    assert bare.recipe.mesher == "om2d" and bare.recipe.ops == ()
+    assert bare.recipe.extent is None and bare.recipe.resolution_m is None
+    coast = c.mesh("coast")
+    for op in coast.recipe.ops:
+        bare = bare.pipe(op.fn, **op.kwargs)
+    model = c.model("artemis_harbor_agitation")
+    model.mesh = bare
+    assert mesh_key(recipe_plan_value(model.mesh.recipe)) == mesh_key(recipe_plan_value(coast.recipe))
+    expression = mesh_expression(None, c.mesh().pipe("distance_sizing_function", rate=0.15).recipe)
+    assert expression.startswith("(c.mesh()")
+    path = tmp_path / "case.py"
+    path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\nm = c.model('artemis_harbor_agitation')\nm.mesh = {expression}\n")
+    source = Source(path, path.read_bytes(), path.read_bytes())
+    assert mesh_expression(None, source.model().mesh.recipe) == expression
+
+
+def test_bare_mesh_plan_refuses_without_sizing(tmp_path):
+    from trid3nt import case
+
+    c = case(tmp_path)
+    model = c.model("artemis_harbor_agitation")
+    model.mesh = c.mesh().pipe("laplacian2")
+    result = model.run(plan=True)
+    assert result.code == "MESH_SIZING_REQUIRED"
+    assert "sizing" in result.sentence

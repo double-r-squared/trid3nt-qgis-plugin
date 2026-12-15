@@ -734,3 +734,6 @@ case variable name to its Link. The dense embedding backend is optional; lexical
 held by the case under `q<n>` and returns `Found`, a list that also carries `handle`, `kind`, `query` and `context`;
 `pick(decisions)` (`assist/pick.py`) writes the decisions of a turn into that case's case.py and plans once (workflows.md,
 "The pick batch").
+
+A bare `c.mesh()` starts an om2d recipe with no operations or template values.
+Its `.pipe(...)` calls declare the operations in the mesh program.

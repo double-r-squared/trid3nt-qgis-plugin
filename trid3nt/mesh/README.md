@@ -11,7 +11,7 @@ what the solve reads. Cells may have any vertex count: a uniform triangle or
 quad mesh keeps its `.2dm` display face, a polygon mesh of any other arity is
 written CF-UGRID, and the probes measure edge over edge either way.
 
-`c.mesh(name)` selects a template's recipe as a chain. `pipe(name, **values)`
+`c.mesh()` starts an empty om2d recipe; `c.mesh(name)` selects a template's recipe as a chain. `pipe(name, **values)`
 updates an existing operation or inserts a new one at its declared phase; operations
 after generation retain their written order. Planning folds direct mesh assignments
 into one replayable chain in case.py.

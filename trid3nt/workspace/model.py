@@ -330,6 +330,9 @@ class Model:
         from trid3nt.mesh.recipe import MeshChain, MeshRecipe
 
         if name == "mesh" and isinstance(value, MeshChain):
+            if value.name is None:
+                value = replace(value, recipe=replace(value.recipe, extent="domain",
+                                                       resolution_m="mesh_resolution_m"))
             object.__setattr__(self, "_mesh_chain", value)
             value = value.recipe
         elif name == "mesh":
@@ -1068,6 +1071,16 @@ class Model:
         from trid3nt.settings import entry, refuse_person_only, typed
         from trid3nt.store.objects import StorageError
         from .script_run import current, interruptible
+
+        chain = self.__dict__.get("_mesh_chain")
+        if chain is not None and chain.name is None and chain.recipe.mesher == "om2d":
+            from trid3nt.mesh.meshers.om2d import _OCEANMESH_SIZING
+
+            sources = set(_OCEANMESH_SIZING) - {"compute_minimum", "enforce_mesh_size_bounds_elevation"}
+            if not any(op.fn in sources or op.fn == "set_region_size" for op in chain.recipe.ops):
+                code = "MESH_SIZING_REQUIRED"
+                sentence = "The bare om2d mesh needs a sizing operation. Pipe a sizing function before building."
+                return Result(form=_form(Fill(self._workflow), refusal=(code, sentence)), code=code, sentence=sentence)
 
         if (child := current()) is not None:
             bind_turn_case(child.handoff["case"])

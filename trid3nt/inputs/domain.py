@@ -79,6 +79,10 @@ class Domain:
         except KeyError:
             raise AttributeError(name) from None
 
+    def pipe(self, fn: Any, *args: Any, **kwargs: Any) -> "Domain":
+        """Apply an operation to this domain and ingest its result."""
+        return domain(read_geometry_doc(fn(self.as_feature_collection(), *args, **kwargs)))
+
     def __str__(self) -> str:
         """What a reader CALLS this domain: the name it came with, else the word.
 
@@ -274,9 +278,13 @@ def _cut(value: Domain, areas: Any) -> Domain:
 
     if not areas:
         return value
-    shapes = [as_shape(g) for g in flatten_geometries({"type": "GeometryCollection", "geometries": list(areas)})]
+    from shapely import make_valid
+
     original = as_shape(value.geometry)
-    removed = original.intersection(unary_union(shapes))
+    shapes = [as_shape(g) for g in flatten_geometries({"type": "GeometryCollection", "geometries": list(areas)})]
+    shapes = [original.intersection(make_valid(g) if not g.is_valid else g)
+              for g in shapes if g.intersects(original)]
+    removed = unary_union(shapes)
     result = original.difference(removed)
     if result.is_empty or result.geom_type not in ("Polygon", "MultiPolygon"):
         raise UserInputError("The cut leaves no polygon domain.", code=_CODE)

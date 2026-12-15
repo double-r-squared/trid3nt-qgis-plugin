@@ -200,7 +200,7 @@ class MeshRecipe:
 class MeshChain:
     """A named mesh template and its current ordered recipe."""
 
-    name: str
+    name: str | None
     recipe: MeshRecipe
     rank: int = 0
     count: int = 0

@@ -150,3 +150,17 @@ def test_the_span_is_measured_from_the_seed_along_the_line() -> None:
     west, _south, east, _north = shape(cut.geometry).bounds
     assert west == pytest.approx(-83.45, abs=1e-3)
     assert east < -83.41
+
+
+def test_domain_pipe_cut_reads_shapefile_and_repairs_invalid_land(tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import Polygon, shape
+    from trid3nt.inputs.domain import domain
+    from trid3nt.routines.cut import cut
+
+    land = Polygon([(0.2, 0.2), (0.8, 0.8), (0.2, 0.8), (0.8, 0.2), (0.2, 0.2)])
+    path = tmp_path / "land.shp"
+    gpd.GeoDataFrame(geometry=[land], crs=4326).to_file(path)
+    water = domain([0, 0, 1, 1]).pipe(cut, path)
+    assert shape(water.geometry).area == pytest.approx(0.82)
+    assert len(water.cuts) == 2

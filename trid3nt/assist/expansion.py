@@ -19,10 +19,10 @@ _WIDTH = 100
 _COMMENT = "#"
 
 
-def mesh_expression(name: str, recipe: Any, *, rank: int = 0, count: int = 0, summary: str = "",
+def mesh_expression(name: str | None, recipe: Any, *, rank: int = 0, count: int = 0, summary: str = "",
                     op_choices: tuple = ()) -> str:
     """Render the named recipe as the replayable mesh chain."""
-    rows = [f"(c.mesh({name!r})"]
+    rows = ["(c.mesh()" if name is None else f"(c.mesh({name!r})"]
     if rank:
         rows[0] += f"  # rank {rank} of {count}: {summary.splitlines()[0]}"
     for op in recipe.ops:
