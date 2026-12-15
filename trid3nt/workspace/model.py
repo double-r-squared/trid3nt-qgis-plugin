@@ -25,7 +25,7 @@ from trid3nt.errors import DeclarationError, DeclarativeError
 from trid3nt.inputs.coverage import Coverage, Shortfall, strictness
 from trid3nt.inputs.review import unattended
 from trid3nt.inputs.slots import BED
-from trid3nt.render.emission import bind_turn_case
+from trid3nt.render.emission import bind_turn_case, current_turn_case
 from trid3nt.runtime.data import refuse_wrong_shape
 from trid3nt.runtime.errors import said
 from trid3nt.runtime.fill import Fill, SourceRequest, Verdict
@@ -1021,6 +1021,20 @@ class Model:
 
     async def _run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None,
                    source: Any = None) -> Result:
+        from .script_run import current
+
+        # A host that bound its own case id for the turn (the daemon tags its envelopes with it) keeps it; a bare SDK
+        # run is tagged with the case's name for this run only.
+        if current() is not None or current_turn_case() is not None:
+            return await self._run_bound(plan=plan, settings=settings, source=source)
+        bind_turn_case(self._case.name)
+        try:
+            return await self._run_bound(plan=plan, settings=settings, source=source)
+        finally:
+            bind_turn_case(None)
+
+    async def _run_bound(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None,
+                         source: Any = None) -> Result:
         from trid3nt.assist.codegen import check_owner, resolve_gaps
         from trid3nt.settings import entry, refuse_person_only, typed
         from trid3nt.store.objects import StorageError
@@ -1039,7 +1053,6 @@ class Model:
                 child.failure = (str(published["error_code"]), str(published["error_message"]))
                 return Result(form=form, code=child.failure[0], sentence=child.failure[1])
             return Result(written.deck.run_id, published, child.record or {}, self._case.root, form)
-        bind_turn_case(self._case.name)
         warning = self._template_warning()
         from . import runner
         from .lock import canonical
