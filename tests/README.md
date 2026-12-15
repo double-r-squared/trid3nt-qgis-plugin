@@ -107,7 +107,6 @@ qt_harness_shim` lists them):
 
 | test | marker it reads |
 |---|---|
-| `test_tool_picker.py::TestToolPickerQt` | `TOOL-PICKER-OK` |
 | `test_charts.py::TestChartsWindow` | `CHARTS-OK` |
 | `test_dock_ui.py::TestDockUiBatch` | `DOCK-UI-OK` |
 | `test_case_bbox.py::TestCaseBboxDock` | `CASE-BBOX-OK` |

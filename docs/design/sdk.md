@@ -389,7 +389,7 @@ A chat case has one ordinary editable model. A different model returns a typed
 conflict directing the caller to a new case. Native studies keep their own
 study scripts and the finished model they read.
 
-The SDK calls `run(plan=True)` on the case script. The run gate (`docs/design/gates.md`) is asked once over the
+The chat `run` tool calls `run(plan=True)` on the open case's case.py (the same plan `pick` returns). The run gate (`docs/design/gates.md`) is asked once over the
 planned case; a value is changed in `case.py` and planned again, never on the gate. At approval the script bytes,
 lock, input graph and staged deck must still agree with what the gate was asked about. A change triggers a new plan
 and a new ask.
@@ -398,7 +398,10 @@ The runner calls `m.run()` by executing a snapshot of the approved script bytes
 in a fresh interpreter and process group. The handoff binds the script digest, the model
 version of those declarations, the lock and input graph identity, and the
 staged deck digest. A script publication or execution refusal reaches the
-chat turn. The child's checked run records `CODEGEN_CHECKED`.
+chat turn. The child's checked run records `CODEGEN_CHECKED`. `run` returns the run id as soon as the run starts and
+`wait(run_id)` blocks until it ends (a stop of the wait stops the run); a chat run writes no runner lease, so it is not
+re-attachable after a daemon restart. An edit of case.py made outside the daemon is planned again by the daemon's
+case watch (`trid3nt_server/server/session/case_watch.py`).
 
 `LOCAL_CORES` bounds affinity and numeric library threads. A positive
 `time_limit` caps wall time; `SOLVE_BUDGET_S` bounds the mesh estimate. The daemon relays substeps, solve progress and
@@ -666,7 +669,7 @@ transfer. The reviewed chat run archives `assimilate.py` and its lock.
 - Consequential session code is user-gated: the tool body refuses an unconfirmed call, the confirmation is the server's to grant, and a model-supplied approval flag is stripped before the gate.
 - A session request resolves as the session's answer, a typed refusal when no session is live (before anything is sent), a typed refusal when the window passes (pending entry dropped), or the session's own error raised as the tool's error. A reply from a session that is not the owner is refused.
 - A borrowed provider layer opened in mode open is map context only: one journal line, no store entry, no packet row. An input row is materialised through the session and lands under its row-shaped cache key.
-- An operation never fetches: it refuses naming the fetch tool when the layer was not given, and never reaches the registry, the cache read-through or a fetch module.
+- An operation never fetches: it refuses naming the fetch verb when the layer was not given, and never reaches the registry, the cache read-through or a fetch module.
 - The keyword read answers out of the module's own dictionary (keyword, help, choices, default, level, whether it names a file); the keyword surface is reached, never carried in a docstring.
 - The tool library lists every registered tool once under one subsystem (unknown prefixes list as other) and every row under the class and kind it declares.
 

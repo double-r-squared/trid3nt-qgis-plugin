@@ -20,8 +20,7 @@ already answered by one of those or by the user's QGIS session.
 
 ## The one real example
 
-Read `trid3nt/probe.py` whole. It is one module, with its phrasings in
-`trid3nt_harness/tools/tool_query_corpus.yaml`, and shows every seam a derive
+Read `trid3nt/probe.py` whole. It is one module, and shows every seam a derive
 touches:
 
 - the function under `@register_tool` with its `AtomicToolMetadata`, its
@@ -29,7 +28,6 @@ touches:
   1000 characters);
 - the eager import in `trid3nt/tools/__init__.py` (`import trid3nt.probe`) that makes the
   decorator fire at startup;
-- the practitioner phrasings in the residual corpus file that retrieval ranks it by;
 - a refusal that names the missing input instead of guessing it, and a
   result that reads a null with its reason rather than a fabricated number.
 

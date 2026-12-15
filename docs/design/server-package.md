@@ -2,7 +2,7 @@
 
 The Python application that serves the plugin's WebSocket protocol, hosts the
 SDK's session tool registry and per-kind entry catalogs, and hosts the control plane
-(`trid3nt_harness/`: the provider adapters, the turn guards, retrieval and the
+(`trid3nt_harness/`: the provider adapters, the turn guards and the
 gates), runs the multi-turn generation loop against a **pluggable LLM
 provider**, streams replies, propagates cancellation, and enforces the
 determinism boundary and the confirmation-before-consequence gates.
@@ -86,5 +86,8 @@ package editable, so a restart picks the change up). See the root
 
 Every turn declares search, pick, help, run, wait and the session actions. The source, template, routine and QGIS
 catalogs supply their own entry search pools. Search handles are held by the active Case across commands; pick
-writes a batch of exact choices into case.py and plans once. Entry selection never adds tool declarations. The
-library endpoint includes catalog groups alongside its subsystem view.
+writes a batch of exact choices into case.py and plans once. Entry selection never adds tool declarations. `run` plans the
+case.py on disk, asks the run gate once and returns the run id; `wait` returns the finished run's layers. A daemon task
+(`server/session/case_watch.py`) watches the open case's case.py (mtime and sha256): an edit made outside the daemon is
+planned through the session's emitter, and its fetched layers reach the map as in a turn; the daemon's own edits (a pick,
+a run) never trigger it. The library endpoint includes catalog groups alongside its subsystem view.

@@ -12,6 +12,7 @@ from trid3nt.render.uri_registry import get_uri_registry
 from trid3nt_server.server.dispatch.emitter import _ensure_emitter
 from trid3nt_server.server.session.case_state import _AUTONAMED_CASES, _SESSION_CASE_LIST_HASH, _cache_case_bbox_from_session_state, _case_list_digest, _derive_case_title, _persist_session_active_case, _seed_registry_for_case, _touch_session_record
 from trid3nt.store.persistence_ref import get_persistence
+from trid3nt_server.server.session.case_watch import watch_case
 from trid3nt_server.server.session.state import SessionState
 from trid3nt.inputs.extent import as_bbox
 from trid3nt.workspace import cases as case_folders
@@ -231,6 +232,7 @@ async def _emit_case_open(
         await _seed_registry_for_case(
             state, case_id, session_state.loaded_layers
         )
+    watch_case(websocket, state)
 
     # Rehydrate the conversation from THIS Case's persisted messages, so a
     # follow-up turn in a reopened Case sees prior work instead of recomputing
@@ -321,6 +323,7 @@ async def _handle_case_command(
         _ensure_emitter(websocket, state)
         if state.emitter is not None:
             state.emitter.reset_loaded_layers([])
+        watch_case(websocket, state)
         # A fresh Case has no resolvable handles either: clear whatever the
         # previous Case registered.
         get_uri_registry(state.session_id).clear()
@@ -536,6 +539,7 @@ async def _auto_create_case_from_root(
     _ensure_emitter(websocket, state)
     if state.emitter is not None:
         state.emitter.reset_loaded_layers([])
+    watch_case(websocket, state)
     logger.info(
         "auto-created case from root session=%s case=%s title=%r",
         state.session_id,

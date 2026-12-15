@@ -205,7 +205,9 @@ def _template(source: Source, step: _Step) -> None:
     held = source.assignments()
     source.insert([f"m.{row.name} = ..." for row in model._workflow.inputs
                    if row.required and row.name not in model._stated and row.name not in model._keywords
-                   and row.name not in held])
+                   and row.name not in held and row.name not in step.values])
+    if step.values:
+        source.revise(model, step.values)
 
 
 def _algorithm(source: Source, step: _Step) -> None:
@@ -279,7 +281,7 @@ def pick(decisions: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> Picked:
 
     Each decision is ``{search: "q<n>", k: <row> | name: <row name>, on: <variable or m.slot>, values: {...},
     provenance: {...}}``; a single decision is a list of one. A template pick is applied first, since the slots
-    the others state exist only after it. A decision the case's searches cannot bear (an unknown handle, a row out
+    the others state exist only after it; its values state the template's inputs and keywords. A decision the case's searches cannot bear (an unknown handle, a row out
     of range, a name no row holds, a person-only setting) refuses the whole batch with the options, and case.py is
     written only when every edit has applied. A value a decision leaves out becomes ``...`` in case.py, which the plan
     lists as needing a value. The plan's failure leaves case.py as picked and says so."""

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -43,7 +44,7 @@ _SCRIPTED_PROVIDERS = frozenset({"scripted", "replay", "fake"})
 #: geocode gets the geocode call, anything else a plain reply.
 SMOKE_MODEL_ID = "scripted-smoke"
 _SMOKE_PLAIN = {"text": "Hello from the scripted model today."}
-_SMOKE_CALL = {"tool_call": {"name": "fetch", "args": {"source": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}}}
+_SMOKE_CALL = {"tool_call": {"name": "search", "args": {"kind": "source", "words": "geocode Chattanooga, Tennessee"}}}
 _SMOKE_CLOSING = {"text": "The scripted model geocoded Chattanooga."}
 
 
@@ -107,6 +108,34 @@ def load_script() -> list[dict[str, Any]]:
             logger.warning("scripted: could not read transcript %s: %s", path, exc)
             return []
     return []
+
+
+#: A transcript argument string "$last_response:<regex>" is replaced by the regex's first group read off the latest tool response,
+#: so a later call can name an id the earlier call returned (run, then wait with its run id).
+_FROM_RESPONSE = "$last_response:"
+
+
+def _last_response_text(contents: Any) -> str:
+    if not isinstance(contents, (list, tuple)):
+        return ""
+    for message in reversed(contents):
+        for part in getattr(message, "parts", None) or ():
+            response = getattr(part, "response", None)
+            if response is not None:
+                return json.dumps(dict(response.result or {}), default=str)
+    return ""
+
+
+def _resolve_args(args: Any, contents: Any) -> Any:
+    """The call's arguments with every "$last_response:<regex>" string filled from the latest tool response."""
+    if isinstance(args, dict):
+        return {key: _resolve_args(value, contents) for key, value in args.items()}
+    if isinstance(args, list):
+        return [_resolve_args(value, contents) for value in args]
+    if isinstance(args, str) and args.startswith(_FROM_RESPONSE):
+        found = re.search(args[len(_FROM_RESPONSE):], _last_response_text(contents))
+        return found.group(1) if found else args
+    return args
 
 
 def _role_of(content: Any) -> str | None:
@@ -321,7 +350,7 @@ async def stream_scripted(
         yield FunctionCallEvent(
             name=str(tool_call["name"]),
             call_id=str(tool_call.get("call_id") or f"scripted-{idx}"),
-            args=args if isinstance(args, dict) else {},
+            args=_resolve_args(args, contents) if isinstance(args, dict) else {},
         )
 
     yield _usage_event()

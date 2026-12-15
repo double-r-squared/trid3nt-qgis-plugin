@@ -36,7 +36,8 @@ surface the turn engine drives regardless of backend.
   rather than a guess when the provider states nothing. The provider nouns
   (`openrouter.ai`, Ollama, `model_provider() == "openai"`) that used to sit in
   the settings door + `model/guards/context_budget` are quarantined here.
-- `scripted_adapter.py` -- deterministic test double.
+- `scripted_adapter.py` -- deterministic test double. A transcript call argument written `"$last_response:<regex>"` is replaced by the
+  regex's first group read off the latest tool response, so a later call names an id the earlier one returned (`run`, then `wait`).
 
 ## Composition
 

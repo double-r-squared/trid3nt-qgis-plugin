@@ -91,7 +91,7 @@ search. A decision per kind is the smallest edit of case.py:
 | kind | edit |
 | --- | --- |
 | source | `on = find(query, place=..., window=...).fetch('<source name>', <required parameter>=..., **values)  # rank k of n: ...`, or the slot `m.<slot> = ...`; an existing assignment of `on` is replaced |
-| templates | `m = c.model('<template name>')  # rank k of n: ...`, with `m.<input> = ...` for each required input left open |
+| templates | `m = c.model('<template name>')  # rank k of n: ...`; each of the decision's `values` (an input or keyword) is stated on its own line, and `m.<input> = ...` stands for each required input it leaves open |
 | algorithms | `on = on.pipe(<entry>, <required argument>=..., <approved setting>=...  # from settings: KEY, **values)  # rank k of n: ...` after the last assignment of `on` (a slot assignment is wrapped in place); a routine is its imported alias (`from ... import <routine> as _trid3nt_<routine>` is added), a QGIS algorithm its id |
 
 Each line is the one the plan's expansion writes (`Source.link_arguments` renders both), so the plan after a pick makes no edit to it. A source's parameter that only the model's own place answers (`seed_point` with no place in the search) is left to the plan.
@@ -1141,7 +1141,7 @@ Data
 - A domain is one closed polygon however filled; its own boundary, minus inflow/outflow/open/rating_curve runs, is the shoreline. A box is not a domain; a question that cuts its domain from a box declares the box as its own slot.
 - A boundary run is two Points on the domain edge and a type (wall by default); stating none is an answer.
 - A series opens at the instant asked about, inside the record, with earlier readings at negative times; a record not spanning the window refuses naming the nearest sample.
-- A data source is reached through find_sources and fetch; no fetcher is a tool the model is told of.
+- A data source is reached through `search` and `pick` (case.py's `find(...).fetch(...)`); no fetcher is a tool the model is told of.
 - A rung whose load-bearing assumption fails live is not shipped.
 
 Mesh

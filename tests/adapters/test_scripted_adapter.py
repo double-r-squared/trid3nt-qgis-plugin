@@ -173,10 +173,10 @@ def test_a_session_that_selects_the_smoke_model_is_answered_from_the_conversatio
     plain = answer([Message.user_text("Say hello in exactly five words.")])
     history = [Message.user_text("hi"), Message(role="model", parts=[]), Message.user_text("Geocode the city of Chattanooga")]
     call = answer(history)
-    closing = answer([*history, Message.call("fetch", {}, "c1"), Message.response("fetch", {}, "c1")])
+    closing = answer([*history, Message.call("search", {}, "c1"), Message.response("search", {}, "c1")])
     assert plain[0].delta.startswith("Hello")
-    assert call[0].name == "fetch"
-    assert call[0].args == {"source": "geocode_location", "args": {"query": "Chattanooga, Tennessee"}}
+    assert call[0].name == "search"
+    assert call[0].args == {"kind": "source", "words": "geocode Chattanooga, Tennessee"}
     assert "geocoded" in closing[0].delta
 
 
@@ -184,3 +184,16 @@ def test_another_model_id_does_not_reach_the_scripted_path(monkeypatch, user_set
     user_setting(MODEL_PROVIDER="bedrock")
     with pytest.raises(Exception):
         _run(_collect(stream_events_with_contents([], model_id="something-else")))
+
+
+def test_a_call_argument_reads_an_id_off_the_latest_tool_response():
+    from trid3nt_contracts.message import Message
+
+    sa.set_script([
+        {"tool_call": {"name": "run", "args": {}}},
+        {"tool_call": {"name": "wait", "args": {"run_id": r"$last_response:Run (\S+) started"}}},
+    ])
+    contents = [Message.user_text("go"), Message.call("run", {}, "c1"),
+                Message.response("run", {"text": "Run 01ABC started. Call wait."}, "c1")]
+    call = next(e for e in _run(_collect(sa.stream_scripted(contents=contents))) if isinstance(e, FunctionCallEvent))
+    assert call.name == "wait" and call.args == {"run_id": "01ABC"}

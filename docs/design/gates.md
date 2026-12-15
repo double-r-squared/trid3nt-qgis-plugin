@@ -34,7 +34,7 @@ no drawing, no revise rounds. A value is changed in `case.py` (by the person or 
 | run this? (whole case, a PEST++ study before its solve, a native deck) | GATE yes/no, asked once over the planned case; AUTO answers yes; the SDK's `m.run()` is the yes |
 | Settings dialog change | GATE yes/no, always asked |
 | which finished run a tool takes (several in the case) | GATE one of a list; unattended refuses naming them |
-| which coverage repair | GATE one of a list (the ranked options); the SDK refuses with them |
+| which coverage repair | REFUSAL naming the shortfall; the ranked repairs are applied in case.py (`Source.apply_coverage`), not asked on a gate |
 | datum move; unstated keyword taken from a module's dictionary; storm fixes the writer defaults; mesh probes | WARNING (made, labeled, written into case.py where it is a move) |
 | download size | WARNING from the SDK fetch ("about N MB", the source row's estimate); no download is refused for size |
 | mesh over `MESH_MAX_NODES` or `SOLVE_BUDGET_S` | REFUSAL (`MESH_TOO_LARGE`, `SOLVE_OVER_BUDGET`) naming the estimate, the limit and the setting |
@@ -43,9 +43,9 @@ no drawing, no revise rounds. A value is changed in `case.py` (by the person or 
 
 ## The run gate in chat
 
-`run_reviewed` (`runtime/script.py`) plans the case script, stages and checks its deck, asks `confirm_run` once, then
-verifies that case.py, its lock and the staged deck are still what the gate was asked about before it archives and
-runs the byte-identical snapshot. A change under the question re-plans and asks again. Engines that fill a sheet
+The chat `run` tool (`server/dispatch/case_run.py`) plans the open case's case.py, stages and checks its deck, asks
+`confirm_run` once, then verifies that case.py, its lock and the staged deck are still what the gate was asked about
+before it publishes and starts the byte-identical snapshot; `wait` follows the started run to its end. A change under the question re-plans and asks again. Engines that fill a sheet
 outside a managed script (`runtime/review.py::fill_sheet`) ask the same gate after the deck is written and checked,
 so a yes is followed by the solve alone. A reviewed study's child asks its host the same way
 (`workspace/script_run.py::study_run_gate`, one `review-request` / `review-response` message pair over the run

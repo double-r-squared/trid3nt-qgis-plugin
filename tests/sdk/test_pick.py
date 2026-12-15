@@ -162,6 +162,17 @@ def test_a_template_pick_creates_the_case_and_expands_to_the_entry(fetched, tmp_
     assert path.read_text() == text
 
 
+def test_a_template_pick_states_the_values_it_carries_and_leaves_the_rest_open(fetched, tmp_path):
+    c = case(tmp_path / "case")
+    with c.bound():
+        found = search("templates", "dye release in a river")
+        out = pick({"search": found.handle, "k": 1, "values": {"event_time": "2022-05-02T19:00:00Z"}})
+    text = (tmp_path / "case" / "case.py").read_text()
+    assert "m.event_time = '2022-05-02T19:00:00Z'" in text and "m.event_time = ..." not in text
+    assert "m.release = ...\n" in text
+    assert "release" in _rows(out) and _rows(out)["release"].state == "needs value"
+
+
 def test_a_setting_rides_the_run_call_and_a_second_one_joins_it(fetched, tmp_path):
     c, path = _case(tmp_path)
     with c.bound():
