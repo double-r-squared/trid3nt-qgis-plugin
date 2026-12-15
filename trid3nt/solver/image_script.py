@@ -1,7 +1,7 @@
 """One round trip through an engine's own image: a script in, a rundir out.
 
 Every engine mounts its own ``scripts_dir()`` read-only at ``/drivers`` and a rundir at ``/data``, runs with no network,
-and reads back whatever the script left; the script imports nothing from trid3nt. A sibling to ``run_solver``'s long-run dispatch.
+and reads back whatever the script left; the script imports nothing from trid3nt.
 """
 
 from __future__ import annotations

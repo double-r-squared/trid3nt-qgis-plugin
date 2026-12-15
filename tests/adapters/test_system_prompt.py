@@ -57,9 +57,12 @@ def test_the_prompt_is_a_small_static_core() -> None:
     assert "YOUR TOOLS" not in SYSTEM_PROMPT
 
 
-def test_the_prompt_sends_the_model_to_search_tools() -> None:
-    assert "search_tools" in SYSTEM_PROMPT
-    assert "find_sources(data_class=" in SYSTEM_PROMPT
+def test_the_prompt_teaches_the_batch_plan_loop() -> None:
+    flat = " ".join(SYSTEM_PROMPT.split())
+    for phrase in ("search", "pick", "one batch", "checklist", "run", "wait", "AUTO"):
+        assert phrase in flat
+    assert "never a ranked choice" in flat
+    assert "search_tools" not in flat and "find_sources" not in flat
 
 
 def test_the_prompt_carries_no_history_or_labels() -> None:
@@ -68,53 +71,11 @@ def test_the_prompt_carries_no_history_or_labels() -> None:
         assert phrase not in SYSTEM_PROMPT, phrase
 
 
-def test_the_prompt_forbids_ending_at_a_precursor() -> None:
+def test_the_prompt_keeps_honesty_and_credentials_rules() -> None:
     flat = " ".join(SYSTEM_PROMPT.split())
-    assert "Never end a turn at a precursor" in flat
-
-
-def test_the_prompt_clips_an_admin_region_by_polygon() -> None:
-    flat = " ".join(SYSTEM_PROMPT.split())
-    assert "means the polygon, not its bbox" in flat
-    assert "clipping operation compatible" in flat
-    assert "QGIS catalog" in flat
-    assert "run_qgis_algorithm" not in flat
-    for kind in ("state", "county", "city", "ZCTA", "watershed"):
-        assert kind in flat, kind
-
-
-def test_the_prompt_states_the_layer_handle_contract() -> None:
-    flat = " ".join(SYSTEM_PROMPT.split())
-    assert "short handles (L1, L2, ...)" in flat
-    assert "exactly as a prior tool result gave it" in flat
-    assert "never retype a URI" in flat
-
-
-def test_the_prompt_keeps_the_honesty_rules() -> None:
-    flat = " ".join(SYSTEM_PROMPT.split())
-    assert "Never fabricate numbers" in flat
-    assert "Never supply a physical model input" in flat
-    assert "the template's starting values" in flat
-    assert "screening-grade unless calibrated" in flat
-    assert '"display artifact"' in flat
-
-
-def test_the_prompt_keeps_scope_location_and_fit_rules() -> None:
-    flat = " ".join(SYSTEM_PROMPT.split())
-    assert "never resume an earlier one" in flat
-    assert "Every request stands alone for WHERE" in flat
-    assert "read its bbox= off the [Case state] note" in flat
-
-
-def test_the_prompt_keeps_the_narration_rules() -> None:
-    flat = " ".join(SYSTEM_PROMPT.split())
-    assert "Be concise" in flat
-    assert "one short sentence" in flat
-    assert "never end silently" in flat
-    assert "cite its error_code" in flat
-    assert "correct the argument and call again" in flat
-    assert "never ask for a key in chat" in flat
-    assert "No emojis" in flat
+    assert "Do not invent physical values" in flat
+    assert "stated by the person, derived from data, or supplied by the template" in flat
+    assert "never ask them to put a key in chat" in flat
 
 
 def test_the_prompt_still_names_no_absent_tool_in_fixed_text() -> None:

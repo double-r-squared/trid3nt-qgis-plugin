@@ -23,7 +23,7 @@ no drawing, no revise rounds. A value is changed in `case.py` (by the person or 
   options and the case.py line to write, so the next run carries the answer. A rerun with the answers in case.py
   meets no gate and no refusal.
 - Settings loosen: AUTO (the person's one boolean, never stated by a call or a run) answers yes to yes/no gates. A
-  choice from a list is never answered by AUTO. A gate that must always ask (`set_config`) is asked with `always`.
+  choice from a list is never answered by AUTO. The Settings dialog uses a direct settings action which asks with `always`.
 - Unattended (the SDK's model, a run's child): the person's AUTO setting is never read; yes/no is yes and a choice
   refuses naming its options.
 
@@ -32,9 +32,9 @@ no drawing, no revise rounds. A value is changed in `case.py` (by the person or 
 | thing | outcome |
 | --- | --- |
 | run this? (whole case, a PEST++ study before its solve, a native deck) | GATE yes/no, asked once over the planned case; AUTO answers yes; the SDK's `m.run()` is the yes |
-| `set_config` at user or run scope | GATE yes/no, always asked |
+| Settings dialog change | GATE yes/no, always asked |
 | which finished run a tool takes (several in the case) | GATE one of a list; unattended refuses naming them |
-| which template; which coverage repair | GATE one of a list (the ranked options); the SDK refuses with them |
+| which coverage repair | GATE one of a list (the ranked options); the SDK refuses with them |
 | datum move; unstated keyword taken from a module's dictionary; storm fixes the writer defaults; mesh probes | WARNING (made, labeled, written into case.py where it is a move) |
 | download size | WARNING from the SDK fetch ("about N MB", the source row's estimate); no download is refused for size |
 | mesh over `MESH_MAX_NODES` or `SOLVE_BUDGET_S` | REFUSAL (`MESH_TOO_LARGE`, `SOLVE_OVER_BUDGET`) naming the estimate, the limit and the setting |

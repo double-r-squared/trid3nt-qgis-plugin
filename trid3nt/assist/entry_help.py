@@ -5,8 +5,6 @@ from typing import Any
 
 from trid3nt.entries import CATALOGS
 from trid3nt.errors import DeclarationError
-from trid3nt.tools import register_tool
-from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from .connections import wire
 from .inventory import Node, node as inventory_node
@@ -18,7 +16,6 @@ def _parameters(fn):
             if value.kind not in (inspect.Parameter.VAR_KEYWORD, inspect.Parameter.VAR_POSITIONAL)}
 
 
-@register_tool(AtomicToolMetadata(name="help", ttl_class="live-no-cache"))
 def help(entry: str = "", *, keyword: str | list[str] = "",
          limit: int = 12) -> dict[str, Any]:
     """Describe one catalog entry, its parameters and declared kinds, or read a module's keyword dictionary.

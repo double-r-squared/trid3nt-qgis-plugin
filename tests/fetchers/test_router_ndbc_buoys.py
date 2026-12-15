@@ -282,24 +282,6 @@ def test_the_rows_floor_is_the_first_measured_wave_and_not_a_files_existence(
     assert row.window.earliest == _FIRST_WAVE[:10]
 
 
-@pytest.mark.asyncio
-async def test_a_1973_window_at_46001_lists_no_buoy(monkeypatch):
-    """Under the floor there is nothing to ask: the match drops the source by
-    name rather than selling a window whose files measure no sea state."""
-    from trid3nt.runtime import match
-    from trid3nt_harness.tools.search.find_sources import find_sources
-
-    monkeypatch.setattr(nb, "get_client", lambda: object())
-    monkeypatch.setattr(nb, "get_bytes",
-                        lambda client, url, headers=None: (_LISTING_BODY, "", url))
-    monkeypatch.setitem(match._LISTED, "ndbc_buoys.stations", nb.stations())
-    found = await find_sources("wave series", [-148.027, 56.296],
-                               ["1973-06-01", "1973-06-08"])
-    assert all(row["source"] != "noaa.ndbc.stdmet" for row in found["results"])
-    assert "noaa.ndbc.stdmet" in found["sentence"]
-    assert "reports from 1974-12-03" in found["sentence"]
-
-
 def test_the_wave_slot_reads_the_recorded_table_through_the_row_and_the_height_accuracy_is_cited(spec, row):
     from trid3nt.inputs.wave import wave
 

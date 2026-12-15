@@ -1022,7 +1022,6 @@ class Model:
     async def _run(self, *, plan: bool = False, settings: Mapping[str, Any] | None = None,
                    source: Any = None) -> Result:
         from trid3nt.assist.codegen import check_owner, resolve_gaps
-        from trid3nt.runtime.script import current as capture
         from trid3nt.settings import entry, refuse_person_only, typed
         from trid3nt.store.objects import StorageError
         from .script_run import current, interruptible
@@ -1040,9 +1039,7 @@ class Model:
                 child.failure = (str(published["error_code"]), str(published["error_message"]))
                 return Result(form=form, code=child.failure[0], sentence=child.failure[1])
             return Result(written.deck.run_id, published, child.record or {}, self._case.root, form)
-        planning = (active := capture()) is not None and active.managed
-        if not planning:
-            bind_turn_case(self._case.name)
+        bind_turn_case(self._case.name)
         warning = self._template_warning()
         from . import runner
         from .lock import canonical
@@ -1062,10 +1059,6 @@ class Model:
         except (DeclarativeError, StorageError) as refused:
             code, sentence = refused.error_code, said(refused)
             return Result(form=_form(Fill(self._workflow), refusal=(code, sentence)), code=code, sentence=sentence)
-
-        if planning:
-            with self._case.bound(), strictness(self.strict):
-                return await self._plan_run(warning)
 
         controls = {**self._segment, **({"time_limit": self._time_limit} if self._time_limit is not None else {})}
         settings_id = hashlib.sha256(canonical({"settings": overrides, "controls": controls})).hexdigest() if overrides or controls else None

@@ -136,7 +136,7 @@ def _nudge_seen(user_texts_per_call) -> int:
 def test_empty_round_is_retried_then_tool_completes(monkeypatch):
     rounds = [
         _empty_round(),  # round 1: qwen3 emits nothing -> must RETRY
-        _tool_round("geocode_location", {"query": "here"}, "call-geo"),  # round 2
+        _tool_round("probe_point", {"query": "here"}, "call-geo"),  # round 2
         _text_round("Hillshade computed."),  # round 3: terminal narration
     ]
     user_texts, model_calls, dispatch_log, _sock = _drive(
@@ -145,7 +145,7 @@ def test_empty_round_is_retried_then_tool_completes(monkeypatch):
     )
 
     # The turn did NOT die on the empty round: the tool ran and 3 rounds fired.
-    assert dispatch_log == [("geocode_location", {"query": "here"})]
+    assert dispatch_log == [("probe_point", {"query": "here"})]
     assert len(model_calls) == 3, f"expected 3 model calls, got {len(model_calls)}"
 
     # The corrective nudge was appended to contents BEFORE the retried round 2:

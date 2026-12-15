@@ -4,20 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
 from trid3nt_contracts import new_ulid, now_utc
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.sources._fetch_common import UpstreamAPIError
-from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
 from trid3nt_harness.tools.tool_arg_normalizer import autofill_missing_bbox, normalize_args
 from trid3nt.render.emission import bind_turn_case
 from trid3nt_server.render.pipeline_emitter import PipelineEmitter
 from trid3nt.render.uri_registry import activate_registry, deactivate_registry, get_uri_registry
 # The gate engine (trid3nt_harness.inputs.gate.confirm) is imported function-locally in
 # _invoke_tool_via_emitter -- deferred to break the server<->gates load cycle.
-from trid3nt_server.server.config import _env_flag
 from trid3nt_server.server.dispatch.aoi import pin_case_aoi_from_solve
 from trid3nt_server.server.dispatch.persist import _VALID_ERROR_CODES, _persist_chart_record, _persist_chat_turn, _persist_tool_card
 from trid3nt_server.server.dispatch.results import _run_to_completion_shielded
@@ -205,69 +202,32 @@ def _assert_sync_offload_safe() -> None:
         "sync-tool off-load: %d sync tool(s) verified emit-free", n_candidates,
     )
 
-@dataclass
-class _ReuseEntry:
-    """A ``RegisteredTool``-shaped stand-in for the reuse short-circuit: the real
-    tool's ``metadata``, so the card and the telemetry label are unchanged, over an
-    ``fn`` that returns the EXISTING layer instead of producing it again."""
-
-    metadata: Any
-    layer: LayerURI
-
-    @property
-    def fn(self) -> Any:
-        layer = self.layer
-
-        def _return_existing(**_ignored: Any) -> LayerURI:
-            return layer
-
-        return _return_existing
-
-
-def _reusable_fetch_layer(
-    state: SessionState, tool_name: str, params: dict
-) -> LayerURI | None:
-    """The layer already on this Case whose bytes THIS fetch would re-produce, by the cache key
-    both address. ``None`` for an undeclared, uncacheable or unmatched source."""
-    from trid3nt.sources._router.registration import get_spec
-    from trid3nt.sources._router.router import prospective_cache_key
-
-    spec = get_spec(tool_name)
-    if spec is None or state.emitter is None:
-        return None
-    handle = get_uri_registry(state.session_id).handle_for_cache_key(
-        prospective_cache_key(spec, params)
-    )
-    if handle is None:
-        return None
-    for row in reversed(list(state.emitter.loaded_layers or [])):
-        if getattr(row, "layer_id", None) != handle:
-            continue
-        # The case row is what survives a reopen, so the layer is rebuilt from
-        # it; its legend rides along so the re-emit paints what it painted.
-        return LayerURI(
-            layer_id=row.layer_id,
-            name=row.name,
-            layer_type=row.layer_type,
-            uri=row.uri,
-            role=row.role,
-            legend=row.legend,
-        )
-    return None
-
-
 async def _invoke_tool_via_emitter(
     websocket: ServerConnection, state: SessionState, tool_name: str, params: dict,
 ) -> Any:
     """Resolve a session tool or a source addressed through fetch."""
-    if tool_name == FETCH:
-        tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
-        entry = CATALOGS["source"].get(tool_name)
-    else:
-        entry = TOOL_REGISTRY.get(tool_name)
+    entry = TOOL_REGISTRY.get(tool_name)
     if entry is None:
         raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
     return await _invoke_entry(websocket, state, entry, params)
+
+
+def _call_with_case(state: SessionState, tool_name: str, fn: Any, params: dict, case_id: str | None = None) -> Any:
+    """Bind a persistent per-session case for commands that hold search handles."""
+    if tool_name not in {"search", "pick"}:
+        return fn(**params)
+    from trid3nt import case
+    from trid3nt.errors import DeclarationError
+    from trid3nt_server.server.dispatch.case_script import case_root
+
+    case_id = case_id or _turn_case_id(state)
+    root = case_root(case_id)
+    if root is None:
+        raise DeclarationError("Open a case first.", error_code="CASE_SCRIPT_REQUIRED")
+    if case_id not in state.command_cases:
+        state.command_cases[case_id] = case(root, strict=True)
+    with state.command_cases[case_id].bound():
+        return fn(**params)
 
 
 async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry: Any, params: dict) -> Any:
@@ -309,39 +269,6 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
         case_bbox=_turn_case_bbox(state),
     )
 
-    # A repeat fetch that would land on a cache key a layer of this Case ALREADY carries is the same
-    # bytes, so it hands back that layer instead of minting a second identical one on the map.
-    # The key is exact (same source, same question, one TTL window); anything else fetches. A
-    # truthy force_refetch/refetch/force is the escape hatch and is stripped before dispatch.
-    _reuse_note: str | None = None
-    _force_refetch = any(
-        bool(params.get(k)) for k in ("force_refetch", "refetch", "force")
-    )
-    for _k in ("force_refetch", "refetch", "force"):
-        params.pop(_k, None)
-    # ``TRID3NT_FETCH_REUSE=0`` disables the short-circuit; the guard-control
-    # strip above stays unconditional either way.
-    if not _force_refetch and _env_flag("TRID3NT_FETCH_REUSE", True):
-        # Off the loop: predicting the key runs the source's own pre-cache-key
-        # resolve, which may reach the network.
-        _existing = await asyncio.to_thread(
-            _reusable_fetch_layer, state, tool_name, params
-        )
-        if _existing is not None:
-            logger.info(
-                "fetch-reuse[%s]: %s -> the layer already on the case "
-                "(layer_id=%s); not re-fetching",
-                state.session_id, tool_name, _existing.layer_id,
-            )
-            _reuse_note = (
-                f"Reusing the layer already on the map for this request "
-                f"(layer '{_existing.name}', handle={_existing.layer_id}) - the "
-                "data was NOT re-fetched. A fit / zoom / resize reads this "
-                "layer's own bbox off the case note; re-fetch only for a "
-                "different area or an explicit refresh."
-            )
-            entry = _ReuseEntry(entry.metadata, _existing)
-
     # Layer-handle indirection kills the URI-mangling class: every URI-consuming param resolves
     # through the session registry - a known handle to its registered URI, an exact known URI
     # passes, a close mangle is substituted with a warning, and an unknown managed-bucket path
@@ -367,15 +294,7 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
     _card_response: Any = None
     _card_io_error: bool = False
 
-    # Mint a UNIQUE layer_id for every FRESHLY fetched layer: two layers from the same source would
-    # otherwise share a source-derived id, and a client keying by layer_id skips the second add and
-    # tears down the shared source on delete, so both vanish. Only a LIVE fetch mints (a Case
-    # reopen keeps ids); a reuse short-circuit must not re-mint, or it orphans the live layer.
-    _mint_unique_layer_id = not isinstance(entry, _ReuseEntry)
-
     def _restamp(value: Any) -> Any:
-        if not _mint_unique_layer_id:
-            return value
         if isinstance(value, LayerURI):
             return value.model_copy(update={"layer_id": new_ulid()})
         # Some tools return a list of layers, and the loaded-layer set dedups by source identity
@@ -422,11 +341,8 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
         # layer synchronously and is not covered by the startup emit-free scan, so it is excluded.
         # A tool mis-classified as sync returns a coroutine from the thread, awaited on the loop.
         async def _call() -> Any:
-            if (
-                not isinstance(entry, _ReuseEntry)
-                and not asyncio.iscoroutinefunction(entry.fn)
-            ):
-                out = await asyncio.to_thread(entry.fn, **params)
+            if not asyncio.iscoroutinefunction(entry.fn):
+                out = await asyncio.to_thread(_call_with_case, state, tool_name, entry.fn, params, turn_case_id)
             else:
                 out = entry.fn(**params)
             return _restamp(await out) if asyncio.iscoroutine(out) else _restamp(out)
@@ -528,8 +444,7 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
     # record at the floored domain, which is the run's own extent, so every later fetch that states
     # no area fills from the ground the run covered. A reuse short-circuit pinned at first production.
     if (
-        not isinstance(entry, _ReuseEntry)
-        and hasattr(entry.fn, "workflow")
+        hasattr(entry.fn, "workflow")
         and isinstance(result, LayerURI)
         and as_bbox(result.bbox) is not None
     ):
@@ -539,22 +454,6 @@ async def _invoke_entry(websocket: ServerConnection, state: SessionState, entry:
             )
         except Exception:  # noqa: BLE001 -- the pin is a side effect, never break
             logger.debug("aoi-pin failed", exc_info=True)
-
-    # On a reuse short-circuit the emitter has ALREADY re-loaded the existing layer onto the map, so
-    # what remains is a function response naming the EXISTING result, so the model narrates
-    # honestly instead of retrying.
-    if _reuse_note is not None and isinstance(result, LayerURI):
-        logger.info("fetch-reuse note=%s", _reuse_note)
-        return {
-            "status": "reused_existing",
-            "reused": True,
-            "note": _reuse_note,
-            "layer_id": result.layer_id,
-            "name": result.name,
-            "layer_type": result.layer_type,
-            "uri": result.uri,
-            "handle": result.layer_id,
-        }
 
     # Per-Case layer persistence happens in the ``finally`` above, so it also
     # fires when the tool or its post-invoke emission raised: the accumulator
@@ -607,11 +506,7 @@ async def _dispatch_tool_and_persist(
     bind_case_store(turn_case_id)
     try:
         try:
-            if tool_name == FETCH:
-                tool_name, params = resolve_fetch(params, get_uri_registry(state.session_id))
-                entry = CATALOGS["source"].get(tool_name)
-            else:
-                entry = TOOL_REGISTRY.get(tool_name)
+            entry = TOOL_REGISTRY.get(tool_name)
             if entry is None:
                 raise ToolNotFoundError(tool_name, list(TOOL_REGISTRY))
             result = await _invoke_entry(websocket, state, entry, params)

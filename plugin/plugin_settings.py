@@ -118,18 +118,6 @@ class PluginSettings:
         self._set("show_thinking", "true" if value else "false")
 
     @property
-    def tool_choice_mode(self) -> str:
-        """``"auto"`` (default, no picker cards) or ``"ask"`` (every staged
-        selection surfaces as a picker). Reads filter to that closed vocabulary,
-        so a hand-edited value degrades to ``"auto"``."""
-        value = self._get("tool_choice_mode", "auto")
-        return value if value in ("auto", "ask") else "auto"
-
-    @tool_choice_mode.setter
-    def tool_choice_mode(self, value: str) -> None:
-        self._set("tool_choice_mode", value if value in ("auto", "ask") else "auto")
-
-    @property
     def provider(self) -> str:
         """The selected LLM provider preset label, one key of the settings
         dialog's preset table; empty degrades to the local ollama seam."""

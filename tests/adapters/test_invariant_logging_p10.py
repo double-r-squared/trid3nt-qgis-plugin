@@ -97,42 +97,6 @@ async def _drive(script, dispatch_results, user_text):
 
 
 
-def test_p10_prompt_matches_data_intent_heuristic():
-    """The heuristic did NOT miss P10 -- "flood"/"simulation" both match."""
-    assert agent_server._asks_for_data_or_analysis(P10_PROMPT)
-
-
-@pytest.mark.asyncio
-async def test_p10_shape_geocode_only_sim_ask_nudge_fires(
-    _scripted, monkeypatch, caplog
-):
-    """The P10 bench shape as a TRUE geocode-only turn: the bare-geocode
-    backstop rescues it (one nudge, one extra round) and logs the fire."""
-    monkeypatch.delenv("TRID3NT_TURN_INVARIANTS", raising=False)
-    script = [
-        {
-            "text": "Locating Peoria.",
-            "tool_call": {
-                "name": "fetch",
-                "args": {"source": "geocode_location", "args": {"query": "Peoria, Illinois"}},
-            },
-        },
-        {"text": "Peoria is on the Illinois River."},
-    ]
-    with caplog.at_level(logging.INFO, logger="trid3nt_server.server"):
-        _sock, contents, rounds = await _drive(
-            script, {"geocode_location": dict(_GEOCODE_RESULT)}, P10_PROMPT
-        )
-    assert _nudge_count(contents) == 1, _content_texts(contents)
-    assert rounds == 3  # geocode round + terminal + the nudged retry
-    assert any(
-        "turn-invariant nudge (bare-geocode)" in r.getMessage()
-        for r in caplog.records
-    )
-
-
-
-
 @pytest.mark.asyncio
 async def test_skip_reasons_logged_on_narrated_multi_tool_turn(
     _scripted, monkeypatch, caplog
@@ -141,10 +105,10 @@ async def test_skip_reasons_logged_on_narrated_multi_tool_turn(
     their skip reason (has-closing-text / tools-not-geocode-only)."""
     monkeypatch.delenv("TRID3NT_TURN_INVARIANTS", raising=False)
     script = [
-        {"tool_call": {"name": "geocode_location", "args": {"query": "Peoria"}}},
+        {"tool_call": {"name": "search", "args": {"query": "Peoria"}}},
         {
             "tool_call": {
-                "name": "usgs.three_dep.one_3_arcsec",
+                "name": "pick",
                 "args": {"bbox": [-89.65, 40.64, -89.52, 40.75]},
             }
         },
@@ -154,8 +118,8 @@ async def test_skip_reasons_logged_on_narrated_multi_tool_turn(
         _sock, contents, _rounds = await _drive(
             script,
             {
-                "geocode_location": dict(_GEOCODE_RESULT),
-                "usgs.three_dep.one_3_arcsec": {"status": "ok"},
+                "search": dict(_GEOCODE_RESULT),
+                "pick": {"status": "ok"},
             },
             P10_PROMPT,
         )
@@ -165,11 +129,7 @@ async def test_skip_reasons_logged_on_narrated_multi_tool_turn(
         "turn-invariant no-silent-end skipped" in m and "has-closing-text" in m
         for m in msgs
     ), msgs
-    assert any(
-        "turn-invariant bare-geocode skipped" in m
-        and "tools-not-geocode-only" in m
-        for m in msgs
-    ), msgs
+
 
 
 @pytest.mark.asyncio
@@ -188,7 +148,6 @@ async def test_skip_reason_no_tools_on_pure_qa_turn(
         "turn-invariant no-silent-end skipped" in m and "no-tools-dispatched" in m
         for m in msgs
     ), msgs
-    assert any("turn-invariant bare-geocode skipped" in m for m in msgs), msgs
 
 
 @pytest.mark.asyncio
@@ -198,38 +157,16 @@ async def test_disabled_invariants_log_the_reason(
     """TRID3NT_TURN_INVARIANTS=0 -> one honest gate-inactive line, no nudge."""
     monkeypatch.setenv("TRID3NT_TURN_INVARIANTS", "0")
     script = [
-        {"tool_call": {"name": "geocode_location", "args": {"query": "Peoria"}}},
+        {"tool_call": {"name": "search", "args": {"query": "Peoria"}}},
         {"text": "Peoria located."},
     ]
     with caplog.at_level(logging.INFO, logger="trid3nt_server.server"):
         _sock, contents, _rounds = await _drive(
-            script, {"geocode_location": dict(_GEOCODE_RESULT)}, P10_PROMPT
+            script, {"search": dict(_GEOCODE_RESULT)}, P10_PROMPT
         )
     assert _nudge_count(contents) == 0
     assert any(
         "turn-invariants skipped" in r.getMessage()
         and "disabled-by-env" in r.getMessage()
-        for r in caplog.records
-    )
-
-
-@pytest.mark.asyncio
-async def test_spent_budget_logs_gate_inactive(_scripted, monkeypatch, caplog):
-    """After the one-per-turn nudge is spent, the next terminal round logs
-    nudge-budget-spent instead of silently doing nothing."""
-    monkeypatch.delenv("TRID3NT_TURN_INVARIANTS", raising=False)
-    script = [
-        {"tool_call": {"name": "geocode_location", "args": {"query": "Peoria"}}},
-        {"text": "Peoria located."},  # terminal -> bare-geocode nudge fires
-        {"text": "Still just narration."},  # nudged retry -> budget spent
-    ]
-    with caplog.at_level(logging.INFO, logger="trid3nt_server.server"):
-        _sock, contents, _rounds = await _drive(
-            script, {"geocode_location": dict(_GEOCODE_RESULT)}, P10_PROMPT
-        )
-    assert _nudge_count(contents) == 1
-    assert any(
-        "turn-invariants skipped" in r.getMessage()
-        and "nudge-budget-spent" in r.getMessage()
         for r in caplog.records
     )

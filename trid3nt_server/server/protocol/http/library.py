@@ -26,10 +26,11 @@ _SUBSYSTEM_BY_MODULE: tuple[tuple[str, str], ...] = (
     ("trid3nt.qgis", "derives"),
     ("trid3nt.render.charts", "derives"),
     ("trid3nt.render.restyle", "derives"),
-    ("trid3nt_harness.tools.search", "search"),
+    ("trid3nt_harness.tools.commands", "search"),
     ("trid3nt.render", "render"),
     ("trid3nt.mesh", "mesh"),
     ("trid3nt.solver", "solver"),
+    ("trid3nt_server.server.dispatch.case_run", "solver"),
     ("trid3nt.runtime", "runtime"),
     ("trid3nt.engines.telemac", "engine"),
     ("trid3nt_harness.inputs.gate", "gates"),
@@ -213,7 +214,6 @@ async def build_library_search(query: str, top_k: int = 10, kind: str = "") -> d
     classes the ask names come first, which is how a covered source is reached at
     all; the tools follow, ranked by the BM25 corpus the model routes on."""
     from trid3nt.tools import TOOL_REGISTRY
-    from trid3nt_harness.tools.search.search_tools.search_tools import search_tools
 
     if not isinstance(query, str) or not query.strip():
         return {"query": query if isinstance(query, str) else "", "hits": []}
@@ -238,8 +238,12 @@ async def build_library_search(query: str, top_k: int = 10, kind: str = "") -> d
     for scope in kinds:
         records = TOOL_REGISTRY if scope == "tool" else CATALOGS[scope]
         if scope == "tool":
-            found = await search_tools(query=query, top_k=k, kind=scope)
-            ranked_rows = [(row["tool_name"], row["score"]) for row in found["results"]]
+            from trid3nt.assist.retrieval import _tokenize
+            asked = set(_tokenize(query))
+            scored = [(len(asked & set(_tokenize(name + " " + (entry.fn.__doc__ or "")))), name)
+                      for name, entry in records.items()]
+            ranked_rows = [(name, float(score)) for score, name in sorted(scored, key=lambda row: (-row[0], row[1]))
+                           if score][:k]
         else:
             index = _get_entry_index(scope)
             ranked_rows = [(index.tool_names[at], score) for at, score in ranked_docs(query, index)[:k]]

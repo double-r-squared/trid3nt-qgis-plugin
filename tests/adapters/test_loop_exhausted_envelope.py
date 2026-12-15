@@ -149,7 +149,7 @@ async def test_stream_model_reply_emits_loop_exhausted_on_cap(fake_llm):
     # Always-looping source: each round -> another function_call turn.
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, f"call-{i}"
+            "search", {"bbox": [0, 0, 1, 1]}, f"call-{i}"
         )
     )
 
@@ -202,7 +202,7 @@ async def test_stream_model_reply_terminal_chunk_after_loop_exhausted(fake_llm):
 
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, "c1"
+            "search", {"bbox": [0, 0, 1, 1]}, "c1"
         )
     )
 

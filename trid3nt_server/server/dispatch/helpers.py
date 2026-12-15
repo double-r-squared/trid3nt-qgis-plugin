@@ -73,58 +73,11 @@ _EMPTY_COMPLETION_NUDGE: str = (
     "message."
 )
 
-#: The max number of NEW tool names the tool-search results may add to a turn's
-#: visible gate, summed across the turn: a chatty search must not re-expand the
-#: gate back toward the full catalog it was meant to trim.
-_DISCOVERY_EXPAND_CAP: int = 8
-
-
-def _tool_search_tool_names() -> frozenset[str]:
-    """The registered name(s) of the tool-search tool, by registry lookup off
-    its own metadata rather than a literal; a resolution fault yields the empty
-    set and the expand simply no-ops."""
-    names: set[str] = set()
-    try:
-        from trid3nt_harness.tools.search.search_tools.search_tools import _SEARCH_TOOLS_METADATA
-
-        if getattr(_SEARCH_TOOLS_METADATA, "name", None):
-            names.add(_SEARCH_TOOLS_METADATA.name)
-    except Exception:  # noqa: BLE001 -- module shape drift must not break dispatch
-        logger.debug("discovery-expand: search_tools metadata lookup failed",
-                     exc_info=True)
-    return frozenset(names)
-
-
 def _default_declarable_registry() -> dict[str, Any]:
-    """The per-turn declarable tool set, resolved by registry lookup."""
-    return dict(TOOL_REGISTRY.items())
-
-
-def _gate_expander_tool_names() -> frozenset[str]:
-    """The gate-expanders: calling one widens the turn's visible gate with the tool names its
-    result names."""
-    return _tool_search_tool_names()
-
-
-def _tool_names_from_search_result(result: Any) -> list[str]:
-    """Extract the ranked tool names from a gate-expander result, in listing
-    order and de-duplicated; a malformed or partial entry is skipped rather than
-    raised on."""
-    if not isinstance(result, dict):
-        return []
-    rows = result.get("results")
-    if not isinstance(rows, list):
-        return []
-    out: list[str] = []
-    seen: set[str] = set()
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        name = row.get("tool_name")
-        if isinstance(name, str) and name and name not in seen:
-            seen.add(name)
-            out.append(name)
-    return out
+    """The complete model-facing tool set; Settings retains its direct dispatch."""
+    names = {"search", "pick", "help", "run", "wait", "build_mesh", "probe_point", "generate_chart",
+             "restyle_layer", "read_run_diagnostics"}
+    return {name: TOOL_REGISTRY[name] for name in TOOL_REGISTRY if name in names}
 
 
 def _is_terminal_composer(tool_name: str) -> bool:

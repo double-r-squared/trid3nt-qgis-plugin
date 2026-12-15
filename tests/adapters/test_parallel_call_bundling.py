@@ -41,9 +41,9 @@ async def test_producer_yields_three_function_calls_in_one_chunk(fake_llm):
     fake_llm.script([
         {
             "tool_calls": [
-                {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [-82, 26, -81, 27]}, "call_id": "call-a"},
-                {"name": "mrlc.nlcd", "args": {"bbox": [-82, 26, -81, 27]}, "call_id": "call-b"},
-                {"name": "openstreetmap.waterways", "args": {"bbox": [-82, 26, -81, 27]}, "call_id": "call-c"},
+                {"name": "search", "args": {"bbox": [-82, 26, -81, 27]}, "call_id": "call-a"},
+                {"name": "pick", "args": {"bbox": [-82, 26, -81, 27]}, "call_id": "call-b"},
+                {"name": "probe_point", "args": {"bbox": [-82, 26, -81, 27]}, "call_id": "call-c"},
             ]
         }
     ])
@@ -60,7 +60,7 @@ async def test_producer_yields_three_function_calls_in_one_chunk(fake_llm):
     assert len(events) == 3
     assert all(isinstance(e, FunctionCallEvent) for e in events)
     names = [e.name for e in events]
-    assert names == ["usgs.three_dep.one_3_arcsec", "mrlc.nlcd", "openstreetmap.waterways"]
+    assert names == ["search", "pick", "probe_point"]
     ids = [e.call_id for e in events]
     assert ids == ["call-a", "call-b", "call-c"]
 
@@ -74,9 +74,9 @@ async def test_producer_yields_parallel_calls_across_chunks(fake_llm):
     fake_llm.script([
         {
             "tool_calls": [
-                {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "a"},
-                {"name": "mrlc.nlcd", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "b"},
-                {"name": "openstreetmap.waterways", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "c"},
+                {"name": "search", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "a"},
+                {"name": "pick", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "b"},
+                {"name": "probe_point", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "c"},
             ]
         }
     ])
@@ -91,9 +91,9 @@ async def test_producer_yields_parallel_calls_across_chunks(fake_llm):
         events.append(evt)
 
     assert [e.name for e in events] == [
-        "usgs.three_dep.one_3_arcsec",
-        "mrlc.nlcd",
-        "openstreetmap.waterways",
+        "search",
+        "pick",
+        "probe_point",
     ]
 
 
@@ -104,7 +104,7 @@ async def test_producer_yields_mixed_text_and_function_calls(fake_llm):
     fake_llm.script([
         {
             "text": "Fetching elevation...",
-            "tool_call": {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "a"},
+            "tool_call": {"name": "search", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "a"},
         }
     ])
 
@@ -121,7 +121,7 @@ async def test_producer_yields_mixed_text_and_function_calls(fake_llm):
     assert isinstance(events[0], TextDeltaEvent)
     assert events[0].delta == "Fetching elevation..."
     assert isinstance(events[1], FunctionCallEvent)
-    assert events[1].name == "usgs.three_dep.one_3_arcsec"
+    assert events[1].name == "search"
 
 
 
@@ -138,9 +138,9 @@ async def test_loop_dispatches_three_parallel_calls_in_one_turn(fake_llm):
     # specific tools.
     turn1 = {
         "tool_calls": [
-            {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "id-dem"},
-            {"name": "geocode_location", "args": {"query": "Fort Myers"}, "call_id": "id-geo"},
-            {"name": "noaa.nws.alerts.active_nationwide", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "id-nws"},
+            {"name": "search", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "id-dem"},
+            {"name": "probe_point", "args": {"query": "Fort Myers"}, "call_id": "id-geo"},
+            {"name": "generate_chart", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "id-nws"},
         ]
     }
     turn2 = {"text": "All three datasets fetched."}
@@ -168,9 +168,9 @@ async def test_loop_dispatches_three_parallel_calls_in_one_turn(fake_llm):
 
     # All three tools dispatched in one go, in the order the model emitted them.
     assert [name for (name, _) in dispatch_log] == [
-        "usgs.three_dep.one_3_arcsec",
-        "geocode_location",
-        "noaa.nws.alerts.active_nationwide",
+        "search",
+        "probe_point",
+        "generate_chart",
     ]
 
     # Rebuild the per-turn (role, parts) snapshot from the recorded fake-provider
@@ -255,9 +255,9 @@ async def test_loop_dispatches_parallel_calls_split_across_chunks(fake_llm):
     # accepts them.
     turn1 = {
         "tool_calls": [
-            {"name": "usgs.three_dep.one_3_arcsec", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "a"},
-            {"name": "geocode_location", "args": {"query": "x"}, "call_id": "b"},
-            {"name": "noaa.nws.alerts.active_nationwide", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "c"},
+            {"name": "search", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "a"},
+            {"name": "probe_point", "args": {"query": "x"}, "call_id": "b"},
+            {"name": "generate_chart", "args": {"bbox": [0, 0, 1, 1]}, "call_id": "c"},
         ]
     }
     turn2 = {"text": "Done."}
@@ -283,4 +283,4 @@ async def test_loop_dispatches_parallel_calls_split_across_chunks(fake_llm):
         )
 
     # All three dispatched in a single bundle, despite arriving in two chunks.
-    assert dispatch_log == ["usgs.three_dep.one_3_arcsec", "geocode_location", "noaa.nws.alerts.active_nationwide"]
+    assert dispatch_log == ["search", "probe_point", "generate_chart"]

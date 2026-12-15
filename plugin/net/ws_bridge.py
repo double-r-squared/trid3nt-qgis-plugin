@@ -188,7 +188,6 @@ class AgentWorker(QObject):
         show_thinking: bool = False,
         model_id: str = "",
         aoi_bbox: Optional[Tuple[float, float, float, float]] = None,
-        tool_choice_mode: str = "",
         drawn_geometry: Optional[dict] = None,
     ) -> None:
         if self.client is not None:
@@ -197,7 +196,6 @@ class AgentWorker(QObject):
                 show_thinking=show_thinking,
                 model_id=model_id,
                 aoi_bbox=aoi_bbox,
-                tool_choice_mode=tool_choice_mode,
                 drawn_geometry=drawn_geometry,
             )
 
@@ -236,17 +234,6 @@ class AgentWorker(QObject):
     def push_secret(self, provider_id: str, key_value: str) -> None:
         if self.client is not None:
             self.client.push_secret(provider_id, key_value)
-
-    def send_tool_choice(
-        self,
-        request_id: str,
-        tool_name: Optional[str] = None,
-        free_text: Optional[str] = None,
-    ) -> None:
-        if self.client is not None:
-            self.client.send_tool_choice(
-                request_id, tool_name=tool_name, free_text=free_text
-            )
 
     def send_processing_response(
         self,
@@ -344,7 +331,6 @@ class AgentBridge(QObject):
         show_thinking: bool = False,
         model_id: str = "",
         aoi_bbox: Optional[Tuple[float, float, float, float]] = None,
-        tool_choice_mode: str = "",
         drawn_geometry: Optional[dict] = None,
     ) -> None:
         if self._worker is not None:
@@ -353,7 +339,6 @@ class AgentBridge(QObject):
                 show_thinking=show_thinking,
                 model_id=model_id,
                 aoi_bbox=aoi_bbox,
-                tool_choice_mode=tool_choice_mode,
                 drawn_geometry=drawn_geometry,
             )
 
@@ -392,17 +377,6 @@ class AgentBridge(QObject):
     def push_secret(self, provider_id: str, key_value: str) -> None:
         if self._worker is not None:
             self._worker.push_secret(provider_id, key_value)
-
-    def send_tool_choice(
-        self,
-        request_id: str,
-        tool_name: Optional[str] = None,
-        free_text: Optional[str] = None,
-    ) -> None:
-        if self._worker is not None:
-            self._worker.send_tool_choice(
-                request_id, tool_name=tool_name, free_text=free_text
-            )
 
     def send_processing_response(
         self,

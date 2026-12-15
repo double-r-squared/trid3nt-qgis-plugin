@@ -89,12 +89,11 @@ def test_the_cut_is_the_setting_and_zero_sends_each_whole(templates, user_settin
     assert _tool_schema(fn)["properties"]["release"]["description"] == whole
 
 
-def test_the_fetch_arguments_are_described():
-    import trid3nt_server.main as _main
-
-    _main._import_tools_registry()
+def test_the_search_and_pick_arguments_are_described():
+    import trid3nt_server.main as main
     from trid3nt.tools import TOOL_REGISTRY
 
-    props = _tool_schema(TOOL_REGISTRY["fetch"].fn)["properties"]
-    assert set(props) == {"source", "args", "edits"}
-    assert all(0 < len(node["description"]) <= 120 for node in props.values())
+    main._import_tools_registry()
+    for name in ("search", "pick"):
+        props = _tool_schema(TOOL_REGISTRY[name].fn)["properties"]
+        assert props and all(0 < len(node["description"]) <= 120 for node in props.values())

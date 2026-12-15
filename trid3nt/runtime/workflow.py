@@ -421,13 +421,10 @@ class Workflow:
     async def _run(self, wire: Mapping[str, Any]) -> Any:
         from .script import current
 
-        if (capture := current()) is not None and capture.host is not None and self.engine != "pestpp":
-            from .script import run_reviewed
-
-            try:
-                return await run_reviewed(self, capture)
-            except DeclarativeError as exc:
-                return self._error(exc.error_code, exc)
+        if current() is not None and self.engine != "pestpp":
+            return self._error("CASE_SCRIPT_REQUIRED", DeclarationError(
+                "A chat run starts from the case's case.py: pick the model into it, then call run.",
+                error_code="CASE_SCRIPT_REQUIRED"))
         try:
             state = await self.filled(wire)
         except asyncio.CancelledError:

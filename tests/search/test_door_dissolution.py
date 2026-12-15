@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 import trid3nt_server.main as _main
-from trid3nt_harness.tools.search.search_tools import search_tools as dd
+from trid3nt.assist.search import search
+from trid3nt.assist import retrieval
 
 #: The engine templates the tree registers. Pinned as a SET, not derived: a
 #: template that stops registering is a capability that silently left, and the
@@ -88,9 +89,9 @@ def test_all_templates_registered_in_the_catalog():
         assert getattr(entry.metadata, "engine", None), f"{name} missing engine tag"
 
 
-@pytest.fixture(scope="module")
-def warm_index():
-    dd._get_index()  # hashed backend, no network model load
+@pytest.fixture
+def warm_index(monkeypatch):
+    monkeypatch.setattr(retrieval, "_try_sentence_transformers_backend", lambda: None)
     yield
 
 
@@ -103,9 +104,7 @@ def _template_corpus() -> dict[str, list[str]]:
 
 @pytest.mark.asyncio
 async def test_every_template_surfaces_in_top8(warm_index):
-    """Model-free retrieve_visible_tools(query, None, 8): for EACH engine
-    template, at least one of its natural corpus queries surfaces it in the
-    top-8. This is the discovery guarantee that lets the doors die."""
+    """Each template surfaces in its declared template search scope."""
     corpus = _template_corpus()
     misses: dict[str, list[str]] = {}
     for tmpl in sorted(EXPECTED_TEMPLATES):
@@ -113,8 +112,8 @@ async def test_every_template_surfaces_in_top8(warm_index):
         assert queries, f"{tmpl} has NO corpus queries (retrieval-corpus-first rule)"
         surfaced = False
         for query in queries:
-            result = await dd.search_tools(query, 8, kind="template")
-            if tmpl in {row["entry"] for row in result["results"]}:
+            result = search("templates", query, limit=8)
+            if tmpl in {row["name"] for row in result}:
                 surfaced = True
                 break
         if not surfaced:

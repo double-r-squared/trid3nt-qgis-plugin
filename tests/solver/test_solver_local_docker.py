@@ -27,7 +27,7 @@ from trid3nt.solver.solver import (
     LOCAL_DOCKER_WORKFLOW_NAME,
     SolverDispatchError,
 )
-from trid3nt.solver.tool import run_solver, wait_for_completion
+from trid3nt.solver.solver import submit_solver, wait_for_run
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.execution import ExecutionHandle, RunResult
 
@@ -41,6 +41,13 @@ def _no_such_key(key: str) -> ClientError:
     return ClientError(
         {"Error": {"Code": "NoSuchKey", "Message": f"missing {key}"}}, "GetObject"
     )
+
+
+def run_solver(*, solver, model_setup_uri, cores=1):
+    return submit_solver(solver, model_setup_uri, cores)
+
+
+wait_for_completion = wait_for_run
 
 
 class FakeS3Client:
@@ -344,13 +351,6 @@ def test_a_run_staged_under_an_id_launches_under_that_id(
 
     assert handle.run_id == staged and (local_env / staged).is_dir()
     _wait_for_completion_object(s3, staged)
-
-
-def test_the_model_facing_run_solver_takes_no_run_id() -> None:
-    import inspect
-
-    params = inspect.signature(run_solver).parameters
-    assert "run_id" not in params
 
 
 def test_local_manifest_gs_uri_field_with_gs_scheme_rejected(

@@ -81,7 +81,6 @@ def test_the_same_bed_under_strict_refuses_with_observed_coverage(monkeypatch, t
 def test_the_choice_writes_one_acknowledgement_for_the_exact_input_and_cut(monkeypatch, tmp_path):
     from trid3nt.assist.source import Source
     from trid3nt.inputs import review
-    from trid3nt.runtime.script import review_coverage
 
     _planned(monkeypatch)
     c = case(tmp_path / "spotty", strict=True)
@@ -103,11 +102,12 @@ def test_the_choice_writes_one_acknowledgement_for_the_exact_input_and_cut(monke
     assert [repair.operation for repair in short.repairs][-2:] == [INTERPOLATE, ACCEPT]
     assert all(repair.source != "usgs.three_dep.one_3_arcsec" for repair in short.repairs)
 
-    async def choose(question, options, warnings):
-        return options[-1]
+    from trid3nt.assist.source import _bytes
 
-    monkeypatch.setitem(review._HOST, "show", choose)
-    asyncio.run(review_coverage(m, source, short))
+    lock = _bytes(path.parent / "trid3nt.lock")
+    source.apply_coverage(m, short, short.repairs[-1], len(short.repairs), len(short.repairs))
+    source.model("telemac_dye_release")
+    source.write(lock_revision=lock)
     acknowledged = source.model("telemac_dye_release")
     second = acknowledged.run(plan=True)
     assert second.form.ready, second

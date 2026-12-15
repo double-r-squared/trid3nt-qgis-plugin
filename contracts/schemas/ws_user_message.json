@@ -93,22 +93,6 @@
     "text": {
       "title": "Text",
       "type": "string"
-    },
-    "tool_choice_mode": {
-      "anyOf": [
-        {
-          "enum": [
-            "auto",
-            "ask"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Tool Choice Mode"
     }
   },
   "required": [

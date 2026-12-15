@@ -84,14 +84,7 @@ package editable, so a restart picks the change up). See the root
 
 ## Tool and entry boundaries
 
-Turn declarations, the tool floor, pins, and discovery expansion draw from the
-session tool registry. The source, template, routine and QGIS catalogs each
-supply their own search pool. `search_tools(kind=...)` returns entry references
-when searching a catalog. Source matching still has its class and place
-filters through `find_sources`. `help` reads the same catalog records.
-The library endpoint includes catalog groups alongside its subsystem view.
-
-`fetch` resolves a source before dispatch so emission, confirmation and payload
-checks keep the source's identity. An explicit direct-invocation name can resolve an entry
-through the compatibility ingress while entry selection moves to reviewed
-scripts. This ingress supplies no model declarations.
+Every turn declares search, pick, help, run, wait and the session actions. The source, template, routine and QGIS
+catalogs supply their own entry search pools. Search handles are held by the active Case across commands; pick
+writes a batch of exact choices into case.py and plans once. Entry selection never adds tool declarations. The
+library endpoint includes catalog groups alongside its subsystem view.

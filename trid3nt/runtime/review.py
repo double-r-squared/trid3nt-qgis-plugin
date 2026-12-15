@@ -21,14 +21,8 @@ logger = logging.getLogger(__name__)
 
 async def _review(fill: Callable[[Mapping[str, Any], Mapping[str, Any]], Any],
                   params: Mapping[str, Any], *, workflow: str, title: str) -> Sheet:
-    """Fill the sheet and ask the run gate once -> the sheet the run proceeds on.
-
-    Inside a managed case script the one run gate is asked at the script, so nothing is asked here."""
+    """Fill the sheet and ask the run gate once -> the sheet the run proceeds on."""
     sheet = await fill(dict(params), {})
-    from .script import current
-
-    if (capture := current()) is not None and capture.managed:
-        return sheet
     await confirm_run(f"Run {workflow}?", details=[*([title] if title else []),
                                                    *(f"{name} = {value}" for name, value in sorted(params.items())
                                                      if isinstance(value, (int, float, str, bool))),

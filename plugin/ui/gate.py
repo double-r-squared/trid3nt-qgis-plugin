@@ -14,8 +14,6 @@ __all__ = [
     "CodeExecResult",
     "GateRequest",
     "SecretRow",
-    "ToolCandidate",
-    "ToolCandidatesRequest",
     "answered_line",
     "code_exec_result_chip",
     "code_exec_result_lines",
@@ -23,11 +21,8 @@ __all__ = [
     "parse_code_exec_request",
     "parse_gate_request",
     "parse_secrets_list",
-    "parse_tool_candidates",
     "resolve_code_exec_decision",
-    "resolve_tool_choice",
     "secrets_list_lines",
-    "tool_choice_summary",
 ]
 
 
@@ -107,113 +102,6 @@ def resolve_code_exec_decision(approve: bool) -> str:
 
 # Candidates arrive ranked best-first and MAY be empty on a retrieval degrade (free text and
 # let-agent-decide only). The reply carries exactly one of: a candidate pick, typed guidance, neither.
-
-
-@dataclass
-class ToolCandidate:
-    """One ranked candidate row (defensive parse of the contract shape)."""
-
-    tool_name: str
-    summary: str = ""
-    score: float = 0.0
-
-
-@dataclass
-class ToolCandidatesRequest:
-    """Parsed ``tool-candidates`` payload (defensive; raw kept)."""
-
-    request_id: str
-    stage_label: str = ""
-    candidates: list = field(default_factory=list)  # list[ToolCandidate]
-    reason: str = ""
-    timeout_s: float = 0.0
-    raw: dict = field(default_factory=dict)
-
-    @property
-    def reason_note(self) -> str:
-        """The honest one-liner under the title: WHY the agent is asking
-        (never invented client-side -- keyed off the closed contract enum,
-        with an empty fallback for a defensively-parsed envelope)."""
-        if self.reason == "ambiguity":
-            return "The top matches are nearly tied -- your pick avoids a wrong turn."
-        if self.reason == "ask_mode":
-            return "Ask mode: confirm which tool runs for this step."
-        return ""
-
-
-def parse_tool_candidates(payload: dict) -> Optional[ToolCandidatesRequest]:
-    """Parse a ``tool-candidates`` payload; None without a ``request_id``. A
-    row with no usable ``tool_name`` is SKIPPED, and an empty surviving list is
-    legal -- free text and let-agent-decide still answer the card."""
-    if not isinstance(payload, dict):
-        return None
-    request_id = payload.get("request_id")
-    if not isinstance(request_id, str) or not request_id:
-        return None
-    rows = payload.get("candidates")
-    candidates: list = []
-    if isinstance(rows, list):
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            name = row.get("tool_name")
-            if not isinstance(name, str) or not name:
-                continue
-            summary = row.get("summary")
-            score = row.get("score")
-            candidates.append(
-                ToolCandidate(
-                    tool_name=name,
-                    summary=summary if isinstance(summary, str) else "",
-                    score=(
-                        float(score)
-                        if isinstance(score, (int, float))
-                        and not isinstance(score, bool)
-                        else 0.0
-                    ),
-                )
-            )
-    stage_label = payload.get("stage_label")
-    reason = payload.get("reason")
-    timeout_s = payload.get("timeout_s")
-    return ToolCandidatesRequest(
-        request_id=request_id,
-        stage_label=stage_label if isinstance(stage_label, str) else "",
-        candidates=candidates,
-        reason=reason if isinstance(reason, str) else "",
-        timeout_s=(
-            float(timeout_s)
-            if isinstance(timeout_s, (int, float)) and not isinstance(timeout_s, bool)
-            else 0.0
-        ),
-        raw=payload,
-    )
-
-
-def resolve_tool_choice(
-    picked_tool: Optional[str], free_text: Optional[str]
-) -> tuple:
-    """Normalize the card's state to ``(tool_name, free_text)``, exactly ONE
-    of the three legal shapes. A picked candidate wins outright and any stray
-    free text is dropped, so both are never sent together."""
-    if isinstance(picked_tool, str) and picked_tool:
-        return (picked_tool, None)
-    if isinstance(free_text, str) and free_text.strip():
-        return (None, free_text.strip())
-    return (None, None)
-
-
-def tool_choice_summary(tool_name: Optional[str], free_text: Optional[str]) -> str:
-    """The folded chip line for an ANSWERED picker card. The unanswered
-    timeout fold is a different card state and is not built here."""
-    if tool_name:
-        return f"picked {tool_name}"
-    if free_text:
-        return "sent guidance to the agent"
-    return "agent decided"
-
-
-# The outcome of the session-run code, joined to its approving card by ``code_exec_id``; the status is never dressed up.
 
 
 @dataclass

@@ -68,23 +68,10 @@ def test_reg_grid_conforms_with_a_near_empty_default_recipe():
     assert mesher.namespaces == ()
 
 
-def test_build_mesh_surfaces_in_top8():
-    """The router must be reachable from its own corpus phrasings."""
-    from pathlib import Path
+def test_build_mesh_is_shown_to_the_model():
+    from trid3nt_server.server.dispatch.helpers import _default_declarable_registry
 
-    import yaml
-
-    import trid3nt.tools as t
-    from trid3nt_harness.tools.search.search_tools import search_tools as dd
-    from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
-
-    dd._get_index()
-    corpus_path = Path(t.__file__).resolve().parents[1] / "mesh" / "corpus.yaml"
-    queries = (yaml.safe_load(corpus_path.read_text()) or {})["build_mesh"]
-    assert queries
-    assert dd._compose_corpus_from_tree()["build_mesh"] == queries
-    assert any("build_mesh" in retrieve_visible_tools(q, None, 8) for q in queries), (
-        "build_mesh surfaces in NO top-8 for any of its corpus queries")
+    assert "build_mesh" in _default_declarable_registry()
 
 
 def test_an_unknown_mesher_refuses_naming_the_roster():

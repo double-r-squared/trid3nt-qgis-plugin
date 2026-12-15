@@ -190,7 +190,7 @@ async def test_solve_tool_path_unaffected_by_model_bound():
     # Turn 1 emits a function_call; turn 2 narrates and ends.
     turn_events = iter(
         [
-            [FunctionCallEvent(name="geocode_location", call_id="c1", args={"query": "X"})],
+            [FunctionCallEvent(name="probe_point", call_id="c1", args={"query": "X"})],
             [TextDeltaEvent(delta="Done.")],
         ]
     )
@@ -219,6 +219,6 @@ async def test_solve_tool_path_unaffected_by_model_bound():
         await task
         await asyncio.sleep(0)
 
-    assert dispatched == ["geocode_location"]
+    assert dispatched == ["probe_point"]
     # The tool turn ran to a clean terminal: the live-turn registry clears.
     assert _inflight_turn_count() == 0

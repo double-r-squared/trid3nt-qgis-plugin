@@ -45,6 +45,12 @@ def _drive_emit(emitter: Any, coro_factory: Callable[[], Any]) -> None:
     except RuntimeError:
         running = None
 
+    loop = getattr(emitter, "_bound_loop", None)
+    if loop is not None and loop.is_running() and running is not loop:
+        fut = asyncio.run_coroutine_threadsafe(coro_factory(), loop)
+        fut.result(timeout=60)
+        return
+
     if running is not None:
         task = running.create_task(coro_factory())
         pending = getattr(emitter, "_pending_input_emit_tasks", None)
@@ -53,12 +59,6 @@ def _drive_emit(emitter: Any, coro_factory: Callable[[], Any]) -> None:
             emitter._pending_input_emit_tasks = pending
         pending.add(task)
         task.add_done_callback(pending.discard)
-        return
-
-    loop = getattr(emitter, "_bound_loop", None)
-    if loop is not None and loop.is_running():
-        fut = asyncio.run_coroutine_threadsafe(coro_factory(), loop)
-        fut.result(timeout=60)
         return
 
     asyncio.run(coro_factory())

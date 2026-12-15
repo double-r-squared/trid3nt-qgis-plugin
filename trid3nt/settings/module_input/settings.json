@@ -399,22 +399,6 @@
       "source": "TRID3NT engineering default."
     },
     {
-      "keyword": "TOOL_CHOICE_TIMEOUT_S",
-      "identifier": "TOOL_CHOICE_TIMEOUT_S",
-      "type": "REAL",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "How long a tool-candidates card waits for a pick before the turn falls back to autonomous routing.",
-      "rubrique": [
-        "gate"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 45.0,
-      "source": "TRID3NT engineering default."
-    },
-    {
       "keyword": "CODE_EXEC_APPROVAL_TIMEOUT_S",
       "identifier": "CODE_EXEC_APPROVAL_TIMEOUT_S",
       "type": "REAL",
@@ -615,38 +599,6 @@
       "source": "TRID3NT engineering default."
     },
     {
-      "keyword": "MATCH_MARGIN",
-      "identifier": "MATCH_MARGIN",
-      "type": "REAL",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "How close to a step's best tool, as a share of its embedding similarity, another tool has to match to be offered beside it; 0 offers the best alone.",
-      "rubrique": [
-        "search"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 0.35,
-      "source": "TRID3NT engineering default."
-    },
-    {
-      "keyword": "MIN_MATCH_SIMILARITY",
-      "identifier": "MIN_MATCH_SIMILARITY",
-      "type": "REAL",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "The embedding similarity a step's best tool has to reach before any tool is offered for that step; below it the model has search_tools.",
-      "rubrique": [
-        "search"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 0.3,
-      "source": "TRID3NT engineering default."
-    },
-    {
       "keyword": "SOURCE_MARGIN",
       "identifier": "SOURCE_MARGIN",
       "type": "REAL",
@@ -660,22 +612,6 @@
       "is_file": false,
       "mandatory": false,
       "default": 0.3,
-      "source": "TRID3NT engineering default."
-    },
-    {
-      "keyword": "TOOL_RETRIEVAL_K",
-      "identifier": "TOOL_RETRIEVAL_K",
-      "type": "INTEGER",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "How many tools the search ranks into a turn beside the always-present core set; more widens what the model can pick from and lengthens every call.",
-      "rubrique": [
-        "search"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 8,
       "source": "TRID3NT engineering default."
     },
     {

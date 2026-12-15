@@ -83,14 +83,14 @@ async def test_delivered_composer_concludes_without_loop_exhausted(fake_llm):
         if i == 0:
             # Deliver the SFINCS flood depth layer.
             return _make_fake_chunk_with_function_call(
-                "telemac_dye_release",
+                "probe_point",
                 {"location": "Mexico Beach"},
                 "call-composer",
             )
         # The model keeps spinning with an unproductive call (varied args so the
         # repeat-watchdog is NOT what stops it -- our crisp-end is).
         return _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
+            "search", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
         )
 
     fake_llm.on_call(_next_turn)
@@ -99,7 +99,7 @@ async def test_delivered_composer_concludes_without_loop_exhausted(fake_llm):
 
     async def _dispatch(_ws, _state, name, _args):
         dispatches["n"] += 1
-        if name == "telemac_dye_release":
+        if name == "probe_point":
             # Layer-bearing deliverable -> _dispatch_made_progress is True.
             return {"status": "ok", "layers": ["flood-depth"], "layer_id": "flood-depth-cog"}
         # A bare ack -> NO progress (the post-deliverable idle shape).
@@ -111,7 +111,8 @@ async def test_delivered_composer_concludes_without_loop_exhausted(fake_llm):
     with patch.object(
              agent_server, "_invoke_tool_via_emitter", side_effect=_dispatch
          ), \
-         patch.object(agent_server, "build_tool_declarations", return_value=[]):
+         patch.object(agent_server, "build_tool_declarations", return_value=[]), \
+         patch.object(agent_server, "_is_terminal_composer", side_effect=lambda name: name == "probe_point"):
         await agent_server._stream_model_reply(
             sock, state, _settings(), "model the Mexico Beach flood", "research"
         )
@@ -151,16 +152,16 @@ async def test_composer_function_response_carries_completion_directive(fake_llm)
     def _next_turn(i, _c):
         if i == 0:
             return _make_fake_chunk_with_function_call(
-                "telemac_dye_release", {"location": "X"}, "call-composer"
+                "probe_point", {"location": "X"}, "call-composer"
             )
         return _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
+            "search", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
         )
 
     fake_llm.on_call(_next_turn)
 
     async def _dispatch(_ws, _state, name, _args):
-        if name == "telemac_dye_release":
+        if name == "probe_point":
             return {"status": "ok", "layers": ["d"], "layer_id": "d-cog"}
         return {"ok": True}
 
@@ -170,7 +171,8 @@ async def test_composer_function_response_carries_completion_directive(fake_llm)
     with patch.object(
              agent_server, "_invoke_tool_via_emitter", side_effect=_dispatch
          ), \
-         patch.object(agent_server, "build_tool_declarations", return_value=[]):
+         patch.object(agent_server, "build_tool_declarations", return_value=[]), \
+         patch.object(agent_server, "_is_terminal_composer", side_effect=lambda name: name == "probe_point"):
         await agent_server._stream_model_reply(sock, state, _settings(), "x", "research")
 
     captured_contents = [call["contents"] for call in fake_llm.calls]
@@ -197,7 +199,7 @@ async def test_non_composer_runaway_still_trips_loop_exhausted(fake_llm):
     # each round PRODUCES a layer so the watchdog never counts no-progress.
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
+            "search", {"bbox": [0, 0, i + 1, i + 1]}, f"c-{i + 1}"
         )
     )
 
@@ -213,7 +215,8 @@ async def test_non_composer_runaway_still_trips_loop_exhausted(fake_llm):
     with patch.object(
              agent_server, "_invoke_tool_via_emitter", side_effect=_dispatch
          ), \
-         patch.object(agent_server, "build_tool_declarations", return_value=[]):
+         patch.object(agent_server, "build_tool_declarations", return_value=[]), \
+         patch.object(agent_server, "_is_terminal_composer", side_effect=lambda name: name == "probe_point"):
         await agent_server._stream_model_reply(sock, state, _settings(), "spin", "research")
 
     # The historical runaway guard is untouched.

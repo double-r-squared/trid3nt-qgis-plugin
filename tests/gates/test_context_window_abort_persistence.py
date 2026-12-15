@@ -12,6 +12,17 @@ import logging
 
 import pytest
 
+@pytest.fixture(autouse=True)
+def _offer_test_tools(monkeypatch):
+    from trid3nt_server.server.turn import stream
+    from trid3nt.tools import TOOL_REGISTRY
+
+    original = stream._default_declarable_registry
+    names = ('abort_tool',)
+    monkeypatch.setattr(stream, "_default_declarable_registry",
+                        lambda: {**original(), **{name: TOOL_REGISTRY[name] for name in names if name in TOOL_REGISTRY}})
+
+
 from trid3nt_server import server
 from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.model.adapters.adapter import TextDeltaEvent, FunctionCallEvent
@@ -201,7 +212,6 @@ async def test_abort_after_a_real_tool_call_never_adds_fabrication_caveat(
         state = server.SessionState(session_id=new_ulid())
         case_id = await _create_case(ws, state)
         state.current_turn_case_id = case_id
-        state.called_tools.update(["abort_tool"])
 
         rounds = iter(
             [

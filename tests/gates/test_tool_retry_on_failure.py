@@ -36,7 +36,7 @@ MAX_TURN_ITERATIONS = entry("MAX_TURN_STEPS").engine_default
 def test_summarize_tool_result_error_carries_structured_fields():
     """Error path now emits {status, error_code, message, retryable, error_type}."""
     err = RuntimeError("dem fetch upstream 503")
-    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=err)
+    summary = summarize_tool_result("search", None, error=err)
     assert summary["status"] == "error"
     assert summary["error_code"] == "RUNTIMEERROR"  # fallback from class name
     assert summary["message"] == "dem fetch upstream 503"
@@ -132,7 +132,7 @@ def test_classify_error_typed_overrides_heuristic():
 def test_error_summary_is_json_serializable():
     """The error dict must round-trip through json.dumps without raising."""
     err = RuntimeError("a" * 1000)
-    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=err)
+    summary = summarize_tool_result("search", None, error=err)
     encoded = json.dumps(summary)
     decoded = json.loads(encoded)
     assert decoded["status"] == "error"
@@ -143,7 +143,7 @@ def test_error_summary_is_json_serializable():
 
 def test_an_error_past_the_result_budget_is_cut_to_it(user_settings):
     user_settings(TOOL_RESULT_CHARS=1000)
-    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=RuntimeError("a" * 5000))
+    summary = summarize_tool_result("search", None, error=RuntimeError("a" * 5000))
     assert len(json.dumps(summary)) <= 1000
     assert summary["message"].endswith("[cut to the result budget]")
 
@@ -187,14 +187,14 @@ async def test_stream_model_reply_retry_after_recoverable_failure(fake_llm):
     from trid3nt_server import server as agent_server
     from trid3nt_server.server import SessionState
 
-    # Turn 1: the model calls usgs.three_dep.one_3_arcsec with a (made-up) bbox.
+    # Turn 1: the model calls search with a (made-up) bbox.
     # Turn 2: the model sees the upstream error + retryable=True; retries.
     # Turn 3: the model narrates success.
     turn1_chunk = _make_fake_chunk_with_function_call(
-        "usgs.three_dep.one_3_arcsec", {"bbox": [-82.0, 26.5, -81.7, 26.8]}, "call-dem-1"
+        "search", {"bbox": [-82.0, 26.5, -81.7, 26.8]}, "call-dem-1"
     )
     turn2_chunk = _make_fake_chunk_with_function_call(
-        "usgs.three_dep.one_3_arcsec", {"bbox": [-82.1, 26.4, -81.6, 26.9]}, "call-dem-2"
+        "search", {"bbox": [-82.1, 26.4, -81.6, 26.9]}, "call-dem-2"
     )
     turn3_chunk = _make_fake_chunk_with_text(
         "Retrieved the DEM on the second attempt; max elevation 12 m."
@@ -256,8 +256,8 @@ async def test_stream_model_reply_retry_after_recoverable_failure(fake_llm):
 
     # Both dispatches happened — the retry actually ran.
     assert len(dispatch_log) == 2
-    assert dispatch_log[0][0] == "usgs.three_dep.one_3_arcsec"
-    assert dispatch_log[1][0] == "usgs.three_dep.one_3_arcsec"
+    assert dispatch_log[0][0] == "search"
+    assert dispatch_log[1][0] == "search"
     # Second call's args were not identical to first (the model chose to vary).
     assert dispatch_log[0][1] != dispatch_log[1][1]
 
@@ -296,12 +296,12 @@ async def test_stream_model_reply_failed_retry_caps_at_max_iterations(fake_llm):
     from trid3nt_server.server import SessionState
     from trid3nt_harness.model.guards.circuit_breaker import ToolCircuitBreaker
 
-    # Every round retries usgs.three_dep.one_3_arcsec with a slightly different arg (so the
+    # Every round retries search with a slightly different arg (so the
     # loop-repeat watchdog does not short-circuit before MAX_TURN_ITERATIONS
     # / the breaker threshold caps it).
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1], "attempt": i + 1}, f"call-{i + 1}"
+            "search", {"bbox": [0, 0, 1, 1], "attempt": i + 1}, f"call-{i + 1}"
         )
     )
 
@@ -324,7 +324,7 @@ async def test_stream_model_reply_failed_retry_caps_at_max_iterations(fake_llm):
         )
 
     # The circuit breaker caps real dispatches at its threshold (default 3);
-    # additional model turns that keep calling usgs.three_dep.one_3_arcsec are short-circuited.
+    # additional model turns that keep calling search are short-circuited.
     # Importantly: the loop must terminate (no infinite loop).
     threshold = state.circuit_breaker.threshold
     assert dispatch_count["n"] <= threshold, (
@@ -340,7 +340,7 @@ async def test_stream_model_reply_failed_retry_caps_at_max_iterations(fake_llm):
 def test_summarize_tool_result_error_says_its_text_once():
     """The text is the ``message``; it is not sent twice under a second key."""
     err = RuntimeError("upstream 503 - temporary")
-    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=err)
+    summary = summarize_tool_result("search", None, error=err)
     assert "error" not in summary
     assert summary["error_type"] == "RuntimeError"
     # New structured fields also present.

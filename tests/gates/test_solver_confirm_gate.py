@@ -16,8 +16,8 @@ def _cap_gate_waits(monkeypatch):
 
 def test_session_operations_are_catalog_entries() -> None:
     from trid3nt.entries import CATALOGS
-    from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
+    from trid3nt_server.server.dispatch.helpers import _default_declarable_registry
 
     assert {"native:slope", "native:clip", "native:buffer"} <= set(CATALOGS["qgis"])
-    assert CORE_FLOOR.isdisjoint(CATALOGS["qgis"])
+    assert set(_default_declarable_registry()).isdisjoint(CATALOGS["qgis"])
 

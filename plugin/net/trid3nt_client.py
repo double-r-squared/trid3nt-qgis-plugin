@@ -1456,7 +1456,6 @@ class AgentClient:
         show_thinking: bool = False,
         model_id: str = "",
         aoi_bbox: Optional[Tuple[float, float, float, float]] = None,
-        tool_choice_mode: str = "",
         drawn_geometry: Optional[dict] = None,
     ) -> None:
         """Send a user chat message. ``text`` is CLEAN user prose: nothing
@@ -1469,8 +1468,6 @@ class AgentClient:
             payload["model_id"] = model_id
         if aoi_bbox is not None:
             payload["aoi_bbox"] = [float(v) for v in aoi_bbox]
-        if tool_choice_mode == "ask":
-            payload["tool_choice_mode"] = "ask"
         # A drawn region rides as ``{"geometry_type": ..., "bbox": [4 floats]}`` in EPSG:4326.
         if drawn_geometry is not None:
             payload["drawn_geometry"] = drawn_geometry
@@ -1516,25 +1513,6 @@ class AgentClient:
                 "provider": provider_id,
                 "case_id": self.case_id,
                 "key_value": key_value,
-            },
-            queue_if_closed=True,
-        )
-
-    def send_tool_choice(
-        self,
-        request_id: str,
-        tool_name: Optional[str] = None,
-        free_text: Optional[str] = None,
-    ) -> None:
-        """Answer a ``tool-candidates`` picker. Exactly one of three shapes:
-        ``tool_name`` echoed VERBATIM, ``free_text`` guidance, or both None,
-        which tells the server to proceed with its own top pick."""
-        self._send(
-            "tool-choice",
-            {
-                "request_id": request_id,
-                "tool_name": tool_name,
-                "free_text": free_text,
             },
             queue_if_closed=True,
         )
@@ -1653,9 +1631,6 @@ class AgentClient:
         if etype == "layer-request":
             # Gate WAIT: the agent PAUSES until the layer-response lands.
             return AgentEvent("layer-request", payload)
-        if etype == "tool-candidates":
-            # Unanswered, the server's ``timeout_s`` fail-open proceeds with its top pick.
-            return AgentEvent("tool-candidates", payload)
         if etype == "chart-emission":
             return AgentEvent("chart", payload)
         if etype == "map-command":

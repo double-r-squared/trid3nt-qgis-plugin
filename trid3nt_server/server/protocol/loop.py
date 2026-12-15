@@ -13,7 +13,6 @@ from trid3nt_contracts.ws import CancelPayload, ErrorPayload, LayerResponsePaylo
 from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.inputs.gate.pending import (
     _PENDING_CONFIRMATIONS,
-    _PENDING_TOOL_CHOICES,
 )
 from trid3nt.session.pending import _PENDING_LAYER, _PENDING_PROCESSING
 from trid3nt.settings import setting
@@ -147,15 +146,6 @@ def _make_handler(settings: ModelSettings):
                         # Routing-visibility mode, read defensively: a set value
                         # updates the session's sticky mode and absent leaves the
                         # prior one.
-                        _tcm = payload_dict.get("tool_choice_mode")
-                        if isinstance(_tcm, str) and _tcm.strip().lower() in (
-                            "auto",
-                            "ask",
-                        ):
-                            state.routing_mode = _tcm.strip().lower()
-                        # Check the turn cap BEFORE dispatching, incrementing
-                        # first so the cap fires one past the limit. A session
-                        # already at the cap is refused on every later message.
                         state.turn_count += 1
                         limit = setting("MAX_TURNS_PER_SESSION")
                         if limit > 0 and state.turn_count > limit:
@@ -396,41 +386,6 @@ def _make_handler(settings: ModelSettings):
                             layer.uri,
                         )
 
-                    elif msg_type == "tool-choice":
-                        # The user's reply to a pending tool-candidates card, parsed defensively as
-                        # a loose dict; it resolves the paused turn's future and may arrive on a
-                        # sibling connection of the session.
-                        if not isinstance(payload_dict, dict) or not isinstance(
-                            payload_dict.get("request_id"), str
-                        ):
-                            await _send_error(
-                                websocket,
-                                state.session_id,
-                                "TOOL_PARAMS_INVALID",
-                                "tool-choice requires a request_id",
-                            )
-                            continue
-                        if not _PENDING_TOOL_CHOICES.resolve(
-                            state.session_id,
-                            payload_dict["request_id"],
-                            dict(payload_dict),
-                        ):
-                            logger.warning(
-                                "tool-choice for unknown/closed request_id=%s "
-                                "session=%s",
-                                payload_dict.get("request_id"),
-                                state.session_id,
-                            )
-                            continue
-                        logger.info(
-                            "tool-choice accepted session=%s request_id=%s "
-                            "tool=%r free_text=%s",
-                            state.session_id,
-                            payload_dict.get("request_id"),
-                            payload_dict.get("tool_name"),
-                            bool(payload_dict.get("free_text")),
-                        )
-
                     else:
                         await _send_error(
                             websocket,
@@ -527,28 +482,6 @@ async def run_server(host: str | None = None, port: int | None = None) -> None:
     # disabled, and an abort at startup when an armed tool's body would touch the
     # loop-bound emitter from a worker thread.
     _assert_sync_offload_safe()
-
-    # Warm the tool-retrieval index off-loop at startup rather than lazily on the first search: a
-    # COLD index fails open to the full registry, which is harmless for a large-context model but
-    # silently truncates a small-context one, leaving it unable to see tool schemas. Fire-and-forget:
-    # a failed warm leaves the fail-open in place and never delays serving.
-    async def _warm_discover_index() -> None:
-        try:
-            from trid3nt_harness.tools.search.search_tools import search_tools as _dd_warm
-            await asyncio.to_thread(_dd_warm._get_index)
-            from trid3nt.entries import CATALOGS
-
-            for kind in CATALOGS:
-                await asyncio.to_thread(_dd_warm._get_entry_index, kind)
-            logger.info("tool_retrieval: discover index warmed at startup")
-        except Exception:  # noqa: BLE001 -- warm is best-effort
-            logger.warning(
-                "tool_retrieval: startup index warm failed; fail-open stays",
-                exc_info=True,
-            )
-    _warm_task = asyncio.create_task(_warm_discover_index())
-    _BG_TASKS.add(_warm_task)
-    _warm_task.add_done_callback(_BG_TASKS.discard)
 
     from trid3nt_server.server.dispatch import remote_run
 

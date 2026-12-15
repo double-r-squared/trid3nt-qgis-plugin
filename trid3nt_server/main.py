@@ -29,6 +29,7 @@ def _import_tools_registry() -> int:
     """
     from trid3nt import tools
     import trid3nt_harness  # noqa: F401 -- side-effect: registers the gate and the model's own tools
+    import trid3nt_server.server.dispatch.case_run  # noqa: F401 -- side-effect: registers run and wait
 
     from trid3nt.entries import CATALOGS
 

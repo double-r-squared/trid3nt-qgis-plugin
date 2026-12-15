@@ -39,11 +39,6 @@ __all__ = [
     "SessionStateStatus",
     "SessionStatePayload",
     "ErrorPayload",
-    "ToolChoiceMode",
-    "ToolCandidatesReason",
-    "ToolCandidate",
-    "ToolCandidatesPayload",
-    "ToolChoicePayload",
     "LayerMode",
     "LayerRequestPayload",
     "LayerResponsePayload",
@@ -101,7 +96,6 @@ ErrorCode = Literal[
 
 # Routing-visibility mode only: "auto" selects tools autonomously (a card may surface on a measured
 # ambiguity), "ask" surfaces a picker card. Consent gates are never mode-dependent.
-ToolChoiceMode = Literal["auto", "ask"]
 
 
 class DrawnGeometry(ContractModel):
@@ -142,7 +136,6 @@ class UserMessagePayload(ContractModel):
     # has its own message. None leaves the server to infer location from the text.
     aoi_bbox: list[float] | None = None
     # None is auto; consent gates are unaffected either way.
-    tool_choice_mode: ToolChoiceMode | None = None
     # A sub-region knob an input-review gate takes as user-supplied, distinct from aoi_bbox.
     # One rectangle, one turn - a client clears it on send.
     drawn_geometry: DrawnGeometry | None = None
@@ -368,52 +361,6 @@ class ErrorPayload(ContractModel):
 
 
 
-# Emitted in ask mode or on a measured retrieval near-tie. Fail-open: an unanswered request times
-# out and the turn proceeds with the top pick.
-
-
-ToolCandidatesReason = Literal["ambiguity", "ask_mode"]
-
-
-class ToolCandidate(ContractModel):
-    """One ranked tool candidate inside a ``tool-candidates`` request."""
-
-    #: Registry tool name echoed verbatim; the tool is re-resolved from it.
-    tool_name: str = Field(min_length=1, max_length=200)
-    summary: str = Field(default="", max_length=500)
-    #: The ranker's own score, verbatim and unconstrained (may be negative).
-    score: float = 0.0
-
-
-class ToolCandidatesPayload(ContractModel):
-    """``tool-candidates``: agent -> client, the tool picker."""
-
-    MESSAGE_TYPE: ClassVar[str] = "tool-candidates"
-
-    request_id: ULIDStr
-    stage_label: str = Field(min_length=1, max_length=120)
-    #: Best-first; may be empty when retrieval degraded, leaving only free text.
-    candidates: list[ToolCandidate] = Field(default_factory=list)
-    reason: ToolCandidatesReason
-    timeout_s: float = Field(default=60.0, gt=0)
-
-
-class ToolChoicePayload(ContractModel):
-    """``tool-choice``: client -> agent, the picker reply.
-    One of three shapes: a ``tool_name`` pick echoed verbatim, ``free_text``
-    guidance instead, or both ``None`` for let-the-agent-decide."""
-
-    # tool_name wins if both arrive.
-
-    MESSAGE_TYPE: ClassVar[str] = "tool-choice"
-
-    request_id: ULIDStr
-    tool_name: str | None = Field(default=None, max_length=200)
-    free_text: str | None = Field(default=None, max_length=4096)
-
-
-
-
 # The daemon borrows the session's QGIS data providers; the session only opens the layer and, for a
 # materialised row, exports and uploads it.
 
@@ -456,7 +403,6 @@ CLIENT_TO_AGENT_PAYLOADS: dict[str, type[ContractModel]] = {
     UserMessagePayload.MESSAGE_TYPE: UserMessagePayload,
     CancelPayload.MESSAGE_TYPE: CancelPayload,
     SessionResumePayload.MESSAGE_TYPE: SessionResumePayload,
-    ToolChoicePayload.MESSAGE_TYPE: ToolChoicePayload,
     LayerResponsePayload.MESSAGE_TYPE: LayerResponsePayload,
 }
 
@@ -479,7 +425,6 @@ AGENT_TO_CLIENT_PAYLOADS: dict[str, type[ContractModel]] = {
     MapCommandPayload.MESSAGE_TYPE: MapCommandPayload,
     SessionStatePayload.MESSAGE_TYPE: SessionStatePayload,
     ErrorPayload.MESSAGE_TYPE: ErrorPayload,
-    ToolCandidatesPayload.MESSAGE_TYPE: ToolCandidatesPayload,
     LayerRequestPayload.MESSAGE_TYPE: LayerRequestPayload,
 }
 AGENT_TO_CLIENT_PAYLOADS.update(SECRET_AGENT_TO_CLIENT_PAYLOADS)

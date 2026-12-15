@@ -1,10 +1,7 @@
 """The tool catalog the model reasons over, built from the registry.
 
 Every registered tool produces one declaration whose schema is a typed object:
-no ``anyOf`` / ``oneOf`` / ``allOf`` / ``$ref``, an explicit ``type`` on every
-property, and no underscore-prefixed injection kwarg. The annotation cases the
-registry actually carries - tuples, optionals, unions, custom classes - each
-resolve to a single JSON Schema node.
+typed properties or typed alternatives for place and window, and no private injection kwargs.
 """
 
 from __future__ import annotations
@@ -27,7 +24,8 @@ from trid3nt.tools import TOOL_REGISTRY  # noqa: F401 -- populated on import
 # import itself or its case list depends on which test module loaded first.
 _main._import_tools_registry()
 
-_FORBIDDEN_KEYWORDS = ("anyOf", "oneOf", "allOf", "$ref")
+_FORBIDDEN_KEYWORDS = ("oneOf", "allOf", "$ref")
+_UNION_PATHS = {"search.context.place", "search.context.window"}
 
 
 @pytest.fixture(scope="module")
@@ -37,17 +35,31 @@ def all_declarations() -> dict[str, Any]:
 
 
 def _walk(schema: dict[str, Any], path: str) -> list[str]:
-    """Violations found anywhere under one schema node."""
+    """Validate each type and the two explicitly supported union fields."""
     found = [f"{path}: forbidden {k!r}" for k in _FORBIDDEN_KEYWORDS if k in schema]
+    variants = schema.get("anyOf")
+    if variants is not None:
+        if path not in _UNION_PATHS or not isinstance(variants, list) or len(variants) != 2:
+            found.append(f"{path}: unexpected union")
+        else:
+            if {item.get("type") for item in variants if isinstance(item, dict)} != {"string", "array"}:
+                found.append(f"{path}: invalid alternatives")
+            for index, item in enumerate(variants):
+                if isinstance(item, dict):
+                    found.extend(_walk(item, f"{path}.anyOf[{index}]"))
+                else:
+                    found.append(f"{path}: non-object alternative")
+    elif "type" not in schema:
+        found.append(f"{path}: no 'type'")
     for name, sub in (schema.get("properties") or {}).items():
-        if not isinstance(sub, dict):
-            continue
-        if "type" not in sub:
-            found.append(f"{path}.{name}: no 'type'")
-        found.extend(_walk(sub, f"{path}.{name}"))
+        if isinstance(sub, dict):
+            found.extend(_walk(sub, f"{path}.{name}"))
     items = schema.get("items")
     if isinstance(items, dict):
         found.extend(_walk(items, f"{path}[items]"))
+    additional = schema.get("additionalProperties")
+    if isinstance(additional, dict):
+        found.extend(_walk(additional, f"{path}.additionalProperties"))
     return found
 
 
@@ -57,9 +69,7 @@ def test_one_declaration_per_registered_tool(all_declarations) -> None:
 
 
 def test_every_schema_is_a_typed_object(all_declarations) -> None:
-    """Each schema is an object whose every property carries an explicit type
-    and no union or reference keyword: a provider rejects the whole catalog
-    over one malformed declaration."""
+    """Each object contains typed nodes, including the supported union alternatives."""
     violations: list[str] = []
     for name, decl in sorted(all_declarations.items()):
         if decl.schema.get("type") != "object":
@@ -69,6 +79,14 @@ def test_every_schema_is_a_typed_object(all_declarations) -> None:
             if keyword in json.dumps(decl.schema):
                 violations.append(f"{name}: serialized schema carries {keyword!r}")
     assert violations == []
+
+
+def test_search_context_place_and_window_admit_both_stated_forms(all_declarations):
+    context = all_declarations["search"].schema["properties"]["context"]["properties"]
+    assert {row["type"] for row in context["place"]["anyOf"]} == {"string", "array"}
+    assert {row["type"] for row in context["window"]["anyOf"]} == {"string", "array"}
+    assert next(row for row in context["place"]["anyOf"] if row["type"] == "array")["items"] == {"type": "number"}
+    assert next(row for row in context["window"]["anyOf"] if row["type"] == "array")["items"] == {"type": "string"}
 
 
 def test_no_private_parameter_reaches_the_model(all_declarations) -> None:
@@ -84,8 +102,8 @@ def test_description_is_the_whole_docstring(all_declarations) -> None:
     """The docstring is the sole tool-selection signal and crosses uncapped."""
     import inspect
 
-    name = "fetch"
-    assert all_declarations[name].description == inspect.getdoc(TOOL_REGISTRY[name].fn)
+    for name, entry in TOOL_REGISTRY.items():
+        assert all_declarations[name].description == (inspect.getdoc(entry.fn) or f"Tool: {name}")
 
 
 def _example(

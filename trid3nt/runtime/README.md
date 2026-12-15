@@ -16,7 +16,7 @@ The producer a row names, the fill, the skeleton and the run's records: the mach
 | `interface.py` | Compile values on a bare engine interface into its workflow's typed inputs, module body and reads. |
 | `provenance.py` | The provenance rows a run's layer carries, off the fill's verdicts: one per answered value, and one for an absent optional value stating what the run derives. |
 | `journal.py` | The run journal's write side - one append-only JSONL line per completed run, its inputs in one map by name (value, origin, source), plus the SDK template path and pins, and the outputs and choices channels a run writes into; the note and coverage channels are `inputs/run_notes.py`, and the read side is `store/journal.py`. |
-| `match.py` | The one source ranker: a Need, the rows that survive it and the coverage they hold, returned as data to the fill and to `find_sources`. |
+| `match.py` | The one source ranker: a Need, the rows that survive it and the coverage they hold, returned as data to the fill and to source search. |
 | `scratch.py` | Case-scope data links resolved without a model: read off a case.py namespace, auto-bound to the one free slot they fit, pinned in the lock, resolved where the case plans or `link.resolve()` asks. |
 | `script.py` | Plans the live case with `run(plan=True)`, presents its script diff and verifies the approved script, lock and deck before handing the snapshot to the runner. |
 | `segment.py` | Validates the duration values stated for segment and runner limits. |

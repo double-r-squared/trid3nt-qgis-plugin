@@ -388,8 +388,8 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     from trid3nt.sources._router.errors import router_upstream_error
 
     async def _raise(_socket, _state, entry, args):
-        assert entry.metadata.name == "usgs.nwis.iv"
-        assert args == {}
+        assert entry.metadata.name == "pick"
+        assert args == {"decisions": [{"search": "q1", "k": 1}]}
         raise router_upstream_error("NWIS_GAUGES", "NetworkError: Could not reach waterservices.usgs.gov")
 
     class _Socket:
@@ -402,8 +402,8 @@ async def test_a_lasting_upstream_failure_on_the_invoke_path_goes_out_as_upstrea
     monkeypatch.setattr(emitter, "_invoke_entry", _raise)
     sock = _Socket()
     await emitter._dispatch_tool_and_persist(sock, SessionState(session_id=new_ulid()),
-                                             "fetch",
-                                             {"source": "usgs.nwis.iv", "args": {}}, "direct")
+                                             "pick",
+                                             {"decisions": [{"search": "q1", "k": 1}]}, "direct")
     [err] = [m["payload"] for m in sock.sent if m.get("type") == "error"]
     assert err["error_code"] == "UPSTREAM_API_ERROR" and err["retryable"] is True
     assert err["message"] == ("[NWIS_GAUGES_UPSTREAM_ERROR] NetworkError: "

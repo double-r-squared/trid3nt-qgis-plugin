@@ -52,6 +52,7 @@ class SessionState:
     while this dies with the process."""
 
     session_id: str
+    command_cases: dict[str, Any] = field(default_factory=dict)
     chat_history: list[dict] = field(default_factory=list)
     current_pipeline_id: str | None = None
     # In-flight turns keyed by STREAM: a case id, or the root key. Only a re-prompt in the SAME
@@ -81,10 +82,6 @@ class SessionState:
     # context var so a gate reads it as a user-basis spatial knob. Distinct from the active AOI: a
     # drawn region is a sub-region knob, not the analysis extent. ``None`` = nothing drawn.
     drawn_geometry: dict | None = None
-    # Per-session routing-visibility mode ('auto' | 'ask'). Set by the ``session-config`` envelope's
-    # ``mode`` field; ``None`` falls back to the TRID3NT_MODE env default (see
-    # _session_routing_mode). Governs tool-selection VISIBILITY only; consent gates never depend on it.
-    routing_mode: str | None = None
     # Per-turn layer + map-command emission accumulators. Reset at the start of every dispatch
     # (model stream or direct tool invocation). The CaseChatMessage write at turn close reads from these so a
     # Case replay can re-bind layers via the same emission sequence.
@@ -119,9 +116,6 @@ class SessionState:
     # gates the layer replay. A session mounts two sockets each sending keepalives, so this flips
     # after the FIRST resume on THIS connection; explicit user intent still rebinds unconditionally.
     did_first_resume: bool = False
-    # The tools the model has called this session: they stay offered every later turn, while a tool
-    # offered and never called drops. A new session starts fresh.
-    called_tools: set[str] = field(default_factory=set)
     # Per-session circuit breaker, tripped by consecutive per-tool failures and enforcing a
     # cooldown. The stream checks it before every dispatch; a tripped breaker raises and the result
     # summary surfaces a structured envelope the model narrates.

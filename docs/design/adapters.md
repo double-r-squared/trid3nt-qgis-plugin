@@ -6,7 +6,7 @@ surface the turn engine drives regardless of backend.
 
 ## What lives here
 
-- `adapter.py` -- the shared surface: `system_prompt()` (a small static core, no tool list: a tool reaches the model through the per-request declarations and `search_tools`),
+- `adapter.py` -- the shared surface: `system_prompt()` (a static core sent beside the complete per-request tool declarations),
   `build_contents_from_history`, `build_tool_declarations`,
   `summarize_tool_result`, `UsageMetadataEvent`, error classification. Builds
   turns from the `trid3nt_contracts.message` IR. A tool's result reaches the
@@ -67,60 +67,16 @@ window) and may supply an authoritative total via `wire_tokens` (the OpenAI
 path measures the real payload; the Anthropic path consults `count_tokens` once
 the estimate nears the window).
 
-## Tools offered by confidence
+## The model's commands
 
-A turn is offered the core floor, the tools the model has CALLED this Case, and what the message matches. The message is
-split by rule (no model call) at "then", "and then", "after that", ";" and an "and" that joins two action phrases; each
-step is ranked on its own, and a step's matches are its best tool plus every tool within `MATCH_MARGIN` of it by
-embedding similarity (all-MiniLM-L6-v2, normalized cosine, on the CPU so it works while the local model holds the GPU).
-Below `MIN_MATCH_SIMILARITY` a step adds nothing and the model has `search_tools`. The steps' matches are taken one per
-step in turn and capped at `TOOL_RETRIEVAL_K`, a ceiling and never a fill. RRF still orders; the cut is on similarity.
+Every turn receives the same session actions and `search`, `pick`, `help`, `run` and `wait`. Search returns ranked
+entries from one declared kind; algorithm search carries the input it must accept. A case remembers the resulting
+`q<n>` handles. The agent chooses rows and sends one batch of decisions to `pick`, which writes the exact entries
+into case.py and returns the SDK plan checklist. Further batches close the open items. The run gate asks yes or no;
+AUTO answers that question but never chooses a ranked entry. The plugin Settings dialog changes user settings.
 
-The dense channel embeds a document as rows - a head (name and description) and one per corpus phrasing - and a document's
-similarity is its best row's, because the encoder reads 256 tokens and a docstring fills them before the phrasings begin.
-
-AUTO offers the matched set to the model; ASK shows the same set on the tool-candidates card. A tool offered and never
-called drops next turn; a called one stays (`SessionState.called_tools`). `find_sources(query=...)` returns the sources
-within `SOURCE_MARGIN` of its top row on the same similarity. A cold index or a fault fails open to the full registry.
-
-## The data door - find_sources, then fetch
-
-No data source is a tool the model is told of or ranks. The declarable registry, the fail-open dump and the
-retrieval index all skip every spec-served fetcher (`registered_spec_names()`);
-what the model sees is two tools on the always-visible floor: `find_sources`
-(`data_class` a class, or `query` free text, at a `place` and `window`) and `fetch`.
-Every source's phrasings index as documents named `find_sources`, so a message
-about its data ranks the door and spends one slot.
-
-Each `find_sources` row is FILLED: the request is built by the match's filler
-(`runtime/match.py` `filled`, the same function a template's need row is
-filled through) and held server-side under a handle `S<n>`, minted per Case in the
-session's layer registry beside the `L<n>` handles and persisted with them, so a
-number the model has seen is never reused within the Case. The row shows, in our
-words: `handle`, `source`, `what` (kind, class, cadence or cell, distance; a query
-row's first description line), `status` (READY, or `needs: X` for a required
-param nothing deduces), `box`, `window` (unstated, the moment now) and
-`also accepts` (declared params not shown). Params the row fixes for its class,
-the series switch and the place and window params are not shown. A row that does
-not reach is one line under `not reaching`: the reason and the edit that would
-make it reach. The series switch follows the window: a span asks a series row for
-its record through its declared `window.series_param`, a moment its latest reading.
-
-`fetch` takes three forms: `fetch("S1")` sends the held request as shown;
-`fetch("S1", edits={...})` merges edits - `box` and `window` filled again through
-the filler, a native param set as given, any other name refused in one line naming
-the row's editable names, and the edited request re-checked for coverage
-("S1 does not reach that box: ...; find_sources again"); `fetch(source, args)`
-calls a source by name for scripting. A call to `fetch` is translated at the dispatch entry
-(`_invoke_tool_via_emitter`) and in the turn loop into a call of the source it
-names, so gates, cards, the cache, the reuse guard, the circuit breaker and the
-emit-on-fetch silence are the source's own. An argument the source does not take,
-or a source that does not exist, is refused by name with the nearest. All
-registered fetchers stay callable by name (a direct invocation, templates, composers).
-
-A template input is described in its schema as well as its docstring: the unit,
-range or shape first, then the first sentence of what it means, generated from the
-declaration (`Input.schema_description`) and cut to INPUT_DESC_CHARS.
+The library route ranks entry catalogs through the SDK index and matches action names and descriptions separately.
+Sources, templates, routines and QGIS algorithms remain entries and never become tool declarations.
 
 ## Settings and limits
 

@@ -1,6 +1,0 @@
-fetch:
-- fetch S1
-- get the data for row S2
-- fetch the first row find_sources returned
-- fetch S1 with a wider box
-- pull row S3 for last week instead

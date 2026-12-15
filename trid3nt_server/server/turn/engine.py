@@ -3,23 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import re
 import logging
-from trid3nt_contracts import new_ulid, now_utc
+from trid3nt_contracts import new_ulid
 from trid3nt_contracts.ws import AgentMessageChunkPayload, SessionStatePayload
-from trid3nt.entries import CATALOGS
-from trid3nt.tools import TOOL_REGISTRY
-from trid3nt.render.emission import current_turn_case
 from trid3nt.settings import setting
-from trid3nt_server.server.config import _tool_choice_timeout_s
-from trid3nt.inputs.extent import bbox_overlaps
 from trid3nt_server.server.dispatch.emitter import _ensure_emitter
 from trid3nt_server.server.dispatch.persist import _persist_chat_turn
-from trid3nt_harness.inputs.gate.pending import _PENDING_TOOL_CHOICES
 from trid3nt_server.server.session.case_state import _persist_session_active_case
 from trid3nt_server.server.session.state import SessionState, _CASE_SYNC_NEVER
-from trid3nt.inputs.extent import as_bbox
 from trid3nt_server.server.turn.cases import _auto_create_case_from_root, _emit_auto_case_open, _sync_case_context
 from trid3nt_server.server.turn.wire import _new_envelope, _session_safe_send
 from typing import Any
@@ -31,18 +22,6 @@ logger = logging.getLogger("trid3nt_server.server")
 # regression can be flipped off without a code change.
 
 
-def _session_routing_mode(state: "SessionState") -> str:
-    """Routing-visibility mode for this session: the per-session setting, else the env default,
-    else auto. The mode governs tool-selection VISIBILITY only; consent gates never depend on it."""
-    mode = getattr(state, "routing_mode", None)
-    if isinstance(mode, str) and mode in ("auto", "ask"):
-        return mode
-    env = (os.environ.get("TRID3NT_MODE") or "auto").strip().lower()
-    return env if env in ("auto", "ask") else "auto"
-
-#: How many of the top candidates name the card's stage.
-_TOOL_CANDIDATES_MAX = 4
-
 #: Continuation nudge, injected at most ONCE per turn as user-role content when
 #: a turn ends with tool results but no assistant text since the last tool
 #: round, or only geocoded while the user asked for data or analysis.
@@ -51,105 +30,6 @@ _CONTINUATION_NUDGE: str = (
     "the results for the user now, and if their requested data or analysis "
     "is not complete, continue with the appropriate tool calls."
 )
-
-#: Data/analysis-intent heuristic for the bare-geocode backstop. Deliberately
-#: broad verbs/nouns -- a pure "where is X" locate ask matches none of these.
-_DATA_INTENT_RE = re.compile(
-    r"\b(show|display|map|fetch|get|load|download|overlay|plot|chart|graph|"
-    r"visuali[sz]e|analy[sz]e|analysis|model|simulat\w*|comput\w*|calculat\w*|"
-    r"estimat\w*|assess\w*|data|imagery|satellite|layer|flood\w*|fire|smoke|"
-    r"earthquake|rainfall|precipitation|storm|surge|wind|population|"
-    r"buildings?|roads?|elevation|terrain|dem|landcover|damage|risk|hazard|"
-    r"depth|extent|inundat\w*)\b",
-    re.IGNORECASE,
-)
-
-def _asks_for_data_or_analysis(user_text: Any) -> bool:
-    """True when the user's message asks for data/analysis (not a bare locate)."""
-    return bool(isinstance(user_text, str) and _DATA_INTENT_RE.search(user_text))
-
-#: Analysis-flow stages in pipeline order. The label derivation tie-breaks
-#: toward the EARLIEST stage, so a multi-step turn reads as a forward march.
-_STAGE_ORDER: tuple[str, ...] = (
-    "acquisition",
-    "analysis",
-    "visualization",
-)
-
-def _stage_label_for_tool(tool_name: str) -> str:
-    """The coarse analysis-flow stage for ONE tool name, by name prefix;
-    anything unrecognized falls back to ``"tool-selection"``."""
-    if tool_name in {"fetch", "find_sources"} or tool_name in CATALOGS["source"] or tool_name.startswith(("geocode_", "search_")):
-        return "acquisition"
-    if tool_name.startswith("generate_"):
-        return "visualization"
-    if tool_name.startswith("run_"):
-        return "analysis"
-    return "tool-selection"
-
-def _stage_label_for_candidates(ranked: list[tuple[str, float]]) -> str:
-    """Derive one ``stage_label`` from the TOP candidates: the plurality stage, tie-broken toward
-    the earliest, since a single rank-1 pick is a brittle signal. An all-fallback set yields the
-    fallback."""
-    counts: dict[str, int] = {}
-    for name, _score in ranked[:_TOOL_CANDIDATES_MAX]:
-        stage = _stage_label_for_tool(name)
-        if stage == "tool-selection":
-            continue
-        counts[stage] = counts.get(stage, 0) + 1
-    if not counts:
-        return "tool-selection"
-    # Plurality; ties broken toward the earliest pipeline stage (_STAGE_ORDER).
-    best = max(
-        counts.items(),
-        key=lambda kv: (kv[1], -_STAGE_ORDER.index(kv[0])),
-    )
-    return best[0]
-
-def _tool_summary_line(entry: Any) -> str:
-    """First docstring line of a registered tool, for the candidates card."""
-    doc = getattr(getattr(entry, "fn", None), "__doc__", None) or ""
-    first = doc.strip().splitlines()[0].strip() if doc.strip() else ""
-    return first[:140]
-
-def _geocode_drift_note(
-    args: Any, geocode_bbox: Any, active_aoi: Any
-) -> str | None:
-    """Warning text when a call's bbox intersects NEITHER the turn's geocoded bbox nor the active
-    AOI, else ``None``. Advisory only: never blocks; a call with no coercible bbox is skipped."""
-    if not isinstance(args, dict):
-        return None
-    for key in ("bbox", "aoi_bbox"):
-        cand = as_bbox(args.get(key))
-        if cand is None:
-            continue
-        if bbox_overlaps(cand, geocode_bbox):
-            return None
-        if active_aoi is not None and bbox_overlaps(cand, active_aoi):
-            return None
-        gc = as_bbox(geocode_bbox)
-        return (
-            f"WARNING: this call's {key} {[round(v, 4) for v in cand]} does "
-            f"not intersect the geocoded location bbox "
-            f"{[round(v, 4) for v in gc] if gc else geocode_bbox}"
-            + (" or the active AOI" if active_aoi is not None else "")
-            + ". The area of interest may have drifted -- verify the "
-            "coordinates before relying on this result."
-        )
-    return None
-
-def _union_pinned_tool(
-    pinned: str | None,
-    retrieval_registry: dict,
-    state: SessionState,
-) -> dict:
-    """Union a user-pinned tool into the retrieval-visible registry, so its declaration is built
-    this turn. Returns a NEW registry only when the pin widened it."""
-    if pinned and pinned in TOOL_REGISTRY:
-        if pinned not in retrieval_registry:
-            retrieval_registry = dict(retrieval_registry)
-            retrieval_registry[pinned] = TOOL_REGISTRY[pinned]
-    return retrieval_registry
 
 async def _handle_max_turns_reached(
     websocket: ServerConnection, state: SessionState
@@ -195,148 +75,6 @@ async def _handle_max_turns_reached(
         state.turn_count,
         limit,
     )
-
-async def _maybe_emit_tool_candidates(
-    websocket: ServerConnection,
-    state: SessionState,
-    user_text: str,
-    exclude_tools: "set[str] | None" = None,
-) -> tuple[str | None, list[str]]:
-    """Surface the tools the message matched BEFORE dispatch (ask mode) and wait, under a
-    bounded timeout, for the user's pick; returns that pin, if any, and the
-    notes to ride into the turn."""
-    # It fires in ask mode only: auto offers the same matched set to the model and lets it pick.
-    # On timeout or fault the turn proceeds AUTONOMOUSLY: the picker is an optimization, never a wall.
-    if _session_routing_mode(state) != "ask":
-        return None, []
-
-    from trid3nt_server.server.config import _tool_retrieval_k
-    from trid3nt_harness.tools.search.tool_retrieval import retrieve_matched_tools
-
-    ranked = [(name, score) for name, score in retrieve_matched_tools(user_text, _tool_retrieval_k())
-              if name in TOOL_REGISTRY]
-    if exclude_tools:
-        # Drop this turn's already-dispatched tools, so each later round
-        # advances the stage label instead of re-offering the same picks.
-        ranked = [(n, s) for (n, s) in ranked if n not in exclude_tools]
-    if not ranked:
-        # Cold index / no match / all excluded: nothing to offer -- autonomous.
-        return None, []
-
-    reason = "ask_mode"
-
-    candidates = [
-        {
-            "tool_name": name,
-            "summary": _tool_summary_line(TOOL_REGISTRY.get(name)),
-            "score": round(float(score), 6),
-        }
-        for name, score in ranked
-    ]
-    timeout_s = _tool_choice_timeout_s()
-    request_id = new_ulid()
-    payload = {
-        "request_id": request_id,
-        "stage_label": _stage_label_for_candidates(ranked),
-        "candidates": candidates,
-        "reason": reason,
-        "timeout_s": timeout_s,
-    }
-
-    import json as _json
-
-    fut: asyncio.Future = asyncio.get_running_loop().create_future()
-    _PENDING_TOOL_CHOICES.register(state.session_id, request_id, fut)
-    try:
-        await _session_safe_send(
-            websocket,
-            state.session_id,
-            _json.dumps(
-                {
-                    "type": "tool-candidates",
-                    "id": new_ulid(),
-                    "ts": now_utc().isoformat().replace("+00:00", "Z"),
-                    "session_id": state.session_id,
-                    "case_id": current_turn_case(),
-                    "payload": payload,
-                }
-            ),
-        )
-        logger.info(
-            "tool-candidates emitted session=%s request_id=%s reason=%s "
-            "n=%d top=%s timeout=%.0fs",
-            state.session_id,
-            request_id,
-            reason,
-            len(candidates),
-            ranked[0][0],
-            timeout_s,
-        )
-        reply = await asyncio.wait_for(fut, timeout=timeout_s)
-    except asyncio.TimeoutError:
-        logger.info(
-            "tool-candidates TIMEOUT session=%s request_id=%s (%.0fs) -- "
-            "proceeding autonomously",
-            state.session_id,
-            request_id,
-            timeout_s,
-        )
-        return None, [
-            "(The tool-selection card was not answered in time -- proceed "
-            "autonomously with your best tool choice.)"
-        ]
-    except asyncio.CancelledError:
-        raise
-    except Exception:  # noqa: BLE001 -- the picker must never break the turn
-        logger.warning(
-            "tool-candidates gate fault session=%s -- proceeding autonomously",
-            state.session_id,
-            exc_info=True,
-        )
-        return None, []
-    finally:
-        _PENDING_TOOL_CHOICES.pop(request_id, None)
-
-    tool_name: str | None = None
-    free_text: str | None = None
-    if isinstance(reply, dict):
-        tn = reply.get("tool_name")
-        ft = reply.get("free_text")
-        if isinstance(tn, str) and tn.strip():
-            tool_name = tn.strip()
-        if isinstance(ft, str) and ft.strip():
-            free_text = ft.strip()
-
-    notes: list[str] = []
-    pinned: str | None = None
-    if tool_name:
-        if tool_name in TOOL_REGISTRY:
-            pinned = tool_name
-            notes.append(
-                f"[User tool choice] Use the tool '{tool_name}' for this "
-                "request."
-            )
-            logger.info(
-                "tool-choice PINNED session=%s request_id=%s tool=%s",
-                state.session_id,
-                request_id,
-                tool_name,
-            )
-        else:
-            logger.warning(
-                "tool-choice named unknown tool %r session=%s -- ignored",
-                tool_name,
-                state.session_id,
-            )
-    if free_text:
-        notes.append(f"[User clarification] {free_text}")
-        logger.info(
-            "tool-choice free-text session=%s request_id=%s len=%d",
-            state.session_id,
-            request_id,
-            len(free_text),
-        )
-    return pinned, notes
 
 async def _prepare_user_turn(
     websocket: ServerConnection,

@@ -12,6 +12,17 @@ import json
 
 import pytest
 
+@pytest.fixture(autouse=True)
+def _offer_test_tools(monkeypatch):
+    from trid3nt_server.server.turn import stream
+    from trid3nt.tools import TOOL_REGISTRY
+
+    original = stream._default_declarable_registry
+    names = ('job0315_tool_a', 'job0315_tool_b', 'job0315_pub', 'job0315_noop')
+    monkeypatch.setattr(stream, "_default_declarable_registry",
+                        lambda: {**original(), **{name: TOOL_REGISTRY[name] for name in names if name in TOOL_REGISTRY}})
+
+
 from trid3nt_server import server
 from trid3nt import tools as agent_tools
 from trid3nt.store.cases import make_file_persistence
@@ -549,7 +560,6 @@ async def test_segment_rows_interleave_with_tool_rows(file_persistence) -> None:
         # accumulator should attribute to the FINAL narration row only.
         state.current_turn_case_id = case_id
         state.current_turn_layer_ids = ["L-final"]
-        state.called_tools.update(["job0315_tool_a", "job0315_tool_b"])
         await server._persist_chat_turn(state, role="user", content="go")
 
         # Round 1: text + call A. Round 2: text + call B. Round 3: text, no call.
@@ -673,7 +683,6 @@ async def test_tool_terminal_turn_persists_zoom_to_accumulator(
         state = server.SessionState(session_id=new_ulid())
         case_id = await _create_case(ws, state)
         state.current_turn_case_id = case_id
-        state.called_tools.update(["job0315_pub"])
         await server._persist_chat_turn(state, role="user", content="flood it")
 
         # The turn accumulated a geocode zoom-to + a published layer
@@ -752,7 +761,6 @@ async def test_tool_terminal_turn_without_accumulator_writes_no_phantom(
         state = server.SessionState(session_id=new_ulid())
         case_id = await _create_case(ws, state)
         state.current_turn_case_id = case_id
-        state.called_tools.update(["job0315_noop"])
         await server._persist_chat_turn(state, role="user", content="just check")
         # No accumulator populated this turn.
         assert not state.current_turn_layer_ids

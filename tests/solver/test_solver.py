@@ -1,9 +1,7 @@
 """Backend-agnostic unit tests for ``solver.py``.
 
-What holds whichever backend is selected: both atomic tools registered
-uncacheable (``ttl_class="live-no-cache"``, ``source_class="solver_dispatch"``),
-an unregistered solver name refused before dispatch, and the wall-clock-linear
-clamped progress estimator. Per-backend coverage lives with each backend."""
+What holds whichever backend is selected: an unregistered solver name refused
+before dispatch, and the wall-clock-linear clamped progress estimator. Per-backend coverage lives with each backend."""
 
 from __future__ import annotations
 
@@ -11,13 +9,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.store import objects as storage
 from trid3nt.solver.solver import (
     LOCAL_SOLVER_SPEC_REGISTRY,
     SolverNotRegisteredError,
 )
-from trid3nt.solver.tool import run_solver
+from trid3nt.solver.solver import submit_solver
 
 
 
@@ -37,34 +34,17 @@ def reset_solver_di_seams():
 
 
 
-def test_registry_registers_solver_tools_uncacheable() -> None:
-    """Both solver tools live in ``TOOL_REGISTRY`` with FR-DC-6 metadata."""
-    assert "run_solver" in TOOL_REGISTRY
-    assert "wait_for_completion" in TOOL_REGISTRY
-
-    for tname in ("run_solver", "wait_for_completion"):
-        entry = TOOL_REGISTRY[tname]
-        meta = entry.metadata
-        assert meta.cacheable is False, f"{tname} must be uncacheable (FR-DC-6)"
-        assert meta.ttl_class == "live-no-cache", (
-            f"{tname} ttl_class must be live-no-cache (FR-DC-6)"
-        )
-        assert meta.source_class == "solver_dispatch", (
-            f"{tname} source_class must be solver_dispatch"
-        )
-
-
-# 2. run_solver rejects unregistered solver (backend-agnostic — fails before
+# 2. submit_solver rejects unregistered solver (backend-agnostic — fails before
 #    any dispatch)
 
 
-def test_run_solver_rejects_unregistered_solver(reset_solver_di_seams) -> None:
+def test_submit_solver_rejects_unregistered_solver(reset_solver_di_seams) -> None:
     """A solver nobody registered raises ``SolverNotRegisteredError`` before any
     dispatch, and the refusal NAMES what is registered - borrowing another engine's
     spec is worse than a loud failure."""
     loaded = set(LOCAL_SOLVER_SPEC_REGISTRY)
     with pytest.raises(SolverNotRegisteredError) as exc_info:
-        run_solver(solver="not_an_engine", model_setup_uri="s3://x/y.json")
+        submit_solver("not_an_engine", "s3://x/y.json", 1)
     message = str(exc_info.value)
     assert "not_an_engine" in message
     # The refusal quotes the roster, so a caller can see what it could have asked.

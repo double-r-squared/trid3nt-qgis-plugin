@@ -55,7 +55,7 @@ def test_summarize_tool_result_dict_with_metrics():
 def test_summarize_tool_result_error_path():
     """A dispatch error becomes an error-shaped summary, not a raise."""
     err = RuntimeError("dem fetch upstream 503")
-    summary = summarize_tool_result("usgs.three_dep.one_3_arcsec", None, error=err)
+    summary = summarize_tool_result("pick", None, error=err)
     assert summary["status"] == "error"
     assert "503" in summary["message"]
     assert summary["error_type"] == "RuntimeError"
@@ -66,13 +66,13 @@ def test_summarize_tool_result_none():
 
     That is the contract for a tool that legitimately returns None; a routing failure
     raises a typed exception instead."""
-    summary = summarize_tool_result("publish_layer", None)
+    summary = summarize_tool_result("generate_chart", None)
     assert summary["status"] == "no_result"
 
 
 def test_summarize_tool_result_primitive():
     """A primitive (string URL) result is wrapped in {result: ...}."""
-    summary = summarize_tool_result("publish_layer", "https://qgis.example.com/wms?LAYERS=x")
+    summary = summarize_tool_result("generate_chart", "https://qgis.example.com/wms?LAYERS=x")
     assert summary["status"] == "ok"
     assert "wms" in summary["result"]
 
@@ -126,20 +126,20 @@ def test_build_contents_from_history_collapses_roles():
 def test_build_function_call_and_response_content_pair():
     """The (function_call, function_response) Content pair is well-formed."""
     call_content = Message.call(
-        "geocode_location", {"query": "Fort Myers, FL"}, call_id="call-1"
+        "search", {"query": "Fort Myers, FL"}, call_id="call-1"
     )
     assert call_content.role == "model"
-    assert call_content.parts[0].call.name == "geocode_location"
+    assert call_content.parts[0].call.name == "search"
     assert call_content.parts[0].call.args == {"query": "Fort Myers, FL"}
 
     resp_content = Message.response(
-        "geocode_location",
-        {"tool": "geocode_location", "status": "ok", "result": {"bbox": [1, 2, 3, 4]}},
+        "search",
+        {"tool": "search", "status": "ok", "result": {"bbox": [1, 2, 3, 4]}},
         call_id="call-1",
     )
     assert resp_content.role == "user"
     fr = resp_content.parts[0].response
-    assert fr.name == "geocode_location"
+    assert fr.name == "search"
     assert fr.result["status"] == "ok"
 
 
@@ -160,7 +160,7 @@ async def test_stream_events_with_contents_yields_function_call(fake_llm):
     """stream_events_with_contents demultiplexes a function_call turn."""
     fake_llm.script([
         _make_fake_chunk_with_function_call(
-            "geocode_location", {"query": "Fort Myers, FL"}, "call-1"
+            "search", {"query": "Fort Myers, FL"}, "call-1"
         )
     ])
 
@@ -171,7 +171,7 @@ async def test_stream_events_with_contents_yields_function_call(fake_llm):
 
     assert len(events) == 1
     assert isinstance(events[0], FunctionCallEvent)
-    assert events[0].name == "geocode_location"
+    assert events[0].name == "search"
     assert events[0].args == {"query": "Fort Myers, FL"}
 
 
@@ -189,170 +189,54 @@ class _FakeSocket:
 
 @pytest.mark.asyncio
 async def test_stream_model_reply_multi_turn_loop(fake_llm):
-    """Geocode, then search, then the fetch it surfaced, then a narrative.
-
-    What is exercised is the re-stream loop - the call and response pairs bundled
-    between turns - rather than the routing that picks each tool."""
+    """A search and pick each return to the next model round in order."""
     from trid3nt_server import server as agent_server
     from trid3nt_server.server import SessionState
 
-    # Four pre-canned model turns.  Each turn returns one chunk.
-    turn1_chunk = _make_fake_chunk_with_function_call(
-        "geocode_location", {"query": "Fort Myers, FL"}, "call-geo"
-    )
-    turn2_chunk = _make_fake_chunk_with_function_call(
-        "search_tools",
-        {"query": "protected areas"},
-        "call-search",
-    )
-    turn3_chunk = _make_fake_chunk_with_function_call(
-        "fema.nfhl.flood_hazard_zones",
-        {"bbox": [-82.0, 26.5, -81.7, 26.8]},
-        "call-nfhl",
-    )
-    turn4_chunk = _make_fake_chunk_with_text(
-        "Found 2 protected areas in Fort Myers — listing them now."
-    )
+    fake_llm.script([
+        _make_fake_chunk_with_function_call("search", {"kind": "source", "words": "terrain"}, "search-1"),
+        _make_fake_chunk_with_function_call("pick", {"decisions": [{"search": "q1", "k": 1}]}, "pick-1"),
+        _make_fake_chunk_with_text("The plan needs a value."),
+    ])
+    dispatched = []
 
-    fake_llm.script([turn1_chunk, turn2_chunk, turn3_chunk, turn4_chunk])
-
-    # Stub the registry-dispatch helper so we can assert exactly which tools
-    # were dispatched without bringing up GCS / Nominatim / NFHL.
-    dispatch_log: list[tuple[str, dict]] = []
-
-    async def _fake_invoke(_ws, _state, name, args):
-        dispatch_log.append((name, args))
-        if name == "geocode_location":
-            return {
-                "name": "Fort Myers, FL",
-                "bbox": [-82.0, 26.5, -81.7, 26.8],
-                "precision_class": "precise",
-            }
-        if name == "search_tools":
-            # Return the search-results shape the discovery-expand gate parses
-            # (server unions the ranked names into the visible gate).
-            return {
-                "results": [
-                    {"tool_name": "fema.nfhl.flood_hazard_zones", "score": 0.9},
-                ],
-            }
-        if name == "fema.nfhl.flood_hazard_zones":
-            return {
-                "layer_id": "nfhl-fort-myers",
-                "wms_url": "https://qgis.example.com/wms?LAYERS=nfhl-fort-myers",
-                "feature_count": 2,
-            }
-        return None
+    async def invoke(_ws, _state, name, args):
+        dispatched.append((name, args))
+        return "q1 source: 1. source" if name == "search" else "checklist: needs a value"
 
     sock = _FakeSocket()
     state = SessionState(session_id=new_ulid())
-    settings = ModelSettings(
-        model="qwen3:8b",
-    )
-
-    with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=_fake_invoke), \
+    settings = ModelSettings(model="qwen3:8b")
+    with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=invoke), \
          patch.object(agent_server, "build_tool_declarations", return_value=[]):
-        await agent_server._stream_model_reply(
-            sock, state, settings, "Show me protected areas in Fort Myers", "research"
-        )
+        await agent_server._stream_model_reply(sock, state, settings, "Find terrain", "research")
+    assert [name for name, _ in dispatched] == ["search", "pick"]
+    assert dispatched[1][1]["decisions"][0]["search"] == "q1"
+    assert len(fake_llm.calls) == 3
+    assert any("The plan needs a value" in message for message in sock.sent)
 
-    # The contents the loop built + passed to the model on each turn — verifies
-    # the loop appends function_call + function_response between turns.
-    contents_per_turn: list[list[Any]] = [
-        [
-            (c.role, [
-                ("text", p.text) if p.text else (
-                    "function_call", p.call.name
-                ) if p.call else (
-                    "function_response",
-                    p.response.name,
-                ) if p.response else ("unknown", None)
-                for p in c.parts
-            ])
-            for c in call["contents"]
-        ]
-        for call in fake_llm.calls
-    ]
 
-    # All three tools were dispatched in the correct order.
-    assert [name for (name, _) in dispatch_log] == [
-        "geocode_location",
-        "search_tools",
-        "fema.nfhl.flood_hazard_zones",
-    ], f"unexpected dispatch order: {dispatch_log}"
+@pytest.mark.asyncio
+async def test_unoffered_setting_action_is_not_dispatched_by_the_model(fake_llm):
+    from trid3nt_server import server as agent_server
+    from trid3nt_server.server import SessionState
 
-    # The flood-zone call received the bbox the model synthesized from the geocode
-    # result — proving the function_response was fed back through.
-    assert dispatch_log[2][1].get("bbox") == [-82.0, 26.5, -81.7, 26.8]
+    fake_llm.script([
+        _make_fake_chunk_with_function_call("set_config", {"name": "AUTO", "value": True}, "bad-1"),
+        _make_fake_chunk_with_text("Use Settings for that."),
+    ])
+    dispatched = []
 
-    # Four model calls happened (one per turn).
-    assert len(contents_per_turn) == 4
+    async def invoke(_ws, _state, name, args):
+        dispatched.append(name)
 
-    # Turn 1 contents: only the user message.
-    turn1_roles = [r for (r, _parts) in contents_per_turn[0]]
-    assert turn1_roles == ["user"]
-
-    # Turn 2 contents: user + (model function_call for geocode) + (function_response).
-    turn2_kinds = [
-        kind
-        for (_role, parts) in contents_per_turn[1]
-        for (kind, _name) in parts
-    ]
-    assert "function_call" in turn2_kinds, (
-        f"turn 2 missing function_call in contents: {contents_per_turn[1]}"
-    )
-    assert "function_response" in turn2_kinds, (
-        f"turn 2 missing function_response in contents: {contents_per_turn[1]}"
-    )
-
-    # Turn 3 contents: user + geocode pair + list_tools pair.
-    turn3_call_names = [
-        name
-        for (_role, parts) in contents_per_turn[2]
-        for (kind, name) in parts
-        if kind == "function_call"
-    ]
-    assert turn3_call_names == ["geocode_location", "search_tools"], (
-        f"turn 3 function_call sequence wrong: {turn3_call_names}"
-    )
-
-    # Turn 4 contents: user + all three call+response pairs.
-    turn4_call_names = [
-        name
-        for (_role, parts) in contents_per_turn[3]
-        for (kind, name) in parts
-        if kind == "function_call"
-    ]
-    assert turn4_call_names == [
-        "geocode_location",
-        "search_tools",
-        "fema.nfhl.flood_hazard_zones",
-    ], f"turn 4 function_call sequence wrong: {turn4_call_names}"
-
-    # The terminal narrative text reached the wire as an agent-message-chunk.
-    narrative_chunks = [
-        json.loads(m)
-        for m in sock.sent
-        if "agent-message-chunk" in m
-    ]
-    text_seen = "".join(
-        c["payload"]["delta"] for c in narrative_chunks if c["payload"].get("delta")
-    )
-    assert "protected areas" in text_seen.lower()
-
-    # Terminal frame with done=True was sent.
-    done_chunk = [
-        c for c in narrative_chunks
-        if c["payload"].get("done") is True
-    ]
-    assert done_chunk, "no terminal agent-message-chunk(done=True) emitted"
-
-    # The outer pipeline-state(complete) was emitted.
-    pipeline_frames = [
-        json.loads(m) for m in sock.sent if "pipeline-state" in m
-    ]
-    last_pipeline = pipeline_frames[-1]
-    assert last_pipeline["payload"]["steps"][0]["state"] == "complete"
+    sock = _FakeSocket()
+    state = SessionState(session_id=new_ulid())
+    with patch.object(agent_server, "_invoke_tool_via_emitter", side_effect=invoke):
+        await agent_server._stream_model_reply(sock, state, ModelSettings(model="qwen3:8b"), "Change AUTO", "research")
+    assert dispatched == []
+    responses = [part.response for message in fake_llm.calls[1]["contents"] for part in message.parts if part.response]
+    assert responses and responses[-1].result["status"] == "error"
 
 
 @pytest.mark.asyncio
@@ -362,7 +246,7 @@ async def test_stream_model_reply_tool_error_does_not_kill_loop(fake_llm):
     from trid3nt_server.server import SessionState
 
     turn1_chunk = _make_fake_chunk_with_function_call(
-        "usgs.three_dep.one_3_arcsec", {"bbox": [-82.0, 26.5, -81.7, 26.8]}, "call-dem"
+        "pick", {"bbox": [-82.0, 26.5, -81.7, 26.8]}, "call-dem"
     )
     turn2_chunk = _make_fake_chunk_with_text(
         "Couldn't load the DEM; trying a different region."
@@ -405,7 +289,7 @@ async def test_stream_model_reply_caps_runaway_loop(fake_llm):
     # tool+args every round -> the loop watchdog trips on the repeat).
     fake_llm.on_call(
         lambda i, _c: _make_fake_chunk_with_function_call(
-            "usgs.three_dep.one_3_arcsec", {"bbox": [0, 0, 1, 1]}, f"call-{i + 1}"
+            "pick", {"bbox": [0, 0, 1, 1]}, f"call-{i + 1}"
         )
     )
 
@@ -485,7 +369,7 @@ async def test_stream_segments_interleave_distinct_message_ids(fake_llm):
     turn1 = {
         "text": "Fetching... ",
         "tool_call": {
-            "name": "geocode_location",
+            "name": "search",
             "args": {"query": "Fort Myers, FL"},
             "call_id": "call-geo",
         },
@@ -493,7 +377,7 @@ async def test_stream_segments_interleave_distinct_message_ids(fake_llm):
     turn2 = {
         "text": "Now publishing... ",
         "tool_call": {
-            "name": "publish_layer",
+            "name": "generate_chart",
             "args": {"layer_uri": "h-1", "layer_id": "L"},
             "call_id": "call-pub",
         },
@@ -509,7 +393,7 @@ async def test_stream_segments_interleave_distinct_message_ids(fake_llm):
 
     async def _fake_invoke(_ws, _state, name, args):
         dispatch_at_wire_len.append(len(sock.sent))
-        if name == "geocode_location":
+        if name == "search":
             return {"bbox": [-82.0, 26.5, -81.7, 26.8]}
         return {"ok": True}
 
@@ -587,7 +471,7 @@ async def test_stream_no_leading_text_before_first_tool_no_empty_bubble(fake_llm
     from trid3nt_server.server import SessionState
 
     fake_llm.script([
-        _make_fake_chunk_with_function_call("geocode_location", {"query": "x"}, "call-geo"),
+        _make_fake_chunk_with_function_call("search", {"query": "x"}, "call-geo"),
         _make_fake_chunk_with_text("Here it is."),
     ])
 
@@ -631,8 +515,8 @@ async def test_stream_multiple_calls_one_round_single_finalize(fake_llm):
     turn1 = {
         "text": "Fetching both. ",
         "tool_calls": [
-            {"name": "geocode_location", "args": {"query": "a"}, "call_id": "c1"},
-            {"name": "geocode_location", "args": {"query": "b"}, "call_id": "c2"},
+            {"name": "search", "args": {"query": "a"}, "call_id": "c1"},
+            {"name": "search", "args": {"query": "b"}, "call_id": "c2"},
         ],
     }
     turn2 = _make_fake_chunk_with_text("Both done.")
@@ -659,7 +543,7 @@ async def test_stream_multiple_calls_one_round_single_finalize(fake_llm):
         )
 
     # Both calls dispatched in the single round.
-    assert dispatch_log == ["geocode_location", "geocode_location"]
+    assert dispatch_log == ["search", "search"]
 
     seg_ids = _segment_ids_in_order(sock)
     assert len(seg_ids) == 2, f"expected 2 bubbles (one per run), got {seg_ids}"
@@ -768,7 +652,7 @@ async def test_turn_survives_client_ws_close_mid_dispatch(fake_llm):
     from trid3nt_server.server import SessionState
 
     turn1 = _make_fake_chunk_with_function_call(
-        "impact_observatory.io_lulc_annual_v02", {"year": "2023"}, "call-lc"
+        "pick", {"year": "2023"}, "call-lc"
     )
     turn2 = _make_fake_chunk_with_text("Landcover fetched and published.")
     fake_llm.script([turn1, turn2])
@@ -801,7 +685,7 @@ async def test_turn_survives_client_ws_close_mid_dispatch(fake_llm):
         )
 
     # The tool completed and its result fed the SECOND model round.
-    assert dispatch_log == [("impact_observatory.io_lulc_annual_v02", {"year": "2023"})]
+    assert dispatch_log == [("pick", {"year": "2023"})]
     assert len(fake_llm.calls) == 2, "turn did not run to completion"
 
     # The closing narration persisted (case-open replay backstop).

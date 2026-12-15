@@ -321,11 +321,6 @@ async def _beside(env: _Env, decl: Input) -> dict[str, Any]:
                 error_code="DATA_NEED_UNMATCHED",
                 step=_data_step_label(aside.name))
         held[name] = value
-        if name == "banks":
-            from .script import current
-
-            if (capture := current()) is not None:
-                capture.banks = value
     return held
 
 
@@ -362,10 +357,6 @@ async def _kind_of_the_water_under(env: _Env, decl: Input) -> Input:
             break
     if not kind:
         return decl
-    from .script import current
-
-    if (capture := current()) is not None:
-        capture.seeds[str(decl.coercion["near"])] = kind
     journal_note(f"{decl.name}: the point it is found from stands in a river's own mapped water (NHD "
                  "StreamRiver), so the domain is the reach walked downstream from it." if kind == "flowline" else
                  f"{decl.name}: the point it is found from stands in a lake or reservoir NHD maps (LakePond or "

@@ -19,8 +19,7 @@ STUB_CASE_ID = "01STUBCASEAAAAAAAAAAAAAAAA"
 
 #: The exact ``UserMessagePayload`` field surface (contracts ws.py). The live
 #: server is ``extra="forbid"`` -- any other key is a 400 there, so the stub
-#: rejects it too (structured-AOI landing; ``tool_choice_mode`` is
-#: the auto/ask carrier).
+#: rejects it too.
 USER_MESSAGE_ALLOWED_KEYS = frozenset(
     {
         "text",
@@ -28,7 +27,6 @@ USER_MESSAGE_ALLOWED_KEYS = frozenset(
         "case_id",
         "show_thinking",
         "aoi_bbox",
-        "tool_choice_mode",
     }
 )
 
@@ -164,87 +162,6 @@ LAYER_REQUEST_ROW: dict[str, Any] = {
     "mode": "open",
 }
 
-STUB_TOOL_CANDIDATES_REQUEST_ID = "01STUBTOOLPICKAAAAAAAAAAAA"
-
-# A tool-candidates payload field-for-field the ToolCandidatesPayload contract
-# (contracts ws.py, auto/ask modes). Candidates arrive ranked
-# best-first; ``reason`` is the closed enum ("ambiguity" = AUTO-mode measured
-# near-tie / "ask_mode" = the user's ASK mode surfacing every staged
-# selection); ``timeout_s`` is the SERVER's fail-open window -- unanswered,
-# the live server proceeds with its own top pick (simulated here by the
-# "which-tool-timeout" trigger, which emits the request and immediately moves
-# the turn on without waiting). The reply is ONE ``tool-choice`` envelope
-# (request_id echo + tool_name XOR free_text, or both None = let the agent
-# decide), handled in the tool-choice branch below.
-TOOL_CANDIDATES_ROW: dict[str, Any] = {
-    "request_id": STUB_TOOL_CANDIDATES_REQUEST_ID,
-    "stage_label": "Data step",
-    "candidates": [
-        {
-            "tool_name": "probe_point",
-            "summary": "Query/summarize features of a loaded layer",
-            "score": 0.62,
-        },
-        {
-            "tool_name": "assess_building_damage",
-            "summary": "Estimate structural damage over an AOI",
-            "score": 0.61,
-        },
-        {
-            "tool_name": "mrlc.nlcd",
-            "summary": "Fetch NLCD landcover for an AOI",
-            "score": 0.44,
-        },
-    ],
-    "reason": "ambiguity",
-    "timeout_s": 60.0,
-}
-
-# Picker sequence: two DISTINCT tool-candidates
-# requests emitted back-to-back in ONE turn (no wait between them, no wait
-# for a reply) -- exercises the client's supersede-on-new-picker fold so a
-# staged wave reads as a stepped wizard ("Step 1" folds to "agent proceeded"
-# the instant "Step 2" lands), not stacked walls. Triggered by
-# "wave-picks" in the user-message text.
-STUB_WAVE_STEP1_REQUEST_ID = "01STUBWAVESTEP1AAAAAAAAAA"
-STUB_WAVE_STEP2_REQUEST_ID = "01STUBWAVESTEP2AAAAAAAAAA"
-WAVE_TOOL_CANDIDATES_STEP1: dict[str, Any] = {
-    "request_id": STUB_WAVE_STEP1_REQUEST_ID,
-    "stage_label": "Data step",
-    "candidates": [
-        {
-            "tool_name": "mrlc.nlcd",
-            "summary": "Fetch NLCD landcover for an AOI",
-            "score": 0.58,
-        },
-        {
-            "tool_name": "fetch_elevation",
-            "summary": "Fetch a DEM for an AOI",
-            "score": 0.55,
-        },
-    ],
-    "reason": "ask_mode",
-    "timeout_s": 60.0,
-}
-WAVE_TOOL_CANDIDATES_STEP2: dict[str, Any] = {
-    "request_id": STUB_WAVE_STEP2_REQUEST_ID,
-    "stage_label": "Analysis step",
-    "candidates": [
-        {
-            "tool_name": "assess_building_damage",
-            "summary": "Estimate structural damage over an AOI",
-            "score": 0.60,
-        },
-        {
-            "tool_name": "probe_point",
-            "summary": "Query/summarize features of a loaded layer",
-            "score": 0.50,
-        },
-    ],
-    "reason": "ask_mode",
-    "timeout_s": 60.0,
-}
-
 # Persisted chat_history rows the select rehydration replays (CaseChatMessage
 # subset). LANE PLUGIN: the second agent row carries the
 # persisted "thinking" field (Lane CORE row-model addition -- the reasoning
@@ -309,15 +226,10 @@ class StubAgentServer:
         self.resume_case_ids: list[Optional[str]] = []  # session-resume payloads
         self.confirmations: list[dict] = []  # gate-answer payloads
         self.secret_adds: list[dict] = []  # secret-add payloads
-        self.tool_choices: list[dict] = []  # tool-choice payloads
         #: processing-response payloads (the session's answers).
         self.processing_responses: list[dict] = []
         #: layer-response payloads (the borrowed provider's answers).
         self.layer_responses: list[dict] = []
-        #: auto/ask carrier: every ``tool_choice_mode`` value PRESENT
-        #: on a user-message payload (omitted keys are not recorded -- the
-        #: default-auto send stays byte-identical, mirroring aoi_bbox).
-        self.user_message_tool_choice_modes: list = []
         self.selects: list[Optional[str]] = []  # case-command select case_ids
         #: direct invocation: every dev-tool-invoke payload received.
         self.dev_tool_invokes: list[dict] = []
@@ -508,10 +420,6 @@ class StubAgentServer:
                     continue
                 if "aoi_bbox" in payload:
                     self.user_message_aoi_bboxes.append(payload["aoi_bbox"])
-                if "tool_choice_mode" in payload:
-                    self.user_message_tool_choice_modes.append(
-                        payload["tool_choice_mode"]
-                    )
                 text = str(payload.get("text") or "")
                 if "drop-connection" in text:
                     # Simulate a transport loss mid-turn: close server-side,
@@ -544,63 +452,6 @@ class StubAgentServer:
                     # layer-response arrives -- handled in that branch below.
                     self._pending_gate_case = case_id
                     await send("layer-request", LAYER_REQUEST_ROW, case_id=case_id)
-                    continue
-                if "which-tool-timeout" in text:
-                    # fail-open twin: the live server emits the
-                    # picker, waits timeout_s WITHOUT a tool-choice, then
-                    # proceeds with its own top pick. Simulated with zero
-                    # wait: the request goes out and the turn IMMEDIATELY
-                    # moves on -- the client sees a subsequent turn event
-                    # with the card unanswered (the dock folds it to "agent
-                    # proceeded").
-                    await send(
-                        "tool-candidates", TOOL_CANDIDATES_ROW, case_id=case_id
-                    )
-                    await send(
-                        "agent-message-chunk",
-                        {
-                            "message_id": "m-pick",
-                            "delta": "No answer -- proceeding with probe_point.",
-                            "done": True,
-                        },
-                        case_id=case_id,
-                    )
-                    await send("turn-complete", {}, case_id=case_id)
-                    continue
-                if "wave-picks" in text:
-                    # Wave-picker sequence: two DISTINCT tool-candidates
-                    # requests back-to-back in one turn, no wait -- the
-                    # turn then completes normally without either ever
-                    # being answered (the client-side fold/step-N behavior
-                    # is what's under test, not a reply gate).
-                    await send(
-                        "tool-candidates", WAVE_TOOL_CANDIDATES_STEP1, case_id=case_id
-                    )
-                    await send(
-                        "tool-candidates", WAVE_TOOL_CANDIDATES_STEP2, case_id=case_id
-                    )
-                    await send(
-                        "agent-message-chunk",
-                        {
-                            "message_id": "m-wave",
-                            "delta": "Ran the staged wave.",
-                            "done": True,
-                        },
-                        case_id=case_id,
-                    )
-                    await send("turn-complete", {}, case_id=case_id)
-                    continue
-                if "which-tool" in text:
-                    # picker pause: the agent surfaces the ranked
-                    # candidates and BLOCKS until the tool-choice reply
-                    # arrives -- handled in the tool-choice branch below.
-                    # (The live server's timeout_s fail-open is not simulated
-                    # on this trigger; the pause is indefinite within a test
-                    # run -- the timeout path is the trigger above.)
-                    self._pending_gate_case = case_id
-                    await send(
-                        "tool-candidates", TOOL_CANDIDATES_ROW, case_id=case_id
-                    )
                     continue
                 if "simulate" in text:
                     # Gate the "solve" behind the run gate; the turn
@@ -828,30 +679,6 @@ class StubAgentServer:
                     },
                     case_id=env.get("case_id"),
                 )
-            elif etype == "tool-choice":
-                # (contract ToolChoicePayload): the picker reply
-                # request_id echo + exactly one of three shapes. The live
-                # server resumes its paused selection with the verbatim pick,
-                # feeds free text back into the selection step, or proceeds
-                # with its own top pick on both-None; the narration here names
-                # which path ran so round-trip tests can assert it.
-                payload = env.get("payload") or {}
-                self.tool_choices.append(payload)
-                gate_case = getattr(self, "_pending_gate_case", None)
-                tool_name = payload.get("tool_name")
-                free_text = payload.get("free_text")
-                if tool_name:
-                    delta = f"Running {tool_name}."
-                elif free_text:
-                    delta = "Taking your guidance: " + str(free_text)
-                else:
-                    delta = "Agent decided: probe_point."
-                await send(
-                    "agent-message-chunk",
-                    {"message_id": "m-pick", "delta": delta, "done": True},
-                    case_id=gate_case,
-                )
-                await send("turn-complete", {}, case_id=gate_case)
             elif etype == "processing-response":
                 # The session's answer to a processing-request (contract
                 # ProcessingResponsePayload): resolves the paused turn with

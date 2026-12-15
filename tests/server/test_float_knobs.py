@@ -6,18 +6,16 @@ import pytest
 
 from trid3nt_harness.inputs.gate.confirm import _code_exec_approval_timeout_s
 from trid3nt.runtime.module import SlotRefused
-from trid3nt_server.server.config import _tool_choice_timeout_s
 from trid3nt.settings import setting
 from trid3nt.session.processing import _timeout_s
 
 SETTING_WAITS = [
     ("CODE_EXEC_APPROVAL_TIMEOUT_S", _code_exec_approval_timeout_s, 180.0),
-    ("TOOL_CHOICE_TIMEOUT_S", _tool_choice_timeout_s, 45.0),
     ("PROCESSING_TIMEOUT_S", _timeout_s, 600.0),
 ]
 
 
-@pytest.mark.parametrize("name", ["MATCH_MARGIN", "SOURCE_MARGIN", "MIN_MATCH_SIMILARITY"])
+@pytest.mark.parametrize("name", ["SOURCE_MARGIN"])
 def test_a_match_margin_reads_the_user_file_and_refuses_outside_its_range(user_settings, name):
     user_settings(**{name: 0})
     assert setting(name) == 0.0

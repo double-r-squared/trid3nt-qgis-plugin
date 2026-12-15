@@ -19,7 +19,7 @@ from trid3nt_contracts import new_ulid
 
 @pytest.fixture(scope="module", autouse=True)
 def _populate_registry() -> None:
-    """The full registry must be loaded so compute_cross_section is real."""
+    """The full registry must be loaded so probe_point is real."""
     from trid3nt_server.main import _import_tools_registry
 
     _import_tools_registry()
@@ -89,7 +89,7 @@ async def _drive_loop(fake_llm, turns: list[dict], fake_invoke) -> tuple[list[li
 
 @pytest.mark.asyncio
 async def test_first_call_to_real_non_hot_set_tool_dispatches(fake_llm) -> None:
-    """The FIRST call to compute_cross_section (a real tool outside the core
+    """The FIRST call to probe_point (a real tool outside the core
     floor) must dispatch and stick in the Case's monotonic visible set."""
     from trid3nt_server import server as agent_server
 
@@ -113,7 +113,7 @@ async def test_first_call_to_real_non_hot_set_tool_dispatches(fake_llm) -> None:
         fake_llm,
         [
             _make_fake_chunk_with_function_call(
-                "compute_cross_section",
+                "probe_point",
                 {"dem_uri": "gs://trid3nt-tool-cache/dem/boulder.tif", "ramp": "terrain"},
                 "call-relief",
             ),
@@ -123,18 +123,16 @@ async def test_first_call_to_real_non_hot_set_tool_dispatches(fake_llm) -> None:
     )
 
     # Dispatched on the first call — exactly once, no detours.
-    assert dispatch_log == ["compute_cross_section"]
+    assert dispatch_log == ["probe_point"]
     # Exactly two model turns: the call turn + the terminal narration.
     assert len(contents_per_turn) == 2
     # The function_response the model saw is an ok envelope, not the bounce.
     payloads = _function_response_payloads(contents_per_turn)
     assert payloads, "no function_response reached the second model turn"
     name, payload = payloads[0]
-    assert name == "compute_cross_section"
+    assert name == "probe_point"
     assert payload.get("error_code") != "OUT_OF_ALLOWED_SET"
     assert payload.get("status") == "ok"
-    # A tool the model called stays offered for the Case.
-    assert "compute_cross_section" in state.called_tools
 
 
 
@@ -160,7 +158,7 @@ async def test_layer_producing_tool_response_carries_handle_instruction(fake_llm
         fake_llm,
         [
             _make_fake_chunk_with_function_call(
-                "compute_cross_section",
+                "probe_point",
                 {"dem_uri": "gs://trid3nt-tool-cache/dem/boulder.tif", "ramp": "terrain"},
                 "call-relief",
             ),

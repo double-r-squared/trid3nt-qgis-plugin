@@ -2,8 +2,7 @@
 
 ``_turn_case_bbox`` reads the durable ``SessionState.case_bbox`` cache, populated
 by the REAL case-select path and cleared on deselect. The layers-present note is
-built from the live emitter layers and that cached AOI and carries the reuse
-instruction; a bare follow-up fetch whose AOI resolves to it does not re-fetch."""
+built from the live emitter layers and that cached AOI."""
 
 from __future__ import annotations
 
@@ -12,9 +11,6 @@ import json
 
 import pytest
 
-from trid3nt_server import server
-from trid3nt import tools as agent_tools
-from trid3nt.entries import CATALOGS
 from trid3nt_harness.model.adapters.adapter import build_layers_present_note
 from trid3nt.store.cases import Persistence
 from trid3nt_server.server import (
@@ -24,22 +20,12 @@ from trid3nt_server.server import (
     get_persistence,
     set_persistence,
 )
-from trid3nt.tools import RegisteredTool
-from trid3nt.render.uri_registry import reset_uri_registries_for_tests
-from trid3nt_contracts.case import CaseCommandEnvelopePayload
 from trid3nt_contracts.common import new_ulid
-from trid3nt_contracts.execution import LayerURI
-from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from tests._fakes import MockMCPClient, _fresh_case_summary
 
 # The bbox _fresh_case_summary stamps onto every seeded Case (Fort Myers).
 _CASE_AOI = (-82.0, 26.5, -81.8, 26.7)
-
-
-async def _invoke_fetch(ws, state, tool_name: str, params: dict):
-    """Invoke a fetcher; the layer materializes and the reuse guard governs after it."""
-    return await server._invoke_tool_via_emitter(ws, state, tool_name, params)
 
 
 class MockWebSocket:
@@ -84,7 +70,7 @@ def test_turn_case_bbox_returns_cached_bbox_after_case_select(
 
     # The cache is populated and matches the persisted Case AOI.
     assert state.case_bbox == list(_CASE_AOI)
-    # And _turn_case_bbox surfaces it (the reuse seams + per-turn note read this).
+    # The per-turn note reads this cached value.
     assert _turn_case_bbox(state) == list(_CASE_AOI)
 
 
@@ -159,115 +145,3 @@ def test_per_turn_injection_shape_appends_case_state_user_turn() -> None:
     assert injected[-1]["role"] == "user"
     assert injected[-1]["text"].startswith("[Case state]")
     assert "flood-depth-A" in injected[-1]["text"]
-
-
-_FETCHES: list[dict] = []
-
-
-def _cache_uri(tool_name: str, params: dict) -> str:
-    """The uri a real fetch of ``tool_name`` would land these params under - the
-    address the reuse guard keys on, so a stub has to land at it too."""
-    from trid3nt.sources.cache import cache_path
-    from trid3nt.sources._router.registration import get_spec
-    from trid3nt.sources._router.router import prospective_cache_key
-
-    spec = get_spec(tool_name)
-    key = prospective_cache_key(spec, params)
-    assert key is not None, f"{tool_name} computed no cache key for {params}"
-    path = cache_path(spec.source_class, spec.cache.ttl_class, key, spec.output.ext)
-    return f"s3://trid3nt-cache/{path}"
-
-
-@pytest.fixture()
-def _stub_fetch_dem():
-    """Launch-counting ``usgs.three_dep.one_3_arcsec`` stub landing a DEM layer at the cache
-    address a real fetch of the same params would."""
-    name = "usgs.three_dep.one_3_arcsec"
-    original = CATALOGS["source"].get(name)
-    _FETCHES.clear()
-    reset_uri_registries_for_tests()
-
-    def _fn(bbox, **_kw) -> LayerURI:
-        _FETCHES.append({"bbox": bbox})
-        return LayerURI(
-            layer_id=f"dem-{len(_FETCHES)}",
-            name="Elevation (DEM)",
-            layer_type="raster",
-            uri=_cache_uri(name, {"bbox": bbox}),
-            bbox=tuple(bbox),  # type: ignore[arg-type]
-        )
-
-    meta = AtomicToolMetadata(name=name, ttl_class="live-no-cache", cacheable=False)
-    CATALOGS["source"][name] = RegisteredTool(
-        metadata=meta, fn=_fn, module=__name__
-    )
-    try:
-        yield
-    finally:
-        if original is not None:
-            CATALOGS["source"][name] = original
-        else:
-            CATALOGS["source"].pop(name, None)
-        reset_uri_registries_for_tests()
-
-
-def test_bare_followup_refetch_short_circuits_via_real_case_bbox(
-    _persistence_bound: Persistence, _stub_fetch_dem
-) -> None:
-    """A bare re-fetch reuses the loaded same-kind layer using the REAL AOI cache.
-
-    The Case AOI arrives through the genuine ``_emit_case_open`` -> ``case_bbox``
-    cache, with no monkeypatched ``_turn_case_bbox`` anywhere on the path."""
-    case = _fresh_case_summary()
-
-    ws = MockWebSocket()
-    state = SessionState(session_id=new_ulid())
-    # Real case-select populates state.case_bbox from the persisted AOI.
-    asyncio.run(_emit_case_open(ws, state, case.case_id))
-    assert _turn_case_bbox(state) == list(_CASE_AOI)
-
-    # First fetch at the Case AOI: the DEM layer lands on the map (the
-    # fetch asks nothing).
-    first = asyncio.run(
-        _invoke_fetch(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
-    )
-    assert isinstance(first, LayerURI)
-    assert len(_FETCHES) == 1
-
-    # Bare follow-up: NO bbox -> fills from the Case AOI via the real cache ->
-    # the loaded layer's own cache key answers it -> short-circuit.
-    second = asyncio.run(
-        server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {}})
-    )
-    assert len(_FETCHES) == 1, (
-        "bare follow-up re-fetched a duplicate - the real _turn_case_bbox did "
-        "not feed the fetch fill rule"
-    )
-    assert isinstance(second, dict)
-    assert second.get("reused") is True
-    assert second.get("status") == "reused_existing"
-    assert "not re-fetch" in second.get("note", "").lower()
-
-
-def test_bare_followup_refetches_without_case_bbox(
-    _persistence_bound: Persistence, _stub_fetch_dem
-) -> None:
-    """Control: with NO cached AOI a bare follow-up fills from nothing, so the
-    fetch runs with no bbox at all and its own typed error owns the refusal.
-
-    ``case_bbox`` is never populated, which is what makes the short-circuit in the
-    previous test attributable to that cache rather than to some other dedup."""
-    ws = MockWebSocket()
-    state = SessionState(session_id=new_ulid())
-    assert _turn_case_bbox(state) is None
-
-    asyncio.run(
-        _invoke_fetch(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {"bbox": list(_CASE_AOI)}})
-    )
-    assert len(_FETCHES) == 1
-
-    # Bare follow-up with no AOI anchor: nothing fills the slot, so the tool is
-    # called without one and refuses rather than guessing an area.
-    with pytest.raises(TypeError):
-        asyncio.run(server._invoke_tool_via_emitter(ws, state, "fetch", {"source": "usgs.three_dep.one_3_arcsec", "args": {}}))
-    assert len(_FETCHES) == 1

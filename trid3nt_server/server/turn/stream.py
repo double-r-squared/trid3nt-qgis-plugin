@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 from trid3nt_contracts import new_ulid
 from trid3nt_contracts.ws import AgentMessageChunkPayload, AgentThinkingChunkPayload, PipelineStatePayload, PipelineStep
 from trid3nt_contracts.message import Message
@@ -13,8 +12,6 @@ from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.model.adapters.adapter import CompactionCompleteEvent, CompactionStartEvent, FunctionCallEvent, TextDeltaEvent, ThinkingDeltaEvent, UpstreamProviderError, UsageMetadataEvent, build_contents_from_history, build_layers_present_note, build_tool_declarations, classify_provider_error_class, classify_result_usable, stream_events_with_contents, summarize_tool_result, system_prompt
 from trid3nt.tools import TOOL_REGISTRY
 from trid3nt.render.charts import is_chart_emission_result
-from trid3nt_harness.tools.search.fetch import FETCH, resolve_fetch
-from trid3nt_harness.tools.search.tool_retrieval import CORE_FLOOR
 from trid3nt.render.emission import bind_turn_case
 from trid3nt_server.server.turn.compaction import complete_compaction_card, mint_compaction_card
 from trid3nt.render.uri_registry import get_uri_registry
@@ -24,17 +21,17 @@ from trid3nt_harness.model.guards.circuit_breaker import CircuitBreakerError
 from trid3nt_harness.model.guards.context_budget import ContextWindowExceededError, FABRICATION_CAVEAT, build_context_window_abort_note, looks_like_fabricated_action_claim
 from trid3nt_harness.model.guards.runaway_guard import ABORT_WALL_CLOCK, LoopWatchdog, abort_message
 from trid3nt.settings import setting
-from trid3nt_server.server.config import _env_flag, _tool_retrieval_k
+from trid3nt_server.server.config import _env_flag
 from trid3nt_server.server.dispatch.emitter import _invoke_tool_via_emitter
-from trid3nt_server.server.dispatch.helpers import _DELIVERABLE_COMPLETE_DIRECTIVE, _DISCOVERY_EXPAND_CAP, _EMPTY_COMPLETION_NUDGE, _EMPTY_COMPLETION_RETRY_CAP, _POST_DELIVERABLE_WRAPUP_ROUNDS, _default_declarable_registry, _dispatch_made_progress, _gate_expander_tool_names, _is_terminal_composer, _tool_names_from_search_result
+from trid3nt_server.server.errors import ToolNotFoundError
+from trid3nt_server.server.dispatch.helpers import _DELIVERABLE_COMPLETE_DIRECTIVE, _EMPTY_COMPLETION_NUDGE, _EMPTY_COMPLETION_RETRY_CAP, _POST_DELIVERABLE_WRAPUP_ROUNDS, _default_declarable_registry, _dispatch_made_progress, _is_terminal_composer
 from trid3nt_server.server.dispatch.persist import _TURN_HISTORY_BY_TASK, _TURN_NARRATION_BY_TASK, _TURN_OPEN_SEGMENT_BY_TASK, _TURN_SEGMENTS_PERSISTED_BY_TASK, _TURN_TERMINAL_ACC_PERSISTED_BY_TASK, _TURN_USAGE_BY_TASK, _finalize_segment, _persist_chat_turn, _persist_terminal_failure_card
 from trid3nt_server.server.dispatch.results import _maybe_emit_chart
 from trid3nt_server.server.session.case_state import _turn_case_bbox, _turn_case_id
 from trid3nt_server.server.session.state import SessionState
-from trid3nt.inputs.extent import as_bbox
 from trid3nt_server.server.spatial import _aoi_zoom_to_bbox
 from trid3nt_server.server.turn.cases import _emit_case_list, _maybe_autoname_case
-from trid3nt_server.server.turn.engine import _CONTINUATION_NUDGE, _asks_for_data_or_analysis, _geocode_drift_note, _maybe_emit_tool_candidates, _session_routing_mode, _union_pinned_tool
+from trid3nt_server.server.turn.engine import _CONTINUATION_NUDGE
 from trid3nt_server.server.turn.wire import _emit_turn_complete, _new_envelope, _send_error, _send_loop_exhausted, _session_safe_send
 from typing import Any
 from websockets.asyncio.server import ServerConnection
@@ -146,66 +143,7 @@ async def _stream_model_reply(
     first_token_logged = False
     started_at = asyncio.get_running_loop().time()
 
-    _retrieval_registry = _default_declarable_registry()
-    try:
-        from trid3nt_harness.tools.search.tool_retrieval import retrieve_visible_tools
-
-        _retrieval_k = _tool_retrieval_k()
-        _visible = retrieve_visible_tools(
-            user_text, state.called_tools, _retrieval_k
-        )
-        if not _visible:
-            # FAIL-OPEN: an empty result must never trim the catalog.
-            raise ValueError("retrieve_visible_tools returned empty")
-        _allowed_snapshot = set(CORE_FLOOR) | set(_visible)
-        # A data source is called through fetch and never declared, whatever the Case accrued.
-        _subset = _allowed_snapshot & set(TOOL_REGISTRY)
-        if _subset:
-            _retrieval_registry = {
-                name: entry
-                for name, entry in TOOL_REGISTRY.items()
-                if name in _subset
-            }
-            logger.info(
-                "tool-retrieval enforce: %d/%d tools visible "
-                "(turn=%s session=%s)",
-                len(_retrieval_registry),
-                len(TOOL_REGISTRY),
-                pipeline_id,
-                state.session_id,
-            )
-        else:
-            logger.warning(
-                "tool-retrieval enforce: empty subset; "
-                "FAIL-OPEN to full registry"
-            )
-    except Exception:  # noqa: BLE001 -- any fault FAILS OPEN to the full catalog
-        logger.warning(
-            "tool-retrieval: selection failed; FAIL-OPEN to full registry",
-            exc_info=True,
-        )
-        # Fail open to the default set of model-facing tools.
-        _retrieval_registry = _default_declarable_registry()
-
-    # Auto/ask tool-candidates gate. May PAUSE here (bounded -- see _tool_choice_timeout_s) awaiting
-    # the user's tool-choice. A pinned tool is unioned into the visible registry + allowed set
-    # BEFORE declarations are built so the model can actually call it.
-    _pin_notes: list[str] = []
-    try:
-        _pinned_tool, _pin_notes = await _maybe_emit_tool_candidates(
-            websocket, state, user_text
-        )
-        _retrieval_registry = _union_pinned_tool(
-            _pinned_tool, _retrieval_registry, state
-        )
-    except asyncio.CancelledError:
-        raise
-    except Exception:  # noqa: BLE001 -- the picker is an optimization
-        logger.warning(
-            "tool-candidates gate failed; proceeding autonomously",
-            exc_info=True,
-        )
-    tool_decls = build_tool_declarations(_retrieval_registry)
+    tool_decls = build_tool_declarations(_default_declarable_registry())
 
     # Seed the multi-turn contents list with chat history + this user_text. The entry-captured list
     # -- a mid-stream case switch rebinds state.chat_history, never mutates this one.
@@ -226,12 +164,6 @@ async def _stream_model_reply(
     except Exception:  # noqa: BLE001 -- the note is an optimization, never fatal
         logger.debug("per-turn case-state note build failed", exc_info=True)
     contents = build_contents_from_history(user_text, turn_history_for_contents)
-
-    # Feed the tool-candidates outcome into the model context -- the pin directive ("Use the tool
-    # 'X'"), the user's free-text clarification, or the timeout proceed-autonomously note. Appended
-    # AFTER the user message so the model reads the ask, then the user's routing decision.
-    for _pin_note in _pin_notes:
-        contents.append(Message.user_text(_pin_note))
 
     # Per-turn usage metadata harvested from the stream.
     last_usage: UsageMetadataEvent | None = None
@@ -271,16 +203,7 @@ async def _stream_model_reply(
     _empty_retries = 0
 
     # _continuation_nudged is the one-per-turn nudge budget shared by both turn-loop invariants.
-    _turn_tools_dispatched: set[str] = set()
-    _turn_dispatch_targets: set[str] = set()
-    _template_reviewed = False
     _continuation_nudged = False
-    _turn_geocode_bbox: list[float] | None = None
-
-    # Tool names search_tools returned THIS turn and unioned into the visible gate, capped at
-    # ``_DISCOVERY_EXPAND_CAP``; ``_tool_decls_dirty`` rebuilds ``tool_decls`` once after the round.
-    _discovery_expanded: set[str] = set()
-    _tool_decls_dirty = False
 
     # PER-TURN accumulators: token counts SUM the adapter's per-round UsageMetadataEvents across the
     # whole turn; a provider that reports no usage leaves them None (tolerated, never fabricated).
@@ -307,32 +230,6 @@ async def _stream_model_reply(
             # Compaction UX: the step_id of the currently-open compaction card, if any -- set on
             # CompactionStartEvent, read + cleared on the matching CompactionCompleteEvent.
             _compaction_step_id: str | None = None
-
-            # Wave semantics: in ASK mode, surface a pre-dispatch tool-candidates WAVE before EACH
-            # subsequent round (round 1 is covered by the pre-loop emission above).
-            if iterations > 1 and _session_routing_mode(state) == "ask":
-                try:
-                    _w_pinned, _w_notes = await _maybe_emit_tool_candidates(
-                        websocket,
-                        state,
-                        user_text,
-                        exclude_tools=_turn_tools_dispatched,
-                    )
-                    _w_reg = _union_pinned_tool(
-                        _w_pinned, _retrieval_registry, state
-                    )
-                    if _w_reg is not _retrieval_registry:
-                        _retrieval_registry = _w_reg
-                        tool_decls = build_tool_declarations(_retrieval_registry)
-                    for _w_note in _w_notes:
-                        contents.append(Message.user_text(_w_note))
-                except asyncio.CancelledError:
-                    raise
-                except Exception:  # noqa: BLE001 -- wave is best-effort
-                    logger.warning(
-                        "per-round tool-candidates wave failed; proceeding",
-                        exc_info=True,
-                    )
 
             async for event in stream_events_with_contents(
                 contents,
@@ -473,8 +370,7 @@ async def _stream_model_reply(
                     contents.append(Message.user_text(_EMPTY_COMPLETION_NUDGE))
                     continue
                 # Turn-loop invariants share ONE continuation nudge per turn: (a) NO-SILENT-END
-                # (tool results but no assistant text since the last tool round) and (b)
-                # BARE-GEOCODE (geocode_location was the only tool though data was asked for).
+                # (tool results but no assistant text since the last tool round).
                 # Skipped after an empty-completion retry; kill-switch TRID3NT_TURN_INVARIANTS=0.
                 if (
                     not _continuation_nudged
@@ -487,10 +383,6 @@ async def _stream_model_reply(
                         and not "".join(turn_text_parts).strip()
                     ):
                         _nudge_reason = "no-silent-end"
-                    elif _turn_dispatch_targets - {"find_sources"} == {
-                        "geocode_location"
-                    } and _asks_for_data_or_analysis(user_text):
-                        _nudge_reason = "bare-geocode"
                     if _nudge_reason is not None:
                         _continuation_nudged = True
                         logger.info(
@@ -514,18 +406,6 @@ async def _stream_model_reply(
                             if not _turn_ever_called_tool
                             else "has-closing-text"
                         ),
-                    )
-                    logger.info(
-                        "turn-invariant bare-geocode skipped session=%s "
-                        "iter=%d reason=%s tools=%s",
-                        state.session_id,
-                        iterations,
-                        (
-                            "tools-not-geocode-only"
-                            if _turn_dispatch_targets - {"find_sources"} != {"geocode_location"}
-                            else "not-a-data-or-analysis-ask"
-                        ),
-                        sorted(_turn_dispatch_targets),
                     )
                 elif _env_flag("TRID3NT_TURN_INVARIANTS", True):
                     logger.info(
@@ -579,8 +459,6 @@ async def _stream_model_reply(
                         _segment_buf.append(_caveat)
                 break
             _turn_ever_called_tool = True
-            _turn_tools_dispatched.update(c.name for c in turn_function_calls)
-            state.called_tools.update(c.name for c in turn_function_calls)
 
             # The round signature is fed to the watchdog AFTER dispatch with a progress witness;
             # recording late costs at most one extra identical round before the trip.
@@ -607,58 +485,18 @@ async def _stream_model_reply(
                 result: Any = None
                 _call_is_terminal_deliverable = False
                 _tool_start = asyncio.get_running_loop().time()
-                # A ``fetch`` call is the source it names from here on: the breaker, the visible set, the card and the
-                # summary all key on the source; only the Message pair below keeps ``fetch`` so the provider pairs call and result.
                 _name, _args = call.name, call.args
                 try:
-                    if _name == FETCH:
-                        _name, _args = resolve_fetch(_args or {}, get_uri_registry(state.session_id))
-                    # Per-session circuit breaker: short-circuit before dispatch if the tool has
-                    # failed repeatedly this session.
+                    if _name not in _default_declarable_registry():
+                        raise ToolNotFoundError(_name, list(_default_declarable_registry()))
                     if state.circuit_breaker.is_tripped(_name):
                         remaining = state.circuit_breaker.cooldown_remaining_s(_name)
                         raise CircuitBreakerError(_name, remaining)
-                    # A hallucinated name raises ToolNotFoundError here, surfaced to the model
-                    # through summarize_tool_result(error=...).
-                    result = await _invoke_tool_via_emitter(
-                        websocket, state, call.name if call.name == FETCH else _name,
-                        call.args if call.name == FETCH else _args,
-                    )
-                    if (_name == "search_tools" and not _template_reviewed and isinstance(result, dict)
-                            and (_args or {}).get("kind") == "template"
-                            and re.match(r"\s*(?:please\s+)?(?:run|simulate|solve)\b", user_text, re.I)):
-                        from trid3nt_server.server.dispatch.case_script import review_template_choice
-
-                        _template_reviewed = True
-                        chosen = await review_template_choice(websocket, state, _args["query"], result)
-                        if chosen is not None:
-                            _name, result = chosen
-                    # Snap the map at once, before any downstream layer publish. Best-effort.
-                    if (
-                        _name == "geocode_location"
-                        and isinstance(result, dict)
-                        and result.get("bbox")
-                        and state.emitter is not None
-                    ):
-                        try:
-                            await state.emitter.emit_map_command(
-                                "zoom-to", {"bbox": list(result["bbox"])}
-                            )
-                            # Accumulate the turn's zoom-to so the closing CaseChatMessage persists
-                            # it in map_command_emissions -- Case-reopen snap-to-location replays
-                            # the LAST persisted zoom-to.
-                            state.current_turn_map_commands.append(
-                                {
-                                    "command": "zoom-to",
-                                    "args": {"bbox": list(result["bbox"])},
-                                }
-                            )
-                        except Exception:  # noqa: BLE001 -- UX nicety only
-                            logger.debug("geocode zoom-to emit failed", exc_info=True)
+                    result = await _invoke_tool_via_emitter(websocket, state, _name, _args)
                     # ANY tool result carrying a usable bbox / aoi_bbox snaps the camera (the model
                     # skips geocode_location when given coordinates); a repeat of the turn's last
                     # zoom-to extent is deduped.
-                    if _name != "geocode_location" and state.emitter is not None:
+                    if state.emitter is not None:
                         aoi = _aoi_zoom_to_bbox(
                             result, state.current_turn_map_commands
                         )
@@ -693,36 +531,6 @@ async def _stream_model_reply(
                     if _call_is_terminal_deliverable:
                         _deliverable_done = True
                         _post_deliverable_idle = 0
-                    # Search hits join this turn's gate for later rounds;
-                    # only real, registered, not-yet-visible names count toward the cap.
-                    if _name in _gate_expander_tool_names():
-                        _hits = _tool_names_from_search_result(result)
-                        _added_now: list[str] = []
-                        for _cand in _hits:
-                            if len(_discovery_expanded) >= _DISCOVERY_EXPAND_CAP:
-                                break
-                            if (
-                                _cand in TOOL_REGISTRY
-                                and _cand not in _retrieval_registry
-                                and _cand not in _discovery_expanded
-                            ):
-                                _discovery_expanded.add(_cand)
-                                _added_now.append(_cand)
-                        if _added_now:
-                            _retrieval_registry = dict(_retrieval_registry)
-                            for _cand in _added_now:
-                                _retrieval_registry[_cand] = TOOL_REGISTRY[_cand]
-                            _tool_decls_dirty = True
-                            logger.info(
-                                "discovery-expand: +%d tool(s) into the gate "
-                                "(turn total=%d/%d) via %s session=%s: %s",
-                                len(_added_now),
-                                len(_discovery_expanded),
-                                _DISCOVERY_EXPAND_CAP,
-                                _name,
-                                state.session_id,
-                                _added_now,
-                            )
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:  # noqa: BLE001 -- surface to the model
@@ -750,7 +558,6 @@ async def _stream_model_reply(
                     dispatch_error = exc
                     # A failed call is the breaker's territory, not the watchdog's.
                     _round_had_failure = True
-                _turn_dispatch_targets.add(_name)
                 _tool_latency_ms = (asyncio.get_running_loop().time() - _tool_start) * 1000.0
 
                 summary = summarize_tool_result(
@@ -759,32 +566,8 @@ async def _stream_model_reply(
                 _uri_reg = get_uri_registry(state.session_id)
                 # Only the LLM-facing summary shows short layer handles (L<n>) for registered URIs
                 # (a raw URI echo is a hallucination surface); wire envelopes keep the real uri.
-                summary = _uri_reg.rewrite_result_for_llm(summary)
-                # Geocode drift warning. A successful geocode_location pins this turn's geocoded
-                # bbox; any LATER call whose bbox arg intersects NEITHER that bbox NOR the active
-                # AOI gets an advisory WARNING appended to its function_response (never blocks).
-                if _name == "geocode_location":
-                    if dispatch_error is None and isinstance(result, dict):
-                        _gc_bbox = as_bbox(result.get("bbox"))
-                        if _gc_bbox is not None:
-                            _turn_geocode_bbox = list(_gc_bbox)
-                elif (
-                    _turn_geocode_bbox is not None
-                    and isinstance(summary, dict)
-                    and _env_flag("TRID3NT_GEOCODE_DRIFT_WARN", True)
-                ):
-                    _drift_note = _geocode_drift_note(
-                        _args, _turn_geocode_bbox, state.active_aoi_bbox
-                    )
-                    if _drift_note:
-                        summary["aoi_drift_warning"] = _drift_note
-                        logger.info(
-                            "geocode-drift WARNING session=%s tool=%s "
-                            "geocoded=%s",
-                            state.session_id,
-                            _name,
-                            _turn_geocode_bbox,
-                        )
+                if _name not in {"search", "pick", "help", "run", "wait"}:
+                    summary = _uri_reg.rewrite_result_for_llm(summary)
                 # Surface the layer handles this dispatch registered so the model passes HANDLES --
                 # never raw storage paths -- into downstream *_uri params.
                 _new_handles = _uri_reg.drain_announcements()
@@ -881,17 +664,6 @@ async def _stream_model_reply(
                 )
                 contents.append(
                     Message.response(call.name, summary, call.call_id)
-                )
-
-            if _tool_decls_dirty:
-                tool_decls = build_tool_declarations(_retrieval_registry)
-                _tool_decls_dirty = False
-                logger.info(
-                    "discovery-expand: rebuilt tool declarations (%d tools "
-                    "visible) turn=%s session=%s",
-                    len(_retrieval_registry),
-                    pipeline_id,
-                    state.session_id,
                 )
 
             # A producing round or an all-failed/short-circuited round resets the streak, so the

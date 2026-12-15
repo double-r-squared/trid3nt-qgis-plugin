@@ -11,6 +11,17 @@ import json
 
 import pytest
 
+@pytest.fixture(autouse=True)
+def _offer_test_tools(monkeypatch):
+    from trid3nt_server.server.turn import stream
+    from trid3nt.tools import TOOL_REGISTRY
+
+    original = stream._default_declarable_registry
+    names = ('bug3_tool',)
+    monkeypatch.setattr(stream, "_default_declarable_registry",
+                        lambda: {**original(), **{name: TOOL_REGISTRY[name] for name in names if name in TOOL_REGISTRY}})
+
+
 from trid3nt_server import server
 from trid3nt_harness.model.adapters.model_selection import ModelSettings
 from trid3nt_harness.model.adapters.adapter import (
@@ -186,7 +197,6 @@ async def test_segments_already_streamed_no_double_narration(
         state = server.SessionState(session_id=new_ulid())
         case_id = await _create_case(ws, state)
         state.current_turn_case_id = case_id
-        state.called_tools.update(["bug3_tool"])
 
         # Round 1: text "Working on it." + tool call (segment finalized ->
         # segments_done == 1). Round 2: tool call only, no trailing text

@@ -158,16 +158,6 @@ class SettingsDialog(QDialog):
         self.show_thinking_checkbox.setChecked(settings.show_thinking)
         form.addRow("", self.show_thinking_checkbox)
 
-        # "auto" is autonomous selection with a picker only on a near-tie; "ask" picks every staged selection. Consent gates are NEVER mode-dependent.
-        self.tool_choice_combo = QComboBox()
-        self.tool_choice_combo.addItems(["auto", "ask"])
-        self.tool_choice_combo.setCurrentText(settings.tool_choice_mode)
-        self.tool_choice_combo.setToolTip(
-            "auto: the agent picks tools itself (asks only on a near-tie). "
-            "ask: confirm each step's tool from a ranked picker card."
-        )
-        form.addRow("Tool selection", self.tool_choice_combo)
-
         # One connect/disconnect toggle; it closes the dialog WITHOUT saving (an action, not a settings edit).
         self.conn_toggle_btn = QPushButton()
         if connected:
@@ -259,7 +249,6 @@ class SettingsDialog(QDialog):
         self._settings.basemap_preset = self.basemap_combo.currentText()
         self._settings.show_thinking = self.show_thinking_checkbox.isChecked()
         # The tool-selection mode rides the next user-message; no push.
-        self._settings.tool_choice_mode = self.tool_choice_combo.currentText()
         # Provider and model persist, then the live config is PUSHED to the agent.
         self._settings.provider = self.provider_combo.currentText()
         self._settings.model_id = self.model_combo.currentText()

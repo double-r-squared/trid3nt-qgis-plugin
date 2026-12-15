@@ -132,9 +132,9 @@ def test_search_route_answers_both_facets_from_one_ask():
 
 
 def test_the_rows_of_a_named_class_lead_the_ranked_tools():
-    """An ask that names a class lists that class's rows first, then the tools by score."""
+    """An ask that names a class lists its rows before matching entries."""
     kinds = [h["kind"] for h in _body_json(_drive(_get("/api/library/search?q=bathymetry")))["hits"]]
-    assert kinds[0] == "row" and "tool" in kinds
+    assert kinds[0] == "row" and "source" in kinds
     assert kinds == sorted(kinds, key=lambda kind: kind != "row")
 
 
@@ -245,3 +245,14 @@ def test_the_settings_door_names_the_retrieval_backend_the_index_was_built_with(
     assert drive("GET", "/api/settings").json()["retrieval_backend"] == "lexical"
     monkeypatch.setattr(retrieval, "_INDEX", None)
     assert drive("GET", "/api/settings").json()["retrieval_backend"] is None
+
+
+@pytest.mark.asyncio
+async def test_class_search_keeps_rows_ahead_of_matching_entries_without_a_tool_match(monkeypatch):
+    from trid3nt.assist import retrieval
+
+    monkeypatch.setattr(retrieval, "_try_sentence_transformers_backend", lambda: None)
+    hits = (await door.build_library_search("bathymetry"))["hits"]
+    kinds = [hit["kind"] for hit in hits]
+    assert kinds[0] == "row" and "source" in kinds
+    assert kinds == sorted(kinds, key=lambda kind: kind != "row")

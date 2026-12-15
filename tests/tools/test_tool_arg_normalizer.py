@@ -209,15 +209,6 @@ def test_var_keyword_function_passes_unknowns_through() -> None:
     assert out == {"foo": 1, "unknown_thing": "preserved"}
 
 
-def test_tool_specific_alias_place_to_location_query() -> None:
-    out = normalize_args(
-        "sfincs_flood",
-        {"place": "Fort Myers, FL"},
-        _fake_flood_tool,
-    )
-    assert out == {"location_query": "Fort Myers, FL"}
-
-
 def test_empty_args_returns_empty_dict() -> None:
     assert normalize_args("sfincs_flood", {}, _fake_flood_tool) == {}
 
@@ -285,22 +276,3 @@ def test_forcing_string_table(
 
 # NWS alert tools — LLM-invented state kwargs land on "area" so the
 # precise server-side ?area= filter engages instead of the CONUS sweep.
-
-
-def test_nws_conus_state_kwarg_maps_to_area() -> None:
-    def fake_conus(event_types=None, status="actual", area=None):  # type: ignore[no-untyped-def]
-        return None
-
-    for wrong in ("state", "state_code", "state_name", "location", "region"):
-        out = normalize_args("noaa.nws.alerts.active_nationwide", {wrong: "Texas"}, fake_conus)
-        assert out == {"area": "Texas"}, f"{wrong!r} should map to area"
-
-
-def test_nws_event_state_and_fips_kwargs_map_to_area() -> None:
-    def fake_event(area=None, event_types=None, status="actual", message_type="alert"):  # type: ignore[no-untyped-def]
-        return None
-
-    out = normalize_args("noaa.nws.alerts.active_scoped", {"state": "TX"}, fake_event)
-    assert out == {"area": "TX"}
-    out = normalize_args("noaa.nws.alerts.active_scoped", {"county_fips": "12071"}, fake_event)
-    assert out == {"area": "12071"}

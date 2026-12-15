@@ -36,7 +36,6 @@ from .cards import (
     CodeExecCard,
     GateCard,
     SimCard,
-    ToolCandidatesCard,
     _AssistantEntry,
     _ChatInput,
     _ToolCard,
@@ -91,13 +90,6 @@ from ..render.layers import (
 _LLM_STEP_NAMES = {
     "llm_generation", "thinking", "llm",
     "model_generate", "generate",
-}
-
-# Event kinds that mean the TURN MOVED ON: arriving while a ToolCandidatesCard is unanswered proves
-# the server's fail-open already resolved it. Housekeeping kinds (session-state / case-list /
-# solve-progress) are absent because they can arrive while the server still waits on the pick.
-_PICKER_SUPERSEDE_KINDS = {
-    "thinking-chunk", "chunk", "pipeline", "tool-io", "turn-complete", "error",
 }
 
 _DOT_STYLE = "border-radius: 6px; min-width: 12px; max-width: 12px; min-height: 12px; max-height: 12px;"
@@ -190,11 +182,9 @@ class Trid3ntDock(QDockWidget):
         self._sim_cards: Dict[str, SimCard] = {}
         self._tool_args_by_step: Dict[str, str] = {}
         # Still-open picker cards in arrival order; a later turn event folds them to "agent proceeded".
-        self._open_tool_pickers: List[ToolCandidatesCard] = []
         self._code_exec_cards: Dict[str, CodeExecCard] = {}
         self._secrets: list = []
         # 1-based picker-card counter behind "Step N": arrival order, reset on every user turn and case switch.
-        self._tool_picker_turn_step = 0
         # Charts get their OWN bottom-docked window, built LAZILY.
         self._charts_window: Optional[ChartsWindow] = None
         # The Library is a sibling bottom window, built LAZILY, read-only and case-independent.
@@ -384,8 +374,6 @@ class Trid3ntDock(QDockWidget):
         # Every registry below tracks widgets the loop at the bottom deletes; drop the refs too.
         self._sim_cards.clear()
         self._tool_args_by_step.clear()
-        self._open_tool_pickers = []
-        self._tool_picker_turn_step = 0
         self._code_exec_cards.clear()
         self._secrets = []
         # AOI and region overlays live on the canvas, so they need their own clear.
@@ -1315,11 +1303,6 @@ class Trid3ntDock(QDockWidget):
     def _on_event(self, kind: str, data: object) -> None:
         if not isinstance(data, dict):
             return
-        # Any turn-progress event proves the server already resolved every open tool picker (timeout_s
-        # proceeded, or the turn errored/completed): fold them to "agent proceeded" BEFORE handling it.
-        # A new tool-candidates request supersedes older open pickers too.
-        if kind in _PICKER_SUPERSEDE_KINDS or kind == "tool-candidates":
-            self._supersede_open_tool_pickers()
         if kind == "thinking-chunk":
             # Local model reasoning token; the block collapses when the first answer delta arrives.
             entry = self._ensure_pending()
@@ -1357,9 +1340,6 @@ class Trid3ntDock(QDockWidget):
         elif kind == "code-exec-request":
             # The code-exec HARD confirm gate: the agent BLOCKS until the reply lands; never drop this envelope.
             self._show_code_exec_card(data)
-        elif kind == "tool-candidates":
-            # Tool-selection picker, replying on ONE envelope. FAIL-OPEN: unanswered, the server proceeds and the hook above folds it.
-            self._show_tool_candidates_card(data)
         elif kind == "processing-request":
             # Gate WAIT: PAUSES until answered, on the GUI thread, never dropped.
             self._on_processing_request(data)
@@ -1744,7 +1724,6 @@ class Trid3ntDock(QDockWidget):
         """Pre-send bookkeeping: a fresh turn starts a fresh "Step N" count and a fresh
         streaming entry. A WS drop can strand an entry that never saw turn-complete, so the
         prior one is final-rendered before the new one is minted."""
-        self._tool_picker_turn_step = 0
         if self._pending is not None:
             self._pending.finalize_markdown()
         self._pending = _AssistantEntry(self.messages_layout)
@@ -1844,57 +1823,6 @@ class Trid3ntDock(QDockWidget):
             )
             self._scroll_to_bottom()
 
-    def _show_tool_candidates_card(self, payload: dict) -> None:
-        """Render the tool-candidates picker as an inline card."""
-        request = gate.parse_tool_candidates(payload)
-        if request is None:
-            self._note(
-                "Received a malformed tool-candidates request (no request_id)"
-                " -- cannot answer it; the agent will proceed with its own "
-                "pick after its timeout.",
-                error=True,
-            )
-            return
-        # Increment BEFORE constructing the card so a wave of N pickers reads "Step 1", "Step 2", ...
-        self._tool_picker_turn_step += 1
-        card = ToolCandidatesCard(
-            request, self._on_tool_choice, step_index=self._tool_picker_turn_step
-        )
-        self._present_card(card)
-        self._open_tool_pickers.append(card)
-
-    def _on_tool_choice(
-        self, request_id: str, tool_name: Optional[str], free_text: Optional[str]
-    ) -> None:
-        """Send the picker reply:"""
-        self._reply("tool choice", self.bridge.send_tool_choice, request_id,
-                    tool_name=tool_name, free_text=free_text)
-
-    def _supersede_open_tool_pickers(self) -> None:
-        """Fold every still-open picker to its "agent proceeded" chip, the turn having moved
-        on, and drop terminal cards from the list. An ANSWERED card is only collected here,
-        never re-folded."""
-        if not self._open_tool_pickers:
-            return
-        for card in self._open_tool_pickers:
-            try:
-                card.mark_superseded()
-            except RuntimeError:
-                # The C++ widget died; the ref is dropped below.
-                pass
-        self._open_tool_pickers = [
-            c for c in self._open_tool_pickers if not self._picker_terminal(c)
-        ]
-
-    @staticmethod
-    def _picker_terminal(card: ToolCandidatesCard) -> bool:
-        """True when the card reached ANY terminal state (answered or superseded) OR its widget
-        already died -- either way it needs no further tracking. Never raises."""
-        try:
-            return card.answered
-        except RuntimeError:
-            return True
-
     def _change_setting(self, name: str, value, reset: bool) -> None:
         """Ask the agent to change one user setting: set_config runs outside the model loop and opens its card in the chat."""
         args = {"name": name, "scope": "user"}
@@ -1934,7 +1862,6 @@ class Trid3ntDock(QDockWidget):
                 show_thinking=self.settings.show_thinking,
                 model_id=self.settings.model_id,
                 aoi_bbox=bbox,
-                tool_choice_mode=self.settings.tool_choice_mode,
                 # Attach any pending drawn region to THIS turn (one rectangle, one turn).
                 drawn_geometry=self._drawn_region,
             )

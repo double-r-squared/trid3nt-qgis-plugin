@@ -80,12 +80,8 @@ class BareWorkflow(Workflow):
         return RunResult(await products(handle), {"solve": handle})
 
     async def review_native(self, deck: Deck) -> Deck:
-        """The native deck on the run gate: asked at the case script where one is managed, here otherwise."""
+        """The native deck on the run gate."""
         from trid3nt.inputs.review import confirm_run
-        from .script import current
-
-        if (capture := current()) is not None and capture.managed:
-            return deck
 
         def shown(value: Any) -> Any:
             if isinstance(value, (list, tuple)):

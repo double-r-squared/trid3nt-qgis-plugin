@@ -1,34 +1,17 @@
-"""The watershed derives are registered and discoverable without a model call."""
+"""The declared operations are searchable within their choice scope."""
+from trid3nt.entries import CATALOGS
+from trid3nt.assist.search import search
+from trid3nt.assist import retrieval
 
-from __future__ import annotations
-
-import trid3nt_server.main as _main
-from trid3nt_harness.tools.search.search_tools import search_tools as dd
-import asyncio
-
-EXPECTED_DERIVES = {"condition_dem", "delineate_watershed"}
+EXPECTED = {"condition_dem", "delineate_watershed"}
 
 
-def test_watershed_derives_register_in_the_routine_catalog():
-    _main._import_tools_registry()
-    from trid3nt.tools import TOOL_REGISTRY
-
-    from trid3nt.entries import CATALOGS
-
-    routines = CATALOGS["routine"]
-    assert EXPECTED_DERIVES <= set(routines)
-    assert EXPECTED_DERIVES.isdisjoint(TOOL_REGISTRY)
-    for name in EXPECTED_DERIVES:
-        assert callable(routines[name].fn)
-        assert routines[name].metadata.source_class is None
-
-
-def test_watershed_derives_surface_in_model_free_top8():
-    dd._get_index()
-    from trid3nt_harness.tools.search.search_tools.search_tools import _load_corpus
-
-    corpus = _load_corpus()
-    for name in EXPECTED_DERIVES:
-        assert len(corpus[name]) >= 5
-        assert any(name in {row["entry"] for row in asyncio.run(dd.search_tools(query, 8, kind="routine"))["results"]}
-                   for query in corpus[name])
+def test_catalog_and_rank(monkeypatch):
+    monkeypatch.setattr(retrieval, "_try_sentence_transformers_backend", lambda: None)
+    index = retrieval._get_entry_index("routine")
+    assert EXPECTED <= set(CATALOGS["routine"])
+    for name in EXPECTED:
+        phrases = index.synthetic_queries[index.tool_names.index(name)]
+        assert phrases
+        assert any(name in {row["name"] for row in search("algorithms", phrase, limit=8)}
+                   for phrase in phrases)

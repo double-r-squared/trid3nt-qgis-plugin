@@ -121,17 +121,6 @@ _MINIMAL_VALID_PARAMS: dict[str, dict[str, Any]] = {
         "return_period_years": 100,
         "duration_hours": 24,
     },
-    "run_solver": {
-        "solver": "telemac",
-        "model_setup_uri": "s3://trid3nt-runs/test/setup/",
-    },
-    "wait_for_completion": {
-        "handle": {
-            "run_id": "test-run-id",
-            "workflows_execution_id": "test-exec-id",
-            "status": "running",
-        }
-    },
 }
 
 
@@ -275,7 +264,7 @@ def test_all_tools_have_native_extra_ignored() -> None:
 
 
 def test_dispatch_surface_has_its_declared_tools_and_entries() -> None:
-    assert len(TOOL_REGISTRY) == 12
+    assert {"search", "pick", "help"} <= set(TOOL_REGISTRY)
     from trid3nt import qgis_headless
 
     assert sum(map(len, CATALOGS.values())) == 185 + len(qgis_headless.registry()["algorithms"])

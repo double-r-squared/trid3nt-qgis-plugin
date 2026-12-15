@@ -90,7 +90,7 @@ def test_interpolate_refuses_an_algorithm_it_does_not_have(tmp_path):
 def test_each_is_a_registered_derive_with_its_corpus(name):
     registered = CATALOGS["routine"][name]
     assert registered.module == f"trid3nt.routines.{name}"
-    corpus = Path(__file__).resolve().parents[2] / "trid3nt_harness" / "tools" / "tool_query_corpus.yaml"
+    corpus = Path(__file__).resolve().parents[2] / "trid3nt" / "routines" / "corpus.yaml"
     import yaml
 
     assert len(yaml.safe_load(corpus.read_text())[name]) >= 5
@@ -116,3 +116,15 @@ def test_grid_soundings_preserves_the_sparse_survey_bytes(tmp_path):
         held = gridded_soundings(survey, label="bed", code="BED_INVALID")
         assert c.path(explicit.uri).read_bytes() == c.path(held.uri).read_bytes()
     assert explicit.vertical_datum == held.vertical_datum == "NAVD88"
+
+
+@pytest.mark.parametrize("name", ["merge_surfaces", "interpolate_surface", "drop_minor_divergences", "mark_lake_outlets"])
+def test_restored_routine_phrases_surface_in_algorithm_scope(name, monkeypatch):
+    from trid3nt.assist import retrieval
+    from trid3nt.assist.search import search
+    import yaml
+
+    monkeypatch.setattr(retrieval, "_try_sentence_transformers_backend", lambda: None)
+    corpus = Path(__file__).resolve().parents[2] / "trid3nt" / "routines" / "corpus.yaml"
+    queries = yaml.safe_load(corpus.read_text())[name]
+    assert any(name in {row["name"] for row in search("algorithms", query, limit=8)} for query in queries)

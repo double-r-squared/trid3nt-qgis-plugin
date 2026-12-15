@@ -85,6 +85,31 @@ def _sources(query: str, context: dict[str, Any], limit: int) -> list[dict[str, 
     return found
 
 
+def _case_link(name: str):
+    """Resolve the named case declaration for an algorithm's compatibility scope."""
+    import ast
+    from trid3nt.workspace.case import _BOUND
+    from trid3nt.assist.source import _model_run
+
+    held = _BOUND.get()
+    if held is None:
+        raise DeclarationError("Open a case to name an input.", error_code="SEARCH_CONTEXT")
+    path = held[0].root / "case.py"
+    if not path.exists():
+        raise DeclarationError("The case has no declared input.", error_code="SEARCH_CONTEXT")
+    tree = ast.parse(path.read_text())
+    tree.body = [stmt for stmt in tree.body if not _model_run(stmt)]
+    namespace = {"__name__": "<run_path>", "__file__": str(path)}
+    exec(compile(tree, str(path), "exec"), namespace)  # noqa: S102 - the person's case declaration
+    parts = name.split(".")
+    if len(parts) == 1 and name.isidentifier():
+        return namespace.get(name)
+    if len(parts) == 2 and parts[0] == "m" and parts[1].isidentifier():
+        model = namespace.get("m")
+        return model._chains.get(parts[1]) if model is not None else None
+    raise DeclarationError("Name an input variable or model slot.", error_code="SEARCH_CONTEXT")
+
+
 class Found(list):
     """The ranked rows of one search. Made inside a bound case it carries the handle ``q<n>`` the case remembers it
     under, which a pick names; outside one ``handle`` is empty."""
@@ -135,6 +160,8 @@ def search(kind: str, query: str, *, context: dict[str, Any] | None = None, limi
             from trid3nt.assist.ports import Port
             from trid3nt.inputs.chain import Link
             on = context["on"]
+            if isinstance(on, str):
+                on = _case_link(on)
             if not isinstance(on, (Link, Port)):
                 raise DeclarationError("Algorithm context needs a Link or Port.", error_code="SEARCH_CONTEXT")
             have = on if isinstance(on, Port) else link_port(on)

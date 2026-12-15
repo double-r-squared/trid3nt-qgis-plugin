@@ -449,7 +449,7 @@ def ask_for(choice: SourceChoice, base: Mapping[str, Any], lon: float | None,
 def filled(choice: SourceChoice, purpose: str, bbox: Sequence[float] | None,
            need: Need, needs: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """THE FILLER: the full request the picked source is called with for this need - the place and window in its own
-    params, then what its matched row says it takes. A template's slot and a find_sources row are filled here alike."""
+    params, then what its matched row says it takes. A template's slot and a source search row are filled here alike."""
     ask = ask_for(choice, base_ask(choice, purpose, bbox, need.lon, need.lat, need.opens,
                                    need.until), need.lon, need.lat, needs)
     if not purpose:

@@ -15,10 +15,10 @@ from trid3nt_server.main import _import_tools_registry, run
 
 def test_import_tools_registry_populates_startup_only_tools():
     """The eager block registers what a bare ``import trid3nt.tools``
-    leaves out - the solver-dispatch pair is registered only here."""
+    leaves out - run and wait are registered only here."""
     n = _import_tools_registry()
     assert n >= 2
-    assert "run_solver" in agent_tools.TOOL_REGISTRY
+    assert "run" in agent_tools.TOOL_REGISTRY and "wait" in agent_tools.TOOL_REGISTRY
     assert "mongo_query" not in agent_tools.TOOL_REGISTRY
 
 
@@ -30,4 +30,4 @@ def test_run_startup_only_returns_zero_without_serving(caplog):
     # Startup log line includes the registered tool names.
     joined = "\n".join(r.message for r in caplog.records)
     assert "tool registry loaded" in joined
-    assert "run_solver" in joined
+    assert "'run'" in joined

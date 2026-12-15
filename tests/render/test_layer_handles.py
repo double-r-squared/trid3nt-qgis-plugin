@@ -362,8 +362,8 @@ async def test_emit_seam_llm_sees_handle_not_uri(fake_llm) -> None:
         return result
 
     turn1_chunk = _make_fake_chunk_with_function_call(
-        "sfincs_flood",
-        {"location_query": "Cedar Rapids, Iowa"},
+        "probe_point",
+        {"point": [-91.67, 41.98]},
         "call-flood",
     )
     turn2_chunk = _make_fake_chunk_with_text("Done.")

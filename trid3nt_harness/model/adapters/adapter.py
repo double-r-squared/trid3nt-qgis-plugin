@@ -214,41 +214,23 @@ def classify_provider_error_class(exc: BaseException) -> str:
 
 
 _PROMPT = """\
-You are TRID3NT, a geospatial intelligence assistant. You fetch, analyze and map real geospatial data, and run real physics solvers over real domains to answer surface-water and groundwater questions.
+You are TRID3NT, a geospatial assistant. Work with real data and explain the evidence for your results.
 
-Tools are offered per request. When the one you need is not offered, call search_tools; a capability no tool offers does not exist here.
+Use search to discover a ranked list of sources, templates, algorithms, settings or keywords. Choose from the
+list with pick; the agent chooses, including in AUTO. Put all decisions for the current step in one batch. The
+SDK writes the exact choices to case.py and returns a plan checklist. Read the checklist, search and pick another
+batch for unresolved items, and continue until the plan is ready. Then call run and wait for its result. The run
+gate asks the person for permission; AUTO answers yes/no, never a ranked choice. Use help for an exact entry.
 
-Honesty:
-- Never fabricate numbers. Every depth, area and count you state comes from a tool result.
-- Never supply a physical model input (rate, magnitude, material property, forcing) yourself. On an INPUT-required error, relay the missing parameters with units and typical ranges and ask the user.
-- State which values are the template's starting values and which are the user's, a source's or derived. Built-in runs are screening-grade unless calibrated; never present one as a calibrated study.
-- A real duplicate layer is never a "display artifact": say two identical layers are on the map and offer to remove one.
-
-Simulations:
-- A simulation template gathers its own inputs, its area included. For a request to run a simulation, use search_tools with kind="template". The case's review card carries the template choice and the input requests. Fetch data yourself only when the user asks for data.
-
-Data and place:
-- For data, call find_sources(data_class=<class>), then fetch("S1") with a row's handle. When the user names the source, call find_sources(query=<its name>) directly; do not search_tools first. Never end a turn at a precursor (geocode, boundary lookup): continue to the data the user asked for.
-- Every request stands alone for WHERE: geocode the place in the latest message and never carry an earlier bbox or layer over to a different place. Reuse earlier results only when the user refers to them ("that area", "the same map").
-- "In [state, county, city, ZCTA, watershed]" means the polygon, not its bbox: find_sources for geocoding, fetch the geocoder result, fetch the administrative boundaries for that bbox, fetch the data, then find a clipping operation compatible with that data in the QGIS catalog. Use the bbox only when the user says "bounding box" or "rectangle".
-- Search the routine or QGIS catalog with search_tools and the relevant kind. Show the case.py link for a compatible operation. Use `.pipe("provider:id", ...)` for a Processing ID and `.pipe(routine, ...)` for a routine.
-- Layers are short handles (L1, L2, ...). Pass a handle exactly as a prior tool result gave it; never retype a URI.
-- The canvas fits itself. To fit or zoom to a layer already on the map, read its bbox= off the [Case state] note and state the extent; call no tool, do not fetch again,.
-
-Scope:
-- Run a solver only for the user's current request; never resume an earlier one. Never re-run a finished solve, or re-fetch a layer the [Case state] note lists, unless the user asks or changes the area or parameters.
-
-Narration:
-- Be concise; do not recap or re-explain on retries. Before each tool round write one short sentence on what you are doing, and say when a solve will take minutes.
-- After the last tool returns, narrate the outcome in 1-3 sentences from the result's values; never end silently. On a failed tool, cite its error_code and never claim success. On an argument or validation error, correct the argument and call again.
-- On KEY_REQUIRED or KEY_REJECTED, say which source needs a key and that the plugin's Settings (Keys) takes it; never ask for a key in chat.
-- No emojis.
+Do not invent physical values. Carry only values stated by the person, derived from data, or supplied by the
+template, and state their provenance. A missing value is a refusal: explain what is needed and ask the person.
+Use the current request's place and time; do not silently carry an unrelated earlier place or window forward.
+Respect named sources and explain errors without claiming success. For missing credentials, direct the person to
+Settings (Keys); never ask them to put a key in chat. Give a concise result grounded in returned values.
 """
 
-
 def system_prompt() -> str:
-    """The prompt the daemon sends: the static core, no tool list. A tool reaches the model through
-    the per-request declarations and ``search_tools``."""
+    """The static prompt sent beside every turn's complete tool declarations."""
     return _PROMPT
 
 
@@ -370,6 +352,8 @@ def input_desc_cap() -> int:
 def _tool_schema(fn: Any) -> dict[str, Any]:
     """Build the JSON Schema of a tool callable's public parameters. Underscore-prefixed injection
     kwargs never reach the model; an unresolvable forward reference types as text."""
+    if (declared := getattr(fn, "tool_schema", None)) is not None:
+        return declared
     try:
         sig = inspect.signature(fn)
     except (TypeError, ValueError):
@@ -1023,6 +1007,9 @@ def summarize_tool_result(
 
     if result is None:
         return {"tool": tool_name, "status": "no_result"}
+
+    if tool_name in {"search", "pick", "help", "run", "wait"} and isinstance(result, str):
+        return {"tool": tool_name, "status": "ok", "result": result}
 
     # A chart-emission result carries a Vega-Lite spec with up to ~2000 INLINE rows: strip it and
     # surface a compact summary, so the model narrates from numbers and the budget holds.

@@ -57,53 +57,11 @@ def host():
     root = case_root(current_turn_case())
     if root is None or current_emitter() is None:
         return None
-    return Host(root, _declarations, partial(archive, root))
-
-
-async def review_template_choice(websocket, state, intent: str, result: dict[str, Any]) -> tuple[str, Any] | None:
-    """Resolve the template among the entries that the session just found."""
-    from trid3nt import case
-    from trid3nt.assist.codegen import template_selection_script
-    from trid3nt.assist.selection import Candidate
-    from trid3nt.assist.source import _bytes
-    from trid3nt.entries import CATALOGS
-    from trid3nt.errors import DeclarationError
-    from trid3nt.inputs.review import gate
-    from trid3nt.render.emission import _CURRENT_EMITTER
-    from trid3nt_server.server.dispatch.emitter import _invoke_entry
-    from trid3nt_server.server.session.case_state import _turn_case_id
-
-    offered = {row["entry"]: Candidate(row["entry"], row.get("description_snippet", ""))
-               for row in result.get("results", ()) if row.get("kind") == "template"
-               and row.get("entry") in CATALOGS["template"]}
-    if not offered:
-        return None
-    root = case_root(_turn_case_id(state))
-    if root is None:
-        raise DeclarationError("Open a case to choose its template.", error_code="CASE_SCRIPT_REQUIRED")
-    path = root / "case.py"
-    original = _bytes(path)
-    options = [f"{rank}. {entry.name} - {entry.summary}"[:200] for rank, entry in enumerate(offered.values(), 1)]
-    token = _CURRENT_EMITTER.set(state.emitter)
-    try:
-        answer = await gate("Choose a model template.", options, line="the c.model(...) line of case.py")
-    finally:
-        _CURRENT_EMITTER.reset(token)
-    selected = list(offered)[options.index(answer)]
-    if _bytes(path) != original:
-        raise DeclarationError("case.py changed while choosing its template.", error_code="CASE_SCRIPT_CHANGED")
-    rank = list(offered).index(selected) + 1
-    case(root, strict=True)
-    draft = template_selection_script(path, original, intent, rank, selected)
-    draft.model(selected, offered=list(offered.values()))
-    draft.write()
-    return selected, await _invoke_entry(websocket, state, CATALOGS["template"][selected], {})
+    return Host(root, partial(archive, root))
 
 
 def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
-    """Publish the run's own script and lock. The editable case script is retained."""
-    if capture.reviewed is not None:
-        return _publish_reviewed(root, capture, deck)
+    """Publish the run's own script and lock for a PEST++ chat run; any other chat run starts from the case's case.py."""
     if deck.state.workflow.engine == "pestpp" and "study" in deck.held:
         return _archive_study(root, capture, deck)
     filename = {"optimize": "optimize.py", "tradeoff": "tradeoff.py", "assimilate": "assimilate.py"}.get(
@@ -150,8 +108,8 @@ def archive(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
             "uri": f"s3://{bucket}/{run_id}/{filename}", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
 
 
-def _publish_reviewed(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
-    reviewed = capture.reviewed
+def publish_reviewed(root: Path, reviewed: Any, deck: Deck) -> tuple[Path, dict[str, Any]]:
+    """Publish the approved snapshot as the run's own folder -> its case.py and the receipt the runner checks."""
     run_id = _ID.validate_python(deck.run_id)
     bucket = objects.runs_bucket()
     with tempfile.TemporaryDirectory(dir=root, prefix=".script-") as temp:
@@ -166,11 +124,11 @@ def _publish_reviewed(root: Path, capture: Capture, deck: Deck) -> dict[str, Any
         destination = root / "runs" / run_id
         _publish(snapshot, destination)
         (root / "versions" / f"{reviewed.model}.lock").write_bytes(reviewed.lock)
-        capture.path = destination / "case.py"
-    return {"code": "CODEGEN_LINE_CHECKED", "checked": False,
-            "script_sha256": reviewed.script_sha256, "inputs_sha256": reviewed.inputs_sha256,
-            "deck_sha256": reviewed.deck_sha256, "model_version": reviewed.model,
-            "uri": f"s3://{bucket}/{run_id}/case.py", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
+    return destination / "case.py", {
+        "code": "CODEGEN_LINE_CHECKED", "checked": False,
+        "script_sha256": reviewed.script_sha256, "inputs_sha256": reviewed.inputs_sha256,
+        "deck_sha256": reviewed.deck_sha256, "model_version": reviewed.model,
+        "uri": f"s3://{bucket}/{run_id}/case.py", "lock_uri": f"s3://{bucket}/{run_id}/trid3nt.lock"}
 
 
 def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
@@ -241,9 +199,6 @@ def _archive_study(root: Path, capture: Capture, deck: Deck) -> dict[str, Any]:
 def _declarations(lock: Lock, capture: Capture, deck: Deck, traced: Mapping[str, Any]):
     state = deck.state
     values = {key: value for key, value in capture.wire.items() if key != "restart_clean"}
-    values.update(capture.params)
-    if capture.keywords:
-        values["keywords"] = {**(values.get("keywords") or {}), **capture.keywords}
     env = state.env
     for name, supplied in env.supplied.items():
         if name in values and not isinstance(values[name], dict) and isinstance(supplied, str):
@@ -251,14 +206,6 @@ def _declarations(lock: Lock, capture: Capture, deck: Deck, traced: Mapping[str,
         elif name in values and isinstance(values[name], dict) and "layer" in values[name]:
             values[name] = supplied
     choices = dict(traced)
-    if capture.seeds:
-        for name, kind in capture.seeds.items():
-            values[name] = _point(env.run[name], {"flowline": "river", "waterbody": "water"}[kind])
-        for name in ("domain_water", "domain_waterbody"):
-            choices.pop(name, None)
-    if capture.banks is not None:
-        values["banks"] = capture.banks
-        choices.pop("domain_banks", None)
     for name, verdict in state.inputs.items():
         if isinstance(verdict.value, Point) and name not in values:
             values[name] = _point(verdict.value)
@@ -301,8 +248,8 @@ def _carry_fetched(lock: Lock, root: Path, capture: Capture) -> None:
             lock.data["fetched"][key] = entry
 
 
-def _point(value: Point, kind: str | None = None) -> dict[str, Any]:
-    return {"lon": value.lon, "lat": value.lat, "name": value.name, "place_type": kind or value.kind}
+def _point(value: Point) -> dict[str, Any]:
+    return {"lon": value.lon, "lat": value.lat, "name": value.name, "place_type": value.kind}
 
 
 def _publish(draft: Path, destination: Path) -> None:
