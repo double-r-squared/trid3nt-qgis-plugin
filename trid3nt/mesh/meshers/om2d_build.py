@@ -175,7 +175,9 @@ class _EdgeShoreline:
     def __init__(self, rings, open_faces, step: float, bbox) -> None:
         self.bbox = bbox
         self.h0 = step
-        self.boubox = np.asarray(_boubox(bbox), dtype=float)
+        # oceanmesh reads a polygon array as NaN-terminated rings (its own Shoreline stores the box so);
+        # without the terminator ``edges.get_poly_edges`` finds no ring and distance_sizing_function fails.
+        self.boubox = np.vstack((np.asarray(_boubox(bbox), dtype=float), [[np.nan, np.nan]]))
         walked = [np.asarray(_resample(list(ring), step), dtype=float)
                   for ring in rings]
         kept = [_shore_points(walk, open_faces) for walk in walked]

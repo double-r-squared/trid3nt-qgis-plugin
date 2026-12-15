@@ -552,3 +552,14 @@ def test_the_shoreline_sizing_is_coarse_on_the_box_and_fine_on_the_coast(
     assert nearest(-75.774, 36.15) < 0.002, "just off the coast: fine"
     assert nearest(-75.700, 36.15) > 0.05, "the box's east edge: coarse"
     assert nearest(-75.740, 36.10) > 0.02, "the box's south edge: coarse"
+
+
+def test_the_polygon_shoreline_box_reads_as_an_oceanmesh_ring():
+    """distance_sizing_function reads the shoreline's box through oceanmesh's NaN-terminated ring reader."""
+    from oceanmesh import edges
+
+    from trid3nt.mesh.meshers.om2d_build import _EdgeShoreline
+
+    ring = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)]
+    shore = _EdgeShoreline([ring], [], 0.1, (0.0, 1.0, 0.0, 1.0))
+    assert edges.get_poly_edges(shore.boubox).shape == (4, 2)
