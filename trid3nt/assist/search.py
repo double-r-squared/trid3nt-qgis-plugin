@@ -174,14 +174,21 @@ class Found(list):
 
 
 @functools.lru_cache(maxsize=None)
-def _mesh_index(mesher: str):
+def mesh_corpus() -> dict[str, Any]:
+    """Every searchable mesh operation's one owning declaration: summary, queries, description, parameters, example."""
     import yaml
     from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "mesh/meshers/om2d_discovery.yaml"
+    return yaml.safe_load(path.read_text())
+
+
+@functools.lru_cache(maxsize=None)
+def _mesh_index(mesher: str):
     from trid3nt.mesh.meshers import get_mesher, op_names
     from .retrieval import _assemble
 
-    path = Path(__file__).resolve().parents[1] / "mesh/meshers/om2d_discovery.yaml"
-    corpus = yaml.safe_load(path.read_text())
+    corpus = mesh_corpus()
     names = sorted(set(op_names(get_mesher(mesher))) & set(corpus))
     summaries = [corpus[name]["summary"] for name in names]
     queries = [corpus[name]["queries"] for name in names]

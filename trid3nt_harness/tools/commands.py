@@ -40,7 +40,7 @@ def pick(decisions: list[dict[str, Any]]) -> str:
 
 
 @register_tool(AtomicToolMetadata(name="help", ttl_class="live-no-cache"))
-def help(name: str, kind: Literal["source", "template", "routine", "qgis", "module"] | None = None) -> str:
+def help(name: str, kind: Literal["source", "template", "routine", "qgis", "module", "mesh_op"] | None = None) -> str:
     """Describe one exact known entry or dictionary; use search to discover entries first."""
     from trid3nt.assist.entry_help import help as sdk_help
 

@@ -244,10 +244,8 @@ class MeshChain:
         else:
             phases = ("sizing", "lattice", "generation", "clean", "attach")
             target = phases.index(space.phase)
-            i = len(ops)
-            if target < 3:
-                i = next((j for j, held in enumerate(ops)
-                          if phases.index(resolve_op(mesher, held.fn)[0].phase) > target), len(ops))
+            i = next((j for j, held in enumerate(ops)
+                      if phases.index(resolve_op(mesher, held.fn)[0].phase) > target), len(ops))
             ops.insert(i, MeshOp(op, kwargs))
         return replace(self, recipe=replace(self.recipe, ops=tuple(ops)))
 

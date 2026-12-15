@@ -4,10 +4,12 @@ import inspect
 from typing import Any
 
 from trid3nt.entries import CATALOGS
+from trid3nt.entry_rows import MESH_TEMPLATES
 from trid3nt.errors import DeclarationError
 
 from .connections import wire
 from .inventory import Node, node as inventory_node
+from .search import mesh_corpus
 
 
 def _parameters(fn):
@@ -20,8 +22,9 @@ def help(entry: str = "", *, keyword: str | list[str] = "",
          limit: int = 12) -> dict[str, Any]:
     """Describe one catalog entry, its parameters and declared kinds, or read a module's keyword dictionary.
 
-    Use template:name, source:name, routine:name or qgis:name, or a unique bare name. A source name is a dotted
-    path (publisher.dataset.layer).
+    Use template:name, source:name, routine:name, qgis:name or mesh_op:name, or a unique bare name. A source name is a
+    dotted path (publisher.dataset.layer); a mesh_op is an operation of a mesh (m.mesh.pipe(name, ...)), answered with
+    its phase, parameters and a worked example.
     Use module:name or settings for dictionaries with an optional exact keyword.
     """
     from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
@@ -33,6 +36,10 @@ def help(entry: str = "", *, keyword: str | list[str] = "",
         return {"name": asked, "kind": "parameter", "description": RESOLUTION.doc_line,
                 "exclusive_minimum": RESOLUTION.minimum, "units": RESOLUTION.units}
     kind, _, name = asked.partition(":")
+    if kind == "mesh_op" or (kind not in CATALOGS and asked in mesh_corpus()):
+        return _mesh_operation(name or asked)
+    if (kind == "template" and name in MESH_TEMPLATES) or (kind not in CATALOGS and asked in MESH_TEMPLATES):
+        return _mesh_template(name or asked)
     if kind == "module" or asked in {"", "settings"}:
         return describe_keywords(module=name if kind == "module" else asked,
                                  keyword=keyword, limit=limit)
@@ -78,3 +85,22 @@ def _operation(step: Node) -> dict[str, Any]:
     return {"primary": wire(step.primary) if step.primary is not None else None,
             "secondary": {port.name: wire(port) for port in step.inputs[1:]},
             "output": wire(step.output), "passes_meaning": step.passes}
+
+
+def _mesh_operation(name: str) -> dict[str, Any]:
+    """One mesh operation as its declaration states it: what it does, where it runs, its parameters, a worked call."""
+    entry = mesh_corpus().get(name)
+    if entry is None:
+        raise DeclarationError("No such mesh operation.", error_code="ENTRY_HELP_NAME")
+    return {"name": name, "kind": "mesh_op", "mesher": "om2d", **{key: entry[key] for key in entry if key != "queries"}}
+
+
+def _mesh_template(name: str) -> dict[str, Any]:
+    """One mesh template: its mesher, the operations it pipes in order with their values, and its discovery text."""
+    from trid3nt.templates import document
+
+    doc = document(name)
+    return {"name": name, "kind": "template", "mesh": True, "mesher": doc.mesher,
+            "description": "\n\n".join(part for part in (doc.search.summary, doc.search.routing, doc.search.returns) if part),
+            "values": doc.values,
+            "operations": [{"op": op, "values": options} for step in doc.pipe for op, options in step.items()]}

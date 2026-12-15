@@ -37,7 +37,7 @@ Template search includes model and mesh declarations. When scoped to a model,
 it returns mesh templates of kinds the model accepts. A mesh rank resolves from
 the case's last template search and is written as its name and rank comment.
 `m.mesh.find(query)` searches the selected mesher's operations; its `pipe(k)`
-chooses a ranked operation and writes its name and rank on the mesh chain.
+chooses a ranked operation and writes its name and rank on the mesh chain. `help('mesh_op:<name>')` (or the bare operation name) answers one operation with its phase, a description, its parameters with meaning and default, a worked `.pipe` call and its published references, all read from the operation's one declaration, `mesh/meshers/om2d_discovery.yaml`; `help('<mesh template>')` lists the template's mesher, values and ordered operations. An operation a recipe cannot supply the input of (`multiscale_sizing_function` needs a list of sizing grids) refuses at plan time with `MESH_OP_NEEDS_INPUT` and a hint.
 
 A case script can assign a deferred data chain to an input. The template supplies
 the recipe, the case script holds the editable declarations, and the lock records

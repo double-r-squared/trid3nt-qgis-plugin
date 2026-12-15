@@ -38,6 +38,9 @@ _DEM_PARAMS = ("dem",)
 #: function a domain a shoreline cut into two water bodies.
 _PER_COMPONENT = ("identify_ocean_boundary_sections",)
 
+#: The ops that return ``(faces, deleted face indices)`` and leave the nodes where they are.
+_FACES_AND_DELETED = ("delete_interior_faces",)
+
 #: What the mesh arrays answer to across the library's own clean passes: the same
 #: two arrays under the names each function happens to give them.
 _POINT_PARAMS = ("vertices", "points", "p")
@@ -338,17 +341,16 @@ class _Build:
         """The one sizing object the stack currently amounts to, or ``None``."""
         if not self.sizing:
             return None
-        if len(self.sizing) == 1:
-            return self.sizing[0]
-        return om.compute_minimum(self.sizing)
+        # One object, held: a later op (the rim, a region) writes onto it and the generation must read that same object back.
+        if len(self.sizing) > 1:
+            self.active.append("compute_minimum(%d sizing functions)" % len(self.sizing))
+            self.sizing = [om.compute_minimum(self.sizing)]
+        return self.sizing[0]
 
     def edge_length(self):
         """What ``generate_mesh`` is handed: the sizing stack, or the uniform word."""
         combined = self.combined()
         if combined is not None:
-            if len(self.sizing) > 1:
-                self.active.append("compute_minimum(%d sizing functions)"
-                                   % len(self.sizing))
             return combined
         self.active.append("uniform(min_edge)")
         min_deg, max_deg = self.min_deg, self.max_deg
@@ -526,6 +528,8 @@ def _as_library_value(name: str, value, mpd: float, env: dict):
     """One stated kwarg in the units and the type the library reads it in."""
     if name in _METRE_PARAMS and isinstance(value, (int, float)):
         return float(value) / mpd
+    if name == "bounds" and isinstance(value, (list, tuple)):
+        return [[float(row[0]) / mpd, float(row[1]) / mpd, *row[2:]] for row in value]
     if name in _DEM_PARAMS and isinstance(value, str):
         if env.get("region") is None:
             raise ValueError(
@@ -533,8 +537,28 @@ def _as_library_value(name: str, value, mpd: float, env: dict):
                 "over the domain's REGION, and the ops that run after generation "
                 "are handed a mesh rather than a domain; declare %r on a sizing "
                 "op instead" % name)
-        return om.DEM(value, bbox=env["region"])
+        return om.DEM(_lonlat_raster(value), bbox=env["region"])
     return value
+
+
+def _lonlat_raster(path: str) -> str:
+    """The raster at ``path`` in EPSG:4326, written beside it; the library reads a DEM in its native CRS, not in the degrees it sizes in."""
+    import rasterio
+    from rasterio.warp import Resampling, calculate_default_transform, reproject
+
+    with rasterio.open(path) as src:
+        if src.crs is None or src.crs.to_epsg() == 4326:
+            return path
+        transform, width, height = calculate_default_transform(
+            src.crs, "EPSG:4326", src.width, src.height, *src.bounds)
+        out = path + ".lonlat.tif"
+        meta = {**src.meta, "crs": "EPSG:4326", "transform": transform,
+                "width": width, "height": height}
+        with rasterio.open(out, "w", **meta) as dst:
+            for band in range(1, src.count + 1):
+                reproject(rasterio.band(src, band), rasterio.band(dst, band),
+                          resampling=Resampling.bilinear)
+    return out
 
 
 def _is_mesh(result) -> bool:
@@ -735,6 +759,9 @@ def _run_mesh_ops(ops, points, cells, bed, mpd: float, reports: list,
                 "the op %r stopped inside the library, so the mesh is left "
                 "partially processed and is refused rather than solved: %r%s"
                 % (name, exc, "; " + "; ".join(notes) if notes else "")) from exc
+        if name in _FACES_AND_DELETED:
+            result, deleted = (points, result[0]), result[1]
+            report["deleted_faces"] = int(len(deleted))
         if _is_mesh(result):
             points, cells = _typed(result[0], result[1])
             if cells.shape[0] == 0:

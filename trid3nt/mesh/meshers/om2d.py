@@ -105,8 +105,24 @@ def build(recipe: Any) -> Mesh:
         return _build(recipe, Path(scratch))
 
 
+#: Ops whose required input is a library object no recipe can state, with the refusal's hint.
+_NEEDS_LIBRARY_OBJECT = {
+    "multiscale_sizing_function": (
+        "list_of_grids",
+        "it blends a hierarchy of nested sizing grids ordered coarsest to finest, and a recipe states no grid; "
+        "size a finer area inside the domain with set_region_size or distance_sizing_from_line_function, "
+        "and combine fields with compute_minimum"),
+}
+
+
 def _build(recipe: Any, rundir: Path) -> Mesh:
     ops = bind_ops(OM2D, recipe.ops)
+    for op in ops:
+        needed = _NEEDS_LIBRARY_OBJECT.get(op.name)
+        if needed and needed[0] not in op.kwargs:
+            raise MeshToolError(
+                "MESH_OP_NEEDS_INPUT",
+                f"{op.name!r} needs {needed[0]!r} and a recipe cannot supply it: {needed[1]}.")
     notes: list[str] = []
     domain = _domain(recipe.extent, rundir)
     resolution_m, edge_note = finest_edge(recipe.resolution_m, recipe.ops,

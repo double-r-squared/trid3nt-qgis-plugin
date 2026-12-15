@@ -1,137 +1,770 @@
 bathymetric_gradient_sizing_function:
   summary: Size elements using bathymetry gradients.
+  phase: sizing
+  description: 'Sizes elements by how steeply the bed changes: steeper slopes get smaller edges, so a shelf break or a channel
+    wall is resolved with a stated number of elements. The bed is low-pass filtered first so noise in the survey does not
+    set the mesh. Takes the bed raster and adds a sizing field that is combined with the ones already declared by taking the
+    smallest edge.'
+  parameters:
+    dem:
+      meaning: the bed raster (m.bed); it is read in lon/lat
+      required: true
+    slope_parameter:
+      meaning: elements used to resolve a bathymetric gradient; larger values refine steep bed more
+      required: false
+      default: 20
+    filter_quotient:
+      meaning: the low-pass filter length is the Rossby radius divided by this
+      required: false
+      default: 50
+    min_edge_length:
+      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
+        finest edge
+      required: false
+      default: null
+    max_edge_length:
+      meaning: largest edge, metres (converted to the library's degrees at the domain's latitude); defaults to no bound
+      required: false
+      default: null
+    min_elevation_cutoff:
+      meaning: bed shallower than this elevation (metres, negative below the datum) is not used
+      required: false
+      default: -50.0
+    type_of_filter:
+      meaning: the filter applied to the bed before the gradient is taken
+      required: false
+      default: lowpass
+    filter_cutoffs:
+      meaning: cutoff for the filter, in metres
+      required: false
+      default: 1000
+    coarsen:
+      meaning: sample the bed every this many cells
+      required: false
+      default: 1
+    crs:
+      meaning: coordinate system of the sizing grid
+      required: false
+      default: null
+  example: m.mesh = m.mesh.pipe('bathymetric_gradient_sizing_function', dem=m.bed, slope_parameter=5.0, filter_quotient=50)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'section 5.4: slope_parameter=5.0, filter_quotient=50'
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_bathymetric_gradient_function.py
+    note: ''
   queries:
   - refine mesh where seabed gradients are steep
   - size triangles by bathymetric slope
   - use depth gradient to choose element size
 compute_minimum:
   summary: Combine sizing grids using their minimum edge.
+  phase: sizing
+  description: Combines the sizing fields declared so far into one by taking the smallest edge length at every point. The
+    build already does this when two or more sizing functions are declared, so piping it explicitly is only needed to name
+    the combination point in a recipe.
+  parameters:
+    edge_lengths:
+      meaning: the sizing fields declared before this op (supplied by the build)
+      required: true
+      supplied_by_build: true
+  example: 'm.mesh = m.mesh.pipe(''distance_sizing_function'', rate=0.15)
+
+    m.mesh = m.mesh.pipe(''compute_minimum'')'
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'section 5.3: compute_minimum([edge1, edge2])'
   queries:
   - take minimum of sizing fields
   - combine edge length grids by smallest value
   - merge mesh size functions using minimum
 distance_sizing_from_line_function:
   summary: Grow element size with distance from input lines.
+  phase: sizing
+  description: 'Grows the element size away from one or more lines: the finest edge on the line, expanding at a fixed rate
+    with distance. Use it to refine around a river, a breakwater or a surveyed centreline. A line shorter than one finest
+    edge cannot be walked and is reported and dropped.'
+  parameters:
+    line_file:
+      meaning: the line or lines, as a GeoJSON LineString or a line layer (lon/lat)
+      required: true
+    bbox:
+      meaning: the domain box (supplied by the build)
+      required: true
+      supplied_by_build: true
+    min_edge_length:
+      meaning: edge on the line, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
+        finest edge
+      required: true
+    rate:
+      meaning: 'expansion rate: the decimal fraction the edge grows per unit of distance'
+      required: false
+      default: 0.15
+    max_edge_length:
+      meaning: largest edge, metres (converted to the library's degrees at the domain's latitude)
+      required: false
+      default: null
+    coarsen:
+      meaning: sample the sizing grid every this many cells
+      required: false
+      default: 1
+    crs:
+      meaning: coordinate system of the line
+      required: false
+      default: EPSG:4326
+  example: 'breakwater = [[-71.50831, 41.35412], [-71.50726, 41.35414], [-71.49785, 41.35975]]
+
+    m.mesh = m.mesh.pipe(''distance_sizing_from_line_function'', line_file={''type'': ''LineString'', ''coordinates'': breakwater},
+    rate=0.15)'
+  references:
+  - url: https://github.com/CHLNDDEV/OceanMesh2D/blob/master/Examples/Example_6_GBAY.m
+    note: the MATLAB project's thalweg (line) sizing; the Python port ships no example of this function
   queries:
   - refine mesh around a line
   - size triangles by distance from rivers
   - increase edge length away from a line
 distance_sizing_from_point_function:
   summary: Grow element size with distance from input points.
+  phase: sizing
+  description: 'Grows the element size away from one or more points: the finest edge at the point, expanding at a fixed rate
+    with distance. Use it to refine around an outfall, a gauge or a structure corner.'
+  parameters:
+    point_file:
+      meaning: the point or points, as GeoJSON Point/MultiPoint or a point layer (lon/lat)
+      required: true
+    bbox:
+      meaning: the domain box (supplied by the build)
+      required: true
+      supplied_by_build: true
+    min_edge_length:
+      meaning: edge at the point, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
+        finest edge
+      required: true
+    rate:
+      meaning: 'expansion rate: the decimal fraction the edge grows per unit of distance'
+      required: false
+      default: 0.15
+    max_edge_length:
+      meaning: largest edge, metres (converted to the library's degrees at the domain's latitude)
+      required: false
+      default: null
+    coarsen:
+      meaning: sample the sizing grid every this many cells
+      required: false
+      default: 1
+    crs:
+      meaning: coordinate system of the points
+      required: false
+      default: EPSG:4326
+  example: 'corner = [-71.50726, 41.35414]
+
+    m.mesh = m.mesh.pipe(''distance_sizing_from_point_function'', point_file={''type'': ''Point'', ''coordinates'': corner},
+    rate=0.15)'
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: no published example of this function; the call follows distance_sizing_from_line_function
   queries:
   - refine mesh around points
   - size triangles by distance from a point
   - increase element size away from locations
 distance_sizing_function:
   summary: Grow element size with distance from shoreline.
+  phase: sizing
+  description: 'Grows the element size away from the shoreline: fine at the coast, expanding at a fixed rate with distance,
+    so the offshore mesh is coarse. The shoreline is the domain polygon''s own edge less the open faces.'
+  parameters:
+    shoreline:
+      meaning: the domain's shoreline (supplied by the build)
+      required: true
+      supplied_by_build: true
+    rate:
+      meaning: 'expansion rate: the decimal fraction the edge grows per unit of distance from the shoreline'
+      required: false
+      default: 0.15
+    max_edge_length:
+      meaning: largest edge, metres (converted to the library's degrees at the domain's latitude); defaults to no bound
+      required: false
+      default: null
+    coarsen:
+      meaning: sample the sizing grid every this many cells
+      required: false
+      default: 1.0
+    crs:
+      meaning: coordinate system of the sizing grid
+      required: false
+      default: EPSG:4326
+  example: m.mesh = m.mesh.pipe('distance_sizing_function', rate=0.15)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'section 5.2: rate=0.15'
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_grade.py
+    note: rate=0.35 with enforce_mesh_gradation
   queries:
   - coarsen mesh away from shore
   - increase edge length with distance from coastline
   - refine near shoreline and coarsen offshore
 enforce_mesh_size_bounds_elevation:
   summary: Constrain mesh edge sizes using elevation.
+  phase: sizing
+  description: 'Limits the edge length by bed elevation: inside each stated elevation band the sizing field is held between
+    a smallest and a largest edge. Use it to keep shallow water fine or deep water coarse. Sizes are metres here; the library
+    reads them in degrees and the build converts.'
+  parameters:
+    grid:
+      meaning: the sizing field built so far (supplied by the build)
+      required: true
+      supplied_by_build: true
+    dem:
+      meaning: the bed raster (m.bed); it is read in lon/lat
+      required: true
+    bounds:
+      meaning: a list of [smallest_edge_m, largest_edge_m, lower_elevation_m, upper_elevation_m] rows; elevations negative
+        below the datum
+      required: true
+  example: m.mesh = m.mesh.pipe('enforce_mesh_size_bounds_elevation', dem=m.bed, bounds=[[30.0, 60.0, -19.0, -10.0]])
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_edgefx.py
+    note: test_edgefx_elevation_bounds
   queries:
   - bound mesh size by bed elevation
   - limit element size at different depths
   - enforce size limits over elevation ranges
 feature_sizing_function:
   summary: Size elements using shoreline feature width.
+  phase: sizing
+  description: 'Sizes elements by the width of the water: narrow channels and inlets get a stated number of elements across,
+    wide water gets large elements. The width comes from the medial axis of the shoreline. It is the sizing function the coast
+    template starts from, so piping it updates its arguments.'
+  parameters:
+    shoreline:
+      meaning: the domain's shoreline (supplied by the build)
+      required: true
+      supplied_by_build: true
+    signed_distance_function:
+      meaning: the domain (supplied by the build)
+      required: true
+      supplied_by_build: true
+    r:
+      meaning: 'elements across a feature: the local edge is the local width divided by r'
+      required: false
+      default: 3
+    min_edge_length:
+      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
+        finest edge
+      required: false
+      default: null
+    max_edge_length:
+      meaning: largest edge, metres (converted to the library's degrees at the domain's latitude); defaults to no bound
+      required: false
+      default: null
+    plot:
+      meaning: show the medial points over the shoreline
+      required: false
+      default: false
+    crs:
+      meaning: coordinate system of the sizing grid
+      required: false
+      default: EPSG:4326
+  example: m.mesh = m.mesh.pipe('feature_sizing_function', r=10.0)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'section 5.3: max_edge_length=0.05'
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_edgefx.py
+    note: ''
   queries:
   - refine narrow channels by shoreline width
   - fit multiple elements across water features
   - size triangles from local waterway width
 multiscale_sizing_function:
   summary: Combine a hierarchy of sizing functions.
+  phase: sizing
+  description: Blends a hierarchy of nested sizing fields, coarsest to finest, into one field with smooth transitions. It
+    needs a list of sizing grids, one per nest, which a recipe cannot state, so a recipe that pipes it is refused with a hint;
+    refine inside the domain with set_region_size or a distance sizing from a line instead.
+  parameters:
+    list_of_grids:
+      meaning: the nested sizing grids, coarsest first; a recipe cannot supply it
+      required: true
+    p:
+      meaning: inverse-distance weighting power for the blend
+      required: false
+      default: 3
+      supplied_by_build: true
+    nnear:
+      meaning: nearest neighbours used in the blend
+      required: false
+      default: 28
+    blend_width:
+      meaning: width of the blending zone between nests, in metres
+      required: false
+      default: 1000
+    domain_metadata:
+      meaning: extra metadata for the nests
+      required: false
+      default: null
+  example: m.mesh = m.mesh.pipe('multiscale_sizing_function')
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: section 6.1 (generate_multiscale_mesh)
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_multiscale.py
+    note: ''
   queries:
   - combine nested mesh size fields
   - build multiscale edge length hierarchy
   - merge a hierarchy of mesh resolutions
 wavelength_sizing_function:
   summary: Size elements from estimated wave wavelength.
+  phase: sizing
+  description: 'Sizes elements so a wave of a given period is resolved by a stated number of elements: the shallow-water wavelength
+    at each depth divided by wl. Deeper water means longer waves and larger elements. Takes the bed raster and a wave period.'
+  parameters:
+    dem:
+      meaning: the bed raster (m.bed); it is read in lon/lat
+      required: true
+    wl:
+      meaning: elements per wavelength
+      required: false
+      default: 10
+    min_edgelength:
+      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
+        finest edge
+      required: false
+      default: null
+    max_edge_length:
+      meaning: largest edge, metres (converted to the library's degrees at the domain's latitude)
+      required: false
+      default: null
+    period:
+      meaning: wave period in seconds; the default is the M2 tide, 44712 s
+      required: false
+      default: 44712.0
+    gravity:
+      meaning: gravitational acceleration, m/s^2
+      required: false
+      default: 9.81
+    crs:
+      meaning: coordinate system of the sizing grid
+      required: false
+      default: EPSG:4326
+  example: m.mesh = m.mesh.pipe('wavelength_sizing_function', dem=m.bed, wl=3, period=8.0)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'section 5.3: wl=100, period=12.42 * 3600'
   queries:
   - refine mesh for wave wavelength
   - choose edge length using wave period and depth
   - resolve waves with multiple elements per wavelength
 enforce_mesh_gradation:
   summary: Bound how quickly adjacent mesh sizes grow.
+  phase: generation
+  description: Bounds how fast the element size may change between neighbouring cells, so a fine area grades smoothly into
+    a coarse one. Runs on the combined sizing field just before the mesh is generated. It is in the coast template, so piping
+    it updates the gradation.
+  parameters:
+    grid:
+      meaning: the combined sizing field (supplied by the build)
+      required: true
+      supplied_by_build: true
+    gradation:
+      meaning: the largest decimal rate of size change per unit of distance
+      required: false
+      default: 0.15
+    crs:
+      meaning: coordinate system of the sizing grid
+      required: false
+      default: EPSG:4326
+    stereo:
+      meaning: the grid is a global stereographic one
+      required: false
+      default: false
+  example: m.mesh = m.mesh.pipe('enforce_mesh_gradation', gradation=0.35)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: gradation=0.15
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_grade.py
+    note: gradation=0.20
   queries:
   - limit mesh gradation between fine and coarse
   - smooth edge length transitions
   - control growth rate of element size
 delete_boundary_faces:
   summary: Remove boundary faces with poor quality.
+  phase: clean
+  description: Removes boundary triangles whose shape quality is below a threshold, cleaning slivers off the mesh edge. Where
+    deleting would move the locked rim the build declines the change and says so in the mesh notes.
+  parameters:
+    vertices:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    entities:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    dim:
+      meaning: mesh dimension
+      required: false
+      default: 2
+    min_qual:
+      meaning: qualities below this are removed
+      required: false
+      default: 0.1
+    verbose:
+      meaning: print progress
+      required: false
+      default: 1
+  example: m.mesh = m.mesh.pipe('delete_boundary_faces', min_qual=0.15)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'section 5.5: min_qual=0.15'
   queries:
   - delete poor quality boundary triangles
   - clean low quality faces on mesh boundary
   - remove bad boundary elements
 delete_exterior_faces:
   summary: Remove small disconnected exterior mesh pieces.
+  phase: clean
+  description: Removes disconnected pieces of the mesh whose area is a small fraction of the whole, such as stray islands
+    of triangles outside the main water body.
+  parameters:
+    vertices:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    faces:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    min_disconnected_area:
+      meaning: pieces under this fraction of the total area are removed
+      required: true
+  example: m.mesh = m.mesh.pipe('delete_exterior_faces', min_disconnected_area=0.2)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_delete_exterior.py
+    note: min_disconnected_area=0.20; the test uses a hand-made array, no data file
   queries:
   - remove disconnected exterior mesh faces
   - delete small disconnected mesh components
   - clean exterior fragments of triangles
 delete_faces_connected_to_one_face:
   summary: Iteratively remove faces connected to only one other face.
+  phase: clean
+  description: Repeatedly removes triangles attached to the rest of the mesh through a single edge, trimming spits and dangling
+    tails.
+  parameters:
+    vertices:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    faces:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    max_iter:
+      meaning: passes to make; the default runs to convergence
+      required: false
+      default: .inf
+  example: m.mesh = m.mesh.pipe('delete_faces_connected_to_one_face', max_iter=1)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: section 5.5
   queries:
   - remove singly connected mesh triangles
   - delete dangling faces with one neighbor
   - clean isolated tails of triangular mesh
 delete_interior_faces:
   summary: Remove interior faces whose vertices are boundary vertices.
+  phase: clean
+  description: Removes interior triangles whose vertices are all on the boundary, which pinch the boundary walk. Returns the
+    cells and the deleted indices; the build keeps the cells.
+  parameters:
+    vertices:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    faces:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+  example: m.mesh = m.mesh.pipe('delete_interior_faces')
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/tests/test_delete_interior.py
+    note: a hand-made array, no data file
   queries:
   - delete interior triangles joining boundary vertices
   - clean faces with multiple boundary vertices
   - remove interior faces formed from boundary nodes
 fix_mesh:
   summary: Remove duplicate and unused nodes and orient faces.
+  phase: clean
+  description: Merges duplicate nodes, optionally drops nodes no cell uses, and orients every triangle counter-clockwise.
+    It is the last topology pass in the coast template, so piping it updates its arguments.
+  parameters:
+    p:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    t:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    ptol:
+      meaning: nodes closer than this (degrees) are one node
+      required: false
+      default: 2.0e-13
+    dim:
+      meaning: mesh dimension
+      required: false
+      default: 2
+    delete_unused:
+      meaning: drop nodes no cell uses
+      required: false
+      default: false
+  example: m.mesh = m.mesh.pipe('fix_mesh', delete_unused=False)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: section 5.5
   queries:
   - fix duplicate mesh vertices and face orientation
   - clean unused mesh nodes and orient triangles
   - repair triangle mesh numbering and orientation
 laplacian2:
   summary: Smooth vertices toward the average of neighboring vertices.
+  phase: clean
+  description: Moves each interior node toward the average of its neighbours to even out element shape. The locked rim stays
+    where it is. It can fold elements beside a locked rim, so the coast template leaves it out.
+  parameters:
+    vertices:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    entities:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    max_iter:
+      meaning: most smoothing passes
+      required: false
+      default: 20
+    tol:
+      meaning: stop when no node moves more than this
+      required: false
+      default: 0.01
+    pfix:
+      meaning: nodes that must not move (the locked rim, supplied by the build)
+      required: false
+      default: null
+      supplied_by_build: true
+  example: m.mesh = m.mesh.pipe('laplacian2')
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: sections 5.5 and 5.6
   queries:
   - apply Laplacian smoothing to mesh nodes
   - move vertices toward neighbors to smooth mesh
   - improve elements with Laplacian mesh smoothing
 make_mesh_boundaries_traversable:
   summary: Clean mesh boundaries so they can be traversed.
+  phase: clean
+  description: Cleans the mesh until every boundary node touches exactly two boundary edges, so the boundary can be walked
+    as continuous loops. Disconnected pieces below a stated area fraction are dropped on the way.
+  parameters:
+    vertices:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    faces:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    min_disconnected_area:
+      meaning: disconnected pieces under this fraction of the total area are dropped
+      required: false
+      default: 0.05
+  example: m.mesh = m.mesh.pipe('make_mesh_boundaries_traversable', min_disconnected_area=0.2)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: section 5.5
   queries:
   - make mesh boundary walk traversable
   - clean nontraversable triangular boundaries
   - repair boundary topology for a continuous walk
 mesh_clean:
   summary: Remove poor quality elements and boundary faces.
+  phase: clean
+  description: One pass that removes low-quality elements, small disconnected pieces and then smooths. Use it instead of the
+    individual clean ops when the defaults suit.
+  parameters:
+    points:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    cells:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    min_element_qual:
+      meaning: elements under this quality are removed
+      required: false
+      default: 0.01
+    min_percent_disconnected_area:
+      meaning: pieces under this fraction of the total area are removed
+      required: false
+      default: 0.05
+    max_iter:
+      meaning: smoothing passes
+      required: false
+      default: 20
+    tol:
+      meaning: smoothing stops when no node moves more than this
+      required: false
+      default: 0.01
+    pfix:
+      meaning: nodes that must not move (supplied by the build)
+      required: false
+      default: null
+      supplied_by_build: true
+  example: m.mesh = m.mesh.pipe('mesh_clean')
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: no published example of this function; the library docstring states the defaults
   queries:
   - clean bad quality mesh elements
   - remove poor triangular faces and boundary cells
   - repair low quality triangular mesh
 identify_ocean_boundary_sections:
   summary: Identify contiguous ocean boundary sections by depth.
+  phase: attach
+  description: Finds the stretches of the boundary that lie in deep water and could carry an open (tide or elevation) condition,
+    from the bed depth at boundary nodes. Needs the bed painted first (set_bed). The sections are recorded on the mesh as
+    its open boundary.
+  parameters:
+    points:
+      meaning: the mesh nodes (supplied by the build)
+      required: true
+      supplied_by_build: true
+    cells:
+      meaning: the mesh cells (supplied by the build)
+      required: true
+      supplied_by_build: true
+    topobathymetry:
+      meaning: the bed at the nodes (supplied by set_bed)
+      required: true
+      supplied_by_build: true
+    depth_threshold:
+      meaning: metres, negative below the datum; a boundary node deeper than this is open water
+      required: false
+      default: -50.0
+    min_nodes_threshold:
+      meaning: the fewest nodes a stretch needs to count as a section
+      required: false
+      default: 10
+    plot:
+      meaning: show the sections
+      required: false
+      default: false
+  example: m.mesh = m.mesh.pipe('identify_ocean_boundary_sections', depth_threshold=-8.0)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: no published example of this function; the library docstring states the defaults
   queries:
   - identify open ocean boundaries using bed depth
   - find deep seaward boundary segments
   - classify ocean boundary stretches by depth
 set_region_size:
   summary: Set a target mesh size inside a polygon region.
+  phase: lattice
+  description: Sets a target element size inside a drawn polygon, written onto the sizing field so the transition into the
+    region obeys the gradation. Needs a sizing op declared before it. Use it to refine around a structure or an area of interest.
+  parameters:
+    geometry:
+      meaning: the region, a polygon in lon/lat (GeoJSON or a polygon layer)
+      required: true
+    edge_length_m:
+      meaning: target edge inside the region, metres
+      required: true
+  example: 'breakwater = [[-71.50831, 41.35412], [-71.50726, 41.35414], [-71.49785, 41.35975]]
+
+    lee = buffer(breakwater, width_m=300.0)
+
+    m.mesh = m.mesh.pipe(''set_region_size'', geometry=lee, edge_length_m=7.5)'
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'our own op: no oceanmesh counterpart'
   queries:
   - refine elements inside a drawn region
   - set mesh edge length within a polygon
   - apply local mesh resolution in an area
 set_rim_size:
   summary: Set spacing on the domain rim.
+  phase: lattice
+  description: Sets the edge length along the domain's own outline and locks those nodes, so the boundary a solver imposes
+    conditions on has the spacing asked for. It is in the coast template with the mesh's finest edge, so piping it updates
+    its arguments.
+  parameters:
+    edge_length_m:
+      meaning: edge along the rim, metres; defaults to the mesh's finest edge
+      required: false
+      default: null
+    tolerance:
+      meaning: the band, as a factor either side of the ask, the built rim is measured in
+      required: false
+      default: 2.0
+    constrain:
+      meaning: lock the rim nodes into the mesh
+      required: false
+      default: true
+  example: m.mesh = m.mesh.pipe('set_rim_size', edge_length_m=30.0)
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'our own op: no oceanmesh counterpart'
   queries:
   - set mesh edge spacing along the outer rim
   - constrain domain boundary element length
   - size the mesh rim at its resolution
 set_bed:
   summary: Attach bed elevations sampled from a surface to mesh nodes.
+  phase: attach
+  description: Paints the bed elevation from a raster onto every mesh node. A node the raster has nothing for is refused.
+    Later ops that read depth (identify_ocean_boundary_sections) need it.
+  parameters:
+    source:
+      meaning: the bed raster (m.bed)
+      required: true
+    interp:
+      meaning: 'how the raster is read between cell centres: nearest or bilinear; the default is the SAMPLE_INTERP setting'
+      required: false
+      default: null
+    condition:
+      meaning: bed conditioning to apply, such as pit_fill
+      required: false
+      default: null
+  example: m.mesh = m.mesh.pipe('set_bed', source=m.bed, interp='nearest')
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'our own op: no oceanmesh counterpart'
   queries:
   - paint bathymetry on mesh nodes
   - attach terrain elevations to the mesh
   - sample bed levels at triangle vertices
 set_boundary_roles:
   summary: Assign declared roles to contiguous mesh boundary runs.
+  phase: attach
+  description: Labels stretches of the mesh boundary with a role such as open, inflow or outflow, by naming the face each
+    role follows. A face no boundary node lies on is refused.
+  parameters:
+    runs:
+      meaning: the domain's declared boundary runs
+      required: false
+      default: null
+    roles:
+      meaning: 'role=face keywords: each face is a line in lon/lat the role''s boundary nodes follow'
+      required: false
+  example: 'south_edge = {''type'': ''LineString'', ''coordinates'': [[-71.525, 41.338], [-71.492, 41.338]]}
+
+    m.mesh = m.mesh.pipe(''set_boundary_roles'', open=south_edge)'
+  references:
+  - url: https://github.com/CHLNDDEV/oceanmesh/blob/master/README.md
+    note: 'our own op: no oceanmesh counterpart'
   queries:
   - label inflow and outflow mesh boundary nodes
   - assign roles to mesh boundary stretches
