@@ -54,7 +54,6 @@ from .ws import (
     LayerResponsePayload,
 )
 from .processing_contracts import (
-    CodeExecRequestPayload,
     ProcessingRequestPayload,
     ProcessingResponsePayload,
 )
@@ -87,7 +86,6 @@ __all__ = [
     "SessionChartRecord",
     "LayerRequestPayload",
     "LayerResponsePayload",
-    "CodeExecRequestPayload",
     "ProcessingRequestPayload",
     "ProcessingResponsePayload",
     "ContractModel",

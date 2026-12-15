@@ -33,9 +33,6 @@ from trid3nt_harness.inputs.gate import confirm as _gates_confirm
 from trid3nt_harness.inputs.gate import pending as _gates_pending
 from trid3nt_harness.inputs.gate import errors as _gates_errors
 
-# The gate's cards go out on this daemon's wire.
-_gates_confirm.register_wire(_turn_wire._send_envelope)
-
 # Facade read order; monkeypatch writes propagate to EVERY leaf already binding
 # the name (so a leaf reading it as its own global sees the patch).
 _LEAF_MODULES = (

@@ -108,8 +108,6 @@ def test_eager_import_registers_meta_tools():
     A module-level ``@register_tool`` fires at package import with no fixture, and
     the dead ``mongo_query`` stub must NOT be there."""
     # No fixture: we deliberately use the live registry populated by import.
-    assert "run_pyqgis" not in agent_tools.TOOL_REGISTRY
-    assert "run_pyqgis" not in CATALOGS["qgis"]
     assert "mongo_query" not in agent_tools.TOOL_REGISTRY
 
     ce = CATALOGS["qgis"]["native:slope"]

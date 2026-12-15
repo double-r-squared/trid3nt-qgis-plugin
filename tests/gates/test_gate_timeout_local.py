@@ -1,9 +1,7 @@
 """User-decision gates never time out locally.
 
 ``server._gate_wait_timeout`` is the single seam every gate wait uses, and on the
-local build it is effectively unbounded. The CODE-EXEC gate is the carve-out: it
-waits on its own bounded approval timeout in EVERY lane and resolves the parked
-call with a typed error, since a client with no card for it would hang the turn."""
+local build it is effectively unbounded."""
 
 from __future__ import annotations
 

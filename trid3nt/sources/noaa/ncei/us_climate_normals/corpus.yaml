@@ -28,7 +28,7 @@ docstring: "Fetch NOAA NCEI 1991-2020 U.S. Climate Normals as a point FlatGeobuf
   \      ...). A station that is precipitation-only (e.g. CoCoRaHS) reports\n      ``ANN-TAVG-NORMAL`` null; NCEI's\
   \ -9999 gap is null.\n\nCache: ``static-30d`` -- the 1991-2020 Normals are a fixed published\nproduct; identical\
   \ ``bbox`` (rounded to 4 dp) reuses the cached FlatGeobuf.\n\nCross-tool dependencies:\n    - Composes WITH: ``geocode_location``\n\
-  \      (bbox derivation from a place name),\n      an approved PyQGIS snippet (baseline-vs-observed framing).\n\
+  \      (bbox derivation from a place name),\n      a case.py step (baseline-vs-observed framing).\n\
   \    - Complements: ``iem.asos`` (observed surface weather),\n      ``copernicus.reanalysis_era5_single_levels`` (gridded\
   \ reanalysis),\n      ``chc.chirps`` (global precipitation climatology).\n    - Upstream: NCEI\
   \ Climate Normals annual/seasonal access files +\n      inventory (www.ncei.noaa.gov/data/normals-annualseasonal/1991-2020).\n\

@@ -87,7 +87,6 @@ ErrorCode = Literal[
     "CANCELLED",
     # A declined gate card is the user's decision, not a failure; each gate has its own code.
     "PAYLOAD_WARNING_CANCELLED",
-    "CODE_EXEC_CANCELLED",
     # Distinct from LLM_UNAVAILABLE: still over the context window after one recompaction and retry.
     "CONTEXT_WINDOW_EXCEEDED",
 ]

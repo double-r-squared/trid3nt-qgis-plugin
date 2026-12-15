@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "``processing-response``: what the session produced, client -> agent.\n``status`` is the honest terminal outcome; ``result`` is the layer summary\nof an algorithm's output or the JSON-coerced ``result`` of a snippet.",
+  "description": "``processing-response``: what the session produced, client -> agent.\n``status`` is the honest terminal outcome; ``result`` is the layer summary\nof an algorithm's output.",
   "properties": {
     "error": {
       "anyOf": [

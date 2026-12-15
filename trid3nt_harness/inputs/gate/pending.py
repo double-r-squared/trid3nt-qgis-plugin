@@ -12,5 +12,5 @@ __all__ = [
 ]
 
 
-#: gate_id / code_exec_id of a gate or code-approval card.
+#: gate_id of a gate card.
 _PENDING_CONFIRMATIONS = PendingReplies("gate-answer")

@@ -1,5 +1,5 @@
-"""QGIS in a case: the catalog entry of each Processing algorithm, the headless step a pipe runs, the session tools that
-run an algorithm over the open canvas, and explicitly approved session code."""
+"""QGIS in a case: the catalog entry of each Processing algorithm, the headless step a pipe runs, and the session tools that
+run an algorithm over the open canvas."""
 
 from __future__ import annotations
 
@@ -12,19 +12,10 @@ from typing import Any
 from trid3nt_contracts.execution import LayerURI, layer_seed
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.session.processing import SessionProcessingFailedError, approved_code, run_in_session
+from trid3nt.session.processing import SessionProcessingFailedError, run_in_session
 from trid3nt.entries import register_entry
 
 logger = logging.getLogger("trid3nt.qgis")
-
-async def pyqgis(code: str, rationale: str | None = None) -> dict[str, Any]:
-    """Execute exact Python source after the live QGIS session approves it."""
-    if not isinstance(code, str) or not code.strip():
-        raise SessionProcessingFailedError("State the PyQGIS source to approve.")
-    approval, response = await approved_code(code, rationale)
-    return {"status": "ok", "result": (response.result or {}).get("value"), "stdout": response.stdout,
-            "code_exec_id": approval}
-
 
 #: What an output says about its values, carried from the layer it was computed
 #: from: the zero it is counted from, the shift that zero publishes, the quantity,

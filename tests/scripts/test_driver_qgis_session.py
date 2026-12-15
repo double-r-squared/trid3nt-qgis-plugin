@@ -190,9 +190,6 @@ def test_the_answer_session_replies_with_the_docks_runners_on_a_clean_channel():
     lines = [
         {"type": "session-state", "payload": {"loaded_layers": []}},
         {"type": "processing-request", "payload": {
-            "request_id": "R1", "kind": "code",
-            "code": "import os\nos.write(1, b'fd one noise\\n')\nresult = 2"}},
-        {"type": "processing-request", "payload": {
             "request_id": "R2", "kind": "algorithm",
             "algorithm": "native:createconstantrasterlayer",
             "params": {"EXTENT": "0,10,0,10 [EPSG:32610]",
@@ -206,5 +203,5 @@ def test_the_answer_session_replies_with_the_docks_runners_on_a_clean_channel():
     replies = [json.loads(line) for line in out.stdout.splitlines()]
     assert replies[0] is None
     assert [(r["request_id"], r["status"]) for r in replies[1:]] == [
-        ("R1", "ok"), ("R2", "ok")], out.stderr[-2000:]
-    assert replies[2]["result"]["crs"] == "EPSG:32610"
+        ("R2", "ok")], out.stderr[-2000:]
+    assert replies[1]["result"]["crs"] == "EPSG:32610"

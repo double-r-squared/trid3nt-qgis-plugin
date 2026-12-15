@@ -13,7 +13,7 @@ with nothing registered nothing is emitted and nothing asks.
 | `__init__.py` | The package door: `case`, loaded on first use. |
 | `cog.py` | The array-to-COG writer for a product made in memory: float32 DEFLATE, tiled, CRS-tagged, with a nodata; the neutral raster-format module the fetchers and the runtime write through. |
 | `probe.py` | `probe_point` - every raster layer of a case read at one point. |
-| `qgis.py` | The session's Processing run, its exact-source approval, the catalog entry of each Processing algorithm, and the case layer an algorithm's output becomes. |
+| `qgis.py` | The session's Processing run, the catalog entry of each Processing algorithm, and the case layer an algorithm's output becomes. |
 | `qgis_corpus.yaml` | Discovery phrases for Processing IDs. |
 | `qgis_headless/` | PyQGIS in its own process: the runner script, the client that runs one algorithm, and the Processing registry the inventory reads. |
 | `_uri_util.py` | The layer-uri query-strip helper `probe.py` reads a published layer's object through. |

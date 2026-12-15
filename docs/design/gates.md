@@ -72,5 +72,3 @@ finest edge that fits and the run notes say which limit set it.
 - A key is entered in the plugin's Settings and nowhere else; no tool argument carries one.
 - A borrowed provider row names the credential it needs; the session resolves it in its own credential store and
   attaches it as the uri's `authcfg=` token, so a key never reaches the wire, a log or the daemon.
-- The code approval of `PyQGIS` (`gate/confirm.py`) rides the same `gate-answer` keyed by `code_exec_id`; anything
-  but `yes` fails closed.

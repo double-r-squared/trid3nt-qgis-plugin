@@ -2,22 +2,21 @@
 
 An algorithm request runs ``processing.run``, resolving layers named in its params
 (a case layer is read from its full source) and writing outputs to files the agent
-publishes. A code request executes the approved snippet. Errors are the session's own traceback.
+publishes. Errors are the session's own traceback.
 """
 
 from __future__ import annotations
 
 import contextlib
-import io
 import json
 import os
 import traceback
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional
 
 _TAIL_CHARS = 8000
 
 
-def run_processing_request(payload: dict, iface: Any = None,
+def run_processing_request(payload: dict,
                            served: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
     """The ``processing-response`` wire dict for one ``processing-request``; ``served`` maps a case ``s3://`` uri to
     the path GDAL reads it through."""
@@ -29,9 +28,6 @@ def run_processing_request(payload: dict, iface: Any = None,
                 str(payload.get("algorithm") or ""), dict(payload.get("params") or {}), served=served,
             )
             return _response(request_id, "ok", result=result)
-        if kind == "code":
-            value, stdout = run_code(str(payload.get("code") or ""), iface)
-            return _response(request_id, "ok", result={"value": value}, stdout=stdout)
         return _response(request_id, "error", error=f"unknown processing kind {kind!r}")
     except ProcessingCapabilityError as exc:
         return {**_response(request_id, "error", error=str(exc)), "error_code": exc.code}
@@ -105,25 +101,6 @@ def run_algorithm(algorithm: str, params: dict,
     if not result:
         raise ValueError(f"{algorithm} produced no layer and no value; outputs={sorted(outputs)}")
     return result
-
-
-def run_code(code: str, iface: Any = None) -> Tuple[Any, str]:
-    """Execute the approved snippet in the session's Python: the ``qgis.core``
-    names, ``iface`` and ``processing`` are in scope; ``result`` is the answer."""
-    import qgis.core as qgis_core
-
-    namespace: Dict[str, Any] = {"__name__": "__trid3nt_run_pyqgis__", "iface": iface}
-    namespace.update({k: v for k, v in vars(qgis_core).items() if k.startswith("Qgs")})
-    try:
-        import processing
-
-        namespace["processing"] = processing
-    except ImportError:
-        pass
-    buffer = io.StringIO()
-    with contextlib.redirect_stdout(buffer):
-        exec(compile(code, "<run_pyqgis>", "exec"), namespace)  # noqa: S102 -- the user approved this code
-    return _jsonable(namespace.get("result")), _tail(buffer.getvalue())
 
 
 @contextlib.contextmanager

@@ -133,13 +133,6 @@
         1000000000000.0
       ]
     },
-    "CODE_EXEC_APPROVAL_TIMEOUT_S": {
-      "unit": "s",
-      "bounds": [
-        0.001,
-        1000000000000.0
-      ]
-    },
     "CLIP_PERCENTILES": {
       "unit": "percent",
       "bounds": [

@@ -87,17 +87,16 @@ feature you touch before writing code.
    options and a recommendation; do not pick silently. If blocked or
    out of budget, stop CLEAN - tree revertible, report exact state -
    never half-wired.
-7. Every new tool has one declaration and loader, a co-located intent
-   corpus where it is searchable, a declaration and dispatch test, and a
-   retrieval top-8 check in its tool surface. Every new entry has one
-   owning declaration and loader, co-located discovery text, and a
-   catalog-surfacing pin. A template pins the template set and proves
-   expansion. A data source declares its request and actual output and
+7. Every new tool has one declaration and loader and a declaration and
+   dispatch test; the model's surface is search, pick, help, run, wait
+   and the actions, all shown every turn. Every new entry has one owning
+   declaration and loader, co-located discovery text, a
+   catalog-surfacing pin, and a rank test within its declared kind (top
+   8 for its intent). A template pins the template set and proves
+   expansion. A data source declares its request, actual output and
    coverage. A routine or QGIS algorithm declares required input and
    output kinds and proves compatibility, exclusion, expansion and
-   replay through the run path. Search tests assert rank within the
-   declared choice scope. Entries never leak into tool schemas on a cold
-   index, a pin, a prior call or a later search turn.
+   replay through the run path. Entries never appear in tool schemas.
 8. Emission belongs to the framework, not the workflow. Workflows hold
    orchestration and judgment; plumbing belongs to the framework.
    Inputs surface via the emit-on-fetch seam (`purpose=` on router

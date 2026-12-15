@@ -95,8 +95,7 @@ def _qgis_python() -> str | None:
 
 @pytest.mark.qt_harness_shim
 class TestProcessingInQgis(unittest.TestCase):
-    """The QGIS-bound half: native:slope over a canvas DEM by name, and a
-    snippet in the session, in a headless QgsApplication subprocess."""
+    """The QGIS-bound half: native:slope over a canvas DEM by name, in a headless QgsApplication subprocess."""
 
     def test_harness(self):
         py = _qgis_python()
@@ -113,8 +112,6 @@ class TestProcessingInQgis(unittest.TestCase):
             f"{proc.stdout}\n--- stderr ---\n{proc.stderr[-4000:]}",
         )
         self.assertIn("[processing] native:slope over the canvas DEM", proc.stdout)
-        self.assertIn("[processing] run_pyqgis snippet read the project back", proc.stdout)
-        self.assertIn("[processing] a raising snippet answers with its traceback", proc.stdout)
         self.assertIn("[processing] reproject -> IDW over the case layer", proc.stdout)
         self.assertIn("[processing] a capped painted layer reaches QGIS as its full source",
                       proc.stdout)

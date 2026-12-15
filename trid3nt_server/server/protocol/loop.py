@@ -233,8 +233,7 @@ def _make_handler(settings: ModelSettings):
                     elif msg_type == "dev-tool-invoke":
                         # Direct tool invocation: the client sent a
                         # structured name and args, which run OUTSIDE the model loop through the
-                        # same emission, gate and persistence seam (the code-exec hard gate still
-                        # fires). An unknown tool routes through the not-found envelope.
+                        # same emission, gate and persistence seam. An unknown tool routes through the not-found envelope.
                         await _handle_dev_tool_invoke(
                             websocket, state, payload_dict
                         )

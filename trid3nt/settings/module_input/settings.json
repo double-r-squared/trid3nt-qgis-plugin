@@ -399,22 +399,6 @@
       "source": "TRID3NT engineering default."
     },
     {
-      "keyword": "CODE_EXEC_APPROVAL_TIMEOUT_S",
-      "identifier": "CODE_EXEC_APPROVAL_TIMEOUT_S",
-      "type": "REAL",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "How long the code-exec approval card waits for an answer before the parked call resolves as a timeout and the turn completes.",
-      "rubrique": [
-        "gate"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 180.0,
-      "source": "TRID3NT engineering default."
-    },
-    {
       "keyword": "DEFAULT_RAMP",
       "identifier": "DEFAULT_RAMP",
       "type": "STRING",

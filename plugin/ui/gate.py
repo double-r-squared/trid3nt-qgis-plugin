@@ -10,18 +10,12 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 __all__ = [
-    "CodeExecRequest",
-    "CodeExecResult",
     "GateRequest",
     "SecretRow",
     "answered_line",
-    "code_exec_result_chip",
-    "code_exec_result_lines",
     "is_yes_no",
-    "parse_code_exec_request",
     "parse_gate_request",
     "parse_secrets_list",
-    "resolve_code_exec_decision",
     "secrets_list_lines",
 ]
 
@@ -59,97 +53,6 @@ def is_yes_no(request: GateRequest) -> bool:
 def answered_line(request: GateRequest, answer: str) -> str:
     """The one line a gate folds to once answered."""
     return f"Answered {answer}." if is_yes_no(request) else f"Chose: {answer}"
-
-
-# The approval rides the gate-answer envelope with ``gate_id`` = ``code_exec_id``; the server fail-closes all but ``yes``.
-
-
-@dataclass
-class CodeExecRequest:
-    """Parsed ``code-exec-request`` payload (defensive; raw kept)."""
-
-    code_exec_id: str
-    python_code: str
-    rationale: str = ""
-    raw: dict = field(default_factory=dict)
-
-
-def parse_code_exec_request(payload: dict) -> Optional[CodeExecRequest]:
-    """Parse a ``code-exec-request`` payload; None when it carries no id to
-    confirm against, or NO CODE -- approving unseen code is exactly what this
-    gate exists to prevent."""
-    if not isinstance(payload, dict):
-        return None
-    code_exec_id = payload.get("code_exec_id")
-    if not isinstance(code_exec_id, str) or not code_exec_id:
-        return None
-    python_code = payload.get("python_code")
-    if not isinstance(python_code, str) or not python_code.strip():
-        return None
-    rationale = payload.get("rationale")
-    return CodeExecRequest(
-        code_exec_id=code_exec_id,
-        python_code=python_code,
-        rationale=rationale if isinstance(rationale, str) else "",
-        raw=payload,
-    )
-
-
-def resolve_code_exec_decision(approve: bool) -> str:
-    """Map the card's Run or Deny click to the gate-answer: ``yes`` or ``no``."""
-    return "yes" if approve else "no"
-
-
-# Candidates arrive ranked best-first and MAY be empty on a retrieval degrade (free text and
-# let-agent-decide only). The reply carries exactly one of: a candidate pick, typed guidance, neither.
-
-
-@dataclass
-class CodeExecResult:
-    """What the session produced for one approved snippet."""
-
-    code_exec_id: str
-    status: str
-    stdout_tail: str = ""
-    stderr_tail: str = ""
-    result: Optional[dict] = None
-    truncated: bool = False
-    duration_s: float = 0.0
-
-    @property
-    def ok(self) -> bool:
-        return self.status == "ok"
-
-
-def code_exec_result_chip(result: CodeExecResult) -> str:
-    """The one-line state chip the approved code-exec card folds to once the
-    run outcome lands -- the HONEST terminal status (a blocked/timeout run is
-    never dressed up as ok), with the duration when non-trivial."""
-    status_word = {
-        "ok": "succeeded",
-        "error": "errored",
-        "timeout": "timed out",
-        "blocked": "blocked",
-    }.get(result.status, result.status)
-    line = f"Code run: {status_word}"
-    if result.duration_s > 0:
-        line += f" ({result.duration_s:g}s)"
-    if result.truncated:
-        line += " -- output truncated"
-    return line
-
-
-def code_exec_result_lines(result: CodeExecResult) -> list:
-    """The honest body lines for the code-exec result (the tails + a result
-    descriptor summary) -- every value is a structured envelope field."""
-    lines: list = []
-    if result.result and "value" in result.result:
-        lines.append(f"Result: {result.result['value']!r}"[:400])
-    if result.stdout_tail.strip():
-        lines.append("stdout: " + result.stdout_tail.strip())
-    if result.stderr_tail.strip():
-        lines.append("stderr: " + result.stderr_tail.strip())
-    return lines
 
 
 # The raw key value NEVER appears here, only ``vault_ref`` records, and a vault_ref is never logged.

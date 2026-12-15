@@ -656,132 +656,7 @@ assert "TELEMAC / telemac2d" in inserted.summary_lbl.text(), (
 )
 print("[N6] sim card title reads TELEMAC / telemac2d")
 
-# ---- 8. Code-exec approval card ------------------ #
-# The agent's code-exec-request envelope previously had ZERO handling (the
-# agent blocked on its confirm gate forever). The dock must render the
-# approval card inline, close out the streaming entry (BUG-4/N5 discipline),
-# show the rationale + a COLLAPSED read-only verbatim code preview, and send
-# the gate-answer reply (gate_id == code_exec_id, yes or no) on Run/Deny -- then fold to a one-line state chip.
-
-from plugin.ui.cards import CodeExecCard, _ToolCard  # noqa: E402
-
-sent_confirms = []
-dock.bridge.answer_gate = (
-    lambda gate_id, answer: sent_confirms.append((gate_id, answer))
-)
-sent_processing = []
-dock.bridge.send_processing_response = (
-    lambda **response: sent_processing.append(response)
-)
-
-CODE_REQ = {
-    "envelope_type": "code-exec-request",
-    "code_exec_id": "01HARNESSCODEEXECAAAAAAAAA",
-    "python_code": "result = 1 + 1\n",
-    "rationale": "Compute a sum in the session.",
-}
-dock._add_user_bubble("what is the p95 depth?")
-ce_pre = _AssistantEntry(dock.messages_layout)
-dock._pending = ce_pre
-ce_pre.append_delta("I will compute that with a short script.")
-dock._on_event("code-exec-request", CODE_REQ)
-pump()
-assert dock._pending is None, "code-exec card did not close out the pending entry"
-ce_cards = dock.messages_host.findChildren(CodeExecCard)
-assert len(ce_cards) == 1, f"expected 1 code-exec card, got {len(ce_cards)}"
-ce_card = ce_cards[0]
-# Ordering: pre-entry -> card -> post-decision entry (BUG-4/N5 flow).
-ce_post = dock._ensure_pending()
-ce_post.append_delta("Waiting for your approval.")
-pump()
-i_pre = dock.messages_layout.indexOf(ce_pre.container)
-i_card = dock.messages_layout.indexOf(ce_card)
-i_post = dock.messages_layout.indexOf(ce_post.container)
-assert 0 <= i_pre < i_card < i_post, (
-    f"code-exec card out of order: pre={i_pre} card={i_card} post={i_post}"
-)
-# Collapsed read-only verbatim preview: hidden until toggled, never editable.
-assert not ce_card.code_view.isVisible(), "code preview must start collapsed"
-assert ce_card.code_view.isReadOnly(), "code preview must be read-only"
-assert ce_card.code_view.toPlainText() == CODE_REQ["python_code"], (
-    "code preview is not the verbatim python_code"
-)
-ce_card.code_toggle.click()
-pump()
-assert ce_card.code_view.isVisible(), "show-code toggle did not expand the preview"
-assert ce_card.code_toggle.text() == "hide code", "toggle label did not flip"
-# The rationale renders in the body.
-from qgis.PyQt.QtWidgets import QLabel as _QLabel  # noqa: E402
-
-ce_texts = [l.text() for l in ce_card.findChildren(_QLabel)]
-assert any("Compute a sum" in t for t in ce_texts), "rationale missing from card"
-# Run -> ONE answer (yes), locked + folded to a chip.
-ce_card.run_btn.click()
-pump()
-assert sent_confirms == [("01HARNESSCODEEXECAAAAAAAAA", "yes")], (
-    f"unexpected confirmation send: {sent_confirms!r}"
-)
-assert not ce_card.run_btn.isEnabled() and not ce_card.deny_btn.isEnabled(), (
-    "buttons not disabled after the decision"
-)
-assert ce_card._summary_container.isVisible(), "answered card did not fold"
-assert not ce_card._body.isVisible(), "answered card body still expanded"
-assert "approved" in ce_card.summary_lbl.text().lower(), (
-    f"summary chip wrong: {ce_card.summary_lbl.text()!r}"
-)
-ce_card._run()  # locked: answered exactly once, never a double send
-assert len(sent_confirms) == 1, "locked card re-sent a confirmation"
-# The approved code comes back as a processing-request: the dock runs it in
-# THIS session, answers on the wire, and folds the outcome into the card.
-dock._on_event("processing-request", {
-    "request_id": "01HARNESSPROCESSINGAAAAAAA",
-    "kind": "code",
-    "code": CODE_REQ["python_code"],
-    "code_exec_id": CODE_REQ["code_exec_id"],
-})
-pump()
-assert sent_processing and sent_processing[-1]["status"] == "ok", sent_processing
-assert sent_processing[-1]["request_id"] == "01HARNESSPROCESSINGAAAAAAA"
-assert sent_processing[-1]["result"] == {"value": 2}, sent_processing[-1]
-assert "succeeded" in ce_card.summary_lbl.text().lower(), (
-    f"outcome chip wrong: {ce_card.summary_lbl.text()!r}"
-)
-ce_texts = [l.text() for l in ce_card.findChildren(_QLabel)]
-assert any("Result: 2" in t for t in ce_texts), "result line missing from card"
-# A snippet that raises answers with its traceback, never a fabricated result.
-dock._on_event("processing-request", {
-    "request_id": "01HARNESSPROCESSINGBBBBBBB",
-    "kind": "code",
-    "code": "result = undefined_name\n",
-})
-pump()
-assert sent_processing[-1]["status"] == "error", sent_processing[-1]
-assert "NameError" in sent_processing[-1]["error"], sent_processing[-1]
-# Deny path on a second card.
-dock._on_event(
-    "code-exec-request", dict(CODE_REQ, code_exec_id="01HARNESSCODEEXECBBBBBBBBB")
-)
-pump()
-deny_card = [
-    c for c in dock.messages_host.findChildren(CodeExecCard) if c is not ce_card
-][0]
-deny_card.deny_btn.click()
-pump()
-assert sent_confirms[-1] == ("01HARNESSCODEEXECBBBBBBBBB", "no"), (
-    f"deny did not send no: {sent_confirms[-1]!r}"
-)
-assert "denied" in deny_card.summary_lbl.text().lower(), "deny chip wrong"
-# Malformed envelope: an honest error note, never a card / crash.
-n_ce_cards = len(dock.messages_host.findChildren(CodeExecCard))
-dock._on_event("code-exec-request", {"python_code": ""})
-pump()
-assert len(dock.messages_host.findChildren(CodeExecCard)) == n_ce_cards, (
-    "malformed code-exec-request minted a card"
-)
-dock._on_event("turn-complete", {})
-print("[code-exec] approval card: inline order, collapsed verbatim preview, "
-      "Run=yes / Deny=no via gate-answer, lock + chip, "
-      "the session runs the approved code and folds the outcome in")
+from plugin.ui.cards import _ToolCard  # noqa: E402
 
 # ---- 9. F3: a no-tool turn mints ZERO tool cards ---------------------------- #
 # The "empty stale tool card": a pipeline frame whose
@@ -897,7 +772,7 @@ f4b_entry = _AssistantEntry(dock.messages_layout)
 f4b_entry.render_tool_card(
     [
         {"label": "usgs.three_dep.one_3_arcsec", "state": "complete", "nested": False},
-        {"label": "run_pyqgis", "state": "cancelled", "nested": False},
+        {"label": "run_qgis_algorithm", "state": "cancelled", "nested": False},
     ],
     [],
 )
@@ -914,7 +789,7 @@ _f4_labels = f4_card.findChildren(QLabel)
 _f4_texts = [lab.text() for lab in _f4_labels]
 assert "\u2298" in _f4_texts, f"declined row lost its glyph: {_f4_texts!r}"
 assert "\u2717" not in _f4_texts, f"declined row shows the failure x: {_f4_texts!r}"
-_f4_declined_row = [lab for lab in _f4_labels if lab.text() == "run_pyqgis"]
+_f4_declined_row = [lab for lab in _f4_labels if lab.text() == "run_qgis_algorithm"]
 assert _f4_declined_row and "#d29922" in _f4_declined_row[0].styleSheet(), (
     "declined row text is not amber: "
     f"{[lab.styleSheet() for lab in _f4_declined_row]!r}"

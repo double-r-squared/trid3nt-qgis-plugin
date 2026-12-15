@@ -13,8 +13,3 @@ _register_gate(show=_show_gate)
 _register_policy()
 
 from trid3nt_harness.tools import commands  # noqa: E402,F401
-
-from trid3nt.session.processing import register_code_approval  # noqa: E402
-from trid3nt_harness.inputs.gate.confirm import approve_session_code  # noqa: E402
-
-register_code_approval(approve_session_code)

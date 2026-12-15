@@ -1622,9 +1622,6 @@ class AgentClient:
             return AgentEvent("case-open", payload)
         if etype == "gate-request":
             return AgentEvent("gate-request", payload)
-        if etype == "code-exec-request":
-            # The agent BLOCKS until a ``gate-answer`` whose ``gate_id`` equals ``code_exec_id`` arrives.
-            return AgentEvent("code-exec-request", payload)
         if etype == "processing-request":
             # Gate WAIT: the agent PAUSES until the processing-response lands.
             return AgentEvent("processing-request", payload)

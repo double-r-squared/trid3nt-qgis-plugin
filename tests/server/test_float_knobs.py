@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from trid3nt_harness.inputs.gate.confirm import _code_exec_approval_timeout_s
 from trid3nt.runtime.module import SlotRefused
 from trid3nt.settings import setting
 from trid3nt.session.processing import _timeout_s
 
 SETTING_WAITS = [
-    ("CODE_EXEC_APPROVAL_TIMEOUT_S", _code_exec_approval_timeout_s, 180.0),
     ("PROCESSING_TIMEOUT_S", _timeout_s, 600.0),
 ]
 

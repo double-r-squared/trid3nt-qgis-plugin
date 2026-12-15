@@ -37,7 +37,7 @@ docstring: "NOAA HRRR 3 km short-term weather forecast -- Tier-1 fetcher.\n\nWha
   \ consumers (a session snippet or algorithm,\n    rainfall-runoff forcing composers) read the COG and treat it\
   \ as a single-band\n    scalar field.\n\nCross-tool dependencies:\n    - Consumes nothing (Tier-1 substrate fetcher;\
   \ no upstream tool).\n    - Feeds: AOI zonal stats in the session (aggregate to admin\n      boundaries), ``telemac_rain_on_grid``\
-  \ (precip forcing), a further\n      sub-clip in the session, and an approved PyQGIS snippet (combine with MRMS,\n\
+  \ (precip forcing), a further\n      sub-clip in the session, and a case.py step (combine with MRMS,\n\
   \      ERA5, NWS alerts for compound claims).\n\nRaises:\n    ``HRRRForecastInputError``: bad bbox / variable\
   \ / forecast_hour\n        (retryable=False).\n    ``HRRRForecastEmptyError``: bbox falls outside HRRR coverage\
   \ or\n        yields all-NaN after clip (retryable=False).\n    ``HRRRForecastNotAvailableError``: requested cycle\

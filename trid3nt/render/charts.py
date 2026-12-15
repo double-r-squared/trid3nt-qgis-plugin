@@ -390,7 +390,7 @@ def generate_chart(
 
     Use for ANY chart the user asks to SEE: histogram, value-vs-time series,
     damage-state (DS0..DS4) bars, choropleth class breaks, scatter, heatmap.
-    Compose bins / classes / series in the session with an approved PyQGIS snippet
+    Compose bins / classes / series in the session in the case script
     and pass them as ``records``. Do NOT use for a numeric answer; a layer
     renders on the map by itself.
 

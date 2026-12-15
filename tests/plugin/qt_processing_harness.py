@@ -269,26 +269,6 @@ def main() -> int:
     })
     assert unknown["status"] == "error" and unknown["error_code"] == "QGIS_PROVIDER_UNAVAILABLE", unknown
 
-    code = run_processing_request({
-        "request_id": "01HARNESSPROCESSINGCODEAAA",
-        "kind": "code",
-        "code": (
-            "layer = QgsProject.instance().mapLayersByName('DEM')[0]\n"
-            "print('hello from the session')\n"
-            "result = {'width': layer.width(), 'crs': layer.crs().authid()}\n"
-        ),
-    })
-    assert code["status"] == "ok", code
-    assert code["result"] == {"value": {"width": 40, "crs": "EPSG:32611"}}, code
-    assert "hello from the session" in code["stdout"], code
-    print("[processing] run_pyqgis snippet read the project back and printed to stdout")
-
-    failed = run_processing_request({
-        "request_id": "01HARNESSPROCESSINGCODEBBB",
-        "kind": "code", "code": "result = undefined_name\n",
-    })
-    assert failed["status"] == "error" and "NameError" in failed["error"], failed
-    print("[processing] a raising snippet answers with its traceback")
     _store_chain(tmp)
     app.exitQgis()
     return 0

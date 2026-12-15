@@ -531,8 +531,6 @@ algorithm on a machine without PyQGIS, is listed as unavailable with its reason 
 `trid3nt/qgis_headless/registry.json` is the registry as read on the build machine; `refresh_registry()` reads the
 machine's own into `$TRID3NT_HOME/qgis/registry.json`, which then replaces it.
 
-Explicit PyQGIS source uses `await pyqgis(code)` from `trid3nt.qgis` in a live session. The exact source is presented
-for approval on every execution, including in AUTO. A missing session cannot approve or execute code.
 `run_qgis_algorithm` is the session tool for an algorithm over a layer already on the open canvas.
 
 ## Scientific values at input boundaries

@@ -1,13 +1,10 @@
-"""Typed gate refusals: a declined card, an expired card.
+"""Typed gate refusal: an expired card.
 
-Each carries an ``error_code`` and a ``retryable`` flag the result summarizer harvests.
-A DECLINE (``UserDeclinedError``) is the user's own answer and apart from a failure; a
-card nobody answered is neither (``GateConfirmationTimeoutError``).
+It carries an ``error_code`` and a ``retryable`` flag the result summarizer harvests.
+A card nobody answered is not a failure and not the user's decision.
 """
 
 from __future__ import annotations
-
-from trid3nt.inputs.review import UserDeclinedError
 
 
 class GateConfirmationTimeoutError(RuntimeError):
@@ -30,20 +27,3 @@ class GateConfirmationTimeoutError(RuntimeError):
         self.subject = subject
         self.timeout_s = timeout_s
 
-
-class CodeExecConfirmationCancelledError(UserDeclinedError):
-    """Raised when the ``PyQGIS`` confirm gate denies the run on the user's
-    cancel; the gate fails closed and ``retryable=False``, since the user
-    declined to run THIS code."""
-
-    error_code: str = "CODE_EXEC_CANCELLED"
-
-    def __init__(self, code_exec_id: str) -> None:
-        super().__init__(
-            f"PyQGIS {code_exec_id!r} cancelled at the confirm gate "
-            "(the user chose 'cancel'); the code did not run",
-            "The user declined the code-approval card for PyQGIS, which "
-            "asked permission to run the proposed snippet in their QGIS "
-            "session. The code did not run.",
-        )
-        self.code_exec_id = code_exec_id

@@ -4,8 +4,7 @@ What decides and asks: the LLM provider adapters and the guards over a model
 turn, the tool surfacing a model reads, and the gate a turn waits on a person
 at. It imports `trid3nt` only. Importing it registers the gate the SDK's review
 asks, the fill's walk down a ranked list for an input a run leaves unstated,
-strictness (a coverage shortfall no declared step resolves refuses), and the tools only the model calls; it reaches the daemon's wire
-through the send the daemon registers on the gate machine (`confirm.py`).
+strictness (a coverage shortfall no declared step resolves refuses), and the tools only the model calls.
 
 ## Files
 

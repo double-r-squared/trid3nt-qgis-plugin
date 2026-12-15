@@ -33,7 +33,6 @@ from . import draw_tools, gate
 from .charts_window import ChartsWindow
 from .library_window import LibraryWindow
 from .cards import (
-    CodeExecCard,
     GateCard,
     SimCard,
     _AssistantEntry,
@@ -182,7 +181,6 @@ class Trid3ntDock(QDockWidget):
         self._sim_cards: Dict[str, SimCard] = {}
         self._tool_args_by_step: Dict[str, str] = {}
         # Still-open picker cards in arrival order; a later turn event folds them to "agent proceeded".
-        self._code_exec_cards: Dict[str, CodeExecCard] = {}
         self._secrets: list = []
         # 1-based picker-card counter behind "Step N": arrival order, reset on every user turn and case switch.
         # Charts get their OWN bottom-docked window, built LAZILY.
@@ -374,7 +372,6 @@ class Trid3ntDock(QDockWidget):
         # Every registry below tracks widgets the loop at the bottom deletes; drop the refs too.
         self._sim_cards.clear()
         self._tool_args_by_step.clear()
-        self._code_exec_cards.clear()
         self._secrets = []
         # AOI and region overlays live on the canvas, so they need their own clear.
         self._clear_aoi_overlay()
@@ -1337,9 +1334,6 @@ class Trid3ntDock(QDockWidget):
                 self._tool_args_by_step[sid] = _short_args_summary(raw)
         elif kind == "gate-request":
             self._show_gate_card(data)
-        elif kind == "code-exec-request":
-            # The code-exec HARD confirm gate: the agent BLOCKS until the reply lands; never drop this envelope.
-            self._show_code_exec_card(data)
         elif kind == "processing-request":
             # Gate WAIT: PAUSES until answered, on the GUI thread, never dropped.
             self._on_processing_request(data)
@@ -1743,30 +1737,6 @@ class Trid3ntDock(QDockWidget):
     def _on_gate_answer(self, gate_id: str, answer: str) -> None:
         self._reply("gate answer", self.bridge.answer_gate, gate_id, answer)
 
-    # -- code-exec approval card ----------------------------------------------- #
-
-    def _show_code_exec_card(self, payload: dict) -> None:
-        """Render the code-exec HARD confirm gate as an inline approval card. The agent does
-        not send the code until the decision rides back, so a malformed envelope is noted
-        honestly rather than dropped."""
-        request = gate.parse_code_exec_request(payload)
-        if request is None:
-            self._note(
-                "Received a malformed code-exec-request (no code_exec_id / "
-                "python_code) -- cannot approve it; the agent's confirm gate "
-                "will time out server-side.",
-                error=True,
-            )
-            return
-        card = CodeExecCard(request, self._on_code_exec_decision)
-        # Track the card by code_exec_id so the following processing-request folds its outcome into it.
-        self._code_exec_cards[request.code_exec_id] = card
-        self._present_card(card)
-
-    def _on_code_exec_decision(self, code_exec_id: str, answer: str) -> None:
-        """Send the code-exec approval as the answer to its gate."""
-        self._reply("code-exec confirmation", self.bridge.answer_gate, code_exec_id, answer)
-
     def _on_layer_request(self, payload: dict) -> None:
         """Open the borrowed provider layer in this session and answer it."""
         response = run_layer_request(
@@ -1787,27 +1757,10 @@ class Trid3ntDock(QDockWidget):
             self._scroll_to_bottom()
 
     def _on_processing_request(self, payload: dict) -> None:
-        """Run the request in this session and answer it; a code request also folds its outcome
-        into the card that approved it."""
-        response = run_processing_request(payload, iface=self.iface, served=self.materializer.served_path)
+        """Run the request in this session and answer it."""
+        response = run_processing_request(payload, served=self.materializer.served_path)
         self._reply("processing response", self.bridge.send_processing_response,
                     **response)
-        code_exec_id = payload.get("code_exec_id")
-        card = self._code_exec_cards.get(code_exec_id) if isinstance(code_exec_id, str) else None
-        if card is None:
-            return
-        outcome = gate.CodeExecResult(
-            code_exec_id=code_exec_id,
-            status=str(response.get("status") or "error"),
-            stdout_tail=str(response.get("stdout") or ""),
-            stderr_tail=str(response.get("error") or ""),
-            result=response.get("result") if isinstance(response.get("result"), dict) else None,
-        )
-        try:
-            card.update_from_result(outcome)
-        except RuntimeError:
-            # The C++ widget died (case switch raced the result).
-            self._code_exec_cards.pop(code_exec_id, None)
 
     def _on_secrets_list(self, payload: dict) -> None:
         """Store the ``secrets-list`` roster as the durable state the settings dialog reads.

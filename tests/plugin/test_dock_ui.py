@@ -99,14 +99,6 @@ class TestDockUiBatch(unittest.TestCase):
             self._stdout(),
         )
 
-    def test_code_exec_approval_card(self):
-        """The code-exec-request gate renders an inline approval card.
-
-        A collapsed verbatim code preview, Run and Deny riding the confirm envelope, and
-        a lock with a one-line chip - never a silently dropped envelope."""
-        self.assertIn("[code-exec] approval card", self._stdout())
-
-
     def test_no_tool_turn_mints_no_card(self):
         """F3: a turn with zero tool events must
         leave zero tool cards (the empty stale 'Tools' shell is gone)."""

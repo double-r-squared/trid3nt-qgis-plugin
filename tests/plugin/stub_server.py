@@ -117,23 +117,6 @@ GATE_REQUEST_ROW: dict[str, Any] = {
     "ttl_seconds": 300,
 }
 
-STUB_CODE_EXEC_ID = "01STUBCODEEXECAAAAAAAAAAAA"
-
-# A code-exec-request payload field-for-field the CodeExecRequestPayload
-# contract (contracts .../processing_contracts.py). The confirmation reply
-# rides the gate-answer envelope with gate_id ==
-# code_exec_id (the server's shared confirm-gate seam, _gate_on_code_exec --
-# no new client verb). Without plugin handling for this envelope the agent
-# blocks on the gate forever. On approval the live server sends the code to
-# the session as a processing-request and pauses on the processing-response.
-CODE_EXEC_REQUEST_ROW: dict[str, Any] = {
-    "envelope_type": "code-exec-request",
-    "code_exec_id": STUB_CODE_EXEC_ID,
-    "python_code": "result = 2 + 2\n",
-    "rationale": "Add two numbers in the session.",
-}
-
-STUB_PROCESSING_CODE_REQUEST_ID = "01STUBPROCESSINGCODEAAAAAA"
 STUB_PROCESSING_ALG_REQUEST_ID = "01STUBPROCESSINGALGAAAAAAA"
 
 # An algorithm processing-request field-for-field the ProcessingRequestPayload
@@ -144,8 +127,6 @@ PROCESSING_ALG_REQUEST_ROW: dict[str, Any] = {
     "kind": "algorithm",
     "algorithm": "native:slope",
     "params": {"INPUT": "/case/staged-dem.tif", "Z_FACTOR": 1.0},
-    "code": None,
-    "code_exec_id": None,
 }
 
 STUB_LAYER_REQUEST_KEY = "01stublayerrequestkey"
@@ -427,16 +408,6 @@ class StubAgentServer:
                     # (1006 is reserved/unsendable; 1011 = server error.)
                     await ws.close(code=1011, reason="stub drop")
                     return
-                if "run-code" in text:
-                    # Code-exec HARD confirm gate:
-                    # the agent emits the request and BLOCKS until the matching
-                    # confirmation (warning_id == code_exec_id) arrives --
-                    # handled in the tool-payload-confirmation branch below.
-                    self._pending_gate_case = case_id
-                    await send(
-                        "code-exec-request", CODE_EXEC_REQUEST_ROW, case_id=case_id
-                    )
-                    continue
                 if "run-algorithm" in text:
                     # A session gate-WAIT: the agent asks the session to run
                     # an algorithm and BLOCKS until the processing-response
@@ -612,30 +583,7 @@ class StubAgentServer:
                 self.confirmations.append(payload)
                 gate_case = getattr(self, "_pending_gate_case", None)
                 answer = payload.get("answer")
-                if payload.get("gate_id") == STUB_CODE_EXEC_ID:
-                    # The code-exec approval (gate_id == code_exec_id;
-                    # the live server FAIL-CLOSES anything but "yes").
-                    if answer == "yes":
-                        # The approved code goes to the SESSION as a
-                        # processing-request; the turn stays paused until the
-                        # processing-response arrives (handled below).
-                        await send(
-                            "processing-request",
-                            {
-                                "request_id": STUB_PROCESSING_CODE_REQUEST_ID,
-                                "kind": "code",
-                                "algorithm": None,
-                                "params": {},
-                                "code": CODE_EXEC_REQUEST_ROW["python_code"],
-                                "code_exec_id": STUB_CODE_EXEC_ID,
-                            },
-                            case_id=gate_case,
-                        )
-                    else:
-                        await send(
-                            "turn-complete", {"cancelled": True}, case_id=gate_case
-                        )
-                elif answer == "no":
+                if answer == "no":
                     await send(
                         "turn-complete", {"cancelled": True}, case_id=gate_case
                     )
@@ -682,16 +630,13 @@ class StubAgentServer:
             elif etype == "processing-response":
                 # The session's answer to a processing-request (contract
                 # ProcessingResponsePayload): resolves the paused turn with
-                # the layer summary or the snippet's result, or its error.
+                # the layer summary or its error.
                 payload = env.get("payload") or {}
                 self.processing_responses.append(payload)
                 gate_case = getattr(self, "_pending_gate_case", None)
                 if payload.get("status") == "ok":
                     result = payload.get("result") or {}
-                    if payload.get("request_id") == STUB_PROCESSING_CODE_REQUEST_ID:
-                        delta = f"Code executed: result={result.get('value')!r}."
-                    else:
-                        delta = f"Algorithm done: {result.get('layer_name')} on the map."
+                    delta = f"Algorithm done: {result.get('layer_name')} on the map."
                 else:
                     delta = f"The session reported an error: {payload.get('error')}"
                 await send(

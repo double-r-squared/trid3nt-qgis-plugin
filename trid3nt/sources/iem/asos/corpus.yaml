@@ -39,7 +39,7 @@ docstring: "Fetch ASOS/METAR surface weather observations as a point FlatGeobuf.
   \ / ``peak_wind_time``,\n      ``ice_accretion_1hr``/``3hr``/``6hr``, ``snowdepth``, and ``metar``\n      (the\
   \ raw report text). Missing values are ``null``.\n\nCache: ``dynamic-1h`` -- identical ``(bbox-4dp, start_time,\
   \ end_time)`` calls\nwithin the same UTC hour reuse the cached FlatGeobuf.\n\nCross-tool dependencies:\n    -\
-  \ Composes WITH: ``geocode_location``\n      (bbox derivation from place name), an approved PyQGIS snippet\n \
+  \ Composes WITH: ``geocode_location``\n      (bbox derivation from place name), a case.py step\n \
   \     (wind and pressure claims from ASOS).\n    - Complements: ``copernicus.reanalysis_era5_single_levels`` (gridded global reanalysis),\n\
   \      ``noaa.mrms.qpe`` (radar precipitation), ``cira.rammb_slider``\n      (satellite imagery), ``iem.raws``\
   \ (fire-weather stations).\n    - Superseded for current NWS alerts: ``noaa.nws.alerts.active_nationwide``,\n      ``noaa.nws.alerts.active_scoped``.\n\

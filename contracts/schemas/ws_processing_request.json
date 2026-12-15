@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "``processing-request``: one thing for the session to run, agent -> client.\nAn ``algorithm`` request names a Processing algorithm id and its parameters\n(canvas layers by name); a ``code`` request carries the approved snippet.",
+  "description": "``processing-request``: one thing for the session to run, agent -> client.\nAn ``algorithm`` request names a Processing algorithm id and its parameters\n(canvas layers by name).",
   "properties": {
     "algorithm": {
       "anyOf": [
@@ -16,37 +16,8 @@
       "default": null,
       "title": "Algorithm"
     },
-    "code": {
-      "anyOf": [
-        {
-          "maxLength": 65536,
-          "minLength": 1,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Code"
-    },
-    "code_exec_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Code Exec Id"
-    },
     "kind": {
-      "enum": [
-        "algorithm",
-        "code"
-      ],
+      "const": "algorithm",
       "title": "Kind",
       "type": "string"
     },

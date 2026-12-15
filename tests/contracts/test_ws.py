@@ -17,7 +17,6 @@ from trid3nt_contracts import ws
 from trid3nt_contracts.chart_contracts import ChartEmissionPayload
 from trid3nt_contracts.common import ContractModel, new_ulid
 from trid3nt_contracts.processing_contracts import (
-    CodeExecRequestPayload,
     ProcessingRequestPayload,
     ProcessingResponsePayload,
 )
@@ -520,12 +519,7 @@ def test_every_a3_a4_a4b_payload_round_trips(session_id: str) -> None:
             },
             title="Damage distribution",
         ),
-        # the code approval card and the session processing pair
-        "code-exec-request": lambda: CodeExecRequestPayload(
-            code_exec_id=new_ulid(),
-            python_code="result = iface.activeLayer().name()",
-            rationale="name the active layer",
-        ),
+        # the session processing pair
         "processing-request": lambda: ProcessingRequestPayload(
             request_id=new_ulid(),
             kind="algorithm",
