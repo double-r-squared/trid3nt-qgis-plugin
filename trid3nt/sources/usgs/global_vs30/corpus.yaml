@@ -1,0 +1,36 @@
+id: usgs.global_vs30
+docstring: |-
+  Time-averaged shear-wave velocity in the upper 30 m (Vs30) of the ground, in m/s, over a bbox.
+
+  **What it does:** Windowed read of USGS's published global Vs30 grid (the one USGS ShakeMap reads) to a CRS-tagged
+  GeoTIFF at 30 arc-seconds, about 925 m. The grid is the topographic-slope Vs30 model of Wald and Allen (2007) with
+  regional maps replacing it where they exist (the grid's own history names California, Washington and Oregon, Utah,
+  Japan and Taiwan). It is a modelled estimate, never a measurement at a site.
+
+  **When to use:**
+  - The site condition of an earthquake ground-motion calculation: a ground-motion model scales shaking by the Vs30
+    of each site.
+  - "How firm is the ground here", "what is the soil stiffness class of this county", NEHRP site class mapping.
+
+  **When NOT to use:**
+  - A single borehole or a geotechnical design: the grid's cell is 925 m and its value an inference from slope.
+  - Liquefaction or landslide susceptibility by itself: Vs30 is one input of those, not their answer.
+
+  **Parameters:**
+  - ``bbox`` (tuple[float, float, float, float]): ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.
+
+  **Returns:** A ``LayerURI`` for a single-band float32 COG in m/s over the bbox, ``role="input"``. Values 600 are
+  the ocean and 601 to 603 ice, glaciers and lakes: they are codes, never velocities, and a reader drops them.
+
+  **Errors:**
+  - ``GLOBAL_VS30_INPUT_INVALID``: bad bbox.
+  - ``GLOBAL_VS30_COVERAGE_GAP``: the window holds no ground (open water, or outside 56 S to 84 N).
+  - ``GLOBAL_VS30_UPSTREAM_ERROR``: the grid could not be read (retryable).
+caveats:
+- the grid is a model, not a survey, and its value at a cell can differ from the ground under a site by a wide margin;
+  its own spread is not carried
+- the codes 600 (ocean) and 601 to 603 (ice, glacier, lake) share the value field with velocities and are no Vs30
+- the grid states no coordinate system of its own; it is read as EPSG:4326, node-registered, so its first cell
+  centres on 180 W
+intents: []
+search_intents: []

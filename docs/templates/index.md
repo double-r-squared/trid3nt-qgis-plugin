@@ -2,7 +2,7 @@
 
 # Templates
 
-31 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
+33 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
 
 ## [`artemis`](artemis.md)
 
@@ -63,6 +63,18 @@ Module `gwf`.
 The STEADY WATER TABLE of an unconfined aquifer under recharge, drained by its streams, with an optional pumping well.
 
 Module `gwf`.
+
+## [`openquake`](openquake.md)
+
+Build an OpenQuake earthquake ground-motion model from scratch.
+
+Module `openquake`.
+
+## [`openquake_scenario_shaking`](openquake_scenario_shaking.md)
+
+The GROUND SHAKING of one earthquake, as the peak ground acceleration, peak velocity and spectral accelerations at every site of an area, from the earthquake's published rupture and the Vs30 of the ground.
+
+Module `openquake`.
 
 ## [`optimize`](optimize.md)
 

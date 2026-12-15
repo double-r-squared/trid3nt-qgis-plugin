@@ -19,7 +19,7 @@ _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", 
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
           "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover",
           "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow",
-          "geoclaw_tsunami_inundation", "geoclaw_storm_surge", "modflow_plume")
+          "geoclaw_tsunami_inundation", "geoclaw_storm_surge", "modflow_plume", "openquake_scenario_shaking")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:

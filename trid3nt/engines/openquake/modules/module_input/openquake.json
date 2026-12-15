@@ -1,0 +1,2963 @@
+{
+  "module": "openquake",
+  "engine": {
+    "name": "OpenQuake engine",
+    "version": "3.23.5",
+    "source": "openquake.commonlib.oqvalidation.OqParam"
+  },
+  "keywords": [
+    {
+      "keyword": "override_vs30",
+      "identifier": "override_vs30",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Optional Vs30 parameter to override the site model Vs30 Example: *override_vs30 = 800* Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "aggregate_by",
+      "identifier": "aggregate_by",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to compute aggregate losses and aggregate loss curves in risk calculations. Takes in input one or more exposure tags. Example: *aggregate_by = region, taxonomy*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "aggregate_loss_curves_types",
+      "identifier": "aggregate_loss_curves_types",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used for event-based risk and damage calculations, to estimate the aggregated loss Exceedance Probability (EP) only or to also calculate (if possible) the Occurrence Exceedance Probability (OEP) and/or the Aggregate Exceedance Probability (AEP). Example: *aggregate_loss_curves_types = aep, oep*. Default: ep",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "ep",
+      "choices": [
+        "ep",
+        "aep",
+        "oep",
+        "ep, aep",
+        "ep, oep",
+        "aep, ep",
+        "aep, oep",
+        "oep, ep",
+        "oep, aep",
+        "ep, aep, oep",
+        "ep, oep, aep",
+        "aep, ep, oep",
+        "aep, oep, ep",
+        "oep, ep, aep",
+        "oep, aep, ep"
+      ]
+    },
+    {
+      "keyword": "reaggregate_by",
+      "identifier": "reaggregate_by",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to perform additional aggregations in risk calculations. Takes in input a proper subset of the tags in the aggregate_by option. Example: *reaggregate_by = region*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "amplification_method",
+      "identifier": "amplification_method",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical PSHA calculations to amplify the hazard curves with the convolution or kernel method. Example: *amplification_method = kernel*. Default: \"convolution\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "convolution",
+      "choices": [
+        "convolution",
+        "kernel"
+      ]
+    },
+    {
+      "keyword": "asce_version",
+      "identifier": "asce_version",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "ASCE version used in AELO mode. Example: *asce_version = asce7-22*. Default: \"asce7-16\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "ASCE7-16",
+      "choices": [
+        "ASCE7-16",
+        "ASCE7-22"
+      ]
+    },
+    {
+      "keyword": "minimum_asset_loss",
+      "identifier": "minimum_asset_loss",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in risk calculations. If set, losses smaller than the *minimum_asset_loss* are consider zeros. Example: *minimum_asset_loss = {\"structural\": 1000}*. Default: empty dictionary",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {
+        "default": 0
+      }
+    },
+    {
+      "keyword": "area_source_discretization",
+      "identifier": "area_source_discretization",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Discretization parameters (in km) for area sources. Example: *area_source_discretization = 10*. Default: 10",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "asset_correlation",
+      "identifier": "asset_correlation",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in risk calculations to take into account asset correlation. Accepts only the values 1 (full correlation) and 0 (no correlation). Example: *asset_correlation=1*. Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0,
+      "choices": [
+        "0",
+        "1"
+      ]
+    },
+    {
+      "keyword": "asset_life_expectancy",
+      "identifier": "asset_life_expectancy",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in the classical_bcr calculator. Example: *asset_life_expectancy = 50*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "avg_losses",
+      "identifier": "avg_losses",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in risk calculations to compute average losses. Example: *avg_losses=false*. Default: True",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": true
+    },
+    {
+      "keyword": "calculation_mode",
+      "identifier": "calculation_mode",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "One of classical, disaggregation, event_based, scenario, scenario_risk, scenario_damage, event_based_risk, classical_risk, classical_bcr. Example: *calculation_mode=classical* Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "choices": [
+        "aftershock",
+        "classical_risk",
+        "classical_damage",
+        "classical",
+        "custom",
+        "event_based",
+        "scenario",
+        "post_risk",
+        "ebrisk",
+        "scenario_risk",
+        "event_based_risk",
+        "disaggregation",
+        "multi_risk",
+        "classical_bcr",
+        "preclassical",
+        "event_based_damage",
+        "scenario_damage"
+      ]
+    },
+    {
+      "keyword": "collect_rlzs",
+      "identifier": "collect_rlzs",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Collect all realizations into a single effective realization. If not given it is true for sampling and false for full enumeration. Example: *collect_rlzs=true*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "coordinate_bin_width",
+      "identifier": "coordinate_bin_width",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in disaggregation calculations. Example: *coordinate_bin_width = 1.0*. Default: 100 degrees, meaning don't disaggregate by lon, lat",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 100.0
+    },
+    {
+      "keyword": "compare_with_classical",
+      "identifier": "compare_with_classical",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in event based calculation to perform also a classical calculation, so that the hazard curves can be compared. Example: *compare_with_classical = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "concurrent_tasks",
+      "identifier": "concurrent_tasks",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "A hint to the engine for the number of tasks to generate. Do not set it unless you know what you are doing. Example: *concurrent_tasks = 100*. Default: twice the number of cores",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 16
+    },
+    {
+      "keyword": "conditional_loss_poes",
+      "identifier": "conditional_loss_poes",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical_risk calculations to compute loss curves. Example: *conditional_loss_poes = 0.01 0.02*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "continuous_fragility_discretization",
+      "identifier": "continuous_fragility_discretization",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when discretizing continuuos fragility functions. Example: *continuous_fragility_discretization = 10*. Default: 20",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 20
+    },
+    {
+      "keyword": "countries",
+      "identifier": "countries",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to restrict the exposure to a single country in Aristotle mode. Example: *countries = ITA*. Default: ()",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "cross_correlation",
+      "identifier": "cross_correlation",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "When used in Conditional Spectrum calculation is the name of a cross correlation class (i.e. \"BakerJayaram2008\"). When used in ShakeMap calculations the valid choices are \"yes\", \"no\" \"full\", same as for *spatial_correlation*. Example: *cross_correlation = no*. Default: \"yes\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "yes"
+    },
+    {
+      "keyword": "cholesky_limit",
+      "identifier": "cholesky_limit",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "When generating the GMFs from a ShakeMap the engine needs to perform a Cholesky decomposition of a matrix of size (M x N)^2, being M the number of intensity measure types and N the number of sites. The decomposition can become ultra-slow, run out of memory, or produce bogus negative eigenvalues, therefore there is a limit on the maximum size of M x N. Example: *cholesky_limit = 1000*. Default: 10,000",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 10000
+    },
+    {
+      "keyword": "correlation_cutoff",
+      "identifier": "correlation_cutoff",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in conditioned GMF calculation to avoid small negative eigenvalues wreaking havoc with the numerics Example: *correlation_cutoff = 1E-11* Default: 1E-12",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1e-12
+    },
+    {
+      "keyword": "cache_distances",
+      "identifier": "cache_distances",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Useful in UCERF calculations. Example: *cache_distances = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "description",
+      "identifier": "description",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "A string describing the calculation. Example: *description = Test calculation*. Default: \"no description\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "no description"
+    },
+    {
+      "keyword": "disagg_by_src",
+      "identifier": "disagg_by_src",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Flag used to enable disaggregation by source when possible. Example: *disagg_by_src = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "disagg_outputs",
+      "identifier": "disagg_outputs",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in disaggregation calculations to restrict the number of exported outputs. Example: *disagg_outputs = Mag_Dist* Default: list of all possible outputs",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": [
+        "Mag",
+        "Dist",
+        "Mag_Dist",
+        "Mag_Dist_Eps",
+        "Lon_Lat",
+        "Mag_Lon_Lat",
+        "TRT",
+        "TRT_Mag",
+        "TRT_Lon_Lat",
+        "TRT_Mag_Dist",
+        "TRT_Mag_Dist_Eps"
+      ]
+    },
+    {
+      "keyword": "disagg_bin_edges",
+      "identifier": "disagg_bin_edges",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "A dictionary where the keys can be: mag, dist, lon, lat, eps and the values are lists of floats indicating the edges of the bins used to perform the disaggregation. Example: *disagg_bin_edges = {'mag': [5.0, 5.5, 6.0, 6.5]}*. Default: empty dictionary",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "discard_assets",
+      "identifier": "discard_assets",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Flag used in risk calculations to discard assets from the exposure. Example: *discard_assets = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "discard_trts",
+      "identifier": "discard_trts",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to discard tectonic region types that do not contribute to the hazard. Example: *discard_trts = Volcanic*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": ""
+    },
+    {
+      "keyword": "discrete_damage_distribution",
+      "identifier": "discrete_damage_distribution",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Make sure the damage distribution contain only integers (require the \"number\" field in the exposure to be integer). Example: *discrete_damage_distribution = true* Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "distance_bin_width",
+      "identifier": "distance_bin_width",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "In km, used in disaggregation calculations to specify the distance bins. Example: *distance_bin_width = 20*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "mag_bin_width",
+      "identifier": "mag_bin_width",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Width of the magnitude bin used in disaggregation calculations. Example: *mag_bin_width = 0.5*. Default: 1.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1.0
+    },
+    {
+      "keyword": "floating_x_step",
+      "identifier": "floating_x_step",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Float, used in rupture generation for kite faults. indicates the fraction of fault length used to float ruptures along strike by the given float (i.e. \"0.5\" floats the ruptures at half the rupture length). Uniform distribution of the ruptures is maintained, such that if the mesh spacing and rupture dimensions prohibit the defined overlap fraction, the fraction is increased until uniform distribution is achieved. The minimum possible value depends on the rupture dimensions and the mesh spacing. If 0, standard rupture floating is used along-strike (i.e. no mesh nodes are skipped). Example: *floating_x_step = 0.5* Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "floating_y_step",
+      "identifier": "floating_y_step",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Float, used in rupture generation for kite faults. indicates the fraction of fault width used to float ruptures down dip. (i.e. \"0.5\" floats that half the rupture length). Uniform distribution of the ruptures is maintained, such that if the mesh spacing and rupture dimensions prohibit the defined overlap fraction, the fraction is increased until uniform distribution is achieved. The minimum possible value depends on the rupture dimensions and the mesh spacing. If 0, standard rupture floating is used along-strike (i.e. no mesh nodes on the rupture dimensions and the mesh spacing. Example: *floating_y_step = 0.5* Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "ignore_encoding_errors",
+      "identifier": "ignore_encoding_errors",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, skip characters with non-UTF8 encoding Example: *ignore_encoding_errors = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "ignore_master_seed",
+      "identifier": "ignore_master_seed",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, estimate analytically the uncertainty on the losses due to the uncertainty on the vulnerability functions. Example: *ignore_master_seed = vulnerability*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "epsilon_star",
+      "identifier": "epsilon_star",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "A boolean controlling the typology of disaggregation output to be provided. When True disaggregation is perfomed in terms of epsilon* rather then epsilon (see Bazzurro and Cornell, 1999) Example: *epsilon_star = true* Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "export_dir",
+      "identifier": "export_dir",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Set the export directory. Example: *export_dir = /tmp*. Default: the current directory, \".\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "."
+    },
+    {
+      "keyword": "exports",
+      "identifier": "exports",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Specify what kind of outputs to export by default. Example: *exports = csv, rst*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": [],
+      "choices": [
+        "",
+        "xml",
+        "geojson",
+        "txt",
+        "csv",
+        "npz",
+        "hdf5"
+      ]
+    },
+    {
+      "keyword": "extreme_gmv",
+      "identifier": "extreme_gmv",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "A scalar on an IMT-keyed dictionary specifying when a ground motion value is extreme and the engine has to treat is specially. Example: *extreme_gmv = 5.0* Default: {'default': numpy.inf} i.e. no values are extreme",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "gmf_max_gb",
+      "identifier": "gmf_max_gb",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If the size (in GB) of the GMFs is below this value, then compute avg_gmf Example: *gmf_max_gb = 1.* Default: 0.1",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0.1
+    },
+    {
+      "keyword": "ground_motion_correlation_model",
+      "identifier": "ground_motion_correlation_model",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Enable ground motion correlation. Example: *ground_motion_correlation_model = JB2009*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "choices": [
+        "JB2009",
+        "HM2018"
+      ]
+    },
+    {
+      "keyword": "ground_motion_correlation_params",
+      "identifier": "ground_motion_correlation_params",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "To be used together with ground_motion_correlation_model. Example: *ground_motion_correlation_params = {\"vs30_clustering\": False}*. Default: empty dictionary",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "ground_motion_fields",
+      "identifier": "ground_motion_fields",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Flag to turn on/off the calculation of ground motion fields. Example: *ground_motion_fields = false*. Default: True",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": true
+    },
+    {
+      "keyword": "gsim",
+      "identifier": "gsim",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to specify a GSIM in scenario or event based calculations. Example: *gsim = BooreAtkinson2008*. Default: \"[FromFile]\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "[FromFile]"
+    },
+    {
+      "keyword": "hazard_calculation_id",
+      "identifier": "hazard_calculation_id",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to specify a previous calculation from which the hazard is read. Example: *hazard_calculation_id = 42*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "hazard_curves_from_gmfs",
+      "identifier": "hazard_curves_from_gmfs",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in scenario/event based calculations. If set, generates hazard curves from the ground motion fields. Example: *hazard_curves_from_gmfs = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "hazard_maps",
+      "identifier": "hazard_maps",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Set it to true to export the hazard maps. Example: *hazard_maps = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "horiz_comp_to_geom_mean",
+      "identifier": "horiz_comp_to_geom_mean",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Apply the correction to the geometric mean when possible, depending on the GMPE and the Intensity Measure Component Example: *horiz_comp_to_geom_mean = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "ignore_missing_costs",
+      "identifier": "ignore_missing_costs",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Accepts exposures with missing costs (by discarding such assets). Example: *ignore_missing_costs = nonstructural, business_interruption*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "ignore_covs",
+      "identifier": "ignore_covs",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in risk calculations to set all the coefficients of variation of the vulnerability functions to zero. Example *ignore_covs = true* Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "iml_disagg",
+      "identifier": "iml_disagg",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in disaggregation calculations to specify an intensity measure type and level. Example: *iml_disagg = {'PGA': 0.02}*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "imt_ref",
+      "identifier": "imt_ref",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Reference intensity measure type used to compute the conditional spectrum. The imt_ref must belong to the list of IMTs of the calculation. Example: *imt_ref = SA(0.15)*. Default: empty string",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": ""
+    },
+    {
+      "keyword": "individual_rlzs",
+      "identifier": "individual_rlzs",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "When set, store the individual hazard curves and/or individual risk curves for each realization. Example: *individual_rlzs = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "inputs",
+      "identifier": "inputs",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "INTERNAL. Dictionary with the input files paths.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "ash_wet_amplification_factor",
+      "identifier": "ash_wet_amplification_factor",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in volcanic risk calculations. Example: *ash_wet_amplification_factor=1.0*. Default: 1.0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1.0
+    },
+    {
+      "keyword": "infer_occur_rates",
+      "identifier": "infer_occur_rates",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set infer the occurrence rates from the first probs_occur in nonparametric sources. Example: *infer_occur_rates = true* Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "infrastructure_connectivity_analysis",
+      "identifier": "infrastructure_connectivity_analysis",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, run the infrastructure connectivity analysis. Example: *infrastructure_connectivity_analysis = true* Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "intensity_measure_types",
+      "identifier": "intensity_measure_types",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "List of intensity measure types in an event based calculation. Example: *intensity_measure_types = PGA SA(0.1)*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": ""
+    },
+    {
+      "keyword": "intensity_measure_types_and_levels",
+      "identifier": "intensity_measure_types_and_levels",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "List of intensity measure types and levels in a classical calculation. Example: *intensity_measure_types_and_levels={\"PGA\": logscale(0.1, 1, 20)}*. Default: empty dictionary",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "interest_rate",
+      "identifier": "interest_rate",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical_bcr calculations. Example: *interest_rate = 0.05*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "investigation_time",
+      "identifier": "investigation_time",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Hazard investigation time in years, used in classical and event based calculations. Example: *investigation_time = 50*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "job_id",
+      "identifier": "job_id",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "ID of a job in the database Example: *job_id = 42*. Default: 0 (meaning create a new job)",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "limit_states",
+      "identifier": "limit_states",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Limit states used in damage calculations. Example: *limit_states = moderate, complete* Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "local_timestamp",
+      "identifier": "local_timestamp",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Timestamp that includes both the date, time and the time zone information Example: 2023-02-06 04:17:34+03:00 Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "lrem_steps_per_interval",
+      "identifier": "lrem_steps_per_interval",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in the vulnerability functions. Example: *lrem_steps_per_interval  = 1*. Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "steps_per_interval",
+      "identifier": "steps_per_interval",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in the fragility functions when building the intensity levels Example: *steps_per_interval = 4*. Default: 1",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1
+    },
+    {
+      "keyword": "master_seed",
+      "identifier": "master_seed",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Seed used to control the generation of the epsilons, relevant for risk calculations with vulnerability functions with nonzero coefficients of variation. Example: *master_seed = 1234*. Default: 123456789",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 123456789
+    },
+    {
+      "keyword": "maximum_distance",
+      "identifier": "maximum_distance",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Integration distance. Can be give as a scalar, as a dictionary TRT -> scalar or as dictionary TRT -> [(mag, dist), ...] Example: *maximum_distance = 200*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "maximum_distance_stations",
+      "identifier": "maximum_distance_stations",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Applies only to scenario calculations with conditioned GMFs to discard stations. Example: *maximum_distance_stations = 100*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "asset_hazard_distance",
+      "identifier": "asset_hazard_distance",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "In km, used in risk calculations to print a warning when there are assets too distant from the hazard sites. In multi_risk calculations can be a dictionary: asset_hazard_distance = {'ASH': 50, 'LAVA': 10, ...} Example: *asset_hazard_distance = 5*. Default: 15",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {
+        "default": 15
+      }
+    },
+    {
+      "keyword": "max",
+      "identifier": "max",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Compute the maximum across realizations. Akin to mean and quantiles. Example: *max = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "max_aggregations",
+      "identifier": "max_aggregations",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Maximum number of aggregation keys. Example: *max_aggregations = 200_000* Default: 100_000",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 100000.0
+    },
+    {
+      "keyword": "max_blocks",
+      "identifier": "max_blocks",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "INTERNAL. Used in classical calculations",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 100
+    },
+    {
+      "keyword": "max_data_transfer",
+      "identifier": "max_data_transfer",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "INTERNAL. Restrict the maximum data transfer in disaggregation calculations.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 200000000000.0
+    },
+    {
+      "keyword": "max_gmvs_chunk",
+      "identifier": "max_gmvs_chunk",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Maximum number of rows of the gmf_data table per task. Example: *max_gmvs_chunk = 200_000* Default: 100_000",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 100000
+    },
+    {
+      "keyword": "max_potential_gmfs",
+      "identifier": "max_potential_gmfs",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Restrict the product *num_sites * num_events*. Example: *max_potential_gmfs = 1E9*. Default: 2E11",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1000000000000
+    },
+    {
+      "keyword": "max_potential_paths",
+      "identifier": "max_potential_paths",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Restrict the maximum number of realizations. Example: *max_potential_paths = 200*. Default: 15_000",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 15000
+    },
+    {
+      "keyword": "max_sites_disagg",
+      "identifier": "max_sites_disagg",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Maximum number of sites for which to store rupture information. In disaggregation calculations with many sites you may be forced to raise *max_sites_disagg*, that must be greater or equal to the number of sites. Example: *max_sites_disagg = 100* Default: 10",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 10
+    },
+    {
+      "keyword": "mean_hazard_curves",
+      "identifier": "mean_hazard_curves",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": true
+    },
+    {
+      "keyword": "mean",
+      "identifier": "mean",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Flag to enable/disable the calculation of mean curves. Example: *mean = false*. Default: True",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": true
+    },
+    {
+      "keyword": "mosaic_model",
+      "identifier": "mosaic_model",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to restrict the ruptures to a given model Example: *mosaic_model = ZAF* Default: empty string",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": ""
+    },
+    {
+      "keyword": "std",
+      "identifier": "std",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Compute the standard deviation  across realizations. Akin to mean and max. Example: *std = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "minimum_distance",
+      "identifier": "minimum_distance",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, distances below the minimum are rounded up. Example: *minimum_distance = 5* Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "minimum_engine_version",
+      "identifier": "minimum_engine_version",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, raise an error if the engine version is below the minimum Example: *minimum_engine_version = 3.22* Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "minimum_intensity",
+      "identifier": "minimum_intensity",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, ground motion values below the *minimum_intensity* are considered zeros. Example: *minimum_intensity = {'PGA': .01}*. Default: empty dictionary",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "minimum_magnitude",
+      "identifier": "minimum_magnitude",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "If set, ruptures below the *minimum_magnitude* are discarded. Example: *minimum_magnitude = 5.0*. Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {
+        "default": 0
+      }
+    },
+    {
+      "keyword": "modal_damage_state",
+      "identifier": "modal_damage_state",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in scenario_damage calculations to export only the damage state with the highest probability. Example: *modal_damage_state = true*. Default: false",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "number_of_ground_motion_fields",
+      "identifier": "number_of_ground_motion_fields",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in scenario calculations to specify how many random ground motion fields to generate. Example: *number_of_ground_motion_fields = 100*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "number_of_logic_tree_samples",
+      "identifier": "number_of_logic_tree_samples",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to specify the number of realizations to generate when using logic tree sampling. If zero, full enumeration is performed. Example: *number_of_logic_tree_samples = 0*. Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "num_epsilon_bins",
+      "identifier": "num_epsilon_bins",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Number of epsilon bins in disaggregation calculations. Example: *num_epsilon_bins = 3*. Default: 1",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1
+    },
+    {
+      "keyword": "num_rlzs_disagg",
+      "identifier": "num_rlzs_disagg",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in disaggregation calculation to specify how many outputs will be generated. `0` means all realizations, `n` means the n closest to the mean hazard curve. Example: *num_rlzs_disagg=1*. Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "oversampling",
+      "identifier": "oversampling",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "When equal to \"forbid\" raise an error if tot_samples > num_paths in classical calculations; when equal to \"tolerate\" do not raise the error (the default). Example: *oversampling = forbid* Default: tolerate",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "tolerate",
+      "choices": [
+        "forbid",
+        "tolerate"
+      ]
+    },
+    {
+      "keyword": "poes",
+      "identifier": "poes",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Probabilities of Exceedance used to specify the hazard maps or hazard spectra to compute. Example: *poes = 0.01 0.02*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "poes_disagg",
+      "identifier": "poes_disagg",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Alias for poes.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "pointsource_distance",
+      "identifier": "pointsource_distance",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical calculations to collapse the point sources. Can also be used in conjunction with *ps_grid_spacing*. Example: *pointsource_distance = 50*. Default: {'default': 100}",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {
+        "default": 100.0
+      }
+    },
+    {
+      "keyword": "postproc_func",
+      "identifier": "postproc_func",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Specify a postprocessing function in calculators/postproc. Example: *postproc_func = compute_mrd.main* Default: 'dummy.main' (no postprocessing)",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "dummy.main"
+    },
+    {
+      "keyword": "postproc_args",
+      "identifier": "postproc_args",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Specify the arguments to be passed to the postprocessing function Example: *postproc_args = {'imt': 'PGA'}* Default: {} (no arguments)",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "prefer_global_site_params",
+      "identifier": "prefer_global_site_params",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "INTERNAL. Automatically set by the engine.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "ps_grid_spacing",
+      "identifier": "ps_grid_spacing",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical calculations to grid the point sources. Requires the *pointsource_distance* to be set too. Example: *ps_grid_spacing = 50*. Default: 0, meaning no grid",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "quantile_hazard_curves",
+      "identifier": "quantile_hazard_curves",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "quantiles",
+      "identifier": "quantiles",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "List of probabilities used to compute the quantiles across realizations. Example: quantiles = 0.15 0.50 0.85 Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "random_seed",
+      "identifier": "random_seed",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Seed used in the sampling of the logic tree. Example: *random_seed = 1234*. Default: 42",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 42
+    },
+    {
+      "keyword": "reference_depth_to_1pt0km_per_sec",
+      "identifier": "reference_depth_to_1pt0km_per_sec",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when there is no site model to specify a global z1pt0 parameter, used in some GMPEs. Example: *reference_depth_to_1pt0km_per_sec = 100*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "reference_depth_to_2pt5km_per_sec",
+      "identifier": "reference_depth_to_2pt5km_per_sec",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when there is no site model to specify a global z2pt5 parameter, used in some GMPEs. Example: *reference_depth_to_2pt5km_per_sec = 5*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "reference_vs30_type",
+      "identifier": "reference_vs30_type",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when there is no site model to specify a global vs30 type. The choices are \"inferred\" or \"measured\" Example: *reference_vs30_type = measured\"*. Default: \"inferred\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "inferred",
+      "choices": [
+        "measured",
+        "inferred"
+      ]
+    },
+    {
+      "keyword": "reference_vs30_value",
+      "identifier": "reference_vs30_value",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when there is no site model to specify a global vs30 value. Example: *reference_vs30_value = 760*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "reference_backarc",
+      "identifier": "reference_backarc",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when there is no site model to specify a global backarc parameter, used in some GMPEs. Can be True or False Example: *reference_backarc = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "region",
+      "identifier": "region",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "A list of lon/lat pairs used to specify a region of interest Example: *region = 10.0 43.0, 12.0 43.0, 12.0 46.0, 10.0 46.0* Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "region_grid_spacing",
+      "identifier": "region_grid_spacing",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used together with the *region* option to generate the hazard sites. Example: *region_grid_spacing = 10*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "reqv_ignore_sources",
+      "identifier": "reqv_ignore_sources",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when some sources in a TRT that uses the equivalent distance term should not be collapsed. Example: *reqv_ignore_sources = src1 src2 src3* Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "risk_imtls",
+      "identifier": "risk_imtls",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "INTERNAL. Automatically set by the engine.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "risk_investigation_time",
+      "identifier": "risk_investigation_time",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in risk calculations. If not specified, the (hazard) investigation_time is used instead. Example: *risk_investigation_time = 50*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "rlz_index",
+      "identifier": "rlz_index",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in disaggregation calculations to specify the realization from which to start the disaggregation. Example: *rlz_index = 0*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "rupture_mesh_spacing",
+      "identifier": "rupture_mesh_spacing",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Set the discretization parameter (in km) for rupture geometries. Example: *rupture_mesh_spacing = 2.0*. Default: 5.0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 5.0
+    },
+    {
+      "keyword": "rupture_dict",
+      "identifier": "rupture_dict",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Dictionary with rupture parameters lon, lat, dep, mag, rake, strike, dip Example: *rupture_dict = {'lon': 10, 'lat': 20, 'dep': 10, 'mag': 6, 'rake': 0}* Default: {}",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "complex_fault_mesh_spacing",
+      "identifier": "complex_fault_mesh_spacing",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "In km, used to discretize complex faults. Example: *complex_fault_mesh_spacing = 15*. Default: 5",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "return_periods",
+      "identifier": "return_periods",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in the computation of the loss curves. Example: *return_periods = 200 500 1000*. Default: empty list.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "sampling_method",
+      "identifier": "sampling_method",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "One of early_weights, late_weights, early_latin, late_latin) Example: *sampling_method = early_latin*. Default: 'early_weights'",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "early_weights",
+      "choices": [
+        "early_weights",
+        "late_weights",
+        "early_latin",
+        "late_latin"
+      ]
+    },
+    {
+      "keyword": "mea_tau_phi",
+      "identifier": "mea_tau_phi",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Save the mean and standard deviations computed by the GMPEs Example: *mea_tau_phi = true* Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "secondary_perils",
+      "identifier": "secondary_perils",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "List of supported secondary perils. Example: *secondary_perils = HazusLiquefaction, HazusDeformation* Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "ses_per_logic_tree_path",
+      "identifier": "ses_per_logic_tree_path",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Set the number of stochastic event sets per logic tree realization in event based calculations. Example: *ses_per_logic_tree_path = 100*. Default: 1",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 1
+    },
+    {
+      "keyword": "ses_seed",
+      "identifier": "ses_seed",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Seed governing the generation of the ground motion field. Example: *ses_seed = 123*. Default: 42",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 42
+    },
+    {
+      "keyword": "shakemap_id",
+      "identifier": "shakemap_id",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in ShakeMap calculations to download a ShakeMap from the USGS site Example: *shakemap_id = usp000fjta*. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "shakemap_uri",
+      "identifier": "shakemap_uri",
+      "type": "STRUCT",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Dictionary used in ShakeMap calculations to specify a ShakeMap. Must contain a key named \"kind\" with values \"usgs_id\", \"usgs_xml\" or \"file_npy\". Example: shakemap_uri = { \"kind\": \"usgs_xml\", \"grid_url\": \"file:///home/michele/usp000fjta/grid.xml\", \"uncertainty_url\": \"file:///home/michele/usp000fjta/uncertainty.xml\"}. Default: empty dictionary",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": {}
+    },
+    {
+      "keyword": "shift_hypo",
+      "identifier": "shift_hypo",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical calculations to shift the rupture hypocenter. Example: *shift_hypo = true*. Default: false",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "site_effects",
+      "identifier": "site_effects",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in ShakeMap calculations to turn on GMF amplification based on the vs30 values in the ShakeMap (site_effects='shakemap') or in the site collection (site_effects='sitecol'). Example: *site_effects = 'shakemap'*. Default: 'no'",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "no",
+      "choices": [
+        "no",
+        "shakemap",
+        "sitemodel"
+      ]
+    },
+    {
+      "keyword": "sites",
+      "identifier": "sites",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to specify a list of sites. Example: *sites = 10.1 45, 10.2 45*.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "tiling",
+      "identifier": "tiling",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to force the tiling or non-tiling strategy in classical calculations Example: *tiling = true*. Default: None, meaning the engine will decide what to do",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "smlt_branch",
+      "identifier": "smlt_branch",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to restrict the source model logic tree to a specific branch Example: *smlt_branch=b1* Default: empty string, meaning all branches",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": ""
+    },
+    {
+      "keyword": "soil_intensities",
+      "identifier": "soil_intensities",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in classical calculations with amplification_method = convolution",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "source_id",
+      "identifier": "source_id",
+      "type": "ARRAY",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used for debugging purposes. When given, restricts the source model to the given source IDs. Example: *source_id = src001 src002*. Default: empty list",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": []
+    },
+    {
+      "keyword": "spatial_correlation",
+      "identifier": "spatial_correlation",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in the ShakeMap calculator. The choics are \"yes\", \"no\" and \"full\". Example: *spatial_correlation = full*. Default: \"yes\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "yes",
+      "choices": [
+        "yes",
+        "no",
+        "full"
+      ]
+    },
+    {
+      "keyword": "outs_per_task",
+      "identifier": "outs_per_task",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "How many outputs per task to generate (honored in some calculators) Example: *outs_per_task = 3* Default: 4",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 4
+    },
+    {
+      "keyword": "tectonic_region_type",
+      "identifier": "tectonic_region_type",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to specify a tectonic region type. Example: *tectonic_region_type = Active Shallow Crust*. Default: '*'",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "*"
+    },
+    {
+      "keyword": "time_event",
+      "identifier": "time_event",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in scenario_risk calculations when the occupancy depend on the time. Valid choices are \"avg\", \"day\", \"night\", \"transit\". Example: *time_event = day*. Default: \"avg\"",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": "avg",
+      "choices": [
+        "avg",
+        "day",
+        "night",
+        "transit"
+      ]
+    },
+    {
+      "keyword": "time_per_task",
+      "identifier": "time_per_task",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in calculations with task splitting. If a task slice takes longer then *time_per_task* seconds, then spawn subtasks for the other slices. Example: *time_per_task=1000* Default: 600",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 600
+    },
+    {
+      "keyword": "total_losses",
+      "identifier": "total_losses",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used in event based risk calculations to compute total losses and and total curves by summing across different loss types. Possible values are \"structural+nonstructural\", \"structural+contents\", \"nonstructural+contents\", \"structural+nonstructural+contents\". Example: *total_losses = structural+nonstructural* Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "choices": [
+        "structural",
+        "nonstructural",
+        "contents",
+        "business_interruption",
+        "structural+nonstructural",
+        "structural+contents",
+        "structural+business_interruption",
+        "nonstructural+contents",
+        "nonstructural+business_interruption",
+        "contents+business_interruption",
+        "structural+nonstructural+contents",
+        "structural+nonstructural+business_interruption",
+        "structural+contents+business_interruption",
+        "nonstructural+contents+business_interruption",
+        "structural+nonstructural+contents+business_interruption"
+      ]
+    },
+    {
+      "keyword": "truncation_level",
+      "identifier": "truncation_level",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Truncation level used in the GMPEs. Example: *truncation_level = 0* to compute median GMFs. Default: no default",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "uniform_hazard_spectra",
+      "identifier": "uniform_hazard_spectra",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Flag used to generated uniform hazard specta for the given poes Example: *uniform_hazard_spectra = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "use_rates",
+      "identifier": "use_rates",
+      "type": "LOGICAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "When set, convert to rates before computing the statistical hazard curves Example: *use_rates = true*. Default: False",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": false
+    },
+    {
+      "keyword": "vs30_tolerance",
+      "identifier": "vs30_tolerance",
+      "type": "INTEGER",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used when amplification_method = convolution. Example: *vs30_tolerance = 20*. Default: 0",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false,
+      "default": 0
+    },
+    {
+      "keyword": "width_of_mfd_bin",
+      "identifier": "width_of_mfd_bin",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Used to specify the width of the Magnitude Frequency Distribution. Example: *width_of_mfd_bin = 0.2*. Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "with_betw_ratio",
+      "identifier": "with_betw_ratio",
+      "type": "REAL",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "Specify the between ratio for GSIMs with only the Total StdDev. This is necessary in conditioned GMFs calculations. Example: *with_betw_ratio = 1.7* Default: None",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": false,
+      "mandatory": false
+    },
+    {
+      "keyword": "affected_vulnerability_file",
+      "identifier": "affected_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The affected_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "amplification_file",
+      "identifier": "amplification_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The amplification input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "area_vulnerability_file",
+      "identifier": "area_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The area_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "business_interruption_consequence_file",
+      "identifier": "business_interruption_consequence_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The business_interruption_consequence input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "business_interruption_fragility_file",
+      "identifier": "business_interruption_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The business_interruption_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "business_interruption_vulnerability_file",
+      "identifier": "business_interruption_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The business_interruption_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "consequence_file",
+      "identifier": "consequence_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The consequence input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "contents_consequence_file",
+      "identifier": "contents_consequence_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The contents_consequence input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "contents_fragility_file",
+      "identifier": "contents_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The contents_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "contents_vulnerability_file",
+      "identifier": "contents_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The contents_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "delta_rates_file",
+      "identifier": "delta_rates_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The delta_rates input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "exposure_file",
+      "identifier": "exposure_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The exposure input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "fragility_file",
+      "identifier": "fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "geometry_file",
+      "identifier": "geometry_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The geometry input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "gmfs_file",
+      "identifier": "gmfs_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The gmfs input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "groundshaking_fragility_file",
+      "identifier": "groundshaking_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The groundshaking_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "groundshaking_vulnerability_file",
+      "identifier": "groundshaking_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The groundshaking_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "gsim_logic_tree_file",
+      "identifier": "gsim_logic_tree_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The gsim_logic_tree input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "hazard_curves_file",
+      "identifier": "hazard_curves_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The hazard_curves input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "injured_vulnerability_file",
+      "identifier": "injured_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The injured_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "input_zip_file",
+      "identifier": "input_zip_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The input_zip input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "ins_loss_file",
+      "identifier": "ins_loss_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The ins_loss input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "insurance_file",
+      "identifier": "insurance_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The insurance input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "job_ini_file",
+      "identifier": "job_ini_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The job_ini input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "landslide_fragility_file",
+      "identifier": "landslide_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The landslide_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "landslide_vulnerability_file",
+      "identifier": "landslide_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The landslide_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "liquefaction_fragility_file",
+      "identifier": "liquefaction_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The liquefaction_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "liquefaction_vulnerability_file",
+      "identifier": "liquefaction_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The liquefaction_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "multi_peril_file",
+      "identifier": "multi_peril_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The multi_peril input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "nonstructural_consequence_file",
+      "identifier": "nonstructural_consequence_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The nonstructural_consequence input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "nonstructural_fragility_file",
+      "identifier": "nonstructural_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The nonstructural_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "nonstructural_vulnerability_file",
+      "identifier": "nonstructural_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The nonstructural_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "number_vulnerability_file",
+      "identifier": "number_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The number_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "occupants_vulnerability_file",
+      "identifier": "occupants_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The occupants_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "post_loss_amplification_file",
+      "identifier": "post_loss_amplification_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The post_loss_amplification input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "reinsurance_file",
+      "identifier": "reinsurance_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The reinsurance input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "reqv_file",
+      "identifier": "reqv_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The reqv input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "reqv_ignore_sources_file",
+      "identifier": "reqv_ignore_sources_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The reqv_ignore_sources input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "residents_vulnerability_file",
+      "identifier": "residents_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The residents_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "rupture_model_file",
+      "identifier": "rupture_model_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The rupture_model input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "shakemap_file",
+      "identifier": "shakemap_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The shakemap input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "site_model_file",
+      "identifier": "site_model_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The site_model input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "source_model_file",
+      "identifier": "source_model_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The source_model input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "source_model_logic_tree_file",
+      "identifier": "source_model_logic_tree_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The source_model_logic_tree input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "station_data_file",
+      "identifier": "station_data_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The station_data input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "structural_consequence_file",
+      "identifier": "structural_consequence_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The structural_consequence input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "structural_fragility_file",
+      "identifier": "structural_fragility_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The structural_fragility input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "structural_vulnerability_file",
+      "identifier": "structural_vulnerability_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The structural_vulnerability input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "structural_vulnerability_retrofitted_file",
+      "identifier": "structural_vulnerability_retrofitted_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The structural_vulnerability_retrofitted input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    },
+    {
+      "keyword": "taxonomy_mapping_file",
+      "identifier": "taxonomy_mapping_file",
+      "type": "STRING",
+      "shape": "",
+      "size": 1,
+      "unbounded": false,
+      "help": "The taxonomy_mapping input of the job: a file in the run directory, named as the job.ini states it.",
+      "rubrique": [
+        "job.ini"
+      ],
+      "is_file": true,
+      "mandatory": false
+    }
+  ]
+}

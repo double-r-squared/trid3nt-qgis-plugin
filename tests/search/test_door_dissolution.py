@@ -35,6 +35,7 @@ EXPECTED_TEMPLATES = {
     "modflow_plume",
     "geoclaw_tsunami_inundation",
     "geoclaw_storm_surge",
+    "openquake_scenario_shaking",
     "calibrate",
     "telemac2d",
     "telemac3d",
@@ -44,6 +45,7 @@ EXPECTED_TEMPLATES = {
     "geoclaw",
     "pestpp",
     "epanet",
+    "openquake",
 }
 
 # The 10 deleted engine-door concierge tools.

@@ -185,7 +185,8 @@ def _direct_window_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[A
                         f"bbox={bbox} produces a zero-size window", spec.empty_error_suffix)
             arr = src.read(1, window=win)
             transform = src.window_transform(win)
-            crs = src.crs
+            # A grid that states no coordinate system (a GMT grd) is read in the CRS its row declares.
+            crs = src.crs or spec.normalize.crs
             src_nodata = src.nodata
     except RouterError:
         raise  # a typed router error (zero-size empty) propagates unwrapped

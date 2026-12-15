@@ -19,6 +19,7 @@ DECLARED = {
     "tomawac": "trid3nt.engines.telemac.bare",
     "mf6_gwf": "trid3nt.engines.modflow.bare",
     "geoclaw": "trid3nt.engines.geoclaw.bare",
+    "openquake": "trid3nt.engines.openquake.bare",
     "epanet": "trid3nt.engines.epanet.bare",
     "pestpp": "trid3nt.engines.pestpp.bare",
     "assimilate": "trid3nt.engines.pestpp.bare",

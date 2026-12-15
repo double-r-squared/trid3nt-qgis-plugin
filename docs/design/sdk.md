@@ -40,6 +40,8 @@ through FloPy, retaining its grid and external files. The fill labels imported v
 with origin `file`. In chat the same entries take staged object URIs. MODFLOW takes a ZIP with
 `mfsim.nam` at its root, so package paths resolve together. `c.model("epanet", inp="net.inp", DURATION="48:00")`
 solves a supplied EPANET network, its stated keywords overriding the file's keyword sections (`docs/design/epanet.md`).
+`c.model("openquake", **job_ini_keywords)` runs an OpenQuake scenario from the engine's own job.ini keywords, `files={...}` carrying the
+rupture and site files a job names (`docs/design/openquake.md`).
 
 To attach a TELEMAC body, supply `coupling=[{"module": "waqtel", "process": process}]` and state its
 keywords on `m.waqtel`. Use `steering` on the body declaration to change its generated steering name,

@@ -1,0 +1,75 @@
+id: usgs.global_vs30
+stac_id: usgs/global-vs30
+types:
+- data_class: soil
+  extent:
+    kind: surface
+    note: global land between 56 S and 84 N at 30 arc-seconds; the ocean is coded 600 and a lake, ice or glacier 601 to 603, never a velocity
+geometry: raster
+units: m/s
+quantity: vs30
+area_independent: null
+resolution_m: 925.0
+vertical_datum: null
+provenance: modelled
+window:
+  series: false
+  latest: '2022-09-28'
+reach_km: null
+footprint:
+- - - -180.0
+    - -56.0
+  - - 180.0
+    - -56.0
+  - - 180.0
+    - 84.0
+  - - -180.0
+    - 84.0
+access:
+  schema_version: v1
+  source_class: global_vs30
+  error_prefix: GLOBAL_VS30
+  input_error_suffix: INPUT_INVALID
+  empty_error_suffix: COVERAGE_GAP
+  shape: raster-cog
+  supports_global_query: false
+  endpoints:
+    data:
+      url: https://apps.usgs.gov/shakemap_geodata/vs30/global_vs30.grd
+  auth:
+    mode: none
+    user_agent: trid3nt/0.1 (Hazard Modeling Agent; https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)
+  params:
+    bbox:
+      type: bbox
+      required: true
+      quantize: round_6dp
+  ingest:
+    access: direct_window
+    round_pixel_window: true
+    nodata_gate: true
+  normalize:
+    crs: EPSG:4326
+    units: m/s
+  output:
+    layer_type: raster
+    ext: tif
+    role: input
+    emit_bbox: true
+    style:
+      kind: continuous
+      ramp: viridis
+      units: m/s
+      scale:
+        policy: fixed
+        range:
+        - 150
+        - 1500
+        transform: linear
+    display_name: USGS global Vs30 (30 arc-second)
+  cache:
+    ttl_class: static-30d
+  payload_estimate:
+    model: bbox_area
+    mb_per_sq_deg: 0.02
+    floor_mb: 0.01

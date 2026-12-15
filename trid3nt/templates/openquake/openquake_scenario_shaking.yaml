@@ -1,0 +1,67 @@
+model: openquake
+values:
+  vs30:
+    find:
+      data_class: soil
+      of: vs30
+      region:
+        ref: extent
+    fetch:
+      source: usgs.global_vs30
+  calculation_mode: scenario
+  Rupture:
+    event_id:
+      ref: event_id
+    plane:
+      ref: plane
+    solution:
+      ref: solution
+  Sites:
+    vs30:
+      ref: vs30
+    extent:
+      ref: extent
+    domain:
+      ref: domain
+  gsim:
+    value: BooreEtAl2014
+    reason: the NGA-West2 ground-motion model for shallow crustal earthquakes in active tectonic regions, which scales shaking by the Vs30 of the site alone; the engine states no default, and a subduction or stable-continent earthquake needs a model of its own, stated by name
+  intensity_measure_types:
+    value:
+    - PGA
+    - PGV
+    - SA(0.3)
+    - SA(1.0)
+    reason: peak acceleration and velocity, which an intensity map is read from, and the 0.3 s and 1.0 s spectral accelerations the short- and long-period shaking of building design is read on
+  truncation_level:
+    value: 0
+    reason: the median ground motion of the model, each site's expected shaking with no random residual drawn; state truncation_level, number_of_ground_motion_fields and a ground_motion_correlation_model for stochastic fields
+  number_of_ground_motion_fields:
+    value: 1
+    reason: a median field has no scatter to sample, so one field is the answer
+  maximum_distance:
+    value: 400
+    reason: the distance in km to which the model of Boore et al. 2014 is published to apply; a site farther from the rupture is not computed
+search:
+  summary: The GROUND SHAKING of one earthquake, as the peak ground acceleration, peak velocity and spectral accelerations at every
+    site of an area, from the earthquake's published rupture and the Vs30 of the ground.
+  routing: 'THE tool for "how hard did the ground shake here in the earthquake", "what was the peak ground acceleration across the
+    county", "map the shaking of this earthquake". OpenQuake scenario: the rupture is built from the ComCat `event_id` (its
+    finite-fault model, else its moment tensor on the nodal `plane` you state) or stated as `rupture_dict`; the ground is the USGS
+    Vs30 over `extent`, a site at each cell of land; the Boore et al. 2014 model gives each site its median shaking. State
+    `event_id` and `extent`.'
+  not_for: a probability of exceeding a shaking level over years (a hazard map), damage or loss to buildings, a subduction or
+    stable-continent earthquake under the default model, tsunami (GeoClaw), liquefaction
+  returns: 'On success the run''s record (a `LayerURI`): one point layer per intensity measure - the mean ground motion at every site,
+    in g for acceleration and cm/s for velocity - with the geometric standard deviation of the fields on each point. On failure a
+    dict with `status="error"` + `error_code`.'
+  queries:
+  - ground shaking map of an earthquake
+  - peak ground acceleration across the county in the earthquake
+  - how strong was the shaking at my site in the earthquake
+  - ShakeMap style ground motion field for a ComCat event
+  - run OpenQuake for a scenario earthquake and map the shaking
+  - spectral acceleration at every site from a rupture and the Vs30 of the ground
+  - what shaking would a magnitude 7 earthquake on this fault cause
+  - ground motion prediction equation scenario with site amplification
+  - map PGA and PGV for the Ridgecrest earthquake

@@ -19,6 +19,8 @@ from trid3nt.engines.epanet.modules.module import (
     module_input_dir as epanet_input_dir)
 from trid3nt.engines.geoclaw.modules.module import (
     module_input_dir as geoclaw_input_dir)
+from trid3nt.engines.openquake.modules.module import (
+    module_input_dir as openquake_input_dir)
 from trid3nt.engines.modflow.modules.module import (
     module_input_dir as modflow_input_dir)
 from trid3nt.engines.pestpp.modules.module import (
@@ -58,7 +60,7 @@ def _carried() -> dict[str, Path]:
     """Every dictionary the system carries, by module name: wherever its wrapper loads its slots from."""
     return {path.stem: directory
             for directory in (module_input_dir(), modflow_input_dir(),
-                              geoclaw_input_dir(), pestpp_input_dir(), epanet_input_dir(),
+                              geoclaw_input_dir(), pestpp_input_dir(), epanet_input_dir(), openquake_input_dir(),
                               settings_input_dir())
             for path in directory.glob("*.json")}
 

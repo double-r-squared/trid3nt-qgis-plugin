@@ -1,0 +1,11 @@
+openquake:
+  summary: Build an OpenQuake earthquake ground-motion model from scratch.
+  routing: Use for a from-zero OpenQuake scenario where the rupture, the sites, the ground-motion model and the intensity measures are
+    specified as the engine's own job.ini keywords. The earthquake shaking template provides prefills.
+  returns: The checked native job and its exported ground-motion fields as point layers.
+  queries:
+  - build an OpenQuake model from scratch
+  - set up a bare OpenQuake scenario by stating the rupture, sites and ground-motion model manually
+  - make a native OpenQuake job.ini with only the engine's own keywords
+  - run the OpenQuake engine on my own rupture and site list
+  - author an OpenQuake scenario calculation from job.ini settings

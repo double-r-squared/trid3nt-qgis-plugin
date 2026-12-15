@@ -30,6 +30,8 @@ def test_bare_telemac_exposes_the_selected_body(tmp_path):
     ("mf6_gwf", ("DIS, DISV or DISU", "IC_STRT", "NPF_K", "TDIS_PERIODDATA", "IMS_OUTER_MAXIMUM")),
     ("epanet", ("inp",)),
     ("geoclaw", ("CLAW_LOWER", "CLAW_UPPER", "CLAW_TFINAL", "TOPO_TOPOFILES")),
+    ("openquake", ("calculation_mode", "gsim", "intensity_measure_types", "truncation_level", "maximum_distance",
+                   "number_of_ground_motion_fields", "rupture_dict")),
     ("pestpp", ("tool", "trial", "files", "parameters", "observations", "templates", "instructions")),
 ])
 def test_each_bare_entry_refuses_the_unstated_inputs(name, required, tmp_path):
