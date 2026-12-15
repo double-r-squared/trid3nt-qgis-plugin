@@ -31,7 +31,7 @@
     "MESH_MAX_NODES": {
       "unit": "nodes",
       "bounds": [
-        1,
+        0,
         1000000000000.0
       ]
     },

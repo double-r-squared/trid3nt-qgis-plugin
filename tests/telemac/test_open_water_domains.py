@@ -1,4 +1,4 @@
-"""The rule a structure face is cut under, and the one number that cuts it.
+"""The rule a cut face is settled under.
 
 Measured on a live acceptance arm that would not solve: a lone solid node inside
 the designated liquid stretch stopped ARTEMIS in FRONT2.
@@ -10,17 +10,13 @@ import numpy as np
 import pytest
 
 
-# -- the structure: ONE number ------------------------------------------------ #
-
-
-@pytest.mark.parametrize("polygon", [False, True])
-def test_land_attached_structure_retains_reflection_nodes(polygon):
+def test_land_attached_structure_retains_reflection_nodes():
     from pyproj import Transformer
     from shapely.geometry import LineString, box, mapping
     from shapely.ops import transform
 
     from trid3nt.engines.telemac.authoring.walked_boundary import (
-        _nodes_near, _segments_utm, _settled_walk, _structure_lines)
+        _cut_rings, _nodes_near, _segments_utm, _settled_walk)
     from trid3nt.engines.telemac.modules.artemis import stamp_boundary_rows
     from trid3nt.inputs.shape import shape
 
@@ -31,11 +27,9 @@ def test_land_attached_structure_retains_reflection_nodes(polygon):
     boundary = water.difference(footprint).exterior
     points = np.asarray(boundary.coords[:-1])
     back = Transformer.from_crs(32618, 4326, always_xy=True).transform
-    structure = transform(back, footprint if polygon else centre)
-    lines, rings = _structure_lines(shape(mapping(structure)))
-    segments = _segments_utm(lines + rings, 32618)
-    tolerance = 1 if polygon else 6
-    near = set(_nodes_near(segments, points, list(range(len(points))), tolerance))
+    structure = transform(back, footprint)
+    segments = _segments_utm(_cut_rings(shape(mapping(structure))), 32618)
+    near = set(_nodes_near(segments, points, list(range(len(points))), 1))
     solid, _ = _settled_walk(list(range(len(points))), near, set())
     assert len(solid) >= 2
     cli = "\n".join(f"0 0 0 {i + 1} {i + 1}" for i in range(len(points)))
@@ -51,9 +45,9 @@ def test_om2d_build_keeps_cut_structure_on_boundary(tmp_path, attached):
     from shapely.geometry import LineString, box, mapping
     from shapely.ops import transform
 
-    from trid3nt.engines.telemac.authoring.walked_boundary import _nodes_near, _segments_utm, _settled_walk
+    from trid3nt.engines.telemac.authoring.walked_boundary import _cut_rings, _nodes_near, _segments_utm, _settled_walk
     from trid3nt.engines.telemac.modules.artemis import stamp_boundary_rows
-    from trid3nt.inputs.domain import difference, domain
+    from trid3nt.inputs.domain import domain
     from trid3nt.inputs.shape import shape
     from trid3nt.inputs.structure import buffer
     from trid3nt.mesh.meshers.om2d_build import op_build
@@ -65,7 +59,8 @@ def test_om2d_build_keeps_cut_structure_on_boundary(tmp_path, attached):
     start = 4000000 if attached else 4000200
     line = transform(back, LineString([(500400, start), (500400, 4000500)]))
     cut = buffer(mapping(line), width_m=100)
-    water = difference(domain(mapping(water)), cut)
+    water = domain({"type": "FeatureCollection", "cut": [f["geometry"] for f in cut["features"]],
+                    "features": [{"type": "Feature", "properties": {}, "geometry": mapping(water)}]})
     path = tmp_path / "domain.geojson"
     path.write_text(json.dumps(water.geometry))
     config = {"bbox": water.bbox, "domain_geojson": str(path), "min_edge_length_m": 40,
@@ -79,10 +74,8 @@ def test_om2d_build_keeps_cut_structure_on_boundary(tmp_path, attached):
     points, cells, _, _ = op_build(config)
     walked = [int(node) for ring in boundary_contours(cells) for node in ring]
     metric = np.column_stack(forward(points[:, 0], points[:, 1]))
-    from trid3nt.engines.telemac.authoring.walked_boundary import _structure_lines
-    lines, _ = _structure_lines(shape(mapping(line)))
-    segments = _segments_utm(lines, 32618)
-    near = set(_nodes_near(segments, metric, walked, 90))
+    segments = _segments_utm(_cut_rings(shape(cut)), 32618)
+    near = set(_nodes_near(segments, metric, walked, 40))
     solid, _ = _settled_walk(walked, near, set())
     assert len(solid) >= 2
     assert len(boundary_contours(cells)) >= (1 if attached else 2)

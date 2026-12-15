@@ -93,8 +93,7 @@ _SETTLED = "settled"
 #: The measurements the workflow takes of this question's world, by the KIND a composite asks for: the runner and the stage
 #: it is taken at (before meshing, before the settle, as the settle, or against the settled run).
 _MEASURES: Mapping[str, tuple[str, str, str]] = MappingProxyType({
-    "footprint": ("trid3nt.inputs.structure.buffer", "prep", "world"),
-    "transect": ("trid3nt.inputs.structure.transect", "prep", "world"),
+    "transect": (f"{_TELEMAC}.authoring.walked_boundary.transect", "prep", "world"),
     "rating": (f"{_TELEMAC}.authoring.rating_curve.settle_outlet_rating",
                "author", "produce"),
     "harbour": (f"{_TELEMAC}.authoring.walked_boundary.settle_harbour",
@@ -159,11 +158,13 @@ def _names(value: Any) -> list[str]:
 
 
 async def _read_named(env: Any, value: Any) -> Any:
-    """A ``reads`` mapping with every name replaced by what the run holds."""
+    """A ``reads`` mapping with every name replaced by what the run holds; a domain reads as the areas cut out of it, none as ``None``."""
+    from trid3nt.inputs.domain import Domain
     from trid3nt.runtime.fill import read
 
     if isinstance(value, str):
-        return await read(env, value)
+        held = await read(env, value)
+        return held.cut_features if isinstance(held, Domain) else held
     if isinstance(value, Mapping):
         return {key: await _read_named(env, item) for key, item in value.items()}
     return value
@@ -557,10 +558,6 @@ class TelemacWorkflow(Workflow):
 
         run.update(stated(steering=self.steering, keywords=keywords))
         await measure("world")
-        if run.get("footprint") is not None and "mesh" not in run:
-            from trid3nt.inputs.domain import difference
-
-            run[domain] = difference(await read(env, domain), run["footprint"])
         mesh = recipe if recipe is not None else self._mesh(domain, slots)
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:

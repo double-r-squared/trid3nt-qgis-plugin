@@ -92,13 +92,13 @@
       "shape": "",
       "size": 1,
       "unbounded": false,
-      "help": "The most nodes a mesh build may be estimated to hold before it refuses by name, in AUTO and user-gated alike. The default is an operational time budget, not physics: om2d on this box built 26k nodes in 15 s, 104k in 99 s and 289k in 436 s, so a five-minute build is about 200k nodes, and the estimate runs about a third above what is built.",
+      "help": "OFF by default (0): no node cap, so a mesh with no stated edge takes the finest cell of the data under it and a stated edge is never refused for size; a long build is cancelled like any other run. Set, the most nodes a mesh build may be estimated to hold before it refuses by name, in AUTO and user-gated alike, and an unstated edge becomes the finest that fits it.",
       "rubrique": [
         "mesh"
       ],
       "is_file": false,
       "mandatory": false,
-      "default": 250000,
+      "default": 0,
       "source": "TRID3NT engineering default."
     },
     {

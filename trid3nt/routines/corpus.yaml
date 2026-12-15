@@ -52,6 +52,13 @@ grid_points:
   - count and total point reports per grid cell
   - rasterize points by adding their values into the cell that holds them
 
+cut:
+  - cut the breakwater out of the harbour water
+  - take this island out of the domain
+  - remove the pier footprint from the water polygon
+  - subtract these polygons from the coastline domain before meshing
+  - a solid structure standing in the water is not part of the domain
+
 join_by_key:
   - join a table of values onto features by a shared id
   - attach the streamflow of each reach to the reach geometry by its comid

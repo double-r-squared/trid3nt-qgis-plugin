@@ -35,13 +35,13 @@ _CELLS = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int64)
 def test_unresolved_parts_islands_and_attached_cuts_are_counted(tmp_path):
     from shapely.geometry import Polygon, box, mapping
     from shapely.ops import unary_union
-    from trid3nt.inputs.domain import difference, domain
+    from trid3nt.inputs.domain import domain
     from trid3nt.mesh.meshers.om2d_build import _dropped_polygons
 
     water = Polygon([(0, 0), (10, 0), (10, 10), (0, 10)],
                     holes=[[(3, 3), (3.2, 3), (3.2, 3.2), (3, 3.2), (3, 3)]])
     water = unary_union([water, box(12, 0, 12.2, 0.2)])
-    value = difference(domain(mapping(water)), mapping(box(4, -1, 4.2, 3)))
+    value = domain({**mapping(water), "cut": [mapping(box(4, -1, 4.2, 3))]})
     path = tmp_path / "domain.geojson"
     path.write_text(json.dumps({"type": "GeometryCollection", "geometries": [value.geometry],
                                 "mesh_cuts": value.cuts}))

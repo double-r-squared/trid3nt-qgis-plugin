@@ -12,7 +12,7 @@ Module `artemis`.
 
 ## [`artemis_harbor_agitation`](artemis_harbor_agitation.md)
 
-The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a declared structure or free-field.
+The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind what is cut out of its water, or free-field.
 
 Module `artemis`.
 

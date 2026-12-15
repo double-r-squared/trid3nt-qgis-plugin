@@ -70,17 +70,14 @@ def _placements(values: Mapping[str, Any]) -> dict[str, Measured | Placed]:
     A point source enters at the ``release`` point, wet in the run it continues; an outlet rating reads the infiltration's land cover and the storm's rain."""
     found: dict[str, Measured | Placed] = {}
     if values.get("incident_wave"):
-        found["footprint"] = Measured("footprint", kind="footprint",
-            reads={"value": "structure", "width_m": "barrier_width_m"},
-            asked={"asked": "the structure this question asks about", "code": "ARTEMIS_STRUCTURE_INVALID"})
         found["settled"] = Measured("settled", kind="harbour",
-            reads={"structure": "structure", "structure_width_m": "barrier_width_m",
+            reads={"cuts": "domain",
                    "wave_period_s": "WAVE_PERIOD", "wave_height_m": "wave_height_m",
                    "wave_direction_deg": "DIRECTION_OF_WAVE_PROPAGATION", "reflection_coef": "reflection_coef",
                    "open_depth_threshold_m": "open_depth_threshold_m"},
             asked={"result_basename": values.get("RESULTS_FILE"), "deck": values["_workflow_name"]})
         found["transect"] = Measured("transect", kind="transect",
-            reads={"value": "structure", "bearing_deg": "DIRECTION_OF_WAVE_PROPAGATION",
+            reads={"value": "domain", "bearing_deg": "DIRECTION_OF_WAVE_PROPAGATION",
                    "length_m": "transect_length_m"},
             asked={"convention": "trig", "code": "ARTEMIS_STRUCTURE_INVALID"})
     if values.get("sources"):
@@ -118,7 +115,7 @@ class BareTelemacWorkflow(BareWorkflow):
         if body.MODULE != "telemac2d":
             if body.MODULE not in {"artemis", "tomawac", "telemac3d"}:
                 return None
-            names = {"artemis": ("wave_height_m", "reflection_coef", "barrier_width_m", "transect_length_m", "open_depth_threshold_m"),
+            names = {"artemis": ("wave_height_m", "reflection_coef", "transect_length_m", "open_depth_threshold_m"),
                      "tomawac": ("seed", "open_depth_threshold_m"),
                      "telemac3d": ("seed", "warm_temp_c", "cold_temp_c", "thermocline_depth_m")}[body.MODULE]
             held = tuple(Input(name=name).stated() if name in {"seed", "reflection_coef"} else Input(name=name) for name in names)
@@ -129,7 +126,7 @@ class BareTelemacWorkflow(BareWorkflow):
             return Interface(TelemacWorkflow, body, (*rows, Input(EXTENT, name="extent"),
                 Input(DOMAIN, name="domain"), Input(BED, name="bed"), Input(LEVEL, name="level"),
                 Input(WAVE, name="wave"), Input(OBSERVE, name="observe"),
-                Input(name="structure", geometry="polyline").stated(), EVENT_TIME, _SUPPLIED_MESH),
+                EVENT_TIME, _SUPPLIED_MESH),
                 _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY,
                 sensitivity_lever="NUMBER_OF_HORIZONTAL_LEVELS" if body.MODULE == "telemac3d" else "mesh_resolution_m")
         defaults = hydrate((

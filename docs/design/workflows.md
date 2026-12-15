@@ -247,13 +247,13 @@ conditional primitive, only the seams the parts already ride. A coupled body
 whose `given` inputs all hold nothing states nothing (an unstated decaying
 substance leaves the dye conservative); a world measurement (`Measured`) whose
 `value` input holds nothing is not taken, and what is set on it is not composed
-either - the profile read `along` it. A stated harbour structure is buffered
-when it is a line, then subtracted from the water domain before meshing. Its
-outline is shoreline and its boundary nodes carry the stated reflection. An
-unstated structure leaves the harbour free-field: no cut, reflecting face or
-transect. A value whose meaning is the part's - a structure's
-reflection coefficient - is stated with that part and only with it, and the
-author that reads both refuses either alone by name. Composing a part from an
+either - the profile read `along` it. A harbour has no structure slot: what stands in the water is cut out of the
+domain line (`m.domain = <water>.pipe(cut, breakwater)`, the breakwater a polygon, a line widened with
+`.pipe(buffer, width_m=...)`), and the domain records each part cut. The mesh meshes the domain, so a cut's outline is
+shoreline; ARTEMIS reads its reflecting faces and the transect centre from the domain's recorded cuts. A domain with no
+cut is the free field: no reflecting face and no transect. A value whose meaning is the part's - the
+reflection coefficient of the cuts - is stated with that part and only with it, and the author that reads both
+refuses either alone by name. Composing a part from an
 ad hoc script that edits the composition, beyond the parts a template declares,
 is a stated requirement no seam carries yet.
 
@@ -1173,7 +1173,7 @@ Solve
 - The executor imports no engine; workers import no product package; readers import no worker code; a result format has one parser, the engine's.
 - One typed check stands between the authored run directory and the image: every steering-named file present, boundary file matching the geometry walk, every liquid face carrying a value, series covering the window, bed whole.
 - A reach outflow stage is the normal depth for the discharge the same run prescribes. A catchment outlet holds a derived stage-discharge curve.
-- One declared half-width defines a structure's cut and the deck's solid; two numbers are never stated.
+- A cut is a polygon stated on the domain line; the reflecting faces and the transect are read from the domain's recorded cuts, so no second statement of the structure exists.
 - A dredge cuts only what the stock under the fairway holds.
 - A boundary states itself twice, as the code quad per node and as a prescribed value at its number; the two always agree.
 

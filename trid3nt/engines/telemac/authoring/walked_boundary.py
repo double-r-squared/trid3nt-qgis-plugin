@@ -7,6 +7,7 @@ column measured off it, so the incident wave prescribes only where the sea reach
 from __future__ import annotations
 
 import asyncio
+import math
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -23,7 +24,7 @@ from .accepted_mesh import (
     topology_of,
 )
 
-__all__ = ["settle_harbour"]
+__all__ = ["settle_harbour", "transect"]
 
 def _harbour_mesh_missing(message: str) -> Exception:
     return TelemacError(message, error_code="ARTEMIS_MESH_NOT_ACCEPTED")
@@ -97,37 +98,32 @@ def _segments_utm(polylines: Sequence[Any], utm_epsg: int) -> list[list[float]]:
     return out
 
 
-def _structure_lines(drawn: Any) -> tuple[list, list]:
-    """Read line structures and polygon boundaries in the same coordinates."""
+def _cut_rings(drawn: Any) -> list:
+    """The rings of the cut polygons, as coordinate lists."""
     from trid3nt.inputs.geometry import flatten_geometries
 
-    lines, rings = [], []
+    rings = []
     for geometry in flatten_geometries(drawn.features):
         kind, coords = geometry.get("type"), geometry.get("coordinates")
-        if kind == "LineString":
-            lines.append(coords)
-        elif kind == "MultiLineString":
-            lines.extend(coords)
-        elif kind == "Polygon":
+        if kind == "Polygon":
             rings.extend(coords)
         elif kind == "MultiPolygon":
             rings.extend(ring for polygon in coords for ring in polygon)
-    return ([line for line in lines if len(line) >= 2],
-            [ring for ring in rings if len(ring) >= 2])
+    return [ring for ring in rings if len(ring) >= 2]
 
 
-def _refuse_unpaired_reflection(structure: Any, reflection_coef: Any) -> None:
-    if structure is not None and reflection_coef is None:
+def _refuse_unpaired_reflection(cuts: Any, reflection_coef: Any) -> None:
+    if cuts is not None and reflection_coef is None:
         raise TelemacError(
-            "the structure is stated and its reflection coefficient is not: "
-            "state reflection_coef, the fraction of the incident energy its "
+            "the domain has cuts and their reflection coefficient is not stated: "
+            "state reflection_coef, the fraction of the incident energy their "
             "faces reflect - it is never defaulted.",
             error_code="ARTEMIS_REFLECTION_UNSTATED")
-    if structure is None and reflection_coef is not None:
+    if cuts is None and reflection_coef is not None:
         raise TelemacError(
-            f"reflection_coef={reflection_coef!r} is stated with no structure: "
-            "with no structure the field is free and nothing reflects. State the "
-            "structure, or drop the coefficient.",
+            f"reflection_coef={reflection_coef!r} is stated with no cut in the domain: "
+            "with nothing cut the field is free and nothing reflects. Cut the "
+            "structure out of the domain, or drop the coefficient.",
             error_code="ARTEMIS_REFLECTION_UNPAIRED")
 
 
@@ -135,8 +131,7 @@ async def settle_harbour(
     *,
     mesh: dict[str, Any],
     files: dict[str, Any],
-    structure: Any = None,
-    structure_width_m: float,
+    cuts: Any = None,
     wave_period_s: float,
     wave_height_m: float,
     wave_direction_deg: float,
@@ -147,11 +142,11 @@ async def settle_harbour(
 ) -> dict[str, Any]:
     """What the accepted harbour mesh measures -> what the harbour sheet reads.
 
-    A mesh naming no liquid boundary refuses; with no structure the field is free.
+    A mesh naming no liquid boundary refuses; with nothing cut out of the domain the field is free.
     """
     from trid3nt.inputs.shape import shape
 
-    _refuse_unpaired_reflection(structure, reflection_coef)
+    _refuse_unpaired_reflection(cuts, reflection_coef)
 
     facts = mesh_facts(mesh, missing=_harbour_mesh_missing)
     utm_epsg = int(facts["utm_epsg"])
@@ -165,23 +160,17 @@ async def settle_harbour(
         mesh_nodes, mesh, missing=_harbour_mesh_missing)
 
     drawn = await asyncio.to_thread(
-        shape, structure, label="structure", code="ARTEMIS_STRUCTURE_INVALID")
-    polylines, rings = _structure_lines(drawn) if drawn is not None else ([], [])
-    if drawn is not None and not (polylines or rings):
-        raise TelemacError("The structure carries no line or polygon boundary.",
+        shape, cuts, label="cut", code="ARTEMIS_STRUCTURE_INVALID")
+    rings = _cut_rings(drawn) if drawn is not None else []
+    if drawn is not None and not rings:
+        raise TelemacError("The cuts carry no polygon boundary.",
                            error_code="ARTEMIS_STRUCTURE_INVALID")
-    segments = await asyncio.to_thread(
-        _segments_utm, polylines, utm_epsg) if polylines else []
     ring_segments = await asyncio.to_thread(
         _segments_utm, rings, utm_epsg) if rings else []
-    # A line footprint is the centreline buffered by half the declared width. Boundary nodes are
-    # measured against that outline plus the mesh's own edge:
-    # relaxation places nodes on a locked outline only to within the edge (e.g. one population at 9-11 m
-    # off a 20 m structure), so an exact-equality cut would split it. A structure face wins a contested
-    # node: an incident-wave barrier would radiate the sheltering away from the lee.
-    band_m = float(structure_width_m) / 2.0 + float(facts["mesh_size_m"])
-    on_structure = set(_nodes_near(segments, points_utm, boundary_nodes, band_m))
-    on_structure.update(_nodes_near(ring_segments, points_utm, boundary_nodes, float(facts["mesh_size_m"])))
+    # Relaxation places nodes on a locked outline only to within the mesh's own edge (e.g. one
+    # population at 9-11 m off a 20 m structure), so the cut's outline is measured with that band.
+    # A cut face wins a contested node: an incident-wave barrier would radiate the sheltering away from the lee.
+    on_structure = set(_nodes_near(ring_segments, points_utm, boundary_nodes, float(facts["mesh_size_m"])))
     structure_nodes, open_nodes = _settled_walk(
         boundary_nodes, on_structure, set(open_nodes) - on_structure)
 
@@ -191,9 +180,9 @@ async def settle_harbour(
         f"harbour boundary: {len(boundary_nodes)} boundary nodes, "
         f"{len(open_nodes)} of them the designated liquid edge the "
         f"{wave_height_m:g} m incident wave enters through, "
-        + (f"{len(structure_nodes)} standing on the {structure_width_m:g} m "
-           f"structure footprint and reflecting {reflection_coef:g} of it"
-           if structure is not None else "no structure stated, so the field "
+        + (f"{len(structure_nodes)} standing on the cut outline "
+           f"and reflecting {reflection_coef:g} of it"
+           if cuts is not None else "nothing cut from the domain, so the field "
            "is free")
         + f"; every other face is the absorbing shore. {topology['states']}.")
     return {
@@ -203,7 +192,7 @@ async def settle_harbour(
         "cli_text": cli_text,
         "open_nodes": open_nodes,
         "structure_nodes": structure_nodes,
-        "structure_segments": [[float(v) for v in seg] for seg in segments + ring_segments],
+        "structure_segments": [[float(v) for v in seg] for seg in ring_segments],
         "boundary_nodes": len(boundary_nodes),
         "open_boundary_nodes": len(open_nodes),
         "structure_boundary_nodes": len(structure_nodes),
@@ -227,3 +216,56 @@ async def settle_harbour(
             "result_slf": result_basename,
             "bed_source": facts["bed_source"]},
     }
+
+
+#: The two ways a direction is stated: a compass bearing clockwise from north, or
+#: a trigonometric angle counter-clockwise from east, which is the convention a
+#: wave propagation direction is written in.
+_CONVENTIONS = ("compass", "trig")
+
+
+def transect(value: Any, *, bearing_deg: Any, length_m: Any,
+             convention: str = "trig", label: str = "transect",
+             code: str = "ARTEMIS_STRUCTURE_INVALID") -> dict[str, Any]:
+    """THE LINE a reading across the cut areas is taken along: through their
+    centroid, along a stated direction, half its length each way.
+
+    Laid in the cuts' own UTM zone, so the length is metres on the ground."""
+    from pyproj import Transformer
+    from shapely.geometry import shape as _shape
+    from shapely.ops import unary_union
+
+    from trid3nt.inputs.geometry import flatten_geometries, utm_epsg_for
+    from trid3nt.inputs.shape import shape
+
+    drawn = shape(value, label=label, code=code)
+    geometries = [] if drawn is None else [
+        _shape(g) for g in flatten_geometries(drawn.features)]
+    geometries = [g for g in geometries if g is not None and not g.is_empty]
+    if not geometries:
+        raise TelemacError(
+            f"the cuts {value!r} carry no geometry, so there is nothing to centre a transect on.",
+            error_code=code)
+    if convention not in _CONVENTIONS:
+        raise TelemacError(
+            f"convention must be one of {list(_CONVENTIONS)}; got {convention!r}.", error_code=code)
+    try:
+        length = float(length_m)
+    except (TypeError, ValueError):
+        length = 0.0
+    if length <= 0.0:
+        raise TelemacError(
+            f"the transect is a length on the ground; got length_m={length_m!r}.", error_code=code)
+    angle = math.radians(float(bearing_deg))
+    east, north = ((math.sin(angle), math.cos(angle)) if convention == "compass"
+                   else (math.cos(angle), math.sin(angle)))
+    centre = unary_union(geometries).centroid
+    epsg = utm_epsg_for(float(centre.x), float(centre.y))
+    forward = Transformer.from_crs(4326, epsg, always_xy=True)
+    back = Transformer.from_crs(epsg, 4326, always_xy=True)
+    cx, cy = forward.transform(float(centre.x), float(centre.y))
+    half = length / 2.0
+    ends = [back.transform(cx - half * east, cy - half * north),
+            back.transform(cx + half * east, cy + half * north)]
+    return {"type": "LineString",
+            "coordinates": [[float(x), float(y)] for x, y in ends]}

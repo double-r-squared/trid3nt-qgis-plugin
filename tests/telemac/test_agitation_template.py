@@ -1,10 +1,8 @@
-"""The harbour template's world is SLOTS: a domain, a bed and a structure.
+"""The harbour template's world is SLOTS: a domain and a bed.
 
 Nothing here is about the wave. What is pinned is how the water it solves over
 is stated - outlined, or cut out of a box with the mapped coastline - that the
-bed it prefers can be superseded by what a user surveyed, and that the one piece
-of geometry work it needs is the shared structure ingestion rather than a
-function of its own."""
+bed it prefers can be superseded by what a user surveyed."""
 
 from __future__ import annotations
 
@@ -106,7 +104,7 @@ def test_the_template_declares_no_domain_twin():
                               "reach_length_km"})
 
 
-@pytest.mark.parametrize("name", ["extent", "domain", "bed", "structure"])
+@pytest.mark.parametrize("name", ["extent", "domain", "bed"])
 def test_every_slot_reaches_the_wire(name: str):
     """A slot the caller cannot name is a slot only a fetcher can fill."""
     import inspect

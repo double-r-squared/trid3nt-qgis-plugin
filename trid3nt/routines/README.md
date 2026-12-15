@@ -12,6 +12,7 @@ offset to `to_datum` where the source does not publish one. Every refusal is an 
 | `_raster_layers.py` | The two-band coverage raster: read, stage, write, label and the source bands, and what a grid measures of itself. |
 | `condition_dem.py` | `condition_dem` - the DEM with pits, depressions and flats filled on its own grid. |
 | `corpus.yaml` | The routing queries for the operations registered here. |
+| `cut.py` | `cut` - area removed from a layer: the polygons stated as cuts on it, which a domain made from it subtracts and records. |
 | `delineate_watershed.py` | `delineate_watershed` - the basin and outlet traced from the cell holding the stated point, never moved. |
 | `drop_minor_divergences.py` | `drop_minor_divergences` - the flowline network without its braided side channels. |
 | `interpolate_surface.py` | `interpolate_surface` - the holes of a coverage raster filled by interpolation. |

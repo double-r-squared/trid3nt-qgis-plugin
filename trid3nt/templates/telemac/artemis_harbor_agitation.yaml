@@ -12,7 +12,6 @@ values:
     find:
       data_class: bathymetry
   mesh_grade: 0.2
-  barrier_width_m: 20.0
   transect_length_m: 1500.0
   open_depth_threshold_m: -12.0
   mesh:
@@ -39,7 +38,7 @@ values:
         ref: wave_height_m
       reflection_coef:
         ref: reflection_coef
-  review_title: Review the incident wave, the structure and the mesh
+  review_title: Review the incident wave, the cuts and the mesh
 outputs:
   reads:
   - chart:
@@ -54,19 +53,19 @@ outputs:
   - - agitation_coefficient
     - peak
 search:
-  summary: The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a declared structure or free-field.
+  summary: The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind what is cut out of its water, or free-field.
   routing: 'THE tool for "does this breakwater shelter the berths", "how much does swell amplify inside this harbour",
     "wave agitation / tranquility in the basin". ARTEMIS phase-RESOLVING elliptic mild-slope (Berkhoff) over a mesh
-    cut from the real shoreline, the structure joined to the land and the seaward stretches open: fringes and standing
-    waves are the answer, not an average. Wave: `WAVE PERIOD` 8 s, `DIRECTION OF WAVE PROPAGATION` 90 deg (trig
-    from +x) - set either by name. `structure=` a breakwater layer (`openstreetmap.features`) or a drawn line, with
-    its `reflection_coef`; leave both out for the free field. Give `domain=` the water as an outline or a polygon
-    layer, or `extent=` a rectangle the coastline cuts into water.'
+    cut from the real shoreline, what is cut out of the water joined to the land and the seaward stretches open: fringes
+    and standing waves are the answer, not an average. Wave: `WAVE PERIOD` 8 s, `DIRECTION OF WAVE PROPAGATION` 90 deg
+    (trig from +x) - set either by name. Cut a breakwater out of the domain, `.pipe(cut, breakwater)` with its
+    `reflection_coef`; cut nothing for the free field. `domain=` the water outline or polygon layer, or `extent=` a
+    rectangle the coastline cuts into water.'
   not_for: the offshore SEA STATE or fetch-limited wind-wave growth; coastal storm-tide flooding; a tracer released
     into a river channel
   returns: 'On success the run''s record (a `LayerURI`): every variable its module wrote, styled on one mesh layer,
     animated where it varies, the derived agitation coefficient Kd = Hs/H0 among them, plus the Kd profile through
-    a stated structure charted. The Kd field peaks on a standing wave against the domain''s own open boundary as
+    the cut areas charted. The Kd field peaks on a standing wave against the domain''s own open boundary as
     often as inside the harbour, so read the transect chart and the field behind the structure. On failure a dict
     with `status="error"` + `error_code`.'
   queries:

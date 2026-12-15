@@ -253,8 +253,7 @@ def test_wave_declarations_keep_their_staged_names_and_vertical_sensitivity():
         workflow = get(name).fn.workflow
         assert workflow.template.STEERING_FILE == filename
     harbour = get("artemis_harbor_agitation").fn.workflow
-    assert {m.name for m in harbour._declared(Measured)} == {"footprint", "settled", "transect"}
-    assert harbour.input("structure").stated_only
+    assert {m.name for m in harbour._declared(Measured)} == {"settled", "transect"}
     vertical = get("telemac3d_stratified_flow").fn.workflow
     assert vertical.sensitivity.lever == "NUMBER_OF_HORIZONTAL_LEVELS"
     assert vertical.template.STEERING.ASSERTED["ED_RESULT_FILE"] == "res2d_basin.slf"

@@ -18,7 +18,7 @@ from .boundary import RUN_TYPES, WALL, BoundaryRun, boundary_runs
 from .geometry import flatten_geometries, read_geometry_doc, source_uri
 from .user_input import EmptyResultError, UserInputError, lonlat_bbox, polygon_ring
 
-__all__ = ["REACH_FETCH", "Domain", "above_on", "difference", "domain", "domain_ring", "flowline_ids", "kind_under",
+__all__ = ["REACH_FETCH", "Domain", "above_on", "domain", "domain_ring", "flowline_ids", "kind_under",
            "measured_footprint", "needs_beside", "place_kind", "walked_bbox"]
 
 logger = logging.getLogger("trid3nt.inputs.domain")
@@ -103,6 +103,12 @@ class Domain:
             xs += [float(v[0]) for v in ring]
             ys += [float(v[1]) for v in ring]
         return (min(xs), min(ys), max(xs), max(ys))
+
+    @property
+    def cut_features(self) -> dict[str, Any] | None:
+        """The parts cut out of this domain as one collection, or ``None`` where nothing was cut."""
+        return ({"type": "FeatureCollection", "features": [
+            {"type": "Feature", "properties": {}, "geometry": dict(g)} for g in self.cuts]} if self.cuts else None)
 
     def as_feature_collection(self) -> dict[str, Any]:
         """This domain as the one collection every geometry reader opens.
@@ -261,17 +267,19 @@ def domain(value: Any, *, label: str = "domain", code: str = _CODE,
     return Domain(_closed(ring or []))
 
 
-def difference(value: Domain, cut: Any) -> Domain:
-    """Subtract polygon geometry from a domain, preserving its named boundary runs."""
+def _cut(value: Domain, areas: Any) -> Domain:
+    """The domain minus the areas a ``cut`` step stated, each part removed from the water recorded on ``cuts``."""
     from shapely.geometry import mapping, shape as as_shape
     from shapely.ops import unary_union
 
-    shapes = [as_shape(g) for g in flatten_geometries(cut)]
+    if not areas:
+        return value
+    shapes = [as_shape(g) for g in flatten_geometries({"type": "GeometryCollection", "geometries": list(areas)})]
     original = as_shape(value.geometry)
     removed = original.intersection(unary_union(shapes))
     result = original.difference(removed)
     if result.is_empty or result.geom_type not in ("Polygon", "MultiPolygon"):
-        raise UserInputError("The difference leaves no polygon domain.", code=_CODE)
+        raise UserInputError("The cut leaves no polygon domain.", code=_CODE)
     cuts = tuple(mapping(part) for part in getattr(removed, "geoms", [removed])
                  if part.geom_type == "Polygon" and not part.is_empty)
     return replace(value, geometry=mapping(result), uri=None, cuts=(*value.cuts, *cuts))
@@ -323,7 +331,15 @@ def _rings(geometry: Mapping[str, Any]) -> list[list[Any]]:
 def _carried_by(doc: Any, name: str | None, uri: str | None,
                 stated: tuple[BoundaryRun, ...], extent: Any, label: str,
                 code: str, window: Any = None) -> Domain:
-    """The domain one document carries; a document of LINES is a land-water edge cut against ``extent``."""
+    """The domain one document carries, less the areas its ``cut`` member states."""
+    return _cut(_closed_by(doc, name, uri, stated, extent, label, code, window),
+                doc.get("cut") if isinstance(doc, Mapping) else None)
+
+
+def _closed_by(doc: Any, name: str | None, uri: str | None,
+               stated: tuple[BoundaryRun, ...], extent: Any, label: str,
+               code: str, window: Any = None) -> Domain:
+    """The domain one document closes; a document of LINES is a land-water edge cut against ``extent``."""
     geometries = list(flatten_geometries(read_geometry_doc(doc)))
     polygons = [g for g in geometries
                 if str(g.get("type")) in ("Polygon", "MultiPolygon")]

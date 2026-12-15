@@ -2,7 +2,7 @@
 
 # `artemis_harbor_agitation`
 
-The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a declared structure or free-field.
+The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind what is cut out of its water, or free-field.
 
 |  |  |
 |---|---|
@@ -17,7 +17,6 @@ The WAVE AGITATION (Kd = Hs/H0) inside a harbour, marina or basin, behind a decl
 | `extent` | supplied by the caller | a rectangle layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
 | `domain` | matched on a need for hydrography | the closed polygon this run solves over, as a uri, a layer name or a drawn shape; unfilled, the run matches a source of hydrography. | - |
 | `bed` | matched on a need for bathymetry | what the domain's nodes carry for elevation: a DEM, a bathymetry or survey raster, or a depth in metres below the free surface; unfilled, the run matches a source of bathymetry. | - |
-| `structure` | supplied by the caller | a polyline layer you supply, as a uri or a layer name; required - the template names no source for it. | - |
 | `mesh` | supplied by the caller | a mesh this case already built, as its uri or its layer name, solved on in place of the one the run would build; the user may state one; unstated, the run builds its own. | - |
 
 ## The inputs
@@ -27,9 +26,8 @@ The values the template declares. `desc` is what the model reads when it fills o
 | input | units | default | desc |
 |---|---|---|---|
 | `wave_height_m` | m | required | Incident wave height H0 on the designated liquid boundary; Kd is measured against it, so it sets the scale of every narrated height |
-| `reflection_coef` | - | optional | The declared structure's reflection coefficient: 1 fully reflecting (a vertical quay), 0 fully absorbing (a rubble slope). Stated with a structure and only with one; every other solid face is the absorbing shore |
-| `barrier_width_m` | m | 20.0 | The width the mapped structure centreline is cut at; a survey maps a mound as a line and a line removes no water from the domain |
-| `transect_length_m` | m | 1500.0 | The whole length of the transect the agitation is read along: a straight line through the structure's centroid along the incident wave direction, half of it on the exposed side and half in the lee |
+| `reflection_coef` | - | optional | The reflection coefficient of every area cut out of the domain: 1 fully reflecting (a vertical quay), 0 fully absorbing (a rubble slope). Stated with a cut and only with one; every other solid face is the absorbing shore |
+| `transect_length_m` | m | 1500.0 | The whole length of the transect the agitation is read along: a straight line through the centroid of the cut areas along the incident wave direction, half of it on the exposed side and half in the lee |
 | `open_depth_threshold_m` | m | -12.0 | How deep a boundary stretch must reach for it to be designated the OPEN edge the incident wave enters through; every stretch that reaches it opens |
 | `mesh_grade` | - | 0.2 | Mesh gradation: how fast the edge may grow from the structure band out to the open approach |
 | `mesh_resolution_m` | m | optional | Finest triangle edge, used at the shoreline and around the structure. THE granularity lever: a phase-resolving solve needs several nodes per WAVELENGTH and Kd peaks inside a diffraction fringe, so a coarse mesh reads the peaks low |

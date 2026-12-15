@@ -1,9 +1,9 @@
-"""The harbour template with and without a structure.
+"""The harbour template with and without a cut in its domain.
 
-Stated, the structure is punched out of the mesh, read along a transect and
-reflects the coefficient stated with it; unstated, the basin is solved
-free-field - no obstacle op, no transect, no reflecting face - and a
-coefficient stated with no structure, or a structure with none, refuses."""
+A domain with cuts reads a transect through them and reflects the coefficient
+stated with it; a domain with none is solved free-field - no transect, no
+reflecting face - and a coefficient stated with nothing cut, or a cut with no
+coefficient, refuses."""
 
 from __future__ import annotations
 
@@ -27,11 +27,11 @@ _CLI = ("2 2 2 0.0 0.0 0.0 0.0 2 0.0 0.0 0.0 1 1\n"
         "2 2 2 0.0 0.0 0.0 0.0 2 0.0 0.0 0.0 3 3\n")
 
 
-def test_the_structure_and_its_reflection_are_stated_or_not():
+def test_the_reflection_is_stated_or_not_and_no_structure_slot_exists():
     workflow = _workflow()
-    for name in ("structure", "reflection_coef"):
-        row = workflow.input(name)
-        assert row.stated_only is True and row.required is False, name
+    row = workflow.input("reflection_coef")
+    assert row.stated_only is True and row.required is False
+    assert "structure" not in {row.name for row in workflow.inputs}
 
 
 def test_a_free_field_boundary_reflects_nothing():
@@ -53,17 +53,17 @@ def test_structure_faces_with_no_stated_reflection_refuse():
                             height_m=2.0, reflection_coef=None)
 
 
-@pytest.mark.parametrize(("structure", "reflection", "code"), [
-    ([[0.0, 0.0], [0.001, 0.0]], None, "ARTEMIS_REFLECTION_UNSTATED"),
+@pytest.mark.parametrize(("cuts", "reflection", "code"), [
+    ({"type": "FeatureCollection", "features": []}, None, "ARTEMIS_REFLECTION_UNSTATED"),
     (None, 0.5, "ARTEMIS_REFLECTION_UNPAIRED")])
-def test_a_reflection_without_its_structure_or_the_reverse_refuses(
-        structure, reflection, code):
+def test_a_reflection_without_its_cut_or_the_reverse_refuses(
+        cuts, reflection, code):
     from trid3nt.engines.telemac.authoring.walked_boundary import (
         settle_harbour)
 
     with pytest.raises(TelemacError) as caught:
         asyncio.run(settle_harbour(
-            mesh={}, files={}, structure=structure, structure_width_m=20.0,
+            mesh={}, files={}, cuts=cuts,
             wave_period_s=8.0, wave_height_m=1.0, wave_direction_deg=90.0,
             reflection_coef=reflection, result_basename="res.slf",
             deck="artemis_harbor_agitation", open_depth_threshold_m=-12.0))
@@ -77,12 +77,12 @@ def _recipe(untaken):
 
     env = SimpleNamespace(data={}, run={
         "domain": "domain-uri", "mesh_resolution_m": None, "mesh_grade": 0.2,
-        "bed": "bed-uri", "footprint": None if untaken else {"type": "x"},
+        "bed": "bed-uri",
         "open_depth_threshold_m": -12.0})
     return asyncio.run(_workflow()._recipe(env, MESH, untaken))
 
 
 def test_the_coast_recipe_has_no_structure_op():
     with_structure = [op["op"] for op in _recipe(set())["ops"]]
-    free_field = [op["op"] for op in _recipe({"footprint"})["ops"]]
+    free_field = [op["op"] for op in _recipe({"transect"})["ops"]]
     assert free_field == with_structure

@@ -116,9 +116,12 @@ def test_raising_the_setting_lets_the_same_ask_through(tmp_path):
         settings.reset_run(token)
 
 
-def test_the_default_refuses_a_mesh_far_past_it(tmp_path):
-    with pytest.raises(MeshToolError, match="MESH_MAX_NODES"):
-        _session(tmp_path, resolution_m=0.5).mesh
+def test_the_default_caps_no_mesh_size():
+    """MESH_MAX_NODES is OFF by default: a stated edge far finer than any budget is taken as stated, not refused."""
+    from trid3nt.mesh.inputs import finest_edge
+
+    edge, _ = finest_edge(0.5, (), (-122.68, 45.51, -122.66, 45.52))
+    assert edge == 0.5
 
 
 def _bed_session(tmp_path, cell_deg, **stated):

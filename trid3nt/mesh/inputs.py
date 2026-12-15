@@ -80,7 +80,8 @@ def finest_edge(stated: Any, ops: Iterable[Any],
     budget = float(setting("SOLVE_BUDGET_S")) if solve is not None else 0.0
     if budget <= 0.0:
         solve = budget = None
-    fit_nodes = _edge_for_nodes(limit, area)
+    # 0 is OFF: no node cap, so an unstated edge is the finest data cell and a stated one is never refused for size.
+    fit_nodes = _edge_for_nodes(limit, area) if limit > 0 else 0.0
     fit_solve = _edge_for_solve(solve, budget, area) if solve is not None else 0.0
     fit = max(fit_nodes, fit_solve)
     explicit = stated not in (None, "") or any(
@@ -98,7 +99,7 @@ def finest_edge(stated: Any, ops: Iterable[Any],
             return fit, derived
         return edge, note
     estimate = _estimated_nodes(edge, area)
-    if estimate > limit:
+    if limit > 0 and estimate > limit:
         raise MeshTooLarge(
             f"a {edge:g} m edge over this domain ({area / 1e6:.4g} km2) is "
             f"an estimated {estimate:,} nodes, past the limit of {limit:,} "

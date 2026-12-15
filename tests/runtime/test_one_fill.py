@@ -415,13 +415,12 @@ def test_what_producing_said_at_the_fill_is_restated_on_the_run(monkeypatch, use
 
 _RING = [[-122.6769, 45.5153], [-122.6615, 45.5153],
          [-122.6615, 45.5198], [-122.6769, 45.5198]]
-_STATED = {"structure": [[-122.6700, 45.5160], [-122.6700, 45.5190]],
-           "domain": _RING, "bed": 8.0, "wave_height_m": 1.0,
+_STATED = {"domain": _RING, "bed": 8.0, "wave_height_m": 1.0,
            "reflection_coef": 0.5, "mesh_resolution_m": 35.0,
            "event_time": "2024-06-01T00:00:00Z"}
 
 
-@pytest.mark.parametrize("order", [("structure", "domain"), ("domain", "structure")])
+@pytest.mark.parametrize("order", [("bed", "domain"), ("domain", "bed")])
 def test_the_order_inputs_are_stated_in_does_not_decide_the_fill(order, user_settings):
     user_settings(AUTO=True)
     wf = TEMPLATES["artemis_harbor_agitation"].fn.workflow
