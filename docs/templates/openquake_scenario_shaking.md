@@ -6,7 +6,7 @@ The GROUND SHAKING of one earthquake, as the peak ground acceleration, peak velo
 
 |  |  |
 |---|---|
-| module | `openquake` - 194 keywords in its dictionary, of which this template states 8 |
+| module | `openquake` - 194 keywords in its dictionary, of which this template states 7 |
 | solves | `trid3nt.engines.openquake.engine.solve_case` |
 | engine defaults | every keyword this template does not state keeps the engine's own default; `help` names it with that default, and `keywords={...}` sets it |
 

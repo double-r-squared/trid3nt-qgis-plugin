@@ -386,3 +386,44 @@ def test_a_run_that_exported_no_mean_field_refuses_rather_than_publish_nothing(m
     with pytest.raises(OpenquakeError) as refusal:
         asyncio.run(wf.publish_outputs(run={"run_id": "r1"}, name="shaking"))
     assert refusal.value.error_code == "OPENQUAKE_EXPORT_MISSING"
+
+
+def test_event_fetch_rows_are_replayed_as_inputs_in_a_standalone_case(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    from trid3nt.assist.codegen import _render
+    from trid3nt.runtime.fill import SourceRequest
+    from trid3nt.workspace.model import Form
+
+    root = tmp_path / "case"
+    model = case(root).model("openquake_scenario_shaking")
+    choices = {name: (SourceRequest(source, 1, 1, {"event_id": "ci38457511"}),)
+               for name, source in (("origin_fetch", wf._ORIGIN), ("finite_fault_fetch", wf._FINITE),
+                                    ("moment_tensor_fetch", wf._TENSOR))}
+    text = _render("openquake_scenario_shaking", model, {}, Form({}, ready=True, choices=choices))
+    root.mkdir(parents=True, exist_ok=True)
+    script = root / "case.py"
+    script.write_text(text)
+    project = str(__import__("pathlib").Path(__file__).resolve().parents[2])
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join((project, os.environ.get("PYTHONPATH", "")))}
+    result = subprocess.run([sys.executable, "-c", "import runpy, sys; runpy.run_path(sys.argv[1])", str(script)],
+                            cwd=root, env=env, text=True, capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert all(f"m.{name}" in text for name in choices)
+
+
+def test_maximum_distance_bounds_corners_and_preserves_stated_distance():
+    from pyproj import Geod
+
+    extent = (-118.2, 35.3, -117.0, 36.3)
+    geod = Geod(ellps="WGS84")
+    expected = math.ceil(max(math.hypot(geod.inv(_ORIGIN["longitude"], _ORIGIN["latitude"], x, y)[2] / 1000,
+                                        _ORIGIN["depth_km"])
+                             for x in (extent[0], extent[2]) for y in (extent[1], extent[3])))
+    assert wf._maximum_distance(SimpleNamespace(bbox=extent), _ORIGIN) == expected
+    workflow = _workflow()
+    state = Fill(workflow)
+    state.inputs["maximum_distance"] = wf.Verdict(wf.ACCEPTED, 42)
+    assert wf._own(workflow, state)["maximum_distance"] == 42

@@ -25,7 +25,7 @@ dictionary at declaration, and `describe_keywords("openquake")` reads the help t
 
 The job is `calculation_mode = scenario`: one rupture, a ground-motion model, the sites, the intensity measures. The engine
 states no default for the model, the intensity measures, the truncation, the distance or the number of fields; the workflow
-refuses each unstated one before the gate (`OPENQUAKE_KEYWORD_UNSTATED`).
+refuses each unstated one before the gate except maximum_distance, which it derives for an event with an extent (`OPENQUAKE_KEYWORD_UNSTATED`).
 
 **The rupture** is stated one way (`OPENQUAKE_RUPTURE_UNSTATED` otherwise):
 
@@ -56,7 +56,7 @@ refuses each unstated one before the gate (`OPENQUAKE_KEYWORD_UNSTATED`).
 `openquake_scenario_shaking` states what the engine leaves open, each with its reason on the template and overridable by name:
 the ground-motion model `BooreEtAl2014` (the NGA-West2 model for shallow crustal earthquakes, which needs only the Vs30 of the
 site), the intensity measures PGA, PGV, SA(0.3) and SA(1.0), a truncation of 0 (the median ground motion: each site's expected
-shaking with no random residual) with one field, and a maximum distance of 400 km. A subduction or stable-continent earthquake
+shaking with no random residual) with one field. When maximum_distance is unstated for an event with an extent, the workflow derives it as the largest three-dimensional distance from the extent corners to the event hypocentre, rounded up to a whole kilometre, and records the reason. A stated distance wins. A subduction or stable-continent earthquake
 needs another model, stated by name. State `truncation_level`, `number_of_ground_motion_fields` and a
 `ground_motion_correlation_model` for stochastic fields.
 

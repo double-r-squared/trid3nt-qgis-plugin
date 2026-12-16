@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping
@@ -57,11 +58,12 @@ _SITE_KEYWORDS = ("sites", "region")
 _JOB = "job.ini"
 
 _ORIGIN, _FINITE, _TENSOR = "usgs.comcat.origin", "usgs.comcat.finite_fault", "usgs.comcat.moment_tensor"
+_FETCHES = {"origin_fetch": _ORIGIN, "finite_fault_fetch": _FINITE, "moment_tensor_fetch": _TENSOR}
 
 
 def _own(workflow: "OpenquakeWorkflow", state: Fill) -> dict[str, Any]:
     """The keywords the run stands on by identifier: the template's, then the run's own over them."""
-    own, _ = workflow.floor({name: value for name, value in state.keywords.items() if "/" not in name})
+    own, _ = workflow.floor({name: value for name, value in state.keywords.items() if "/" not in name and name not in _FETCHES})
     return {**{k: v for k, v in workflow.steering.ASSERTED.items() if v is not None}, **own}
 
 
@@ -69,6 +71,18 @@ async def _fetch(env: Any, row: str, runner: str, **kwargs: Any) -> Any:
     """One fetch the run declares as a data row of its own, produced like any other row (journalled, its layer surfaced)."""
     env.data[row] = Input(Producer(runner=runner, kwargs=kwargs, row=row), name=row)
     return await read(env, row)
+
+
+def _maximum_distance(extent: Any, origin: Mapping[str, Any]) -> int:
+    """The largest hypocentral distance of the extent's corners, in whole kilometres."""
+    from pyproj import Geod
+
+    west, south, east, north = getattr(extent, "bbox", extent)
+    geod = Geod(ellps="WGS84")
+    lon, lat, depth = float(origin["longitude"]), float(origin["latitude"]), float(origin["depth_km"])
+    distances = (math.hypot(geod.inv(lon, lat, x, y)[2] / 1000.0, depth)
+                 for x in (west, east) for y in (south, north))
+    return math.ceil(max(distances))
 
 
 def _no_product(exc: BaseException) -> bool:
@@ -81,11 +95,20 @@ class OpenquakeWorkflow(BareWorkflow):
     engine = "openquake"
     solve_step = "solve"
 
+    def input(self, name: str) -> Any:
+        declared = next((row for row in self.inputs if row.name == name), None)
+        if declared is not None:
+            return declared
+        if name in _FETCHES:
+            return Input(Producer(runner=_FETCHES[name], row=name), name=name)
+        return super().input(name)
+
     def judged(self, state: Fill) -> dict[str, Verdict]:
         refused = super().judged(state)
         own = _own(self, state)
         run = {name: verdict.value for name, verdict in state.inputs.items() if verdict.state == ACCEPTED}
-        needs = [key for key in _SCENARIO_NEEDS if key not in own]
+        needs = [key for key in _SCENARIO_NEEDS if key not in own
+                 and not (key == "maximum_distance" and run.get("event_id") is not None and run.get("extent") is not None)]
         if "gsim" not in own and "gsim_logic_tree_file" not in own:
             needs.append("gsim")
         for key in needs:
@@ -168,6 +191,13 @@ class OpenquakeWorkflow(BareWorkflow):
             rupture, sites = keywords.pop("Rupture", None), keywords.pop("Sites", None)
             if env.run.get("event_id") is not None:
                 await self._records(env, str(env.run["event_id"]))
+                if "maximum_distance" not in keywords and env.run.get("extent") is not None:
+                    distance = _maximum_distance(env.run["extent"], env.run["origin"])
+                    keywords["maximum_distance"] = distance
+                    journal_note(f"maximum_distance is derived as {distance} km: the largest 3D distance from the "
+                                 "extent's corners to the event hypocentre, rounded up; rupture distance cannot exceed "
+                                 "distance to the hypocentre.")
+                    state.inputs["derived/maximum_distance"] = Verdict(ACCEPTED, distance, origin=Origin.DERIVED, source=_ORIGIN)
                 await asyncio.to_thread(self._derive, "Rupture", rupture or {"event_id": "event_id", "plane": "plane", "solution": "solution"},
                                         env, state, work, keywords)
             if env.run.get("vs30") is not None:
