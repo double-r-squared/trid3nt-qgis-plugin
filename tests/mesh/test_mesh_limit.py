@@ -28,13 +28,25 @@ def test_mesh_edge_rejects_nonpositive_and_nonfinite_values(value):
 
 
 @pytest.mark.asyncio
+async def test_om2d_plan_refuses_missing_h0():
+    from types import SimpleNamespace
+    from trid3nt.errors import GateRefusedError
+    from trid3nt.runtime.workflow import Workflow
+
+    recipe = tool.build_mesh(mesher="om2d", extent={}, ops=[])
+    with pytest.raises(GateRefusedError, match="h0") as caught:
+        await Workflow._recipe(None, SimpleNamespace(run={}, data={}), recipe, set())
+    assert "h0" in caught.value.hint
+
+
+@pytest.mark.asyncio
 async def test_recipe_refuses_invalid_operation_edge_before_build():
     from types import SimpleNamespace
     from trid3nt.errors import GateRefusedError
     from trid3nt.mesh.tool import mesh_op
     from trid3nt.runtime.workflow import Workflow
 
-    recipe = tool.build_mesh(mesher="om2d", extent={}, resolution_m=40,
+    recipe = tool.build_mesh(mesher="om2d", extent={}, build={"h0": 40},
                              ops=[mesh_op("feature_sizing_function", min_edge_length=0)])
     with pytest.raises(GateRefusedError, match="min_edge_length.*greater than 0 m"):
         await Workflow._recipe(None, SimpleNamespace(run={}, data={}), recipe, set())
@@ -44,21 +56,21 @@ async def test_recipe_refuses_invalid_operation_edge_before_build():
 async def test_case_edge_is_refused_by_fill_with_range(tmp_path):
     from trid3nt import case
     from trid3nt.assist.source import Source
-    from trid3nt.mesh.recipe import RESOLUTION
+    from trid3nt.mesh.recipe import H0
     from trid3nt.runtime.fill import Fill, _answer
 
     c = case(tmp_path)
     path = tmp_path / "case.py"
     path.write_text(f"from trid3nt import case\nc = case({str(tmp_path)!r})\n"
-                    "m = c.model('artemis_harbor_agitation')\nm.mesh_resolution_m = 0\n")
+                    "m = c.model('artemis_harbor_agitation')\nm.h0 = 0\n")
     source = Source(path, path.read_bytes(), path.read_bytes())
     model = source.model()
-    assert model._stated["mesh_resolution_m"] == 0
-    assert "greater than 0 m" in model.help("mesh_resolution_m")
+    assert model._stated["h0"] == 0
+    assert "greater than 0 m" in model.help("h0")
     state = Fill(model._workflow)
-    await _answer(state, "mesh_resolution_m", RESOLUTION, 0)
-    assert state.inputs["mesh_resolution_m"].state == "rejected"
-    assert "greater than 0 m" in state.inputs["mesh_resolution_m"].reason
+    await _answer(state, "h0", H0, 0)
+    assert state.inputs["h0"].state == "rejected"
+    assert "greater than 0 m" in state.inputs["h0"].reason
 
 
 def test_operation_minimum_sets_the_finest_edge():

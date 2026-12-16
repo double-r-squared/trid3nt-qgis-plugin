@@ -7134,12 +7134,8 @@
         "default": false,
         "desc": "Apply the Huang (2006) steep-slope correction to the curve numbers using the mesh's own bed gradients. The engine's native branch is compiled off in the installed 9.0.0 build, so the correction is applied to the CN field before it is written"
       },
-      "mesh_resolution_m": {
-        "desc": "Finest triangle edge, reached where the mesh refines toward the channel network. THE granularity lever: peak depth and flooded extent are resolution-bound classes and a coarse mesh reads both low"
-      },
-      "mesh_max_edge_m": {
-        "default": 300.0,
-        "desc": "Coarsest triangle edge, reached far from the channels on the hillslopes"
+      "h0": {
+        "desc": "OceanMesh shoreline and signed-distance sampling interval in metres"
       },
       "release": {
         "desc": "Where the substance enters the water, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon', a point layer. Geocode a place name first. Its name becomes the tracer's name, and on a river with no domain supplied it is also the seed the reach is walked downstream from",

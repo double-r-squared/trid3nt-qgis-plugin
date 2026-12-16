@@ -19,13 +19,13 @@ def test_the_run_gate_is_the_yes_in_the_sdk_and_a_question_in_chat_with_the_same
         token = review.bind_warnings()
         try:
             review.warn("telemac_dye_release: about 80 MB to fetch.", hint="A smaller bbox fetches less.")
-            asyncio.run(review.confirm_run("Run telemac_dye_release?", details=["mesh_resolution_m = 40.0"]))
+            asyncio.run(review.confirm_run("Run telemac_dye_release?", details=["h0 = 40.0"]))
         finally:
             review.unbind_warnings(token)
 
     monkeypatch.setattr(review, "_HOST", {"show": person})
     run_it()
-    assert asked == [("Run telemac_dye_release?\n- mesh_resolution_m = 40.0", ("yes", "no"),
+    assert asked == [("Run telemac_dye_release?\n- h0 = 40.0", ("yes", "no"),
                       ["telemac_dye_release: about 80 MB to fetch."])]
 
     monkeypatch.setattr(review, "_HOST", {})

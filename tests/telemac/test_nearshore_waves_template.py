@@ -95,19 +95,13 @@ def test_the_boundary_keywords_read_the_slot_by_name():
     assert "INITIAL_STILL_WATER_LEVEL" not in deck.ASSERTED
 
 
-def test_the_seaward_edge_is_opened_so_the_spectrum_has_somewhere_to_enter():
-    """A wave run whose whole rim is wall is a domain no sea state can reach, so
-    the recipe designates every ocean stretch of the outline open."""
+def test_ocean_boundary_identification_uses_the_declared_depth():
     template = _workflow().template
 
     ops = {op.fn: op for op in template.MESH.ops}
     assert "set_bed" in ops
     assert template.MESH.extent == "domain"
-    # THE DECK STATES THE DEPTH, never the library. The library's own default is
-    # set for a shelf-scale domain and is deeper than every node of a nearshore
-    # window, so inheriting it opens nothing and walls the whole rim.
-    stated = ops["identify_ocean_boundary_sections"].kwargs["depth_threshold"]
-    assert stated == "open_depth_threshold_m"
+    assert ops["identify_ocean_boundary_sections"].kwargs["depth_threshold"] == "open_depth_threshold_m"
     param = next(p for p in value_inputs(_workflow())
                  if p.name == "open_depth_threshold_m")
     assert param.default == -12.0
@@ -304,7 +298,7 @@ def _deck():
     return template.STEERING
 
 
-@pytest.mark.parametrize("named", ["seed", "mesh_resolution_m",
+@pytest.mark.parametrize("named", ["seed", "h0",
                                    "event_time", "vertical_frame"])
 def test_the_question_declares_the_levers_a_caller_reaches_it_through(named):
     assert named in {param.name for param in value_inputs(_workflow())}

@@ -147,7 +147,7 @@ def test_the_params_are_the_questions_own_and_the_deck_states_the_keywords():
                            "rainfall_mm_per_day", "decay_half_life_hours",
                            "decay_rate_per_day"}
     assert not declared & {"location", "bbox", "river_geometry_uri",
-                           "mesh_resolution_m"}
+                           "h0"}
     # The window this question is asked over is the module's own keyword, in the
     # seconds it reads, and the settle is built off the same statement.
     assert STEERING.ASSERTED["DURATION"] == 3600.0

@@ -208,10 +208,10 @@ def test_a_stated_seated_input_reaches_the_sheet_as_the_users():
     from trid3nt.runtime.fill import ACCEPTED, Fill, fill
 
     state = asyncio.run(fill(Fill(workflow=wf), {"vertical_frame": "IGLD85",
-                                                  "mesh_resolution_m": 30.0}))
+                                                  "h0": 30.0}))
     supplied = {n: v.value for n, v in state.inputs.items() if v.state == ACCEPTED}
     assert supplied["vertical_frame"] == "IGLD85"
-    assert supplied["mesh_resolution_m"] == 30.0
+    assert supplied["h0"] == 30.0
     sheet = asyncio.run(resolve_params(wf.inputs, supplied))
     assert sheet["vertical_frame"].value == "IGLD85"
     assert sheet["vertical_frame"].origin == "user"

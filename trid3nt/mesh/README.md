@@ -1,8 +1,8 @@
 # `mesh/` - the one mesh front
 
 Every template's mesh ask enters here and leaves as an accepted topology. A mesh
-is defined by exactly one object: its RECIPE - three mesher-agnostic params
-(`extent`, `resolution_m`, `kind`), the backend constructor's own `build` kwargs
+is defined by exactly one object: its RECIPE - `extent`, `resolution_m`, `kind`,
+the backend constructor's own `build` kwargs (om2d's `h0` is in metres)
 (checked against the mesher's declared roster, recorded only when declared), and
 one ordered list of `mesh_op(...)` entries, which is the program that produces
 it. The router validates the recipe, a mesher executes it, a session holds it

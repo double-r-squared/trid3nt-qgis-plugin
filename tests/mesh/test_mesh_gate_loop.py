@@ -135,7 +135,7 @@ async def test_over_the_solve_budget_refuses_naming_the_budget(tmp_path, monkeyp
 def test_every_mesher_builds_through_one_path(tmp_path):
     lattice = MeshSession(_recipe(), workdir=tmp_path / "grid")
     triangulated = MeshSession(
-        tool.build_mesh(mesher="om2d", kind="unstructured_tri", extent=_AOI, resolution_m=60.0,
+        tool.build_mesh(mesher="om2d", kind="unstructured_tri", extent=_AOI, build={"h0": 60.0},
                         ops=[mesh_op("laplacian2")]),
         workdir=tmp_path / "tri")
     assert lattice.recipe.numbered() == []

@@ -16,7 +16,7 @@ from trid3nt_contracts.common import Origin
 
 from trid3nt.inputs.input import Input, hydrate
 from trid3nt.inputs.slots import BED, CLOUD, DISCHARGE, DOMAIN, EXTENT, LEVEL, LINE, OBSERVE, RAIN, SOIL, WAVE, WEATHER
-from trid3nt.mesh.recipe import GRADE, MAX_EDGE, RESOLUTION
+from trid3nt.mesh.recipe import H0
 
 from ...runtime.bare import NATIVE_EPSG, NATIVE_FILES, BareWorkflow, Declared, native_files, native_name
 from ...runtime.fill import MISSING, REJECTED, Fill, Verdict, production
@@ -119,16 +119,14 @@ class BareTelemacWorkflow(BareWorkflow):
                      "tomawac": ("seed", "open_depth_threshold_m"),
                      "telemac3d": ("seed", "warm_temp_c", "cold_temp_c", "thermocline_depth_m")}[body.MODULE]
             held = tuple(Input(name=name).stated() if name in {"seed", "reflection_coef"} else Input(name=name) for name in names)
-            if body.MODULE == "artemis":
-                held += (GRADE,)
-            rows = hydrate((*held, RESOLUTION), (body.dictionary_dir(), body.MODULE), body.MODULE)
+            rows = hydrate((*held, H0), (body.dictionary_dir(), body.MODULE), body.MODULE)
             rows = tuple(replace(row, default=None) for row in rows)
             return Interface(TelemacWorkflow, body, (*rows, Input(EXTENT, name="extent"),
                 Input(DOMAIN, name="domain"), Input(BED, name="bed"), Input(LEVEL, name="level"),
                 Input(WAVE, name="wave"), Input(OBSERVE, name="observe"),
                 EVENT_TIME, _SUPPLIED_MESH),
                 _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY,
-                sensitivity_lever="NUMBER_OF_HORIZONTAL_LEVELS" if body.MODULE == "telemac3d" else "mesh_resolution_m")
+                sensitivity_lever="NUMBER_OF_HORIZONTAL_LEVELS" if body.MODULE == "telemac3d" else "mesh sizing operations")
         defaults = hydrate((
             Input(name="pour_point"),
             Input(name="curve_number").stated(),
@@ -147,8 +145,7 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(name="seed_point").stated(),
             *(Input(name=name) for name in ("design_depth_m", "trigger_depth_m", "dredge_start_s", "dredge_end_s",
                                            "dredge_repeat_s", "dig_rate_m_per_s", "dump_rate_m_per_s", "min_volume_m3")),
-            RESOLUTION,
-            MAX_EDGE,
+            H0,
         ), (body.dictionary_dir(), body.MODULE), body.MODULE)
         values = tuple(replace(row, default=None) for row in defaults)
         return Interface(TelemacWorkflow, body, (*values,
@@ -170,7 +167,8 @@ class BareTelemacWorkflow(BareWorkflow):
             Input(RAIN, name="rain"),
             Input(SOIL, name="soil").find("soil"),
             EVENT_TIME, _SUPPLIED_MESH,
-        ), _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY)
+        ), _placements, attachments=frozenset({"coupling", "COUPLING_WITH"}), vocabulary=VOCABULARY,
+            sensitivity_lever="mesh sizing operations")
 
     def sheet_doc(self) -> str:
         body = self.steering

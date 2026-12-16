@@ -18,11 +18,11 @@ async def _whole(workflow, state):
     return await workflow.solve(await workflow.prepare(state))
 
 
-def _recipe(bed: str, *, resolution_m: float = 20.0):
+def _recipe(bed: str, *, h0: float = 20.0):
     domain = {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}
     return {"mesher": "om2d", "kind": "unstructured_tri",
             "extent": {"geometry": domain, "name": "domain seed 91"},
-            "resolution_m": resolution_m,
+            "build": {"h0": h0},
             "ops": [{"op": "set_bed", "kwargs": {"source": bed}}]}
 
 
@@ -43,7 +43,7 @@ def test_a_changed_bed_or_resolution_is_a_new_key(tmp_path):
     other = _file(tmp_path, "other.tif", b"deeper elevations")
     key = mesh_step.mesh_key(_recipe(bed))
     assert mesh_step.mesh_key(_recipe(other)) != key
-    assert mesh_step.mesh_key(_recipe(bed, resolution_m=10.0)) != key
+    assert mesh_step.mesh_key(_recipe(bed, h0=10.0)) != key
 
 
 def _cut(source: str, *, east: float = 1.0) -> Domain:
@@ -125,7 +125,7 @@ def _run_recipe(monkeypatch, bed: str, friction: float) -> dict:
     from trid3nt.runtime.fill import ACCEPTED, Verdict
 
     state = Fill(workflow=workflow,
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     state.inputs["FRICTION_COEFFICIENT"] = Verdict(ACCEPTED, friction,
                                                    origin=Origin.USER)
     env = production(state)

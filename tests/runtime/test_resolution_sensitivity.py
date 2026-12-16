@@ -33,10 +33,8 @@ def test_a_declaration_refuses_a_class_nobody_can_read() -> None:
     assert all(c in str(excinfo.value) for c in CLASSES)
 
 
-#: A template whose resolution lever is optional on the USER door and whose
-#: derivations are pure, so the rows under test are the real resolver's output
-#: and no network is touched.
-_TEMPLATE, _LEVER = "telemac_do_sag", "mesh_resolution_m"
+#: The mesh's sizing program is not a scalar input row.
+_TEMPLATE, _LEVER = "telemac_do_sag", "mesh sizing operations"
 _QUANTITY = "dissolved_oxygen"
 
 
@@ -60,9 +58,7 @@ def test_a_default_spacing_run_is_labeled_a_bound() -> None:
     """The un-refined run is the case the evidence was measured on."""
     workflow, rows = _resolved_rows(location="Eel River near Scotia, California")
 
-    assert _LEVER not in rows, (
-        "nobody supplied an edge, so none is seated: the mesh takes the finest "
-        "cell of the data it is built over")
+    assert _LEVER not in rows
 
     notes = sensitivity_notes(
         workflow.sensitivity, {_QUANTITY}, rows,
@@ -76,18 +72,17 @@ def test_a_default_spacing_run_is_labeled_a_bound() -> None:
     assert "unsafe direction" in note
 
 
-def test_a_refined_run_says_refined_is_not_converged() -> None:
+def test_sampling_h0_does_not_claim_a_refined_mesh() -> None:
     workflow, rows = _resolved_rows(location="Eel River near Scotia, California",
-                                    **{_LEVER: 25.0})
+                                    h0=25.0)
 
-    assert rows[_LEVER] == {"value": 25.0, "origin": "user"}
+    assert rows["h0"] == {"value": 25.0, "origin": "user"}
 
     notes = sensitivity_notes(
         workflow.sensitivity, {_QUANTITY}, rows,
         mesh_size_m=25.0)
     assert len(notes) == 1
-    assert notes[0].startswith("RESOLUTION-SENSITIVE:")
-    assert "not a demonstrated convergence" in notes[0]
+    assert notes[0].startswith("RESOLUTION-LIMITED, TREAT AS A BOUND:")
     assert "25 m" in notes[0]
 
 

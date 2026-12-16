@@ -57,7 +57,7 @@ def _launched(monkeypatch, *, keywords=None, restart_clean=False, initial_state=
     from trid3nt.runtime.fill import ACCEPTED, Verdict
 
     state = Fill(workflow=workflow, carried={"restart_clean": restart_clean, "initial_state": initial_state},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     state.inputs.update({name: Verdict(ACCEPTED, value, origin=Origin.USER)
                          for name, value in (keywords or {}).items()})
     # The release is stated: a point the run would place by itself is never invented.
@@ -95,7 +95,7 @@ def test_the_solve_is_handed_the_run_the_sheet_stage_staged(monkeypatch):
     from trid3nt.runtime.fill import Fill
 
     state = Fill(workflow=workflow, carried={"restart_clean": False},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     asyncio.run(_whole(workflow, state))
     assert dict(calls)["solve"]["staged"] == {"run_id": "T"}
     assert "results" not in dict(calls)["solve"]
@@ -139,7 +139,7 @@ def test_the_settle_s_keywords_go_straight_to_the_sheet(monkeypatch):
     _faked(monkeypatch, calls)
     monkeypatch.setattr(opening, "open_water", settled())
     state = Fill(workflow=workflow, carried={},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     asyncio.run(_whole(workflow, state))
     assert dict(calls)["sheet"]["settled"] == {"TIME_STEP": 0.7, "DURATION": 3600.0}
 
@@ -159,7 +159,7 @@ def test_a_launch_that_raises_carries_its_own_error_and_its_notes(monkeypatch):
     _faked(monkeypatch, [])
     monkeypatch.setattr(tw, "fill_sheet", refuse)
     state = Fill(workflow=workflow, carried={"restart_clean": False},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     with pytest.raises(StepFailedError) as caught:
         asyncio.run(workflow._launched(state))
     assert isinstance(caught.value.__cause__, Refused)
@@ -181,7 +181,7 @@ def test_a_stated_moment_reaches_the_sheet_with_the_domains_own_point(monkeypatc
         return SimpleNamespace(centroid=(-122.67, 45.52))
 
     monkeypatch.setattr(fill_mod, "_produce", _row)
-    stated = {"event_time": "2024-01-14T12:00:00+00:00"}
+    stated = {"event_time": "2024-01-14T12:00:00+00:00", "h0": 40.0}
     state = Fill(workflow=workflow, carried={},
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), stated)))
     asyncio.run(_whole(workflow, state))
@@ -209,7 +209,7 @@ def test_the_published_clock_counts_from_the_moment_the_run_stated(monkeypatch):
     _faked(monkeypatch, calls)
     monkeypatch.setattr(fill_mod, "_produce", _row)
     state = Fill(workflow=workflow, carried={}, inputs=asyncio.run(
-        resolve_params(value_inputs(workflow), {"event_time": moment})))
+        resolve_params(value_inputs(workflow), {"event_time": moment, "h0": 40.0})))
     asyncio.run(_whole(workflow, state))
     assert dict(calls)["solve"]["moment"] == moment
 
@@ -292,7 +292,7 @@ def _card_edited(monkeypatch, tmp_path, *, cancel):
     monkeypatch.setattr(tw, "run_sheet", solve)
     workflow = TEMPLATE_ENTRIES["telemac_dye_release"].fn.workflow
     state = Fill(workflow=workflow, carried={"restart_clean": False},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     try:
         asyncio.run(_whole(workflow, state))
     except TelemacError:

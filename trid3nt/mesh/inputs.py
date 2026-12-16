@@ -62,18 +62,20 @@ def _rebuild_too_large(message: str, edge_m: float, estimate: int, limit: int,
 
 def finest_edge(stated: Any, ops: Iterable[Any],
                 bbox: tuple[float, float, float, float],
-                area_m2: float | None = None) -> tuple[float, str | None]:
+                area_m2: float | None = None, *, name: str = "mesh_resolution_m") -> tuple[float, str | None]:
     """The mesh's finest edge -> ``(edge_m, the sentence the mesh states about it)``.
 
     A stated edge stands whatever the data under it, and the bed says so where it is coarser; unstated, it is the finest cell
     of the rasters the recipe names, because the mesh library requires one and nothing finer is measured.
     Unstated, the edge is the coarser of that cell and the finest edge both MESH_MAX_NODES and, where the engine hands in a solve
     estimate, SOLVE_BUDGET_S (0, the default, is off) let the domain hold, and the run notes say which limit set it; a stated edge whose mesh would pass
-    either refuses here, before anything is built."""
+    either refuses here, before anything is built. For om2d this estimates with
+    the sampling resolution before the sizing field exists; its actual minimum
+    can be smaller or larger, so the estimate is not a guaranteed upper bound."""
     from trid3nt.settings import setting
 
     ops = tuple(ops)
-    edge, note = _finest_edge(stated, ops, bbox)
+    edge, note = _finest_edge(stated, ops, bbox, name=name)
     area = _domain_area_m2(bbox, area_m2)
     limit = int(setting("MESH_MAX_NODES"))
     solve = _SOLVE.get()
@@ -103,7 +105,7 @@ def finest_edge(stated: Any, ops: Iterable[Any],
         raise MeshTooLarge(
             f"a {edge:g} m edge over this domain ({area / 1e6:.4g} km2) is "
             f"an estimated {estimate:,} nodes, past the limit of {limit:,} "
-            "(setting MESH_MAX_NODES). State a coarser mesh_resolution_m, or "
+            f"(setting MESH_MAX_NODES). State a coarser {name}, or "
             "raise MESH_MAX_NODES in Settings.",
             edge_m=edge, estimate=estimate, limit=limit, fit_edge_m=fit)
     seconds = solve(estimate, edge) if solve is not None else 0.0
@@ -112,7 +114,7 @@ def finest_edge(stated: Any, ops: Iterable[Any],
             f"a {edge:g} m edge over this domain ({area / 1e6:.4g} km2) is an "
             f"estimated {estimate:,} nodes and a solve of about {seconds:,.0f} s, "
             f"past the budget of {budget:,.0f} s (setting SOLVE_BUDGET_S). State "
-            "a coarser mesh_resolution_m, or raise SOLVE_BUDGET_S in Settings.",
+            f"a coarser {name}, or raise SOLVE_BUDGET_S in Settings.",
             edge_m=edge, estimate=estimate, limit=limit, fit_edge_m=fit,
             solve_s=seconds, budget_s=budget)
     return edge, note
@@ -159,10 +161,10 @@ def _edge_for_solve(solve: SolveEstimate, budget_s: float, area_m2: float) -> fl
 
 
 def _finest_edge(stated: Any, ops: Iterable[Any],
-                 bbox: tuple[float, float, float, float]) -> tuple[float, str | None]:
+                 bbox: tuple[float, float, float, float], *, name: str = "resolution_m") -> tuple[float, str | None]:
     from trid3nt.mesh.recipe import RESOLUTION
 
-    values = ([RESOLUTION.validate(stated, name="resolution_m")] if stated not in (None, "") else [])
+    values = ([RESOLUTION.validate(stated, name=name)] if stated not in (None, "") else [])
     values += [RESOLUTION.validate(op.kwargs[key], name=key)
                for op in ops for key in ("min_edge_length", "min_edgelength") if key in op.kwargs]
     if values:

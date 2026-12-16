@@ -110,7 +110,7 @@ def _clean_ops() -> list[Any]:
     return [mesh_op("delete_boundary_faces"),
             mesh_op("delete_faces_connected_to_one_face"),
             mesh_op("make_mesh_boundaries_traversable"),
-            mesh_op("fix_mesh", delete_unused=True)]
+            mesh_op("fix_mesh")]
 
 
 @dataclass(frozen=True, slots=True)
@@ -435,7 +435,7 @@ class TelemacWorkflow(Workflow):
 
         recipe = self._states("MESH", None)
         # The ask this workflow builds where a template declares none names the edge alone.
-        named = ({asks.RESOLUTION.name} if recipe is None
+        named = ({asks.H0.name} if recipe is None
                  else set(asks.input_names(recipe)))
         return (tuple(row for row in asks.INPUTS if row.name in named)
                 + (EVENT_TIME,) + super().seated() + (_SUPPLIED_MESH,))
@@ -562,15 +562,7 @@ class TelemacWorkflow(Workflow):
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:
             asked = await self._recipe(env, mesh, untaken)
-            edges = ([(asked["resolution_m"], mesh.resolution_m if isinstance(mesh.resolution_m, str)
-                       else "mesh_resolution_m")] if asked["resolution_m"] is not None else [])
-            active = [op for op in mesh.ops if not _names_untaken(op.kwargs.get("geometry"), untaken)]
-            for declared, resolved in zip(active, asked["ops"]):
-                for key in ("min_edge_length", "min_edgelength"):
-                    if key in resolved["kwargs"]:
-                        named = declared.kwargs.get(key)
-                        edges.append((resolved["kwargs"][key], named if isinstance(named, str) else key))
-            resolution_name = min(edges, key=lambda row: row[0])[1] if edges else "mesh_resolution_m"
+            resolution_name = "h0"
             await stage("mesh", build_declared_mesh,
                         mesh=asked,
                         name=await read(env, domain),
@@ -946,10 +938,11 @@ class TelemacWorkflow(Workflow):
 
         return tool.build_mesh(
             mesher=_MESHER, kind=_MESH_KIND, extent=domain,
-            resolution_m="mesh_resolution_m",
+            build={"h0": "h0"},
             # THE RIM IS THE ASK'S TO SIZE: no library sizing function measures the domain's outline, so an undeclared rim
             # comes back an order of magnitude past the size word; granularity is the user's.
-            ops=[mesh_op("set_rim_size"), *_clean_ops(),
+            ops=[mesh_op("feature_sizing_function"), mesh_op("set_rim_size"),
+                 mesh_op("enforce_mesh_gradation"), *_clean_ops(),
                  mesh_op("set_bed", source=slots[BED]),
                  # The runs ride on the DOMAIN: the producer measured them where it cut the polygon; a drawn outline carries the canvas's.
                  mesh_op("set_boundary_roles", runs=domain)])
@@ -969,7 +962,6 @@ class TelemacWorkflow(Workflow):
             "geometry": self._file("GEOMETRY_FILE", "geometry.slf"),
             "boundary": self._file("BOUNDARY_CONDITIONS_FILE", "boundary.cli"),
             "result": self._result(),
-            "mesh_resolution_m": run["mesh_resolution_m"],
             # THE CLOCK IS THE MODULE'S: the settle reads the seconds the deck was written for, not a param restating them.
             "duration_s": self._clock(run),
             # A deck that STATES the depth an open edge is designated at prescribes the sea state across it, so a mesh where nothing reaches it is sealed.

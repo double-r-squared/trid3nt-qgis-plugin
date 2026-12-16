@@ -499,7 +499,7 @@ def _run_of(workflow: Any) -> Any:
     from seated import resolve_params
 
     params = asyncio.run(resolve_params(value_inputs(workflow),
-                                        {"location": "X", "mesh_resolution_m": 9.0}))
+                                        {"location": "X", "h0": 9.0}))
     return SimpleNamespace(inputs=params, results={}, notes=[], entries=[])
 
 

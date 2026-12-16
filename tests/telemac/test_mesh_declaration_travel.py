@@ -30,6 +30,15 @@ _TEMPLATES = (
 )
 
 
+def test_default_dye_mesh_grades_the_sized_rim_into_the_interior():
+    workflow = get("telemac_dye_release").fn.workflow
+    recipe = workflow._mesh("domain", workflow._slots())
+    names = [op.fn for op in recipe.ops]
+    assert names.index("feature_sizing_function") < names.index("set_rim_size") < names.index("enforce_mesh_gradation")
+    gradation = next(op for op in recipe.ops if op.fn == "enforce_mesh_gradation")
+    assert "gradation" not in gradation.kwargs
+
+
 @pytest.mark.parametrize("dotted", _TEMPLATES)
 def test_the_mesh_step_carries_the_recipe_whole(dotted):
     """The step's ask names the mesher, the three agnostic params and the ops."""
@@ -37,7 +46,8 @@ def test_the_mesh_step_carries_the_recipe_whole(dotted):
     declared = module.MESH
     ask = recipe_plan_value(declared)
 
-    assert set(ask) == {"mesher", "kind", "extent", "resolution_m", "ops"}
+    assert set(ask) == {"mesher", "kind", "extent", "resolution_m", "ops", "build"}
+    assert ask["build"]["h0"] == "h0"
     assert ask["mesher"] == declared.mesher
     assert ask["kind"] == declared.kind
     assert [entry["op"] for entry in ask["ops"]] == [op.fn for op in declared.ops]
@@ -106,7 +116,6 @@ def _every_template_workflow():
 
 @pytest.mark.parametrize("name,workflow", list(_every_template_workflow()))
 def test_no_template_restates_the_edge_with_a_default_or_a_range(name, workflow):
-    """Nothing refuses a resolution: unstated, the edge is the input data's own
-    cell, so a restatement carries a description and nothing else."""
-    rows = [p for p in value_inputs(workflow) if p.name == "mesh_resolution_m"]
+    """The shoreline sampling input has no template-wide invented value."""
+    rows = [p for p in value_inputs(workflow) if p.name == "h0"]
     assert [(p.default, p.bounds) for p in rows] == [(None, None)], name

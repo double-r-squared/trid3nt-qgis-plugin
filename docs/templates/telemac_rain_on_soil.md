@@ -29,8 +29,8 @@ The values the template declares. `desc` is what the model reads when it fills o
 | input | units | default | desc |
 |---|---|---|---|
 | `pour_point` | - | required | The catchment OUTLET, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer (geocode a place name first) - the point the runoff drains to. It decides which basin is modelled at all, so it is asked for (picked on the canvas or passed explicitly) and NEVER invented. It is snapped onto the traced channel, so a click beside the stream still delineates its basin |
-| `mesh_resolution_m` | m | optional | Finest triangle edge, reached where the mesh refines toward the channel network. THE granularity lever: peak depth and flooded extent are resolution-bound classes and a coarse mesh reads both low |
-| `mesh_max_edge_m` | m | 300.0 | Coarsest triangle edge, reached far from the channels on the hillslopes |
+| `h0` | m | optional | OceanMesh shoreline and signed-distance sampling interval in metres |
+| `min_edge_length` | m | optional | Minimum edge length in metres required by the selected sizing operation. |
 | `event_time` | - | required | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `vertical_frame` | - | NAVD88 | Vertical datum the bed's elevations are counted from, and with them the level over it. A source published on another frame reaches this one through a measured offset, and a pair nobody publishes an offset between refuses by name |
 

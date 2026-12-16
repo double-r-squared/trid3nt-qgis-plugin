@@ -30,11 +30,12 @@ def help(entry: str = "", *, keyword: str | list[str] = "",
     from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 
     asked = entry.strip()
-    if asked in {"mesh_resolution_m", "min_edge_length", "min_edgelength"}:
-        from trid3nt.mesh.recipe import RESOLUTION
+    if asked in {"mesh_resolution_m", "h0", "min_edge_length", "min_edgelength"}:
+        from trid3nt.mesh.recipe import RESOLUTION, H0
 
-        return {"name": asked, "kind": "parameter", "description": RESOLUTION.doc_line,
-                "exclusive_minimum": RESOLUTION.minimum, "units": RESOLUTION.units}
+        parameter = H0 if asked == "h0" else RESOLUTION
+        return {"name": asked, "kind": "parameter", "description": parameter.doc_line,
+                "exclusive_minimum": parameter.minimum, "units": parameter.units}
     kind, _, name = asked.partition(":")
     if kind == "mesh_op" or (kind not in CATALOGS and asked in mesh_corpus()):
         return _mesh_operation(name or asked)

@@ -11,14 +11,13 @@ values:
   bed:
     find:
       data_class: bathymetry
-  mesh_grade: 0.2
   transect_length_m: 1500.0
   open_depth_threshold_m: -12.0
   mesh:
     template: coast
     values:
       enforce_mesh_gradation:
-        gradation: {ref: mesh_grade}
+        gradation: 0.2
   steering_file: art_agitation.cas
   GEOMETRY_FILE: harbour.slf
   BOUNDARY_CONDITIONS_FILE: artemis.cli
@@ -45,8 +44,6 @@ outputs:
       profile:
       - KD
       - along: transect
-        within_m:
-          ref: mesh_resolution_m
   captions:
     KD: agitation coefficient
   sensitivity:

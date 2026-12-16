@@ -38,7 +38,6 @@ __all__ = ["OM2D", "build"]
 #: ``generate_mesh`` seeds itself from this value: one number is the whole
 #: difference between a replayable recipe and a mesh that drifts per rebuild.
 _SEED = 0
-_MAX_ITER = 40
 
 #: Metres per degree of latitude, for the extent's own span.
 
@@ -95,7 +94,7 @@ _DEFAULT_OPS = (
     mesh_op("delete_boundary_faces"),
     mesh_op("delete_faces_connected_to_one_face"),
     mesh_op("make_mesh_boundaries_traversable"),
-    mesh_op("fix_mesh", delete_unused=True),
+    mesh_op("fix_mesh"),
 )
 
 
@@ -125,8 +124,9 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
                 f"{op.name!r} needs {needed[0]!r} and a recipe cannot supply it: {needed[1]}.")
     notes: list[str] = []
     domain = _domain(recipe.extent, rundir)
-    resolution_m, edge_note = finest_edge(recipe.resolution_m, recipe.ops,
-                                          domain.bbox, domain.area_m2)
+    if recipe.build.get("h0") in (None, ""):
+        raise MeshToolError("MESH_H0_REQUIRED", "OceanMesh Shoreline requires h0 in metres; state build={'h0': ...} for this domain.")
+    h0, edge_note = finest_edge(recipe.build["h0"], (), domain.bbox, domain.area_m2, name="h0")
     notes.extend([edge_note] if edge_note else [])
 
     pre = [op for op in ops if op.phase == PRE]
@@ -141,25 +141,24 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
         "domain_geojson": str(rundir / domain.polygon_name),
         "open_runs_geojson": (None if domain.open_runs_name is None
                               else str(rundir / domain.open_runs_name)),
-        "min_edge_length_m": resolution_m,
+        "h0": h0,
         "max_edge_length_m": _unbounded_m(domain.bbox),
         "seed": _SEED,
-        "max_iter": _MAX_ITER,
-        "pre_ops": [_staged(op, rundir, index, resolution_m, notes)
+        "pre_ops": [_staged(op, rundir, index, h0, notes)
                     for index, op in enumerate(pre)],
-        "post_ops": [_staged(op, rundir, len(pre) + i, resolution_m, notes)
+        "post_ops": [_staged(op, rundir, len(pre) + i, h0, notes)
                      for i, op in enumerate(post[:split])],
     }
     points, cells, pfix, stats = _generate(config)
 
-    mesh, stats = _read_built(points, cells, pfix, stats, domain, resolution_m, ops,
-                              stated=recipe.resolution_m not in (None, ""))
-    mesh = _apply_tail(mesh, post[split:], rundir, resolution_m, notes)
+    mesh, stats = _read_built(points, cells, pfix, stats, domain, h0, ops,
+                              stated=recipe.build.get("h0") not in (None, ""))
+    mesh = _apply_tail(mesh, post[split:], rundir, h0, notes)
     if any(op.origin == "oceanmesh" for op in post[split:]):
         driver = _driver()
         count = driver._dropped_polygons(
             config["domain_geojson"], mesh.meta["lonlat"], mesh.cells,
-            resolution_m / driver._m_per_deg((domain.bbox[1] + domain.bbox[3]) / 2))
+            driver._smallest_edge(mesh.meta["lonlat"], mesh.cells))
         mesh = dataclasses.replace(mesh, meta={**dict(mesh.meta),
             "probes": {**dict(mesh.meta.get("probes") or {}), "dropped_polygons": count}})
     mesh = _emitted(mesh, rundir, domain, stats, notes)
@@ -177,7 +176,7 @@ def _unbounded_m(bbox: tuple[float, float, float, float]) -> float:
 
 
 def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
-                domain: "_Domain", resolution_m: float,
+                domain: "_Domain", h0: float,
                 ops: tuple[BoundOp, ...], *, stated: bool
                 ) -> tuple[Mesh, Mapping[str, Any]]:
     """The build's arrays as the neutral mesh, cleaned once and projected."""
@@ -194,7 +193,7 @@ def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
         points=points, cells=cells, crs_authid=f"EPSG:{int(utm_epsg)}",
         meta={
             "utm_epsg": int(utm_epsg),
-            "resolution_m": resolution_m,
+            "h0": h0,
             "lonlat": lonlat,
             "lonlat_bbox": (float(lonlat[:, 0].min()), float(lonlat[:, 1].min()),
                             float(lonlat[:, 0].max()), float(lonlat[:, 1].max())),
@@ -211,7 +210,7 @@ def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
             "artifact": {
                 "provenance": {
                     "mesher_library": stats.get("engine", "oceanmesh (unreported)"),
-                    "resolution_m": resolution_m,
+                    "h0": h0,
                     "max_el_m": _unbounded_m(domain.bbox),
                     "seed": _SEED,
                     "sizing_source": _sizing_source(stats, domain),
@@ -220,7 +219,7 @@ def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
                 },
             },
             "synthetic_inputs": [
-                {"param": "resolution_m", "value": resolution_m, "units": "m",
+                {"param": "h0", "value": h0, "units": "m",
                  "basis": "user" if stated else "derived"},
                 {"param": "mesh_domain",
                  "value": f"{points.shape[0]} nodes / {cells.shape[0]} elements",
@@ -231,7 +230,7 @@ def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
 
 
 def _apply_tail(mesh: Mesh, tail: list[BoundOp], rundir: Path,
-                resolution_m: float, notes: list[str]) -> Mesh:
+                h0: float, notes: list[str]) -> Mesh:
     """The ops declared after the first primitive, in their declared order.
 
     OUR primitives run here, on the host, against the real callable."""
@@ -241,7 +240,7 @@ def _apply_tail(mesh: Mesh, tail: list[BoundOp], rundir: Path,
             mesh = op.fn(mesh, **_bound_inputs(op))
             continue
         before = (mesh.node_count, mesh.element_count)
-        mesh, result = _run_tail_op(mesh, op, rundir, index, resolution_m, notes)
+        mesh, result = _run_tail_op(mesh, op, rundir, index, h0, notes)
         if (mesh.node_count, mesh.element_count) != before:
             raise MeshToolError(
                 "MESH_OP_RENUMBERED_AFTER_BED",
@@ -256,7 +255,7 @@ def _apply_tail(mesh: Mesh, tail: list[BoundOp], rundir: Path,
 
 
 def _run_tail_op(mesh: Mesh, op: BoundOp, rundir: Path, index: int,
-                 resolution_m: float, notes: list[str]) -> tuple[Mesh, Any]:
+                 h0: float, notes: list[str]) -> tuple[Mesh, Any]:
     """One library op over the mesh as it now stands -> the mesh and its result."""
     import numpy as np
 
@@ -264,9 +263,9 @@ def _run_tail_op(mesh: Mesh, op: BoundOp, rundir: Path, index: int,
     driver = _driver()
     try:
         new_lonlat, new_cells, report = driver.op_post(
-            {"min_edge_length_m": resolution_m,
+            {"h0": h0,
              "max_edge_length_m": _unbounded_m(mesh.meta["lonlat_bbox"]),
-             "ops": [_staged(op, rundir, index, resolution_m, notes)]},
+             "ops": [_staged(op, rundir, index, h0, notes)]},
             lonlat, np.asarray(mesh.cells, dtype=np.int64),
             np.asarray(mesh.bed, dtype=float) if mesh.has_bed else None)
     except MeshToolError:
@@ -296,7 +295,7 @@ def _bound_inputs(op: BoundOp) -> dict[str, Any]:
     return {name: op_input(value) for name, value in op.kwargs.items()}
 
 
-def _staged(op: BoundOp, rundir: Path, index: int, resolution_m: float,
+def _staged(op: BoundOp, rundir: Path, index: int, h0: float,
             notes: list[str]) -> dict[str, Any]:
     """One op as the build reads it: its name and its kwargs with data staged as files in the rundir.
 
@@ -312,15 +311,18 @@ def _staged(op: BoundOp, rundir: Path, index: int, resolution_m: float,
             kwargs[name] = str(local)
         elif isinstance(converted, Mapping) and "type" in converted:
             local = rundir / f"op{index}_{name}.geojson"
-            local.write_text(json.dumps(
-                _resampleable_lines(converted, resolution_m, op.name, notes)))
+            minimum = op.kwargs.get("min_edge_length")
+            staged = (_resampleable_lines(converted, float(minimum), op.name, notes)
+                      if op.name == "distance_sizing_from_line_function" and minimum is not None
+                      else converted)
+            local.write_text(json.dumps(staged))
             kwargs[name] = str(local)
         else:
             kwargs[name] = converted
     return {"fn": op.name, "kwargs": kwargs}
 
 
-def _resampleable_lines(doc: Mapping[str, Any], resolution_m: float,
+def _resampleable_lines(doc: Mapping[str, Any], h0: float,
                         op_name: str, notes: list[str]) -> Mapping[str, Any]:
     """A staged LINE layer with the lines one declared edge cannot walk removed.
 
@@ -340,7 +342,7 @@ def _resampleable_lines(doc: Mapping[str, Any], resolution_m: float,
             # A sizing function walks each line at the min edge; a line shorter than one edge makes the library die in a resample.
             # Length is geodesic (WGS84) per PART: a multi-line of short parts crashes the same walk.
             kept = [walk for walk in walks
-                    if _walk_length_m(geod, walk) >= resolution_m]
+                    if _walk_length_m(geod, walk) >= h0]
             total += len(walks)
             dropped += len(walks) - len(kept)
             if not kept:
@@ -357,13 +359,13 @@ def _resampleable_lines(doc: Mapping[str, Any], resolution_m: float,
         raise MeshToolError(
             "MESH_SIZING_LINES_BELOW_RESOLUTION",
             f"every one of the {total} lines handed to {op_name!r} measures "
-            f"shorter than the declared {resolution_m:g} m edge, so there is "
+            f"shorter than the declared {h0:g} m edge, so there is "
             "nothing this op can size: a line shorter than one edge cannot be "
-            "walked at that edge. Declare a finer resolution_m, or supply lines "
+            "walked at that edge. Declare a finer min_edge_length, or supply lines "
             "longer than one edge.")
     notes.append(
         f"{op_name}: {dropped} of {total} lines measured shorter than the "
-        f"declared {resolution_m:g} m edge, were below sizing resolution and "
+        f"declared {h0:g} m edge, were below sizing resolution and "
         "were not used")
     return {"type": "FeatureCollection", "features": features}
 
@@ -804,5 +806,6 @@ OM2D = register_mesher(
     default_ops=_DEFAULT_OPS,
     # Five in-container rebuilds from one config return one mesh (shoreline-cut coastal and feature-sized harbour domains);
     # the driver's seeding of the library's medial-axis tie-break makes it hold, else a sizing op drifts per process.
+    build_params=("h0",),
     deterministic=True,
 )

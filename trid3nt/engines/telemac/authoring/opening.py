@@ -315,7 +315,6 @@ async def open_water(
     geometry: str = "geometry.slf",
     boundary: str = "boundary.cli",
     result: str = "results.slf",
-    mesh_resolution_m: float | None = None,
     continue_from: str | None = None,
     deck: str = "",
     open_depth_threshold_m: float | None = None,
@@ -327,13 +326,11 @@ async def open_water(
     """
     facts = mesh_facts(mesh, missing=_domain_unmeasured)
     measured = mesh.get("min_edge_m")
-    mesh_size_m = round(max(float(measured if measured is not None
-                                  else mesh_resolution_m or 0.0),
-                            MESH_H_FLOOR_M), 3)
-    mesh_resolution_label = (
-        f"{mesh_size_m:.3g} m measured minimum edge over "
-        f"{facts['mesh_element_count']} elements" if measured is not None
-        else f"{mesh_size_m:.3g} m asked edge (mesh unmeasured)")
+    if measured is None:
+        raise _domain_unmeasured("The mesh's minimum edge is required to set its time step.")
+    mesh_size_m = round(max(float(measured), MESH_H_FLOOR_M), 3)
+    mesh_resolution_label = (f"{mesh_size_m:.3g} m measured minimum edge over "
+                             f"{facts['mesh_element_count']} elements")
     time_step_s = suggest_time_step_s(mesh_size_m, mesh=mesh_artifact(mesh))
     node_xy, _bed = await asyncio.to_thread(mesh_nodes, mesh)
     initial_state = await asyncio.to_thread(initial_state_of, continue_from,
@@ -362,7 +359,6 @@ async def open_water(
         "mesh_id": facts["mesh_id"],
         "mesh_size_m": mesh_size_m,
         "mesh_resolution_label": mesh_resolution_label,
-        "mesh_resolution_asked_m": mesh_resolution_m,
         "time_step_s": time_step_s,
         "duration_s": duration_s,
         "start_time_s": start_time_s,

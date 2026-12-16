@@ -87,8 +87,7 @@ def ros_run(monkeypatch, tmp_path):
                    "topology": {"roles": {"rating_curve": [1, 3]}, "liquid_boundary_order": ["rating_curve"],
                                 "liquid_boundary_prescribes": ["elevation"]}},
             duration_s=STEERING.ASSERTED["DURATION"], geometry=STEERING.ASSERTED["GEOMETRY_FILE"],
-            boundary=STEERING.ASSERTED["BOUNDARY_CONDITIONS_FILE"], result=STEERING.ASSERTED["RESULTS_FILE"],
-            mesh_resolution_m=40.0)
+            boundary=STEERING.ASSERTED["BOUNDARY_CONDITIONS_FILE"], result=STEERING.ASSERTED["RESULTS_FILE"])
         return fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                     produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
                               "landcover": {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"}, "soil": soil_value, "rain": asked["rain"]},

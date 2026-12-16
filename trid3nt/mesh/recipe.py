@@ -81,6 +81,13 @@ RESOLUTION = _PositiveEdge(
          "finer than the finest data it stands on, and the notes state the "
          "edge and why").stated()
 
+H0 = _PositiveEdge(
+    name="h0", type=float, units="m",
+    desc="Spacing in metres used to sample the shoreline and signed distance for om2d.").stated()
+MIN_EDGE = _PositiveEdge(
+    name="min_edge_length", type=float, units="m",
+    desc="Minimum edge length in metres required by the selected sizing operation.").stated()
+
 #: How fast the edge may grow and how coarse it may get, as the run inputs a
 #: sizing op names them by. Neither has a default: the number is the asking
 #: template's opinion, and an ask that names one unstated is asked for it.
@@ -93,7 +100,7 @@ MAX_EDGE = Input(
     desc="Coarsest triangle edge, reached far from what the mesh refines toward")
 
 #: Every run input a mesh ask may name; one is seated where an ask names it.
-INPUTS = (RESOLUTION, GRADE, MAX_EDGE)
+INPUTS = (RESOLUTION, H0, MIN_EDGE, GRADE, MAX_EDGE)
 
 
 def jsonable(value: Any) -> Any:
@@ -319,7 +326,9 @@ def takes_name(recipe: MeshRecipe, op: MeshOp, key: str) -> bool:
 def input_names(recipe: MeshRecipe) -> list[str]:
     """Every run input a recipe names: its extent, a resolution stated as a
     name, and each op argument that takes one."""
-    named = [value for value in (recipe.extent, recipe.resolution_m)
+    build_names = (recipe.build.get("h0"),) if recipe.mesher == "om2d" else ()
+    resolution = None if recipe.mesher == "om2d" else recipe.resolution_m
+    named = [value for value in (recipe.extent, resolution, *build_names)
              if isinstance(value, str)]
     return named + [op.kwargs[key] for op in recipe.ops for key in op.kwargs
                     if takes_name(recipe, op, key)]
@@ -340,7 +349,7 @@ def recipe_plan_value(recipe: MeshRecipe) -> dict[str, Any]:
         "mesher": recipe.mesher,
         "kind": recipe.kind,
         "extent": recipe.extent,
-        "resolution_m": recipe.resolution_m,
+        "resolution_m": None if recipe.mesher == "om2d" else recipe.resolution_m,
         "ops": [{"op": op.fn, "kwargs": _thaw(op.kwargs)} for op in recipe.ops],
     }
     # Present only when declared: an undeclared build keys the same content as

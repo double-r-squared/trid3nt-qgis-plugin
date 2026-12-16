@@ -121,7 +121,7 @@ def test_no_keyword_twin_and_no_domain_twin_is_declared_here():
 
 
 def test_the_granularity_row_states_no_default_and_refuses_no_edge():
-    resolution = next(p for p in value_inputs(_workflow()) if p.name == "mesh_resolution_m")
+    resolution = next(p for p in value_inputs(_workflow()) if p.name == "h0")
     assert (resolution.default, resolution.bounds) == (None, None)
 
 

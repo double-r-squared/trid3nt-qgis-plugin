@@ -24,9 +24,7 @@ from trid3nt.mesh.meshers import MeshToolError
 
 #: The parameters a recipe writes in METRES and the library reads in degrees.
 #: The library works in DEGREES at the domain's own latitude and everything above
-#: it works in metres, so these are converted here whether the author stated them
-#: or they were threaded from ``resolution_m``. Every conversion is reported in
-#: the stats, so a number the author never wrote is never silently in force.
+#: it works in metres, so stated values are converted here.
 _METRE_PARAMS = ("min_edge_length", "min_edgelength", "max_edge_length")
 
 #: The parameters whose staged raster path becomes one of the library's own DEM
@@ -236,6 +234,12 @@ def _stacked(parts) -> np.ndarray:
     return np.vstack(usable) if usable else np.empty((0, 2), dtype=float)
 
 
+def _smallest_edge(points: np.ndarray, cells: np.ndarray) -> float:
+    tri = np.asarray(points)[np.asarray(cells)]
+    return float(min(np.linalg.norm(tri[:, i] - tri[:, (i + 1) % 3], axis=1).min()
+                     for i in range(3)))
+
+
 def _dropped_polygons(path: str, points: np.ndarray, cells: np.ndarray, edge: float) -> int:
     """Count input polygon features missing or narrower than the mesh edge."""
     from shapely.geometry import Polygon
@@ -319,7 +323,7 @@ class _Build:
         xmin, ymin, xmax, ymax = (float(v) for v in cfg["bbox"])
         self.bbox = (xmin, xmax, ymin, ymax)
         self.mpd = _m_per_deg(0.5 * (ymin + ymax))
-        self.min_deg = float(cfg["min_edge_length_m"]) / self.mpd
+        self.min_deg = float(cfg["h0"]) / self.mpd
         self.max_deg = float(cfg["max_edge_length_m"]) / self.mpd
         self.region = om.Region(extent=self.bbox, crs="EPSG:4326")
         self.notes: list[str] = []
@@ -354,9 +358,6 @@ class _Build:
             "region": self.region,
             "grid": self.combined(),
             "edge_lengths": list(self.sizing),
-            "min_edge_length": self.min_deg,
-            "min_edgelength": self.min_deg,
-            "max_edge_length": self.max_deg,
         }
 
     def combined(self):
@@ -370,19 +371,11 @@ class _Build:
         return self.sizing[0]
 
     def edge_length(self):
-        """What ``generate_mesh`` is handed: the sizing stack, or the uniform word."""
+        """What ``generate_mesh`` is handed: the declared sizing stack."""
         combined = self.combined()
         if combined is not None:
             return combined
-        self.active.append("uniform(min_edge)")
-        min_deg, max_deg = self.min_deg, self.max_deg
-
-        def uniform(x: np.ndarray) -> np.ndarray:
-            xq = np.nan_to_num(np.asarray(x, dtype=float), nan=1.0e9)
-            h = np.full(xq.shape[0], min_deg)
-            return np.clip(h, min_deg, max_deg)
-
-        return uniform
+        raise MeshToolError("MESH_SIZING_REQUIRED", "OceanMesh generation needs a sizing operation; declare one before building.")
 
     def domain(self):
         """The domain ``generate_mesh`` cuts from."""
@@ -402,7 +395,7 @@ def set_region_size(build: _Build, geometry: str, edge_length_m: float) -> None:
         raise ValueError(
             "set_region_size writes onto a sizing lattice and this recipe has "
             "built none yet; declare a sizing op before it, or size the whole "
-            "domain with resolution_m")
+            "domain with h0")
     geom = unary_union(_load_geoms(geometry))
     target = float(edge_length_m) / build.mpd
     _seed(grid, build, lambda flat: contains_xy(geom, flat[:, 0], flat[:, 1]),
@@ -414,7 +407,7 @@ def set_rim_size(build: _Build, edge_length_m: float | None = None,
                  tolerance: float = 2.0, constrain: bool = True) -> None:
     """Size the DOMAIN RIM at a declared edge and lock it into the mesh.
 
-    ``edge_length_m`` defaults to the recipe's own size word."""
+    ``edge_length_m`` defaults to h0."""
     if not build.domain_rings:
         raise ValueError(
             "set_rim_size sizes the domain's own outline and this domain states "
@@ -502,7 +495,6 @@ def _seed(grid, build: _Build, inside, target: float) -> None:
     values = np.asarray(grid.values, dtype=float)
     mask = np.asarray(inside(flat)).reshape(xg.shape)
     values = np.where(mask, np.minimum(values, target), values)
-    values = np.clip(values, build.min_deg, build.max_deg)
     grid.values = values
     grid.hmin = float(np.nanmin(values[np.isfinite(values) & (values > 0)]))
     grid.build_interpolant()
@@ -570,7 +562,8 @@ def _as_library_value(name: str, value, mpd: float, env: dict):
                 "over the domain's REGION, and the ops that run after generation "
                 "are handed a mesh rather than a domain; declare %r on a sizing "
                 "op instead" % name)
-        return om.DEM(_lonlat_raster(value), bbox=env["region"])
+        path = _lonlat_raster(value)
+        return om.DEM(path) if env.get("_dem_full") else om.DEM(path, bbox=env["region"])
     return value
 
 
@@ -618,6 +611,7 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
             reports.append(report)
             continue
         env = build.environment()
+        env["_dem_full"] = name == "bathymetric_gradient_sizing_function"
         transform = "grid" in inspect.signature(fn).parameters \
             or "edge_lengths" in inspect.signature(fn).parameters
         bound = _bind(fn, dict(entry.get("kwargs") or {}), env, build.mpd, report)
@@ -631,7 +625,6 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     pfix = build.pfix()
     points, cells = _typed(*om.generate_mesh(
         build.domain(), edge_length, bbox=build.bbox,
-        min_edge_length=build.min_deg, max_iter=int(cfg.get("max_iter", 40)),
         seed=int(cfg.get("seed", 0)),
         pfix=(pfix if pfix.shape[0] else None)))
 
@@ -668,7 +661,7 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
         # than as what it is: an edge length the domain cannot hold.
         raise ValueError(
             "the domain came back with NO elements at the declared resolution "
-            f"(min_edge_length_m={cfg['min_edge_length_m']}, "
+            f"(h0={cfg['h0']}, "
             f"max_edge_length_m={cfg['max_edge_length_m']})"
             + ("; " + "; ".join(build.notes) if build.notes else "")
             + "; declare an edge length this domain can hold, or a domain that "
@@ -688,7 +681,8 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
     from trid3nt.mesh.meshers.om2d import _clean_once
 
     accepted_points, accepted_cells, _ = _clean_once(points, cells)
-    dropped = _dropped_polygons(cfg["domain_geojson"], accepted_points, accepted_cells, build.min_deg)
+    dropped = _dropped_polygons(cfg["domain_geojson"], accepted_points, accepted_cells,
+                                _smallest_edge(accepted_points, accepted_cells))
     stats = {
         "dropped_polygons": dropped,
         "rim_edge_length_m": _rim_edges(points, cells, build),
@@ -701,7 +695,7 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
         "shoreline_smoothed": build.smoothed,
         "shoreline_points": int(build.shoreline.points.shape[0]),
         "seed": int(cfg.get("seed", 0)),
-        "min_edge_length_m": cfg["min_edge_length_m"],
+        "h0": cfg["h0"],
         "max_edge_length_m": cfg["max_edge_length_m"],
         "constrained_points": int(pfix.shape[0]),
         # What each post op cost the constraint, in metres.
@@ -953,11 +947,7 @@ def op_post(cfg: dict, points: np.ndarray, cells: np.ndarray, bed: np.ndarray | 
     mpd = _m_per_deg(0.5 * (float(points[:, 1].min()) + float(points[:, 1].max())))
     reports: list[dict] = []
     notes: list[str] = []
-    env_extra = {
-        "min_edge_length": float(cfg["min_edge_length_m"]) / mpd,
-        "min_edgelength": float(cfg["min_edge_length_m"]) / mpd,
-        "max_edge_length": float(cfg["max_edge_length_m"]) / mpd,
-    }
+    env_extra = {}
     points, cells, results = _run_mesh_ops(
         cfg.get("ops") or [], points, cells, bed, mpd, reports, env_extra,
         notes=notes)

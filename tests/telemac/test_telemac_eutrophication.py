@@ -432,10 +432,10 @@ def test_the_three_slots_reach_the_wire_so_a_drawn_body_supersedes_the_fetch():
 
 def test_the_seated_inputs_are_carried_and_no_keyword_twin_is_declared():
     """A template declares no param the dictionary or the runtime already
-    describes; mesh_resolution_m is restated only because this question's
+    describes; h0 is restated only because this question's
     default differs from the runtime's."""
     declared = {prm.name for prm in value_inputs(_plan())}
-    assert {"event_time", "vertical_frame", "mesh_resolution_m"} <= declared
+    assert {"event_time", "vertical_frame", "h0"} <= declared
     assert not declared & {"location", "bbox", "river_geometry_uri",
                            "friction_coefficient",
                            "friction_law", "output_interval_min",

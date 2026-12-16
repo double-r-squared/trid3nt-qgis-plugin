@@ -6689,8 +6689,8 @@
         "desc": "Depth of the thermocline below the free surface. The vertical grid is planned to HOLD it and REFUSES when no admissible sigma stretch over the domain's deepest column can",
         "units": "m"
       },
-      "mesh_resolution_m": {
-        "desc": "Target triangle edge the water body's interior is meshed at. The horizontal spends its budget on COVERING the body rather than on detail; the 3D node count is this mesh's nodes times the planes the deck states"
+      "h0": {
+        "desc": "OceanMesh shoreline and signed-distance sampling interval in metres"
       }
     }
   }

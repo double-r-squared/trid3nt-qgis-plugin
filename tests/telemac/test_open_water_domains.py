@@ -63,7 +63,7 @@ def test_om2d_build_keeps_cut_structure_on_boundary(tmp_path, attached):
                     "features": [{"type": "Feature", "properties": {}, "geometry": mapping(water)}]})
     path = tmp_path / "domain.geojson"
     path.write_text(json.dumps(water.geometry))
-    config = {"bbox": water.bbox, "domain_geojson": str(path), "min_edge_length_m": 40,
+    config = {"bbox": water.bbox, "domain_geojson": str(path), "h0": 40,
               "max_edge_length_m": 120, "max_iter": 40, "seed": 0,
               "pre_ops": [{"fn": "feature_sizing_function", "kwargs": {}},
                           {"fn": "set_rim_size", "kwargs": {}},

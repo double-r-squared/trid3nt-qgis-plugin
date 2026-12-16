@@ -15,7 +15,7 @@ from trid3nt.workspace.lock import Lock
 _TEMPLATE = "telemac_dye_release"
 _VALUES = dict(
     release=[-122.669784, 45.518485], spill_duration_s=300, event_time="2025-04-01T00:00:00Z",
-    mesh_resolution_m=40, DURATION=1800, discharge=56.6, level=0,
+    h0=40, DURATION=1800, discharge=56.6, level=0,
     domain=[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198], [-122.6769, 45.5198]],
 )
 

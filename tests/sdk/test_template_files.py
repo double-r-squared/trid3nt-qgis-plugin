@@ -277,8 +277,8 @@ def test_geoclaw_templates_are_values_over_the_geoclaw_interface(name):
 
 
 @pytest.mark.parametrize(("name", "key"), [
-    ("channel", "143d427451803ec4da82f165"),
-    ("coast", "86ed7666e83be00fa86dfc08"),
+    ("channel", "c1c695e4acba1af9d954e878"),
+    ("coast", "c3f30f5dd5961b455548cf3d"),
     ("nested_coast", "ac942c76dc18918f89502fe4"),
     ("nested_domain", "cb9b44b2e5794be1fe472021"),
     ("triangles", "95531b4793ae2a55a2dc9a57"),
@@ -304,11 +304,28 @@ def test_mesh_template_expands_and_can_be_assigned_in_a_case(tmp_path):
     assert recipe_plan_value(model._workflow.template.MESH) == recipe_plan_value(templates.mesh("coast"))
 
 
-def test_artemis_gradation_is_read_from_its_stated_mesh_grade():
+def test_artemis_gradation_is_stated_on_the_mesh_operation():
     workflow = templates.get("artemis_harbor_agitation").fn.workflow
     gradation = next(op for op in workflow.template.MESH.ops if op.fn == "enforce_mesh_gradation")
-    assert gradation.kwargs["gradation"] == "mesh_grade"
-    assert workflow.input("mesh_grade").default == 0.2
+    assert gradation.kwargs["gradation"] == 0.2
+
+
+def test_mesh_templates_keep_their_declared_operation_arguments():
+    coast = {op.fn: op.kwargs for op in templates.mesh("coast").ops}
+    channel = {op.fn: op.kwargs for op in templates.mesh("channel").ops}
+    assert coast["fix_mesh"]["delete_unused"] is True
+    assert coast["identify_ocean_boundary_sections"]["depth_threshold"] == "open_depth_threshold_m"
+    assert channel["distance_sizing_from_line_function"]["rate"] == 0.2
+    assert channel["enforce_mesh_gradation"]["gradation"] == 0.2
+    assert channel["fix_mesh"]["delete_unused"] is True
+    assert channel["set_bed"]["condition"] == "pit_fill"
+
+
+@pytest.mark.parametrize("name", ["telemac_rain_on_grid", "telemac_rain_on_soil"])
+def test_rainfall_mesh_states_the_channel_maximum_on_the_operation(name):
+    workflow = templates.get(name).fn.workflow
+    sizing = next(op for op in workflow.template.MESH.ops if op.fn == "distance_sizing_from_line_function")
+    assert sizing.kwargs["max_edge_length"] == 300.0
 
 
 @pytest.mark.parametrize(("name", "model_name"), [
@@ -421,7 +438,7 @@ def test_bare_mesh_chain_replays_and_matches_coast_ops(tmp_path):
     c = case(tmp_path)
     bare = c.mesh()
     assert bare.recipe.mesher == "om2d" and bare.recipe.ops == ()
-    assert bare.recipe.extent is None and bare.recipe.resolution_m is None
+    assert bare.recipe.extent is None and not bare.recipe.build
     coast = c.mesh("coast")
     for op in coast.recipe.ops:
         bare = bare.pipe(op.fn, **op.kwargs)

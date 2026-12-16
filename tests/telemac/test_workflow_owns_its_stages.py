@@ -15,7 +15,7 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 from trid3nt.inputs.input import Input
 from trid3nt.runtime import DeclarationError, tool
 from seated import REACH, SEATED
-from trid3nt.mesh.recipe import RESOLUTION
+from trid3nt.mesh.recipe import H0
 from trid3nt.engines.telemac.modules import T2D
 from trid3nt.engines.telemac.workflow import TelemacWorkflow
 from trid3nt.inputs.slots import BED, DOMAIN
@@ -49,7 +49,7 @@ class DATA:
 
 
 class INPUTS:
-    mesh_resolution_m = replace(RESOLUTION, default=25.0)
+    h0 = replace(H0, default=25.0)
     domain = Input(DOMAIN).find("hydrography", at="seed")
     bed = Input(BED).find("bathymetry")
 
@@ -75,7 +75,7 @@ def test_the_engine_seats_its_inputs_so_the_template_states_none_of_them():
     # does not state is seated after it, in the order the engine seats them; a domain found from a
     # point with no kind of its own may be a river, so the reach is seated last.
     assert [prm.name for prm in value_inputs(workflow)] == [
-        "mesh_resolution_m", *(n for n in SEATED if n != "mesh_resolution_m"), REACH]
+        "h0", *(n for n in SEATED if n != "h0"), REACH]
     assert "cores" not in {prm.name for prm in value_inputs(workflow)}
 
 
@@ -83,7 +83,7 @@ def test_the_mesh_edge_is_seated_only_where_the_mesh_ask_names_it():
     """The edge is the mesh ask's input: an ask built at a stated number names
     no run input, so no row is seated for one."""
     named = _workflow(DATA)
-    assert value_inputs(named)[0] is RESOLUTION
+    assert value_inputs(named)[0] is H0
     fixed = SimpleNamespace(
         STEERING=STEERING, INPUTS=DATA,
         MESH=tool.build_mesh(mesher="om2d", kind="unstructured_tri",
@@ -233,12 +233,12 @@ def test_what_only_the_mesh_build_reads_is_named_when_a_mesh_is_supplied(
     from trid3nt.inputs.run_notes import bind_notes, drain_notes
 
     state = _filled_with(monkeypatch, _built("unstructured_tri"),
-                         mesh_resolution_m=15.0, spill_duration_s=600.0)
+                         h0=15.0, spill_duration_s=600.0)
     workflow, token = state.workflow, bind_notes()
     workflow._say_what_no_build_read(
         state.env, workflow._mesh("domain", workflow._slots()))
     said = drain_notes(token)
-    assert len(said) == 1 and "mesh_resolution_m went unused" in said[0]
+    assert len(said) == 1 and "h0 went unused" in said[0]
     assert "spill_duration_s" not in said[0] and "domain" not in said[0]
 
 

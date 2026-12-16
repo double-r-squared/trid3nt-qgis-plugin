@@ -31,8 +31,8 @@ The values the template declares. `desc` is what the model reads when it fills o
 | `pour_point` | - | required | The catchment OUTLET, as a Point: the pick's {coordinates, name} verbatim, a (lon, lat) pair, 'lat,lon' or a point layer (geocode a place name first) - the point the runoff drains to. It decides which basin is modelled at all, so it is asked for (picked on the canvas or passed explicitly) and NEVER invented. It is snapped onto the traced channel, so a click beside the stream still delineates its basin |
 | `curve_number` | - | optional | A UNIFORM SCS curve number over the whole catchment, overriding the land-cover-distributed field. Roughness stays per-node either way - Manning n is a separate physical property, not the CN knob |
 | `steep_slope_correction` | - | False | Apply the Huang (2006) steep-slope correction to the curve numbers using the mesh's own bed gradients. The engine's native branch is compiled off in the installed 9.0.0 build, so the correction is applied to the CN field before it is written |
-| `mesh_resolution_m` | m | optional | Finest triangle edge, reached where the mesh refines toward the channel network. THE granularity lever: peak depth and flooded extent are resolution-bound classes and a coarse mesh reads both low |
-| `mesh_max_edge_m` | m | 300.0 | Coarsest triangle edge, reached far from the channels on the hillslopes |
+| `h0` | m | optional | OceanMesh shoreline and signed-distance sampling interval in metres |
+| `min_edge_length` | m | optional | Minimum edge length in metres required by the selected sizing operation. |
 | `event_time` | - | required | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `vertical_frame` | - | NAVD88 | Vertical datum the bed's elevations are counted from, and with them the level over it. A source published on another frame reaches this one through a measured offset, and a pair nobody publishes an offset between refuses by name |
 

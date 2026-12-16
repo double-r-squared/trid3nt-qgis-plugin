@@ -52,7 +52,7 @@ def test_unresolved_parts_islands_and_attached_cuts_are_counted(tmp_path):
     assert replay.cuts == value.cuts
 
 
-@pytest.mark.parametrize("parameter", ["mesh_resolution_m", "min_edge_length"])
+@pytest.mark.parametrize("parameter", ["h0", "min_edge_length"])
 def test_dropped_count_reaches_one_warning_and_plan(parameter):
     from types import SimpleNamespace
     from trid3nt.inputs.review import bind_warnings, take_warnings, unbind_warnings
@@ -68,12 +68,12 @@ def test_dropped_count_reaches_one_warning_and_plan(parameter):
     finally:
         unbind_warnings(token)
     assert len(warnings) == 1
-    assert "3" in warnings[0].text and parameter in warnings[0].hint
+    assert "3" in warnings[0].text and "sizing operations" in warnings[0].hint
     state = Fill(SimpleNamespace())
     state.env = _Env(data={}, run={"mesh": {"artifact": artifact, "resolution_name": parameter}})
     text = repr(_form(state))
     assert text.count("warning The mesh could not resolve 3") == 1
-    assert parameter in text
+    assert "sizing operations" in text
 
 
 def test_stubbed_build_count_is_carried_to_mesh_probes():
@@ -112,9 +112,10 @@ def test_a_dropped_narrow_extension_counts_its_domain_part(tmp_path):
 
 
 def _recipe(**over):
-    ask = {"mesher": "om2d", "extent": json.dumps(_BASIN), "resolution_m": 60.0,
+    ask = {"mesher": "om2d", "extent": json.dumps(_BASIN), "h0": 60.0,
            "ops": []}
     ask.update(over)
+    ask["build"] = {"h0": ask.pop("h0")}
     return tool.build_mesh(**ask)
 
 
@@ -180,6 +181,26 @@ def test_a_domains_own_runs_travel_as_the_edge_the_water_crosses(
         "inflow", "outflow"]
 
 
+def test_graded_mesh_keeps_declared_inflow_and_outflow():
+    """Synthetic reach: the graded, constrained rim retains both declared runs."""
+    pytest.importorskip("oceanmesh")
+    from trid3nt.inputs.domain import domain as ingest
+
+    reach = ingest({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"part": "reach"}, "geometry": _BASIN},
+        {"type": "Feature", "properties": {"part": "inflow"},
+         "geometry": {"type": "LineString", "coordinates": [[-75.78, 36.12], [-75.78, 36.18]]}},
+        {"type": "Feature", "properties": {"part": "outflow"},
+         "geometry": {"type": "LineString", "coordinates": [[-75.72, 36.12], [-75.72, 36.18]]}}]})
+    recipe = _recipe(extent=reach, h0=600.0, ops=[
+        mesh_op("feature_sizing_function"), mesh_op("set_rim_size"),
+        mesh_op("enforce_mesh_gradation"), mesh_op("set_bed", source=4.0),
+        mesh_op("set_boundary_roles", runs=reach)])
+    mesh = OM2D.build(recipe)
+    assert mesh.meta["boundary_roles"]["inflow"]
+    assert mesh.meta["boundary_roles"]["outflow"]
+
+
 def test_a_drawn_pond_states_no_run_so_its_whole_edge_is_shore(
         monkeypatch, tmp_path):
     from trid3nt.inputs.domain import domain as ingest
@@ -195,30 +216,30 @@ def test_the_box_is_seeded_inside_the_polygons_own_bounds(monkeypatch, tmp_path)
     assert tuple(sent["config"]["bbox"]) == (-75.78, 36.12, -75.72, 36.18)
 
 
-@pytest.mark.parametrize("resolution_m", [120.0, 400.0, 1000.0])
+@pytest.mark.parametrize("h0", [120.0, 400.0, 1000.0])
 def test_the_one_size_word_is_the_uniform_base_a_basin_is_meshed_at(
-        monkeypatch, tmp_path, resolution_m):
+        monkeypatch, tmp_path, h0):
     """A polygon interior with no sizing op sizes toward nothing, so the one size word
     IS the edge the whole domain gets, and a coarser ask is a coarser mesh rather
     than a refusal about a ceiling the caller never wrote."""
     sent = _stub_om2d(monkeypatch, tmp_path)
-    OM2D.build(_recipe(resolution_m=resolution_m))
+    OM2D.build(_recipe(h0=h0))
     config = sent["config"]
-    assert config["min_edge_length_m"] == pytest.approx(resolution_m)
+    assert config["h0"] == pytest.approx(h0)
     assert config["max_edge_length_m"] == OM2D._unbounded_m(config["bbox"])
     assert config["pre_ops"] == []
 
 
 def test_no_size_word_and_no_raster_asks_for_the_edge_by_name(
         monkeypatch, tmp_path):
-    """The library requires a finest edge; with none stated and no input data
-    to read one off, the mesh says which word it needs."""
+    """OceanMesh requires the caller to state h0 for the domain."""
     from trid3nt.mesh.meshers import MeshToolError
 
     _stub_om2d(monkeypatch, tmp_path)
     with pytest.raises(MeshToolError) as excinfo:
-        OM2D.build(_recipe(resolution_m=None))
-    assert excinfo.value.error_code == "MESH_EDGE_UNSTATED"
+        OM2D.build(_recipe(h0=None))
+    assert excinfo.value.error_code == "MESH_H0_REQUIRED"
+    assert "h0" in str(excinfo.value)
 
 
 def test_a_ceiling_an_op_states_is_never_overridden(
@@ -227,7 +248,7 @@ def test_a_ceiling_an_op_states_is_never_overridden(
     sent = _stub_om2d(monkeypatch, tmp_path)
     lines = tmp_path / "channels.geojson"
     lines.write_text(json.dumps(_CHANNEL))
-    OM2D.build(_recipe(resolution_m=100.0, ops=[
+    OM2D.build(_recipe(h0=100.0, ops=[
         mesh_op("distance_sizing_from_line_function", line_file=str(lines),
                 max_edge_length=250.0)]))
     assert sent["config"]["pre_ops"][0]["kwargs"]["max_edge_length"] == 250.0
@@ -364,19 +385,13 @@ def test_the_polygon_signed_distance_is_negative_inside_and_positive_outside(dri
     assert abs(signed[0]) == pytest.approx(0.03, abs=0.005)
 
 
-def test_a_domain_with_no_sizing_op_meshes_at_the_one_size_word(driver):
-    """No sizing op is not a missing sizing function: it is a uniform mesh."""
-    build = _stub_build(driver)
-    edge = build.edge_length()
-    values = edge(np.array([[-75.75, 36.15], [-75.73, 36.17]]))
-    assert np.allclose(values, build.min_deg)
-    assert "uniform(min_edge)" in build.active
+def test_a_domain_without_a_sizing_op_refuses(driver):
+    from trid3nt.mesh.meshers import MeshToolError
 
-
-def test_the_uniform_edge_is_clamped_to_the_band_and_answers_a_nan_probe(driver):
     build = _stub_build(driver)
-    edge = build.edge_length()
-    assert np.isfinite(edge(np.array([[np.nan, np.nan]]))).all()
+    with pytest.raises(MeshToolError) as caught:
+        build.edge_length()
+    assert caught.value.error_code == "MESH_SIZING_REQUIRED"
 
 
 def test_a_nan_probe_is_answered_rather_than_propagated(driver):

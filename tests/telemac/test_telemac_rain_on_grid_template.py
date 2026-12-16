@@ -110,10 +110,11 @@ def test_the_mesh_is_a_band_whose_rim_is_locked_at_the_size_word():
         "make_mesh_boundaries_traversable", "fix_mesh", "set_bed",
         "set_boundary_roles"]
     assert MESH.extent == "domain"
-    assert MESH.resolution_m == "mesh_resolution_m"
+    assert MESH.build["h0"] == "h0"
     sizing = next(o for o in MESH.ops if o.fn == "distance_sizing_from_line_function")
     assert sizing.kwargs["line_file"] == "rivers"
-    assert sizing.kwargs["max_edge_length"] == "mesh_max_edge_m"
+    assert sizing.kwargs["min_edge_length"] == "min_edge_length"
+    assert sizing.kwargs["max_edge_length"] == 300.0
     bed = next(o for o in MESH.ops if o.fn == "set_bed")
     assert bed.kwargs["source"] == "bed"
     assert bed.kwargs["condition"] == "pit_fill"
@@ -160,7 +161,7 @@ def test_every_declared_param_and_the_two_slots_are_on_the_wire():
 
     wire = set(inspect.signature(fn).parameters)
     assert {p.name for p in value_inputs(fn.workflow)} <= wire
-    assert {"pour_point", "mesh_resolution_m", "rain", "domain", "bed", "mesh"} <= wire
+    assert {"pour_point", "h0", "rain", "domain", "bed", "mesh"} <= wire
 
 
 def test_no_domain_twin_or_keyword_twin_is_declared():
@@ -262,7 +263,7 @@ def rog_run(monkeypatch, tmp_path):
                         else duration_s),
             geometry=STEERING.ASSERTED["GEOMETRY_FILE"],
             boundary=STEERING.ASSERTED["BOUNDARY_CONDITIONS_FILE"],
-            result=STEERING.ASSERTED["RESULTS_FILE"], mesh_resolution_m=40.0)
+            result=STEERING.ASSERTED["RESULTS_FILE"])
         sheet = fill(STEERING, **(keywords or {}), settled=settled["keywords"],
                      produced={"settled": settled, "mesh": mesh, "outlet": _OUTLET,
                                "landcover": {"uri": "s3://cache/lc.tif", "units": "nlcd_class_code"},

@@ -332,7 +332,7 @@ class Model:
         if name == "mesh" and isinstance(value, MeshChain):
             if value.name is None:
                 value = replace(value, recipe=replace(value.recipe, extent="domain",
-                                                       resolution_m="mesh_resolution_m"))
+                                                       build={"h0": "h0"}))
             object.__setattr__(self, "_mesh_chain", value)
             value = value.recipe
         elif name == "mesh":

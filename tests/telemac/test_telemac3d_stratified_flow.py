@@ -128,7 +128,7 @@ def test_the_deck_is_calm_and_states_no_wind_keyword_at_all():
 #: What this question asks that nothing else answers for it. Everything else is
 #: the dictionary's keyword or the runtime's lever.
 _OWN_PARAMS = {"seed", "warm_temp_c", "cold_temp_c", "thermocline_depth_m",
-               "mesh_resolution_m"}
+               "h0"}
 
 
 def test_the_template_declares_only_its_own_question_and_one_restated_lever():
@@ -141,7 +141,7 @@ def test_the_template_declares_only_its_own_question_and_one_restated_lever():
     # A seed standing in a river makes a river run, whose reach the call states or the review asks.
     assert declared == _OWN_PARAMS | set(SEATED) | {REACH}
     rows = {p.name: p for p in value_inputs(workflow)}
-    edge = rows["mesh_resolution_m"]
+    edge = rows["h0"]
     assert (edge.default, edge.bounds, edge.stated_only) == (None, None, True)
 
 

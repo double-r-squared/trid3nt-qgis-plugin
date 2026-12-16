@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 #: The zero-fetch dye release at a stated moment, its bed left to a named source the test answers.
 _DYE = dict(
     release=[-122.669784, 45.518485], spill_duration_s=300.0, event_time="2024-03-01T12:00:00Z",
-    mesh_resolution_m=40.0, DURATION=1800.0, discharge=56.6, level=0.0,
+    h0=40.0, DURATION=1800.0, discharge=56.6, level=0.0,
     domain={"type": "Polygon",
             "coordinates": [[[-122.6769, 45.5153], [-122.6615, 45.5153],
                              [-122.6615, 45.5198], [-122.6769, 45.5198],

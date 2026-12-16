@@ -70,7 +70,7 @@ def _mesh_record(*, min_edge_m: float | None = None) -> dict:
             "element_count": artifact.element_count,
             "min_edge_m": measured_min_edge_m(artifact),
             "provenance": dict(artifact.provenance),
-            "resolution_name": "mesh_resolution_m"}
+            "resolution_name": "h0"}
 
 
 @pytest.fixture()
@@ -91,7 +91,6 @@ def settle(monkeypatch, tmp_path):
     async def _settle(**kwargs):
         kwargs.setdefault("files", _staged())
         return await asm_mod.open_water(duration_s=3600.0,
-                                        mesh_resolution_m=14.0,
                                         **_FILES, **kwargs)
 
     return _settle
@@ -117,11 +116,11 @@ async def test_the_settle_knows_the_mesh_the_clock_and_the_water_it_holds(
 
 
 @pytest.mark.asyncio
-async def test_a_mesh_that_measured_no_edge_keeps_the_one_that_was_asked_for(settle):
-    """No probes to read -> the requested edge decides dt, and the label says so."""
-    out = await settle(mesh=_mesh_record())
-    assert out["mesh_size_m"] == 14.0 and out["time_step_s"] == 0.7
-    assert out["mesh_resolution_label"].endswith("asked edge (mesh unmeasured)")
+async def test_a_mesh_without_a_measured_edge_refuses(settle):
+    from trid3nt.engines.telemac.errors import TelemacError
+
+    with pytest.raises(TelemacError, match="minimum edge"):
+        await settle(mesh=_mesh_record())
 
 
 @pytest.mark.asyncio

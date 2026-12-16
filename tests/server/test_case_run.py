@@ -80,7 +80,7 @@ async def test_run_asks_once_over_the_planned_case_and_a_change_under_it_asks_ag
     assert len(asked) == (1 if changed is None else 2)
     assert all(question.startswith("Run telemac_dye_release?") and options == ("yes", "no")
                for question, options in asked)
-    assert "mesh_resolution_m = 40.0" in asked[0][0]
+    assert "h0 = 40.0" in asked[0][0]
     body = path.read_bytes()
     assert body == (root / "case.py").read_bytes()
     assert hashlib.sha256(body).hexdigest() == receipt["script_sha256"]

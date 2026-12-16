@@ -42,8 +42,12 @@ def set_bed(mesh: Mesh, source: Any, interp: str | None = None,
             f"set_bed reads a raster {list(_INTERPOLATIONS)}, not {interp!r}.")
     lonlat = _lonlat_nodes(mesh)
     box = _grown(_extent(lonlat))
-    values, provenance, notes = _painted(source, lonlat, box, interp, condition,
-                                         mesh.meta.get("resolution_m"))
+    edge = mesh.meta.get("resolution_m")
+    if mesh.meta.get("h0") is not None and mesh.has_cells:
+        triangles = np.asarray(mesh.points)[np.asarray(mesh.cells)]
+        edge = min(np.linalg.norm(triangles[:, i] - triangles[:, (i + 1) % 3], axis=1).min()
+                   for i in range(3))
+    values, provenance, notes = _painted(source, lonlat, box, interp, condition, edge)
     _reached(source, values, lonlat, provenance)
     painted = f"{provenance} at {values.size} nodes"
     _journal_bed(source, provenance, lonlat, values.size)

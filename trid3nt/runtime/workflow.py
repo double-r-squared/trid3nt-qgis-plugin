@@ -379,10 +379,20 @@ class Workflow:
 
         asked = recipe_plan_value(recipe)
         for key in ("extent", "resolution_m"):
-            if isinstance(asked[key], str):
+            if isinstance(asked.get(key), str):
                 asked[key] = await read(env, asked[key])
-        if asked["resolution_m"] is not None:
+        if asked.get("resolution_m") is not None:
             RESOLUTION.validate(asked["resolution_m"], name="mesh_resolution_m")
+        if recipe.mesher == "om2d":
+            h0 = asked.get("build", {}).get("h0")
+            if isinstance(h0, str):
+                h0 = await read(env, h0)
+            if h0 is None:
+                from trid3nt.errors import GateRefusedError
+
+                raise GateRefusedError("OceanMesh requires h0.", hint="State h0 in metres for the shoreline sampling.")
+            RESOLUTION.validate(h0, name="h0")
+            asked["build"]["h0"] = h0
         composed = []
         for op, entry in zip(recipe.ops, asked["ops"]):
             if _names_untaken(op.kwargs.get("geometry"), untaken):

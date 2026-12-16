@@ -21,7 +21,7 @@ pytestmark = pytest.mark.usefixtures("inline_runner")
 #: The zero-fetch dye release: a drawn ring, a stated depth, a stated flow and outflow level.
 _ZERO_FETCH = dict(
     release=[-122.669784, 45.518485], spill_duration_s=300.0, event_time="2024-03-01T12:00:00Z",
-    mesh_resolution_m=40.0, DURATION=1800.0, discharge=56.6, level=0.0, bed=4.0,
+    h0=40.0, DURATION=1800.0, discharge=56.6, level=0.0, bed=4.0,
     domain=[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198], [-122.6769, 45.5198]])
 
 

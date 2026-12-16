@@ -76,7 +76,7 @@ def _recipe(untaken):
     MESH = mesh("coast")
 
     env = SimpleNamespace(data={}, run={
-        "domain": "domain-uri", "mesh_resolution_m": None, "mesh_grade": 0.2,
+        "domain": "domain-uri", "h0": 14.0,
         "bed": "bed-uri",
         "open_depth_threshold_m": -12.0})
     return asyncio.run(_workflow()._recipe(env, MESH, untaken))

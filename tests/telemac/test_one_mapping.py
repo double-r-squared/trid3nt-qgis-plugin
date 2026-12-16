@@ -59,7 +59,7 @@ def test_a_misspelled_input_in_a_recipe_is_refused_by_name_at_fill(monkeypatch):
 
     monkeypatch.setattr(template, "MESH", tool.build_mesh(
         mesher="om2d", kind="unstructured_tri", extent="domain",
-        resolution_m="mesh_resolution_m",
+        build={"h0": "h0"},
         ops=[mesh_op("set_bed", source="bedd", condition="pit_fill")]))
     _refused_at_fill(_workflow("telemac_rain_on_grid"), "bedd")
 

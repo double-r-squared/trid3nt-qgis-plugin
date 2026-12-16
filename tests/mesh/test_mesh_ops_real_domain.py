@@ -27,8 +27,8 @@ _SOUTH_EDGE = {"type": "LineString", "coordinates": [[-71.525, 41.338], [-71.492
 #: op -> (the pipe's keywords, the sentence the build states when that op ran, or None)
 _CASES = {
     "bathymetric_gradient_sizing_function": (dict(dem=_BED, slope_parameter=5.0, filter_quotient=50), "bathymetric_gradient_sizing_function"),
-    "distance_sizing_from_line_function": (dict(line_file={"type": "LineString", "coordinates": _BREAKWATER}, rate=0.15), "distance_sizing_from_line_function"),
-    "distance_sizing_from_point_function": (dict(point_file={"type": "Point", "coordinates": _BREAKWATER[1]}, rate=0.15), "distance_sizing_from_point_function"),
+    "distance_sizing_from_line_function": (dict(line_file={"type": "LineString", "coordinates": _BREAKWATER}, min_edge_length=_FINEST_M, rate=0.15), "distance_sizing_from_line_function"),
+    "distance_sizing_from_point_function": (dict(point_file={"type": "Point", "coordinates": _BREAKWATER[1]}, min_edge_length=_FINEST_M, rate=0.15), "distance_sizing_from_point_function"),
     "distance_sizing_function": (dict(rate=0.15), "distance_sizing_function"),
     "enforce_mesh_size_bounds_elevation": (dict(dem=_BED, bounds=[[60.0, 120.0, -19.0, -10.0]]), "enforce_mesh_size_bounds_elevation"),
     "feature_sizing_function": (dict(r=10.0), "feature_sizing_function"),
@@ -66,7 +66,34 @@ def _coast(tmp_path):
 
 
 def _build(chain):
-    return om2d.build(replace(chain.recipe, extent=_DOMAIN, resolution_m=_FINEST_M))
+    return om2d.build(replace(chain.recipe, extent=_DOMAIN, build={"h0": _FINEST_M}))
+
+
+def test_generation_and_polygon_check_use_the_sizing_field(tmp_path, monkeypatch):
+    import numpy as np
+    from trid3nt.mesh.meshers import om2d_build as driver
+
+    original_generate = driver.om.generate_mesh
+    original_check = driver._dropped_polygons
+    seen = {}
+
+    def generate(*args, **kwargs):
+        assert "min_edge_length" not in kwargs
+        assert "max_iter" not in kwargs
+        return original_generate(*args, **kwargs)
+
+    def check(path, points, cells, edge):
+        triangles = points[cells]
+        actual = min(np.linalg.norm(triangles[:, i] - triangles[:, (i + 1) % 3], axis=1).min()
+                     for i in range(3))
+        seen["edge"] = edge
+        assert edge == pytest.approx(actual)
+        return original_check(path, points, cells, edge)
+
+    monkeypatch.setattr(driver.om, "generate_mesh", generate)
+    monkeypatch.setattr(driver, "_dropped_polygons", check)
+    _build(_coast(tmp_path))
+    assert seen["edge"] > 0
 
 
 @pytest.mark.parametrize("op", sorted(_CASES))

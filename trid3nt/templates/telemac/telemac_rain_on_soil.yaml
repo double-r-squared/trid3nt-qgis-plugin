@@ -70,8 +70,11 @@ values:
   rain:
     find:
       data_class: precipitation series
-  mesh_max_edge_m: 300.0
-  mesh: {template: channel}
+  mesh:
+    template: channel
+    values:
+      distance_sizing_from_line_function:
+        max_edge_length: 300.0
   GEOMETRY_FILE: rog.slf
   BOUNDARY_CONDITIONS_FILE: rog.cli
   RESULTS_FILE: r2d_rog.slf

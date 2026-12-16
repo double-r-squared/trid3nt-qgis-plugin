@@ -29,8 +29,7 @@ The values the template declares. `desc` is what the model reads when it fills o
 | `reflection_coef` | - | optional | The reflection coefficient of every area cut out of the domain: 1 fully reflecting (a vertical quay), 0 fully absorbing (a rubble slope). Stated with a cut and only with one; every other solid face is the absorbing shore |
 | `transect_length_m` | m | 1500.0 | The whole length of the transect the agitation is read along: a straight line through the centroid of the cut areas along the incident wave direction, half of it on the exposed side and half in the lee |
 | `open_depth_threshold_m` | m | -12.0 | How deep a boundary stretch must reach for it to be designated the OPEN edge the incident wave enters through; every stretch that reaches it opens |
-| `mesh_grade` | - | 0.2 | Mesh gradation: how fast the edge may grow from the structure band out to the open approach |
-| `mesh_resolution_m` | m | optional | Finest triangle edge, used at the shoreline and around the structure. THE granularity lever: a phase-resolving solve needs several nodes per WAVELENGTH and Kd peaks inside a diffraction fringe, so a coarse mesh reads the peaks low |
+| `h0` | m | optional | OceanMesh shoreline and signed-distance sampling interval in metres |
 | `event_time` | - | optional | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `vertical_frame` | - | NAVD88 | Vertical datum the bed's elevations are counted from, and with them the level over it. A source published on another frame reaches this one through a measured offset, and a pair nobody publishes an offset between refuses by name |
 

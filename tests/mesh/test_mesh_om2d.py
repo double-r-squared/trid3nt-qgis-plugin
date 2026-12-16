@@ -39,9 +39,10 @@ _CELLS = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int64)
 
 
 def _recipe(**over):
-    ask = {"mesher": "om2d", "extent": json.dumps(_DOMAIN), "resolution_m": 60.0,
+    ask = {"mesher": "om2d", "extent": json.dumps(_DOMAIN), "h0": 60.0,
            "ops": []}
     ask.update(over)
+    ask["build"] = {"h0": ask.pop("h0")}
     return tool.build_mesh(**ask)
 
 
@@ -155,6 +156,10 @@ def _stub_om2d(monkeypatch, tmp_path, *, pfix=None, stats=None,
 
     class _Fake:
         @staticmethod
+        def _smallest_edge(points, cells):
+            return 0.001
+
+        @staticmethod
         def _m_per_deg(latitude):
             return 100_000.0
 
@@ -208,8 +213,8 @@ def test_the_recipes_ops_reach_the_box_verbatim_in_declared_order(
 def test_the_one_size_word_threads_as_the_librarys_own_edge_defaults(
         monkeypatch, tmp_path):
     sent = _stub_om2d(monkeypatch, tmp_path)
-    OM2D.build(_recipe(resolution_m=60.0))
-    assert sent["config"]["min_edge_length_m"] == 60.0
+    OM2D.build(_recipe(h0=60.0))
+    assert sent["config"]["h0"] == 60.0
     assert sent["config"]["max_edge_length_m"] == OM2D._unbounded_m(
         sent["config"]["bbox"])
     assert sent["config"]["seed"] == OM2D._SEED
@@ -307,8 +312,8 @@ def test_a_line_shorter_than_the_declared_edge_drops_with_a_measured_note(
          "geometry": _line(0.010)},
         {"type": "Feature", "properties": {"name": "short"},
          "geometry": _line(0.0002)}]}))
-    mesh = OM2D.build(_recipe(resolution_m=60.0, ops=[
-        mesh_op("distance_sizing_from_line_function", line_file=str(lines))]))
+    mesh = OM2D.build(_recipe(h0=120.0, ops=[
+        mesh_op("distance_sizing_from_line_function", line_file=str(lines), min_edge_length=60.0)]))
 
     assert _staged_lines(sent) == [_line(0.010)]
     note, = [n for n in mesh.meta["artifact"]["provenance"]["op_notes"]
@@ -324,8 +329,8 @@ def test_a_line_layer_entirely_below_the_edge_refuses_by_naming_the_resolution(
     lines.write_text(json.dumps({"type": "MultiLineString", "coordinates": [
         _line(0.0002)["coordinates"], _line(0.0003)["coordinates"]]}))
     with pytest.raises(MeshToolError) as excinfo:
-        OM2D.build(_recipe(resolution_m=60.0, ops=[
-            mesh_op("distance_sizing_from_line_function", line_file=str(lines))]))
+        OM2D.build(_recipe(h0=60.0, ops=[
+            mesh_op("distance_sizing_from_line_function", line_file=str(lines), min_edge_length=60.0)]))
     assert excinfo.value.error_code == "MESH_SIZING_LINES_BELOW_RESOLUTION"
     assert "60 m edge" in str(excinfo.value)
     assert "2 lines" in str(excinfo.value)
@@ -578,6 +583,37 @@ def _driver():
     return om2d_build
 
 
+def test_sampling_does_not_supply_optional_sizing_minimum():
+    driver = _driver()
+    build = object.__new__(driver._Build)
+    build.shoreline = build.sdf = build.region = None
+    build.bbox = (0, 1, 0, 1)
+    build.sizing = []
+    build.max_deg = 1.0
+    env = build.environment()
+    assert "min_edge_length" not in env and "min_edgelength" not in env
+    def sizing(min_edge_length=None):
+        return min_edge_length
+    assert driver._bind(sizing, {}, env, 100, {}) == {}
+    assert driver._bind(sizing, {"min_edge_length": 10}, env, 100, {}) == {"min_edge_length": 0.1}
+
+
+def test_bathymetric_gradient_passes_the_full_dem_to_the_library(monkeypatch):
+    driver = _driver()
+    calls = []
+    monkeypatch.setattr(driver, "_lonlat_raster", lambda path: path)
+    monkeypatch.setattr(driver.om, "DEM", lambda path, **kwargs: calls.append((path, kwargs)))
+    driver._as_library_value("dem", "bed.tif", 1, {"region": "box", "_dem_full": True})
+    driver._as_library_value("dem", "bed.tif", 1, {"region": "box"})
+    assert calls == [("bed.tif", {}), ("bed.tif", {"bbox": "box"})]
+
+
+def test_smallest_built_edge_is_measured_from_cells():
+    import numpy as np
+    points = np.array([[0., 0.], [2., 0.], [0., 1.], [0.1, 0.]])
+    assert _driver()._smallest_edge(points, np.array([[0, 1, 2]])) == pytest.approx(1.0)
+
+
 def test_the_environment_fills_what_the_recipe_left_unstated():
     driver = _driver()
 
@@ -682,7 +718,7 @@ def test_a_mesh_that_carries_no_build_state_still_takes_a_primitive():
 
 def test_the_build_directory_is_gone_when_the_build_returns(monkeypatch, tmp_path):
     sent = _stub_om2d(monkeypatch, tmp_path)
-    OM2D.build(_recipe(resolution_m=60.0))
+    OM2D.build(_recipe(h0=60.0))
     assert not Path(sent["rundir"]).exists()
 
 
@@ -705,6 +741,6 @@ def test_a_failure_inside_the_library_is_a_build_failure_naming_it(monkeypatch):
 
     monkeypatch.setattr(OM2D, "_driver", lambda: _Breaks())
     with pytest.raises(MeshToolError) as excinfo:
-        OM2D.build(_recipe(resolution_m=60.0))
+        OM2D.build(_recipe(h0=60.0))
     assert excinfo.value.error_code == "MESH_BUILD_FAILED"
     assert "NO elements" in str(excinfo.value)

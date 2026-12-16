@@ -18,8 +18,7 @@ bathymetric_gradient_sizing_function:
       required: false
       default: 50
     min_edge_length:
-      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
-        finest edge
+      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); omission uses the library default
       required: false
       default: null
     max_edge_length:
@@ -92,8 +91,7 @@ distance_sizing_from_line_function:
       required: true
       supplied_by_build: true
     min_edge_length:
-      meaning: edge on the line, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
-        finest edge
+      meaning: required edge on the line, metres (converted to the library's degrees at the domain's latitude)
       required: true
     rate:
       meaning: 'expansion rate: the decimal fraction the edge grows per unit of distance'
@@ -136,8 +134,7 @@ distance_sizing_from_point_function:
       required: true
       supplied_by_build: true
     min_edge_length:
-      meaning: edge at the point, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
-        finest edge
+      meaning: required edge at the point, metres (converted to the library's degrees at the domain's latitude)
       required: true
     rate:
       meaning: 'expansion rate: the decimal fraction the edge grows per unit of distance'
@@ -248,8 +245,7 @@ feature_sizing_function:
       required: false
       default: 3
     min_edge_length:
-      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
-        finest edge
+      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); omission uses the library default
       required: false
       default: null
     max_edge_length:
@@ -325,8 +321,7 @@ wavelength_sizing_function:
       required: false
       default: 10
     min_edgelength:
-      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); defaults to the mesh's
-        finest edge
+      meaning: smallest edge, metres (converted to the library's degrees at the domain's latitude); omission uses the field's minimum
       required: false
       default: null
     max_edge_length:
@@ -698,11 +693,11 @@ set_rim_size:
   summary: Set spacing on the domain rim.
   phase: lattice
   description: Sets the edge length along the domain's own outline and locks those nodes, so the boundary a solver imposes
-    conditions on has the spacing asked for. It is in the coast template with the mesh's finest edge, so piping it updates
+    conditions on has the spacing asked for. It is in the coast template with the sampling interval, so piping it updates
     its arguments.
   parameters:
     edge_length_m:
-      meaning: edge along the rim, metres; defaults to the mesh's finest edge
+      meaning: edge along the rim, metres; defaults to h0
       required: false
       default: null
     tolerance:

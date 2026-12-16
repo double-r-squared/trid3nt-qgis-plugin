@@ -3,8 +3,10 @@ values:
   kind: unstructured_tri
   extent:
     ref: domain
-  resolution_m:
-    ref: mesh_resolution_m
+  build:
+    # OceanMesh Shoreline requires h0; the caller states sampling for this domain.
+    h0:
+      ref: h0
 pipe:
 - feature_sizing_function: {}
 - set_rim_size: {}

@@ -3,15 +3,18 @@ values:
   kind: unstructured_tri
   extent:
     ref: domain
-  resolution_m:
-    ref: mesh_resolution_m
+  build:
+    # OceanMesh Shoreline requires h0; the caller states sampling for this domain.
+    h0:
+      ref: h0
 pipe:
 - distance_sizing_from_line_function:
     line_file:
       ref: rivers
     rate: 0.2
-    max_edge_length:
-      ref: mesh_max_edge_m
+    min_edge_length:
+      # The line sizing function requires a minimum edge; the caller states it.
+      ref: min_edge_length
 - set_rim_size: {}
 - enforce_mesh_gradation:
     gradation: 0.2

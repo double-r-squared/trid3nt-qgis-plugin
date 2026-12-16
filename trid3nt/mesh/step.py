@@ -86,7 +86,7 @@ def dropped_caution(artifact: Any, resolution_name: str):
     if not count:
         return None
     return Caution(f"The mesh could not resolve {count} polygon feature(s).",
-                   f"Raise or lower {resolution_name} to adjust the finest edge.")
+                   "Adjust the sizing operations to resolve these features.")
 
 
 def _warn_dropped(artifact: Any, resolution_name: str) -> None:

@@ -412,7 +412,7 @@ def test_generated_rain_case_replays_its_deck_without_a_ranker(monkeypatch, tmp_
         pour_point=[-122.669784, 45.518485],
         domain=[[-122.6769, 45.5153], [-122.6615, 45.5153], [-122.6615, 45.5198], [-122.6769, 45.5198]],
         bed=4.0, rivers={"fixture": "rivers"}, landcover={"fixture": "landcover"},
-        rain=Rain.every(900, [1, 2, 0]), mesh_resolution_m=40.0, event_time="none")
+        rain=Rain.every(900, [1, 2, 0]), h0=40.0, min_edge_length=20.0, event_time="none")
     planned = m.run(plan=True)
     assert planned.form.checked, planned.form.refusal
     body = (root / "case.py").read_text()

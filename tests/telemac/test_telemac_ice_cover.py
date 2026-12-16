@@ -125,11 +125,11 @@ def test_the_only_params_are_the_questions_own_inputs():
     lever."""
 
     assert ({p.name for p in value_inputs(_WORKFLOW)} - {"event_time", "vertical_frame", "reach_length_km"}) == {
-        "seed", "cover_threshold", "mesh_resolution_m"}
+        "seed", "cover_threshold", "h0"}
 
 
 def test_the_granularity_row_states_no_default_and_refuses_no_edge():
-    resolution = next(p for p in value_inputs(_workflow()) if p.name == "mesh_resolution_m")
+    resolution = next(p for p in value_inputs(_workflow()) if p.name == "h0")
     assert (resolution.default, resolution.bounds) == (None, None)
 
 

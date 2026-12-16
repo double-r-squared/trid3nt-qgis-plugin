@@ -131,17 +131,10 @@ def test_the_breaking_is_on_because_the_breaking_is_the_forcing():
     assert stated["BOTTOM_FRICTION_DISSIPATION"] == 1
 
 
-def test_the_seaward_rim_is_opened_so_the_tide_and_the_spectrum_both_enter():
-    """One rim, two roles: the code quad an ocean section is written under
-    prescribes a level and leaves the velocity free, which is the host's tidal
-    edge and the wave deck's spectral edge at once."""
+def test_ocean_boundary_identification_uses_the_declared_depth():
     named = {op.fn: op for op in template.MESH.ops}
     assert "set_bed" in named
-    # THE DECK STATES THE DEPTH the rim is opened at, never the library: its own
-    # default is deeper than every node of a coastal window, and a walled rim
-    # admits neither the tide nor the spectrum.
-    stated = named["identify_ocean_boundary_sections"].kwargs["depth_threshold"]
-    assert stated == "open_depth_threshold_m"
+    assert named["identify_ocean_boundary_sections"].kwargs["depth_threshold"] == "open_depth_threshold_m"
     param = next(p for p in value_inputs(_workflow())
                  if p.name == "open_depth_threshold_m")
     assert param.default == -12.0
@@ -185,7 +178,7 @@ def test_every_charted_variable_is_captioned():
 
 def test_the_granularity_row_states_no_default_and_refuses_no_edge():
     resolution = next(p for p in value_inputs(_workflow())
-                      if p.name == "mesh_resolution_m")
+                      if p.name == "h0")
     assert (resolution.default, resolution.bounds) == (None, None)
 
 

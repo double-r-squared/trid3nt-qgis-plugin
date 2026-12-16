@@ -736,4 +736,10 @@ held by the case under `q<n>` and returns `Found`, a list that also carries `han
 "The pick batch").
 
 A bare `c.mesh()` starts an om2d recipe with no operations or template values.
+For om2d, `h0` sets shoreline and signed-distance sampling. Sizing
+operations use their own minimums, and generation uses the sizing field's minimum.
+The bathymetric-gradient operation filters the supplied DEM at its full extent;
+generation uses OceanMesh's iteration default.
+The default TELEMAC mesh grades the feature sizing field after sizing the rim,
+so the transition from the constrained outline into the interior remains graded.
 Its `.pipe(...)` calls declare the operations in the mesh program.
