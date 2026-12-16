@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 DEV = Path(__file__).resolve().parents[2] / "dev"
-_SCRIPT = DEV / "instruments" / "loc_report.py"
+_SCRIPT = DEV / "loc" / "loc_report.py"
 
 if not DEV.is_dir():
     pytest.skip("dev/ is absent: the dev tools are not on the remote",
