@@ -427,3 +427,23 @@ def test_maximum_distance_bounds_corners_and_preserves_stated_distance():
     state = Fill(workflow)
     state.inputs["maximum_distance"] = wf.Verdict(wf.ACCEPTED, 42)
     assert wf._own(workflow, state)["maximum_distance"] == 42
+
+
+def test_written_case_plan_derives_distance_from_event_and_extent(monkeypatch, tmp_path):
+    import runpy
+    from trid3nt.assist.codegen import _render
+    from trid3nt.workspace.model import Form
+
+    _fetches(monkeypatch, **{wf._ORIGIN: _ORIGIN, wf._FINITE: _FINITE})
+    root = tmp_path / "case"
+    values = {k: v for k, v in _STATED.items() if k != "maximum_distance"}
+    args = {**values, **_SITES, "event_id": "ci38457511", "extent": [-118.2, 35.3, -117.0, 36.3]}
+    model = case(root).model("openquake")
+    text = _render("openquake", model, args, Form({}, ready=True))
+    root.mkdir(parents=True, exist_ok=True)
+    script = root / "case.py"
+    script.write_text(text.replace("m.run()", "m.run(plan=True)"))
+    monkeypatch.chdir(root)
+    form = runpy.run_path(str(script), run_name="__main__")["result"].form
+    assert form.ready and form.checked, form
+    assert form["derived/maximum_distance"].value == wf._maximum_distance((-118.2, 35.3, -117.0, 36.3), _ORIGIN)

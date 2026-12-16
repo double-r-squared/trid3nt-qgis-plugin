@@ -107,8 +107,7 @@ class OpenquakeWorkflow(BareWorkflow):
         refused = super().judged(state)
         own = _own(self, state)
         run = {name: verdict.value for name, verdict in state.inputs.items() if verdict.state == ACCEPTED}
-        needs = [key for key in _SCENARIO_NEEDS if key not in own
-                 and not (key == "maximum_distance" and run.get("event_id") is not None and run.get("extent") is not None)]
+        needs = [key for key in _SCENARIO_NEEDS if key not in own and key != "maximum_distance"]
         if "gsim" not in own and "gsim_logic_tree_file" not in own:
             needs.append("gsim")
         for key in needs:
@@ -121,6 +120,17 @@ class OpenquakeWorkflow(BareWorkflow):
                 reason="State the rupture one way: rupture_dict (the engine's lon, lat, dep, mag, rake, strike, dip), "
                        "rupture_model_file with its file, or event_id, the ComCat event whose published products build it.")
         return refused
+
+    async def filled(self, wire: Mapping[str, Any], *, model: Mapping[str, str] | None = None,
+                     left_open: frozenset[str] = frozenset()) -> Fill:
+        state = await super().filled(wire, model=model, left_open=left_open)
+        run = production(state).run
+        origin = run.get("origin") or run.get("origin_fetch")
+        if ("maximum_distance" not in _own(self, state)
+                and not (run.get("extent") is not None and (origin is not None or run.get("event_id") is not None))):
+            state.inputs["maximum_distance"] = Verdict(MISSING, code="OPENQUAKE_KEYWORD_UNSTATED",
+                                                        reason="State maximum_distance.")
+        return state
 
     @staticmethod
     def _site_refusal(own: Mapping[str, Any], run: Mapping[str, Any]) -> OpenquakeError | None:
@@ -191,15 +201,16 @@ class OpenquakeWorkflow(BareWorkflow):
             rupture, sites = keywords.pop("Rupture", None), keywords.pop("Sites", None)
             if env.run.get("event_id") is not None:
                 await self._records(env, str(env.run["event_id"]))
-                if "maximum_distance" not in keywords and env.run.get("extent") is not None:
-                    distance = _maximum_distance(env.run["extent"], env.run["origin"])
-                    keywords["maximum_distance"] = distance
-                    journal_note(f"maximum_distance is derived as {distance} km: the largest 3D distance from the "
-                                 "extent's corners to the event hypocentre, rounded up; rupture distance cannot exceed "
-                                 "distance to the hypocentre.")
-                    state.inputs["derived/maximum_distance"] = Verdict(ACCEPTED, distance, origin=Origin.DERIVED, source=_ORIGIN)
                 await asyncio.to_thread(self._derive, "Rupture", rupture or {"event_id": "event_id", "plane": "plane", "solution": "solution"},
                                         env, state, work, keywords)
+            origin = env.run.get("origin") or env.run.get("origin_fetch")
+            if "maximum_distance" not in keywords and env.run.get("extent") is not None and origin is not None:
+                distance = _maximum_distance(env.run["extent"], origin)
+                keywords["maximum_distance"] = distance
+                journal_note(f"maximum_distance is derived as {distance} km: the largest 3D distance from the "
+                             "extent's corners to the event hypocentre, rounded up; rupture distance cannot exceed "
+                             "distance to the hypocentre.")
+                state.inputs["derived/maximum_distance"] = Verdict(ACCEPTED, distance, origin=Origin.DERIVED, source=_ORIGIN)
             if env.run.get("vs30") is not None:
                 await asyncio.to_thread(self._derive, "Sites", sites or {"vs30": "vs30", "extent": "extent", "domain": "domain"}, env, state, work, keywords)
             for identifier in keywords:

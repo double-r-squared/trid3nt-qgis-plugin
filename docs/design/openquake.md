@@ -25,7 +25,7 @@ dictionary at declaration, and `describe_keywords("openquake")` reads the help t
 
 The job is `calculation_mode = scenario`: one rupture, a ground-motion model, the sites, the intensity measures. The engine
 states no default for the model, the intensity measures, the truncation, the distance or the number of fields; the workflow
-refuses each unstated one before the gate except maximum_distance, which it derives for an event with an extent (`OPENQUAKE_KEYWORD_UNSTATED`).
+refuses each unstated one before the gate except maximum_distance, which it derives when an extent and an event origin are available (`OPENQUAKE_KEYWORD_UNSTATED`).
 
 **The rupture** is stated one way (`OPENQUAKE_RUPTURE_UNSTATED` otherwise):
 
