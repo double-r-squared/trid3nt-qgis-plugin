@@ -801,5 +801,6 @@ OM2D = register_mesher(
     # the driver's seeding of the library's medial-axis tie-break makes it hold, else a sizing op drifts per process.
     build_params=("h0",),
     required_build={"h0": ("MESH_H0_REQUIRED", "OceanMesh Shoreline's h0 is the spacing in metres the shoreline is sampled at")},
+    cell_m=lambda build, _bbox: float(build["h0"]) if build.get("h0") is not None else None,
     deterministic=True,
 )

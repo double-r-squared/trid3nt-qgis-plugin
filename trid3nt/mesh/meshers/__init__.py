@@ -369,6 +369,9 @@ class Mesher:
     #: The constructor parameters the library has no default for: each with the error code its absence refuses under
     #: and the sentence saying what it controls.
     required_build: Mapping[str, tuple[str, str]] = field(default_factory=dict)
+    #: The mesher's own element size, in metres, from its library parameters and the extent: ``(build, bbox) -> metres``,
+    #: ``None`` where the parameters state none. What a source's cell is ranked against and the fetch margin is a multiple of.
+    cell_m: Callable[[Mapping[str, Any], Any], float | None] = lambda build, bbox: None
     #: A MEASURED claim about the library: False where identical inputs have been
     #: observed to produce different meshes, so a replay is read as an equivalent
     #: rebuild rather than as the same mesh.
@@ -409,6 +412,7 @@ def register_mesher(
     default_ops: Iterable[MeshOp] = (),
     build_params: Iterable[str] = (),
     required_build: Mapping[str, tuple[str, str]] | None = None,
+    cell_m: Callable[[Mapping[str, Any], Any], float | None] | None = None,
     deterministic: bool = True,
 ) -> Mesher:
     """Record a mesher under ``name`` -> the registered :class:`Mesher`.
@@ -424,6 +428,7 @@ def register_mesher(
         namespaces=tuple(namespaces), default_ops=tuple(default_ops),
         build_params=tuple(str(p) for p in build_params),
         required_build=dict(required_build or {}),
+        **({"cell_m": cell_m} if cell_m is not None else {}),
         deterministic=bool(deterministic))
     if not mesher.kinds:
         raise MeshToolError(

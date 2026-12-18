@@ -36,6 +36,7 @@ __all__ = [
     "build_recipe",
     "input_names",
     "jsonable",
+    "mesh_cell_m",
     "mesh_op",
     "recipe_from_plan_value",
     "recipe_plan_value",
@@ -311,6 +312,23 @@ def build_recipe(*, mesher: str, kind: Any = None, extent: Any = None,
         mesher=registered.name, kind=registered.kind_or_default(kind),
         extent=extent,
         build=declared_build, ops=declared)
+
+
+def mesh_cell_m(recipe: MeshRecipe, run: Mapping[str, Any]) -> float | None:
+    """The mesher's own element size in metres for ``recipe``, its named inputs read off ``run`` - ``None`` where the
+    library parameters the run states give none (a library default stands), never a number of our own."""
+    from trid3nt.inputs.extent import as_bbox
+
+    def read(value: Any) -> Any:
+        return run.get(value) if isinstance(value, str) else value
+
+    bbox = as_bbox(read(recipe.extent))
+    build = {key: read(value) for key, value in recipe.build.items() if read(value) is not None}
+    try:
+        cell = get_mesher(recipe.mesher).cell_m(build, bbox)
+    except (TypeError, ValueError):
+        return None
+    return cell if cell is not None and cell > 0.0 else None
 
 
 def takes_name(recipe: MeshRecipe, op: MeshOp, key: str) -> bool:

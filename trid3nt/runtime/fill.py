@@ -174,6 +174,8 @@ class _Env:
     read_frames: Mapping[str, str] = field(default_factory=dict)
     #: The box a find that states no place is asked in where no domain does: a case-scope find reads the case's area.
     area: Sequence[float] | None = None
+    #: The template's mesh ask, whose mesher states the element size a source's cell is ranked against.
+    mesh: Any = None
 
 
 def _data_step_label(name: str) -> str:
@@ -699,6 +701,13 @@ def _matched_row(choice: SourceChoice, fetcher: str) -> Any:
     return _fetcher_row(fetcher, choice.data_class, kind) if fetcher else None
 
 
+def _mesh_m(env: _Env) -> float | None:
+    """The mesher's own element size in metres off the run's stated library parameters, or ``None``."""
+    from trid3nt.mesh.recipe import mesh_cell_m
+
+    return None if env.mesh is None else mesh_cell_m(env.mesh, env.run)
+
+
 def _span_km(env: _Env, decl: Input) -> float | None:
     """The reach a span-stating row covers: the run's reach_length_km where it states one, else the need's own."""
     from trid3nt.inputs.user_input import UserInputError
@@ -732,7 +741,7 @@ async def _need(env: _Env, decl: Input, data_class: str,
     lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
     dom = current_domain()
-    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox))
+    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env))
             if dom is not None and dom.bbox else
             None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)))
     return Need(slot=label, data_class=data_class, lon=lon, lat=lat,
@@ -740,7 +749,7 @@ async def _need(env: _Env, decl: Input, data_class: str,
                 geometry=decl.geometry or getattr(decl.slot, "reads", ""),
                 opens=str(opens) if opens else None,
                 until=_closes(opens, _window(env, decl)), frame=_frame(env),
-                pick=_pick(env, decl, data_class),
+                mesh_m=_mesh_m(env), pick=_pick(env, decl, data_class),
                 of=_asked_of(decl, seed), measured=_measured(env, decl),
                 water=_water())
 
@@ -852,7 +861,7 @@ async def _ask_for(env: _Env, choice: SourceChoice,
     opens = _opens(env, decl)
     return _in_frame(env, decl, choice, filled(
         choice, decl.name.replace("_", " "),
-        _around(await _with_the_upstream_stem(env, decl, dom.bbox)) if dom is not None and dom.bbox
+        _around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env)) if dom is not None and dom.bbox
         else None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)),
         Need(slot=decl.name, data_class=choice.data_class, lon=lon, lat=lat,
              opens=str(opens) if opens else None,
@@ -890,17 +899,17 @@ async def _searched_in(env: _Env, decl: Input) -> list[float] | None:
     """The box a need is asked in: the bound domain's box with its margin, else the stated point reached the row's span."""
     dom = current_domain()
     if dom is not None and dom.bbox:
-        return _around(dom.bbox)
+        return _around(dom.bbox, _mesh_m(env))
     lon, lat = _place(await _seed(env, decl))
     return None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl))
 
 
-def _around(bbox: Sequence[float]) -> list[float]:
+def _around(bbox: Sequence[float], mesh_m: float | None) -> list[float]:
     """The domain's box with a MARGIN, which is what a slot asks a source for.
 
     A surface stopping exactly at the edge leaves the edge nodes standing on nothing."""
     west, south, east, north = (float(v) for v in bbox)
-    pad = 100.0 / METRES_PER_DEGREE
+    pad = max(3.0 * float(mesh_m or 0.0), 100.0) / METRES_PER_DEGREE
     lon_pad = pad / max(math.cos(math.radians((south + north) / 2.0)), 0.1)
     return [west - lon_pad, south - pad, east + lon_pad, north + pad]
 
@@ -1740,7 +1749,7 @@ def production(state: Fill) -> _Env:
             workflow=wf.name,
             window_s=wf.run_window_s(state.keywords), moment=wf.moment,
             slot_units=wf.slot_units(), captions=wf.captions,
-            lays_own_bed=wf.lays_own_bed, read_frames=wf.read_frames(),
+            lays_own_bed=wf.lays_own_bed, read_frames=wf.read_frames(), mesh=wf._states("MESH", None),
             source_options={} if state.model is not None else None,
             choices={} if state.model is not None or current() is not None else None)
     state.env.run.update({row.name: getattr(state.inputs.get(row.name), "value", None)

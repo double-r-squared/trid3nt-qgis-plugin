@@ -146,6 +146,15 @@ def build(recipe: Any) -> Mesh:
     return _with_facts(mesh, grid, ratios)
 
 
+def _cell_m(build: Mapping[str, Any], bbox: Any) -> float | None:
+    """The level-1 cell, in metres: the extent over ``num_cells``, the larger of its two sides."""
+    counts = build.get("num_cells")
+    if bbox is None or not isinstance(counts, (list, tuple)) or len(counts) != 2:
+        return None
+    grid = regular_grid(bbox, int(counts[0]), int(counts[1]))
+    return max(grid.span_x_m / grid.ncol, grid.span_y_m / grid.nrow)
+
+
 def _run(op: MeshOp, mesh: Mesh) -> Mesh:
     if op.fn != "flagregion":
         _refuse("MESH_OP_UNSUPPORTED",
@@ -265,4 +274,5 @@ CLAW_GRID = register_mesher(
         "refinement_ratios": ("MESH_RATIOS_UNSTATED", "one integer per finer level, applied to x, y and t"),
     },
     default_ops=(),
+    cell_m=_cell_m,
 )

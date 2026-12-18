@@ -453,3 +453,50 @@ def test_the_catalogue_epicentre_is_drawn_only_when_asked_and_only_for_a_named_e
         with pytest.raises(GeoclawError) as caught:
             ask(run, {})
         assert caught.value.error_code == code
+
+
+_COPALIS_EXTENT = [-128.5, 45.0, -123.5, 49.0]
+_COPALIS_DOMAIN = (-124.195, 47.11, -124.155, 47.145)
+
+
+def _copalis_env(**run):
+    from trid3nt.runtime import fill as runtime_fill
+
+    mesh = CATALOGS["template"]["geoclaw_tsunami_inundation"].fn.workflow.template.MESH
+    return runtime_fill._Env(data={}, run={"extent": _COPALIS_EXTENT, **run}, mesh=mesh)
+
+
+def test_a_copalis_shaped_recipe_pads_its_bed_fetch_by_its_level_one_cell():
+    from trid3nt.runtime import fill as runtime_fill
+
+    env = _copalis_env(num_cells=[38, 30])
+    cell = runtime_fill._mesh_m(env)
+    # 5 degrees over 38 columns is 0.1316 degree of longitude (9.9 km at 47 N); 4 degrees over 30 rows is 14.8 km.
+    assert cell == pytest.approx(4.0 / 30 * 111_320.0, rel=0.01)
+    west, south, east, north = runtime_fill._around(_COPALIS_DOMAIN, cell)
+    assert _COPALIS_DOMAIN[1] - south == pytest.approx(3.0 * cell / 111_320.0, rel=1e-6)
+    assert north - _COPALIS_DOMAIN[3] > 0.3 and _COPALIS_DOMAIN[0] - west > 0.3
+
+
+def test_a_recipe_whose_library_parameters_state_no_cell_pads_only_by_the_floor():
+    from trid3nt.runtime import fill as runtime_fill
+
+    env = _copalis_env()
+    assert runtime_fill._mesh_m(env) is None
+    west, south, _east, _north = runtime_fill._around(_COPALIS_DOMAIN, None)
+    assert _COPALIS_DOMAIN[1] - south == pytest.approx(100.0 / 111_320.0)
+
+
+@pytest.mark.parametrize("mesher,build,cell", [
+    ("om2d", {"h0": 40.0}, 40.0),
+    ("triangle", {"maximum_area": 2500.0}, 50.0),
+    ("voronoi", {"maximum_area": 900.0}, 30.0),
+    ("gridgen", {"delr": 60.0, "delc": [40.0, 80.0]}, 80.0),
+    ("reg_grid", {"resolution_m": 120.0}, 120.0),
+])
+def test_each_mesher_states_its_own_cell_from_its_library_parameters(mesher, build, cell):
+    from trid3nt.mesh.recipe import build_recipe, mesh_cell_m
+
+    recipe = build_recipe(mesher=mesher, extent=(-83.5, 35.0, -83.4, 35.09), build=build)
+    assert mesh_cell_m(recipe, {}) == pytest.approx(cell)
+    assert mesh_cell_m(build_recipe(mesher="triangle", extent=(-83.5, 35.0, -83.4, 35.09)), {}) is None

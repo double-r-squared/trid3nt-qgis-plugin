@@ -95,4 +95,5 @@ REG_GRID = register_mesher(
     default_ops=(),
     build_params=("resolution_m",),
     required_build={"resolution_m": ("MESH_EDGE_UNSTATED", "the cell edge in metres along a meridian")},
+    cell_m=lambda build, _bbox: float(build["resolution_m"]) if build.get("resolution_m") is not None else None,
 )

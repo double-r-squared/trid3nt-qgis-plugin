@@ -375,6 +375,19 @@ def _read_built(points: Any, cells: Any, stats: Mapping[str, Any], epsg: int,
         })
 
 
+def _triangle_cell_m(build: Mapping[str, Any], _bbox: Any) -> float | None:
+    """The side of a square of Triangle's ``maximum_area``, in metres; ``None`` where the library's own no-limit default stands."""
+    area = build.get("maximum_area")
+    return None if area is None else float(area) ** 0.5
+
+
+def _gridgen_cell_m(build: Mapping[str, Any], _bbox: Any) -> float | None:
+    """The widest base cell width ``delr`` or ``delc`` states, in metres."""
+    widths = [float(w) for key in ("delr", "delc") if build.get(key) is not None
+              for w in (build[key] if isinstance(build[key], (list, tuple)) else [build[key]])]
+    return max(widths) if widths else None
+
+
 TRIANGLE = register_mesher(
     "triangle",
     build,
@@ -385,6 +398,7 @@ TRIANGLE = register_mesher(
                             names=_REGION_OPS)),
     default_ops=(),
     build_params=_TRIANGLE_BUILD,
+    cell_m=_triangle_cell_m,
 )
 
 VORONOI = register_mesher(
@@ -399,6 +413,7 @@ VORONOI = register_mesher(
                             names=_REGION_OPS)),
     default_ops=(),
     build_params=_TRIANGLE_BUILD,
+    cell_m=_triangle_cell_m,
 )
 
 GRIDGEN = register_mesher(
@@ -414,4 +429,5 @@ GRIDGEN = register_mesher(
     default_ops=(),
     build_params=_GRIDGEN_BUILD,
     required_build=_GRIDGEN_REQUIRED,
+    cell_m=_gridgen_cell_m,
 )
