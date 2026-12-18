@@ -259,11 +259,11 @@ class OpenquakeWorkflow(BareWorkflow):
                              for name, row in native_rows.items()}}
 
 
-def _exports(run_id: str, stem: str) -> list[str]:
+def _exports(run_id: str, prefix: str) -> list[str]:
     """The keys of the run's exports of one kind, as the worker uploaded them."""
     from trid3nt.store import objects as storage
 
-    listing = storage.client().list_objects_v2(Bucket=storage.runs_bucket(), Prefix=f"{run_id}/{stem}_")
+    listing = storage.client().list_objects_v2(Bucket=storage.runs_bucket(), Prefix=f"{run_id}/{prefix}")
     return sorted(item["Key"] for item in listing.get("Contents", ()))
 
 
@@ -280,7 +280,7 @@ async def publish_outputs(*, run: Mapping[str, Any], name: str, classical: bool 
     from trid3nt.render.formats import Chart, Deliverable, Vector, publish
 
     run_id = str(run["run_id"])
-    keys = await asyncio.to_thread(_exports, run_id, "hazard_map-mean" if classical else "avg_gmf")
+    keys = await asyncio.to_thread(_exports, run_id, "hazard_map-mean_" if classical else "avg_gmf_")
     if not keys:
         raise OpenquakeError("the run exported no avg_gmf table, so there is no ground-motion field to publish.",
                              error_code="OPENQUAKE_EXPORT_MISSING")
@@ -294,7 +294,7 @@ async def publish_outputs(*, run: Mapping[str, Any], name: str, classical: bool 
                                                      stem=f"hazard-{imt}-{poe}".replace("(", "").replace(")", "")),
                                      caption=f"{imt} hazard at {poe} probability of exceedance", role="primary",
                                      style={"kind": "reference", "geometry": "point"}))
-        for key in await asyncio.to_thread(_exports, run_id, "hazard_curve-mean"):
+        for key in await asyncio.to_thread(_exports, run_id, "hazard_curve-mean-"):
             imt = key.rsplit("/", 1)[-1].removeprefix("hazard_curve-mean-").rsplit("_", 1)[0]
             curve = await asyncio.to_thread(_text, key)
             items.append(Deliverable(product=Chart(payload=hazard_curve(curve, imt)), caption=f"{imt} hazard curve"))

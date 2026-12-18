@@ -370,7 +370,7 @@ def test_the_exports_publish_as_one_point_layer_per_intensity_measure(monkeypatc
         return SimpleNamespace(layers=tuple(f"layer-{item.caption}" for item in items))
 
     monkeypatch.setattr(formats, "publish", publish)
-    monkeypatch.setattr(wf, "_exports", lambda run_id, stem: [f"{run_id}/{stem}_1.csv"])
+    monkeypatch.setattr(wf, "_exports", lambda run_id, stem: [f"{run_id}/{stem}1.csv"])
     monkeypatch.setattr(wf, "_text", lambda key: _AVG_GMF)
     layers = asyncio.run(wf.publish_outputs(run={"run_id": "r1"}, name="shaking"))
 
@@ -553,8 +553,31 @@ def test_classical_exports_publish_maps_and_curves(monkeypatch):
         return SimpleNamespace(layers=("layer",))
 
     monkeypatch.setattr(formats, "publish", publish)
-    monkeypatch.setattr(wf, "_exports", lambda run_id, stem: [f"{stem}_1.csv"] if stem == "hazard_map-mean" else ["hazard_curve-mean-PGA_1.csv"])
+    monkeypatch.setattr(wf, "_exports", lambda run_id, stem: [f"{stem}_1.csv"] if stem == "hazard_map-mean_" else ["hazard_curve-mean-PGA_1.csv"])
     monkeypatch.setattr(wf, "_text", lambda key: _HAZARD_MAP if key.startswith("hazard_map") else _HAZARD_CURVE)
     assert asyncio.run(wf.publish_outputs(run={"run_id": "r1"}, name="hazard", classical=True)) == ["layer"]
     assert len(made) == 4 and made[0].caption == "PGA hazard at 0.1 probability of exceedance"
     assert made[-1].caption == "PGA hazard curve" and isinstance(made[-1].product, formats.Chart)
+
+
+def test_classical_curve_export_is_found_and_persisted_by_render(monkeypatch, fake_s3):
+    from trid3nt.render import formats
+    from trid3nt.runtime import run_output
+    from trid3nt.store import objects
+
+    fake_s3.store.update({"r1/hazard_map-mean_1.csv": _HAZARD_MAP.encode(),
+                          "r1/hazard_curve-mean-PGA_1.csv": _HAZARD_CURVE.encode()})
+    monkeypatch.setattr(fake_s3, "list_objects_v2", lambda *, Bucket, Prefix: {
+        "Contents": [{"Key": key} for key in fake_s3.store if key.startswith(Prefix)]}, raising=False)
+    monkeypatch.setattr(objects, "client", lambda: fake_s3)
+    saved = {}
+
+    async def persist(run_id, *, charts):
+        saved.update(charts)
+
+    monkeypatch.setattr(run_output, "persist_run_products", persist)
+    monkeypatch.setattr(formats, "_record_views", lambda *args: None)
+    layers = asyncio.run(wf.publish_outputs(run={"run_id": "r1"}, name="hazard", classical=True))
+    assert len(layers) == 3
+    assert "pga_hazard_curve" in saved
+    assert saved["pga_hazard_curve"]["title"] == "PGA hazard curve"
