@@ -1,0 +1,37 @@
+model: openquake
+values:
+  files: {}
+  vs30:
+    find:
+      data_class: soil
+      of: vs30
+      region:
+        ref: extent
+    fetch:
+      source: usgs.global_vs30
+  calculation_mode: classical
+  Sites:
+    vs30:
+      ref: vs30
+    extent:
+      ref: extent
+    domain:
+      ref: domain
+  hazard_maps:
+    value: true
+    reason: Request the hazard map export; OpenQuake defaults this output to false.
+  poes:
+    value: [0.1, 0.02]
+    reason: The OpenQuake 3.23 AreaSourceClassicalPSHA demo requests 10 and 2 percent probabilities of exceedance; https://github.com/gem/oq-engine/tree/engine-3.23/demos/hazard/AreaSourceClassicalPSHA
+search:
+  summary: Probabilistic earthquake ground-motion hazard across an area, using a seismic source model and ground-motion logic tree.
+  routing: 'Use for a classical PSHA hazard map: provide an OpenQuake source model logic tree and its referenced source files, a ground-motion logic tree, intensity measure levels, investigation time, truncation level and maximum distance. Vs30 is fetched over extent. Values are calculated per site and probability of exceedance.'
+  not_for: shaking from one earthquake, damage or building losses, tsunami
+  returns: Point layers of ground-motion intensity by measure and exceedance probability, and hazard curves.
+  queries:
+  - earthquake probabilistic seismic hazard map
+  - map earthquake shaking probability over 50 years
+  - classical PSHA hazard map for my area
+  - probability of exceeding peak ground acceleration
+  - seismic hazard curves and ground motion map
+  - OpenQuake hazard map from source model and ground motion logic tree

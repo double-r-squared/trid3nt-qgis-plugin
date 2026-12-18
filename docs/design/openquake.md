@@ -60,6 +60,12 @@ shaking with no random residual) with one field. When maximum_distance is unstat
 needs another model, stated by name. State `truncation_level`, `number_of_ground_motion_fields` and a
 `ground_motion_correlation_model` for stochastic fields.
 
+## Classical hazard maps
+
+`openquake_hazard_map` uses `calculation_mode = classical`, the same site-model path, and OpenQuake's own job.ini keywords. The source model logic tree and ground-motion logic tree are stated by filename, with their files and all source-model files referenced by the tree in `files`. The staged check refuses missing files before the run. Investigation time, intensity measure types and levels, truncation level and maximum distance must be stated. The template requests hazard maps at 0.1 and 0.02 probabilities of exceedance, following the OpenQuake AreaSourceClassicalPSHA demo; the values are editable. A model appropriate for the area and its tectonic regions must be supplied; no regional model is invented.
+
+The mean hazard-map export is one point layer per intensity measure and probability of exceedance. The mean hazard-curve export is charted for its first site, with the longitude and latitude in the caption. No spatial interpolation is performed.
+
 ## Outputs
 
 The engine exports CSV into the run directory; `openquake_metrics.json` names what it wrote. The `avg_gmf` table holds one row per
@@ -80,7 +86,6 @@ log) and the engine's exit verdict reads it.
 
 ## What is not here yet
 
-The hazard map (`openquake_hazard_map`: classical PSHA on a site grid, which needs a source model as an ordinary slot), scenario
-damage and loss (a building taxonomy mapping and a fragility source are unsolved, and damage overlaps Pelicun), graduated point
+Scenario damage and loss (a building taxonomy mapping and a fragility source are unsolved, and damage overlaps Pelicun), graduated point
 paint, a chart of shaking against distance, and the Vs30 data-release COG (`usgs.global_vs30` reads the grid USGS ShakeMap
 publishes; the data release's COG is not publicly range-readable).

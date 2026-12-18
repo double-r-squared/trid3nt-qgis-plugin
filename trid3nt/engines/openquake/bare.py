@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import cached_property
+from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
@@ -24,6 +25,7 @@ class BareOpenquakeWorkflow(OpenquakeWorkflow):
     @cached_property
     def interface(self) -> Interface:
         return Interface(OpenquakeWorkflow, self.steering, (
+            replace(NATIVE_FILES, name="files"),
             Input(name="event_id", type=str, desc=(
                 "The ComCat id of the earthquake whose published products build the rupture: its finite-fault model where USGS "
                 "inverted one, else its moment tensor on the stated plane at the catalogue hypocentre. 'us7000abcd', 'ci38457511'. "

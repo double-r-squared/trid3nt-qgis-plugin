@@ -36,6 +36,7 @@ EXPECTED_TEMPLATES = {
     "geoclaw_tsunami_inundation",
     "geoclaw_storm_surge",
     "openquake_scenario_shaking",
+    "openquake_hazard_map",
     "calibrate",
     "telemac2d",
     "telemac3d",

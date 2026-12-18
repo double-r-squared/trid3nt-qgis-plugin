@@ -43,6 +43,9 @@ _OUTPUTS = ["avg_gmf_*.csv", "sitemesh_*.csv", "openquake_metrics.json"]
 
 #: The files of the run directory the engine's exports must leave: the mean field per site.
 _RESULTS = ["avg_gmf_*.csv"]
+_CLASSICAL_OUTPUTS = ["hazard_map-mean_*.csv", "hazard_curve-mean-*.csv", "openquake_metrics.json"]
+_CLASSICAL_NEEDS = ("source_model_logic_tree_file", "gsim_logic_tree_file", "investigation_time",
+                    "intensity_measure_types_and_levels", "truncation_level", "maximum_distance", "poes")
 
 #: The keywords a scenario reads that the engine documents with no default. The engine refuses a job without them, so the
 #: run refuses before its gate does.
@@ -107,6 +110,12 @@ class OpenquakeWorkflow(BareWorkflow):
         refused = super().judged(state)
         own = _own(self, state)
         run = {name: verdict.value for name, verdict in state.inputs.items() if verdict.state == ACCEPTED}
+        if own.get("calculation_mode") == "classical":
+            for key in _CLASSICAL_NEEDS:
+                if not own.get(key):
+                    refused[key] = Verdict(MISSING, code="OPENQUAKE_KEYWORD_UNSTATED",
+                                           reason=f"State {key}; stage the named model and its referenced files in files." if key.endswith("_file") else f"State {key}.")
+            return refused
         needs = [key for key in _SCENARIO_NEEDS if key not in own and key != "maximum_distance"]
         if "gsim" not in own and "gsim_logic_tree_file" not in own:
             needs.append("gsim")
@@ -126,7 +135,7 @@ class OpenquakeWorkflow(BareWorkflow):
         state = await super().filled(wire, model=model, left_open=left_open)
         run = production(state).run
         origin = run.get("origin") or run.get("origin_fetch")
-        if ("maximum_distance" not in _own(self, state)
+        if (_own(self, state).get("calculation_mode") != "classical" and "maximum_distance" not in _own(self, state)
                 and not (run.get("extent") is not None and (origin is not None or run.get("event_id") is not None))):
             state.inputs["maximum_distance"] = Verdict(MISSING, code="OPENQUAKE_KEYWORD_UNSTATED",
                                                         reason="State maximum_distance.")
@@ -217,7 +226,9 @@ class OpenquakeWorkflow(BareWorkflow):
                 OQ.slot(identifier)
             (work / _JOB).write_text(serialize(keywords), encoding="utf-8")
             staged = await stage_run(
-                work, run_id, module="openquake", steering=_JOB, results=_RESULTS, outputs=_OUTPUTS, mesh_inputs=[],
+                work, run_id, module="openquake", steering=_JOB,
+                results=["hazard_map-mean_*.csv"] if keywords.get("calculation_mode") == "classical" else _RESULTS,
+                outputs=_CLASSICAL_OUTPUTS if keywords.get("calculation_mode") == "classical" else _OUTPUTS, mesh_inputs=[],
                 prefix=self.engine, sheet={}, server_facts={"name": self.name}, result_basename="openquake_metrics.json",
                 check=check_staged_run)
             for identifier, value in self.steering.ASSERTED.items():
@@ -234,7 +245,8 @@ class OpenquakeWorkflow(BareWorkflow):
 
         result = await self._solve_native(deck, solve_case)
         solved = result.results["solve"]
-        published = await publish_outputs(run=solved, name=self.name)
+        published = await publish_outputs(run=solved, name=self.name,
+                                          classical=_own(self, deck.state).get("calculation_mode") == "classical")
         if published:
             result.value = published[0]
         return result
@@ -261,20 +273,32 @@ def _text(key: str) -> str:
     return storage.client().get_object(Bucket=storage.runs_bucket(), Key=key)["Body"].read().decode("utf-8")
 
 
-async def publish_outputs(*, run: Mapping[str, Any], name: str) -> list[LayerURI]:
+async def publish_outputs(*, run: Mapping[str, Any], name: str, classical: bool = False) -> list[LayerURI]:
     """The engine's mean-field export -> one point layer per intensity measure of the job.
 
     A published layer is written onto the run's own record as it is emitted."""
-    from trid3nt.render.formats import Deliverable, Vector, publish
+    from trid3nt.render.formats import Chart, Deliverable, Vector, publish
 
     run_id = str(run["run_id"])
-    keys = await asyncio.to_thread(_exports, run_id, "avg_gmf")
+    keys = await asyncio.to_thread(_exports, run_id, "hazard_map-mean" if classical else "avg_gmf")
     if not keys:
         raise OpenquakeError("the run exported no avg_gmf table, so there is no ground-motion field to publish.",
                              error_code="OPENQUAKE_EXPORT_MISSING")
     text = await asyncio.to_thread(_text, keys[0])
     items = []
-    for imt in intensity_measures(text):
+    if classical:
+        from .modules.outputs import hazard_curve, hazard_maps
+
+        for imt, poe, features in hazard_maps(text):
+            items.append(Deliverable(product=Vector(features=features, units=features["features"][0]["properties"]["unit"] or None,
+                                                     stem=f"hazard-{imt}-{poe}".replace("(", "").replace(")", "")),
+                                     caption=f"{imt} hazard at {poe} probability of exceedance", role="primary",
+                                     style={"kind": "reference", "geometry": "point"}))
+        for key in await asyncio.to_thread(_exports, run_id, "hazard_curve-mean"):
+            imt = key.rsplit("/", 1)[-1].removeprefix("hazard_curve-mean-").rsplit("_", 1)[0]
+            curve = await asyncio.to_thread(_text, key)
+            items.append(Deliverable(product=Chart(payload=hazard_curve(curve, imt)), caption=f"{imt} hazard curve"))
+    for imt in ([] if classical else intensity_measures(text)):
         features = await asyncio.to_thread(points, text, imt)
         unit = features["features"][0]["properties"]["unit"]
         items.append(Deliverable(

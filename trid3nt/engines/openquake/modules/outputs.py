@@ -57,3 +57,41 @@ def points(text: str, imt: str) -> dict[str, Any]:
     if not features:
         raise OpenquakeError("the avg_gmf export holds no site.", error_code="OPENQUAKE_EXPORT_EMPTY")
     return {"type": "FeatureCollection", "features": features}
+
+
+def hazard_maps(text: str) -> list[tuple[str, str, dict[str, Any]]]:
+    """Read the mean hazard map into one point collection per measure and probability."""
+    header, rows = _table(text)
+    if not rows or not {"lon", "lat"} <= set(header):
+        raise OpenquakeError("the hazard map has no sites with longitude and latitude.", error_code="OPENQUAKE_EXPORT_UNREAD")
+    result = []
+    for column in header:
+        if column in {"lon", "lat", "depth"}:
+            continue
+        imt, separator, poe = column.rpartition("-")
+        if not separator:
+            raise OpenquakeError(f"invalid hazard map column {column!r}.", error_code="OPENQUAKE_EXPORT_UNREAD")
+        features = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [float(row["lon"]), float(row["lat"])]},
+                     "properties": {"value": float(row[column]), "measure": imt, "poe": float(poe), "unit": unit_of(imt)}} for row in rows]
+        result.append((imt, poe, {"type": "FeatureCollection", "features": features}))
+    if not result:
+        raise OpenquakeError("the hazard map has no measure columns.", error_code="OPENQUAKE_EXPORT_EMPTY")
+    return result
+
+
+def hazard_curve(text: str, imt: str) -> dict[str, Any]:
+    """Chart the first exported site's mean exceedance curve, naming that site."""
+    from trid3nt.render.charts import build_chart_payload
+
+    header, rows = _table(text)
+    columns = [name for name in header if name.startswith("poe-")]
+    if not rows or not columns or not {"lon", "lat"} <= set(header):
+        raise OpenquakeError("the hazard curve has no site or levels.", error_code="OPENQUAKE_EXPORT_UNREAD")
+    row = rows[0]
+    values = [{"level": float(column[4:]), "poe": float(row[column])} for column in columns]
+    location = f"{row['lon']}, {row['lat']}"
+    return build_chart_payload(
+        vega_lite_spec={"data": {"values": values}, "mark": "line",
+                        "encoding": {"x": {"field": "level", "type": "quantitative", "title": f"{imt} ({unit_of(imt)})"},
+                                     "y": {"field": "poe", "type": "quantitative", "title": "Probability of exceedance"}}},
+        title=f"{imt} hazard curve", caption=f"Mean hazard curve at longitude, latitude {location}.")
