@@ -138,7 +138,7 @@ def test_the_journal_states_no_caveat_a_measurement_does_not_stand_behind(tmp_pa
 
     for recipe in (_recipe(),
                    tool.build_mesh(mesher="reg_grid", extent=_AOI,
-                                   resolution_m=100.0)):
+                                   build={"resolution_m": 100.0})):
         assert "determinism" not in MeshSession(
             recipe, workdir=tmp_path).recipe_lines()[0]
 

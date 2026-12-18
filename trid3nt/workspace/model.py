@@ -431,10 +431,10 @@ class Model:
             self._forget_taken(key)
             self._study_origins.pop(key, None)
             return
-        from trid3nt.mesh.recipe import _PositiveEdge
+        from trid3nt.mesh.recipe import _Positive
 
         if isinstance(held, Keyword) or not held.is_row:
-            if not (isinstance(held, _PositiveEdge) and site == Path("case.py")):
+            if not (isinstance(held, _Positive) and site == Path("case.py")):
                 held.accept(value)
         elif not (isinstance(value, str) and _outside(value)):
             value = _checked_row(held, value)
@@ -1455,8 +1455,7 @@ def _form(state: Fill, staged: Staged | None = None, refusal: tuple[str, str] | 
     from trid3nt.mesh.step import dropped_caution
 
     mesh = (state.env.run.get("mesh") or {}) if state.env is not None else {}
-    caution = (dropped_caution(mesh.get("artifact"), mesh.get("resolution_name", "mesh_resolution_m"))
-               if isinstance(mesh, Mapping) else None)
+    caution = dropped_caution(mesh.get("artifact")) if isinstance(mesh, Mapping) else None
     if caution is not None:
         warnings = (*warnings, caution)
     return Form(verdicts=dict(state.inputs), ready=ready,

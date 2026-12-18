@@ -52,8 +52,7 @@ def test_unresolved_parts_islands_and_attached_cuts_are_counted(tmp_path):
     assert replay.cuts == value.cuts
 
 
-@pytest.mark.parametrize("parameter", ["h0", "min_edge_length"])
-def test_dropped_count_reaches_one_warning_and_plan(parameter):
+def test_dropped_count_reaches_one_warning_and_plan():
     from types import SimpleNamespace
     from trid3nt.inputs.review import bind_warnings, take_warnings, unbind_warnings
     from trid3nt.mesh.step import _warn_dropped
@@ -63,14 +62,14 @@ def test_dropped_count_reaches_one_warning_and_plan(parameter):
     artifact = SimpleNamespace(probes={"dropped_polygons": 3})
     token = bind_warnings()
     try:
-        _warn_dropped(artifact, parameter)
+        _warn_dropped(artifact)
         warnings = take_warnings()
     finally:
         unbind_warnings(token)
     assert len(warnings) == 1
     assert "3" in warnings[0].text and "sizing operations" in warnings[0].hint
     state = Fill(SimpleNamespace())
-    state.env = _Env(data={}, run={"mesh": {"artifact": artifact, "resolution_name": parameter}})
+    state.env = _Env(data={}, run={"mesh": {"artifact": artifact}})
     text = repr(_form(state))
     assert text.count("warning The mesh could not resolve 3") == 1
     assert "sizing operations" in text
@@ -79,7 +78,7 @@ def test_dropped_count_reaches_one_warning_and_plan(parameter):
 def test_stubbed_build_count_is_carried_to_mesh_probes():
     domain = OM2D._Domain(bbox=_AOI, source="domain", polygon_name="domain.geojson")
     mesh, _ = OM2D._read_built(_POINTS, _CELLS, np.empty((0, 2)),
-                               {"dropped_polygons": 3}, domain, 60.0, (), stated=True)
+                               {"dropped_polygons": 3}, domain, 60.0, ())
     assert mesh.meta["probes"]["dropped_polygons"] == 3
 
 
@@ -330,7 +329,7 @@ def test_a_domain_in_projected_metres_refuses_before_it_becomes_a_lattice(
 
 def test_a_lattice_refuses_a_polygon_and_escalates_to_the_mesher_that_takes_one():
     recipe = tool.build_mesh(mesher="reg_grid", extent=json.dumps(_BASIN),
-                             resolution_m=30.0)
+                             build={"resolution_m": 30.0})
     with pytest.raises(MeshToolError) as excinfo:
         REG_GRID.build(recipe)
     assert excinfo.value.error_code == "MESH_POLYGON_DOMAIN_UNSUPPORTED"
@@ -339,7 +338,7 @@ def test_a_lattice_refuses_a_polygon_and_escalates_to_the_mesher_that_takes_one(
 
 
 def test_a_lattice_still_builds_from_a_box():
-    recipe = tool.build_mesh(mesher="reg_grid", extent=_AOI, resolution_m=2000.0)
+    recipe = tool.build_mesh(mesher="reg_grid", extent=_AOI, build={"resolution_m": 2000.0})
     assert REG_GRID.build(recipe).node_count > 0
 
 

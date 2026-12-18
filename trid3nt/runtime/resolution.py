@@ -34,7 +34,7 @@ class SensitivityDecl:
     __slots__ = ("rows", "lever")
 
     def __init__(self, rows: Sequence[tuple[str, str]] = (),
-                 lever: str = "mesh_resolution_m") -> None:
+                 lever: str = "mesh sizing operations") -> None:
         out: list[tuple[str, str]] = []
         for row in rows:
             pair = tuple(row)

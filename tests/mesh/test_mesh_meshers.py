@@ -63,22 +63,21 @@ def _bed(tmp_path: Path, cell_deg: float) -> Path:
     return tif
 
 
-def _lattice(tif: Path, **stated):
+def _lattice(tif: Path, **build):
     from trid3nt.mesh.tool import MeshTool, mesh_op
 
     recipe = MeshTool.build_mesh(
         mesher="reg_grid", kind="structured_grid",
         extent=(-80.0, 25.99, -79.99, 26.0),
-        ops=[mesh_op("set_bed", source=str(tif))], **stated)
+        ops=[mesh_op("set_bed", source=str(tif))], build=build or None)
     return get_mesher("reg_grid").build(recipe)
 
 
-def test_a_mesh_with_no_stated_edge_takes_the_bed_s_cell(tmp_path):
-    """One arcsecond at 26 N is 27.8 m across and 30.9 m tall; the finer side
-    is the edge, and the mesh says where it came from."""
-    mesh = _lattice(_bed(tmp_path, 1 / 3600))
-    assert mesh.meta["resolution_m"] == pytest.approx(27.8, abs=0.1)
-    assert "the cell of set_bed source" in mesh.meta["edge_notes"][0]
+def test_a_mesh_with_no_stated_edge_does_not_take_the_bed_s_cell(tmp_path):
+    """The lattice constructor has no default for its cell edge, and a raster's cell is not a value for it."""
+    with pytest.raises(MeshToolError) as excinfo:
+        _lattice(_bed(tmp_path, 1 / 3600))
+    assert excinfo.value.error_code == "MESH_EDGE_UNSTATED"
 
 
 def test_an_edge_far_finer_than_the_data_runs_and_says_so(tmp_path):
@@ -89,9 +88,9 @@ def test_an_edge_far_finer_than_the_data_runs_and_says_so(tmp_path):
         mesh = _lattice(_bed(tmp_path, 1 / 3600), resolution_m=2.0)
     finally:
         settings.reset_run(token)
-    assert mesh.meta["resolution_m"] == 2.0 and mesh.node_count > 250_000
+    assert mesh.meta["dlat"] * mesh.meta["m_per_deg_lat"] == pytest.approx(2.0, rel=0.1) and mesh.node_count > 250_000
     assert mesh.has_bed
-    assert any("2 m edge is finer than the bed's" in note
+    assert any("m edge is finer than the bed's" in note
                for note in mesh.meta["bed_notes"])
 
 

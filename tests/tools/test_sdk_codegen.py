@@ -165,7 +165,7 @@ def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, 
     from trid3nt.workspace.model import Model, Staged
 
     template = "modflow_water_table"
-    values = {"mesh_resolution_m": 100.0}
+    values = {"maximum_area": 10000.0}
     model = case(tmp_path, strict=True).model('modflow_water_table', **values)
 
     async def filled(self, warning, rows=None):
@@ -192,7 +192,7 @@ def test_run_checks_the_same_assignment_recipe_as_the_review_draft(monkeypatch, 
     assert form.checked and target.read_bytes() == body
     assert b"# ranked 2 of 3" in body
 
-    changed = body.replace(b"m.mesh_resolution_m = 100.0", b"m.mesh_resolution_m = 200.0")
+    changed = body.replace(b"m.maximum_area = 10000.0", b"m.maximum_area = 20000.0")
     assert changed != body
     target.write_bytes(changed)
     refused = case(tmp_path).model('telemac_dye_release').run()
@@ -217,7 +217,7 @@ def test_modflow_case_replays_layered_composite_statements(monkeypatch, tmp_path
                    [-93.6369, 41.6895], [-93.6729, 41.6895]],
         "drain_conductance": 100.0, "lake_bottom": 30.48, "lake_leakance": 0.1,
         "river_bottom": {"depth": 1.0}, "river_leakance": 0.1,
-        "event_time": "2022-05-02T19:00:00Z", "mesh_resolution_m": 100.0,
+        "event_time": "2022-05-02T19:00:00Z", "maximum_area": 10000.0,
     }
     sources = {
         "bed": ("usgs.three_dep.one_3_arcsec", {"uri": "synthetic/bed.tif", "units": "m"}),
@@ -517,7 +517,7 @@ def test_materialize_returns_standalone_error_details(monkeypatch, tmp_path):
     monkeypatch.setattr(Model, "_filling", filled)
     monkeypatch.setattr(codegen, "_check", lambda source: (
         None, ("CODEGEN_CHECK_FAILED", "The script's standalone plan refused.\nSlotRefused: ambiguous Periods")))
-    result = case(tmp_path, strict=True).model("modflow_water_table", mesh_resolution_m=100).run(plan=True)
+    result = case(tmp_path, strict=True).model("modflow_water_table", maximum_area=10000).run(plan=True)
     assert result.code == "CODEGEN_CHECK_FAILED"
     assert "SlotRefused: ambiguous Periods" in result.sentence
 

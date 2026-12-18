@@ -699,12 +699,6 @@ def _matched_row(choice: SourceChoice, fetcher: str) -> Any:
     return _fetcher_row(fetcher, choice.data_class, kind) if fetcher else None
 
 
-def _mesh_m(env: _Env) -> float | None:
-    from trid3nt.mesh.recipe import RESOLUTION
-
-    return env.run.get(RESOLUTION.name)
-
-
 def _span_km(env: _Env, decl: Input) -> float | None:
     """The reach a span-stating row covers: the run's reach_length_km where it states one, else the need's own."""
     from trid3nt.inputs.user_input import UserInputError
@@ -738,7 +732,7 @@ async def _need(env: _Env, decl: Input, data_class: str,
     lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
     dom = current_domain()
-    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env))
+    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox))
             if dom is not None and dom.bbox else
             None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)))
     return Need(slot=label, data_class=data_class, lon=lon, lat=lat,
@@ -746,7 +740,7 @@ async def _need(env: _Env, decl: Input, data_class: str,
                 geometry=decl.geometry or getattr(decl.slot, "reads", ""),
                 opens=str(opens) if opens else None,
                 until=_closes(opens, _window(env, decl)), frame=_frame(env),
-                mesh_m=_mesh_m(env), pick=_pick(env, decl, data_class),
+                pick=_pick(env, decl, data_class),
                 of=_asked_of(decl, seed), measured=_measured(env, decl),
                 water=_water())
 
@@ -858,7 +852,7 @@ async def _ask_for(env: _Env, choice: SourceChoice,
     opens = _opens(env, decl)
     return _in_frame(env, decl, choice, filled(
         choice, decl.name.replace("_", " "),
-        _around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env)) if dom is not None and dom.bbox
+        _around(await _with_the_upstream_stem(env, decl, dom.bbox)) if dom is not None and dom.bbox
         else None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)),
         Need(slot=decl.name, data_class=choice.data_class, lon=lon, lat=lat,
              opens=str(opens) if opens else None,
@@ -896,17 +890,17 @@ async def _searched_in(env: _Env, decl: Input) -> list[float] | None:
     """The box a need is asked in: the bound domain's box with its margin, else the stated point reached the row's span."""
     dom = current_domain()
     if dom is not None and dom.bbox:
-        return _around(dom.bbox, _mesh_m(env))
+        return _around(dom.bbox)
     lon, lat = _place(await _seed(env, decl))
     return None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl))
 
 
-def _around(bbox: Sequence[float], mesh_m: float | None) -> list[float]:
+def _around(bbox: Sequence[float]) -> list[float]:
     """The domain's box with a MARGIN, which is what a slot asks a source for.
 
     A surface stopping exactly at the edge leaves the edge nodes standing on nothing."""
     west, south, east, north = (float(v) for v in bbox)
-    pad = max(3.0 * float(mesh_m or 0.0), 100.0) / METRES_PER_DEGREE
+    pad = 100.0 / METRES_PER_DEGREE
     lon_pad = pad / max(math.cos(math.radians((south + north) / 2.0)), 0.1)
     return [west - lon_pad, south - pad, east + lon_pad, north + pad]
 
@@ -964,8 +958,6 @@ async def _ingested(env: _Env, decl: Input, value: Any,
     coercion.update(dict(beside or {}))
     if beside:
         coercion["span_km"] = _span_km(env, decl)
-        # The reach's inflow face stands one mesh edge above the release, so the release is meshed off the rim.
-        coercion["above_m"] = _mesh_m(env)
     if decl.slot is BED:
         from trid3nt.inputs.coverage import WET_HOLE
         from .chains import current

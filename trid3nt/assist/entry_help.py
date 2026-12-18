@@ -30,10 +30,10 @@ def help(entry: str = "", *, keyword: str | list[str] = "",
     from trid3nt.tools.meta.describe_keywords.describe_keywords import describe_keywords
 
     asked = entry.strip()
-    if asked in {"mesh_resolution_m", "h0", "min_edge_length", "min_edgelength"}:
-        from trid3nt.mesh.recipe import RESOLUTION, H0
+    if asked in {"h0", "min_edge_length", "min_edgelength", "maximum_area"}:
+        from trid3nt.mesh.recipe import H0, MAXIMUM_AREA, MIN_EDGE
 
-        parameter = H0 if asked == "h0" else RESOLUTION
+        parameter = {"h0": H0, "maximum_area": MAXIMUM_AREA}.get(asked, MIN_EDGE)
         return {"name": asked, "kind": "parameter", "description": parameter.doc_line,
                 "exclusive_minimum": parameter.minimum, "units": parameter.units}
     kind, _, name = asked.partition(":")

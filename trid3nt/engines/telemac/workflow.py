@@ -562,11 +562,9 @@ class TelemacWorkflow(Workflow):
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:
             asked = await self._recipe(env, mesh, untaken)
-            resolution_name = "h0"
             await stage("mesh", build_declared_mesh,
                         mesh=asked,
                         name=await read(env, domain),
-                        resolution_name=resolution_name,
                         fresh=bool(state.carried.get("restart_clean")),
                         solve_estimate=self._solve_estimate(run))
         else:

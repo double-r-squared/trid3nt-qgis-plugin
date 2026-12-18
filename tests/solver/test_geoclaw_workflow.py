@@ -89,9 +89,8 @@ def test_siftfault_states_the_subfaults_and_grid_clawpack_lays_for_the_same_slip
 
 
 def _grid_recipe(tmp_path, *ops, box=(-128.5, 45.0, -123.5, 49.0), ratios=(2, 5, 2, 2, 2, 3)):
-    edge = 4.0 / 60.0 * 111_320.0
-    return MeshSession(tool.build_mesh(mesher="claw_grid", extent=box, resolution_m=edge,
-                                       build={"refinement_ratios": list(ratios)}, ops=list(ops)),
+    return MeshSession(tool.build_mesh(mesher="claw_grid", extent=box,
+                                       build={"num_cells": [75, 60], "refinement_ratios": list(ratios)}, ops=list(ops)),
                        workdir=tmp_path).accept()
 
 
@@ -199,7 +198,7 @@ def test_a_flagregion_label_is_a_word_and_an_extent_word_names_an_input():
     from trid3nt.mesh.recipe import input_names
 
     assert sorted(input_names(template.MESH)) == [
-        "approach", "domain", "extent", "extent", "level1_cell_m", "source"]
+        "approach", "domain", "extent", "extent", "num_cells", "source"]
 
 
 def test_the_template_declares_every_input_its_statements_read():

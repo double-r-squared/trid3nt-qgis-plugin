@@ -19,7 +19,7 @@ _NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", 
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
           "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover",
           "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow",
-          "geoclaw_tsunami_inundation", "geoclaw_storm_surge", "modflow_plume", "openquake_scenario_shaking")
+          "geoclaw_tsunami_inundation", "geoclaw_storm_surge", "modflow_plume", "openquake_scenario_shaking", "openquake_hazard_map")
 
 
 def _raw(name: str = "telemac_dye_release") -> dict:
@@ -277,11 +277,11 @@ def test_geoclaw_templates_are_values_over_the_geoclaw_interface(name):
 
 
 @pytest.mark.parametrize(("name", "key"), [
-    ("channel", "c1c695e4acba1af9d954e878"),
-    ("coast", "c3f30f5dd5961b455548cf3d"),
-    ("nested_coast", "ac942c76dc18918f89502fe4"),
-    ("nested_domain", "cb9b44b2e5794be1fe472021"),
-    ("triangles", "95531b4793ae2a55a2dc9a57"),
+    ("channel", "66fc952d409b1d714bf081fe"),
+    ("coast", "824f27b05e8b027ce09b5fbe"),
+    ("nested_coast", "93998543b79c56060fb5ed8e"),
+    ("nested_domain", "506db3aa1847fd1004309952"),
+    ("triangles", "d4e8013c8e8692baef5345cd"),
 ])
 def test_moved_mesh_recipe_keeps_its_content_key(name, key, monkeypatch):
     from trid3nt.mesh import step
@@ -378,9 +378,9 @@ def test_mesh_pipe_updates_and_inserts_in_phase(tmp_path):
 def test_the_deep_bed_is_a_chain_cut_to_the_extent_row_and_the_levels_are_the_templates():
     text = templates.source("geoclaw_storm_surge").decode()
     assert "m.deep_bed = find(data_class='bathymetry', region=m.inputs.extent).fetch('noaa.ncei.etopo_2022', surface='relief')" in text
-    assert "m.level1_cell_m = 27830.0" in text
+    assert "level1_cell_m" not in text and "m.num_cells" not in text
     workflow = templates.get("geoclaw_tsunami_inundation").fn.workflow
-    assert workflow.input("level1_cell_m").default == 7421.333333333333
+    assert workflow.input("num_cells").default is None
     assert workflow.template.STEERING.ASSERTED["SiftFault"]["slips"]["acsza57"] == 35.0
     assert workflow.template.RISE_SHAPE == "quadratic"
     link = workflow.input("deep_bed").default

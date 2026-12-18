@@ -39,8 +39,8 @@ _COAST = (-95.2, 29.0, -94.4, 29.7)
 def _grid(tmp_path):
     ops = [mesh_op("flagregion", name="Region_domain", minlevel=1, maxlevel=4, t1=-1.0e9, t2=1.0e9, extent=_BOX),
            mesh_op("flagregion", name="Region_coast", minlevel=5, maxlevel=5, t1=-1.0e9, t2=1.0e9, extent=_COAST)]
-    return MeshSession(tool.build_mesh(mesher="claw_grid", extent=_BOX, resolution_m=_WORKFLOW.input("level1_cell_m").default,
-                                       build=template.MESH.build, ops=ops), workdir=tmp_path).accept()
+    return MeshSession(tool.build_mesh(mesher="claw_grid", extent=_BOX,
+                                       build={**template.MESH.build, "num_cells": [116, 96]}, ops=ops), workdir=tmp_path).accept()
 
 
 def _sheet(tmp_path, **over):

@@ -1,6 +1,5 @@
 model: geoclaw
 values:
-  level1_cell_m: 27830.0
   domain:
     find:
       at:

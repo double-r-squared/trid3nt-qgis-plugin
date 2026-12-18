@@ -61,9 +61,9 @@ channel).
 ride with the run gate; AUTO builds inline. A mesh is defined by its recipe in the case declaration; a change to it
 is a change to case.py, and the mesh is rebuilt from it. A build runs in a child forked from multiprocessing's
 forkserver (`session.py`), never a fork of the threaded daemon, which would copy any lock another thread held and
-could wait on it forever. A stated edge whose node estimate passes `MESH_MAX_NODES`, or whose solve estimate passes
-`SOLVE_BUDGET_S` (off, 0, by default) refuses before anything is built; with no edge stated, the mesh takes the
-finest edge that fits and the run notes say which limit set it.
+could wait on it forever. A stated size (om2d's `h0`, Triangle's `maximum_area`, the lattice's `resolution_m`) whose node estimate passes
+`MESH_MAX_NODES`, or whose solve estimate passes `SOLVE_BUDGET_S` (off, 0, by default) refuses before anything is
+built (`mesh/inputs.py::check_size`); no size is derived from a limit, a data cell or a default.
 
 ## Invariants
 

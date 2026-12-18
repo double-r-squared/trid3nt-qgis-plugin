@@ -3,9 +3,10 @@ values:
   kind: amr_grid
   extent:
     ref: extent
-  resolution_m:
-    ref: level1_cell_m
   build:
+    # Clawpack has no num_cells that fits an extent; the run states the level-1 cell counts.
+    num_cells:
+      ref: num_cells
     refinement_ratios:
     - 2
     - 5

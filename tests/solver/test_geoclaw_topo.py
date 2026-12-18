@@ -251,7 +251,7 @@ def test_a_coarse_surface_plan_writes_the_ranked_datum_move(monkeypatch, tmp_pat
     model = case(tmp_path / 'case', strict=True).model(
         'geoclaw_tsunami_inundation', seed=[-75, -25],
         source=[-120, -60, -60, 0], approach=[-120, -60, -60, 0], domain=ring,
-        bed=fine, vertical_frame='NAVD88', GEO_SEA_LEVEL=0)
+        bed=fine, vertical_frame='NAVD88', GEO_SEA_LEVEL=0, num_cells=[30, 30])
     if mode == 'referenced':
         model.deep_bed = find('bathymetry', region=model.inputs.extent).fetch('noaa.ncei.etopo_2022', surface='relief')
     model.extent = [-120, -60, -60, 0]

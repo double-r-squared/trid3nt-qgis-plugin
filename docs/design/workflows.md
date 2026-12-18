@@ -360,8 +360,9 @@ state, while only a segment reaching the model's end is a finished run.
 
 The runtime declares no input of its own. A template carries, without restating
 them, the inputs whoever reads them declares (`Workflow.seated`):
-`mesh_resolution_m`, `mesh_grade` and `mesh_max_edge_m` are the mesh ask's
-(`RESOLUTION`, `GRADE`, `MAX_EDGE` in `mesh/recipe.py`), each seated only
+`h0`, `min_edge_length`, `maximum_area`, `num_cells`, `mesh_grade` and `mesh_max_edge_m` are the mesh ask's
+(`H0`, `MIN_EDGE`, `MAXIMUM_AREA`, `NUM_CELLS`, `GRADE`, `MAX_EDGE` in `mesh/recipe.py`: each library's own
+parameter under the library's name, a library default standing where the template states nothing), each seated only
 where the ask names it, and the two sizing inputs carry no default - a template
 that names one restates it with its own number or the run asks for it; `event_time` is the engine's - the workflow names it as its `moment` and the fill reads the moment under that name - read through the
 engine's own coercion (required on the wire wherever a row reads a record, stated-only elsewhere; `none` states that the ask has no moment, so no source is asked for one and an unfilled record need refuses naming that need), and each module writes it into its deck in its own date
@@ -538,7 +539,7 @@ not model declarations and never enter the case script's input choices; their
 fetches still read through the case lock. An aside may take a ranked source when
 its parent is permitted to match, including when the parent names its own source.
 A refusal of the ask itself (a malformed
-value) is not an empty answer and stops the walk. A domain the run's own search found is cut to the box it was searched in (the stated point reached the row's `span_km`), so a national river-area polygon becomes the reach asked about (the call states the reach as `reach_length_km`, greater than 0, and the template's `span_km` is its default); a domain handed in is never cut, and a search with no water inside its box held nothing. A domain seed that arrived with no kind of its own (a bare pair, not a typed pick) is first asked the mapped water surface around it through the same match (`fill.py::_kind_of_the_water_under`); standing inside an NHD StreamRiver area (FType 460) makes it a place on a flowline, so the domain is the reach walked `span_km` DOWNSTREAM from the seed and cut square at its two ends, not every river area in the box; the upstream end is cut one `mesh_resolution_m` ABOVE the seed, so a source stated there stands off the inflow face the rim is meshed on (a network starting closer above the seed refuses `DOMAIN_SEED_AT_NETWORK_START`). A seed in no StreamRiver area is then asked the waterbody under it through the same match (`usgs.nhdplus_hr.nhdwaterbody.at_seed`); standing inside an NHD LakePond or Reservoir makes it a lake run, whose domain is that waterbody (a reservoir on a river - Allatoona on the Etowah - is a lake run too, since NHD maps its pool as the waterbody and not as the river's water). A seed in a canal, a harbour or an estuary, or on water nothing maps, is matched as it came; a typed pick and a template's own `kind` are read and nothing is asked. A river run whose reach nobody states (no `reach_length_km` on the call and no `span_km` on the template - `telemac3d_stratified_flow`, which seats `reach_length_km` for this) never takes NLDI's own default walk: the run refuses `REACH_LENGTH_UNSTATED` naming it and what it controls (`fill.py::_reach_length_unstated`), in AUTO or not. The window comes off `event_time`, which the engine declares,
+value) is not an empty answer and stops the walk. A domain the run's own search found is cut to the box it was searched in (the stated point reached the row's `span_km`), so a national river-area polygon becomes the reach asked about (the call states the reach as `reach_length_km`, greater than 0, and the template's `span_km` is its default); a domain handed in is never cut, and a search with no water inside its box held nothing. A domain seed that arrived with no kind of its own (a bare pair, not a typed pick) is first asked the mapped water surface around it through the same match (`fill.py::_kind_of_the_water_under`); standing inside an NHD StreamRiver area (FType 460) makes it a place on a flowline, so the domain is the reach walked `span_km` DOWNSTREAM from the seed and cut square at its two ends, not every river area in the box. A seed in no StreamRiver area is then asked the waterbody under it through the same match (`usgs.nhdplus_hr.nhdwaterbody.at_seed`); standing inside an NHD LakePond or Reservoir makes it a lake run, whose domain is that waterbody (a reservoir on a river - Allatoona on the Etowah - is a lake run too, since NHD maps its pool as the waterbody and not as the river's water). A seed in a canal, a harbour or an estuary, or on water nothing maps, is matched as it came; a typed pick and a template's own `kind` are read and nothing is asked. A river run whose reach nobody states (no `reach_length_km` on the call and no `span_km` on the template - `telemac3d_stratified_flow`, which seats `reach_length_km` for this) never takes NLDI's own default walk: the run refuses `REACH_LENGTH_UNSTATED` naming it and what it controls (`fill.py::_reach_length_unstated`), in AUTO or not. The window comes off `event_time`, which the engine declares,
 and the frame off `vertical_frame`, which the bed declares, so a template states
 neither.
 
@@ -966,22 +967,22 @@ are `docs/design/pestpp.md`.
 The mesh is a stated() row: AUTHORED (the person's own mesh, which the builder
 replaces when unstated) or
 GENERATED by the shared front in `mesh/`, which knows no engine. The mesh
-ask carries the mesher, the extent, the resolution and the mesh's own
+ask carries the mesher, the extent, the constructor's own `build` parameters and the mesh's own
 operations (`mesh_op`), validated against the chosen mesher's namespaces. A
 mesh of another species (a structured grid, a node-link network) is a typed
 refusal, never a silent conversion.
 
 GeoClaw has no mesh; its grid is a RECIPE on the same front. The `claw_grid`
-mesher (`mesh/meshers/claw_grid.py`) takes the lon/lat level-1 box, the
-level-1 cell edge along a meridian as `resolution_m` (fitted to the box as a whole
-number of cells, and said so), the integer `refinement_ratios` as a build
-parameter (one list for x, y and t), and `flagregion` ops, each one Clawpack
+mesher (`mesh/meshers/claw_grid.py`) takes the lon/lat level-1 box, Clawpack's
+`num_cells` (the level-1 cell counts along longitude and latitude, no value that fits an extent, so the run states
+it) and the integer `refinement_ratios` as build
+parameters (one list for x, y and t), and `flagregion` ops, each one Clawpack
 FlagRegion over a lon/lat rectangle or a ruled rectangle (`ruled`: Clawpack's RuledRectangle fields `ixy`, `s`, `lower`, `upper`, `method` and the `filename` it is written to by RuledRectangle.write, the record's `spatial_region_type` 2; cell counts use its polygon). It builds the level-1 lattice; its finest
 cell (metres and arc-seconds) and the cells each level is forced and allowed
 by the flagregions ride the run gate as warnings, with a wall-time
 estimate per simulated hour, worded "up to about N min" as an upper bound (every cell the regions allow refined at every step; the run flags fewer) with its measured basis; the run gate states the
 run's total (that rate times the stated `CLAW_TFINAL`) as a
-read-only row off the same probe fact; no budget is enforced, the resolution being the
+read-only row off the same probe fact; no budget is enforced, the cell counts being the
 user's lever. Refinement is stated as flagregions only:
 old-style `REGION_REGIONS` refuses by name pointing at `FLAGREGION_FLAGREGIONS`. A
 flagregion level above the levels the ratios give refuses by name. Authoring

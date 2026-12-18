@@ -1,9 +1,9 @@
 """THE RECIPE - the one object a mesh is defined by.
 
 Not a spec plus a history of edits: the current PROGRAM that produces the mesh,
-as three mesher-agnostic params - extent, resolution_m, kind - the backend
-constructor's own ``build`` kwargs, and one ordered ops list. Engine vocabulary
-is never a param here; a bed and a role are OPS."""
+as two mesher-agnostic params - extent and kind - the backend constructor's own
+``build`` kwargs under the library's names, and one ordered ops list. Engine
+vocabulary is never a param here; a bed and a role are OPS."""
 
 from __future__ import annotations
 
@@ -30,8 +30,9 @@ __all__ = [
     "MeshChain",
     "GRADE",
     "INPUTS",
+    "MAXIMUM_AREA",
     "MAX_EDGE",
-    "RESOLUTION",
+    "NUM_CELLS",
     "build_recipe",
     "input_names",
     "jsonable",
@@ -41,14 +42,9 @@ __all__ = [
     "takes_name",
 ]
 
-#: The edge a mesh ask is built at, as the run input an ask names it by; a
-#: template restates it only to say what the edge has to resolve for its question.
-#: Stated-only: the user's granularity, and absent the mesh takes the finest
-#: edge MESH_MAX_NODES and the engine's SOLVE_BUDGET_S allow, never finer than the data it stands on - the bed raster's own cell.
-class _PositiveEdge(Input):
-    """A finite positive edge in metres."""
+class _Positive(Input):
+    """A finite number above zero, in the unit the input states."""
 
-    # The sizing lattice and node estimate divide by the edge; zero is invalid.
     minimum = 0.0
 
     def validate(self, value: Any, *, name: str) -> float:
@@ -60,7 +56,7 @@ class _PositiveEdge(Input):
             number = float("nan")
         if not math.isfinite(number) or number <= self.minimum:
             raise GateRefusedError(f"{name} is outside its valid range.",
-                                   hint=f"State a finite value greater than {self.minimum:g} m.")
+                                   hint=f"State a finite value greater than {self.minimum:g} {self.units}.")
         return number
 
     def accept(self, value: Any) -> Any:
@@ -68,25 +64,39 @@ class _PositiveEdge(Input):
 
     @property
     def doc_line(self) -> str:
-        return super().doc_line + f"; range greater than {self.minimum:g} m"
+        return super().doc_line + f"; range greater than {self.minimum:g} {self.units}"
 
 
-RESOLUTION = _PositiveEdge(
-    name="mesh_resolution_m", type=float, units="m",
-    desc="Target element edge or cell length the mesh is built at. The "
-         "granularity is the USER's; a stated edge whose mesh would pass the "
-         "MESH_MAX_NODES setting, or whose solve would pass SOLVE_BUDGET_S "
-         "where that is set, refuses. Absent, the mesh takes the finest edge "
-         "both allow, never "
-         "finer than the finest data it stands on, and the notes state the "
-         "edge and why").stated()
+class _CellCounts(Input):
+    """The cell counts of a grid along its two axes, as Clawpack's num_cells states them."""
 
-H0 = _PositiveEdge(
+    def validate(self, value: Any, *, name: str) -> list[int]:
+        from trid3nt.errors import GateRefusedError
+
+        counts = list(value) if isinstance(value, (list, tuple)) else []
+        if len(counts) != 2 or any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in counts):
+            raise GateRefusedError(f"{name} is outside its valid range.",
+                                   hint="State two whole numbers of at least 1: the cell counts along longitude and latitude.")
+        return [int(n) for n in counts]
+
+    def accept(self, value: Any) -> Any:
+        return self.validate(value, name=self.name)
+
+
+H0 = _Positive(
     name="h0", type=float, units="m",
     desc="Spacing in metres used to sample the shoreline and signed distance for om2d.").stated()
-MIN_EDGE = _PositiveEdge(
+MIN_EDGE = _Positive(
     name="min_edge_length", type=float, units="m",
     desc="Minimum edge length in metres required by the selected sizing operation.").stated()
+MAXIMUM_AREA = _Positive(
+    name="maximum_area", type=float, units="m2",
+    desc="Triangle's maximum_area: the largest area, in square metres, a triangle of the mesh may have. "
+         "Unstated, Triangle states no area limit and the domain outline alone sizes the triangles.").stated()
+NUM_CELLS = _CellCounts(
+    name="num_cells", type=list[int],
+    desc="Clawpack's num_cells: the cell counts of the level-1 grid along longitude and latitude, two whole "
+         "numbers, over the extent. Clawpack has no value for it that fits an extent.").stated()
 
 #: How fast the edge may grow and how coarse it may get, as the run inputs a
 #: sizing op names them by. Neither has a default: the number is the asking
@@ -100,7 +110,7 @@ MAX_EDGE = Input(
     desc="Coarsest triangle edge, reached far from what the mesh refines toward")
 
 #: Every run input a mesh ask may name; one is seated where an ask names it.
-INPUTS = (RESOLUTION, H0, MIN_EDGE, GRADE, MAX_EDGE)
+INPUTS = (H0, MIN_EDGE, MAXIMUM_AREA, NUM_CELLS, GRADE, MAX_EDGE)
 
 
 def jsonable(value: Any) -> Any:
@@ -157,10 +167,11 @@ class MeshRecipe:
     mesher: str
     kind: str
     extent: Any = None
-    resolution_m: float | None = None
-    #: The backend CONSTRUCTOR's own keyword arguments, stated verbatim - what
-    #: Triangle takes as maximum_area/angle, Gridgen as delr/delc/xoff. Empty
-    #: for a constructor that takes none; recorded only when non-empty.
+    #: The backend CONSTRUCTOR's own keyword arguments, stated verbatim under the
+    #: library's names - what Triangle takes as maximum_area/angle, Gridgen as
+    #: delr/delc/xoff, Clawpack as num_cells. Empty for a constructor that takes
+    #: none; recorded only when non-empty. A string value NAMES the run input it
+    #: is read off.
     build: Mapping[str, Any] = field(default_factory=dict)
     ops: tuple[MeshOp, ...] = ()
 
@@ -171,7 +182,7 @@ class MeshRecipe:
         bind_build(get_mesher(self.mesher), self.build)
 
     def __reduce__(self) -> tuple:
-        return MeshRecipe, (self.mesher, self.kind, self.extent, self.resolution_m, dict(self.build), self.ops)
+        return MeshRecipe, (self.mesher, self.kind, self.extent, dict(self.build), self.ops)
 
     def numbered(self) -> list[str]:
         """The ops as the numbered lines a probe readout and a journal quote."""
@@ -182,7 +193,6 @@ class MeshRecipe:
             "mesher": self.mesher,
             "kind": self.kind,
             "extent": jsonable(self.extent),
-            "resolution_m": jsonable(self.resolution_m),
             "ops": [jsonable(op) for op in self.ops],
         }
         # Recorded only when declared: a recipe without a build is byte-identical
@@ -199,7 +209,6 @@ class MeshRecipe:
             for entry in (doc.get("ops") or ()))
         return cls(mesher=str(doc["mesher"]), kind=str(doc["kind"]),
                    extent=doc.get("extent"),
-                   resolution_m=doc.get("resolution_m"),
                    build=doc.get("build") or {}, ops=ops)
 
 
@@ -280,7 +289,7 @@ class MeshFind:
 
 
 def build_recipe(*, mesher: str, kind: Any = None, extent: Any = None,
-                 resolution_m: Any = None, build: Mapping[str, Any] | None = None,
+                 build: Mapping[str, Any] | None = None,
                  ops: Iterable[MeshOp] | None = None) -> MeshRecipe:
     """The declared ask as a validated recipe. Builds NOTHING.
 
@@ -301,9 +310,6 @@ def build_recipe(*, mesher: str, kind: Any = None, extent: Any = None,
     return MeshRecipe(
         mesher=registered.name, kind=registered.kind_or_default(kind),
         extent=extent,
-        # A string is the NAME of the run input the resolution is read off.
-        resolution_m=(resolution_m if resolution_m is None
-                      or isinstance(resolution_m, str) else float(resolution_m)),
         build=declared_build, ops=declared)
 
 
@@ -324,11 +330,9 @@ def takes_name(recipe: MeshRecipe, op: MeshOp, key: str) -> bool:
 
 
 def input_names(recipe: MeshRecipe) -> list[str]:
-    """Every run input a recipe names: its extent, a resolution stated as a
-    name, and each op argument that takes one."""
-    build_names = (recipe.build.get("h0"),) if recipe.mesher == "om2d" else ()
-    resolution = None if recipe.mesher == "om2d" else recipe.resolution_m
-    named = [value for value in (recipe.extent, resolution, *build_names)
+    """Every run input a recipe names: its extent, each build parameter stated
+    as a name, and each op argument that takes one."""
+    named = [value for value in (recipe.extent, *recipe.build.values())
              if isinstance(value, str)]
     return named + [op.kwargs[key] for op in recipe.ops for key in op.kwargs
                     if takes_name(recipe, op, key)]
@@ -349,7 +353,6 @@ def recipe_plan_value(recipe: MeshRecipe) -> dict[str, Any]:
         "mesher": recipe.mesher,
         "kind": recipe.kind,
         "extent": recipe.extent,
-        "resolution_m": None if recipe.mesher == "om2d" else recipe.resolution_m,
         "ops": [{"op": op.fn, "kwargs": _thaw(op.kwargs)} for op in recipe.ops],
     }
     # Present only when declared: an undeclared build keys the same content as
@@ -379,7 +382,6 @@ def recipe_from_plan_value(value: Mapping[str, Any],
                 for entry in (value.get("ops") or ()))
     fields = {"mesher": str(value["mesher"]), "kind": value.get("kind"),
               "extent": value.get("extent"),
-              "resolution_m": value.get("resolution_m"),
               "build": value.get("build") or None, "ops": ops}
     fields.update(overrides)
     return build_recipe(**fields)

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from trid3nt.inputs.geometry import METRES_PER_DEGREE
-from trid3nt.mesh.inputs import finest_edge, op_geometry
+from trid3nt.mesh.inputs import check_size, op_geometry
 from trid3nt.mesh.meshers import (
     POST,
     PRE,
@@ -28,6 +28,7 @@ from trid3nt.mesh.meshers import (
     bind_ops,
     mesh_op,
     register_mesher,
+    require_build,
 )
 
 logger = logging.getLogger("trid3nt.mesh.meshers.om2d")
@@ -124,10 +125,8 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
                 f"{op.name!r} needs {needed[0]!r} and a recipe cannot supply it: {needed[1]}.")
     notes: list[str] = []
     domain = _domain(recipe.extent, rundir)
-    if recipe.build.get("h0") in (None, ""):
-        raise MeshToolError("MESH_H0_REQUIRED", "OceanMesh Shoreline requires h0 in metres; state build={'h0': ...} for this domain.")
-    h0, edge_note = finest_edge(recipe.build["h0"], (), domain.bbox, domain.area_m2, name="h0")
-    notes.extend([edge_note] if edge_note else [])
+    require_build(OM2D, recipe.build)
+    h0 = check_size(float(recipe.build["h0"]), domain.bbox, domain.area_m2, name="h0")
 
     pre = [op for op in ops if op.phase == PRE]
     post = [op for op in ops if op.phase == POST]
@@ -151,8 +150,7 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
     }
     points, cells, pfix, stats = _generate(config)
 
-    mesh, stats = _read_built(points, cells, pfix, stats, domain, h0, ops,
-                              stated=recipe.build.get("h0") not in (None, ""))
+    mesh, stats = _read_built(points, cells, pfix, stats, domain, h0, ops)
     mesh = _apply_tail(mesh, post[split:], rundir, h0, notes)
     if any(op.origin == "oceanmesh" for op in post[split:]):
         driver = _driver()
@@ -161,10 +159,7 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
             driver._smallest_edge(mesh.meta["lonlat"], mesh.cells))
         mesh = dataclasses.replace(mesh, meta={**dict(mesh.meta),
             "probes": {**dict(mesh.meta.get("probes") or {}), "dropped_polygons": count}})
-    mesh = _emitted(mesh, rundir, domain, stats, notes)
-    return (dataclasses.replace(mesh, meta={**dict(mesh.meta),
-                                            "edge_notes": [edge_note]})
-            if edge_note else mesh)
+    return _emitted(mesh, rundir, domain, stats, notes)
 
 
 def _unbounded_m(bbox: tuple[float, float, float, float]) -> float:
@@ -177,8 +172,7 @@ def _unbounded_m(bbox: tuple[float, float, float, float]) -> float:
 
 def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
                 domain: "_Domain", h0: float,
-                ops: tuple[BoundOp, ...], *, stated: bool
-                ) -> tuple[Mesh, Mapping[str, Any]]:
+                ops: tuple[BoundOp, ...]) -> tuple[Mesh, Mapping[str, Any]]:
     """The build's arrays as the neutral mesh, cleaned once and projected."""
     import numpy as np
 
@@ -219,8 +213,7 @@ def _read_built(points: Any, cells: Any, pfix: Any, stats: Mapping[str, Any],
                 },
             },
             "synthetic_inputs": [
-                {"param": "h0", "value": h0, "units": "m",
-                 "basis": "user" if stated else "derived"},
+                {"param": "h0", "value": h0, "units": "m", "basis": "user"},
                 {"param": "mesh_domain",
                  "value": f"{points.shape[0]} nodes / {cells.shape[0]} elements",
                  "basis": "derived",
@@ -807,5 +800,6 @@ OM2D = register_mesher(
     # Five in-container rebuilds from one config return one mesh (shoreline-cut coastal and feature-sized harbour domains);
     # the driver's seeding of the library's medial-axis tie-break makes it hold, else a sizing op drifts per process.
     build_params=("h0",),
+    required_build={"h0": ("MESH_H0_REQUIRED", "OceanMesh Shoreline's h0 is the spacing in metres the shoreline is sampled at")},
     deterministic=True,
 )

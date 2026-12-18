@@ -13,6 +13,7 @@ from trid3nt_contracts import new_ulid
 from trid3nt.inputs.input import Input
 from trid3nt.inputs.point import Point
 from trid3nt.inputs.slots import BED, DOMAIN, EXTENT
+from trid3nt.mesh.recipe import NUM_CELLS
 from trid3nt.runtime.match import Need, match, sources_with_coverage
 
 from ...runtime.bare import NATIVE_FILES, BareWorkflow, Declared, native_files
@@ -47,9 +48,7 @@ class BareGeoclawWorkflow(BareWorkflow):
             Input(name="season", type=int, bounds=(1842, 2100), units="year", desc=(
                 "The season (calendar year) of the storm; names are reused across years.")),
             _SEED,
-            Input(name="level1_cell_m", type=float, units="m", desc=(
-                "The level-1 cell edge along a meridian, in metres. The user's lever for how coarse the open sea is, "
-                "and nothing refuses one.")),
+            NUM_CELLS,
             Input(EXTENT, name="extent"),
             Input(name="deep_bed", geometry="raster", desc=(
                 "The coarse surface under the fine bed, over the whole grid: a raster or a layer name on the "
@@ -64,7 +63,8 @@ class BareGeoclawWorkflow(BareWorkflow):
                 "The fine rung of the bed over the deep one: ONE bathymetry or survey raster, or a layer name, on the "
                 "run's vertical frame - the engine takes the finest surface at each point, so the bed takes one surface; "
                 "unfilled, the run matches a source of bathymetry.")),
-        ), vocabulary=VOCABULARY, produced=("finite_fault", "sift_unit_sources", "storm_tracks"))
+        ), vocabulary=VOCABULARY, produced=("finite_fault", "sift_unit_sources", "storm_tracks"),
+            sensitivity_lever=NUM_CELLS.name)
 
     def judged(self, state: Fill) -> dict[str, Verdict]:
         refused = super().judged(state)

@@ -42,17 +42,16 @@ _CELLS = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int64)
 #: The stats the box writes back, with every key the readback lifts.
 _STATS = {"mesher": "triangle", "library": "flopy 3.10.0",
           "element_count": 2, "node_count": 4, "crs_epsg": 32617,
-          "resolution_m": 60.0, "domain_source": "domain polygon (1 part(s))",
+          "domain_source": "domain polygon (1 part(s))",
           "ops": [],
-          "maximum_area": 3600.0, "maximum_area_source": "resolution_m squared",
+          "maximum_area": 3600.0,
           "probes": {"library": "flopy 3.10.0", "index_base": "0",
                      "dropped_degenerate_cells": 0,
                      "cell_vertex_counts": {"3": 2}}}
 
 
 def _recipe(**over):
-    ask = {"mesher": "triangle", "extent": json.dumps(_DOMAIN),
-           "resolution_m": 60.0, "ops": []}
+    ask = {"mesher": "triangle", "extent": json.dumps(_DOMAIN), "ops": []}
     ask.update(over)
     return MeshTool.build_mesh(**ask)
 
@@ -108,8 +107,8 @@ def test_an_unknown_op_refuses_with_the_nearest_names():
 
 def test_an_op_another_flopy_mesher_owns_does_not_cross():
     with pytest.raises(MeshToolError) as excinfo:
-        MeshTool.build_mesh(mesher="gridgen", extent=_AOI, resolution_m=60.0,
-                            ops=[mesh_op("add_polygon")])
+        MeshTool.build_mesh(mesher="gridgen", extent=_AOI,
+                            build={"delr": 60.0, "delc": 60.0}, ops=[mesh_op("add_polygon")])
     assert excinfo.value.error_code == "MESH_OP_UNKNOWN"
 
 
@@ -160,23 +159,31 @@ def test_a_box_extent_is_a_domain_for_these_meshers(monkeypatch, tmp_path):
     assert sent["config"]["holes"] == []
 
 
-def test_an_unstated_maximum_area_is_the_size_word_squared(monkeypatch, tmp_path):
-    sent = _stub(monkeypatch, tmp_path)
-    mesh = FLOPY.build(_recipe(resolution_m=60.0))
-    assert sent["config"]["maximum_area"] == 3600.0
-    assert sent["config"]["maximum_area_source"] == "resolution_m squared"
-    provenance = mesh.meta["artifact"]["provenance"]
-    assert provenance["maximum_area_m2"] == 3600.0
-    assert provenance["maximum_area_source"] == "resolution_m squared"
+def test_a_triangle_build_states_nothing_the_recipe_did_not_state(monkeypatch, tmp_path):
+    """Triangle's own defaults stand: no maximum_area, no angle travel, and the provenance names no area."""
+    sent = _stub(monkeypatch, tmp_path, stats={k: v for k, v in _STATS.items() if k != "maximum_area"})
+    mesh = FLOPY.build(_recipe())
+    assert not {"maximum_area", "angle", "nodes", "additional_args"} & set(sent["config"])
+    assert "maximum_area_m2" not in mesh.meta["artifact"]["provenance"]
 
 
-def test_a_stated_maximum_area_travels_verbatim_and_says_it_is_stated(
-        monkeypatch, tmp_path):
+def test_a_stated_maximum_area_travels_verbatim(monkeypatch, tmp_path):
     sent = _stub(monkeypatch, tmp_path)
-    FLOPY.build(_recipe(build={"maximum_area": 100.0, "angle": 27.5}))
+    mesh = FLOPY.build(_recipe(build={"maximum_area": 100.0, "angle": 27.5}))
     assert sent["config"]["maximum_area"] == 100.0
-    assert sent["config"]["maximum_area_source"] == "stated"
     assert sent["config"]["angle"] == 27.5
+    assert mesh.meta["artifact"]["provenance"]["maximum_area_m2"] == 3600.0
+
+
+def test_a_maximum_area_whose_mesh_passes_the_node_limit_refuses_before_the_build(monkeypatch, tmp_path, user_settings):
+    from trid3nt.mesh.inputs import MeshTooLarge
+
+    user_settings(MESH_MAX_NODES=1000)
+    sent = _stub(monkeypatch, tmp_path)
+    with pytest.raises(MeshTooLarge) as excinfo:
+        FLOPY.build(_recipe(build={"maximum_area": 1.0}))
+    assert excinfo.value.error_code == "MESH_TOO_LARGE" and "maximum_area" in str(excinfo.value)
+    assert "config" not in sent
 
 
 def test_a_geometry_valued_op_kwarg_is_staged_projected_beside_the_domain(
@@ -195,48 +202,51 @@ def test_a_geometry_valued_op_kwarg_is_staged_projected_beside_the_domain(
     assert 100_000 < easting < 900_000 and northing > 3_000_000
 
 
-def test_the_gridgen_base_is_the_extent_through_the_size_word(monkeypatch,
-                                                              tmp_path):
-    """No delr/delc stated: the extent and resolution lay the rectilinear base,
-    and the box reports where each word came from."""
+def test_the_gridgen_base_is_the_extent_through_the_stated_widths(monkeypatch,
+                                                                 tmp_path):
+    """delr and delc stated: the extent and the widths lay the rectilinear base,
+    and the box reports where the origin came from."""
     sent = _stub(monkeypatch, tmp_path, stats={
         **_STATS, "mesher": "gridgen",
-        "sources": {"delr": "resolution_m", "delc": "resolution_m",
-                    "xoff": "extent", "yoff": "extent"}})
-    mesh = FLOPY.build(_recipe(mesher="gridgen", extent=_AOI))
+        "sources": {"xoff": "extent", "yoff": "extent"}})
+    mesh = FLOPY.build(_recipe(mesher="gridgen", extent=_AOI, build={"delr": 60.0, "delc": 60.0}))
     config = sent["config"]
     assert config["delr"][0] == config["delc"][0] == 60.0
     assert len(config["delr"]) > 1 and len(config["delc"]) > 1
-    assert config["sources"]["delr"] == "resolution_m"
     assert config["sources"]["xoff"] == "extent"
     provenance = mesh.meta["artifact"]["provenance"]
-    assert provenance["build_sources"]["delc"] == "resolution_m"
+    assert provenance["build_sources"]["yoff"] == "extent"
+
+
+@pytest.mark.parametrize("build", [{}, {"delr": 60.0}, {"delc": 60.0}])
+def test_a_gridgen_with_a_width_unstated_refuses_by_name_the_library_has_no_value(monkeypatch, tmp_path, build):
+    sent = _stub(monkeypatch, tmp_path)
+    with pytest.raises(MeshToolError) as excinfo:
+        FLOPY.build(_recipe(mesher="gridgen", extent=_AOI, build=build))
+    assert excinfo.value.error_code == "MESH_EDGE_UNSTATED"
+    assert "delr" in str(excinfo.value) or "delc" in str(excinfo.value)
+    assert "config" not in sent
 
 
 def test_gridgens_stated_words_travel_verbatim(monkeypatch, tmp_path):
     sent = _stub(monkeypatch, tmp_path)
     FLOPY.build(_recipe(mesher="gridgen", extent=_AOI,
-                        build={"delr": 50.0, "xoff": 400000.0}))
+                        build={"delr": 50.0, "delc": 50.0, "xoff": 400000.0}))
     config = sent["config"]
     assert config["delr"] == [50.0] * len(config["delr"])
     assert config["xoff"] == 400000.0
-    assert config["sources"]["delr"] == "stated"
     assert config["sources"]["xoff"] == "stated"
 
 
-def test_a_gridgen_with_both_spacings_stated_needs_no_resolution(monkeypatch,
-                                                                 tmp_path):
-    """A structured grid states its own cell widths; its finest edge is the
-    narrowest of them, never a second word the recipe must also state."""
+def test_a_gridgen_states_its_own_cell_widths_one_per_cell(monkeypatch, tmp_path):
+    """A structured grid states its own cell widths, which are its whole grid."""
     sent = _stub(monkeypatch, tmp_path)
-    mesh = FLOPY.build(_recipe(mesher="gridgen", extent=_AOI, resolution_m=None,
-                               build={"delr": [30.0, 20.0, 10.0],
-                                      "delc": [40.0, 25.0]}))
+    FLOPY.build(_recipe(mesher="gridgen", extent=_AOI,
+                        build={"delr": [30.0, 20.0, 10.0], "delc": [40.0, 25.0]}))
     config = sent["config"]
     assert (config["delr"], config["delc"]) == ([30.0, 20.0, 10.0], [40.0, 25.0])
     assert len(config["delr"]) * len(config["delc"]) == 6
-    assert config["ops"] == [] and config["resolution_m"] == 10.0
-    assert mesh.meta["synthetic_inputs"][0]["basis"] == "derived"
+    assert config["ops"] == [] and "resolution_m" not in config
 
 
 def test_the_readback_carries_the_boxes_own_probes_and_provenance(
@@ -249,9 +259,8 @@ def test_the_readback_carries_the_boxes_own_probes_and_provenance(
     provenance = mesh.meta["artifact"]["provenance"]
     assert provenance["mesher_library"] == "flopy 3.10.0"
     assert provenance["mesher"] == "triangle"
-    assert mesh.meta["synthetic_inputs"][0] == {
-        "param": "resolution_m", "value": 60.0, "units": "m", "basis": "user"}
-    assert mesh.meta["synthetic_inputs"][1]["value"] == "4 nodes / 2 elements"
+    assert [row["param"] for row in mesh.meta["synthetic_inputs"]] == ["mesh_domain"]
+    assert mesh.meta["synthetic_inputs"][0]["value"] == "4 nodes / 2 elements"
 
 
 def test_the_readback_states_its_own_lon_lat_extent(monkeypatch, tmp_path):
@@ -333,12 +342,6 @@ def test_a_projected_extent_is_named_for_what_it_is(monkeypatch, tmp_path):
                 [430000.0, 3990000.0]]]})))
     assert excinfo.value.error_code == "MESH_DOMAIN_NOT_LONLAT"
     assert "projected" in str(excinfo.value)
-
-
-def test_no_size_word_and_no_raster_is_asked_for_by_name():
-    with pytest.raises(MeshToolError) as excinfo:
-        FLOPY.build(_recipe(resolution_m=None, ops=[]))
-    assert excinfo.value.error_code == "MESH_EDGE_UNSTATED"
 
 
 def _post_bed(monkeypatch, value=-4.0):
@@ -587,22 +590,21 @@ def test_gridgen_whose_layers_mesh_apart_refuse_with_the_stated_layers(
 
 
 def test_the_gridgen_config_words_are_derived_in_one_place():
-    words = FLOPY._gridgen_base({}, (500000.0, 3880000.0, 506000.0,
-                                     3886000.0), 100.0)
+    words = FLOPY._gridgen_base({"delr": 100.0, "delc": 100.0}, (500000.0, 3880000.0, 506000.0,
+                                                                3886000.0))
     assert words["delr"] == [100.0] * 60
     assert words["delc"] == [100.0] * 60
     assert words["xoff"] == 500000.0 and words["yoff"] == 3880000.0
-    assert words["sources"]["delr"] == "resolution_m"
-    assert words["sources"]["xoff"] == "extent"
+    assert words["sources"] == {"xoff": "extent", "yoff": "extent"}
 
 
 def test_the_gridgen_config_words_take_stated_scalars_and_lists():
     words = FLOPY._gridgen_base({"delr": 50.0, "delc": [20.0, 20.0, 10.0],
                                  "xoff": 1.0, "yoff": 2.0, "angrot": 15.0},
-                                (0.0, 0.0, 1000.0, 1000.0), 100.0)
+                                (0.0, 0.0, 1000.0, 1000.0))
     assert words["delr"] == [50.0] * 20
     assert words["delc"] == [20.0, 20.0, 10.0]
-    assert words["sources"]["delr"] == "stated"
+    assert words["sources"] == {"xoff": "stated", "yoff": "stated"}
     assert words["angrot"] == 15.0
 
 

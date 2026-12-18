@@ -32,7 +32,7 @@ from .modules import COUPLED_BODIES, GWE, GWF, GWT, PRT
 from .workflow import (ModflowWorkflow, _DISPATCH as _DISPATCH, _SUPPLIED_MESH,
                        _validated, transport_refusal)
 from ...runtime.workflow import EVENT_TIME
-from ...mesh.recipe import RESOLUTION
+from ...mesh.recipe import MAXIMUM_AREA
 
 NATIVE_SIMULATION = Input(type=str, desc=(
     "Existing mfsim.nam on the SDK or the URI of a staged ZIP of the native simulation.")).stated()
@@ -119,8 +119,8 @@ class BareModflowWorkflow(BareWorkflow):
         "well's own cell: a point layer of wells reporting it; unfilled, the "
         "measured groundwater levels here, or for a solute the measured "
         "concentrations at the snapshot, every well reporting it.")),
-            RESOLUTION, EVENT_TIME, _SUPPLIED_MESH,
-        ), attachments=frozenset(COUPLED_BODIES), vocabulary=VOCABULARY)
+            MAXIMUM_AREA, EVENT_TIME, _SUPPLIED_MESH,
+        ), attachments=frozenset(COUPLED_BODIES), vocabulary=VOCABULARY, sensitivity_lever=MAXIMUM_AREA.name)
 
     def wrappers(self) -> tuple[type, ...]:
         return (self.steering, GWT, GWE, PRT)

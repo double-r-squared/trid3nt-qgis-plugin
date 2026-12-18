@@ -14,17 +14,26 @@ _AOI = (-83.50, 35.00, -83.40, 35.09)
 
 
 @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), True])
-def test_mesh_edge_rejects_nonpositive_and_nonfinite_values(value):
+@pytest.mark.parametrize("name,unit", [("h0", "m"), ("maximum_area", "m2")])
+def test_mesh_parameters_reject_nonpositive_and_nonfinite_values(value, name, unit):
     from trid3nt import help
     from trid3nt.errors import GateRefusedError
-    from trid3nt.mesh.recipe import RESOLUTION
+    from trid3nt.mesh.recipe import H0, MAXIMUM_AREA, MIN_EDGE
 
-    with pytest.raises(GateRefusedError, match="greater than 0 m") as caught:
-        RESOLUTION.accept(value)
-    assert "greater than 0 m" in caught.value.hint
-    assert "greater than 0 m" in RESOLUTION.doc_line
-    for name in ("mesh_resolution_m", "min_edge_length"):
-        assert help(name)["exclusive_minimum"] == RESOLUTION.minimum
+    parameter = {"h0": H0, "maximum_area": MAXIMUM_AREA}[name]
+    with pytest.raises(GateRefusedError, match=f"greater than 0 {unit}") as caught:
+        parameter.accept(value)
+    assert f"greater than 0 {unit}" in caught.value.hint
+    assert f"greater than 0 {unit}" in parameter.doc_line
+    for asked in ("h0", "min_edge_length", "maximum_area"):
+        assert help(asked)["exclusive_minimum"] == MIN_EDGE.minimum
+
+
+def test_the_removed_resolution_parameter_has_no_help_and_no_input():
+    from trid3nt.mesh import recipe
+
+    assert not hasattr(recipe, "RESOLUTION")
+    assert "mesh_resolution_m" not in {row.name for row in recipe.INPUTS}
 
 
 @pytest.mark.asyncio
@@ -37,6 +46,43 @@ async def test_om2d_plan_refuses_missing_h0():
     with pytest.raises(GateRefusedError, match="h0") as caught:
         await Workflow._recipe(None, SimpleNamespace(run={}, data={}), recipe, set())
     assert "h0" in caught.value.hint
+
+
+@pytest.mark.asyncio
+async def test_a_build_name_the_run_leaves_unstated_leaves_the_library_default_standing():
+    from types import SimpleNamespace
+    from trid3nt.runtime.workflow import Workflow
+
+    recipe = tool.build_mesh(mesher="triangle", extent={}, build={"maximum_area": "maximum_area"})
+    left = await Workflow._recipe(None, SimpleNamespace(run={"maximum_area": None}, data={}), recipe, set())
+    assert left["build"] == {}
+    stated = await Workflow._recipe(None, SimpleNamespace(run={"maximum_area": 2500}, data={}), recipe, set())
+    assert stated["build"] == {"maximum_area": 2500.0}
+
+
+@pytest.mark.asyncio
+async def test_a_build_name_the_run_states_out_of_range_refuses_by_name():
+    from types import SimpleNamespace
+    from trid3nt.errors import GateRefusedError
+    from trid3nt.runtime.workflow import Workflow
+
+    recipe = tool.build_mesh(mesher="triangle", extent={}, build={"maximum_area": "maximum_area"})
+    with pytest.raises(GateRefusedError, match="maximum_area.*valid range"):
+        await Workflow._recipe(None, SimpleNamespace(run={"maximum_area": -4.0}, data={}), recipe, set())
+
+
+@pytest.mark.asyncio
+async def test_a_grid_whose_library_has_no_cell_counts_refuses_when_the_run_states_none():
+    from types import SimpleNamespace
+    from trid3nt.errors import GateRefusedError
+    from trid3nt.runtime.workflow import Workflow
+
+    recipe = tool.build_mesh(mesher="claw_grid", extent={}, build={"num_cells": "num_cells", "refinement_ratios": [2]})
+    with pytest.raises(GateRefusedError, match="claw_grid requires num_cells") as caught:
+        await Workflow._recipe(None, SimpleNamespace(run={"num_cells": None}, data={}), recipe, set())
+    assert "num_cells" in caught.value.hint
+    stated = await Workflow._recipe(None, SimpleNamespace(run={"num_cells": [38, 30]}, data={}), recipe, set())
+    assert stated["build"] == {"num_cells": [38, 30], "refinement_ratios": [2]}
 
 
 @pytest.mark.asyncio
@@ -73,22 +119,10 @@ async def test_case_edge_is_refused_by_fill_with_range(tmp_path):
     assert "greater than 0 m" in state.inputs["h0"].reason
 
 
-def test_operation_minimum_sets_the_finest_edge():
-    from trid3nt.mesh.inputs import finest_edge
-    from trid3nt.mesh.tool import mesh_op
-
-    token = settings.bind_run({"MESH_MAX_NODES": 1_000_000})
-    try:
-        ops = [mesh_op("feature_sizing_function", min_edge_length=20)]
-        assert finest_edge(40, ops, (0, 0, 0.001, 0.001))[0] == 20
-    finally:
-        settings.reset_run(token)
-
-
 def _session(tmp_path, resolution_m=400.0) -> MeshSession:
     return MeshSession(tool.build_mesh(
         mesher="reg_grid", kind="structured_grid", extent=_AOI,
-        resolution_m=resolution_m), workdir=tmp_path)
+        build={"resolution_m": resolution_m}), workdir=tmp_path)
 
 
 @pytest.mark.parametrize("auto", [True, False])
@@ -101,7 +135,7 @@ def test_over_the_limit_refuses_by_name_in_either_mode(tmp_path, auto):
         settings.reset_run(token)
     text = str(caught.value)
     assert caught.value.error_code == "MESH_TOO_LARGE"
-    assert "mesh_resolution_m" in text and "MESH_MAX_NODES" in text
+    assert "resolution_m" in text and "MESH_MAX_NODES" in text
     assert "100" in text and "estimated" in text
 
 
@@ -130,13 +164,12 @@ def test_raising_the_setting_lets_the_same_ask_through(tmp_path):
 
 def test_the_default_caps_no_mesh_size():
     """MESH_MAX_NODES is OFF by default: a stated edge far finer than any budget is taken as stated, not refused."""
-    from trid3nt.mesh.inputs import finest_edge
+    from trid3nt.mesh.inputs import check_size
 
-    edge, _ = finest_edge(0.5, (), (-122.68, 45.51, -122.66, 45.52))
-    assert edge == 0.5
+    assert check_size(0.5, (-122.68, 45.51, -122.66, 45.52), name="h0") == 0.5
 
 
-def _bed_session(tmp_path, cell_deg, **stated):
+def _bed_session(tmp_path, cell_deg, **build):
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
@@ -151,7 +184,7 @@ def _bed_session(tmp_path, cell_deg, **stated):
     return MeshSession(tool.build_mesh(
         mesher="reg_grid", kind="structured_grid",
         extent=(-80.0, 25.99, -79.99, 26.0),
-        ops=[mesh_op("set_bed", source=str(tif))], **stated), workdir=tmp_path / "w")
+        ops=[mesh_op("set_bed", source=str(tif))], build=build or None), workdir=tmp_path / "w")
 
 
 def _built(session, limit):
@@ -162,36 +195,25 @@ def _built(session, limit):
         settings.reset_run(token)
 
 
-def test_unstated_takes_the_finest_edge_the_limit_fits_and_notes_it(tmp_path):
-    # 1 arcsecond cell (about 28 m) over ~1.1 km2 is ~1,600 nodes; a limit of 400 is coarser
-    mesh = _built(_bed_session(tmp_path, 1 / 3600), 400)
-    edge = mesh.meta["resolution_m"]
-    assert edge > 28.0 and mesh.node_count <= 400 * 1.5
-    assert any("derived from MESH_MAX_NODES = 400" in n for n in mesh.meta["edge_notes"])
+def _edge_m(mesh) -> float:
+    return mesh.meta["dlat"] * mesh.meta["m_per_deg_lat"]
 
 
-def test_unstated_on_a_small_domain_the_finest_data_wins(tmp_path):
-    mesh = _built(_bed_session(tmp_path, 1 / 3600), 10_000_000)
-    assert mesh.meta["resolution_m"] == pytest.approx(27.8, abs=0.1)
-    assert "the cell of set_bed source" in mesh.meta["edge_notes"][0]
+def test_an_unstated_edge_is_not_taken_from_the_bed_or_the_limit(tmp_path):
+    """The lattice constructor has no default and a data raster's cell is not a value for it."""
+    with pytest.raises(MeshToolError) as caught:
+        _built(_bed_session(tmp_path, 1 / 3600), 10_000_000)
+    assert caught.value.error_code == "MESH_EDGE_UNSTATED" and "resolution_m" in str(caught.value)
 
 
 def test_a_stated_edge_is_used_as_stated_under_the_limit(tmp_path):
     mesh = _built(_bed_session(tmp_path, 1 / 3600, resolution_m=100.0), 400)
-    assert mesh.meta["resolution_m"] == 100.0
+    assert _edge_m(mesh) == pytest.approx(100.0, rel=0.1)
 
 
 def test_a_stated_edge_over_the_limit_refuses(tmp_path):
     with pytest.raises(MeshToolError, match="MESH_MAX_NODES"):
         _built(_bed_session(tmp_path, 1 / 3600, resolution_m=5.0), 400)
-
-
-def test_raising_the_setting_makes_the_derived_edge_finer(tmp_path):
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
-    coarse = _built(_bed_session(tmp_path / "a", 1 / 3600), 400).meta["resolution_m"]
-    finer = _built(_bed_session(tmp_path / "b", 1 / 3600), 1000).meta["resolution_m"]
-    assert finer < coarse
 
 
 def _solve_built(session, *, budget, limit=10_000_000):
@@ -201,25 +223,6 @@ def _solve_built(session, *, budget, limit=10_000_000):
         return session.mesh
     finally:
         settings.reset_run(token)
-
-
-def test_unstated_edge_fits_the_solve_budget_and_the_run_notes_say_so(tmp_path):
-    mesh = _solve_built(_bed_session(tmp_path, 1 / 3600), budget=400)
-    assert mesh.meta["resolution_m"] > 28.0 and mesh.node_count <= 400 * 1.5
-    assert any("derived from SOLVE_BUDGET_S = 400" in n for n in mesh.meta["edge_notes"])
-
-
-def test_the_tighter_limit_sets_the_derived_edge(tmp_path):
-    mesh = _solve_built(_bed_session(tmp_path, 1 / 3600), budget=10_000_000, limit=400)
-    assert any("derived from MESH_MAX_NODES = 400" in n for n in mesh.meta["edge_notes"])
-
-
-def test_raising_the_budget_makes_the_derived_edge_finer(tmp_path):
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
-    coarse = _solve_built(_bed_session(tmp_path / "a", 1 / 3600), budget=400).meta["resolution_m"]
-    finer = _solve_built(_bed_session(tmp_path / "b", 1 / 3600), budget=1000).meta["resolution_m"]
-    assert finer < coarse
 
 
 @pytest.mark.parametrize("auto", [True, False])
@@ -233,21 +236,17 @@ def test_a_stated_edge_over_the_solve_budget_refuses_by_name(tmp_path, auto):
         settings.reset_run(token)
     text = str(caught.value)
     assert caught.value.error_code == "SOLVE_OVER_BUDGET"
-    assert "SOLVE_BUDGET_S" in text and "mesh_resolution_m" in text and "400" in text
+    assert "SOLVE_BUDGET_S" in text and "resolution_m" in text and "400" in text
 
 
 def test_a_stated_edge_under_the_solve_budget_stands(tmp_path):
     mesh = _solve_built(_bed_session(tmp_path, 1 / 3600, resolution_m=100.0), budget=400)
-    assert mesh.meta["resolution_m"] == 100.0
+    assert _edge_m(mesh) == pytest.approx(100.0, rel=0.1)
 
 
-def test_with_the_budget_unset_nothing_is_fitted_or_refused(tmp_path):
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
-    off = _solve_built(_bed_session(tmp_path / "a", 1 / 3600), budget=0)
-    assert off.meta["resolution_m"] == pytest.approx(27.8, abs=0.1)
-    assert not any("SOLVE_BUDGET_S" in n for n in off.meta["edge_notes"])
-    assert _solve_built(_bed_session(tmp_path / "b", 1 / 3600, resolution_m=5.0), budget=0).meta["resolution_m"] == 5.0
+def test_with_the_budget_unset_nothing_is_refused(tmp_path):
+    mesh = _solve_built(_bed_session(tmp_path, 1 / 3600, resolution_m=5.0), budget=0)
+    assert _edge_m(mesh) == pytest.approx(5.0, rel=0.1)
 
 
 def test_the_budget_is_off_by_default(tmp_path):
@@ -262,4 +261,22 @@ def test_an_engine_with_no_estimate_is_not_held_to_the_budget(tmp_path):
         mesh = _bed_session(tmp_path, 1 / 3600, resolution_m=5.0).mesh
     finally:
         settings.reset_run(token)
-    assert mesh.meta["resolution_m"] == 5.0
+    assert _edge_m(mesh) == pytest.approx(5.0, rel=0.1)
+
+
+@pytest.mark.parametrize("template,name", [
+    ("modflow_water_table", "maximum_area"), ("modflow_plume", "maximum_area"),
+    ("geoclaw_storm_surge", "num_cells"), ("geoclaw_tsunami_inundation", "num_cells")])
+def test_a_template_seats_the_library_parameter_its_mesh_ask_names_with_no_default_of_its_own(template, name):
+    from trid3nt import templates
+
+    row = templates.get(template).fn.workflow.input(name)
+    assert row.name == name and row.default is None and row.stated_only
+
+
+def test_no_template_or_workflow_still_names_the_removed_resolution_inputs():
+    from trid3nt import templates
+
+    for template in ("modflow_water_table", "geoclaw_storm_surge", "geoclaw_tsunami_inundation", "telemac_dye_release"):
+        names = {row.name for row in templates.get(template).fn.workflow.inputs}
+        assert not names & {"mesh_resolution_m", "level1_cell_m"}

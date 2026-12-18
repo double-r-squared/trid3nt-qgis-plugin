@@ -56,7 +56,7 @@ class Interface:
     vocabulary: Mapping[str, str] = MappingProxyType({})
     #: Names the run writes itself (a fetched record, a derived layer): a value may ``ref`` one, and no input holds it.
     produced: tuple[str, ...] = ()
-    sensitivity_lever: str = "mesh_resolution_m"
+    sensitivity_lever: str = "mesh sizing operations"
 
     def row(self, name: str) -> Input | None:
         return next((row for row in self.rows if row.name == name), None)

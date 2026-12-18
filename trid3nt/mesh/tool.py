@@ -54,12 +54,10 @@ class MeshTool:
 
     @staticmethod
     def build_mesh(*, mesher: str, kind: Any = None, extent: Any = None,
-                   resolution_m: Any = None,
                    build: Mapping[str, Any] | None = None,
                    ops: Any = None) -> MeshRecipe:
         """Declare a mesh ask -> a frozen :class:`MeshRecipe`. Builds nothing."""
-        return build_recipe(mesher=mesher, kind=kind, extent=extent,
-                            resolution_m=resolution_m, build=build, ops=ops)
+        return build_recipe(mesher=mesher, kind=kind, extent=extent, build=build, ops=ops)
 
 
 _METADATA = AtomicToolMetadata(
@@ -79,7 +77,6 @@ async def build_mesh(
     location: str | None = None,
     bbox: tuple[float, float, float, float] | list[float] | str | None = None,
     extent: Annotated[Any, EXTENT] = None,
-    resolution_m: float | None = None,
     build: dict | None = None,
     ops: list[dict] | None = None,
 ) -> Any:
@@ -104,13 +101,14 @@ async def build_mesh(
             is meshed. The FloPy meshers (triangle, voronoi, gridgen) also take
             a rectangular box as the extent itself: a rectangular aquifer is a
             rectangle.
-        resolution_m: the finest cell or triangle edge, in metres. Omit for
-            the finest cell of the input rasters the recipe names (the bed's).
         build: the mesher backend's own constructor kwargs, stated verbatim
-            under its parameter names - maximum_area / angle / nodes /
-            additional_args for triangle and voronoi, delr / delc / xoff /
-            yoff / angrot for gridgen, refinement_ratios (one integer per finer level)
-            for claw_grid (om2d and reg_grid take none).
+            under its parameter names, the library's own defaults standing
+            for any left out - h0 (metres, no default) for om2d,
+            maximum_area (m2) / angle / nodes / additional_args for triangle
+            and voronoi, delr / delc (metres, no default) / xoff / yoff /
+            angrot for gridgen, num_cells (two cell counts, no default) and
+            refinement_ratios (one integer per finer level) for claw_grid,
+            resolution_m (the cell edge in metres, no default) for reg_grid.
         ops: the ordered program, [{"fn": name, ...kwargs}], calling the mesh
             library's own functions plus set_bed and set_boundary_roles. Omit for
             the mesher's defaults.
@@ -139,8 +137,7 @@ async def build_mesh(
             extent = tuple(float(v) for v in extent)
 
     recipe = MeshTool.build_mesh(
-        mesher=mesher, kind=kind, extent=extent, resolution_m=resolution_m,
-        build=build,
+        mesher=mesher, kind=kind, extent=extent, build=build,
         ops=None if ops is None else [_wire_op(entry) for entry in ops])
     name = location or f"{mesher} mesh"
     session = MeshSession(recipe, case_id=current_turn_case(), name=name)

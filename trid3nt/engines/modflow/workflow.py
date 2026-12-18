@@ -355,7 +355,7 @@ class ModflowWorkflow(Workflow):
         from trid3nt.mesh import recipe as asks
 
         recipe = self.template.MESH
-        named = set(asks.input_names(recipe)) if recipe is not None else {asks.RESOLUTION.name}
+        named = set(asks.input_names(recipe)) if recipe is not None else set()
         carries = "Transport" in self.template.STEERING.ASSERTED
         return (tuple(row for row in asks.INPUTS if row.name in named)
                 + (EVENT_TIME,) + super().seated()

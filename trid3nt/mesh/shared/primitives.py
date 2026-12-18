@@ -42,11 +42,7 @@ def set_bed(mesh: Mesh, source: Any, interp: str | None = None,
             f"set_bed reads a raster {list(_INTERPOLATIONS)}, not {interp!r}.")
     lonlat = _lonlat_nodes(mesh)
     box = _grown(_extent(lonlat))
-    edge = mesh.meta.get("resolution_m")
-    if mesh.meta.get("h0") is not None and mesh.has_cells:
-        triangles = np.asarray(mesh.points)[np.asarray(mesh.cells)]
-        edge = min(np.linalg.norm(triangles[:, i] - triangles[:, (i + 1) % 3], axis=1).min()
-                   for i in range(3))
+    edge = _shortest_edge_m(mesh)
     values, provenance, notes = _painted(source, lonlat, box, interp, condition, edge)
     _reached(source, values, lonlat, provenance)
     painted = f"{provenance} at {values.size} nodes"
@@ -65,6 +61,22 @@ def set_bed(mesh: Mesh, source: Any, interp: str | None = None,
              "real_source_if_any": painted,
              "note": "the elevation every node carries; a solver reads it as the "
                      "domain's bathymetry"}])
+
+
+def _shortest_edge_m(mesh: Mesh) -> float | None:
+    """The shortest cell edge of ``mesh`` in metres: measured on a projected mesh, the level-1 cell of a lon/lat lattice, else ``None``."""
+    import numpy as np
+
+    meta = mesh.meta
+    if "dlat" in meta and "dlon" in meta:
+        return min(float(meta["dlat"]) * float(meta["m_per_deg_lat"]), float(meta["dlon"]) * float(meta["m_per_deg_lon"]))
+    if not mesh.has_cells or mesh.crs_authid == "EPSG:4326":
+        return None
+    points = np.asarray(mesh.points, dtype=float)
+    if isinstance(mesh.cells, np.ndarray) and mesh.cells.ndim == 2:
+        return float(np.linalg.norm(points[mesh.cells] - points[np.roll(mesh.cells, -1, axis=1)], axis=2).min())
+    rows = [np.asarray(row, dtype=np.int64) for row in mesh.cells]
+    return float(min(np.linalg.norm(points[row] - points[np.roll(row, -1)], axis=1).min() for row in rows))
 
 
 def _reached(source: Any, values: Any, lonlat: Any, provenance: str) -> None:

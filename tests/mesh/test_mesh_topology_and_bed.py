@@ -382,7 +382,7 @@ def test_the_journal_names_the_rung_that_ACTUALLY_painted_the_bed(tmp_path):
 
     session = MeshSession(
         build_recipe(mesher="reg_grid", extent=(-75.80, 36.10, -75.70, 36.20),
-                     resolution_m=100.0, ops=()),
+                     build={"resolution_m": 100.0}, ops=()),
         workdir=tmp_path)
     assert "bed_source" not in session.recipe_lines()[-1]
     painted = "noaa.ncei.cudem.one_9_arcsec: cudem_nearshore 89%, etopo_bathy_base 11%"

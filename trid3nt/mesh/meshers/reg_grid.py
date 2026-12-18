@@ -1,12 +1,14 @@
-"""The regular-grid mesher: a geographic extent plus a cell size -> the lattice.
+"""The regular-grid mesher: a geographic extent plus a cell edge -> the lattice.
 
 The node lattice and its quad cells - the geometry a structured deck writes as
 an origin plus cell counts. No library namespace of its own; the shared
-primitives ride along, so a lattice that wants a bed says ``set_bed``."""
+primitives ride along, so a lattice that wants a bed says ``set_bed``. Its one
+constructor parameter is the one its own code takes, ``resolution_m``, the cell
+edge in metres along a meridian: nothing states a value for it, so an unstated
+one refuses."""
 
 from __future__ import annotations
 
-import dataclasses
 from typing import Any
 
 import numpy as np
@@ -18,13 +20,14 @@ from trid3nt.mesh.meshers import (
     Mesh,
     MeshToolError,
     register_mesher,
+    require_build,
 )
 
 __all__ = ["REG_GRID", "build", "lattice"]
 
 
 def build(recipe: Any) -> Mesh:
-    """Build the lattice this recipe's extent and resolution describe."""
+    """Build the lattice this recipe's extent and ``resolution_m`` describe."""
     extent = recipe.extent
     if not isinstance(extent, (tuple, list)):
         # A lattice IS its origin, cell size and counts; dropping cells outside a polygon would make it indescribable,
@@ -37,15 +40,12 @@ def build(recipe: Any) -> Mesh:
             "with mesher='om2d', or pass the polygon's bounding box.",
             escalation={"tool": "build_mesh",
                         "overrides": {"mesher": "om2d", "extent": extent}})
-    from trid3nt.mesh.inputs import finest_edge
+    from trid3nt.mesh.inputs import check_size
 
+    require_build(REG_GRID, recipe.build)
     box = tuple(float(v) for v in extent)
-    edge, note = finest_edge(recipe.resolution_m, recipe.ops, box)
-    mesh = lattice(regular_grid_from_bbox(box, edge))
-    if note:
-        mesh = dataclasses.replace(mesh, meta={**dict(mesh.meta),
-                                               "edge_notes": [note]})
-    return _with_ops(mesh, recipe)
+    edge = check_size(float(recipe.build["resolution_m"]), box, name="resolution_m")
+    return _with_ops(lattice(regular_grid_from_bbox(box, edge)), recipe)
 
 
 def _with_ops(mesh: Mesh, recipe: Any) -> Mesh:
@@ -79,7 +79,6 @@ def lattice(grid: RegularGrid) -> Mesh:
         # at sea level.
         points=points, cells=cells, crs_authid="EPSG:4326", bed=None,
         meta={"extent": (grid.min_lon, grid.min_lat, grid.max_lon, grid.max_lat),
-              "resolution_m": grid.resolution_m,
               "ncol": grid.ncol, "nrow": grid.nrow,
               "dlon": grid.dlon, "dlat": grid.dlat,
               "m_per_deg_lon": grid.m_per_deg_lon,
@@ -90,8 +89,10 @@ REG_GRID = register_mesher(
     "reg_grid",
     build,
     kinds=("structured_grid",),
-    # No default ops: a lattice at the one size word is the whole of what an
+    # No default ops: a lattice at the stated cell edge is the whole of what an
     # undeclared ask asked for, and a bed it did not name is a bed it does not
     # have.
     default_ops=(),
+    build_params=("resolution_m",),
+    required_build={"resolution_m": ("MESH_EDGE_UNSTATED", "the cell edge in metres along a meridian")},
 )

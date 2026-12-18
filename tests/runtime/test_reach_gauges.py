@@ -309,7 +309,6 @@ def _asked_box(env, slot, need, monkeypatch):
 def test_an_inflow_discharge_is_asked_over_the_upstream_stem_and_omaha_is_read(asked_missouri, monkeypatch):
     env, token = _env(mapping(box(*_MISSOURI_DOMAIN_BOX)), release=_MISSOURI_RELEASE, reach_km=7.0,
                       at="2026-11-09T06:00:00Z")
-    env.run["mesh_resolution_m"] = 40.0
     try:
         inflow = _asked_box(env, DISCHARGE, "discharge series", monkeypatch)
         target = _asked_box(env, LEVEL, "water level series", monkeypatch)

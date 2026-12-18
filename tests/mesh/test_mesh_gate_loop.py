@@ -40,7 +40,7 @@ class _FakeEmitter:
 
 
 def _recipe(**over):
-    ask = {"mesher": "reg_grid", "kind": "structured_grid", "extent": _AOI, "resolution_m": 400.0}
+    ask = {"mesher": "reg_grid", "kind": "structured_grid", "extent": _AOI, "build": {"resolution_m": 400.0}}
     ask.update(over)
     return tool.build_mesh(**ask)
 
@@ -92,7 +92,7 @@ async def test_a_build_with_no_session_still_builds(tmp_path, monkeypatch):
 
 
 def _over(tmp_path, resolution_m=40.0) -> MeshSession:
-    return _session(tmp_path, resolution_m=resolution_m)
+    return _session(tmp_path, build={"resolution_m": resolution_m})
 
 
 @pytest.mark.asyncio
@@ -107,7 +107,7 @@ async def test_over_the_limit_refuses_before_any_build_naming_the_limit(tmp_path
         await mesh_gate.gate_mesh_build(session, tool_name="telemac_dye_release")
 
     assert excinfo.value.error_code == "MESH_TOO_LARGE"
-    assert "MESH_MAX_NODES" in str(excinfo.value) and "mesh_resolution_m" in str(excinfo.value)
+    assert "MESH_MAX_NODES" in str(excinfo.value) and "resolution_m" in str(excinfo.value)
     assert session._mesh is None and fake.sent == [] and not fake.layers
 
 

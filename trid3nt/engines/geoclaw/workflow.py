@@ -412,10 +412,15 @@ class GeoclawWorkflow(Workflow):
         return tuple(self.steering.ASSERTED.get('Topography') or ())
 
     def source_region(self, name: str, region: tuple[float, ...], run: Mapping[str, Any]) -> tuple[float, ...]:
+        from trid3nt.mesh.recipe import NUM_CELLS
+
         from .authoring.grid import topography_region
 
         if any(isinstance(item, Mapping) and item.get('surface') == name for item in self._surfaces()):
-            return topography_region(region, run.get('level1_cell_m'))
+            if run.get(NUM_CELLS.name) is None:
+                raise GeoclawError(f"A topography surface is read over the level-1 grid and its margin: state {NUM_CELLS.name}, "
+                                   "the level-1 cell counts along longitude and latitude.", error_code="GEOCLAW_NUM_CELLS_UNSTATED")
+            return topography_region(region, run[NUM_CELLS.name])
         return region
 
     def read_frames(self) -> Mapping[str, str]:

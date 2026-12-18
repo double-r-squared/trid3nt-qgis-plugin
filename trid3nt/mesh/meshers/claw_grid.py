@@ -1,7 +1,7 @@
-"""The GeoClaw grid recipe: a level-1 box, refinement ratios and flagregions.
+"""The GeoClaw grid recipe: a level-1 box, its cell counts, refinement ratios and flagregions.
 
-GeoClaw has no mesh; its grid is the level-1 lattice plus the ratios each finer
-level divides it by and the regions that force or allow those levels. The built
+GeoClaw has no mesh; its grid is the level-1 lattice (Clawpack's lower and upper are the extent, its num_cells the
+build's) plus the ratios each finer level divides it by and the regions that force or allow those levels. The built
 Mesh is the level-1 lattice, and the recipe's facts ride in its probes."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import math
 from types import SimpleNamespace
 from typing import Any, Mapping, Sequence
 
-from trid3nt.inputs.geometry import COS_LAT_FLOOR, METRES_PER_DEGREE
-from trid3nt.mesh.grid_geometry import RegularGrid
+from trid3nt.inputs.geometry import METRES_PER_DEGREE
+from trid3nt.mesh.grid_geometry import RegularGrid, regular_grid
 from trid3nt.mesh.meshers import (
     Mesh,
     MeshOp,
@@ -20,6 +20,7 @@ from trid3nt.mesh.meshers import (
     OpNamespace,
     bind_ops,
     register_mesher,
+    require_build,
 )
 from trid3nt.mesh.meshers.reg_grid import lattice
 
@@ -121,28 +122,20 @@ def build(recipe: Any) -> Mesh:
         _refuse("MESH_POLYGON_DOMAIN_UNSUPPORTED",
                 "mesher 'claw_grid' takes a rectangular lon/lat extent "
                 "(min_lon, min_lat, max_lon, max_lat): the level-1 grid is a box.")
-    if recipe.resolution_m in (None, ""):
-        _refuse("MESH_EDGE_UNSTATED",
-                "mesher 'claw_grid' needs resolution_m, the level-1 cell edge "
-                "in metres along a meridian; GeoClaw has no value for it.")
-    ratios = _ratios(recipe.build.get("refinement_ratios"))
+    require_build(CLAW_GRID, recipe.build)
+    ratios = _ratios(recipe.build["refinement_ratios"])
+    counts = recipe.build["num_cells"]
+    if not (isinstance(counts, (list, tuple)) and len(counts) == 2
+            and all(isinstance(n, int) and not isinstance(n, bool) and n >= 1 for n in counts)):
+        _refuse("MESH_NUM_CELLS_INVALID",
+                f"num_cells {counts!r} is two whole numbers of at least 1: the level-1 cell counts along "
+                "longitude and latitude.")
     min_lon, min_lat, max_lon, max_lat = (float(v) for v in extent)
     if not (max_lon > min_lon and max_lat > min_lat):
         _refuse("MESH_EXTENT_DEGENERATE",
                 f"extent {tuple(extent)!r} needs max_lon > min_lon and "
                 "max_lat > min_lat.")
-    step = float(recipe.resolution_m) / METRES_PER_DEGREE
-    ncol = max(1, round((max_lon - min_lon) / step))
-    nrow = max(1, round((max_lat - min_lat) / step))
-    centre_lat = 0.5 * (min_lat + max_lat)
-    m_lon = METRES_PER_DEGREE * max(COS_LAT_FLOOR, math.cos(math.radians(centre_lat)))
-    grid = RegularGrid(
-        min_lon=min_lon, min_lat=min_lat, max_lon=max_lon, max_lat=max_lat,
-        resolution_m=float(recipe.resolution_m), ncol=ncol, nrow=nrow,
-        dlon=(max_lon - min_lon) / ncol, dlat=(max_lat - min_lat) / nrow,
-        span_x_m=(max_lon - min_lon) * m_lon,
-        span_y_m=(max_lat - min_lat) * METRES_PER_DEGREE,
-        m_per_deg_lon=m_lon, m_per_deg_lat=METRES_PER_DEGREE)
+    grid = regular_grid((min_lon, min_lat, max_lon, max_lat), counts[0], counts[1])
     level1 = lattice(grid)
     mesh = Mesh(points=level1.points, cells=level1.cells,
                 crs_authid=level1.crs_authid, bed=None,
@@ -150,7 +143,7 @@ def build(recipe: Any) -> Mesh:
                       "levels": len(ratios) + 1})
     for op in bind_ops(CLAW_GRID, recipe.ops):
         mesh = _run(op.op, mesh)
-    return _with_facts(mesh, grid, ratios, recipe.resolution_m)
+    return _with_facts(mesh, grid, ratios)
 
 
 def _run(op: MeshOp, mesh: Mesh) -> Mesh:
@@ -181,8 +174,7 @@ def _ratios(value: Any) -> list[int]:
     return [int(r) for r in value]
 
 
-def _with_facts(mesh: Mesh, grid: RegularGrid, ratios: list[int],
-                stated_m: float) -> Mesh:
+def _with_facts(mesh: Mesh, grid: RegularGrid, ratios: list[int]) -> Mesh:
     """The mesh with the grid facts the gate card quotes and authoring reads."""
     factor = math.prod(ratios)
     finest_deg = (grid.dlon / factor, grid.dlat / factor)
@@ -213,9 +205,6 @@ def _with_facts(mesh: Mesh, grid: RegularGrid, ratios: list[int],
              f"{len(ratios) + 1} level(s), ratios {ratios}",
              *[f"level[{c['level']}] {c['forced']} cells forced, up to {c['allowed']} allowed"
                for c in counts[1:]]]
-    if abs(grid.dlat * METRES_PER_DEGREE - float(stated_m)) > 1e-6 * float(stated_m):
-        notes.append(f"the stated {float(stated_m):g} m was fitted to the "
-                     "extent as a whole number of cells")
     return dataclasses.replace(mesh, meta={
         **dict(mesh.meta), "edge_notes": notes,
         "probes": {**dict(mesh.meta.get("probes") or {}), PROBE_KEY: facts}})
@@ -270,6 +259,10 @@ CLAW_GRID = register_mesher(
     build,
     kinds=("amr_grid",),
     namespaces=(OpNamespace(origin="clawpack", phase="attach", module=_OPS),),
-    build_params=("refinement_ratios",),
+    build_params=("num_cells", "refinement_ratios"),
+    required_build={
+        "num_cells": ("MESH_NUM_CELLS_UNSTATED", "the level-1 cell counts along longitude and latitude"),
+        "refinement_ratios": ("MESH_RATIOS_UNSTATED", "one integer per finer level, applied to x, y and t"),
+    },
     default_ops=(),
 )

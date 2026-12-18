@@ -1,9 +1,11 @@
 # `mesh/` - the one mesh front
 
 Every template's mesh ask enters here and leaves as an accepted topology. A mesh
-is defined by exactly one object: its RECIPE - `extent`, `resolution_m`, `kind`,
-the backend constructor's own `build` kwargs (om2d's `h0` is in metres)
-(checked against the mesher's declared roster, recorded only when declared), and
+is defined by exactly one object: its RECIPE - `extent`, `kind`,
+the backend constructor's own `build` kwargs under the library's names (om2d's `h0`
+and gridgen's `delr`/`delc` are in metres, triangle's `maximum_area` in m2, Clawpack's
+`num_cells` two counts; a library default stands, a parameter with none refuses when
+unstated) (checked against the mesher's declared roster, recorded only when declared), and
 one ordered list of `mesh_op(...)` entries, which is the program that produces
 it. The router validates the recipe, a mesher executes it, a session holds it
 and builds it, the gate puts it on the map, and an artifact record - carrying that recipe as its provenance - is
@@ -24,7 +26,7 @@ into one replayable chain in case.py.
 | `artifact.py` | `MeshArtifact` - the accepted mesh's record (its files, counts, CRS, probes, boundary roles) and the case-scoped seam a later run rediscovers it through. |
 | `corpus.yaml` | The retrieval phrasings that route "build the mesh a solver runs on" to `build_mesh`. |
 | `gate.py` | Builds the demanded mesh, puts it on the map, feeds its probes forward as warnings to the run gate, and accepts it; a stated edge over the mesh or solve limit refuses before anything is built. |
-| `grid_geometry.py` | Regular-grid domain math - a geographic bbox plus a metre resolution to the canonical origin, spans, cell size and row/col counts. |
+| `grid_geometry.py` | Regular-grid domain math - a geographic bbox plus cell counts (or a metre cell edge) to the canonical origin, spans, cell size and row/col counts. |
 | `inputs.py` | The ONE typed conversion a data-valued op kwarg passes through: a typed slot value -> its own collection, raster -> the readable raster, layer -> the geometry document. Nothing is guessed. |
 | `recipe.py` | `MeshRecipe` - the one mesh-defining object, its JSON form and the plain mapping a plan step carries it as. |
 | `session.py` | `MeshSession` - the mesh under construction: it holds THE recipe, builds it, and journals the build events to `mesh_recipe.jsonl`. |

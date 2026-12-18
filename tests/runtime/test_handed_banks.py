@@ -41,7 +41,7 @@ def clipped(tmp_path) -> Path:
 
 
 def _cut(banks):
-    return domain(str(_LINE), banks=str(banks), near=tuple(_RELEASE), span_km=7.0, above_m=60.0)
+    return domain(str(_LINE), banks=str(banks), near=tuple(_RELEASE), span_km=7.0)
 
 
 def test_the_cut_over_handed_banks_drops_the_clipped_water_and_keeps_the_reach(clipped) -> None:

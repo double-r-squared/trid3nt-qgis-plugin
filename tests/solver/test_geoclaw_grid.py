@@ -38,7 +38,7 @@ _spec.loader.exec_module(_sheet_module)
 
 #: chile2010's level-1 box, and the metre edge of its 2 degree cell along a meridian.
 _CHILE_BOX = (-120.0, -60.0, -60.0, 0.0)
-_CHILE_EDGE_M = 2.0 * 111_320.0
+_CHILE_CELLS = [30, 30]
 _COAST = dict(name="coast", minlevel=2, maxlevel=3, t1=0.0, t2=10000.0,
               extent=(-77.0, -40.0, -67.0, -30.0))
 _GRID_KEYS = ("CLAW_LOWER", "CLAW_UPPER", "CLAW_NUM_CELLS", "AMR_AMR_LEVELS_MAX",
@@ -46,9 +46,9 @@ _GRID_KEYS = ("CLAW_LOWER", "CLAW_UPPER", "CLAW_NUM_CELLS", "AMR_AMR_LEVELS_MAX"
               "AMR_REFINEMENT_RATIOS_T")
 
 
-def _recipe(*ops, box=_CHILE_BOX, edge=_CHILE_EDGE_M, ratios=(2, 6)):
-    return tool.build_mesh(mesher="claw_grid", extent=box, resolution_m=edge,
-                           build={"refinement_ratios": list(ratios)},
+def _recipe(*ops, box=_CHILE_BOX, cells=_CHILE_CELLS, ratios=(2, 6)):
+    return tool.build_mesh(mesher="claw_grid", extent=box,
+                           build={"num_cells": list(cells), "refinement_ratios": list(ratios)},
                            ops=list(ops))
 
 
@@ -170,7 +170,7 @@ def _header(registration, ncols, xll=-12.25, cellsize=0.5):
 
 
 def _box_art(tmp_path):
-    return _accepted(tmp_path, box=_BOX, edge=0.5 * 111_320.0, ratios=(2,))
+    return _accepted(tmp_path, box=_BOX, cells=(48, 48), ratios=(2,))
 
 
 def test_a_centre_header_one_cell_short_refuses_naming_the_shortfall(tmp_path):
@@ -239,10 +239,36 @@ def test_a_grid_keyword_stated_beside_the_recipe_refuses_by_name(tmp_path):
 def test_a_recipe_without_ratios_refuses_rather_than_defaulting(tmp_path):
     with pytest.raises(MeshToolError) as caught:
         MeshSession(tool.build_mesh(mesher="claw_grid", extent=_CHILE_BOX,
-                                    resolution_m=_CHILE_EDGE_M),
+                                    build={"num_cells": _CHILE_CELLS}),
                     workdir=tmp_path).accept()
 
     assert caught.value.error_code == "MESH_RATIOS_UNSTATED"
+
+
+def test_a_recipe_without_cell_counts_refuses_rather_than_taking_clawpacks_unit_square_default(tmp_path):
+    with pytest.raises(MeshToolError) as caught:
+        MeshSession(tool.build_mesh(mesher="claw_grid", extent=_CHILE_BOX,
+                                    build={"refinement_ratios": [2, 6]}),
+                    workdir=tmp_path).accept()
+
+    assert caught.value.error_code == "MESH_NUM_CELLS_UNSTATED" and "num_cells" in str(caught.value)
+
+
+@pytest.mark.parametrize("counts", [[30], [30, 0], [30.5, 30], [True, 30], "30x30"])
+def test_cell_counts_that_are_not_two_whole_numbers_refuse(tmp_path, counts):
+    with pytest.raises(MeshToolError) as caught:
+        MeshSession(tool.build_mesh(mesher="claw_grid", extent=_CHILE_BOX,
+                                    build={"num_cells": counts, "refinement_ratios": [2]}),
+                    workdir=tmp_path).accept()
+
+    assert caught.value.error_code == "MESH_NUM_CELLS_INVALID"
+
+
+def test_the_level_one_grid_is_the_stated_counts_over_the_extent(tmp_path):
+    facts = _accepted(tmp_path, cells=(20, 10)).probes["claw_grid"]
+
+    assert facts["num_cells"] == [20, 10] and facts["lower"] == [-120.0, -60.0] and facts["upper"] == [-60.0, 0.0]
+    assert facts["level1_cell_deg"] == [3.0, 6.0]
 
 
 def _source_region(**over):

@@ -243,7 +243,7 @@ def world(monkeypatch):
 
 
 def _env(**values):
-    return fill._Env(run=dict(mesh_resolution_m=14.0, **values),
+    return fill._Env(run=dict(**values),
                             data={}, moment="event_time")
 
 
@@ -428,7 +428,7 @@ def test_a_non_retryable_upstream_error_drops_the_rung(world, monkeypatch):
 
 def test_a_run_series_is_asked_for_the_window_the_deck_will_solve(world):
     env = fill._Env(
-        run=dict(mesh_resolution_m=14.0, event_time="2026-09-13T22:00:00Z"),
+        run=dict(event_time="2026-09-13T22:00:00Z"),
         data={}, window_s=172800.0, moment="event_time")
     discharge = _row(Input(DISCHARGE).find("discharge series"), "discharge")
     choice, value = asyncio.run(fill._probe(
@@ -446,7 +446,7 @@ def test_a_run_series_is_asked_for_the_window_the_deck_will_solve(world):
 
 
 def test_the_fill_reads_the_moment_under_the_name_the_workflow_states(world):
-    env = fill._Env(run=dict(mesh_resolution_m=14.0, opens="2026-09-13T22:00:00Z",
+    env = fill._Env(run=dict(opens="2026-09-13T22:00:00Z",
                              event_time="1999-01-01T00:00:00Z"),
                     data={}, window_s=3600.0, moment="opens")
     row = _row(Input(DISCHARGE).find("discharge series"), "discharge")

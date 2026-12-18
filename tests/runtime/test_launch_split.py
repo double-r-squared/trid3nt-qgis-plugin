@@ -79,7 +79,7 @@ def _stubbed(monkeypatch, template: str, calls: list) -> Fill:
         monkeypatch.setattr(gw.GeoclawWorkflow, "_catalogue", lambda self, *_a: said("catalogue", None)())
     workflow = TEMPLATES[template].fn.workflow
     state = Fill(workflow=workflow, carried={"restart_clean": False},
-                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0} if module is tw else {})))
+                 inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0} if module is tw else {"num_cells": [75, 60]} if module is gw else {})))
     if module is tw:
         # The release is stated: a point the run would place by itself is never invented.
         state.inputs["release"] = Verdict(ACCEPTED, Point(-122.65, 45.53))

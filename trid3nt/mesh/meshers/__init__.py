@@ -33,6 +33,7 @@ __all__ = [
     "op_names",
     "register_mesher",
     "registered_meshers",
+    "require_build",
     "resolve_op",
 ]
 
@@ -278,6 +279,14 @@ def bind_build(mesher: "Mesher", build: Mapping[str, Any]) -> None:
             f"them ({nearest_names(unknown[0], mesher.build_params)}).")
 
 
+def require_build(mesher: "Mesher", build: Mapping[str, Any]) -> None:
+    """Refuse a recipe whose ``build`` leaves out a constructor parameter the library has no default for."""
+    for key, (code, controls) in mesher.required_build.items():
+        if build.get(key) in (None, ""):
+            raise MeshToolError(
+                code, f"mesher {mesher.name!r} needs build={{{key!r}: ...}}: {controls}; the library has no value for it.")
+
+
 @dataclass(frozen=True)
 class Mesh:
     """A built mesh in the ONE shape every mesher returns and every writer reads."""
@@ -349,7 +358,7 @@ class Mesher:
     ``build_params`` is the backend CONSTRUCTOR's own parameter roster, declared
     like an op namespace - the library lives only in the container, so a
     recipe's ``build`` kwargs bind there against the real signature. An empty
-    roster is a constructor that takes none (om2d, reg_grid)."""
+    roster is a constructor that takes none."""
 
     name: str
     build: Callable[[Any], Mesh]
@@ -357,6 +366,9 @@ class Mesher:
     namespaces: tuple[OpNamespace, ...] = ()
     default_ops: tuple[MeshOp, ...] = ()
     build_params: tuple[str, ...] = ()
+    #: The constructor parameters the library has no default for: each with the error code its absence refuses under
+    #: and the sentence saying what it controls.
+    required_build: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     #: A MEASURED claim about the library: False where identical inputs have been
     #: observed to produce different meshes, so a replay is read as an equivalent
     #: rebuild rather than as the same mesh.
@@ -396,6 +408,7 @@ def register_mesher(
     namespaces: Iterable[OpNamespace] = (),
     default_ops: Iterable[MeshOp] = (),
     build_params: Iterable[str] = (),
+    required_build: Mapping[str, tuple[str, str]] | None = None,
     deterministic: bool = True,
 ) -> Mesher:
     """Record a mesher under ``name`` -> the registered :class:`Mesher`.
@@ -410,6 +423,7 @@ def register_mesher(
         name=key, build=build, kinds=tuple(str(k) for k in kinds),
         namespaces=tuple(namespaces), default_ops=tuple(default_ops),
         build_params=tuple(str(p) for p in build_params),
+        required_build=dict(required_build or {}),
         deterministic=bool(deterministic))
     if not mesher.kinds:
         raise MeshToolError(

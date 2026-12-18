@@ -56,8 +56,10 @@ the read-back merges vertices closer than sqrt(2) x (columns + rows) spacings of
 
 A structured example reaches the DISV through `gridgen` with no ops: `build` states
 `delr` and `delc` (a number or one width per column and row) with `xoff` and `yoff`,
-and with both spacings stated the recipe needs no `resolution_m` - its finest edge is
-the narrowest stated width. The grid's display face is a `.2dm` of four-node
+and both are required: StructuredGrid has no value for either, so a gridgen recipe
+without them refuses (`MESH_EDGE_UNSTATED`). Triangle's `maximum_area` (m2) and `angle`
+stand at the library's own defaults (no area limit, 20 degrees) unless stated, so a
+`triangles` mesh over a polygon states `maximum_area` to be finer than the outline. The grid's display face is a `.2dm` of four-node
 elements (`E4Q`), which the accepted-mesh reader returns as `(M, 4)` cells in the
 mesher's row-major order; a mixed file refuses. A package's stress composite takes one
 statement or a list of them, so one package places different cells, layers and values

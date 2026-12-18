@@ -8,13 +8,12 @@ for its layers."""
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
-from trid3nt.mesh.inputs import finest_edge, op_geometry, op_input
+from trid3nt.mesh.inputs import check_size, op_geometry, op_input
 from trid3nt.mesh.meshers import (
     POST,
     PRE,
@@ -24,10 +23,15 @@ from trid3nt.mesh.meshers import (
     OpNamespace,
     bind_ops,
     register_mesher,
+    require_build,
 )
 from trid3nt.mesh.meshers.flopy_build import build_arrays
 
 __all__ = ["GRIDGEN", "TRIANGLE", "VORONOI", "build"]
+
+#: The error code and sentence for each Gridgen base-grid parameter the library has no default for.
+_GRIDGEN_REQUIRED = {key: ("MESH_EDGE_UNSTATED", f"StructuredGrid's {key}: the cell widths along the {axis}, in metres")
+                     for key, axis in (("delr", "columns"), ("delc", "rows"))}
 
 #: Triangle's own methods, VERBATIM, all pre-build: they write the .poly file
 #: the executable reads. The DOMAIN rings are config, not an op - the extent is
@@ -53,9 +57,7 @@ def build(recipe: Any) -> Mesh:
     mesher = get_mesher(recipe.mesher)
     ops = bind_ops(mesher, recipe.ops)
     outer, holes, source, bbox = _domain(recipe.extent, mesher.name)
-    spacing = _stated_edge(recipe.build) if mesher.name == "gridgen" else None
-    edge, edge_note = ((spacing, None) if spacing and recipe.resolution_m in (None, "")
-                       else finest_edge(recipe.resolution_m, recipe.ops, bbox))
+    require_build(mesher, recipe.build)
     rings_m, epsg = _project(outer + holes)
     outer_m, holes_m = rings_m[:len(outer)], rings_m[len(outer):]
     bounds_m = _bounds(rings_m)
@@ -67,24 +69,16 @@ def build(recipe: Any) -> Mesh:
             "outer_rings": outer_m,
             "holes": holes_m,
             "crs_epsg": epsg,
-            "resolution_m": edge,
             "domain_source": source,
             "ops": [_staged(op, rundir, index, epsg)
                     for index, op in enumerate(ops) if op.phase == PRE],
         }
         if mesher.name in ("triangle", "voronoi"):
-            stated = recipe.build.get("maximum_area")
-            config.update({
-                "maximum_area": float(edge * edge) if stated is None
-                else float(stated),
-                "maximum_area_source": "resolution_m squared" if stated is None
-                else "stated",
-                **{key: recipe.build[key] for key in ("angle", "nodes",
-                                                       "additional_args")
-                   if key in recipe.build},
-            })
+            config.update({key: recipe.build[key] for key in _TRIANGLE_BUILD if key in recipe.build})
+            if "maximum_area" in config:
+                config["maximum_area"] = _checked_area(config["maximum_area"], bbox)
         else:
-            config.update(_gridgen_base(recipe.build, bounds_m, edge))
+            config.update(_gridgen_base(recipe.build, bounds_m))
         try:
             points, cells, stats = build_arrays(config, str(rundir))
         except MeshToolError:
@@ -94,57 +88,47 @@ def build(recipe: Any) -> Mesh:
                 "MESH_BUILD_FAILED",
                 f"the flopy_grid mesher build failed: {type(exc).__name__}: {exc}") from exc
 
-    mesh = _read_built(points, cells, stats, epsg, edge, source,
-                       stated=recipe.resolution_m not in (None, ""), ops=ops,
+    mesh = _read_built(points, cells, stats, epsg, source, ops=ops,
                        base_lines=(len(config["delr"]) + len(config["delc"])
                                    if mesher.name == "gridgen" else 0))
     for op in ops:
         if op.phase == POST:
             mesh = op.fn(mesh, **{name: op_input(value)
                                   for name, value in op.kwargs.items()})
-    if edge_note:
-        mesh = dataclasses.replace(mesh, meta={**dict(mesh.meta),
-                                                "edge_notes": [edge_note]})
     return mesh
 
 
-def _stated_edge(build: Mapping[str, Any]) -> float | None:
-    """The narrowest cell width a build states for both axes, or None when either is unstated."""
-    if build.get("delr") is None or build.get("delc") is None:
-        return None
-    return min(float(v) for key in ("delr", "delc")
-               for v in (build[key] if isinstance(build[key], (list, tuple))
-                         else [build[key]]))
+def _checked_area(stated: Any, bbox: tuple[float, float, float, float]) -> float:
+    """Triangle's ``maximum_area`` in square metres, refused where the mesh it asks for is past the node or solve limits.
+
+    The limits are held to the equilateral triangle of that area, whose edge is sqrt(4 area / sqrt(3))."""
+    import math
+
+    area = float(stated)
+    check_size(math.sqrt(4.0 * area / math.sqrt(3.0)) if area > 0.0 else area, bbox,
+               name="maximum_area", stated=f"a maximum_area of {area:g} m2")
+    return area
 
 
 def _gridgen_base(build: Mapping[str, Any],
-                  bounds: tuple[float, float, float, float],
-                  edge: float) -> dict[str, Any]:
-    """The base StructuredGrid's words: stated under ``build``, else extent +
-    resolution. Cell counts are derived here - one home, never in the driver."""
+                  bounds: tuple[float, float, float, float]) -> dict[str, Any]:
+    """The base StructuredGrid's words, stated under ``build``: a width is one number for every cell of its axis
+    or one per cell. Cell counts are derived here - one home, never in the driver."""
     minx, miny, maxx, maxy = bounds
-    delr, delc = build.get("delr"), build.get("delc")
+    delr, delc = build["delr"], build["delc"]
     ncol = (len(delr) if isinstance(delr, (list, tuple))
-            else max(1, int(round((maxx - minx)
-                                  / (float(delr) if delr is not None
-                                     else edge)))))
+            else max(1, int(round((maxx - minx) / float(delr)))))
     nrow = (len(delc) if isinstance(delc, (list, tuple))
-            else max(1, int(round((maxy - miny)
-                                  / (float(delc) if delc is not None
-                                     else edge)))))
+            else max(1, int(round((maxy - miny) / float(delc)))))
     return {
-        "delr": [edge] * ncol if delr is None else
-        ([float(delr)] * ncol if isinstance(delr, (int, float))
-         else [float(v) for v in delr]),
-        "delc": [edge] * nrow if delc is None else
-        ([float(delc)] * nrow if isinstance(delc, (int, float))
-         else [float(v) for v in delc]),
+        "delr": ([float(delr)] * ncol if isinstance(delr, (int, float))
+                 else [float(v) for v in delr]),
+        "delc": ([float(delc)] * nrow if isinstance(delc, (int, float))
+                 else [float(v) for v in delc]),
         "xoff": float(build.get("xoff", minx)),
         "yoff": float(build.get("yoff", miny)),
         "angrot": float(build.get("angrot", 0.0)),
-        "sources": {"delr": "stated" if delr is not None else "resolution_m",
-                    "delc": "stated" if delc is not None else "resolution_m",
-                    "xoff": "stated" if "xoff" in build else "extent",
+        "sources": {"xoff": "stated" if "xoff" in build else "extent",
                     "yoff": "stated" if "yoff" in build else "extent"},
     }
 
@@ -347,8 +331,7 @@ def _merge_twins(points: Any, cells: Any, lines: int) -> tuple[Any, Any, int]:
 
 
 def _read_built(points: Any, cells: Any, stats: Mapping[str, Any], epsg: int,
-                edge: float, source: str, stated: bool,
-                ops: tuple[BoundOp, ...], base_lines: int = 0) -> Mesh:
+                source: str, ops: tuple[BoundOp, ...], base_lines: int = 0) -> Mesh:
     """The build's arrays as the neutral mesh, in the zone they were built."""
     import numpy as np
 
@@ -366,18 +349,15 @@ def _read_built(points: Any, cells: Any, stats: Mapping[str, Any], epsg: int,
             "utm_epsg": epsg,
             "lonlat_bbox": (float(np.min(lon)), float(np.min(lat)),
                             float(np.max(lon)), float(np.max(lat))),
-            "resolution_m": edge,
             "domain_source": source,
             "probes": dict(stats.get("probes") or {}),
             "artifact": {
                 "provenance": {
                     "mesher_library": stats.get("library"),
                     "mesher": stats.get("mesher"),
-                    "resolution_m": edge,
                     "crs": f"EPSG:{epsg}",
                     "domain_source": source,
-                    **({"maximum_area_m2": stats["maximum_area"],
-                        "maximum_area_source": stats["maximum_area_source"]}
+                    **({"maximum_area_m2": stats["maximum_area"]}
                        if "maximum_area" in stats else {}),
                     **({"build_sources": stats["sources"]}
                        if "sources" in stats else {}),
@@ -386,8 +366,6 @@ def _read_built(points: Any, cells: Any, stats: Mapping[str, Any], epsg: int,
                 },
             },
             "synthetic_inputs": [
-                {"param": "resolution_m", "value": edge, "units": "m",
-                 "basis": "user" if stated else "derived"},
                 {"param": "mesh_domain",
                  "value": f"{points.shape[0]} nodes / "
                           f"{stats.get('element_count', 0)} elements",
@@ -435,4 +413,5 @@ GRIDGEN = register_mesher(
     # which is how a structured example reaches DISV through this one path.
     default_ops=(),
     build_params=_GRIDGEN_BUILD,
+    required_build=_GRIDGEN_REQUIRED,
 )

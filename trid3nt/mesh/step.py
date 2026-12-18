@@ -1,8 +1,8 @@
 """The declared MESH: a template's ``tool.build_mesh`` ask, built under the gate
 or taken from the keep.
 
-The RECIPE travels WHOLE - its mesher, its kind, its extent, its size word and
-every op in declared order. A built mesh is kept under a digest of the CONTENT
+The RECIPE travels WHOLE - its mesher, its kind, its extent, its build
+parameters and every op in declared order. A built mesh is kept under a digest of the CONTENT
 it is built from, so a run that changes nothing the mesher reads reuses it."""
 
 from __future__ import annotations
@@ -38,8 +38,7 @@ _NAMING = frozenset({"name", "label", "layer_id", "title"})
 
 async def build_declared_mesh(*, mesh: dict[str, Any], name: Any = None,
                               fresh: bool = False,
-                              solve_estimate: Any = None,
-                              resolution_name: str = "mesh_resolution_m") -> dict[str, Any]:
+                              solve_estimate: Any = None) -> dict[str, Any]:
     """The mesh a solve runs on -> the accepted mesh's record, with its ``key``.
 
     One KEPT under this recipe's content key is reused unless ``fresh``;
@@ -63,23 +62,23 @@ async def build_declared_mesh(*, mesh: dict[str, Any], name: Any = None,
             journal_note(f"the mesh kept under content key {key} is reused, "
                          f"built by run {builder}: nothing the mesher reads has "
                          "changed")
-            _warn_dropped(art, resolution_name)
-            return {**mesh_record(art), "resolution_name": resolution_name, "key": key, "reused": True,
+            _warn_dropped(art)
+            return {**mesh_record(art), "key": key, "reused": True,
                     "built_by": run}
     recipe = recipe_from_plan_value(mesh)
     session = await asyncio.to_thread(
         MeshSession, recipe, case_id=current_turn_case(),
         name=_session_name(name, recipe.mesher), solve_estimate=solve_estimate)
     art = await gate_mesh_build(session, tool_name=GATE_LABEL)
-    _warn_dropped(art, resolution_name)
+    _warn_dropped(art)
     logger.info("mesh accepted: %s -> %d nodes / %d elements, min edge %s m",
                 art.mesh_id, art.node_count, art.element_count,
                 measured_min_edge_m(art))
     await asyncio.to_thread(_mesh_coverage, recipe.extent, art)
-    return {**mesh_record(art), "resolution_name": resolution_name, "key": key}
+    return {**mesh_record(art), "key": key}
 
 
-def dropped_caution(artifact: Any, resolution_name: str):
+def dropped_caution(artifact: Any):
     from trid3nt.inputs.review import Caution
 
     count = int((getattr(artifact, "probes", None) or {}).get("dropped_polygons", 0))
@@ -89,17 +88,17 @@ def dropped_caution(artifact: Any, resolution_name: str):
                    "Adjust the sizing operations to resolve these features.")
 
 
-def _warn_dropped(artifact: Any, resolution_name: str) -> None:
+def _warn_dropped(artifact: Any) -> None:
     from trid3nt.inputs.review import warn
 
-    caution = dropped_caution(artifact, resolution_name)
+    caution = dropped_caution(artifact)
     if caution is not None:
         warn(caution.text, caution.hint)
 
 
 def mesh_key(recipe: Mapping[str, Any]) -> str:
     """The CONTENT key of a bound recipe: the domain's geometry, the bytes of every file
-    the mesher reads, the resolution, the mesher and its own ops, and the code that builds and writes the mesh.
+    the mesher reads, the mesher, its build parameters and its own ops, and the code that builds and writes the mesh.
     A file enters by what it holds, never by its name or uri."""
     blob = json.dumps({"code": _mesh_code(), "recipe": _content(recipe)},
                       sort_keys=True, default=str)

@@ -372,27 +372,32 @@ class Workflow:
     async def _recipe(self, env: Any, recipe: Any,
                       untaken: set[str]) -> dict[str, Any]:
         """The mesh ask with every input it names read off the run: the extent,
-        a resolution stated as a name, and each op argument that takes one.
+        each build parameter stated as a name, and each op argument that takes one.
+        A build parameter the run leaves unstated is left to the library's own
+        default, or refuses where the library has none.
         An op set on a measurement the run did not take is not composed."""
-        from trid3nt.mesh.recipe import RESOLUTION, recipe_plan_value, takes_name
+        from trid3nt.errors import GateRefusedError
+        from trid3nt.mesh.meshers import get_mesher
+        from trid3nt.mesh.recipe import H0, MAXIMUM_AREA, MIN_EDGE, NUM_CELLS, recipe_plan_value, takes_name
         from trid3nt.runtime.fill import read
 
         asked = recipe_plan_value(recipe)
-        for key in ("extent", "resolution_m"):
-            if isinstance(asked.get(key), str):
-                asked[key] = await read(env, asked[key])
-        if asked.get("resolution_m") is not None:
-            RESOLUTION.validate(asked["resolution_m"], name="mesh_resolution_m")
-        if recipe.mesher == "om2d":
-            h0 = asked.get("build", {}).get("h0")
-            if isinstance(h0, str):
-                h0 = await read(env, h0)
-            if h0 is None:
-                from trid3nt.errors import GateRefusedError
-
-                raise GateRefusedError("OceanMesh requires h0.", hint="State h0 in metres for the shoreline sampling.")
-            RESOLUTION.validate(h0, name="h0")
-            asked["build"]["h0"] = h0
+        if isinstance(asked.get("extent"), str):
+            asked["extent"] = await read(env, asked["extent"])
+        checks = {"h0": H0, "maximum_area": MAXIMUM_AREA, "num_cells": NUM_CELLS}
+        build = {}
+        for key, stated in asked.get("build", {}).items():
+            value = await read(env, stated) if isinstance(stated, str) else stated
+            if value is not None:
+                build[key] = checks[key].validate(value, name=key) if key in checks else value
+        mesher = get_mesher(recipe.mesher)
+        for key, (_code, controls) in mesher.required_build.items():
+            if key not in build:
+                named = recipe.build.get(key)
+                raise GateRefusedError(f"{mesher.name} requires {key}.",
+                                       hint=f"State {named if isinstance(named, str) else key}: {controls}.")
+        if "build" in asked:
+            asked["build"] = build
         composed = []
         for op, entry in zip(recipe.ops, asked["ops"]):
             if _names_untaken(op.kwargs.get("geometry"), untaken):
@@ -402,7 +407,7 @@ class Workflow:
                 else value for key, value in entry["kwargs"].items()}
             for key in ("min_edge_length", "min_edgelength"):
                 if key in entry["kwargs"]:
-                    RESOLUTION.validate(entry["kwargs"][key], name=key)
+                    MIN_EDGE.validate(entry["kwargs"][key], name=key)
             composed.append(entry)
         asked["ops"] = composed
         return asked

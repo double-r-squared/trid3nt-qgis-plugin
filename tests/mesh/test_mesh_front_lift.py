@@ -39,7 +39,7 @@ _AOI = (-83.5, 35.0, -83.4, 35.09)
 
 def _reg_recipe(**over):
     return MeshTool.build_mesh(mesher="reg_grid", kind="structured_grid",
-                               extent=_AOI, resolution_m=2000.0, **over)
+                               extent=_AOI, build={"resolution_m": 2000.0}, **over)
 
 
 def _ragged(triangles: int = 3) -> Mesh:
@@ -123,13 +123,12 @@ def test_an_unrecordable_build_value_refuses():
 def test_an_undeclared_build_is_absent_from_json_plan_and_content_key():
     """A recipe without a build is byte-identical to one written before the
     field existed, so its content key stands."""
-    recipe = _reg_recipe()
+    recipe = MeshTool.build_mesh(mesher="triangle", extent=_AOI)
     assert "build" not in recipe.to_json()
     plan = recipe_plan_value(recipe)
     assert "build" not in plan
     legacy = {"mesher": recipe.mesher, "kind": recipe.kind,
-              "extent": list(recipe.extent),
-              "resolution_m": recipe.resolution_m, "ops": []}
+              "extent": list(recipe.extent), "ops": []}
     assert mesh_key(plan) == mesh_key(legacy)
 
 

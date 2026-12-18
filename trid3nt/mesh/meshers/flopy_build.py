@@ -380,7 +380,7 @@ def _neutenize(points, rows) -> tuple[np.ndarray, list, dict]:
             "MESH_BUILD_EMPTY",
             "the mesher returned no usable cells - every cell was degenerate "
             "or empty - so there is no mesh to hand over; the domain or the "
-            "resolution cannot hold a cell")
+            "stated mesh parameters cannot hold a cell")
     used = np.unique(np.concatenate([np.asarray(row) for row in kept]))
     remap = np.full(pts.shape[0], -1, dtype=np.int64)
     remap[used] = np.arange(used.shape[0], dtype=np.int64)
@@ -399,8 +399,7 @@ def build_arrays(cfg: dict, out: str) -> tuple[np.ndarray, Any, dict]:
         for entry in cfg.get("ops") or ():
             reports.append(builder.entry(entry))
         tri = builder.build()
-        extra = {"maximum_area": cfg["maximum_area"],
-                 "maximum_area_source": cfg["maximum_area_source"]}
+        extra = {"maximum_area": cfg["maximum_area"]} if "maximum_area" in cfg else {}
         if mesher == "voronoi":
             from flopy.utils.voronoi import VoronoiGrid
 
@@ -423,7 +422,6 @@ def build_arrays(cfg: dict, out: str) -> tuple[np.ndarray, Any, dict]:
         "element_count": int(len(cells)),
         "node_count": int(pts.shape[0]),
         "crs_epsg": int(cfg["crs_epsg"]),
-        "resolution_m": cfg.get("resolution_m"),
         "domain_source": cfg.get("domain_source"),
         "ops": reports,
         **extra,

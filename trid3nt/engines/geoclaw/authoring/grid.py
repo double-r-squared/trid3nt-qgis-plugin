@@ -100,13 +100,11 @@ def padded_box(lower: Iterable[float], upper: Iterable[float], cell: Iterable[fl
             [float(x) + float(dx) for x, dx in zip(upper, cell)])
 
 
-def topography_region(region: Iterable[float], resolution_m: float) -> tuple[float, ...]:
-    from trid3nt.inputs.geometry import METRES_PER_DEGREE
-
+def topography_region(region: Iterable[float], num_cells: Iterable[int]) -> tuple[float, ...]:
+    """``region`` grown by one level-1 cell each way, the cell being the region cut into ``num_cells`` along each axis."""
     west, south, east, north = region
-    step = float(resolution_m) / METRES_PER_DEGREE
-    cell = ((east - west) / max(1, round((east - west) / step)),
-            (north - south) / max(1, round((north - south) / step)))
+    columns, rows = num_cells
+    cell = ((east - west) / columns, (north - south) / rows)
     lower, upper = padded_box((west, south), (east, north), cell)
     return (*lower, *upper)
 

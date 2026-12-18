@@ -34,7 +34,7 @@ _AOI = (-83.50, 35.00, -83.40, 35.09)
 
 def _recipe(**over):
     ask = {"mesher": "reg_grid", "kind": "structured_grid",
-           "extent": _AOI, "resolution_m": 400.0}
+           "extent": _AOI, "build": {"resolution_m": 400.0}}
     ask.update(over)
     return tool.build_mesh(**ask)
 
@@ -84,7 +84,7 @@ def test_an_unknown_mesher_refuses_naming_the_roster():
 def test_a_kind_the_mesher_does_not_make_refuses_by_name():
     with pytest.raises(MeshToolError) as excinfo:
         tool.build_mesh(mesher="reg_grid", kind="unstructured_tri", extent=_AOI,
-                        resolution_m=400.0)
+                        build={"resolution_m": 400.0})
     assert excinfo.value.error_code == "MESH_KIND_UNSUPPORTED"
     assert "structured_grid" in str(excinfo.value)
 
@@ -97,13 +97,13 @@ def test_engine_vocabulary_is_not_a_param_of_the_generalization():
     """``bed=`` and ``boundaries=`` died as params; they are ops."""
     for word in ("bed", "boundaries", "refine"):
         with pytest.raises(TypeError):
-            tool.build_mesh(mesher="reg_grid", extent=_AOI, resolution_m=400.0,
+            tool.build_mesh(mesher="reg_grid", extent=_AOI, build={"resolution_m": 400.0},
                             **{word: {}})
 
 
 def test_ops_that_are_not_recipe_entries_refuse():
     with pytest.raises(MeshToolError) as excinfo:
-        tool.build_mesh(mesher="reg_grid", extent=_AOI, resolution_m=400.0,
+        tool.build_mesh(mesher="reg_grid", extent=_AOI, build={"resolution_m": 400.0},
                         ops=["set_bed"])
     assert excinfo.value.error_code == "MESH_OPS_MALFORMED"
 
@@ -179,7 +179,7 @@ def test_every_template_of_the_engine_takes_a_supplied_mesh():
 def test_a_recipe_builds_nothing(tmp_path):
     """A degenerate extent declares fine and only fails when a build is demanded."""
     recipe = tool.build_mesh(mesher="reg_grid", extent=(0.0, 0.0, 0.0, 0.0),
-                             resolution_m=100.0)
+                             build={"resolution_m": 100.0})
     assert isinstance(recipe, MeshRecipe)
     with pytest.raises(ValueError):
         MeshSession(recipe, workdir=tmp_path).probes()
@@ -290,9 +290,9 @@ async def test_a_bbox_at_the_door_becomes_the_recipes_extent(monkeypatch, user_s
     monkeypatch.setattr(MeshSession, "accept", _accept)
     with pytest.raises(MeshToolError):
         await TOOL_REGISTRY["build_mesh"].fn(
-            mesher="reg_grid", bbox=(-75.8, 36.1, -75.7, 36.2), resolution_m=200.0)
+            mesher="reg_grid", bbox=(-75.8, 36.1, -75.7, 36.2), build={"resolution_m": 200.0})
     assert seen["recipe"].extent == (-75.8, 36.1, -75.7, 36.2)
-    assert seen["recipe"].resolution_m == 200.0
+    assert seen["recipe"].build == {"resolution_m": 200.0}
 
 
 @pytest.mark.asyncio
@@ -311,7 +311,7 @@ async def test_wire_ops_become_recipe_entries(monkeypatch, user_settings):
     monkeypatch.setattr(MeshSession, "accept", _accept)
     with pytest.raises(MeshToolError):
         await TOOL_REGISTRY["build_mesh"].fn(
-            mesher="reg_grid", bbox=(-75.8, 36.1, -75.7, 36.2), resolution_m=200.0,
+            mesher="reg_grid", bbox=(-75.8, 36.1, -75.7, 36.2), build={"resolution_m": 200.0},
             ops=[{"fn": "set_bed", "source": "noaa.ncei.cudem.one_9_arcsec",
                   "interp": "bilinear"}])
     ops = seen["recipe"].ops
@@ -335,7 +335,7 @@ def test_a_lattice_refuses_a_polygon_domain_and_names_the_mesher_that_takes_one(
     """A regular grid IS an origin plus counts; masking it to a polygon is not."""
     recipe = tool.build_mesh(mesher="reg_grid",
                              extent={"type": "Polygon", "coordinates": []},
-                             resolution_m=400.0)
+                             build={"resolution_m": 400.0})
     with pytest.raises(MeshToolError) as excinfo:
         get_mesher("reg_grid").build(recipe)
     assert excinfo.value.error_code == "MESH_POLYGON_DOMAIN_UNSUPPORTED"

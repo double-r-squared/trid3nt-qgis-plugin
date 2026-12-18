@@ -87,7 +87,7 @@ def test_the_mesh_edge_is_seated_only_where_the_mesh_ask_names_it():
     fixed = SimpleNamespace(
         STEERING=STEERING, INPUTS=DATA,
         MESH=tool.build_mesh(mesher="om2d", kind="unstructured_tri",
-                             extent="domain", resolution_m=40.0))
+                             extent="domain", build={"h0": 40.0}))
     workflow = TelemacWorkflow(metadata=_METADATA, inputs=DATA, template=fixed)
     assert [prm.name for prm in value_inputs(workflow)] == ["event_time",
                                                      "vertical_frame", REACH]
@@ -105,7 +105,7 @@ def test_a_sizing_input_is_the_meshers_and_seated_only_where_the_ask_names_it():
             STEERING=STEERING, INPUTS=inputs,
             MESH=tool.build_mesh(
                 mesher="om2d", kind="unstructured_tri", extent="domain",
-                resolution_m=40.0,
+                build={"h0": 40.0},
                 ops=[mesh_op("distance_sizing_from_line_function",
                              line_file="domain", max_edge_length="mesh_max_edge_m"),
                      mesh_op("enforce_mesh_gradation", gradation="mesh_grade")]))

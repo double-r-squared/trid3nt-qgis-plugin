@@ -28,7 +28,7 @@ The values the template declares. `desc` is what the model reads when it fills o
 | input | units | default | desc |
 |---|---|---|---|
 | `seed` | - | optional | A point on the water off the coast: where the vertical datum offset is measured and where the gauge stands, as a Point; the pick's {coordinates, name} verbatim, a (lon, lat) pair or 'lat,lon'. An offset of a tidal datum exists at the water only, and the point is never moved. |
-| `level1_cell_m` | m | 7421.333333333333 | The level-1 cell edge along a meridian, in metres. The user's lever for how coarse the open sea is, and nothing refuses one. |
+| `num_cells` | - | optional | Clawpack's num_cells: the cell counts of the level-1 grid along longitude and latitude, two whole numbers, over the extent. Clawpack has no value for it that fits an extent. |
 | `initial_surface` | - | optional | A water surface the run opens at, as a raster of surface elevation on the run's vertical frame: a source stated by the sea surface it raises, beside the sea-floor rupture; unstated, the sea opens flat. |
 | `event_time` | - | optional | 'now', an ISO date or datetime, or 'none' when the ask names no time and every observation is stated. Phrasing like 'during last Tuesday's storm' is a date, never 'now'. Each source keeps its own retention, and a request deeper than one refuses typed |
 | `module` | - | optional | The GeoClaw module the run solves: 'geoclaw' (shallow water) or 'geoclaw_bouss' (the Boussinesq SGN / Madsen-Sorensen equations, the same keywords plus Clawpack's BOUSS_ ones); unstated, the template's own. |

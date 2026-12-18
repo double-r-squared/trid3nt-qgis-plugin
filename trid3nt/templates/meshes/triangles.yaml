@@ -3,8 +3,9 @@ values:
   kind: unstructured_tri
   extent:
     ref: domain
-  resolution_m:
-    ref: mesh_resolution_m
+  build:
+    maximum_area:
+      ref: maximum_area
 pipe:
 - set_bed:
     source:

@@ -46,7 +46,7 @@ def test_the_mesh_step_carries_the_recipe_whole(dotted):
     declared = module.MESH
     ask = recipe_plan_value(declared)
 
-    assert set(ask) == {"mesher", "kind", "extent", "resolution_m", "ops", "build"}
+    assert set(ask) == {"mesher", "kind", "extent", "ops", "build"}
     assert ask["build"]["h0"] == "h0"
     assert ask["mesher"] == declared.mesher
     assert ask["kind"] == declared.kind
@@ -68,7 +68,7 @@ def test_the_recipe_a_step_rebuilds_equals_the_one_it_was_handed(dotted):
     # read, not the value - so what is checked is that the SAME description came
     # back rather than a value invented for it.
     assert rebuilt.extent is declared.extent
-    assert rebuilt.resolution_m is declared.resolution_m
+    assert dict(rebuilt.build) == dict(declared.build)
     assert [op.fn for op in rebuilt.ops] == [op.fn for op in declared.ops]
     for rebuilt_op, declared_op in zip(rebuilt.ops, declared.ops):
         assert list(rebuilt_op.kwargs) == list(declared_op.kwargs)

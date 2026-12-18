@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterable, Iterator, Mapping
 from trid3nt.inputs.geometry import METRES_PER_DEGREE
 from trid3nt.mesh.meshers import MeshToolError
 
-__all__ = ["MeshTooLarge", "SolveEstimate", "finest_edge", "op_geometry", "op_input",
+__all__ = ["MeshTooLarge", "SolveEstimate", "check_size", "op_geometry", "op_input",
            "op_raster", "raster_cell_m", "raster_scope",
            "solve_estimated_by"]
 
@@ -35,7 +35,7 @@ def solve_estimated_by(estimate: SolveEstimate | None) -> Iterator[None]:
 
 
 class MeshTooLarge(MeshToolError):
-    """The refusal a stated edge over a limit raises: the stated edge, its estimates, the limits and the finest edge that fits both.
+    """The refusal a stated size over a limit raises: the stated edge, its estimates, the limits and the finest edge that fits both.
 
     MESH_TOO_LARGE where the node estimate passes MESH_MAX_NODES; SOLVE_OVER_BUDGET where the engine's solve estimate passes SOLVE_BUDGET_S."""
 
@@ -60,64 +60,49 @@ def _rebuild_too_large(message: str, edge_m: float, estimate: int, limit: int,
                         fit_edge_m=fit_edge_m, solve_s=solve_s, budget_s=budget_s)
 
 
-def finest_edge(stated: Any, ops: Iterable[Any],
-                bbox: tuple[float, float, float, float],
-                area_m2: float | None = None, *, name: str = "mesh_resolution_m") -> tuple[float, str | None]:
-    """The mesh's finest edge -> ``(edge_m, the sentence the mesh states about it)``.
+def check_size(edge_m: float, bbox: tuple[float, float, float, float],
+               area_m2: float | None = None, *, name: str, stated: str | None = None) -> float:
+    """Refuse a stated size whose mesh would pass MESH_MAX_NODES or the engine's SOLVE_BUDGET_S -> ``edge_m``.
 
-    A stated edge stands whatever the data under it, and the bed says so where it is coarser; unstated, it is the finest cell
-    of the rasters the recipe names, because the mesh library requires one and nothing finer is measured.
-    Unstated, the edge is the coarser of that cell and the finest edge both MESH_MAX_NODES and, where the engine hands in a solve
-    estimate, SOLVE_BUDGET_S (0, the default, is off) let the domain hold, and the run notes say which limit set it; a stated edge whose mesh would pass
-    either refuses here, before anything is built. For om2d this estimates with
-    the sampling resolution before the sizing field exists; its actual minimum
-    can be smaller or larger, so the estimate is not a guaranteed upper bound."""
+    ``edge_m`` is the element edge the stated parameter ``name`` amounts to over the domain, and ``stated`` says it as the
+    person stated it. The node estimate takes every element at that edge, so grading can only lower the count; for om2d it
+    is made before the sizing field exists, so it is not a guaranteed upper bound. The SOLVE_BUDGET_S limit applies where
+    the engine hands in a solve estimate (0, the default, is off); MESH_MAX_NODES 0 is off too. The refusal comes before
+    anything is built."""
+    from trid3nt.errors import GateRefusedError
     from trid3nt.settings import setting
 
-    ops = tuple(ops)
-    edge, note = _finest_edge(stated, ops, bbox, name=name)
+    if not math.isfinite(edge_m) or edge_m <= 0.0:
+        raise GateRefusedError(f"{name} is outside its valid range.",
+                               hint=f"State a finite value greater than 0 for {name}.")
     area = _domain_area_m2(bbox, area_m2)
     limit = int(setting("MESH_MAX_NODES"))
     solve = _SOLVE.get()
     budget = float(setting("SOLVE_BUDGET_S")) if solve is not None else 0.0
     if budget <= 0.0:
         solve = budget = None
-    # 0 is OFF: no node cap, so an unstated edge is the finest data cell and a stated one is never refused for size.
     fit_nodes = _edge_for_nodes(limit, area) if limit > 0 else 0.0
     fit_solve = _edge_for_solve(solve, budget, area) if solve is not None else 0.0
     fit = max(fit_nodes, fit_solve)
-    explicit = stated not in (None, "") or any(
-        key in op.kwargs for op in ops for key in ("min_edge_length", "min_edgelength"))
-    if not explicit:
-        if fit > edge:
-            from trid3nt.inputs.run_notes import journal_note
-
-            by = (f"SOLVE_BUDGET_S = {budget:,.0f} s (an estimated solve of "
-                  f"{solve(_estimated_nodes(fit, area), fit):,.0f} s)"
-                  if fit_solve > fit_nodes else f"MESH_MAX_NODES = {limit:,}")
-            derived = (f"no edge was stated, so the resolution is {fit:.4g} m, "
-                       f"derived from {by} (the cell of the finest data is {edge:g} m)")
-            journal_note(derived)
-            return fit, derived
-        return edge, note
-    estimate = _estimated_nodes(edge, area)
+    said = stated or f"a {edge_m:g} m {name}"
+    estimate = _estimated_nodes(edge_m, area)
     if limit > 0 and estimate > limit:
         raise MeshTooLarge(
-            f"a {edge:g} m edge over this domain ({area / 1e6:.4g} km2) is "
+            f"{said} over this domain ({area / 1e6:.4g} km2) is "
             f"an estimated {estimate:,} nodes, past the limit of {limit:,} "
             f"(setting MESH_MAX_NODES). State a coarser {name}, or "
             "raise MESH_MAX_NODES in Settings.",
-            edge_m=edge, estimate=estimate, limit=limit, fit_edge_m=fit)
-    seconds = solve(estimate, edge) if solve is not None else 0.0
+            edge_m=edge_m, estimate=estimate, limit=limit, fit_edge_m=fit)
+    seconds = solve(estimate, edge_m) if solve is not None else 0.0
     if budget is not None and seconds > budget:
         raise MeshTooLarge(
-            f"a {edge:g} m edge over this domain ({area / 1e6:.4g} km2) is an "
+            f"{said} over this domain ({area / 1e6:.4g} km2) is an "
             f"estimated {estimate:,} nodes and a solve of about {seconds:,.0f} s, "
             f"past the budget of {budget:,.0f} s (setting SOLVE_BUDGET_S). State "
             f"a coarser {name}, or raise SOLVE_BUDGET_S in Settings.",
-            edge_m=edge, estimate=estimate, limit=limit, fit_edge_m=fit,
+            edge_m=edge_m, estimate=estimate, limit=limit, fit_edge_m=fit,
             solve_s=seconds, budget_s=budget)
-    return edge, note
+    return edge_m
 
 
 def _domain_area_m2(bbox: tuple[float, float, float, float],
@@ -158,43 +143,6 @@ def _edge_for_solve(solve: SolveEstimate, budget_s: float, area_m2: float) -> fl
         else:
             coarse = mid
     return coarse
-
-
-def _finest_edge(stated: Any, ops: Iterable[Any],
-                 bbox: tuple[float, float, float, float], *, name: str = "resolution_m") -> tuple[float, str | None]:
-    from trid3nt.mesh.recipe import RESOLUTION
-
-    values = ([RESOLUTION.validate(stated, name=name)] if stated not in (None, "") else [])
-    values += [RESOLUTION.validate(op.kwargs[key], name=key)
-               for op in ops for key in ("min_edge_length", "min_edgelength") if key in op.kwargs]
-    if values:
-        return min(values), None
-    finest = min((cell for op in ops for cell in _cells(op, bbox)), default=None)
-    if finest is None:
-        raise MeshToolError(
-            "MESH_EDGE_UNSTATED",
-            "no resolution_m was stated and no op names a raster whose cell "
-            "could set it, and the mesher needs a finest edge. State "
-            "resolution_m, or name the bed with set_bed.")
-    return finest[0], (f"no edge was stated, so the finest edge is "
-                       f"{finest[0]:g} m, the cell of {finest[1]}")
-
-
-def _cells(op: Any, bbox: tuple[float, float, float, float]
-           ) -> Iterable[tuple[float, str]]:
-    """The cell, in metres, of every raster one recipe op names."""
-    from trid3nt.mesh.shared.primitives import bed_raster_of
-    from trid3nt.inputs.geometry import artifact_class
-
-    for name, value in dict(op.kwargs).items():
-        if op.fn == "set_bed" and name == "source":
-            path = bed_raster_of(value, bbox)
-        elif artifact_class(value) == "raster":
-            path = op_raster(value)
-        else:
-            continue
-        if path is not None:
-            yield raster_cell_m(path), f"{op.fn} {name}"
 
 
 def raster_cell_m(path: Path) -> float:
