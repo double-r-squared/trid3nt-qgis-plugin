@@ -5,6 +5,7 @@ items:
   endpoint: item_index
   format: geopackage
   link_field: GeoTIFF_Link
+  resolution_m_field: Resolution
 types:
 - data_class: bathymetry
   extent:

@@ -134,29 +134,30 @@ def ranked_choice(need: Need, candidates: Sequence[tuple[str, Coverage]] | None 
     # ``of`` FILTERS BY QUANTITY only where some row of the class publishes that quantity; anywhere else it is a column word.
     by_quantity = bool(need.of) and need.of in {
         _quantity(name) for name, _coverage in rows}
-    fractions = {}
-    item_dates = {}
+    item_facts = {}
     if need.aoi is not None:
         from trid3nt.sources.catalog import entry_key, search
         found = search(need.aoi, need.data_class, **({} if default_candidates else {"candidates": rows}))
-        fractions = {(item["id"], item["entry_key"]): item["fraction"] for item in found}
-        item_dates = {(item["id"], item["entry_key"]): item.get("latest") for item in found}
+        item_facts = {(item["id"], item["entry_key"]): item for item in found}
     from trid3nt.sources.catalog import entry_key
-    for position, (name, coverage) in enumerate(rows):
+    for name, coverage in rows:
+        item = item_facts.get((name, entry_key(coverage)), {})
         reason = (_no_moment(need, coverage) or _unaskable(name, coverage, need, supplied=supplied)
                   or _wrong_shape(name, need)
-                  or _excluded(need, coverage, name, by_quantity, fractions.get((name, entry_key(coverage)))))
+                  or _excluded(need, coverage, name, by_quantity, item.get("fraction")))
         if reason:
             dropped.append(_option(name, coverage, need, excluded=reason))
             continue
-        latest = item_dates.get((name, entry_key(coverage)))
+        latest = item.get("latest")
+        if item.get("resolution_m") is not None:
+            coverage = coverage.model_copy(update={"resolution_m": item["resolution_m"]})
         rank_coverage = coverage
         if latest is not None:
             from datetime import datetime, timezone
             instant = (datetime.fromtimestamp(float(latest) / 1000, tz=timezone.utc).isoformat()
                        if isinstance(latest, (int, float)) else str(latest))
             rank_coverage = coverage.model_copy(update={"window": coverage.window.model_copy(update={"latest": instant})})
-        kept.append(((_row_node(name, rank_coverage, fractions.get((name, entry_key(coverage)))),), name, coverage))
+        kept.append(((_row_node(name, rank_coverage, item.get("fraction")),), name, coverage))
     wanted = connections.Need(Port(meaning=frozenset({need.data_class})))
     by_chain = {id(chain): (name, coverage) for chain, name, coverage in kept}
     words = [word for word in (need.of, need.measured) if word]

@@ -520,8 +520,12 @@ the weather reads station points and the rain a record, so a gridded product
 serving the same class is excluded before it is fetched. The match (`runtime/match.py`) filters the rows on
 class and place, holds a series source to the run's window, hands the survivors to the ranker
 (`docs/design/sdk.md`), which reads the cell
-against the mesh (a row that states no cell ranks after every row that does),
-recency and the native datum, and calls the survivors in rank order. A
+against the mesh (a row that states no cell ranks after every row that does).
+Where the record names an item spacing column with `items.resolution_m_field`,
+the finest published cell among the intersecting tiles is the mosaic cell used
+for ranking and shown in the choice. If any tile lacks a usable spacing, the
+collection declaration stands. The remaining facts are
+recency and the native datum. The probe calls the survivors in rank order. A
 survivor whose answer holds nothing - a call that raised, or a vector layer the
 slot's ingestion finds carrying zero features - is dropped and the next ranked
 row takes its turn, in the one walk every need shares (`fill.py::_probe`). A survivor whose server failed upstream
@@ -1014,6 +1018,10 @@ or a first frame after its start has no such account and passes.
 The bed is the engine's own list of topofiles, coarse to fine. The default deep surface
 is an ETOPO relief data link over the declared grid extent. GeoClaw extends that
 request by one level-1 cell and checks that the topofile set covers the same margin.
+The matched fine bed extends past its domain by Clawpack's `num_ghost`
+cells along each axis at the level forced by the matching flagregion
+(level 1 without one). The run can state `CLAW_NUM_GHOST`. Meshers without
+a bed halo use the domain bounds directly.
 The `Topography`
 composite on the wrapper takes the surfaces in that order, each a bed (a raster or
 a case layer on the run's `vertical_frame`; use `to_datum` where its zero differs), and states one

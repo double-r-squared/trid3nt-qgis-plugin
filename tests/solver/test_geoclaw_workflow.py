@@ -466,25 +466,28 @@ def _copalis_env(**run):
     return runtime_fill._Env(data={}, run={"extent": _COPALIS_EXTENT, **run}, mesh=mesh)
 
 
-def test_a_copalis_shaped_recipe_pads_its_bed_fetch_by_its_level_one_cell():
+@pytest.mark.parametrize("stated", [None, 3])
+def test_copalis_bed_reads_ghost_cells_at_the_forced_coastal_level(stated):
+    from clawpack.clawutil.data import ClawRunData
     from trid3nt.runtime import fill as runtime_fill
 
-    env = _copalis_env(num_cells=[38, 30])
-    cell = runtime_fill._mesh_m(env)
-    # 5 degrees over 38 columns is 0.1316 degree of longitude (9.9 km at 47 N); 4 degrees over 30 rows is 14.8 km.
-    assert cell == pytest.approx(4.0 / 30 * 111_320.0, rel=0.01)
-    west, south, east, north = runtime_fill._around(_COPALIS_DOMAIN, cell)
-    assert _COPALIS_DOMAIN[1] - south == pytest.approx(3.0 * cell / 111_320.0, rel=1e-6)
-    assert north - _COPALIS_DOMAIN[3] > 0.3 and _COPALIS_DOMAIN[0] - west > 0.3
+    env = _copalis_env(num_cells=[38, 30], domain=_COPALIS_DOMAIN)
+    assert runtime_fill._mesh_m(env) == pytest.approx(4 / 30 * 111_320, rel=0.01)
+    if stated is not None:
+        env.inputs["CLAW_NUM_GHOST"] = runtime_fill.Verdict(runtime_fill.ACCEPTED, stated)
+    ghosts = stated or ClawRunData("geoclaw", 2).clawdata.num_ghost
+    dx, dy = 5 / 38 * ghosts / 240, 4 / 30 * ghosts / 240
+    west, south, east, north = _COPALIS_DOMAIN
+    assert runtime_fill._around(_COPALIS_DOMAIN, env, _WORKFLOW.input("bed")) == pytest.approx(
+        [west - dx, south - dy, east + dx, north + dy])
 
 
-def test_a_recipe_whose_library_parameters_state_no_cell_pads_only_by_the_floor():
+def test_no_invented_margin_without_a_grid():
     from trid3nt.runtime import fill as runtime_fill
 
     env = _copalis_env()
     assert runtime_fill._mesh_m(env) is None
-    west, south, _east, _north = runtime_fill._around(_COPALIS_DOMAIN, None)
-    assert _COPALIS_DOMAIN[1] - south == pytest.approx(100.0 / 111_320.0)
+    assert runtime_fill._around(_COPALIS_DOMAIN, env, _WORKFLOW.input("bed")) == list(_COPALIS_DOMAIN)
 
 
 @pytest.mark.parametrize("mesher,build,cell", [

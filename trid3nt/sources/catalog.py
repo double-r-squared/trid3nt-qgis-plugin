@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 from pathlib import Path
 
@@ -126,7 +127,8 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
             from trid3nt_contracts.source_spec import SourceSpec
             spec = SourceSpec.model_validate_json(raw)
             try:
-                geometries, dates, *_ = cached_items(spec, area.bounds)
+                items = cached_items(spec, area.bounds)
+                geometries, dates = items[:2]
                 latest = max((date for geometry, date in (dates or []) if geometry.intersects(area)),
                              key=_date_order, default=None)
                 footprint = unary_union([geometry for geometry in geometries if geometry.intersects(area)])
@@ -134,11 +136,25 @@ def search(aoi, data_type: str, geometry: str = "", *, table: Path | None = None
                     "SELECT ST_Area(ST_Intersection(ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true), ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true))) / ST_Area(ST_Transform(ST_GeomFromText(?), 'EPSG:4326', 'EPSG:6933', always_xy := true))",
                     [footprint.wkt, area.wkt, area.wkt]).fetchone()[0]
                 row["latest"] = latest
+                if spec.items.resolution_m_field and len(items) == 4:
+                    cells = [_metres(item.get(spec.items.resolution_m_field))
+                             for geometry, item in zip(geometries, items[3]) if geometry.intersects(area)]
+                    # The mosaic takes the finest native cell of its tiles.
+                    if cells and None not in cells:
+                        row["resolution_m"] = min(cells)
             except Exception as exc:
                 logger.warning("%s item query failed: %s", spec.name, exc)
                 row["fraction"] = None
                 row["coverage_error"] = str(exc)
         return sorted(rows, key=lambda r: (r["fraction"] is None, -(r["fraction"] or 0)))
+
+
+def _metres(value):
+    try:
+        cell = float(str(value).strip().removesuffix("m"))
+    except ValueError:
+        return None
+    return cell if math.isfinite(cell) and cell > 0 else None
 
 
 def _query_items(spec, bounds):

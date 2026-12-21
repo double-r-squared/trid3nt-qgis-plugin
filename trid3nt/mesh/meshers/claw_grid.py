@@ -155,6 +155,34 @@ def _cell_m(build: Mapping[str, Any], bbox: Any) -> float | None:
     return max(grid.span_x_m / grid.ncol, grid.span_y_m / grid.nrow)
 
 
+def _bed_margin(recipe: Any, run: Mapping[str, Any], domain: Sequence[float]) -> tuple[float, float]:
+    """Ghost cells at the level forced over the fine topofile, in longitude and latitude."""
+    from clawpack.clawutil.data import ClawRunData
+    from trid3nt.inputs.extent import as_bbox, bbox_equivalent
+
+    def read(value: Any) -> Any:
+        return run.get(value) if isinstance(value, str) else value
+
+    extent = as_bbox(read(recipe.extent))
+    counts = read(recipe.build.get("num_cells"))
+    if extent is None or counts is None:
+        return 0.0, 0.0
+    grid = regular_grid(extent, *counts)
+    ratios = _ratios(read(recipe.build.get("refinement_ratios", ())))
+    levels = []
+    for op in recipe.ops:
+        if op.fn == "flagregion":
+            region = read(op.kwargs.get("extent"))
+            if bbox_equivalent(getattr(region, "bbox", region), domain):
+                levels.append(int(read(op.kwargs["minlevel"])))
+    level = max(levels, default=1)
+    ghosts = run.get("CLAW_NUM_GHOST")
+    if ghosts is None:
+        ghosts = ClawRunData("geoclaw", 2).clawdata.num_ghost
+    scale = ghosts / math.prod(ratios[:level - 1])
+    return grid.dlon * scale, grid.dlat * scale
+
+
 def _run(op: MeshOp, mesh: Mesh) -> Mesh:
     if op.fn != "flagregion":
         _refuse("MESH_OP_UNSUPPORTED",
@@ -274,5 +302,5 @@ CLAW_GRID = register_mesher(
         "refinement_ratios": ("MESH_RATIOS_UNSTATED", "one integer per finer level, applied to x, y and t"),
     },
     default_ops=(),
-    cell_m=_cell_m,
+    cell_m=_cell_m, bed_margin=_bed_margin,
 )

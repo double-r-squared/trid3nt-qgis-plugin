@@ -741,7 +741,7 @@ async def _need(env: _Env, decl: Input, data_class: str,
     lon, lat = _place(seed, explicit_point=explicit_point)
     opens = _opens(env, decl)
     dom = current_domain()
-    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env))
+    bbox = (_around(await _with_the_upstream_stem(env, decl, dom.bbox), env, decl)
             if dom is not None and dom.bbox else
             None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)))
     return Need(slot=label, data_class=data_class, lon=lon, lat=lat,
@@ -861,7 +861,7 @@ async def _ask_for(env: _Env, choice: SourceChoice,
     opens = _opens(env, decl)
     return _in_frame(env, decl, choice, filled(
         choice, decl.name.replace("_", " "),
-        _around(await _with_the_upstream_stem(env, decl, dom.bbox), _mesh_m(env)) if dom is not None and dom.bbox
+        _around(await _with_the_upstream_stem(env, decl, dom.bbox), env, decl) if dom is not None and dom.bbox
         else None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl)),
         Need(slot=decl.name, data_class=choice.data_class, lon=lon, lat=lat,
              opens=str(opens) if opens else None,
@@ -899,19 +899,27 @@ async def _searched_in(env: _Env, decl: Input) -> list[float] | None:
     """The box a need is asked in: the bound domain's box with its margin, else the stated point reached the row's span."""
     dom = current_domain()
     if dom is not None and dom.bbox:
-        return _around(dom.bbox, _mesh_m(env))
+        return _around(dom.bbox, env, decl)
     lon, lat = _place(await _seed(env, decl))
     return None if lon is None or lat is None else _about(lon, lat, _span_km(env, decl))
 
 
-def _around(bbox: Sequence[float], mesh_m: float | None) -> list[float]:
-    """The domain's box with a MARGIN, which is what a slot asks a source for.
+def _around(bbox: Sequence[float], env: _Env, decl: Input) -> list[float]:
+    """Extend a bed request by the halo its mesher reads, in each axis."""
+    from trid3nt.mesh.meshers import get_mesher
 
-    A surface stopping exactly at the edge leaves the edge nodes standing on nothing."""
-    west, south, east, north = (float(v) for v in bbox)
-    pad = max(3.0 * float(mesh_m or 0.0), 100.0) / METRES_PER_DEGREE
-    lon_pad = pad / max(math.cos(math.radians((south + north) / 2.0)), 0.1)
-    return [west - lon_pad, south - pad, east + lon_pad, north + pad]
+    west, south, east, north = bbox
+    if decl.slot is not BED:
+        pad = max(3.0 * float(_mesh_m(env) or 0.0), 100.0) / METRES_PER_DEGREE
+        lon_pad = pad / max(math.cos(math.radians((south + north) / 2.0)), 0.1)
+        return [west - lon_pad, south - pad, east + lon_pad, north + pad]
+
+    margin = get_mesher(env.mesh.mesher).bed_margin if env.mesh else None
+    if margin is None:
+        return list(bbox)
+    accepted = {key: verdict.value for key, verdict in env.inputs.items() if verdict.state == ACCEPTED}
+    dx, dy = margin(env.mesh, {**accepted, **env.run}, bbox)
+    return [west - dx, south - dy, east + dx, north + dy]
 
 
 def _about(lon: float, lat: float, span_km: float | None) -> list[float]:

@@ -348,6 +348,8 @@ class ItemSpec(ContractModel):
     tile_deg: float | None = Field(default=None, gt=0)
     #: The column of an item that names the file it links: a geopackage tile's raster URL, an arcgis item's package.
     link_field: str = ""
+    #: Published tile spacing in metres, optionally suffixed with m.
+    resolution_m_field: str = ""
 
     @model_validator(mode="after")
     def _validate_format_fields(self) -> "ItemSpec":

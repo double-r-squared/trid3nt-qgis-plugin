@@ -426,3 +426,27 @@ def test_a_scheme_listing_with_no_geopackage_or_cut_short_refuses(tmp_path, monk
     _scheme(tmp_path, monkeypatch, ['BlueTopo/_BlueTopo_Tile_Scheme/a.gpkg'], truncated='true')
     with pytest.raises(ValueError, match='truncated'):
         catalog._query_items(get_spec('noaa.ocs.bluetopo'), (-85.6, 30.0, -85.3, 30.1))
+
+
+@pytest.mark.parametrize("spacing,expected,shown", [
+    (["4m"], "noaa.ncei.cudem.one_9_arcsec", "4 m"),
+    (["4m", "2m"], "noaa.ocs.bluetopo", "2 m"),
+    (["unknown"], "noaa.ocs.bluetopo", "2 m"),
+])
+def test_bed_ranks_the_native_cell_of_intersecting_tiles(monkeypatch, spacing, expected, shown):
+    """Synthetic item responses at the Copalis coast."""
+    from shapely.geometry import box
+    from trid3nt.runtime.match import Need, match, sources_with_coverage
+    from trid3nt.sources import catalog
+
+    def items(spec, bounds):
+        raw = [{"Resolution": cell} for cell in spacing] if spec.items.resolution_m_field else [{}]
+        return [box(*bounds)] * len(raw), [], ["tile"] * len(raw), raw
+
+    monkeypatch.setattr(catalog, "cached_items", items)
+    rows = [(name, row) for name, row in sources_with_coverage()
+            if name in {"noaa.ocs.bluetopo", "noaa.ncei.cudem.one_9_arcsec"}]
+    choice = match(Need("bed", "bathymetry", aoi=(-124.195, 47.11, -124.155, 47.145),
+                        mesh_m=111320 * 4 / 30, frame="NAVD88"), rows)
+    assert choice.picked == expected
+    assert next(row.resolution for row in choice.rows if row.fetcher == "noaa.ocs.bluetopo") == shown
