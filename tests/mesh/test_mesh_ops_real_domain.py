@@ -130,3 +130,19 @@ def test_a_clean_op_lands_before_the_attach_ops_so_the_bed_is_painted_on_the_fin
     assert names.index("laplacian2") < names.index("set_bed")
     assert names.index("fix_mesh") < names.index("laplacian2")
     assert [op.fn for op in _coast(tmp_path).pipe("set_boundary_roles", open=_SOUTH_EDGE).recipe.ops][-1] == "set_boundary_roles"
+
+
+def test_fixed_source_is_an_interior_vertex_alongside_the_locked_rim(tmp_path):
+    import numpy as np
+    from trid3nt.mesh.shared.nodes import interior_nodes
+
+    source = [-71.50, 41.35]
+    recipe = replace(_coast(tmp_path).recipe, extent=_DOMAIN, build={"h0": _FINEST_M, "pfix": [source]})
+    mesh = om2d.build(recipe)
+    distance = np.linalg.norm(mesh.meta["lonlat"] - source, axis=1)
+    assert distance.min() < 1e-9
+    assert interior_nodes(mesh.cells, mesh.node_count)[distance.argmin()]
+    assert mesh.meta["probes"]["constrained_points"] > 1
+    with pytest.raises(MeshToolError) as refused:
+        om2d.build(replace(recipe, build={"h0": _FINEST_M, "pfix": [[0, 0]]}))
+    assert refused.value.error_code == "MESH_PFIX_INVALID"

@@ -143,6 +143,7 @@ def _build(recipe: Any, rundir: Path) -> Mesh:
         "h0": h0,
         "max_edge_length_m": _unbounded_m(domain.bbox),
         "seed": _SEED,
+        "pfix": recipe.build.get("pfix"),
         "pre_ops": [_staged(op, rundir, index, h0, notes)
                     for index, op in enumerate(pre)],
         "post_ops": [_staged(op, rundir, len(pre) + i, h0, notes)
@@ -706,7 +707,7 @@ def _has_area(points: Any, cells: Any) -> Any:
 
 
 def _conformal_probe(points_m: Any, pfix: Any, utm_epsg: int) -> dict[str, Any]:
-    """How far the mesh ended up from the outlines it was constrained to.
+    """How far the mesh ended up from its fixed points.
 
     Reported, never asserted; a build that constrained nothing reports nothing."""
     import numpy as np
@@ -724,7 +725,7 @@ def _conformal_probe(points_m: Any, pfix: Any, utm_epsg: int) -> dict[str, Any]:
             "breakline_offset_m": {
                 "max": float(distance.max()),
                 "median": float(np.median(distance)),
-                "measured": "distance from each constrained outline vertex to the "
+                "measured": "distance from each constrained point to the "
                             "nearest mesh node"}}
 
 
@@ -799,7 +800,7 @@ OM2D = register_mesher(
     default_ops=_DEFAULT_OPS,
     # Five in-container rebuilds from one config return one mesh (shoreline-cut coastal and feature-sized harbour domains);
     # the driver's seeding of the library's medial-axis tie-break makes it hold, else a sizing op drifts per process.
-    build_params=("h0",),
+    build_params=("h0", "pfix"),
     required_build={"h0": ("MESH_H0_REQUIRED", "OceanMesh Shoreline's h0 is the spacing in metres the shoreline is sampled at")},
     cell_m=lambda build, _bbox: float(build["h0"]) if build.get("h0") is not None else None,
     deterministic=True,

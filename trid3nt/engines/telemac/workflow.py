@@ -101,6 +101,21 @@ _MEASURES: Mapping[str, tuple[str, str, str]] = MappingProxyType({
     "dredge": (f"{_TELEMAC}.authoring.reference_surface.settle_dredge",
                "author", "derive")})
 
+
+def _interior_sources(domain: Any, points: Sequence[Any]) -> list[tuple[float, float]]:
+    """Only interior sources constrain generation. Placement checks every point on the accepted mesh."""
+    from shapely import contains_xy
+    from shapely.geometry import shape
+
+    from trid3nt.inputs.domain import Domain
+    from trid3nt.inputs.point import lonlat_of
+
+    if not isinstance(domain, Domain):
+        return []
+    polygon = shape(domain.geometry)
+    return [xy for xy in map(lonlat_of, points) if xy is not None and contains_xy(polygon, *xy)]
+
+
 #: The mesher's own clean passes every domain gets first. They change the TOPOLOGY, so they run ahead of the bed and roles
 #: (a renumbering after a primitive painted node values is refused). Smoothing is NOT among them: it folds elements beside
 #: a rim locked at one spacing, and the boundary walk meets the folded pair's unpaired edges as a second rim.
@@ -562,6 +577,11 @@ class TelemacWorkflow(Workflow):
         # A supplied mesh is already the run's mesh: its row's ingestion wrote the record the build would have.
         if "mesh" not in run:
             asked = await self._recipe(env, mesh, untaken)
+            if recipe is None and placed:
+                points = [await given(env, mark.point) for mark in placed]
+                fixed = _interior_sources(asked["extent"], points)
+                if fixed:
+                    asked["build"]["pfix"] = fixed
             await stage("mesh", build_declared_mesh,
                         mesh=asked,
                         name=await read(env, domain),

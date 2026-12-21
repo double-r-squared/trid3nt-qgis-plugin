@@ -108,7 +108,7 @@ def test_the_second_run_reuses_the_kept_mesh_and_says_which(built, tmp_path):
     assert any("RUN1" in note for note in run_notes.drain_notes(token))
 
 
-def _run_recipe(monkeypatch, bed: str, friction: float) -> dict:
+def _run_recipe(monkeypatch, bed: str, friction: float, release=None) -> dict:
     """The recipe the run hands its mesh stage, off a fill stating ``friction``."""
     from trid3nt.entries import CATALOGS
     from seated import resolve_params
@@ -128,6 +128,8 @@ def _run_recipe(monkeypatch, bed: str, friction: float) -> dict:
                  inputs=asyncio.run(resolve_params(value_inputs(workflow), {"h0": 40.0})))
     state.inputs["FRICTION_COEFFICIENT"] = Verdict(ACCEPTED, friction,
                                                    origin=Origin.USER)
+    if release is not None:
+        state.inputs["release"] = Verdict(ACCEPTED, release, origin=Origin.USER)
     env = production(state)
     env.run.update(domain=_cut(bed), bed=bed)
     with monkeypatch.context() as patch:
@@ -160,3 +162,15 @@ def test_a_mesh_built_by_other_code_is_a_new_key(tmp_path, monkeypatch):
     assert mesh_step.mesh_key(_recipe(bed)) == key
     monkeypatch.setattr(mesh_step, "_mesh_code", lambda: "another digest")
     assert mesh_step.mesh_key(_recipe(bed)) != key
+
+
+def test_default_mesh_keeps_interior_sources_in_the_recipe_key(monkeypatch, tmp_path):
+    from trid3nt.inputs.point import Point
+
+    bed = _file(tmp_path, "bed.tif", b"elevations")
+    first = _run_recipe(monkeypatch, bed, 33.0, Point(0.5, 0.2))
+    second = _run_recipe(monkeypatch, bed, 33.0, Point(0.7, 0.2))
+    assert first["build"]["pfix"] == [(0.5, 0.2)]
+    assert mesh_step.mesh_key(first) != mesh_step.mesh_key(second)
+    for place in (None, Point(0.5, 0.5), Point(0.5, 0.8)):
+        assert "pfix" not in _run_recipe(monkeypatch, bed, 33.0, place)["build"]

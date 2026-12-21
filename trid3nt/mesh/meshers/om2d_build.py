@@ -381,9 +381,18 @@ class _Build:
         """The domain ``generate_mesh`` cuts from."""
         return self.sdf
 
-    def pfix(self) -> np.ndarray:
-        """The rim vertices DistMesh locks."""
-        return self.rim
+    def pfix(self, points) -> np.ndarray:
+        """DistMesh locks the rim and any stated interior points."""
+        if points is None:
+            return self.rim
+        message = "pfix takes longitude/latitude pairs inside the domain."
+        try:
+            fixed = np.asarray(points, dtype=float)
+        except (ValueError, TypeError) as exc:
+            raise MeshToolError("MESH_PFIX_INVALID", message) from exc
+        if fixed.ndim != 2 or fixed.shape[1] != 2 or not contains_xy(self.sdf.union, *fixed.T).all():
+            raise MeshToolError("MESH_PFIX_INVALID", message)
+        return np.vstack((self.rim, np.unique(fixed, axis=0)))
 
 
 def set_region_size(build: _Build, geometry: str, edge_length_m: float) -> None:
@@ -622,7 +631,7 @@ def op_build(cfg: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
         build.active.append(name)
 
     edge_length = build.edge_length()
-    pfix = build.pfix()
+    pfix = build.pfix(cfg.get("pfix"))
     points, cells = _typed(*om.generate_mesh(
         build.domain(), edge_length, bbox=build.bbox,
         seed=int(cfg.get("seed", 0)),

@@ -103,7 +103,8 @@ async def build_mesh(
             rectangle.
         build: the mesher backend's own constructor kwargs, stated verbatim
             under its parameter names, the library's own defaults standing
-            for any left out - h0 (metres, no default) for om2d,
+            for any left out - h0 (metres, no default) and optional pfix
+            (interior longitude/latitude pairs held fixed) for om2d,
             maximum_area (m2) / angle / nodes / additional_args for triangle
             and voronoi, delr / delc (metres, no default) / xoff / yoff /
             angrot for gridgen, num_cells (two cell counts, no default) and

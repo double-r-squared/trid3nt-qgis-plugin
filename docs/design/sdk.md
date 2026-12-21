@@ -742,4 +742,10 @@ The bathymetric-gradient operation filters the supplied DEM at its full extent;
 generation uses OceanMesh's iteration default.
 The default TELEMAC mesh grades the feature sizing field after sizing the rim,
 so the transition from the constrained outline into the interior remains graded.
+For a point source inside the domain, the default TELEMAC mesh includes its
+stated coordinates in OceanMesh's `pfix` alongside the constrained rim. The
+recipe records these interior longitude/latitude pairs in `build.pfix`, so
+changing the source location changes the mesh key. A supplied mesh or explicit
+mesh recipe keeps its own constraints. The accepted mesh must still pass the
+nearest-node wetness and interior checks.
 Its `.pipe(...)` calls declare the operations in the mesh program.
