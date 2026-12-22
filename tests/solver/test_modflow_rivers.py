@@ -290,13 +290,19 @@ def test_a_drain_line_inside_the_river_writes_no_drain_where_the_river_is_placed
     assert validate_authored_simulation(rundir) == {"rc": 0}
 
 
-def test_a_river_no_cell_of_which_shows_a_stage_writes_no_riv_package(staged_beside, tmp_path):  # noqa: F811
+@pytest.mark.parametrize("required", [False, True])
+def test_a_river_without_a_measurable_stage_refuses_only_when_required(staged_beside, tmp_path, required):  # noqa: F811
     mesh = _mesh(tmp_path)
     ragged = _levels(tmp_path, [7.5, 9.0, 8.0, 12.0, 9.0, 10.0], [7.0, 7.5, 8.5, 8.0, 12.0, 11.0])
-    sheet = _fill({"Rivers": {"geometry": "where", "layer": 1, "stage": {"surface": "bed"},
+    sheet = _fill({"Rivers": {"required": required, "geometry": "where", "layer": 1, "stage": {"surface": "bed"},
                               "conductance": {"leakance": 0.1}, "rbot": 2.0}}, where=_MIDDLE_ROW, bed=ragged)
     rundir = _rundir(sheet, mesh, tmp_path)
 
+    if required:
+        with pytest.raises(ModflowError, match="RIV places no cells") as caught:
+            serialize(sheet, rundir, mesh)
+        assert caught.value.error_code == "MODFLOW_STRESS_OUTSIDE"
+        return
     assert "gwf.riv" not in serialize(sheet, rundir, mesh)["written"]
     assert validate_authored_simulation(rundir) == {"rc": 0}
 

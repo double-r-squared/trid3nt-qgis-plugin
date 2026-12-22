@@ -39,14 +39,18 @@ def _refuse(code: str, message: str) -> None:
 
 
 def _records(path: Path) -> list[str]:
-    """One name file's referenced filenames - the second token of every record line.
+    """One name file's referenced filenames, excluding model and simulation options.
 
     Timing, models, solution groups and packages are all ``FTYPE FNAME [PNAME]``.
     """
     found: list[str] = []
+    options = False
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         tokens = line.split()
-        if not tokens or tokens[0] in ("BEGIN", "END") or tokens[0].startswith("#"):
+        if tokens and tokens[0].upper() in ("BEGIN", "END"):
+            options = [token.upper() for token in tokens[:2]] == ["BEGIN", "OPTIONS"]
+            continue
+        if options or not tokens or tokens[0].startswith("#"):
             continue
         if len(tokens) >= 2:
             found.append(tokens[1])

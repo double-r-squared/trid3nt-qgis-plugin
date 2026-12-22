@@ -1,0 +1,55 @@
+model: mf6_gwf
+values:
+  domain: {find: {data_class: hydrography, kind: basin}}
+  bed: {find: {data_class: terrain}}
+  thickness: {find: {data_class: aquifer property, of: aquifer_saturated_thickness}}
+  conductivity:
+    layered_conductivity:
+    - {find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}, fetch: {source: 1}}
+    - {find: {data_class: aquifer property, of: aquifer_layer_elevation}, fetch: {source: 1}}
+  water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
+  observe: {find: {data_class: groundwater level, geometry: point}}
+  maximum_area:
+    value: 6000.0
+    reason: The Des Moines USGS model has 121.92 m cells (usgs.des_moines_mf6.thickness). The 6000 m2 Des Moines mesh resolves more than two triangles per source cell on average.
+  mesh: {template: triangles}
+  DISV_LENGTH_UNITS: meters
+  TDIS_TIME_UNITS: days
+  NAM_SAVE_FLOWS: {value: true, reason: Save package fluxes for both states in the cell budget as in ex-gwf-hani.}
+  OC_HEAD_FILERECORD: gwf.hds
+  OC_BUDGET_FILERECORD: gwf.cbc
+  OC_SAVERECORD: [[HEAD, ALL], [BUDGET, ALL]]
+  Aquifer: {thickness: {ref: thickness}, conductivity: {ref: conductivity}, water_table: {ref: water_table}}
+  Periods:
+    value: [[1.0, 1, 1.0], [1.0, 1, 1.0]]
+    reason: Two steady solves without storage repeat the gallery's unit period for the reference and withdrawal states.
+  ConstantHead:
+    value: {geometry: {cells: edge}, layer: 1, head: {cells: start}}
+    reason: The perimeter holds the starting potentiometric surface fixed for both solves as a far-field boundary.
+  Wells:
+    value: {geometry: {ref: well}, required: true, layer: 1, rate: {series_name: pumping}}
+    reason: The WEL point represents the stated pumping site in the single aquifer layer.
+  TimeSeries:
+    value: {package: WEL, names: [pumping], rows: [[0, 0], [1, 1], [2, 1]], interpolation: STEPWISE, sfac: {ref: well_rate}}
+    reason: The WEL series switches from zero to the stated signed rate at the period boundary (ex-gwf-fhb time series).
+  OC_PRINTRECORD: [[BUDGET, ALL]]
+  NPF_ICELLTYPE: {value: 0, reason: ex-gwf-hani holds transmissivity fixed in a confined layer.}
+  NPF_SAVE_SPECIFIC_DISCHARGE: {value: true, reason: ex-gwf-hani resolves flow direction around the well.}
+  NPF_XT3DOPTIONS: {value: XT3D, reason: The ex-gwf-hanix formulation resolves off-axis flow on nonorthogonal triangles.}
+  IMS_LINEAR_ACCELERATION: {value: BICGSTAB, reason: ex-gwf-hani uses BICGSTAB for the XT3D system.}
+  IMS_OUTER_DVCLOSE: {value: 1.0e-9, reason: ex-gwf-hani resolves small head differences between the two states.}
+  IMS_INNER_DVCLOSE: {value: 1.0e-9, reason: ex-gwf-hani matches the inner and outer head tolerances.}
+  review_title: Review confined flow and the pumping well
+outputs:
+  reads: [{chart: {mass_balance: {}}}, {chart: {series: [HEAD, {at: {ref: observe}}]}}]
+  captions: {mass_balance: pumping and boundary water budget, HEAD: reference and pumped heads at monitoring wells}
+search:
+  summary: Steady pumping well drawdown in a confined aquifer with fixed perimeter heads.
+  routing: State an interior well and negative well_rate in m3/day. Use a domain extending beyond the cone of depression. The first MODFLOW 6 head minus the second is drawdown in metres. For directional conductivity state NPF_K22 and NPF_ANGLE1 alongside the primary conductivity.
+  not_for: transient pumping tests, stream depletion or particle capture zones
+  returns: Reference and pumped head and specific discharge layers, monitoring well head chart and water budget.
+  queries:
+  - map the cone of depression around a pumping well
+  - how far does pumping draw down a confined aquifer
+  - compare groundwater heads before and after pumping
+  - well drawdown in an anisotropic aquifer

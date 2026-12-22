@@ -42,7 +42,7 @@ def _entrypoint():
 def test_the_engine_holds_its_registry_rows():
     assert SWMM_SOLVER_NAME in LOCAL_SOLVER_SPEC_REGISTRY
     assert resolve_engine("swmm") == "swmm"
-    assert engine_paths("swmm") == ("workers/swmm/", "trid3nt/engines/swmm/")
+    assert engine_paths("swmm") == ("workers/swmm/", "trid3nt/engines/swmm/", "trid3nt/templates/swmm/")
 
 
 def test_the_spec_is_local_docker_with_network_none():

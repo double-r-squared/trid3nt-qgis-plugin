@@ -264,14 +264,15 @@ def test_an_engine_with_no_estimate_is_not_held_to_the_budget(tmp_path):
     assert _edge_m(mesh) == pytest.approx(5.0, rel=0.1)
 
 
-@pytest.mark.parametrize("template,name", [
-    ("modflow_water_table", "maximum_area"), ("modflow_plume", "maximum_area"),
-    ("geoclaw_storm_surge", "num_cells"), ("geoclaw_tsunami_inundation", "num_cells")])
-def test_a_template_seats_the_library_parameter_its_mesh_ask_names_with_no_default_of_its_own(template, name):
+@pytest.mark.parametrize("template,name,default", [
+    ("modflow_water_table", "maximum_area", 6000.0), ("modflow_plume", "maximum_area", 6000.0),
+    ("modflow_pumping_drawdown", "maximum_area", 6000.0), ("modflow_streamflow_depletion", "maximum_area", 6000.0),
+    ("geoclaw_storm_surge", "num_cells", None), ("geoclaw_tsunami_inundation", "num_cells", None)])
+def test_templates_expose_the_mesh_parameter_and_its_declared_default(template, name, default):
     from trid3nt import templates
 
     row = templates.get(template).fn.workflow.input(name)
-    assert row.name == name and row.default is None and row.stated_only
+    assert row.name == name and row.default == default and row.stated_only
 
 
 def test_no_template_or_workflow_still_names_the_removed_resolution_inputs():

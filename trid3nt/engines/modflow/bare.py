@@ -43,6 +43,7 @@ VOCABULARY: Mapping[str, str] = MappingProxyType({
     "layered_conductivity": "trid3nt.inputs",
     "mass_balance": "trid3nt.runtime.primitives",
     "series": "trid3nt.runtime.primitives",
+    "series_name": "trid3nt.engines.modflow.modules.module",
 })
 
 

@@ -58,13 +58,37 @@ A structured example reaches the DISV through `gridgen` with no ops: `build` sta
 `delr` and `delc` (a number or one width per column and row) with `xoff` and `yoff`,
 and both are required: StructuredGrid has no value for either, so a gridgen recipe
 without them refuses (`MESH_EDGE_UNSTATED`). Triangle's `maximum_area` (m2) and `angle`
-stand at the library's own defaults (no area limit, 20 degrees) unless stated, so a
-`triangles` mesh over a polygon states `maximum_area` to be finer than the outline. The grid's display face is a `.2dm` of four-node
+are library parameters. Triangle has no default area bound. Every MODFLOW template
+using `triangles` states an overridable `maximum_area` of 6000 m2, less than half a
+121.92 m square USGS Des Moines model cell. The angle retains its library default. The grid's display face is a `.2dm` of four-node
 elements (`E4Q`), which the accepted-mesh reader returns as `(M, 4)` cells in the
 mesher's row-major order; a mixed file refuses. A package's stress composite takes one
 statement or a list of them, so one package places different cells, layers and values
 (wells at different cells on different layers) under one bound. ex-gwf-twri01 so
 authored equals its DIS reference bitwise.
+
+## Pumping comparisons
+
+`modflow_pumping_drawdown` adapts [ex-gwf-hani](https://github.com/MODFLOW-ORG/modflow6-examples/blob/master/scripts/ex-gwf-hani.py)
+to a confined DISV layer with XT3D. The primary conductivity comes from the aquifer.
+State `NPF_K22` and `NPF_ANGLE1` for directional conductivity. Drawdown in metres
+is the first HEAD frame minus the second.
+
+`modflow_streamflow_depletion` adapts the single-well perturbation in
+[ex-gwf-capture](https://github.com/MODFLOW-ORG/modflow6-examples/blob/master/scripts/ex-gwf-capture.py)
+to a convertible layer with recharge and NHD river areas. State `river_bottom`
+(elevation in metres or a depth below stage) and `river_leakance` (1/day).
+The water budget reports net RIV inflow. Subtract the first value from the
+second for depletion in m3/day at the proposed well. This measures aggregate
+exchange for the mapped river cells. It does not route discharge downstream.
+
+Both templates require an interior `well` and a signed `well_rate` in m3/day
+(negative for withdrawal). Choose a perimeter far enough away to hold its
+starting heads fixed. The two unit periods are steady scenarios without storage.
+A STEPWISE WEL time series uses the stated rate as its SFAC and switches from
+zero to full pumping at the period boundary. A required stress needs geometry
+and at least one placed cell. The name-file check excludes OPTIONS records
+such as NEWTON UNDER_RELAXATION from package filenames.
 
 ## The authoring
 

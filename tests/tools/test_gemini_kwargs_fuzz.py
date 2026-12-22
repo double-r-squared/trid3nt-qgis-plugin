@@ -267,7 +267,7 @@ def test_dispatch_surface_has_its_declared_tools_and_entries() -> None:
     assert {"search", "pick", "help"} <= set(TOOL_REGISTRY)
     from trid3nt import qgis_headless
 
-    assert sum(map(len, CATALOGS.values())) == 195 + len(qgis_headless.registry()["algorithms"])
+    assert sum(map(len, CATALOGS.values())) == 199 + len(qgis_headless.registry()["algorithms"])
 
 
 

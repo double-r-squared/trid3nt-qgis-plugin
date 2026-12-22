@@ -346,7 +346,7 @@ def test_every_registered_template_carries_the_moment_and_the_beds_frame():
 
     templates = [tool.fn.workflow for tool in TEMPLATE_ENTRIES.values()
                  if hasattr(tool.fn, "workflow") and not getattr(tool.fn.workflow, "bare", False)]
-    assert len(templates) == 21
+    assert len(templates) == 23
     for workflow in templates:
         over_a_run = any(row.slot is RUN for row in workflow.inputs)
         wanted = {"event_time"} if over_a_run else {"event_time", "vertical_frame"}

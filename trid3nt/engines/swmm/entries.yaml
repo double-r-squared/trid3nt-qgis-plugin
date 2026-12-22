@@ -1,0 +1,10 @@
+swmm:
+  summary: Run an existing EPA SWMM stormwater network in its native format.
+  routing: Supply an inp file with its own rainfall and routing. Override OPTIONS and REPORT keywords by name.
+  returns: The SWMM binary result and report of the checked network.
+  queries:
+  - run my existing SWMM inp file
+  - solve a native EPA stormwater model with its own rainfall
+  - change the SWMM report step and run my sewer model
+  - run a bare SWMM network
+  - check my native SWMM input deck

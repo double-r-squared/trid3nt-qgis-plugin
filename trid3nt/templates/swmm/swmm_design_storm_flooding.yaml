@@ -1,0 +1,29 @@
+model: swmm
+values:
+  DesignStorm:
+    inp: {ref: inp}
+    epsg: {ref: epsg}
+    pattern_gage: {ref: pattern_gage}
+    depth_inches: {ref: depth_inches}
+    longitude: {ref: longitude}
+    latitude: {ref: latitude}
+    return_period_years: {ref: return_period_years}
+    source: lookup_precip_return_period
+outputs:
+  captions:
+    flooding: Node flooding volume and hours
+    runoff: Runoff hydrograph
+    outflow: Outfall hydrograph
+search:
+  summary: Map node flooding from a design storm on a supplied EPA SWMM drainage network.
+  routing: State inp, its coordinate epsg and pattern_gage, the rain gage holding the published temporal pattern in the deck.
+    Apply that pattern to every subcatchment at the NOAA Atlas 14 depth for longitude, latitude and return_period_years,
+    or state depth_inches. The pattern sets the duration.
+  not_for: delineating a new network, overland inundation depth or observed rainfall replay
+  returns: Flood volume and hours at each node, with system runoff and outfall flow hydrographs.
+  queries:
+  - which SWMM nodes flood in the 100 year design storm
+  - map sewer flooding volume and hours on my inp network
+  - test my storm drains with NOAA Atlas 14 design rainfall
+  - plot runoff and outfall hydrographs for a design storm
+  - where will manholes overflow in a design storm

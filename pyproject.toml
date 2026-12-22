@@ -141,6 +141,7 @@ dependencies = [
     # not a container leg (the worker holds only the EPANET binary). six is its
     # undeclared import in 1.5.0.
     "wntr==1.5.0",
+    "swmm-toolkit==0.17.0",
     "six==1.17.0",
     # The libraries below own a protocol family, so a fetch row names WHAT to
     # fetch and the library holds HOW.
@@ -215,6 +216,8 @@ trid3nt = [
     "engines/telemac/authoring/engine_scripts/*.py",
     "templates/*/*.yaml",
     "engines/*/entries.yaml",
+    "engines/swmm/modules/module_bounds.json",
+    "engines/swmm/modules/module_input/swmm.json",
     "assist/inventory_rows.yaml",
     "qgis_headless/registry.json",
 ]

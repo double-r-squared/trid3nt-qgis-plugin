@@ -15,7 +15,8 @@ from trid3nt.entry_rows import FILE_TEMPLATES
 from trid3nt.templates import _interface, document, source
 from trid3nt_contracts.template_file import TemplateFile
 
-_NAMES = ("telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
+_NAMES = ("modflow_pumping_drawdown", "modflow_streamflow_depletion",
+          "swmm_design_storm_flooding", "telemac_rain_on_grid", "modflow_water_table", "telemac_dye_release", "telemac_sediment_plume",
           "telemac_micropollutant_release", "telemac_bed_scour", "telemac_eutrophication", "telemac_channel_dredging",
           "telemac_rain_on_soil", "telemac_do_sag", "telemac_oil_spill", "telemac_water_temperature", "telemac_ice_cover",
           "artemis_harbor_agitation", "tomawac_nearshore_waves", "tomawac_wave_driven_currents", "telemac3d_stratified_flow",

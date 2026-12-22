@@ -479,6 +479,9 @@ def _stressed(sheet: Any, groups: dict[str, dict[str, Any]], *, nlay: int, point
             else:
                 found = place_stress(statement, points=points, cells=cells, utm_epsg=utm_epsg, nlay=nlay, frame=frame,
                                      active=active, start=start)
+            if statement.get("required") and not found:
+                raise ModflowError(f"{prefix} places no cells. Supply overlapping geometry and measured values.",
+                                   error_code="MODFLOW_STRESS_OUTSIDE")
             if prefix == "DRN" and rivered:
                 kept = [item for item in found if item[0] not in rivered]
                 dropped, found = dropped + len(found) - len(kept), kept
@@ -578,7 +581,7 @@ def _river_note(counts: list[dict[str, int]], dropped: int) -> None:
         + (f", else for {sloped} cell(s) the median of the pixels in a window of the nearest river flowline's slope times the cell's length "
            f"plus the DEM's value step ({max(item['step'] for item in counts):g} m model length)" if (sloped := sum(item["sloped"] for item in counts)) else "")
         + (f"; {sum(left.values())} cell(s) the river overlaps are not placed ("
-           + ", ".join(f"{number} {reason}" for reason, number in left.items() if number) + ") and keep their drain" if any(left.values()) else "")
+           + ", ".join(f"{number} {reason}" for reason, number in left.items() if number) + ")" if any(left.values()) else "")
         + (f"; {dropped} drain row(s) in river cells are dropped, the river exchanging there" if dropped else "") + ".")
 
 

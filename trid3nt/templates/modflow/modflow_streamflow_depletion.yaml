@@ -1,0 +1,68 @@
+model: mf6_gwf
+values:
+  domain: {find: {data_class: hydrography, kind: basin}}
+  bed: {find: {data_class: terrain}}
+  streams: {find: {data_class: hydrography, of: flowline network, geometry: polyline}}
+  river_areas: {find: {data_class: hydrography, of: river areas, geometry: polygon}}
+  thickness: {find: {data_class: aquifer property, of: aquifer_saturated_thickness}}
+  conductivity:
+    layered_conductivity:
+    - {find: {data_class: aquifer property, of: aquifer_hydraulic_conductivity}, fetch: {source: 1}}
+    - {find: {data_class: aquifer property, of: aquifer_layer_elevation}, fetch: {source: 1}}
+  water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
+  recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
+  observe: {find: {data_class: groundwater level, geometry: point}}
+  maximum_area:
+    value: 6000.0
+    reason: The Des Moines USGS model has 121.92 m cells (usgs.des_moines_mf6.thickness). The 6000 m2 Des Moines mesh resolves more than two triangles per source cell on average.
+  mesh: {template: triangles}
+  DISV_LENGTH_UNITS: meters
+  TDIS_TIME_UNITS: days
+  NAM_SAVE_FLOWS: {value: true, reason: Save package fluxes for both states in the cell budget as in ex-gwf-hani.}
+  OC_HEAD_FILERECORD: gwf.hds
+  OC_BUDGET_FILERECORD: gwf.cbc
+  OC_SAVERECORD: [[HEAD, ALL], [BUDGET, ALL]]
+  Aquifer: {thickness: {ref: thickness}, conductivity: {ref: conductivity}, water_table: {ref: water_table}}
+  Periods:
+    value: [[1.0, 1, 1.0], [1.0, 1, 1.0]]
+    reason: Two steady solves without storage repeat the gallery's unit period for the reference and withdrawal states.
+  ConstantHead:
+    value: {geometry: {cells: edge}, layer: 1, head: {cells: start}}
+    reason: The perimeter holds the starting potentiometric surface fixed for both solves as a far-field boundary.
+  Wells:
+    value: {geometry: {ref: well}, required: true, layer: 1, rate: {series_name: pumping}}
+    reason: The WEL point represents the stated pumping site in the single aquifer layer.
+  TimeSeries:
+    value: {package: WEL, names: [pumping], rows: [[0, 0], [1, 1], [2, 1]], interpolation: STEPWISE, sfac: {ref: well_rate}}
+    reason: The WEL series switches from zero to the stated signed rate at the period boundary (ex-gwf-fhb time series).
+  OC_PRINTRECORD: [[BUDGET, ALL]]
+  Recharge: {geometry: {ref: domain}, layer: 1, rate: {ref: recharge}}
+  NPF_ICELLTYPE: {value: 1, reason: ex-gwf-capture uses a convertible aquifer for river capture.}
+  NAM_NEWTONOPTIONS: {value: NEWTON UNDER_RELAXATION, reason: ex-gwf-capture uses Newton with under-relaxation for convertible cells.}
+  IMS_LINEAR_ACCELERATION: {value: BICGSTAB, reason: The Newton system is asymmetric (ex-gwf-capture).}
+  IMS_OUTER_DVCLOSE: {value: 1.0e-8, reason: ex-gwf-capture resolves small changes in river flux with ten times its inner head tolerance.}
+  IMS_INNER_DVCLOSE: {value: 1.0e-9, reason: ex-gwf-capture inner head tolerance for the perturbation solve.}
+  Rivers:
+    value:
+      required: true
+      geometry: {ref: river_areas}
+      flowlines: {ref: streams}
+      layer: 1
+      stage: {surface: {ref: bed}}
+      conductance: {leakance: {ref: river_leakance}}
+      rbot: {ref: river_bottom}
+    reason: Adapt ex-gwf-capture RIV stage, bed elevation and conductance to terrain over NHD river polygons and leakance times wetted area.
+  review_title: Review the withdrawal, recharge and river connection
+outputs:
+  reads: [{chart: {mass_balance: {}}}, {chart: {series: [HEAD, {at: {ref: observe}}]}}]
+  captions: {mass_balance: river exchange and water budget, HEAD: reference and pumped heads at monitoring wells}
+search:
+  summary: Streamflow depletion by a pumping well beside a mapped river.
+  routing: Compare steady MODFLOW 6 river exchange before and during pumping. State an interior well and negative well_rate in m3/day, river_bottom (elevation or depth mapping in m) and river_leakance (1/day). Requires a river polygon with measurable stage. Use a distant perimeter. The second net RIV inflow minus the first is streamflow depletion in m3/day.
+  not_for: routed stream hydrographs, a capture zone or an API sweep over potential wells
+  returns: Two head frames, monitoring well chart and water budget chart including net RIV and WEL.
+  queries:
+  - how much streamflow does pumping this well deplete
+  - estimate river capture by a groundwater withdrawal
+  - compare river aquifer exchange with and without pumping
+  - how much baseflow is lost to the pumping well

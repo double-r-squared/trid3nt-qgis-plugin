@@ -26,6 +26,11 @@ __all__ = ["ModflowModule", "module_input_dir", "periods"]
 _AUX = ("concentration", "CONCENTRATION", "M/L3")
 
 
+def series_name(name: str) -> dict[str, str]:
+    """Reference a package time series in a stress column."""
+    return {"series": name}
+
+
 def _stress(name: str, package: str, dimensions: Mapping[str, str], *, carries: bool = False, moves: bool = False):
     columns = tuple(dimensions)
 
@@ -46,6 +51,9 @@ def _stress(name: str, package: str, dimensions: Mapping[str, str], *, carries: 
             raise ModflowError(
                 f"{name} takes a mapping of geometry, layer and {', '.join(columns)}, or a list of them; "
                 f"got {value!r}.", error_code="MODFLOW_STRESS_UNSTATED")
+        if value.get("required") and value.get("geometry") is None:
+            raise ModflowError(f"{name} needs geometry. State its location inside the domain.",
+                               error_code="MODFLOW_STRESS_UNSTATED")
         if value.get("geometry") is None or value.get("unless"):
             return {}, {}
         for argument in ("layer", *columns):
@@ -68,6 +76,7 @@ def _stress(name: str, package: str, dimensions: Mapping[str, str], *, carries: 
                 error_code="MODFLOW_STRESS_UNSTATED")
         return {f"{package}_STRESS_PERIOD_DATA": {
             "stress": package, "composite": name, "geometry": value["geometry"],
+            **({"required": True} if value.get("required") else {}),
             "values": {column: _named(value[column], run) for column in taken},
             "dimensions": dict(taken), "layer": layer, **({"name": _given(value, name)} if moves else {}),
             **({"flowlines": value["flowlines"]} if value.get("flowlines") is not None else {})},
@@ -75,7 +84,7 @@ def _stress(name: str, package: str, dimensions: Mapping[str, str], *, carries: 
 
     expand.__doc__ = (
         f"The {package} package's cells a geometry places: {name}(geometry, layer, "
-        f"{', '.join(columns)}{f', [{_AUX[0]}]' if carries else ''}{', [name]' if moves else ''}), or a list of such statements; a geometry reading nothing states nothing."
+        f"{', '.join(columns)}{f', [{_AUX[0]}]' if carries else ''}{', [name]' if moves else ''}), or a list of such statements. Set required=True to refuse missing geometry or an empty placement."
         + (f"\n\n    name is what WaterMover calls each cell row this statement places; the {package} package gives water to the mover, never takes it." if moves else "")
         + "\n\n    unless names an input of the run: a statement whose unless reads a value states no cells, so the geometry is free for another package."
         + ("\n\n    conductance may be {\"leakance\": N} (1 per the model's time unit): the geometry's polygons are then the river, "
@@ -726,6 +735,9 @@ def _series(value: Any, *, run: Mapping[str, Any] | None = None) -> tuple[Mappin
     _unknown(value, "TimeSeries", ("package", "names", "rows", "units", "interpolation", "sfac"))
     if not value:
         return {}, {}
+    if "sfac" in value and value["sfac"] is None:
+        raise ModflowError("TimeSeries needs its stated sfac. Supply the signed scale for the series.",
+                           error_code="MODFLOW_STRESS_UNSTATED")
     package, names = value.get("package"), value.get("names")
     if not isinstance(package, str) or not package.strip():
         raise ModflowError("TimeSeries package is the prefix of the package the series feeds (CHD, CSUB ...).",

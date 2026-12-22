@@ -406,7 +406,7 @@ GWF.composites(reads={"MultiAquiferWells": ("geometry", *(name for name in _MAW 
               MultiAquiferWells=_wells)
 GWF.composites(reads={"UnsaturatedZone": ("geometry", *_UZF, *_UZF_ET)}, UnsaturatedZone=_uzf)
 GWF.composites(reads={"Interbeds": ("geometry", *_INTERBED, *_INTERBED_DELAY)}, Interbeds=_interbeds)
-GWF.composites(reads={"TimeSeries": ("rows",)}, TimeSeries=_series)
+GWF.composites(reads={"TimeSeries": ("rows", "sfac")}, TimeSeries=_series)
 GWF.composites(reads={"Observations": ("at", "to_at")}, Observations=_observations)
 GWF.composites(reads={"Aquifer": (*_AQUIFER, "surfaces")}, Aquifer=_aquifer)
 # Which coupled body each coupling composite states, by module word: the one statement the registration and the run's bodies both read.

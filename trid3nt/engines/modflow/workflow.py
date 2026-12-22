@@ -340,8 +340,19 @@ class ModflowWorkflow(Workflow):
     solve_step = "solve"
     moment = EVENT_TIME.name
 
-    def __init__(self, *, coerce: Sequence[Any] = (), **declared: Any) -> None:
-        super().__init__(coerce=(*coerce, event_time()), **declared)
+    def __init__(self, *, inputs: Sequence[Input], coerce: Sequence[Any] = (), **declared: Any) -> None:
+        required = set()
+        for key, value in declared["template"].STEERING.ASSERTED.items():
+            for item in value if isinstance(value, (tuple, list)) else [value]:
+                if not isinstance(item, Mapping):
+                    continue
+                if key == "TimeSeries" and isinstance(item.get("sfac"), str):
+                    required.add(item["sfac"])
+                if item.get("required") and isinstance(item.get("geometry"), str):
+                    required.add(item["geometry"])
+        inputs = tuple(replace(row, stated_only=False, empty_allowed=False) if row.name in required else row
+                       for row in inputs)
+        super().__init__(inputs=inputs, coerce=(*coerce, event_time()), **declared)
 
     @property
     def steering(self) -> type:

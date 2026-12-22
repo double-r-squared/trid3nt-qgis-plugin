@@ -2,7 +2,7 @@
 
 # Templates
 
-34 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
+38 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
 
 ## [`artemis`](artemis.md)
 
@@ -58,6 +58,18 @@ Where a DISSOLVED RELEASE goes in an unconfined aquifer - a conservative solute 
 
 Module `gwf`.
 
+## [`modflow_pumping_drawdown`](modflow_pumping_drawdown.md)
+
+Steady pumping well drawdown in a confined aquifer with fixed perimeter heads.
+
+Module `gwf`.
+
+## [`modflow_streamflow_depletion`](modflow_streamflow_depletion.md)
+
+Streamflow depletion by a pumping well beside a mapped river.
+
+Module `gwf`.
+
 ## [`modflow_water_table`](modflow_water_table.md)
 
 The STEADY WATER TABLE of an unconfined aquifer under recharge, drained by its streams, with an optional pumping well.
@@ -93,6 +105,18 @@ Module `pestpp`.
 Build a PEST++ control file from scratch.
 
 Module `pestpp`.
+
+## [`swmm`](swmm.md)
+
+Run an existing EPA SWMM stormwater network in its native format.
+
+Module `swmm`.
+
+## [`swmm_design_storm_flooding`](swmm_design_storm_flooding.md)
+
+Map node flooding from a design storm on a supplied EPA SWMM drainage network.
+
+Module `swmm`.
 
 ## [`telemac2d`](telemac2d.md)
 

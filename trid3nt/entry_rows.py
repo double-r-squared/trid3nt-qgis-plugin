@@ -21,6 +21,7 @@ DECLARED = {
     "geoclaw": "trid3nt.engines.geoclaw.bare",
     "openquake": "trid3nt.engines.openquake.bare",
     "epanet": "trid3nt.engines.epanet.bare",
+    "swmm": "trid3nt.engines.swmm.bare",
     "pestpp": "trid3nt.engines.pestpp.bare",
     "assimilate": "trid3nt.engines.pestpp.bare",
     "calibrate": "trid3nt.engines.pestpp.bare",

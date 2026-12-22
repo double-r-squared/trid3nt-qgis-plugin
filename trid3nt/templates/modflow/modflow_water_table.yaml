@@ -13,6 +13,9 @@ values:
   water_table: {find: {data_class: groundwater level, of: water_table_elevation}}
   recharge: {find: {data_class: aquifer property, of: groundwater_recharge}}
   observe: {find: {data_class: groundwater level, geometry: point}}
+  maximum_area:
+    value: 6000.0
+    reason: The Des Moines USGS model has 121.92 m cells (usgs.des_moines_mf6.thickness). The 6000 m2 Des Moines mesh resolves more than two triangles per source cell on average.
   mesh: {template: triangles}
   DISV_LENGTH_UNITS: meters
   TDIS_TIME_UNITS: days
