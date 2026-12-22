@@ -220,6 +220,7 @@ trid3nt = [
     "engines/swmm/modules/module_input/swmm.json",
     "assist/inventory_rows.yaml",
     "qgis_headless/registry.json",
+    "sources/climate/lookup_precip_return_period/*.pem",
 ]
 trid3nt_harness = [
     "tools/tool_query_corpus.yaml",

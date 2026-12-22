@@ -146,6 +146,23 @@ def _parse_atlas14_csv(body: str) -> dict[str, Any]:
         "matrix": matrix,
     }
 
+def _pfds_ca_bundle() -> str:
+    """The trust store plus DigiCert's public G2 intermediate, which the PFDS server omits from its chain.
+
+    The chain is still verified to DigiCert Global Root G2 in the standard store; the intermediate only completes it."""
+    import tempfile
+    from pathlib import Path
+
+    import certifi
+
+    here = Path(__file__).with_name("digicert_global_g2_tls_rsa_sha256_2020_ca1.pem")
+    bundle = Path(tempfile.gettempdir()) / "trid3nt_pfds_ca_bundle.pem"
+    content = Path(certifi.where()).read_text() + "\n" + here.read_text()
+    if not bundle.exists() or bundle.read_text() != content:
+        bundle.write_text(content)
+    return str(bundle)
+
+
 def _fetch_atlas14_pfds_bytes(lat: float, lon: float) -> bytes:
     """Fetch the PFDS CSV at (lat, lon) and return the VERBATIM response bytes, so a
     downstream re-parse needs no re-fetch. The body arrives as text/html carrying the
@@ -162,6 +179,7 @@ def _fetch_atlas14_pfds_bytes(lat: float, lon: float) -> bytes:
             },
             headers={"User-Agent": _DEFAULT_USER_AGENT},
             timeout=30.0,
+            verify=_pfds_ca_bundle(),
         )
         resp.raise_for_status()
     except requests.RequestException as exc:
