@@ -3,8 +3,7 @@
 ``pre_resolve`` normalizes the dataset alias, parses the vintage year and names the
 coverage that vintage is published as; ``read`` is the one socketed step, a WCS
 1.0.0 GetCoverage over the quantized box at the 30 m native cell; ``envelope``
-names the layer. A bbox needing more pixels per axis than the service serves
-refuses on the row's own max_px."""
+names the layer."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from trid3nt_contracts.source_spec import SourceSpec
 
 from trid3nt.sources.cache import record_response
 from trid3nt.sources._fetch_common import (
-    MAX_PX_PER_AXIS, bbox_pixel_dims, enforce_pixel_budget, round_bbox_to_resolution)
+    bbox_pixel_dims, round_bbox_to_resolution)
 from trid3nt.sources._router import hooks as _hooks
 from trid3nt.sources._router.errors import (
     router_empty_error, router_input_error, router_upstream_error)
@@ -92,17 +91,13 @@ def pre_resolve(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
 def read(spec: SourceSpec, params: dict[str, Any], *,
          timeout_s: float) -> tuple[Any, Any, Any]:
     """One WCS GetCoverage over the quantized box, as ``(class array, transform, crs)``.
-    A box needing more pixels per axis than the service serves refuses naming the spacing
-    that fits; class 0 (background) is the dataset's no-data and an all-no-data window is
-    no coverage."""
+    Class 0 is background, so an all-zero window has no coverage."""
     import numpy as np
     import rasterio
 
     wcs = spec.ingest["wcs"]
     bbox = tuple(float(v) for v in params["bbox"])
-    budget = int(wcs.get("max_px", MAX_PX_PER_AXIS))
-    enforce_pixel_budget(bbox, float(_NATIVE_RES_M), budget_px=budget, source=spec.name)
-    width_px, height_px = bbox_pixel_dims(bbox, float(_NATIVE_RES_M), px_min=1, px_max=budget)
+    width_px, height_px = bbox_pixel_dims(bbox, float(_NATIVE_RES_M), px_min=1, px_max=None)
 
     # WCS 1.0.0: COVERAGE names the layer, CRS states the BBOX frame and the grid is
     # the WIDTH x HEIGHT cells over that BBOX.

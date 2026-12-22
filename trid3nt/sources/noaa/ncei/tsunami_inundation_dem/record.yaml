@@ -150,12 +150,10 @@ access:
       type: float
       default: 10800.0
       min: 60.0
-      max: 12000.0
     max_px_per_side:
       type: int
       default: 4000
       min: 64
-      max: 4000
   ingest:
     access: imageserver_export
     imageserver:

@@ -46,11 +46,18 @@ def test_the_etopo_grid_is_arithmetic_from_its_declared_template():
     assert [u.rsplit("/", 1)[1] for u in south] == [_ETOPO.format("S15E000")]
 
 
-def test_an_etopo_ask_spanning_the_globe_refuses_rather_than_merging_it():
+def test_etopo_reads_all_tiles(monkeypatch):
     spec, params = _params("noaa.ncei.etopo_2022", bbox=[-180.0, -60.0, 180.0, 60.0])
-    with pytest.raises(RouterInputError) as raised:
+    seen = []
+
+    def capture(urls, *args, **kwargs):
+        seen.extend(urls)
+        raise StopIteration
+
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", capture)
+    with pytest.raises(StopIteration):
         tile_mosaic.read(spec, params)
-    assert raised.value.error_code == "ETOPO_INPUT_INVALID"
+    assert len(seen) == 192
 
 
 def test_etopo_asked_for_the_sea_floor_keeps_the_cells_below_its_zero(monkeypatch):
@@ -179,12 +186,19 @@ def test_an_item_list_that_cannot_be_read_refuses_rather_than_skipping(monkeypat
     assert raised.value.error_code == "REGIONAL_COASTAL_DEM_UPSTREAM_ERROR"
 
 
-def test_more_items_than_the_ceiling_refuses_the_ask(monkeypatch):
+def test_all_regional_items(monkeypatch):
     _stac_items(monkeypatch, [(box(-124.2, 40.7, -124.1, 40.8), f"https://x/{n}.tif") for n in range(65)])
     spec, params = _params("noaa.ncei.regional_coastal_dem", bbox=[-124.20, 40.74, -124.15, 40.78])
-    with pytest.raises(RouterInputError) as raised:
+    seen = []
+
+    def capture(urls, *args, **kwargs):
+        seen.extend(urls)
+        raise StopIteration
+
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", capture)
+    with pytest.raises(StopIteration):
         tile_mosaic.read(spec, params)
-    assert raised.value.error_code == "REGIONAL_COASTAL_DEM_INPUT_INVALID"
+    assert len(seen) == 65
 
 
 def test_the_stac_item_query_returns_the_first_tif_asset_of_each_item(monkeypatch):
@@ -267,9 +281,29 @@ def test_an_aoi_no_published_tile_reaches_refuses_as_the_rows_coverage_gap_close
 
 
 @pytest.mark.parametrize("name,prefix,bbox", _NEARSHORE)
-def test_more_tiles_than_the_ceiling_refuses_the_ask_under_the_rows_input_code(monkeypatch, name, prefix, bbox):
+def test_all_nearshore_tiles(monkeypatch, name, prefix, bbox):
     _stac_items(monkeypatch, [(box(*bbox), f"https://x/{n}.tif") for n in range(65)])
     spec, params = _params(name, bbox=bbox)
-    with pytest.raises(RouterInputError) as raised:
+    seen = []
+
+    def capture(urls, *args, **kwargs):
+        seen.extend(urls)
+        raise StopIteration
+
+    monkeypatch.setattr(tile_mosaic, "painted_mosaic", capture)
+    with pytest.raises(StopIteration):
         tile_mosaic.read(spec, params)
-    assert raised.value.error_code == f"{prefix}_INPUT_INVALID"
+    assert len(seen) == 65
+
+
+def test_item_index_keeps_tile_65535_distinct_from_nodata(monkeypatch):
+    from rasterio.io import MemoryFile
+    from rasterio.transform import from_origin
+
+    index = []
+    monkeypatch.setattr(tile_mosaic, "record_item_index", index.append)
+    count = 65536
+    tile_mosaic._record_overlap([("url", box(0, 0, 1, 1), {})] * count, [True] * count,
+                                np.array([[65535, -1]]), from_origin(0, 1, 1, 1), "EPSG:4326", (0, 0, 1, 1))
+    with MemoryFile(index[0]) as memory, memory.open() as raster:
+        assert raster.read(1, masked=True).tolist() == [[65535, None]]

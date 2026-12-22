@@ -292,8 +292,6 @@ access:
       type: bbox
       required: true
       quantize: round_6dp
-  gates:
-    max_features: 100000
   ingest:
     access: features
     features:

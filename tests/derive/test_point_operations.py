@@ -58,7 +58,6 @@ def test_the_layer_it_came_from_is_pointed_back_at(tmp_path):
     ({"field": "group_energy", "cell": 0.0, "bounds": _BOUNDS}, "GRID_POINTS_ARGUMENT"),
     ({"field": "group_energy", "cell": 0.5, "bounds": (-80.5, 27.0, -82.5, 29.0)}, "GRID_POINTS_ARGUMENT"),
     ({"field": "group_energy", "cell": 0.5, "bounds": (10.0, 10.0, 11.0, 11.0)}, "GRID_POINTS_EMPTY"),
-    ({"field": "group_energy", "cell": 1e-6, "bounds": _BOUNDS}, "GRID_POINTS_CELLS"),
 ])
 def test_a_grid_nothing_can_lay_refuses_by_name(tmp_path, kwargs, code):
     with case(tmp_path / "case").bound(), pytest.raises(OpsError) as refused:
@@ -176,3 +175,13 @@ def test_the_gridding_runs_as_a_link_that_replays_from_the_pinned_fetch(monkeypa
     with c.bound():
         second = asyncio.run(Chains(c.lock, "model", {"bed": root}, {}, second_scratch).resolve(env, row, root))
     assert first.name == second.name and first.bbox == second.bbox
+
+
+def test_large_grid_reaches_rasterization_without_allocating_it(tmp_path, monkeypatch):
+    def capture(*args, **kwargs):
+        assert kwargs["out_shape"] == (2_000_000, 2_000_000)
+        raise StopIteration
+
+    monkeypatch.setattr("rasterio.features.rasterize", capture)
+    with case(tmp_path / "case").bound(), pytest.raises(StopIteration):
+        grid_points(_points(tmp_path, [(-81.5, 28.0, 1.0)]), field="group_energy", cell=1e-6, bounds=_BOUNDS)

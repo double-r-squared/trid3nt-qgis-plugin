@@ -19,7 +19,7 @@ docstring: "Fetch a Landsat Collection-2 Level-2 image (true / false-color / the
   \ color -- ``esa.sentinel_2_l2a`` (10 m).\n- A continuous vegetation INDEX -- band math over the fetched\
   \ bands in the session.\n- Areas fully clouded in the window (raise the window / ``max_cloud_cover``);\n  a no-imagery\
   \ result is an honest typed error, never a fabricated layer.\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon,\
-  \ min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. AOI-scoped (<= 0.5 deg^2).\n- ``start_date`` / ``end_date``\
+  \ min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. AOI-scoped.\n- ``start_date`` / ``end_date``\
   \ (str, optional): ``\"YYYY-MM-DD\"`` window\n  bounds. Default: a trailing ~14-month window ending today. For\
   \ a historical\n  look, set both to the target year (e.g. ``\"1995-06-01\"`` / ``\"1995-09-30\"``\n  with ``include_legacy_landsat=True``).\n\
   - ``band_combo`` (str, default ``\"true_color\"``): ``true_color`` /\n  ``false_color_nir`` / ``thermal``.\n-\
@@ -37,9 +37,8 @@ caveats:
 - Landsat Collection-2 Level-2 imagery via the Microsoft Planetary Computer STAC (landsat-c2-l2; red/green/blue/nir08/lwir11
   + qa_pixel). The scene best COVERING the bbox (then least-cloudy) is chosen; cloud/shadow/fill is masked via the
   qa_pixel CFMask bitmask; a 3-band RGB (or an inferno-ramped land-surface-temperature) COG paints directly (multiband
-  passthrough, no rescale). AOI-scoped (<= 0.5 deg^2). A fully-clouded window -> an honest LANDSAT_NO_IMAGERY, never
-  a fabricated layer. The only keyless THERMAL source and the deepest archive (1980s+) for decadal before/after
-  change.
+  passthrough, no rescale). AOI-scoped. A fully-clouded window -> an honest LANDSAT_NO_IMAGERY, never a fabricated
+  layer. The only keyless THERMAL source and the deepest archive (1980s+) for decadal before/after change.
 intents:
 - show me a Landsat satellite image of this area
 - what did this area look like decades ago / historical satellite imagery before-and-after change

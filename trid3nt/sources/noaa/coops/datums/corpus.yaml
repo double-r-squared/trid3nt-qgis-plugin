@@ -31,8 +31,7 @@ caveats:
 - the station's own datums are heights above its STND (Station Datum); NAVD88 and MHW are both read off that one
   page, and mhw_above_navd88_m is MHW minus NAVD88 there
 - the nearest station within 500 km of the ask point that publishes BOTH MHW and NAVD88 answers; a nearer station
-  publishing only one is passed over and the stations checked are named in the refusal, and at most the 10 nearest
-  in-reach stations are read
+  publishing only one is passed over and the stations checked are named in the refusal
 - distance_km is the great-circle distance from the ask point to the station (mean Earth radius 6371.0088 km); the
   station's own lon and lat ride the record
 - CO-OPS states no uncertainty for a published datum height, so the record carries none; the station's datum epoch

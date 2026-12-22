@@ -15,7 +15,7 @@ docstring: "Fetch a MODIS 8-day land-surface-temperature (LST) grid in degrees C
   \ m) -- use ``copernicus.reanalysis_era5_single_levels`` / ``noaa.hrrr``\n  / ``northwest_knowledge_network.gridmet`` (LST is the SURFACE skin\
   \ temperature, much hotter than\n  air on a sunny day).\n- Sea-surface temperature -- use ``noaa.crw.dhw_5km``.\n\
   \n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. AOI-scoped\
-  \ (<= 6 deg^2; 1 km native).\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"`` window\n  bounds.\
+  \ (1 km native).\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"`` window\n  bounds.\
   \ Default: a trailing ~120-day window ending today. For a specific\n  heat event set both to that month (e.g.\
   \ a July heat wave).\n- ``product`` (str, default ``\"11A2\"``): ``\"11A2\"`` (MOD/MYD11A2, default) or\n  ``\"\
   21A2\"`` (MOD/MYD21A2 day/night algorithm).\n- ``daynight`` (str, default ``\"day\"``): ``\"day\"`` (LST_Day,\
@@ -29,7 +29,7 @@ docstring: "Fetch a MODIS 8-day land-surface-temperature (LST) grid in degrees C
 caveats:
 - global 8-day 1 km MODIS LST composite scaled to deg C (T = DN*0.02 - 273.15); no tile / all-fill window -> MODIS_LST_NO_DATA
   (never a fabricated layer)
-- AOI-scoped (<= 6 deg^2); LST is SURFACE skin temperature (much hotter than 2 m air on a sunny day)
+- AOI-scoped; LST is SURFACE skin temperature (much hotter than 2 m air on a sunny day)
 - 'model-callable, not matched: land-surface temperature is not weather forcing, so it carries no coverage row'
 intents:
 - land surface temperature map for this city in degrees Celsius

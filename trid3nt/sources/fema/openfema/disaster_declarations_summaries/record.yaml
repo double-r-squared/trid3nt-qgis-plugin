@@ -44,9 +44,6 @@ access:
     pagination:
       style: offset
       page_size: 1000
-      stop_on_short_page: true
-      row_cap: 12000
-      max_pages: 25
     body:
       format: json
       rows_path: DisasterDeclarationsSummaries

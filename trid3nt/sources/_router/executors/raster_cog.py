@@ -20,7 +20,6 @@ from trid3nt.sources.cache import record_response
 from ..errors import (
     RouterError,
     router_empty_error,
-    router_input_error,
     router_not_available_error,
     router_upstream_error,
 )
@@ -429,12 +428,6 @@ def _projected_vrt_window_to_array(spec: SourceSpec, params: dict[str, Any]) -> 
             spec.error_code_prefix,
             f"bbox={bbox} produces a zero-size window (outside coverage)",
             spec.empty_error_suffix)
-    max_px = int(pw.get("max_window_pixels", 20_000 * 20_000))
-    if (c1 - c0) * (r1 - r0) > max_px:
-        err = router_input_error(
-            spec.error_code_prefix,
-            f"bbox={bbox} would request {(c1 - c0) * (r1 - r0):,} native pixels "
-            f"(refuse > {max_px:,}; narrow the bbox)", spec.input_error_suffix)
         raise err
     out_w, out_h = c1 - c0, r1 - r0
     native = np.full((out_h, out_w), src_nodata, dtype="int16")
@@ -657,7 +650,7 @@ def _tile_grid_tiles(
 def _fixed_tile_grid_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
     """Whole-object per-tile ZIP GET, in-memory member window, NaN merge. A missing
     tile is a coverage gap and is skipped, an all-NaN or no-tile window is EMPTY, a
-    per-tile read failure is UPSTREAM, and a window past ``max_pixels`` is INPUT."""
+    per-tile read failure is UPSTREAM."""
     import numpy as np
     import rasterio
     import rasterio.io
@@ -691,7 +684,6 @@ def _fixed_tile_grid_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple
 
     url_tmpl = g.get("url_template", "")
     member_tmpl = g.get("member_template", "")
-    max_pixels = int(g.get("max_pixels", 60_000_000))
     negative_nodata = bool(g.get("negative_is_nodata", True))
     ua = spec.auth.user_agent if spec.auth else "trid3nt_default"
 
@@ -718,12 +710,6 @@ def _fixed_tile_grid_to_array(spec: SourceSpec, params: dict[str, Any]) -> tuple
                     win = win.intersection(Window(0, 0, src.width, src.height))
                     if win.width <= 0 or win.height <= 0:
                         continue
-                    if int(win.width) * int(win.height) > max_pixels:
-                        raise router_input_error(
-                            spec.error_code_prefix,
-                            f"bbox={bbox} would request {int(win.width) * int(win.height):,} "
-                            f"pixels in tile R{r}_C{c} -- refuse to materialize > "
-                            f"{max_pixels:,}; narrow the bbox.", spec.input_error_suffix)
                     arr = src.read(1, window=win).astype(np.float32)
                     if negative_nodata:
                         arr[arr < 0] = np.nan

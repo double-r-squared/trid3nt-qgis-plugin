@@ -16,7 +16,6 @@ provenance: modelled
 window:
   series: true
   earliest: '1979-01-02'
-  max_span_days: 92.0
   cadence: hourly; NOT real-time, ends yesterday
 reach_km: null
 footprint:
@@ -56,14 +55,12 @@ access:
     end_date:
       type: iso_date
       required: true
-      max_range_days: 92
     variables:
       type: str_list
       required: false
       schema_optional: true
   gates:
     conus_only: true
-    max_bbox_deg2: 2.0
   hooks:
     record: nldas2_forcing.build_record
   normalize:

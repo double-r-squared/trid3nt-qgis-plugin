@@ -21,7 +21,6 @@ provenance: measured
 window:
   series: true
   earliest: '1974-12-03'
-  max_span_days: 366.0
   cadence: 30-min samples in the realtime file, hourly in the older archive years
 reach_km: 60
 footprint:
@@ -62,7 +61,6 @@ access:
     end_date:
       type: iso_date
       required: true
-      max_range_days: 366
   hooks:
     resolve_build: ndbc_buoys.resolve_build
     resolve_parse: ndbc_buoys.resolve_parse

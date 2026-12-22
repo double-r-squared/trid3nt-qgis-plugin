@@ -2,7 +2,7 @@
 
 A continuous-value mosaic with per-band nodata and a PURE per-band colormap hook
 baked into the palette. Offline over local synthetic COGs wrapped in real catalog
-items: the row identity and flags, the band and area gates, the palette bake and
+items: the row identity and flags, the band and bbox validation, the palette bake and
 first-valid mosaic, and the all-nodata and no-item honesty paths."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from trid3nt.sources.jrc.jrc_gsw import hooks as jrc_hook
 from trid3nt.sources._router.router import synthesize_metadata
 from trid3nt.sources._router.spec import compose_specs_from_tree
 
-# Small AOI well inside the 2.0 deg^2 guardrail (Mississippi floodplain, LA).
+# Small AOI (Mississippi floodplain, LA).
 _BBOX = (-91.30, 30.30, -91.00, 30.55)
 
 
@@ -80,10 +80,8 @@ def test_band_defaults_to_occurrence(spec):
     assert p["band"] == "occurrence"
 
 
-def test_too_large_bbox_typed_error(spec):
-    with pytest.raises(Exception) as ei:
-        router.validate_params(spec, {"bbox": [-92.0, 29.0, -89.0, 31.0]})  # 6 deg^2
-    assert getattr(ei.value, "error_code", "") == "JRC_GSW_BBOX_INVALID"
+def test_large_bbox_is_accepted(spec):
+    assert router.validate_params(spec, {'bbox': [-92.0, 29.0, -89.0, 31.0]})["bbox"]
 
 
 

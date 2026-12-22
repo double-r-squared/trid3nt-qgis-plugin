@@ -244,12 +244,12 @@ def test_parse_response_builds_one_point_feature_with_the_window_inline(spec, mo
     assert [r["result"] for r in json.loads(made["series"])] == [303.34, 303.36]
 
 
-def test_a_truncated_page_refuses_rather_than_silently_short(spec):
-    body = json.dumps({"meta": {"totalItems": 500}, "data": [
-        {"attributes": {"dateTime": "2024-06-01T00:00:00+00:00", "result": 300.0}}]}).encode()
-    with pytest.raises(RouterInputError) as excinfo:
-        uh.parse_response(spec, {"start_date": "2024-01-01", "end_date": "2024-06-01"}, [body])
-    assert excinfo.value.error_code == "USBR_HYDROMET_INPUT_INVALID"
+def test_result_pages_follow_rise_totals(spec):
+    params = {"_item_id": "132998", "start_date": "2024-01-01", "end_date": "2024-06-01"}
+    pages = [json.dumps({"meta": {"totalItems": 2, "itemsPerPage": 1}, "data": [row]}).encode()
+             for row in json.loads(_RESULT_BODY)["data"]]
+    assert uh.next_page(spec, params, pages[:1]).params["page"] == 2
+    assert uh.next_page(spec, params, pages) is None
 
 
 def test_an_empty_window_refuses_as_empty(spec):

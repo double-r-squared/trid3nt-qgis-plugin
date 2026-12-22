@@ -59,7 +59,6 @@ access:
   ingest:
     access: tile_mosaic
     tile_mosaic:
-      max_tiles: 64
       retry_hint: 'No other dataset was substituted: switching is the user''s decision. The hosted collection omits stretches
         of US coast and the Great Lakes, and the regional coastal DEM row or BlueTopo may reach this coast; the bed ladder
         lays a coarser source under the part this one does not reach.'

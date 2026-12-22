@@ -18,7 +18,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from trid3nt.sources import cache
-from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError, RouterUpstreamError
+from trid3nt.sources._router.errors import RouterEmptyError, RouterUpstreamError
 from trid3nt.sources._router.executors import release
 from trid3nt.sources._router.registration import get_spec
 from trid3nt.sources._router.router import validate_params
@@ -192,13 +192,11 @@ def test_a_bbox_off_the_published_grid_is_an_empty_answer(served):
     assert raised.value.error_code == "WATER_TABLE_EMPTY"
 
 
-def test_a_window_past_the_cell_ceiling_refuses_naming_the_ceiling(served, monkeypatch):
+def test_a_window_keeps_the_published_grid(served):
     archive, _, _ = served
-    monkeypatch.setattr(release, "MAX_GRID_PX", 10)
     spec = _spec(archive)
-    with pytest.raises(RouterInputError) as raised:
-        release.read(spec, _iowa(spec))
-    assert raised.value.error_code == "WATER_TABLE_INPUT_INVALID" and "10 cells per axis" in str(raised.value)
+    grid, _, _ = release.read(spec, _iowa(spec))
+    assert max(grid.shape) > 10
 
 
 def test_a_release_keyed_by_a_param_reads_the_release_that_param_names(served):

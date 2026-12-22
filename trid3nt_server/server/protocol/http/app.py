@@ -21,12 +21,9 @@ _DOORS = (library, cases, layers, settings)
 
 
 def build_app() -> web.Application:
-    """The aiohttp app every door has registered on, capped at the largest body
-    any route accepts so an oversized upload is refused by the route that names
-    the cap rather than by the transport."""
     app = web.Application(
         middlewares=[transport.errors],
-        client_max_size=layers._max_ingest_bytes(),
+        client_max_size=0,
     )
     for door in _DOORS:
         door.add_routes(app)

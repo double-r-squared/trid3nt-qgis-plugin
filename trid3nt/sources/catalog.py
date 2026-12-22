@@ -177,7 +177,8 @@ def _query_items(spec, bounds):
               "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "true",
               "outFields": "*", "resultRecordCount": 2000}
     geometries, dates, links, raw = [], [], [], []
-    for offset in range(0, 100000, 2000):
+    offset = 0
+    while True:
         response = requests.get(url, params={**params, "resultOffset": offset}, timeout=60)
         response.raise_for_status()
         payload = response.json()
@@ -195,9 +196,11 @@ def _query_items(spec, bounds):
             date = feature.get("properties", {}).get(spec.items.datetime_field)
             if date is not None:
                 dates.append((geometry, date))
+        if not features and payload.get("exceededTransferLimit"):
+            raise ValueError("item query returned an empty continuation page")
+        offset += len(features)
         if not payload.get("exceededTransferLimit") and len(features) < 2000:
             return geometries, dates, links, raw
-    raise ValueError("item query exceeded pagination limit")
 
 
 _item_cache = {}
@@ -232,7 +235,12 @@ def _query_stac(spec, bounds, url):
     geometries, dates, links, raw = [], [], [], []
     origin = urlsplit(url).netloc
     method, body = "GET", None
-    for _ in range(1000):
+    seen = set()
+    while True:
+        key = (method, url, json.dumps([params, body], sort_keys=True))
+        if key in seen:
+            raise ValueError("STAC pagination repeated a request")
+        seen.add(key)
         response = (requests.get(url, params=params, timeout=60) if method == "GET"
                     else requests.post(url, json=body, timeout=60))
         response.raise_for_status()
@@ -261,7 +269,6 @@ def _query_stac(spec, bounds, url):
         if urlsplit(url).netloc != origin:
             raise ValueError("STAC next link changes upstream")
         params = None
-    raise ValueError("STAC item query exceeded pagination limit")
 
 
 def _date_order(value):
@@ -319,15 +326,23 @@ def _query_geopackage(spec, bounds, url):
 
     parts = urlsplit(url)
     root = f"{parts.scheme}://{parts.netloc}/"
-    listing = requests.get(root, params={"list-type": "2", "prefix": parts.path.lstrip("/")}, timeout=60)
-    listing.raise_for_status()
-    document = ET.fromstring(listing.content)
-    if (document.findtext("{*}IsTruncated") or "").lower() == "true":
-        raise ValueError(f"the listing of {url} is truncated")
-    keys = sorted(key.text for key in document.iterfind(".//{*}Key") if key.text and key.text.lower().endswith(".gpkg"))
+    params = {"list-type": "2", "prefix": parts.path.lstrip("/")}
+    keys, seen = [], set()
+    while True:
+        listing = requests.get(root, params=params, timeout=60)
+        listing.raise_for_status()
+        document = ET.fromstring(listing.content)
+        keys.extend(key.text for key in document.iterfind(".//{*}Key") if key.text and key.text.lower().endswith(".gpkg"))
+        if (document.findtext("{*}IsTruncated") or "").lower() != "true":
+            break
+        token = document.findtext("{*}NextContinuationToken")
+        if not token or token in seen:
+            raise ValueError(f"the truncated listing of {url} has no new continuation token")
+        seen.add(token)
+        params = {**params, "continuation-token": token}
     if not keys:
         raise ValueError(f"no GeoPackage under {url}")
-    frame = gpd.read_file(f"/vsicurl/{root}{keys[-1]}", bbox=tuple(bounds))
+    frame = gpd.read_file(f"/vsicurl/{root}{max(keys)}", bbox=tuple(bounds))
     area = box(*bounds)
     field = spec.items.link_field
     geometries, dates, links, raw = [], [], [], []
@@ -355,7 +370,7 @@ def _query_tnm(spec, bounds, url):
     params = {"datasets": spec.items.dataset, "bbox": ",".join(str(x) for x in bounds), "max": 500, "outputFormat": "JSON"}
     geometries, dates, links, raw = [], [], [], []
     offset = 0
-    while offset < 100000:
+    while True:
         response = requests.get(endpoint, params={**params, "offset": offset}, timeout=60)
         response.raise_for_status()
         payload = response.json()
@@ -380,7 +395,6 @@ def _query_tnm(spec, bounds, url):
             return geometries, dates, links, raw
         if not items:
             raise ValueError(f"TNM item query stopped at {offset} of {total}")
-    raise ValueError("TNM item query exceeded pagination limit")
 
 
 def _esri_polygon(rings):
@@ -421,7 +435,8 @@ def _query_image_items(spec, bounds, url):
               "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "true",
               "outFields": "*", "resultRecordCount": 2000}
     geometries, dates, raw = [], [], []
-    for offset in range(0, 100000, 2000):
+    offset = 0
+    while True:
         response = requests.get(endpoint, params={**params, "resultOffset": offset}, timeout=60)
         response.raise_for_status()
         payload = response.json()
@@ -435,6 +450,8 @@ def _query_image_items(spec, bounds, url):
             date = (feature.get("attributes") or {}).get(spec.items.datetime_field)
             if date is not None:
                 dates.append((geometry, date))
+        if not features and payload.get("exceededTransferLimit"):
+            raise ValueError("item query returned an empty continuation page")
+        offset += len(features)
         if not payload.get("exceededTransferLimit") and len(features) < 2000:
             return geometries, dates, [], raw
-    raise ValueError("ImageServer item query exceeded pagination limit")

@@ -15,7 +15,7 @@ docstring: "Fetch a Sentinel-1 C-band SAR backscatter (dB) image for a bbox.\n\n
   \ (10 m optical) or ``usgs.landsat_c2_l2``.\n- A vegetation index -- band math over optical imagery in the\
   \ session.\n- Areas / windows with no Sentinel-1 pass (widen the window); a no-imagery\n  result is an honest\
   \ typed error, never a fabricated layer.\n\n**Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon,\
-  \ max_lat)`` EPSG:4326.\n  Required. AOI-scoped (<= 0.5 deg^2).\n- ``start_date`` / ``end_date`` (str, optional):\
+  \ max_lat)`` EPSG:4326.\n  Required. AOI-scoped.\n- ``start_date`` / ``end_date`` (str, optional):\
   \ ``\"YYYY-MM-DD\"`` window\n  bounds. Default: a trailing ~90-day recent window ending today. For a\n  flood\
   \ pair, call once with the pre-event window and once with the event\n  window.\n- ``polarization`` (str, default\
   \ ``\"vv\"``): ``\"vv\"`` (co-pol; the\n  all-purpose flood / roughness channel) or ``\"vh\"`` (cross-pol; vegetation\n\
@@ -31,9 +31,9 @@ caveats:
   row'
 - Sentinel-1 C-band SAR backscatter (dB) via the Microsoft Planetary Computer STAC (sentinel-1-rtc default / sentinel-1-grd
   fallback; vv / vh gamma0). Sees THROUGH clouds, smoke and darkness; the canonical keyless flood layer (calm water
-  = specular = dark, low backscatter). AOI-scoped (<= 0.5 deg^2). The scene BEST covering the bbox (then most recent)
-  is chosen among scenes carrying the polarization asset; no such scene -> an honest SENTINEL1_NO_IMAGERY. Single-band
-  float32 dB COG, -9999 nodata, auto-rescaled by band percentile for the dark-water / bright-urban contrast.
+  = specular = dark, low backscatter). AOI-scoped. The scene BEST covering the bbox (then most recent) is chosen
+  among scenes carrying the polarization asset; no such scene -> an honest SENTINEL1_NO_IMAGERY. Single-band float32
+  dB COG, -9999 nodata, auto-rescaled by band percentile for the dark-water / bright-urban contrast.
 intents:
 - all-weather radar image that sees through clouds and at night
 - Sentinel-1 SAR backscatter image for a bounding box

@@ -15,7 +15,6 @@ provenance: modelled
 window:
   series: true
   earliest: '1979-02-01'
-  max_span_days: 92.0
   cadence: hourly, ~10-day publication lag; NOT real-time
 reach_km: null
 footprint:
@@ -50,10 +49,8 @@ access:
     end_date:
       type: iso_date
       required: true
-      max_range_days: 92
   gates:
     conus_only: true
-    max_bbox_deg2: 2.0
   hooks:
     record: aorc_precip.build_record
   normalize:

@@ -18,7 +18,6 @@ import pytest
 from trid3nt.sources._router import router
 from trid3nt.sources._router.errors import (
     RouterEmptyError,
-    RouterInputError,
     RouterNotAvailableError,
 )
 from trid3nt.sources.noaa.nws.aorc_v1_1_1km import hooks as ap
@@ -168,20 +167,12 @@ def test_route_within_lag_not_available(monkeypatch):
         )
 
 
-def test_bbox_over_cap_rejected():
-    with pytest.raises(RouterInputError):
-        router.validate_params(
-            AORC_SPEC,
-            {"bbox": [-90.0, 30.0, -80.0, 40.0], "start_date": "2016-06-01", "end_date": "2016-06-02"},
-        )
+def test_large_bbox_is_accepted():
+    assert router.validate_params(AORC_SPEC, {'bbox': [-90.0, 30.0, -80.0, 40.0], 'start_date': '2016-06-01', 'end_date': '2016-06-02'})["bbox"]
 
 
-def test_window_over_range_days_rejected():
-    with pytest.raises(RouterInputError):
-        router.validate_params(
-            AORC_SPEC,
-            {"bbox": _BBOX, "start_date": "2016-01-01", "end_date": "2016-12-31"},
-        )
+def test_large_window_is_accepted():
+    assert router.validate_params(AORC_SPEC, {'bbox': _BBOX, 'start_date': '2016-01-01', 'end_date': '2016-12-31'})["bbox"]
 
 
 def test_record_dict_json_roundtrips(monkeypatch):

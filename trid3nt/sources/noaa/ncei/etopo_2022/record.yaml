@@ -58,7 +58,6 @@ access:
   ingest:
     access: tile_mosaic
     tile_mosaic:
-      max_tiles: 24
       grid:
         tile_deg: 15.0
         url_template: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_{ns}{lat:02d}{ew}{lon:03d}_surface.tif

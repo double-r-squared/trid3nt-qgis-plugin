@@ -17,7 +17,6 @@ import pytest
 import yaml
 
 from trid3nt_contracts.coverage import Coverage
-from trid3nt.sources._fetch_common import PixelBudgetExceededError
 from trid3nt.sources._router import spec as _spec
 from trid3nt.sources._router.errors import (
     RouterEmptyError, RouterInputError)
@@ -227,10 +226,8 @@ def test_the_row_asks_for_no_spacing_the_products_own_cell_is_fetched(spec):
     assert "resolution_m" not in spec.params and nonna._native_cell(spec) == 10.0
 
 
-def test_a_bbox_past_the_services_budget_refuses_naming_the_bbox_that_fits(spec):
-    with pytest.raises(PixelBudgetExceededError) as excinfo:
-        nonna.validate(spec, {"bbox": [-83.0, 42.0, -82.0, 43.0]})
-    assert "at most 40 km" in str(excinfo.value)
+def test_large_bbox_passes_validation(spec):
+    nonna.validate(spec, {"bbox": [-83.0, 42.0, -82.0, 43.0]})
 
 
 def test_a_degenerate_bbox_refuses_before_the_cache_and_the_network(spec):

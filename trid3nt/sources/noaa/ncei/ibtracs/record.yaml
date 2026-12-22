@@ -8,8 +8,6 @@ access:
     ibtracs:
       url: https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/
   error_prefix: STORM_TRACKS
-  gates:
-    max_features: 50000
   ingest:
     access: features
     features:
@@ -66,7 +64,6 @@ access:
           - 180.0
           - 65.0
         url: https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.WP.list.v04r01.csv
-      max_files: 2
       read:
         where:
         - template: TRACK_TYPE NOT LIKE 'spur%'

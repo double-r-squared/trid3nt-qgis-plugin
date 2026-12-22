@@ -163,11 +163,7 @@ class GateSpec(ContractModel):
     #: CONUS envelope override (west, south, east, north) for a grid reaching past the shared one;
     #: borrowing another source's footprint false-refuses real coverage.
     conus_bbox: tuple[float, float, float, float] | None = None
-    max_bbox_deg2: float | None = None       # hard ceiling, raw degree^2
-    #: Ceiling on bbox area in approximate km^2 (cos-lat scaled); a deg^2 ceiling is not the same guardrail across latitude.
-    max_bbox_km2: float | None = None
     max_stations: int | None = None          # station-timeseries only
-    max_features: int | None = None          # vector only (paging cap)
 
 
 class NormalizeSpec(ContractModel):

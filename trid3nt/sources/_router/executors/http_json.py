@@ -12,7 +12,7 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
-from ..errors import router_empty_error, router_input_error, router_upstream_error
+from ..errors import router_empty_error, router_upstream_error
 from ..field_map import (declared_features, declared_plans, declared_status_error,
                          page_injection, rows_in_body)
 from ..hooks import RequestPlan, resolve_hook
@@ -92,64 +92,49 @@ def _fetch_endpoint_fallback(spec: SourceSpec, plans: list[RequestPlan]) -> list
     )
 
 
-def _probe_total_pages(spec: SourceSpec, paging: dict[str, Any], body: bytes, max_pages: int) -> int:
-    """Read the declared page count off page 1 (loop control only); a count past the cap refuses up front."""
+def _probe_total_pages(spec: SourceSpec, paging: dict[str, Any], body: bytes) -> int:
+    """Read the declared page count off page 1 (loop control only)."""
     sc = spec.error_code_prefix
     try:
         obj = json.loads(body.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise router_upstream_error(sc, f"paged response is not valid JSON: {exc}")
-    total_items = obj.get(paging.get("total_items_key", "totalItems"))
     raw = obj.get(paging.get("total_pages_key", "totalPages"))
     try:
         total_pages = int(raw) if raw is not None and int(raw) >= 1 else 1
     except (TypeError, ValueError):
         total_pages = 1
-    if total_pages > max_pages:
-        raise router_input_error(
-            sc,
-            f"query reports {total_items} records over {total_pages} pages "
-            f"(>{max_pages}-page cap). Narrow the bbox, shorten the window, or use a "
-            f"sparser observation_type.",
-            "RESULT_TOO_LARGE",
-        )
     return total_pages
 
 
 def _fetch_paginated(spec: SourceSpec, params: dict[str, Any], paging: dict[str, Any]) -> list[bytes]:
-    """Walk pages in the declared style: ``page`` counts to the first body's page count; ``offset`` stops on a short page or the row cap."""
-    sc = spec.error_code_prefix
+    """Walk pages in the declared style: ``page`` counts to the first body's page count; ``offset`` stops on a short page."""
     style = str(paging.get("style", "page"))
-    max_pages = int(paging.get("max_pages", 25))
     page_size = int(paging.get("page_size", 1000))
-    row_cap = paging.get("row_cap")
     bodies: list[bytes] = []
-    total_pages = max_pages
-    total_rows = 0
+    # A relative date window must resolve to the same instants on every page.
+    window = ((spec.ingest or {}).get("request") or {}).get("date_window")
+    if window:
+        from ..field_map import _date_window
+        params = {**params, **_date_window(spec, window, params)}
     page = 1
-    while page <= max_pages:
+    while True:
         plan = _plans(spec, {**params, **page_injection(paging, page, None)})[0]
         body = _get(spec, plan)
+        # A service that ignores the page parameter answers the same body again: the walk would never end.
+        if style != "page" and bodies and body == bodies[-1]:
+            raise router_upstream_error(spec.error_code_prefix, f"page {page} repeated page {page - 1}; the service ignores paging")
         bodies.append(body)
         if style == "page":
             if page == 1:
-                total_pages = _probe_total_pages(spec, paging, body, max_pages)
+                total_pages = _probe_total_pages(spec, paging, body)
             if page >= total_pages:
                 return bodies
         else:
             n_rows = len(rows_in_body(spec, body))
-            total_rows += n_rows
-            if paging.get("stop_on_short_page", True) and n_rows < page_size:
-                return bodies
-            if row_cap is not None and total_rows >= int(row_cap):
+            if n_rows < page_size:
                 return bodies
         page += 1
-    raise router_input_error(
-        sc,
-        f"query spans more than the {max_pages}-page cap. Narrow the bbox, shorten the "
-        f"window, or filter harder.",
-        "RESULT_TOO_LARGE",
-    )
 
 
 def _fetch_constant_cache(spec: SourceSpec, plans: list[RequestPlan], cc: dict[str, Any]) -> list[bytes]:

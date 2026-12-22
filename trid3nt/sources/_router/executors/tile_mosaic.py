@@ -7,7 +7,7 @@ tile mosaic, coarsest cell first. A tile is data only where a published item or 
 cell says so, and one that names a vertical frame other than the record's declared
 ``vertical_datum`` refuses (``<PREFIX>_DATUM_MISMATCH``); one that names none is the declared frame's."""
 
-# ``ingest.tile_mosaic`` keys: ``grid`` {url_template, tile_deg} (absent: the row's ``items``), ``max_tiles``,
+# ``ingest.tile_mosaic`` keys: ``grid`` {url_template, tile_deg} (absent: the row's ``items``),
 # ``retry_hint`` (text closing every refusal that says no data was found or read - the retry the user may approve,
 # which this reader never takes on its own), and ``mask`` {param, equals, keep_at_or_below, empty_message}, which blanks every cell above a value when the
 # named param equals ``equals`` and refuses when nothing is left. ``url_template`` fields: ns, ew, lat, lon,
@@ -29,10 +29,6 @@ from ..._tile_mosaic import DatumMismatch, MosaicEmpty, own_utm, painted_mosaic
 logger = logging.getLogger("trid3nt.sources._router.executors.tile_mosaic")
 
 __all__ = ["read", "grid_urls"]
-
-#: The index raster's nodata: no used tile painted the cell.
-_NO_ITEM = 65535
-
 
 def grid_urls(grid: dict[str, Any], bbox: tuple[float, float, float, float]) -> list[str]:
     """The URLs of the complete-grid tiles whose square intersects the AOI."""
@@ -100,8 +96,10 @@ def _record_overlap(items: list[tuple[str, Any, Any]], painted: list[bool], winn
     if not any(a.intersection(b).intersection(area).area > 0 for i, a in enumerate(used) for b in used[i + 1:]):
         return
     position = np.cumsum(painted) - 1
-    index = np.where(winner >= 0, position[np.maximum(winner, 0)], _NO_ITEM)
-    record_item_index(array_to_cog_bytes(index, transform, crs, nodata=_NO_ITEM, dtype="uint16"))
+    dtype = "uint16" if len(used) <= np.iinfo("uint16").max else "uint32"
+    nodata = np.iinfo(dtype).max
+    index = np.where(winner >= 0, position[np.maximum(winner, 0)], nodata)
+    record_item_index(array_to_cog_bytes(index, transform, crs, nodata=nodata, dtype=dtype))
 
 
 def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
@@ -116,11 +114,6 @@ def read(spec: SourceSpec, params: dict[str, Any]) -> tuple[Any, Any, Any]:
         raise router_empty_error(
             spec.error_code_prefix,
             _unread(cfg, f"{spec.name} publishes no tile that intersects {bbox!r}"), spec.empty_error_suffix)
-    if len(urls) > int(cfg["max_tiles"]):
-        raise router_input_error(
-            spec.error_code_prefix,
-            f"AOI {bbox!r} intersects {len(urls)} {spec.name} tiles, past the {cfg['max_tiles']}-tile "
-            "ceiling this row serves; narrow the bbox", spec.input_error_suffix)
     try:
         grid, transform, crs, painted, winner = painted_mosaic(
             [f"/vsicurl/{url}" for url in urls], target_crs, bbox, source=spec.name, datum=spec.vertical_datum)

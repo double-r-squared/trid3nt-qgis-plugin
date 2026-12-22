@@ -28,8 +28,6 @@ access:
       type: iso_date
       required: false
       schema_optional: true
-  gates:
-    max_bbox_deg2: 50.0
   ingest:
     access: categorical_tile_grid
     categorical_tile_grid:

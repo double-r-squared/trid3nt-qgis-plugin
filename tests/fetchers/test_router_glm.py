@@ -20,7 +20,8 @@ def test_the_record_states_its_request_and_its_output():
     assert spec.params["satellite"].values == ["goes-16", "goes-17", "goes-18", "goes-19"]
     assert not {"accumulation_window_s", "start_utc", "end_utc"} & set(spec.params)
     part = spec.ingest["features"]["partitions"]
-    assert part["buckets"]["goes-19"] == "noaa-goes19" and part["max_files"] == 180 and part["max_window_minutes"] == 20
+    assert part["buckets"]["goes-19"] == "noaa-goes19"
+    assert not {"max_files", "max_window_minutes"} & part.keys()
     assert spec.ingest["features"]["read"]["netcdf"] == {"dimension": "number_of_groups", "x": "group_lon", "y": "group_lat"}
     assert CATALOGS["source"]["noaa.goes.glm"].metadata.cacheable is True
 

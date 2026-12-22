@@ -9,8 +9,7 @@ docstring: "Fetch an NCEI regional coastal DEM - the finest published US coastal
   \ metre-scale detail - a\n      harbour, a marina basin, an inlet, a structure - and a collection covers\n   \
   \   the coast in question.\n    - A coast the CUDEM 1/9 arc-second collection omits but a regional\n      integration\
   \ reaches.\n    - User asks for \"CoNED\", \"the 1 m coastal DEM\", or \"the finest bathymetry\n      published\
-  \ here\".\n\n**When NOT to use:**\n    - A wide AOI - a 1 m grid runs past the pixel budget and the request\n\
-  \      refuses. Ask ``noaa.ncei.cudem.one_9_arcsec`` or ``noaa.ocs.bluetopo`` for that extent.\n    - A coast with no published collection\
+  \ here\".\n\n**When NOT to use:**\n    - A coast with no published collection\
   \ - it refuses, and the coarser bed\n      rows are what reach it.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat,\
   \ max_lon, max_lat)`` in EPSG:4326, inside a\n        published collection's footprint.\n    target_crs: output\
   \ CRS (default: the UTM zone the AOI's centre falls in). The NAVD88 vertical is\n        preserved; only the horizontal\
@@ -25,7 +24,5 @@ caveats:
   row closes on its own.
 - The collections integrate topography WITH bathymetry across the shoreline, NAVD88 metres, positive up, the sea
   floor NEGATIVE.
-- A 1 m bed over a wide AOI runs past the pixel budget. The request refuses naming the longest bbox that fits rather
-  than coarsening on its own behalf.
 intents: []
 search_intents: []

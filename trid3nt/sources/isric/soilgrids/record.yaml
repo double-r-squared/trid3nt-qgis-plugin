@@ -120,8 +120,6 @@ access:
         q0.05: Q0.05
         q0.5: Q0.5
         q0.95: Q0.95
-  gates:
-    max_bbox_deg2: 0.5
   ingest:
     access: projected_vrt_window
     serialize:
@@ -137,7 +135,6 @@ access:
       densify_pts: 21
       pad_px: 2
       target_res_deg: 0.0025
-      max_window_pixels: 400000000
       scale_by_param:
         param: soil_property
         map:

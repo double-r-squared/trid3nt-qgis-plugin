@@ -100,11 +100,6 @@ access:
       - 2 arc-second
       - 5 meter
       default: 1 arc-second
-    max_tiles:
-      type: int
-      default: 10
-      min: 1
-      max: 500
   ingest:
     access: library_delegate
     delegate:

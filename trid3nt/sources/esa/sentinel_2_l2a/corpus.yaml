@@ -15,7 +15,7 @@ docstring: "Fetch a recent Sentinel-2 true-color (natural-color) RGB image for a
   \ CLASSES (forest / crop / urban) -- use ``mrlc.nlcd``.\n- Areas with persistent cloud cover in the window\
   \ (raise the window or the\n  ``max_cloud_cover`` ceiling); a no-imagery result is an honest typed error.\n\n\
   **Parameters:**\n- ``bbox`` (tuple): ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n  Required. AOI-scoped\
-  \ (<= 0.5 deg^2).\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"`` window\n  bounds. Default:\
+  .\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"`` window\n  bounds. Default:\
   \ a trailing ~90-day recent window ending today.\n- ``max_cloud_cover`` (float, default 30.0): only scenes below\
   \ this\n  ``eo:cloud_cover`` percent are considered; the least-cloudy is chosen.\n\n**Returns:** A ``LayerURI``\
   \ (``layer_type=\"raster\"``, ``role=\"context\"``  --\nit is a basemap, not the analytical primary) pointing\
@@ -26,8 +26,8 @@ caveats:
   row'
 - Sentinel-2 Level-2A true-color RGB via the Microsoft Planetary Computer STAC (sentinel-2-l2a; B04/B03/B02 + SCL).
   The least-cloudy intersecting scene is chosen; cloud/shadow/nodata is masked via the SCL scene-classification
-  band; a 3-band RGB COG paints directly (multiband passthrough, no rescale). GLOBAL, ~5-day revisit, 10 m. AOI-scoped
-  (<= 0.5 deg^2). A fully-clouded window -> an honest S2_TRUECOLOR_NO_IMAGERY, never a fabricated layer.
+  band; a 3-band RGB COG paints directly (multiband passthrough, no rescale). GLOBAL, ~5-day revisit, 10 m. AOI-scoped.
+  A fully-clouded window -> an honest S2_TRUECOLOR_NO_IMAGERY, never a fabricated layer.
 intents:
 - recent satellite image of this area
 - show me what this place looks like from space

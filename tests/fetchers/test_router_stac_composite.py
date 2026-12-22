@@ -70,15 +70,13 @@ def test_landsat_role_and_units_split(specs):
 
 
 
-@pytest.mark.parametrize("name,bad_bbox,code", [
-    ("usgs.landsat_c2_l2", [-100.0, 30.0, -98.0, 32.0], "LANDSAT_BBOX_INVALID"),
-    ("esa.sentinel_2_l2a", [-100.0, 30.0, -98.0, 32.0], "S2_TRUECOLOR_BBOX_INVALID"),
-    ("usda.naip", [-95.5, 29.5, -95.0, 30.0], "NAIP_BBOX_INVALID"),  # 0.25 deg^2 > 0.06
+@pytest.mark.parametrize("name,bbox", [
+    ("usgs.landsat_c2_l2", [-100.0, 30.0, -98.0, 32.0]),
+    ("esa.sentinel_2_l2a", [-100.0, 30.0, -98.0, 32.0]),
+    ("usda.naip", [-95.5, 29.5, -95.0, 30.0]),
 ])
-def test_bbox_area_gate(specs, name, bad_bbox, code):
-    with pytest.raises(Exception) as ei:
-        router.validate_params(specs[name], {"bbox": bad_bbox})
-    assert getattr(ei.value, "error_code", "") == code
+def test_large_bbox_is_accepted(specs, name, bbox):
+    assert router.validate_params(specs[name], {'bbox': bbox})["bbox"]
 
 
 @pytest.mark.parametrize("raw,canon", [

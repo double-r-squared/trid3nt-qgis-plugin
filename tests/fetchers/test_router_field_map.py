@@ -1,7 +1,7 @@
 """Offline tests for the declarative field map, with no live calls.
 
 Covers the blocks no hook stands behind any more: the request template and its
-relative window, the body walk and response cap, both paging styles with their caps,
+relative window, the body walk, both paging styles through the last page,
 the status-shaped honest empty, and the keyed detail join with its clip."""
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt.sources._router import field_map as F
 from trid3nt.sources._router import router as R
 from trid3nt.sources._router.errors import (RouterEmptyError,
-                                                          RouterInputError,
                                                           RouterUpstreamError)
 from trid3nt.sources._router.executors import http_json as HJ
 from trid3nt.sources._router.spec import compose_specs_from_tree
@@ -67,22 +66,35 @@ def test_paginated_offset_stops_on_a_short_page():
     assert seen == ["0", "1000"] and len(bodies) == 2
 
 
-def test_paginated_offset_stops_at_the_row_cap():
+def test_paginated_offset_continues_until_a_short_page():
     spec = _spec("fema.openfema.disaster_declarations_summaries")
     params = R.validate_params(spec, {"state_code": "RI"})
-    full = json.dumps({"DisasterDeclarationsSummaries": [{"fipsStateCode": "44"}] * 1000}).encode()
     calls = []
 
     def fake(_spec, plan):
         calls.append(plan.params["$skip"])
-        return full
+        rows = [{"fipsStateCode": "44", "skip": plan.params["$skip"]}] * 1000
+        return (json.dumps({"DisasterDeclarationsSummaries": rows}).encode() if len(calls) <= 26
+                else b'{"DisasterDeclarationsSummaries": []}')
 
     orig, HJ._get = HJ._get, fake
     try:
         bodies = HJ._fetch_paginated(spec, params, spec.ingest["pagination"])
     finally:
         HJ._get = orig
-    assert len(bodies) == 12                       # 12 x 1000 reaches the 12000 row cap
+    assert len(bodies) == 27 and calls[-1] == "26000"
+
+
+def test_paginated_offset_refuses_a_service_that_ignores_the_offset():
+    spec = _spec("fema.openfema.disaster_declarations_summaries")
+    params = R.validate_params(spec, {"state_code": "RI"})
+    full = json.dumps({"DisasterDeclarationsSummaries": [{"fipsStateCode": "44"}] * 1000}).encode()
+    orig, HJ._get = HJ._get, lambda _spec, _plan: full
+    try:
+        with pytest.raises(Exception, match="ignores paging"):
+            HJ._fetch_paginated(spec, params, spec.ingest["pagination"])
+    finally:
+        HJ._get = orig
 
 
 def test_paginated_page_style_walks_the_reported_count():
@@ -103,7 +115,7 @@ def test_paginated_page_style_walks_the_reported_count():
     assert len(bodies) == 3
 
 
-def test_paginated_page_style_refuses_past_the_cap():
+def test_paginated_page_style_reads_all_pages():
     spec = _spec("noaa.ncei.tsunamis")
     params = R.validate_params(spec, {"bbox": [135, 30, 150, 45], "observation_type": "runups"})
 
@@ -112,11 +124,10 @@ def test_paginated_page_style_refuses_past_the_cap():
 
     orig, HJ._get = HJ._get, fake
     try:
-        with pytest.raises(RouterInputError) as ei:
-            HJ._fetch_paginated(spec, params, spec.ingest["pagination"])
+        bodies = HJ._fetch_paginated(spec, params, spec.ingest["pagination"])
     finally:
         HJ._get = orig
-    assert ei.value.error_code == "TSUNAMI_EVENTS_RESULT_TOO_LARGE"
+    assert len(bodies) == 900
 
 
 def test_declared_empty_turns_a_status_into_the_honest_zero():

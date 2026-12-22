@@ -106,7 +106,6 @@ def test_hooks_registered():
     dict(bbox=[-100, 20, -80, 35], variable="nope", start_date="2020-01-01", end_date="2020-01-02"),
     dict(bbox=[-100, 20, -80, 35], variable="2m_temperature", start_date="bad", end_date="2020-01-02"),
     dict(bbox=[-100, 20, -80, 35], variable="2m_temperature", start_date="2020-05-01", end_date="2020-01-02"),
-    dict(bbox=[-100, 20, -80, 35], variable="2m_temperature", start_date="2019-01-01", end_date="2020-06-01"),
 ])
 def test_era5_validate_input_error(era5_spec, params):
     """The params model refuses the bbox, the hook the variable and the dates."""
@@ -244,3 +243,10 @@ def test_gtsm_empty_bbox_raises(gtsm_spec, tmp_path):
     with pytest.raises(Exception) as ei:
         hooks.cds._gtsm_netcdf_to_records(gtsm_spec, [str(nc)], (-100.0, 20.0, -80.0, 35.0), "water_level")
     assert ei.value.error_code == "GTSM_EMPTY"
+
+
+def test_era5_accepts_a_multi_year_window(era5_spec):
+    from trid3nt.sources._router import router
+
+    params = dict(_ERA5_GOOD, start_date="2019-01-01", end_date="2020-06-01")
+    hooks.HOOK_REGISTRY["era5.validate"](era5_spec, router.validate_params(era5_spec, params))

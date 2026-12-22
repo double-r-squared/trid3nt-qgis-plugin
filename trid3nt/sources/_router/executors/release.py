@@ -30,7 +30,6 @@ from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt.sources.cache import record_provenance
 
 from ..errors import router_empty_error, router_input_error, router_upstream_error
-from ..._tile_mosaic import MAX_GRID_PX
 
 logger = logging.getLogger("trid3nt.sources._router.executors.release")
 
@@ -157,11 +156,6 @@ def _window(spec: SourceSpec, src: Any, bbox: tuple[float, ...]) -> Any:
     except WindowError as exc:
         raise router_empty_error(
             spec.error_code_prefix, f"bbox={bbox} lies outside the published grid", spec.empty_error_suffix) from exc
-    if max(window.width, window.height) > MAX_GRID_PX:
-        raise router_input_error(
-            spec.error_code_prefix, f"bbox={bbox} spans {int(window.width)}x{int(window.height)} cells of the "
-            f"published grid, past the {MAX_GRID_PX} cells per axis a read serves; narrow the bbox",
-            spec.input_error_suffix)
     return window
 
 

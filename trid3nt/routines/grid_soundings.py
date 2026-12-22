@@ -9,7 +9,6 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.entries import register_entry
 from trid3nt.inputs.user_input import UserInputError
-from trid3nt.settings import setting
 from trid3nt.assist.ports import Bathymetry, ChannelSurvey, PASSES, Point, Raster, Vector
 
 
@@ -76,12 +75,6 @@ def gridded_soundings(layer: Any, *, label: str, code: str) -> Any:
     west, north = np.floor(x.min() / cell) * cell, np.ceil(y.max() / cell) * cell
     width = int(np.floor((x.max() - west) / cell)) + 1
     height = int(np.floor((north - y.min()) / cell)) + 1
-    ceiling = setting("MERGE_MAX_CELLS")
-    if width * height > ceiling:
-        raise UserInputError(
-            f"laying the {label}'s {len(distinct)} soundings at their {cell:.3g} m spacing is {width} x {height} "
-            f"= {width * height} cells, past the {ceiling}-cell ceiling (setting MERGE_MAX_CELLS).",
-            code="BED_MERGE_CELLS")
     cols = np.floor((x - west) / cell).astype(int)
     row_of = np.floor((north - y) / cell).astype(int)
     index = row_of * width + cols

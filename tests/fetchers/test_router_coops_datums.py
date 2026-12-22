@@ -258,3 +258,11 @@ def test_the_shared_frame_sets_are_the_datum_offsets_own(offset_spec):
 
     assert station_tie.GEODETIC_FRAMES == datum_offset._GEODETIC
     assert station_tie.TIDAL_FRAMES == datum_offset._TIDAL
+
+
+def test_tie_can_come_from_the_eleventh_station(spec, monkeypatch):
+    rows = [{"id": str(i), "lng": 0.01 * i, "lat": 0} for i in range(11)]
+    monkeypatch.setattr(station_tie, "_catalog", lambda spec: rows)
+    monkeypatch.setattr(station_tie, "_datums_page", lambda spec, key: (
+        {"NAVD88": 1.0, "MHW": 2.0} if key == "10" else {}, None, "meters"))
+    assert station_tie._carrying_tie(spec, 0, 0, {"NAVD88", "MHW"}).tie["station_id"] == "10"

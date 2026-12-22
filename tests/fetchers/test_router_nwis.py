@@ -262,6 +262,11 @@ def test_resolve_state_uppercased_instantaneous(spec):
     assert out["state_code"] == "WA" and out["_mode"] == "instantaneous" and out["bbox"] is None
 
 
+def test_resolve_accepts_the_full_nwis_area(spec):
+    bbox = [-125, 25, -120, 30]
+    assert hooks.HOOK_REGISTRY["usgs_nwis.resolve"](spec, {"bbox": bbox})["bbox"] == bbox
+
+
 def test_resolve_bbox_too_large_no_state(spec):
     assert _resolve_err(spec, {"bbox": [-125, 25, -115, 45]}) == "NWIS_GAUGES_BBOX_TOO_LARGE"
 
@@ -289,8 +294,9 @@ def test_resolve_both_dates_window(spec):
     assert out["_mode"] == "hydrograph" and out["window"] == ["2024-01-01", "2024-01-05"]
 
 
-def test_resolve_over_120d_input_error(spec):
-    assert _resolve_err(spec, {"bbox": [-82.4, 26.3, -81.6, 26.9], "start_date": "2024-01-01", "end_date": "2024-06-01"}) == "NWIS_GAUGES_INPUT_ERROR"
+def test_resolve_long_window(spec):
+    out = hooks.HOOK_REGISTRY["usgs_nwis.resolve"](spec, {"bbox": [-82.4, 26.3, -81.6, 26.9], "start_date": "2024-01-01", "end_date": "2024-06-01"})
+    assert out["window"] == ["2024-01-01", "2024-06-01"]
 
 
 

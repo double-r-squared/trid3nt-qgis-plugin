@@ -99,12 +99,18 @@ def test_eq_request_is_a_declared_template():
         "end_date": "2019-07-07", "min_magnitude": 4.5})
     plan = http_json._plans(spec, params)[0]
     assert plan.url == "https://earthquake.usgs.gov/fdsnws/event/1/query"
-    assert plan.params["format"] == "geojson" and plan.params["limit"] == "20000"
+    assert plan.params["format"] == "geojson"
     assert plan.params["minmagnitude"] == "4.5"
     assert plan.params["minlongitude"] == "-122.5" and plan.params["maxlatitude"] == "39.0"
     # A bare ISO date parses via datetime.fromisoformat to 00:00:00 (py3.11+).
     assert plan.params["starttime"] == "2019-07-04T00:00:00"
     assert plan.params["endtime"] == "2019-07-07T00:00:00"
+
+
+def test_eq_multi_year_window_reaches_the_query():
+    spec = _spec("usgs.comcat.earthquakes")
+    params = _router_mod.validate_params(spec, {"start_date": "2019-01-01", "end_date": "2021-01-01"})
+    assert http_json._plans(spec, params)[0].params["endtime"].startswith("2021-01-01")
 
 
 def test_eq_unset_param_drops_its_key_and_window_defaults():
@@ -119,7 +125,6 @@ def test_eq_unset_param_drops_its_key_and_window_defaults():
 
 @pytest.mark.parametrize("kw", [
     {"start_date": "2020-05-01", "end_date": "2020-01-01"},
-    {"start_date": "2019-01-01", "end_date": "2021-01-01"},   # > 366d
     {"start_date": "not-a-date"},
 ])
 def test_eq_window_refusals(kw):
@@ -163,16 +168,27 @@ def test_eq_body_walk_keeps_the_feature_properties_and_produces_what_sits_outsid
     assert set(_EQ_PROPERTIES) <= set(g.columns)
 
 
-def test_eq_declared_empty_and_row_cap():
+def test_eq_declared_empty():
     spec = _spec("usgs.comcat.earthquakes")
     with pytest.raises(RouterEmptyError) as ee:
         http_json._features(spec, {}, [json.dumps(
             {"type": "FeatureCollection", "features": []}).encode()])
     assert ee.value.error_code == "USGS_EARTHQUAKES_NO_EVENTS"
-    with pytest.raises(RouterInputError) as te:
-        http_json._features(spec, {}, [json.dumps(
-            {"type": "FeatureCollection", "metadata": {"count": 20001}, "features": []}).encode()])
-    assert te.value.error_code == "USGS_EARTHQUAKES_RESULT_TOO_LARGE"
+
+
+def test_eq_follows_a_full_page_at_the_one_based_offset(monkeypatch):
+    spec = _spec("usgs.comcat.earthquakes")
+    seen = []
+
+    def fetch(spec, plan):
+        seen.append(plan.params)
+        return json.dumps({"type": "FeatureCollection", "features": [{}] * (20000 if len(seen) == 1 else 1)}).encode()
+
+    monkeypatch.setattr(http_json, "_get", fetch)
+    bodies = http_json.fetch_bodies(spec, _router_mod.validate_params(spec, {}))
+    assert len(bodies) == 2
+    assert [query["offset"] for query in seen] == ["1", "20001"]
+    assert seen[0]["limit"] == "20000" and seen[0]["endtime"] == seen[1]["endtime"]
 
 
 def test_eq_body_rejects_non_featurecollection():
@@ -239,7 +255,7 @@ def test_tsu_parse_empty_raises_no_events():
     assert ee.value.error_code == "TSUNAMI_EVENTS_NO_EVENTS"
 
 
-def test_tsu_paging_loop_and_too_large(monkeypatch):
+def test_tsu_paging_loop_reads_all_declared_pages(monkeypatch):
     spec = _spec("noaa.ncei.tsunamis")
     # 2-page response; page 1 declares totalPages=2. Executor concatenates.
     pages = {
@@ -254,12 +270,10 @@ def test_tsu_paging_loop_and_too_large(monkeypatch):
     assert len(bodies) == 2
     feats = resolve_hook(spec.hooks.parse_response)(spec, {"observation_type": "events"}, bodies)
     assert len(feats) == 2
-    # too-large: page 1 reports totalPages beyond the cap.
+    # Continue through every declared page.
     big = json.dumps({"totalItems": 99999, "totalPages": 99, "items": [{"id": 1, "latitude": 1, "longitude": 1, "year": 2011, "causeCode": 1}]}).encode()
     monkeypatch.setattr(http_json, "_get", lambda s, p: big)
-    with pytest.raises(RouterInputError) as te:
-        http_json.fetch_bodies(spec, {"observation_type": "events"})
-    assert te.value.error_code == "TSUNAMI_EVENTS_RESULT_TOO_LARGE"
+    assert len(http_json.fetch_bodies(spec, {"observation_type": "events"})) == 99
 
 
 

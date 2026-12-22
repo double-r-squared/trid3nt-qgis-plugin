@@ -70,7 +70,6 @@ def read_3dep(spec: SourceSpec, params: dict[str, Any], *, timeout_s: float) -> 
     # No all-NaN gate: the library's own no-products error is 3DEP's only empty signal.
     sc = spec.error_code_prefix
     resolution = params["resolution"]
-    max_tiles = int(params["max_tiles"])
     bbox = [float(v) for v in params["bbox"]]
     try:
         from pfdf.data.usgs.tnm import dem
@@ -83,7 +82,8 @@ def read_3dep(spec: SourceSpec, params: dict[str, Any], *, timeout_s: float) -> 
         raster = dem.read(
             BoundingBox(bbox[0], bbox[1], bbox[2], bbox[3], crs=4326),
             resolution=resolution,
-            max_tiles=max_tiles,
+            # pfdf dem.read requires an integer and validates it against 500.
+            max_tiles=500,
             timeout=timeout_s,
         )
     except Exception as exc:  # noqa: BLE001 -- lowercased-message dispatch
@@ -95,11 +95,11 @@ def read_3dep(spec: SourceSpec, params: dict[str, Any], *, timeout_s: float) -> 
                 "try a different resolution or expand the bbox",
                 spec.empty_error_suffix,
             )
-        if "too many" in msg or ("tile" in msg and "limit" in msg):
+        if "too many" in msg or "maximum allowed number of tiles" in msg or ("tile" in msg and "limit" in msg):
             raise router_input_error(
                 sc,
-                f"3DEP {resolution} request would exceed max_tiles={max_tiles} "
-                f"for bbox={tuple(bbox)}; raise max_tiles or shrink the bbox: {exc}",
+                f"3DEP {resolution} request exceeds pfdf's 500-tile limit "
+                f"for bbox={tuple(bbox)}; request a smaller bbox",
                 spec.input_error_suffix,
             )
         raise router_upstream_error(

@@ -358,3 +358,18 @@ def test_a_lasting_station_catalog_failure_is_upstream_with_the_provider_message
     code, message = PipelineEmitter._classify_exception(None, ei.value)
     assert code == "UPSTREAM_API_ERROR" and "catalog is down for maintenance" in message
     assert len(calls) > 1
+
+
+def test_openaq_keeps_locations_beyond_ten_full_pages(monkeypatch):
+    monkeypatch.setenv("TRID3NT_OPENAQ_API_KEY", "test-openaq-key")
+    spec = _spec("openaq.locations")
+    params = router.validate_params(spec, {"bbox": [76.8, 28.4, 77.4, 28.9]})
+
+    def fetch(spec, plan):
+        start = (int(plan.params["page"]) - 1) * 200
+        return json.dumps({"results": [{"id": i} for i in range(start, min(start + 200, 2001))]}).encode()
+
+    monkeypatch.setattr(cr, "_get", fetch)
+    bodies = cr._fetch_main(spec, params)
+    assert len(bodies) == 11
+    assert len(http_json._features(spec, params, bodies)) == 2001

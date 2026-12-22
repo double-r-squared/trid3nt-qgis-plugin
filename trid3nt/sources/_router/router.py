@@ -193,23 +193,6 @@ def _apply_gates(spec: SourceSpec, params: dict[str, Any]) -> None:
                 spec.error_code_prefix, f"bbox {bbox} does not intersect the envelope {envelope} this "
                 f"source's CONUS-only gate declares", bsfx
             )
-    if g.max_bbox_deg2 is not None:
-        area_deg2 = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
-        if area_deg2 > g.max_bbox_deg2:
-            raise router_input_error(
-                spec.error_code_prefix,
-                f"bbox area {area_deg2:.2f} deg^2 exceeds max_bbox_deg2={g.max_bbox_deg2}",
-                bsfx,
-            )
-    if g.max_bbox_km2 is not None:
-        from .._fetch_common import _bbox_area_km2
-        area_km2 = _bbox_area_km2(tuple(bbox))  # type: ignore[arg-type]
-        if area_km2 > g.max_bbox_km2:
-            raise router_input_error(
-                spec.error_code_prefix,
-                f"bbox area {area_km2:.1f} km^2 exceeds max_bbox_km2={g.max_bbox_km2}",
-                bsfx,
-            )
 
 
 

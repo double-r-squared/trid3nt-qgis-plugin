@@ -35,8 +35,6 @@ access:
     daynight:
       type: str
       default: day
-  gates:
-    max_bbox_deg2: 6.0
   ingest:
     access: stac
     render: float

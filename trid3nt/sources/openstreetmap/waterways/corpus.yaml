@@ -14,9 +14,8 @@ docstring: "Fetch river and stream flowline geometry for a bbox (OSM Overpass wa
   \ drainage patterns.\n- Watershed delineation: ``delineate_watershed`` (an operation over ``usgs.three_dep.one_3_arcsec``) consumes the flowline\n  outlet point to route\
   \ upstream.\n\n**When NOT to use:**\n- Real-time streamflow measurements -- use ``usgs.nwis.iv``\n \
   \ (NWIS USGS gauges) for discharge time series.\n- Flow-direction / accumulation grids -- derive from the DEM\
-  \ directly.\n- Areas larger than 5,000 km2 -- the tool enforces a guardrail to keep a\n  single fetch tractable\
-  \ (use a smaller bbox or a future tiled workflow).\n\n**Parameters:**\n- ``bbox`` (tuple[float,float,float,float]):\
-  \ ``(min_lon, min_lat, max_lon,\n  max_lat)`` in EPSG:4326. Max area 5,000 km2.\n- ``source`` (str, default ``\"\
+  \ directly.\n\n**Parameters:**\n- ``bbox`` (tuple[float,float,float,float]):\
+  \ ``(min_lon, min_lat, max_lon,\n  max_lat)`` in EPSG:4326.\n- ``source`` (str, default ``\"\
   osm\"``): the one source this row has, OpenStreetMap\n  Overpass waterways. Any other label (e.g. ``\"nhdplus_hr\"\
   ``, ``\"merit_hydro\"``)\n  raises a typed input error; NHDPlus HR flowlines are\n  ``usgs.nhdplus_hr.nhdflowline.features``.\n\
   - ``waterway_type`` (str | list[str] | None, default ``None``): widens or\n  narrows the OSM ``waterway`` tag\

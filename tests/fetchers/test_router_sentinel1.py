@@ -35,10 +35,8 @@ def test_spec_identity(spec):
     assert (spec.ingest or {}).get("serialize", {}).get("nodata") == -9999.0
 
 
-def test_bbox_area_gate(spec):
-    with pytest.raises(Exception) as ei:
-        router.validate_params(spec, {"bbox": [-100.0, 30.0, -98.0, 32.0]})  # 2*2 = 4 deg^2 > 0.5
-    assert getattr(ei.value, "error_code", "") == "SENTINEL1_BBOX_INVALID"
+def test_large_bbox_is_accepted(spec):
+    assert router.validate_params(spec, {'bbox': [-100.0, 30.0, -98.0, 32.0]})["bbox"]
 
 
 def test_bad_polarization_enum(spec):

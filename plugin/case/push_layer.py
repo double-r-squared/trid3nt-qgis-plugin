@@ -26,7 +26,7 @@ __all__ = [
     "upload_layer_bytes",
 ]
 
-#: Client-side patience budget; the agent enforces the real 200 MB cap.
+#: Client-side timeout for the upload.
 DEFAULT_INGEST_TIMEOUT = 120.0
 
 

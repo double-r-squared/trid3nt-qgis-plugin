@@ -51,7 +51,6 @@ def vector_spec() -> dict:
         "shape": "vector-fgb",
         "endpoints": {"data": {"url": "http://example.test/FeatureServer/0/query"}},
         "params": {"bbox": {"type": "bbox", "required": True}},
-        "gates": {"max_features": 5},
         "output": {"layer_type": "vector", "ext": "fgb", "style": {"kind": "reference"}},
         "cache": {"ttl_class": "semi-static-7d"},
         "payload_estimate": {"model": "per_feature", "kb_per_feature": 1.0},

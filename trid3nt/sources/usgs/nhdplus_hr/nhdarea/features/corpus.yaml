@@ -20,7 +20,6 @@ caveats:
 - 'the NHD `elevation` column is deliberately not published: it is null on rivers and states no datum, so it is
   not a stage'
 - a channel too narrow for NHD to map a surface has no polygon here; its flowline is in the flowline network
-- the box is the run's own; more than 50000 polygons in it refuses by name rather than truncating
 - CONUS, Alaska, Hawaii and Puerto Rico (NHDPlus HR)
 intents: []
 search_intents: []

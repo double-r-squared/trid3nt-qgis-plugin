@@ -9,8 +9,7 @@ docstring: "Fetch USGS usSEABED sediment texture samples for a bbox -> the measu
   \ depth/bathymetry - use ``noaa.ocs.bluetopo`` or\n      ``noaa.ncei.cudem.one_9_arcsec``; this is texture, not elevation.\n    -\
   \ DO NOT use for river bed material inland - use\n      ``wqp.bed_material``.\n    - DO NOT expect uniform\
   \ coverage: usSEABED is compiled from wherever a\n      cruise or survey took a sample, so a bbox inside the EEZ\
-  \ ring can still\n      return zero.\n\nParameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326,\
-  \ capped at\n        2 deg^2 (the packager's own response grows with the area asked for).\n\nReturns:\n    ``LayerURI``\
+  \ ring can still\n      return zero.\n\nParameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326.\n\nReturns:\n    ``LayerURI``\
   \ for a FlatGeobuf in EPSG:4326, one Point per sample with\n    every column of the ``ext`` table under the service's\
   \ own names, its\n    no-value sentinels (-99, -99.0, -99.00 and ``-``) null: ``key`` (the\n    record's own id),\
   \ ``locnname``, ``obsvndate`` (collection date as\n    published: ``YYYYMMDD``, or ``YYYYMM`` / ``YYYY`` where\
@@ -21,8 +20,7 @@ docstring: "Fetch USGS usSEABED sediment texture samples for a bbox -> the measu
   \ WITH: ``usace.ehydro.survey_data`` / ``noaa.ocs.bluetopo`` (the bed\n      elevation these texture samples sit on).\n\
   \    - Upstream data source: USGS usSEABED\n      (https://www.usgs.gov/programs/cmhrp/science/accessing-usseabed).\n\
   \nCache: ``ttl_class=\"static-30d\"``; the underlying survey compilation changes\non a multi-year cadence.\n\n\
-  Errors:\n    - ``USSEABED_BBOX_INVALID`` / ``USSEABED_INPUT_INVALID``: a malformed\n      bbox or one over the\
-  \ area gate.\n    - ``USSEABED_NO_SAMPLES``: no ``ext`` record intersects the bbox.\n    - ``USSEABED_UPSTREAM_ERROR``:\
+  Errors:\n    - ``USSEABED_BBOX_INVALID`` / ``USSEABED_INPUT_INVALID``: a malformed\n      bbox.\n    - ``USSEABED_NO_SAMPLES``: no ``ext`` record intersects the bbox.\n    - ``USSEABED_UPSTREAM_ERROR``:\
   \ the packager failed or returned an\n      unreadable ZIP.\n\nTier-1 free. No API key."
 caveats:
 - the ``ext`` (lab-analysed) table only; ``prs`` (values mined from written descriptions) is a different provenance

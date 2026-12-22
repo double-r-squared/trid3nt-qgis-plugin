@@ -21,13 +21,6 @@
         1000000000000.0
       ]
     },
-    "MERGE_MAX_CELLS": {
-      "unit": "cells",
-      "bounds": [
-        1,
-        1000000000000.0
-      ]
-    },
     "MESH_MAX_NODES": {
       "unit": "nodes",
       "bounds": [
@@ -50,13 +43,6 @@
       ]
     },
     "COVERAGE_CELLS": {
-      "unit": "cells",
-      "bounds": [
-        1,
-        1000000000000.0
-      ]
-    },
-    "DEM_MAX_CELLS": {
       "unit": "cells",
       "bounds": [
         1,

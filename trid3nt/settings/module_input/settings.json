@@ -70,22 +70,6 @@
       "source": "HydroMT-SFINCS merge_multi_dataarrays buffer_cells: \"Number of cells between datasets to ensure smooth transition of bed levels, by default 0\" https://github.com/Deltares/hydromt_sfincs/blob/main/hydromt_sfincs/workflows/merge.py"
     },
     {
-      "keyword": "MERGE_MAX_CELLS",
-      "identifier": "MERGE_MAX_CELLS",
-      "type": "INTEGER",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "The most cells one merge builds over the union of its inputs; a merge past it refuses by name rather than coarsening the measurement.",
-      "rubrique": [
-        "bed"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 60000000,
-      "source": "TRID3NT engineering default."
-    },
-    {
       "keyword": "MESH_MAX_NODES",
       "identifier": "MESH_MAX_NODES",
       "type": "INTEGER",
@@ -168,22 +152,6 @@
       "is_file": false,
       "mandatory": false,
       "default": 4000000,
-      "source": "TRID3NT engineering default."
-    },
-    {
-      "keyword": "DEM_MAX_CELLS",
-      "identifier": "DEM_MAX_CELLS",
-      "type": "INTEGER",
-      "shape": "",
-      "size": 1,
-      "unbounded": false,
-      "help": "The most DEM cells the D8 flow-direction chain takes before it refuses; cost grows with the grid (about 40 s at 4000 x 4000).",
-      "rubrique": [
-        "bed"
-      ],
-      "is_file": false,
-      "mandatory": false,
-      "default": 16000000,
       "source": "TRID3NT engineering default."
     },
     {

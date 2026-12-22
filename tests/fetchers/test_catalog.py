@@ -450,3 +450,23 @@ def test_bed_ranks_the_native_cell_of_intersecting_tiles(monkeypatch, spacing, e
                         mesh_m=111320 * 4 / 30, frame="NAVD88"), rows)
     assert choice.picked == expected
     assert next(row.resolution for row in choice.rows if row.fetcher == "noaa.ocs.bluetopo") == shown
+
+
+def test_scheme_listing_follows_the_continuation_token(tmp_path, monkeypatch):
+    import requests
+    from types import SimpleNamespace
+    from trid3nt.sources import catalog
+    from trid3nt.sources._router.registration import get_spec
+
+    _, read = _scheme(tmp_path, monkeypatch, ['a.gpkg'])
+    pages = [b'<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>more</NextContinuationToken>'
+             b'<Contents><Key>a.gpkg</Key></Contents></ListBucketResult>',
+             b'<ListBucketResult><Contents><Key>z.gpkg</Key></Contents></ListBucketResult>']
+
+    def get(url, params, timeout):
+        assert params.get("continuation-token") == (None if len(pages) == 2 else "more")
+        return SimpleNamespace(content=pages.pop(0), raise_for_status=lambda: None)
+
+    monkeypatch.setattr(requests, "get", get)
+    catalog._query_items(get_spec("noaa.ocs.bluetopo"), (-85.6, 30.0, -85.3, 30.1))
+    assert read[0].endswith("/z.gpkg")

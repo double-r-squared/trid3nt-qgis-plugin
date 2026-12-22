@@ -12,7 +12,7 @@ docstring: "Fetch an OPERA Dynamic Surface Water Extent (DSWx) observation for a
   \ surface\n  water) is too coarse in time.\n\n**Requires an Earthdata Login.** The V1 products are served from\
   \ an\nEDL-gated bucket. Without a ``~/.netrc`` entry for\n``urs.earthdata.nasa.gov`` this returns a typed refusal\
   \ naming the file and\nthe host -- it never falls back to a different dataset.\n\n**Params:**\n- ``bbox`` (list[float],\
-  \ required): ``[min_lon, min_lat, max_lon, max_lat]``,\n  WGS84, at most 2 deg^2.\n- ``sensor`` (str): ``\"hls\"\
+  \ required): ``[min_lon, min_lat, max_lon, max_lat]``,\n  WGS84.\n- ``sensor`` (str): ``\"hls\"\
   `` (default, optical) or ``\"s1\"`` (SAR).\n- ``start_date`` / ``end_date`` (str, optional): ``\"YYYY-MM-DD\"\
   `` bounds. Both\n  omitted -> the trailing 30 days.\n\n**Returns:** a ``LayerURI`` for a single-band uint8 COG\
   \ of WTR class codes."
@@ -28,8 +28,8 @@ caveats:
   fill; the source''s own palette is baked into band 1'
 - published at 30 m on the MGRS/UTM grid (HLS optical and Sentinel-1 SAR alike); the AOI window is read at the source
   cell and never sharpened -- there is no resolution lever on this source
-- AOI-scoped (<= 2 deg^2); DSWx-S1 has sparser coverage than DSWx-HLS over most of CONUS, so a short window over
-  an inland basin often has S1 scenes only near a recent acquisition
+- AOI-scoped; DSWx-S1 has sparser coverage than DSWx-HLS over most of CONUS, so a short window over an inland basin
+  often has S1 scenes only near a recent acquisition
 intents:
 - observed flood extent from satellite for this area
 - where was the water actually standing after the storm

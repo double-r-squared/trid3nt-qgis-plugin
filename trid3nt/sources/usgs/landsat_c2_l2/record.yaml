@@ -59,8 +59,6 @@ access:
     include_legacy_landsat:
       type: bool
       default: false
-  gates:
-    max_bbox_deg2: 0.5
   ingest:
     access: stac
     render: rgb

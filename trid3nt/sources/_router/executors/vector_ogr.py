@@ -191,14 +191,10 @@ def fetch_from_endpoint(
     driver = str(ogr.get("driver", "ESRIJSON"))
     bbox = params.get("bbox")
     bbox = tuple(bbox) if bbox is not None else None
-    max_features = spec.gates.max_features or 30000
-    # A caller's CAP is a single-shot request: the service page and the ceiling move together.
     capped = params.get("max_records")
     page_size = int(capped) if capped is not None else None
-    if capped is not None:
-        max_features = int(capped)
 
-    read_kwargs: dict[str, Any] = {"max_features": max_features}
+    read_kwargs: dict[str, Any] = {} if capped is None else {"max_features": int(capped)}
     if driver == "ESRIJSON":
         if page_size is None and ogr.get("page_size"):
             page_size = int(ogr["page_size"])
@@ -218,11 +214,6 @@ def fetch_from_endpoint(
     out: list[dict[str, Any]] = []
     for url in urls:
         df = read_dataframe(spec, open_path(spec, url), url=url, **read_kwargs)
-        if capped is None and len(df) >= max_features:
-            raise router_input_error(
-                spec.error_code_prefix,
-                f"the query reached the {max_features}-feature ceiling, so the read may be "
-                "cut short; narrow the box.", "RESULT_TOO_LARGE")
         out.extend(frame_features(df))
     logger.info(
         "router.vector_ogr: %s read %d feature(s) from %d url(s) (source=%s)",

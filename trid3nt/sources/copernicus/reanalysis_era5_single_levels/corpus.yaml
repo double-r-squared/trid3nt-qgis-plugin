@@ -28,7 +28,7 @@ docstring: "Copernicus ERA5 global reanalysis fetcher: historical hourly wind / 
   \ v^2)``, the answer to a generic \"wind\" request),\n  ``\"10m_u_component_of_wind\"``, ``\"10m_v_component_of_wind\"\
   ``,\n  ``\"2m_temperature\"``, ``\"total_precipitation\"``, ``\"runoff\"``,\n  ``\"significant_height_of_combined_wind_waves_and_swell\"\
   ``. For any\n  non-directional wind question pass ``\"10m_wind_speed\"``.\n- ``start_date`` (str): ISO YYYY-MM-DD\
-  \ inclusive.\n- ``end_date`` (str): ISO YYYY-MM-DD inclusive. Hard cap 366 days from start.\n\n**Returns:** A\
+  \ inclusive.\n- ``end_date`` (str): ISO YYYY-MM-DD inclusive.\n\n**Returns:** A\
   \ ``LayerURI`` pointing at a float32 COG in the case's cache\n(``s3://cache/cache/static-30d/era5/<key>.tif``)\n\
   carrying the time-mean of the requested variable, clipped to bbox.\n``layer_type=\"raster\"``, ``role=\"primary\"\
   ``. Units: ``\"m s-1\"`` for\nwind, ``\"K\"`` for temperature, ``\"m\"`` for precipitation / runoff /\nwave height.\

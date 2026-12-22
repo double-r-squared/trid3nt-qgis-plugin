@@ -85,14 +85,12 @@ def test_a_storm_touching_the_bbox_is_returned_whole_and_one_that_does_not_is_no
     assert [(f["properties"]["SID"], f["geometry"]["coordinates"][0]) for f in found] == [("a", -85), ("a", -60)]
 
 
-def test_the_files_whose_stated_ground_meets_the_bbox_are_read_and_two_is_the_most(ibtracs):
+def test_the_files_whose_stated_ground_meets_the_bbox_are_read(ibtracs):
     names = lambda bbox, **ask: [u["url"].rsplit("/", 1)[1] for u in features.locate(ibtracs, {"bbox": bbox, **ask})]  # noqa: E731
     assert names(_NA, start_year=2000) == ["ibtracs.NA.list.v04r01.csv"]
     # The Gulf of Mexico reaches the North Atlantic file only; the east Pacific coast of Mexico adds its own.
     assert names((-110.0, 10.0, -85.0, 25.0)) == ["ibtracs.EP.list.v04r01.csv", "ibtracs.NA.list.v04r01.csv"]
-    with pytest.raises(RouterInputError) as wide:
-        features.locate(ibtracs, {"bbox": (-180.0, -50.0, 180.0, 50.0)})
-    assert "Narrow the bbox" in str(wide.value)
+    assert len(names((-180.0, -50.0, 180.0, 50.0))) > 2
 
 
 def test_a_window_inside_the_last_seasons_reads_the_one_file_that_holds_them(ibtracs):
@@ -314,8 +312,6 @@ def test_the_objects_of_a_bucket_whose_key_states_a_start_inside_the_window_are_
     urls = [u["url"] for u in features.locate(spec, asked)]
     assert [u.rsplit("_s", 1)[1][:13] for u in urls] == ["2025196200000", "2025196200320"]
     assert bucket.listed == [base]
-    with pytest.raises(RouterInputError) as long:
-        features.locate(spec, {**asked, "window": ["2025-07-15T20:00:00Z", "2025-07-15T21:00:00Z"]})
-    assert "20 minutes" in str(long.value)
+    assert len(features.locate(spec, {**asked, "window": ["2025-07-15T20:00:00Z", "2025-07-15T21:00:00Z"]})) == 3
     with pytest.raises(RouterEmptyError):
         features.locate(spec, {**asked, "window": ["2025-07-15T20:05:00Z", "2025-07-15T20:06:00Z"]})

@@ -66,12 +66,6 @@ def _grid(sources: list[Any], region: list[Any]) -> tuple[Any, int, int, Any, fl
     # Rounded before the ceiling: a span of exactly N cells reads N plus a float's error.
     width = max(1, int(math.ceil(round((east - west) / cell, 6))))
     height = max(1, int(math.ceil(round((north - south) / cell, 6))))
-    ceiling = setting("MERGE_MAX_CELLS")
-    if width * height > ceiling:
-        raise UserInputError(
-            f"laying the bed's surfaces at {cell * _metres_per_unit(crs):.3g} m over what they and the domain "
-            f"cover is {width} x {height} = {width * height} cells, past the {ceiling}-cell ceiling (setting "
-            "MERGE_MAX_CELLS). Hand surfaces that cover less ground, or coarser ones.", code="BED_MERGE_CELLS")
     return crs, width, height, from_origin(west, north, cell, cell), cell, region
 
 

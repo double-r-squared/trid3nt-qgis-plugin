@@ -51,8 +51,6 @@ access:
       min: 2017
       max: 2023
       error_suffix: YEAR_INVALID
-  gates:
-    max_bbox_deg2: 8.0
   ingest:
     access: stac
     render: mosaic

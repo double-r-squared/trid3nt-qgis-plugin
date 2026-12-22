@@ -15,8 +15,7 @@ docstring: "Fetch USBR reservoir FOREBAY ELEVATION from USBR RISE as a point Fla
   \ walk to.\n\nParameters:\n    station: the RISE station's own CODE (e.g. \"SCO\"), which RISE spells in\n   \
   \     the trailing parenthetical of the location's name. A code matching no\n        location, or more than one,\
   \ refuses; no location is picked by how its\n        name reads.\n    start_date: ISO date, inclusive start of\
-  \ the window.\n    end_date: ISO date, inclusive end of the window. Capped at 1830 days\n        (5 years) from\
-  \ ``start_date``.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326 carrying one Point feature:\n  \
+  \ the window.\n    end_date: ISO date, inclusive end of the window.\n\nReturns:\n    ``LayerURI`` for a FlatGeobuf in EPSG:4326 carrying one Point feature:\n  \
   \  the RISE location record under its own names (``_id``, ``locationName``,\n    ``verticalDatum._id``, ``horizontalDatum._id``,\
   \ ``timezone``, ...), the\n    elevation catalog item's record as ``item.<field>``,\n    ``forebay_elevation_ft``\
   \ (the window's latest value),\n    ``forebay_elevation_min_ft`` / ``_max_ft`` / ``_mean_ft``, ``n_timesteps``,\n\

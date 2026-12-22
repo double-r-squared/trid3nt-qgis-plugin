@@ -58,14 +58,9 @@ def mapping_grid(path: Path) -> dict[str, Any] | None:
 
 def unpack(source: Path, target: Path) -> NativeSimulation:
     """Unpack only distinct, relative native file names into the staging directory."""
-    from trid3nt.inputs.user_layer import MAX_INGEST_BYTES
-
     try:
         with zipfile.ZipFile(source) as bundle:
             members = bundle.infolist()
-            if sum(row.file_size for row in members) > MAX_INGEST_BYTES:
-                raise ModflowError("The simulation archive exceeds the file upload budget.",
-                                   error_code="MODFLOW_NATIVE_SIMULATION_SIZE")
             names = set()
             for member in members:
                 path = Path(member.filename)

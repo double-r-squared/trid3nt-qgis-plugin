@@ -9,6 +9,7 @@ coordinates and its own stated datums merge into params before the cache key.
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import re
@@ -31,22 +32,8 @@ __all__ = ["stations", "resolve_build", "resolve_parse", "build_request",
 #: the same relationships walk and are passed over rather than guessed between.
 _ELEVATION_PARAMETER = "lake/reservoir elevation"
 
-#: How many of a location's own catalog records, and how many catalog items total
-#: across them, this walks before giving up. A refusal here names what it found
-#: rather than hanging on a location whose catalog is unusually large.
-_MAX_CATALOG_RECORDS = 25
-_MAX_CATALOG_ITEM_FETCHES = 60
-
-#: The result page size asked for, and the ceiling `parse_response` trusts it
-#: filled: a window whose true count exceeds this is a truncated page, refused
-#: rather than silently short.
-_MAX_RESULTS = 2000
-
-#: The location listing's page size and the pages read. RISE lists its whole
-#: network in one bounded document; the ceiling is what keeps a grown network a
-#: short refusal rather than an unbounded walk.
+_RESULTS_PER_PAGE = 2000
 _LOCATIONS_PER_PAGE = 100
-_MAX_LOCATION_PAGES = 12
 
 #: The listing's URL, and the CODE a call names: RISE spells a location's own
 #: station code in the trailing parenthetical of its name, and that code is the
@@ -60,7 +47,7 @@ _CODE = re.compile(r"\(([^()]+)\)\s*$")
 def stations() -> list[CoveragePoint]:
     """Every coded RISE location, by its station CODE, its place and its zero."""
     listed: list[CoveragePoint] = []
-    for page in range(1, _MAX_LOCATION_PAGES + 1):
+    for page in itertools.count(1):
         url = (f"{_LOCATION_LISTING}?itemsPerPage={_LOCATIONS_PER_PAGE}"
                f"&page={page}")
         body, _ct, _url = get_bytes(
@@ -149,17 +136,13 @@ def _find_elevation_item(spec: SourceSpec, host: str, catalog_record_paths: list
     """This location's Lake/Reservoir Elevation catalog item: its whole attribute record,
     off the location's own catalog-record -> catalog-item walk."""
     sc = spec.error_code_prefix
-    fetched_items = 0
-    for record_path in catalog_record_paths[:_MAX_CATALOG_RECORDS]:
+    for record_path in catalog_record_paths:
         record = _get_json(spec, f"{host}{record_path}", f"catalog-record {record_path}")
         item_paths = [row.get("id") for row in
                       ((record.get("data") or {}).get("relationships") or {})
                       .get("catalogItems", {}).get("data") or []
                       if row.get("id")]
         for item_path in item_paths:
-            if fetched_items >= _MAX_CATALOG_ITEM_FETCHES:
-                break
-            fetched_items += 1
             item = _get_json(spec, f"{host}{item_path}", f"catalog-item {item_path}")
             attrs = (item.get("data") or {}).get("attributes") or {}
             if str(attrs.get("parameterName") or "").strip().lower() == _ELEVATION_PARAMETER:
@@ -243,36 +226,51 @@ def resolve_parse(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes])
 
 @register_hook("usbr_hydromet.build_request")
 def build_request(spec: SourceSpec, params: dict[str, Any]) -> list[RequestPlan]:
-    """GET the resolved item's results over the requested window, one page wide
-    enough that a window under the cap never truncates."""
+    """GET a page of readings for the resolved item."""
     query = {
         "itemId": params["_item_id"],
         "dateTime[after]": str(params["start_date"]),
         # RISE reads a bare date as its midnight, which drops the end day's own
         # reading; the day's last second keeps end_date inclusive.
         "dateTime[before]": f"{params['end_date']}T23:59:59",
-        "itemsPerPage": str(_MAX_RESULTS),
+        "itemsPerPage": str(_RESULTS_PER_PAGE),
     }
     return [RequestPlan(url=str(spec.endpoints["result"].url), params=query, headers=_headers(spec))]
 
 
+def _result_page(spec: SourceSpec, body: bytes) -> dict[str, Any]:
+    try:
+        return json.loads(body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise router_upstream_error(spec.error_code_prefix, f"RISE result query returned non-JSON: {exc}") from exc
+
+
+@register_hook("usbr_hydromet.next_page")
+def next_page(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]) -> RequestPlan | None:
+    page = _result_page(spec, bodies[-1])
+    meta = page.get("meta") or {}
+    size = int(meta.get("itemsPerPage") or _RESULTS_PER_PAGE)
+    total = meta.get("totalItems")
+    if total is None:
+        if len(page.get("data") or []) < size:
+            return None
+    elif len(bodies) * size >= int(total):
+        return None
+    if not page.get("data"):
+        raise router_upstream_error(spec.error_code_prefix, "RISE returned an empty continuation page")
+    plan = build_request(spec, params)[0]
+    return RequestPlan(url=plan.url, params={**plan.params, "page": len(bodies) + 1}, headers=plan.headers)
+
+
 @register_hook("usbr_hydromet.parse_response")
 def parse_response(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]) -> list[dict[str, Any]]:
-    """One Point feature at the station: its RISE location record whole, the elevation item's under ``item.``, and the window's readings inline as JSON."""
+    """One station with the readings from every result page."""
     sc = spec.error_code_prefix
-    try:
-        parsed = json.loads(bodies[0].decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise router_upstream_error(sc, f"RISE result query returned non-JSON: {exc}")
-    rows = [r for r in (parsed.get("data") or []) if isinstance(r, dict)]
-    total = (parsed.get("meta") or {}).get("totalItems")
-    if isinstance(total, int) and total > len(rows):
-        raise router_input_error(
-            sc,
-            f"{total} results over this window exceed the {len(rows)} this fetch "
-            "retrieved in one page; narrow start_date/end_date",
-            spec.input_error_suffix,
-        )
+    pages = [_result_page(spec, body) for body in bodies]
+    rows = [row for page in pages for row in (page.get("data") or []) if isinstance(row, dict)]
+    total = (pages[0].get("meta") or {}).get("totalItems")
+    if total is not None and int(total) > len(rows):
+        raise router_upstream_error(sc, f"RISE returned only {len(rows)} of {total} readings")
     points: list[tuple[str, float]] = []
     readings: list[dict[str, Any]] = []
     for row in rows:

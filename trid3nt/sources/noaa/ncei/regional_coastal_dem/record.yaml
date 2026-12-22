@@ -55,8 +55,7 @@ access:
       schema_optional: true
   ingest:
     access: tile_mosaic
-    tile_mosaic:
-      max_tiles: 64
+    tile_mosaic: {}
   normalize:
     datum: NAVD88
   output:

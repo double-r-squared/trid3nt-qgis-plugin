@@ -11,7 +11,7 @@ reads each source's layer and hands the features to the shared vector serializer
 # ``metadata``: member suffixes of a package recorded verbatim in the sidecar beside the item or file that links it.
 # ``timed``: {param, by_param, templates} - the one file a stated instant names, its url template formatted with ``t``
 # (the instant cut to the hour) and ``c`` (the cycle, ``t`` less the ``forecast_hour`` param) and every param. ``partitions``:
-# {window, buckets: {param value: bucket}, by_param, prefix, start_pattern, max_files} - the objects of a bucket whose keys
+# {window, buckets: {param value: bucket}, by_param, prefix, start_pattern} - the objects of a bucket whose keys
 # state their start instant, listed per hour of the window. ``read.netcdf``: {dimension, x, y, select: {param, variable}} -
 # every variable on the dimension is a column, a scalar time variable a decoded constant, x and y the point of each row.
 
@@ -137,12 +137,6 @@ def _file_units(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, Any]) -
     if not chosen:
         raise router_empty_error(
             spec.error_code_prefix, f"bbox={bbox!r} lies outside every file {spec.name} publishes.", spec.empty_error_suffix)
-    ceiling = int(cfg.get("max_files", len(chosen)))
-    if len(chosen) > ceiling:
-        raise router_input_error(
-            spec.error_code_prefix,
-            f"bbox={bbox!r} spans {len(chosen)} of the files {spec.name} publishes; one read serves {ceiling}. "
-            "Narrow the bbox or ask once per region.", spec.input_error_suffix)
     return chosen
 
 
@@ -215,10 +209,6 @@ def _partition_units(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, An
     start, end = (_instant(spec, part["window"], v) for v in params[part["window"]])
     if end <= start:
         raise router_input_error(sc, f"the window {start.isoformat()}..{end.isoformat()} ends before it starts", spec.input_error_suffix)
-    cap = part.get("max_window_minutes")
-    if cap is not None and (end - start) > _dt.timedelta(minutes=int(cap)):
-        raise router_input_error(
-            sc, f"the window is longer than the {cap} minutes one read serves; ask once per window", spec.input_error_suffix)
     bucket = part["buckets"].get(str(params.get(part["by_param"])))
     if bucket is None:
         raise router_input_error(
@@ -252,10 +242,6 @@ def _partition_units(spec: SourceSpec, cfg: dict[str, Any], params: dict[str, An
         raise router_empty_error(
             sc, f"{bucket} holds no object for {start.isoformat()}..{end.isoformat()}: the window may pre-date the record "
                 "or fall in an ingest gap.", spec.empty_error_suffix)
-    ceiling = int(part.get("max_files", len(found)))
-    if len(found) > ceiling:
-        raise router_input_error(
-            sc, f"the window holds {len(found)} objects, past the {ceiling} one read serves; shorten it", spec.input_error_suffix)
     return [{"url": url} for _, url in sorted(found)]
 
 
@@ -514,9 +500,4 @@ def execute(spec: SourceSpec, params: dict[str, Any]) -> bytes:
         features = _whole_groups(features, read["whole_groups"], params["bbox"])
     if not features:
         raise router_empty_error(spec.error_code_prefix, f"{spec.name} holds no feature for this ask.", spec.empty_error_suffix)
-    ceiling = spec.gates.max_features
-    if ceiling is not None and len(features) > ceiling:
-        raise router_input_error(
-            spec.error_code_prefix, f"{len(features)} features exceed the {ceiling}-feature ceiling; narrow the ask.",
-            "RESULT_TOO_LARGE")
     return features_to_fgb_bytes(features, spec, params)

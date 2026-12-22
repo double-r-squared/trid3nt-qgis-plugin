@@ -57,7 +57,6 @@ caveats:
 - Asked a window (start_date and end_date, ISO dates), every field measurement DATED inside it is one point, the
   window reaching back OBSERVATION_WINDOW_DAYS before start_date so every reading that may speak for a moment is
   read; with period_average, each well's readings of one parameter over the window alone are ONE point - their mean,
-  stamped at start_date, with reading_count and period_end. More readings than one page holds refuse (USGS_GROUNDWATER_UPSTREAM_ERROR)
-  rather than return part of them.
+  stamped at start_date, with reading_count and period_end. The reader follows every measurements page before averaging.
 intents: []
 search_intents: []

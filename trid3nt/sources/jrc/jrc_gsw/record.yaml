@@ -33,8 +33,6 @@ access:
       - recurrence
       - seasonality
       - change
-  gates:
-    max_bbox_deg2: 2.0
   ingest:
     access: stac
     render: mosaic

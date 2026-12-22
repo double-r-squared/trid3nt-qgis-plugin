@@ -3,7 +3,7 @@
 The mosaic is windowed in ITS OWN projection - bounds transformed, densified and
 padded - then read through the coalescing transport, reprojected to degrees and
 scaled from fixed point to physical units. Offline: the row identity, the enum
-and area gates, the url templating, the per-property scale, the honesty paths."""
+and bbox validation, the url templating, the per-property scale, the honesty paths."""
 
 from __future__ import annotations
 
@@ -93,10 +93,8 @@ def test_bad_depth_typed_error(spec):
     assert getattr(ei.value, "error_code", "") == "SOILGRIDS_INPUT_INVALID"
 
 
-def test_too_large_bbox_typed_error(spec):
-    with pytest.raises(Exception) as ei:
-        router.validate_params(spec, {"bbox": [-95.0, 40.0, -93.0, 42.0]})  # 4 deg^2
-    assert getattr(ei.value, "error_code", "") == "SOILGRIDS_INPUT_INVALID"
+def test_large_bbox_is_accepted(spec):
+    assert router.validate_params(spec, {'bbox': [-95.0, 40.0, -93.0, 42.0]})["bbox"]
 
 
 

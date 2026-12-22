@@ -9,7 +9,6 @@ from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
 from trid3nt.entries import register_entry
 from trid3nt.routines import OpsError
-from trid3nt.settings import setting
 from trid3nt.assist.ports import Point, Raster, Vector
 
 _METADATA = AtomicToolMetadata(name="grid_points", ttl_class="live-no-cache")
@@ -52,9 +51,6 @@ def grid_points(layer: Annotated[Any, Vector, Point], *, field: str, cell: float
     if not rows or not any(p.get(field) is not None for _c, p in rows):
         raise OpsError("GRID_POINTS_FIELD", f"no point of the layer carries a value in {field!r}: name a numeric field the points hold.")
     width, height = int(np.ceil((east - west) / cell)), int(np.ceil((north - south) / cell))
-    ceiling = setting("MERGE_MAX_CELLS")
-    if width * height > ceiling:
-        raise OpsError("GRID_POINTS_CELLS", f"{width} x {height} cells is past the {ceiling}-cell ceiling (setting MERGE_MAX_CELLS): state a coarser cell or narrower bounds.")
     transform = from_origin(west, north, cell, cell)
     held = [((c[0], c[1]), float(p[field])) for c, p in rows
             if p.get(field) is not None and west <= c[0] < east and south <= c[1] < north and np.isfinite(float(p[field]))]

@@ -129,8 +129,6 @@ access:
       type: bool
       required: false
       default: false
-  gates:
-    max_bbox_deg2: 2000.0
   hooks:
     build_request: nws_river_forecast.build_request
     parse_response: nws_river_forecast.parse_response

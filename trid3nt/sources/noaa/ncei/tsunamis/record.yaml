@@ -44,8 +44,6 @@ access:
       style: page
       page_param: page
       total_pages_key: totalPages
-      total_items_key: totalItems
-      max_pages: 25
     properties:
     - cause
     - observation_type

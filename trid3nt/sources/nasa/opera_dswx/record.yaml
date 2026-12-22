@@ -47,8 +47,6 @@ access:
     end_date:
       type: iso_date
       schema_optional: true
-  gates:
-    max_bbox_deg2: 2.0
   ingest:
     access: stac
     render: mosaic

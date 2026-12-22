@@ -101,6 +101,7 @@ access:
       schema_optional: true
   hooks:
     build_request: usgs_groundwater_levels.build_request
+    next_page: usgs_groundwater_levels.next_page
     parse_response: usgs_groundwater_levels.parse_response
     enrich_plan: usgs_groundwater_levels.enrich_plan
     enrich_merge: usgs_groundwater_levels.enrich_merge

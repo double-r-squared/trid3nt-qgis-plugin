@@ -14,9 +14,8 @@ docstring: "NOAA AORC v1.1 historical hourly precipitation -- the AOI-mean hyeto
   - A SPATIAL precipitation raster / map layer -- this returns an AOI-MEAN series\n  (a forcing hyetograph), not\
   \ a gridded field; for a gauge-corrected accumulation\n  COG use ``noaa.mrms.qpe``.\n- Design-storm return periods\
   \ -- use ``lookup_precip_return_period`` (Atlas 14).\n\n**Parameters:**\n- ``bbox`` (list[float]): ``(min_lon,\
-  \ min_lat, max_lon, max_lat)`` EPSG:4326, the\n  AOI averaged into the hyetograph. Capped at 2.0 deg^2 (a\n  forcing\
-  \ series is a small-basin query).\n- ``start_date`` (str): ISO ``YYYY-MM-DD`` inclusive.\n- ``end_date`` (str):\
-  \ ISO ``YYYY-MM-DD`` inclusive (window ends at that day's\n  23:00). Capped at 92 days from ``start_date``.\n\n\
+  \ min_lat, max_lon, max_lat)`` EPSG:4326, the\n  AOI averaged into the hyetograph.\n- ``start_date`` (str): ISO ``YYYY-MM-DD`` inclusive.\n- ``end_date`` (str):\
+  \ ISO ``YYYY-MM-DD`` inclusive (window ends at that day's\n  23:00).\n\n\
   **Returns:** a JSON dict with ``variable`` (``APCP_surface``), ``units`` (``mm``),\n``bbox``, ``start`` / ``end``,\
   \ ``n_hours``, ``n_cells``, ``times`` (ISO hourly),\n``precip_mm`` (the AOI-mean hyetograph), ``total_mm`` (window\
   \ accumulation),\n``peak_mm_per_hr`` + ``peak_time``, and ``cell_accumulation_mm`` (per-cell window\ntotal min/max/mean).\

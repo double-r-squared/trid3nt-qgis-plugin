@@ -70,8 +70,22 @@ def test_a_window_with_one_end_or_backwards_refuses():
         _build(start_date="2022-06-01", end_date="2022-05-01")
 
 
-def test_a_full_page_refuses_rather_than_return_part_of_the_readings():
+def test_every_page_contributes_readings(monkeypatch):
+    from trid3nt.sources._router.executors import chained_resolution
+
     page = json.loads(_BODY)
-    page["links"].append({"rel": "next", "href": "https://api.waterdata.usgs.gov/next"})
+    url = "https://api.waterdata.usgs.gov/next"
+    second = {**page, "features": page["features"][1:]}
+    first = {**page, "features": page["features"][:1], "links": [{"rel": "next", "href": url}]}
+    params = _params(start_date="2022-04-01", end_date="2022-06-30")
+    monkeypatch.setattr(chained_resolution, "_get", lambda spec, plan: json.dumps(second if plan.url == url else first).encode())
+    bodies = chained_resolution._fetch_main(_SPEC, params)
+    assert len(bodies) == 2
+    assert resolve_hook(_SPEC.hooks.parse_response)(_SPEC, params, bodies) == _parse(**params)
+
+
+def test_measurements_reject_a_next_link_to_another_origin():
+    page = json.loads(_BODY)
+    page["links"].append({"rel": "next", "href": "https://example.org/next"})
     with pytest.raises(RouterUpstreamError):
-        _parse(json.dumps(page).encode(), start_date="2022-04-01", end_date="2022-06-30")
+        resolve_hook(_SPEC.hooks.next_page)(_SPEC, _params(), [json.dumps(page).encode()])

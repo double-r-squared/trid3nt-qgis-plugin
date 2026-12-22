@@ -21,8 +21,7 @@ docstring: "Fetch NWS river-forecast gauges + flood categories as a Point FlatGe
   \ (full forecast),\n        JSON of NWPS's own readings (``validTime``, ``primary`` stage ft, ``secondary`` flow\
   \ kcfs), plus the gauge zero\n        ``gauge_datum_ft`` (ft) and its frame ``vertical_datum``. OFF by default.\n\
   \nReturns:\n    A vector ``LayerURI`` (FlatGeobuf, Point, EPSG:4326).\n\nRaises:\n    NwsRiverForecastInputError:\
-  \ bbox and gauge_id both missing / malformed.\n    NwsRiverForecastBboxTooLargeError: bbox implausibly large.\n\
-  \    NwsRiverForecastNoGaugesError: zero forecast gauges in the bbox, or\n        an unknown gauge_id.\n    NwsRiverForecastUpstreamError:\
+  \ bbox and gauge_id both missing / malformed.\n    NwsRiverForecastNoGaugesError: zero forecast gauges in the bbox, or\n        an unknown gauge_id.\n    NwsRiverForecastUpstreamError:\
   \ NWPS API / network failure.\n\nTier-1 free. No API key."
 caveats:
 - 'a stage is a height above the gauge''s own zero: ``gauge_datum_ft`` is that zero''s elevation and ``vertical_datum``

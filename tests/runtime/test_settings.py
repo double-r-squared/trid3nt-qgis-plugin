@@ -103,19 +103,19 @@ def test_a_run_states_a_setting_under_the_settings_body():
 
 
 def test_a_read_is_journaled_with_the_level_it_resolved_at(user_settings):
-    user_settings(MERGE_MAX_CELLS=5)
+    user_settings(MERGE_BUFFER_CELLS=5)
     token = journal.bind_settings()
     run = settings.bind_run({"FETCH_MARGIN": 0.5})
     try:
-        settings.setting("MERGE_MAX_CELLS")
+        settings.setting("MERGE_BUFFER_CELLS")
         settings.setting("FETCH_MARGIN")
-        settings.setting("DEM_MAX_CELLS")
+        settings.setting("MERGE_RESAMPLING")
     finally:
         settings.reset_run(run)
     read = journal.drain_settings(token)
     assert {k: v["level"] for k, v in read.items()} == {
-        "MERGE_MAX_CELLS": "user", "FETCH_MARGIN": "run", "DEM_MAX_CELLS": "default"}
-    assert read["MERGE_MAX_CELLS"]["value"] == 5
+        "MERGE_BUFFER_CELLS": "user", "FETCH_MARGIN": "run", "MERGE_RESAMPLING": "default"}
+    assert read["MERGE_BUFFER_CELLS"]["value"] == 5
 
 
 def test_the_record_lists_the_settings_the_run_read():

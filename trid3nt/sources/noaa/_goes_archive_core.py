@@ -173,9 +173,7 @@ def _hours_in_window(start_utc: datetime, end_utc: datetime) -> list[datetime]:
     start_h = start_utc.replace(minute=0, second=0, microsecond=0)
     out: list[datetime] = []
     cur = start_h
-    # Cap the walk defensively so a malformed huge window cannot list forever.
-    max_hours = 24 * 31  # one month of hour-partitions
-    while cur <= end_utc and len(out) < max_hours:
+    while cur <= end_utc:
         out.append(cur)
         cur = cur + timedelta(hours=1)
     return out

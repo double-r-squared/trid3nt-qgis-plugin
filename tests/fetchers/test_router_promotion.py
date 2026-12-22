@@ -186,7 +186,6 @@ def _route(name: str, **params):
     [
         (dict(characteristic="Nitrate"), "WQP_INPUT_ERROR"),                       # missing bbox
         (dict(bbox=(-100.0, 40.0, -100.0, 41.0), characteristic="Nitrate"), "WQP_INPUT_ERROR"),  # degenerate
-        (dict(bbox=(-120.0, 30.0, -100.0, 45.0), characteristic="Nitrate"), "WQP_INPUT_ERROR"),  # > 100 deg^2
         (dict(bbox=(-93.3, 41.9, -93.1, 42.1), characteristic=""), "WQP_INPUT_ERROR"),           # empty characteristic
     ],
 )
@@ -324,3 +323,11 @@ def test_coops_currents_select_predictions_ebb_dir() -> None:
 def test_coops_currents_select_empty() -> None:
     assert coops_currents_select({"data": []}, "currents", _CUR_NOW) is None
     assert coops_currents_select({"current_predictions": {"cp": []}}, "currents_predictions", _CUR_NOW) is None
+
+
+def test_wqp_validates_a_large_bbox_without_fetching():
+    from trid3nt.sources._router.router import validate_params
+
+    bbox = [-120.0, 30.0, -100.0, 45.0]
+    params = validate_params(_SPECS["wqp.water_quality_results"], {"bbox": bbox, "characteristic": "Nitrate"})
+    assert params["bbox"] == bbox

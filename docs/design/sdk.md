@@ -217,8 +217,9 @@ routing prose. An unknown name refuses by name with the nearest names as hints.
   `resolution_m` (the cell's north-south length), `bbox` and `crs_authid` (`routines/_raster_layers.measures`). An
   operation declares only what no grid states: `vertical_datum`, `units`.
 - Where the used tiles of a mosaic overlap inside the AOI, the sidecar's `item_index` names `<key>.items.tif`, written
-  beside it on the data's grid: each cell is the index into `items` of the tile that painted it (65535 where none did).
-  Tiles that do not overlap write none and the footprints answer.
+  beside it on the data's grid: each cell is the index into `items` of the tile that painted it (the raster's nodata where none did).
+  Tiles that do not overlap write none and the footprints answer. The index uses uint16 or, when needed to keep
+  nodata distinct from every item, uint32.
 - `trid3nt/sources/metadata.py` reads it: `sidecar(layer)` returns the JSON, `item_at(layer, lon, lat)` the item the
   index raster says painted the point, else the items whose footprint holds it. A source states layer fields over the router's own only through its envelope hook
   (`name`, `layer_id`, `legend`, `notes`, `units`, `reference_time`), never through a result model.

@@ -18,29 +18,30 @@ docstring: "OpenAQ global air-quality latest measurements as a FlatGeobuf point 
   Parameters:\n    bbox: REQUIRED ``(min_lon, min_lat, max_lon, max_lat)`` envelope in\n        EPSG:4326 (= ``(west,\
   \ south, east, north)``). This is the SAME\n        axis order OpenAQ v3 expects, so no flip. Example:\n     \
   \   ``(76.8, 28.4, 77.4, 28.9)`` for the Delhi NCR returns the city's\n        monitoring stations. Narrow the\
-  \ bbox to a city/metro: a\n        country-sized sweep is capped at 2000 stations.\n    parameters: Optional pollutant\
-  \ filter -- a single name or a list,\n        case-insensitive, each one of ``pm25`` / ``pm10`` / ``pm1`` /\n\
-  \        ``no2`` / ``no`` / ``nox`` / ``o3`` / ``so2`` / ``co`` / ``co2`` /\n        ``bc`` / ``ch4`` / ``nh3``.\
-  \ Defaults to the six core pollutants\n        (``pm25, pm10, no2, o3, so2, co``). Applied client-side after the\n\
-  \        sensor->parameter join.\n\nReturns:\n    A ``LayerURI`` pointing at a FlatGeobuf in the cache bucket\n\
-  \    ``s3://<cache>/cache/dynamic-1h/openaq/<key>.fgb`` containing point\n    geometries (``Point`` in EPSG:4326),\
-  \ every field the service returns\n    under its own name: the location record (``id``, ``name``, ``locality``,\n\
-  \    ``timezone``, ``country.code``, ``country.name``, ``owner.*``,\n    ``provider.*``, ``isMobile``, ``isMonitor``,\
-  \ ``coordinates.*``,\n    ``datetimeFirst.*``, ``datetimeLast.*``, ``instruments`` and ``sensors``\n    as JSON\
-  \ text), the latest reading (``latest.value``,\n    ``latest.datetime.utc``, ``latest.datetime.local``, ``latest.sensorsId``,\n\
-  \    ``latest.coordinates.*``) and the sensor that took it (``sensor.id``,\n    ``sensor.name``, ``sensor.parameter.name``,\
-  \ ``sensor.parameter.units``,\n    ``sensor.parameter.displayName``). ``layer_type=\"vector\"``,\n    ``role=\"\
-  primary\"``, ``units=None`` (``sensor.parameter.units`` carries\n    the pollutant unit, which varies by parameter).\
-  \ OpenAQ states no\n    per-reading accuracy.\n\nRaises:\n    ``KEY_REQUIRED``: no OpenAQ key is stored -- raised\
-  \ BEFORE any network call; the person is asked on a card (OpenAQ has no public\n        mirror, so this honest\
-  \ typed error IS the degrade).\n    ``KEY_REJECTED``: OpenAQ refused the stored key (401/403).\n    ``OpenAQInputError``:\
-  \ bad bbox or unknown parameter name.\n    ``OpenAQUpstreamError``: OpenAQ 5xx / 422 / non-JSON / network failure\n\
-  \        (retryable).\n\nCross-tool dependencies:\n    Consumes optional bbox from ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``\
-  \ /\n    ``geocode_location`` (geocode \"Delhi\" -> derive bbox -> call this tool).\n    Pairs with ``noaa.hrrr_smoke``\
-  \ / satellite aerosol layers for\n    observed-vs-modeled air-quality comparison.\n\nCache: ``dynamic-1h`` (OpenAQ\
-  \ latest values refresh as new readings land;\nan hourly window balances freshness against the API rate budget).\
-  \ Cache\nkey: SHA-256 of (bbox rounded-6dp, parameters) + the top-of-hour vintage.\nThe key omits the person's\
-  \ API key -- the underlying measurements do\nnot vary by caller."
+  \ bbox to a city/metro.\n    parameters: Optional pollutant filter -- a single name or a list,\n        case-insensitive,\
+  \ each one of ``pm25`` / ``pm10`` / ``pm1`` /\n        ``no2`` / ``no`` / ``nox`` / ``o3`` / ``so2`` / ``co``\
+  \ / ``co2`` /\n        ``bc`` / ``ch4`` / ``nh3``. Defaults to the six core pollutants\n        (``pm25, pm10,\
+  \ no2, o3, so2, co``). Applied client-side after the\n        sensor->parameter join.\n\nReturns:\n    A ``LayerURI``\
+  \ pointing at a FlatGeobuf in the cache bucket\n    ``s3://<cache>/cache/dynamic-1h/openaq/<key>.fgb`` containing\
+  \ point\n    geometries (``Point`` in EPSG:4326), every field the service returns\n    under its own name: the\
+  \ location record (``id``, ``name``, ``locality``,\n    ``timezone``, ``country.code``, ``country.name``, ``owner.*``,\n\
+  \    ``provider.*``, ``isMobile``, ``isMonitor``, ``coordinates.*``,\n    ``datetimeFirst.*``, ``datetimeLast.*``,\
+  \ ``instruments`` and ``sensors``\n    as JSON text), the latest reading (``latest.value``,\n    ``latest.datetime.utc``,\
+  \ ``latest.datetime.local``, ``latest.sensorsId``,\n    ``latest.coordinates.*``) and the sensor that took it\
+  \ (``sensor.id``,\n    ``sensor.name``, ``sensor.parameter.name``, ``sensor.parameter.units``,\n    ``sensor.parameter.displayName``).\
+  \ ``layer_type=\"vector\"``,\n    ``role=\"primary\"``, ``units=None`` (``sensor.parameter.units`` carries\n \
+  \   the pollutant unit, which varies by parameter). OpenAQ states no\n    per-reading accuracy.\n\nRaises:\n \
+  \   ``KEY_REQUIRED``: no OpenAQ key is stored -- raised BEFORE any network call; the person is asked on a card\
+  \ (OpenAQ has no public\n        mirror, so this honest typed error IS the degrade).\n    ``KEY_REJECTED``: OpenAQ\
+  \ refused the stored key (401/403).\n    ``OpenAQInputError``: bad bbox or unknown parameter name.\n    ``OpenAQUpstreamError``:\
+  \ OpenAQ 5xx / 422 / non-JSON / network failure\n        (retryable).\n\nCross-tool dependencies:\n    Consumes\
+  \ optional bbox from ``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places,\
+  \ census.tigerweb.census_designated_places, census.tigerweb.zcta`` /\n    ``geocode_location`` (geocode \"Delhi\"\
+  \ -> derive bbox -> call this tool).\n    Pairs with ``noaa.hrrr_smoke`` / satellite aerosol layers for\n    observed-vs-modeled\
+  \ air-quality comparison.\n\nCache: ``dynamic-1h`` (OpenAQ latest values refresh as new readings land;\nan hourly\
+  \ window balances freshness against the API rate budget). Cache\nkey: SHA-256 of (bbox rounded-6dp, parameters)\
+  \ + the top-of-hour vintage.\nThe key omits the person's API key -- the underlying measurements do\nnot vary by\
+  \ caller."
 caveats:
 - 'OpenAQ v3 global air-quality LATEST measurements (keyed: the person''s OpenAQ key). Paginated /v3/locations sweep
   + per-location /latest fan-out + sensor->parameter join; one point per (station, parameter). Worldwide. No key

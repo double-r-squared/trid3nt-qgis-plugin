@@ -24,18 +24,11 @@ __all__ = [
     "ImportLayerInputError",
     "CaseNotFoundError",
     "ObjectNotFoundError",
-    "ObjectTooLargeError",
     "UnreadableLayerError",
-    "MAX_INGEST_BYTES",
     "USER_UPLOAD_PREFIX",
     "ingest_user_layer",
     "upload_layer_file",
 ]
-
-#: Size cap for a pushed layer (raw upload OR the object being ingested). 200 MB
-#: comfortably covers a desktop-drawn AOI polygon or a modest DEM tile while
-#: keeping a single HTTP round trip + in-memory read bounded.
-MAX_INGEST_BYTES: int = 200 * 1024 * 1024
 
 #: Staging prefix the plugin's raw-bytes upload lands under. A plain object, not a
 #: ``cache/<ttl-class>/...`` key, so TTL eviction does not apply; the artifact is copied
@@ -79,14 +72,8 @@ class ObjectNotFoundError(ImportLayerError):
     error_code = "OBJECT_NOT_FOUND"
 
 
-class ObjectTooLargeError(ImportLayerError):
-    """The object (or upload body) exceeds ``MAX_INGEST_BYTES``."""
-
-    error_code = "OBJECT_TOO_LARGE"
-
-
 class UnreadableLayerError(ImportLayerError):
-    """The object exists and is within the size cap but is not a valid
+    """The object exists but is not a valid
     vector/raster artifact of the declared ``kind``."""
 
     error_code = "UNREADABLE_LAYER"
@@ -105,14 +92,10 @@ def _sanitize_filename(filename: str) -> str:
 def upload_layer_file(filename: str, data: bytes) -> str:
     """Stage raw bytes uploaded by the plugin under the staging prefix.
 
-    SYNC; the caller wraps it. Past ``MAX_INGEST_BYTES`` this raises."""
+    SYNC; the caller wraps it."""
     # The server-side half of the plugin's upload: the QGIS Python runtime is
     # stdlib-only and has no boto3, so the plugin streams the exported file's
     # bytes over plain HTTP and the object-store PUT happens here.
-    if len(data) > MAX_INGEST_BYTES:
-        raise ObjectTooLargeError(
-            f"upload is {len(data)} bytes, exceeds the {MAX_INGEST_BYTES}-byte cap"
-        )
     if not data:
         raise ImportLayerInputError("upload body is empty")
     from trid3nt.store import objects as storage
@@ -411,10 +394,6 @@ async def ingest_user_layer(
     except storage.StorageError as exc:
         raise ImportLayerError(
             str(exc), error_code="OBJECT_HEAD_FAILED") from exc
-    if size > MAX_INGEST_BYTES:
-        raise ObjectTooLargeError(
-            f"{s3_uri} is {size} bytes, exceeds the {MAX_INGEST_BYTES}-byte cap"
-        )
     if size <= 0:
         raise ObjectNotFoundError(f"{s3_uri} is empty or unreadable")
 

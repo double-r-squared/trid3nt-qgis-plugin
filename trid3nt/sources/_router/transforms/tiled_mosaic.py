@@ -2,7 +2,7 @@
 
 A bbox larger than ``tile_deg2`` splits into sub-tiles, each fetched through the
 executor and merged first-non-nodata, categorical-safe and palette-preserving. A
-single-tile bbox is one executor call; ``gates.max_bbox_deg2`` is the hard ceiling."""
+single-tile bbox is one executor call."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from trid3nt_contracts.source_spec import SourceSpec
 
 from trid3nt.cog import array_to_cog_bytes
 
-from ..errors import bbox_error_suffix, router_empty_error, router_input_error
+from ..errors import router_empty_error
 from ..executors import raster_cog, stac_raster
 
 logger = logging.getLogger(
@@ -122,17 +122,6 @@ def execute(spec: SourceSpec, params: dict[str, Any]) -> bytes:
     mosaic_cfg = ingest.get("mosaic", {})
     tile_deg2 = float(ingest.get("tile_deg2", 0.5))
     bbox = params["bbox"]
-
-    max_deg2 = spec.gates.max_bbox_deg2
-    dlon = bbox[2] - bbox[0]
-    dlat = bbox[3] - bbox[1]
-    if max_deg2 is not None and (dlon * dlat) > max_deg2:
-        raise router_input_error(
-            spec.error_code_prefix,
-            f"bbox area {dlon * dlat:.2f} deg^2 exceeds max_bbox_deg2={max_deg2}; "
-            f"use a coarser sibling source (e.g. NLCD) for a state-scale extent",
-            bbox_error_suffix(spec),
-        )
 
     tiles = plan_tile_grid(tuple(bbox), tile_deg2)  # type: ignore[arg-type]
 

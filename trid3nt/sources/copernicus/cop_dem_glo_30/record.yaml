@@ -49,9 +49,6 @@ access:
       type: float
       schema_optional: true
       min: 60.0
-      max: 12000.0
-  gates:
-    max_bbox_deg2: 4.0
   ingest:
     access: stac
     render: float

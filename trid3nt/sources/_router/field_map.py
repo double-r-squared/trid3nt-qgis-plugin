@@ -126,16 +126,6 @@ def _date_window(spec: SourceSpec, window: dict[str, Any], params: dict[str, Any
             f"end={end.isoformat()}",
             spec.input_error_suffix,
         )
-    cap = window.get("max_span_days")
-    if cap is not None:
-        span = (end - start).total_seconds() / 86400.0
-        if span > float(cap):
-            raise router_input_error(
-                spec.error_code_prefix,
-                f"time window {span:.0f} days exceeds the {int(cap)}-day cap; "
-                f"request a shorter window or call in chunks",
-                spec.input_error_suffix,
-            )
     fmt = str(window.get("format", "%Y-%m-%dT%H:%M:%S"))
     return {start_name: start.strftime(fmt), end_name: end.strftime(fmt)}
 
@@ -262,27 +252,6 @@ def _geometry(body: dict[str, Any], row: Any) -> Any:
     return {"type": "Point", "coordinates": [lon, lat]}
 
 
-def _check_row_cap(spec: SourceSpec, body: dict[str, Any], obj: Any, n_rows: int) -> None:
-    cap = body.get("row_cap")
-    if cap is None:
-        return
-    cap = int(cap)
-    reported = read_path(obj, body["row_cap_path"]) if body.get("row_cap_path") else None
-    try:
-        reported = int(reported) if reported is not None else None
-    except (TypeError, ValueError):
-        reported = None
-    if n_rows < cap and (reported is None or reported <= cap):
-        return
-    hint = body.get("row_cap_hint") or "Narrow the bbox or shorten the window."
-    raise router_input_error(
-        spec.error_code_prefix,
-        f"the source matched {reported if reported is not None else n_rows} records, "
-        f"at or above its {cap}-record response cap. {hint}",
-        "RESULT_TOO_LARGE",
-    )
-
-
 def _epoch_ms_iso(value: Any) -> str | None:
     """Epoch milliseconds as an ISO 8601 UTC instant (a date alone would drop the time of day); None where it is no instant."""
     try:
@@ -316,7 +285,6 @@ def declared_features(
         path = body.get("rows_path")
         rows = read_path(obj, path) if path else obj
         rows = list(rows) if isinstance(rows, list) else []
-        _check_row_cap(spec, body, obj, len(rows))
         for row in rows:
             record = row.get("properties") if body.get("format") == "geojson" and isinstance(row, dict) else row
             features.append({
@@ -367,7 +335,7 @@ def page_injection(pagination: dict[str, Any], page: int, cursor: Any) -> dict[s
     style = str(pagination.get("style", "page"))
     size = int(pagination.get("page_size", 1000))
     if style == "offset":
-        return {"offset": (page - 1) * size, "page_size": size}
+        return {"offset": int(pagination.get("offset_base", 0)) + (page - 1) * size, "page_size": size}
     if style == "cursor":
         return {"cursor": cursor, "page_size": size}
     return {str(pagination.get("page_param", "page")): page, "page_size": size}

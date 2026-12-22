@@ -10,8 +10,7 @@ docstring: "Fetch CHS NONNA-10 bathymetry over a bbox as a float32 GeoTIFF on ch
   \    - An open lake basin: ``noaa.ncei.great_lakes_bathymetry`` covers each lake\n      whole where NONNA is patchy.\n\
   \    - Land terrain: there is none in it.\n\n**Parameters:**\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)``\
   \ in EPSG:4326. Demo AOI\n        (the St. Clair River at Port Huron): ``(-82.4300, 42.9600, -82.4180,\n     \
-  \   42.9700)``.\n    The cell is the product's own 10 m posting; a bbox needing more than 4000 px\n        on\
-  \ an axis at it refuses rather than coarsening.\n\n**Returns:**\n    A ``LayerURI`` pointing at the cached GeoTIFF.\
+  \   42.9700)``.\n    The cell is the product's own 10 m posting.\n\n**Returns:**\n    A ``LayerURI`` pointing at the cached GeoTIFF.\
   \ ``layer_type=\"raster\"``,\n    ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``CHS_NONNA_INPUT_INVALID``:\
   \ bad bbox (retryable=False).\n    - ``CHS_NONNA_COVERAGE_GAP``: CHS surveyed nothing in this bbox\n      (retryable=False).\n\
   \    - ``CHS_NONNA_UPSTREAM_ERROR``: the WCS failed or answered a non-TIFF\n      body (retryable=True).\n\n**Vertical\

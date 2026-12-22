@@ -40,14 +40,6 @@ _LOOK_FACTOR = 3.0
 #: with area, because the service takes an envelope and not a point.
 _MIN_LOOK_KM = 1.0
 
-#: The largest body this hands back as a DOMAIN, in square kilometres. A mesh over
-#: one polygon is a node budget: at 100 m - already coarse for a lake question - an
-#: equilateral triangulation spends about 115 nodes per square kilometre, so this
-#: ceiling is already a quarter of a million nodes before the bed is painted. A
-#: GREAT LAKE IS NOT A CANVAS DOMAIN - the smallest of them is nine times this, and
-#: a seed anywhere along one of their shores lands in it.
-_MAX_AREA_KM2 = 2000.0
-
 
 def _seed(spec: SourceSpec, params: dict[str, Any]) -> tuple[float, float]:
     """The validated ``(lon, lat)`` the waterbody is named by."""
@@ -162,19 +154,6 @@ def parse_response(spec: SourceSpec, params: dict[str, Any],
         )
 
     area_km2 = _area_km2(picked["geometry"])
-    if area_km2 > _MAX_AREA_KM2:
-        raise router_input_error(
-            sc,
-            f"the seed at ({lon}, {lat}) lands in {name or 'an unnamed waterbody'}, "
-            f"{area_km2:,.0f} km2 of open water, past the {_MAX_AREA_KM2:,.0f} km2 "
-            "this returns as a model domain - a mesh over it spends a quarter of a "
-            "million nodes at a 100 m edge before the bed is painted, and a Great "
-            "Lake is not a canvas domain. Draw the bay, the harbour or the shore "
-            "section the question is about and hand that outline over as the "
-            "domain.",
-            spec.input_error_suffix,
-        )
-
     properties = picked.get("properties") or {}
     logger.info("nhd_waterbody_at_point: %s, %.0f km2, %.3f km from the seed",
                 name or "unnamed", area_km2, metres / 1000.0)

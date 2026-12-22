@@ -14,7 +14,7 @@ docstring: "Fetch an NCEI tsunami inundation DEM of an Alaskan community over a 
   \ on both axes (default\n        10800, the grids' own 1/3 arc-second).\n    max_px_per_side: per-axis pixel ceiling\
   \ (default 4000).\n\n**Returns:**\n    A ``LayerURI`` pointing at the cached GeoTIFF. ``layer_type=\"raster\"\
   ``,\n    ``role=\"input\"``, ``units=\"meters\"``.\n\n**Errors:**\n    - ``NCEI_TSUNAMI_DEM_INPUT_INVALID``: bad\
-  \ bbox, or a lattice past the\n      pixel ceiling (retryable=False).\n    - ``NCEI_TSUNAMI_DEM_UPSTREAM``: the\
+  \ bbox (retryable=False).\n    - ``NCEI_TSUNAMI_DEM_UPSTREAM``: the\
   \ ImageServer failed or returned a\n      non-TIFF body (retryable=True).\n\n**Vertical datum:**\n    Mean High\
   \ Water. It is not NAVD88 and not EGM2008: a water level on\n    another reference needs a stated offset before\
   \ they are read together."

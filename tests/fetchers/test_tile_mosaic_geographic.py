@@ -7,7 +7,6 @@ import pytest
 pytest.importorskip("rasterio")
 
 from trid3nt.sources import _tile_mosaic
-from trid3nt.sources._fetch_common import PixelBudgetExceededError
 
 _BBOX = (-124.3, 47.0, -124.1, 47.2)
 
@@ -33,7 +32,7 @@ def test_a_geographic_target_keeps_the_sources_own_cell(tile) -> None:
     assert width == pytest.approx(0.2 * 3600, abs=1)
 
 
-def test_a_geographic_ask_past_the_budget_refuses_naming_the_km_that_fit(tmp_path) -> None:
+def test_a_geographic_ask_keeps_its_fine_cell(tmp_path) -> None:
     import numpy
     import rasterio
     from rasterio.transform import from_origin
@@ -42,7 +41,5 @@ def test_a_geographic_ask_past_the_budget_refuses_naming_the_km_that_fit(tmp_pat
     with rasterio.open(path, "w", driver="GTiff", width=100, height=100, count=1, dtype="float32",
                        crs="EPSG:4326", transform=from_origin(-124.3, 47.1, 1e-5, 1e-5)) as ds:
         ds.write(numpy.zeros((1, 100, 100), dtype="float32"))
-    with pytest.raises(PixelBudgetExceededError) as caught:
-        _tile_mosaic.target_grid([str(path)], "EPSG:4326", _BBOX)
-    message = str(caught.value)
-    assert "resolution_m" not in message and "EPSG:4326" in message and "km on its long axis" in message
+    transform, width, height = _tile_mosaic.target_grid([str(path)], "EPSG:4326", _BBOX)
+    assert max(width, height) > 12000 and transform.a == pytest.approx(1e-5)

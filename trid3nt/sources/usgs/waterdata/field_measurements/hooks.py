@@ -126,11 +126,8 @@ def _feature_coords(feat: dict[str, Any]) -> tuple[float, float] | None:
     return lon, lat
 
 
-@_hooks.register_hook("usgs_groundwater_levels.parse_response")
-def parse_response(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]) -> list[dict[str, Any]]:
-    """Decode the measurements GeoJSON -> reading Point features; NO_WELLS if none."""
+def _page(spec: SourceSpec, raw: bytes) -> dict[str, Any]:
     sc = spec.error_code_prefix
-    raw = bodies[0] if bodies else b""
     if not raw:
         obj: Any = {"type": "FeatureCollection", "features": []}
     else:
@@ -143,12 +140,31 @@ def parse_response(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]
             sc, "USGS OGC measurements response is not a GeoJSON FeatureCollection: "
                 f"type={obj.get('type') if isinstance(obj, dict) else type(obj).__name__!r}")
 
-    if any(isinstance(link, dict) and link.get("rel") == "next" for link in obj.get("links") or []):
-        raise router_upstream_error(
-            sc, f"the USGS OGC API holds more than {_PAGE_LIMIT} readings for this scope and window, so one page "
-                "is not all of them: ask a smaller box or a shorter window")
+    return obj
+
+
+@_hooks.register_hook("usgs_groundwater_levels.next_page")
+def next_page(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]) -> _hooks.RequestPlan | None:
+    from urllib.parse import urljoin, urlsplit
+
+    page = _page(spec, bodies[-1])
+    for link in page.get("links") or []:
+        if isinstance(link, dict) and link.get("rel") == "next":
+            first = build_request(spec, params)[0]
+            url = urljoin(first.url, link.get("href") or "")
+            if not link.get("href") or urlsplit(url)[:2] != urlsplit(first.url)[:2]:
+                raise router_upstream_error(spec.error_code_prefix, "invalid USGS measurements continuation link")
+            return _hooks.RequestPlan(url=url, headers=first.headers)
+    return None
+
+
+@_hooks.register_hook("usgs_groundwater_levels.parse_response")
+def parse_response(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]) -> list[dict[str, Any]]:
+    """Decode the measurements GeoJSON -> reading Point features; NO_WELLS if none."""
+    sc = spec.error_code_prefix
     feats: list[dict[str, Any]] = []
-    for feat in obj.get("features") or []:
+    pages = (_page(spec, body) for body in bodies)
+    for feat in (row for page in pages for row in page.get("features") or []):
         if not isinstance(feat, dict):
             continue
         lonlat = _feature_coords(feat)

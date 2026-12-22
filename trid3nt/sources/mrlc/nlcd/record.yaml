@@ -48,8 +48,6 @@ access:
       type: str
       required: false
       default: nlcd_2021
-  gates:
-    max_bbox_km2: 5000000.0
   ingest:
     access: library_delegate
     delegate:
@@ -58,7 +56,6 @@ access:
     wcs:
       version: 1.0.0
       image_format: GeoTIFF
-      max_px: 4000
       nodata_sentinel: 0
       coverage_by_year:
         2001: mrlc_display:NLCD_2001_Land_Cover_L48

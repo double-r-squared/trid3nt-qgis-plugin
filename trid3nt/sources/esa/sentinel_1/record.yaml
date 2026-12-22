@@ -41,8 +41,6 @@ access:
     collection:
       type: str
       default: sentinel-1-rtc
-  gates:
-    max_bbox_deg2: 0.5
   ingest:
     access: stac
     render: float

@@ -4,7 +4,6 @@ types:
 - data_class: discharge series
   window:
     series: true
-    max_span_days: 120.0
     cadence: 5-min to hourly instantaneous samples
   fields:
     value:
@@ -23,7 +22,6 @@ types:
 - data_class: water level series
   window:
     series: true
-    max_span_days: 120.0
     cadence: 5-min to hourly instantaneous samples
   fields:
     value:
@@ -56,7 +54,6 @@ types:
   window:
     series: true
     earliest: '2007-10-01'
-    max_span_days: 120.0
     cadence: 5-min to hourly instantaneous samples
   fields:
     value:

@@ -58,7 +58,6 @@ access:
       version: 1.0.0
       image_format: GeoTIFF
       request_crs: EPSG:3857
-      max_px: 4000
   normalize:
     crs: EPSG:4326
   output:

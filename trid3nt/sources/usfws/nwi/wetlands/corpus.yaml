@@ -3,16 +3,16 @@ docstring: "USFWS National Wetlands Inventory (NWI) wetland polygons as a vector
   \ the user wants WETLAND EXTENT / boundaries: \"show\nthe wetlands here\", \"map the marshes / swamps / bogs\"\
   , \"NWI wetlands\",\n\"Cowardin wetland classes\", \"freshwater emergent / forested wetlands\",\n\"estuarine wetlands\"\
   , or needs wetland polygons to overlay on / intersect\nwith a hazard footprint. KEY-FREE, US + territories, authoritative\
-  \ USFWS\nsource.\n\nPrefer THIS over:\n- ``usgs.nhdplus_hr.nhdwaterbody.overlay`` -- that returns OPEN-WATER polygons (lakes,\n\
-  \  ponds, reservoirs); this returns VEGETATED / classified WETLANDS. Fetch\n  both when the user wants \"all water\
-  \ + wetland habitat\".\n- ``jrc.jrc_gsw`` -- that is a global surface-water RASTER\n  (occurrence\
+  \ USFWS\nsource.\n\nPrefer THIS over:\n- ``usgs.nhdplus_hr.nhdwaterbody.overlay`` -- that returns OPEN-WATER polygons\
+  \ (lakes,\n  ponds, reservoirs); this returns VEGETATED / classified WETLANDS. Fetch\n  both when the user wants\
+  \ \"all water + wetland habitat\".\n- ``jrc.jrc_gsw`` -- that is a global surface-water RASTER\n  (occurrence\
   \ %), not classified wetland polygons.\nDo NOT use for: FEMA regulatory flood zones (``fema.nfhl.flood_hazard_zones``),\n\
-  administrative boundaries (``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places, census.tigerweb.census_designated_places, census.tigerweb.zcta``), or soil types\n(``isric.soilgrids`` / ``usgs.statsgo``).\n\
+  administrative boundaries (``census.tigerweb.states, census.tigerweb.counties, census.tigerweb.incorporated_places,\
+  \ census.tigerweb.census_designated_places, census.tigerweb.zcta``), or soil types\n(``isric.soilgrids`` / ``usgs.statsgo``).\n\
   \nParameters:\n    bbox: ``(min_lon, min_lat, max_lon, max_lat)`` in EPSG:4326. REQUIRED --\n        NWI does\
-  \ not support a global query (national-scale polygon corpus).\n        Recommended <= ~1 deg on a side; larger\
-  \ envelopes risk the\n        100k-feature pagination ceiling.\n\nReturns:\n    ``LayerURI`` (``layer_type=\"\
-  vector\"``, ``role=\"context\"``, ``units=None``)\n    pointing at a FlatGeobuf with every field the map service\
-  \ returns, under its name:\n        ATTRIBUTE     (str) -- NWI code (e.g. \"L1UBHx\", \"PFO1A\")\n        WETLAND_TYPE\
+  \ not support a global query (national-scale polygon corpus).\n\nReturns:\n    ``LayerURI`` (``layer_type=\"vector\"\
+  ``, ``role=\"context\"``, ``units=None``)\n    pointing at a FlatGeobuf with every field the map service returns,\
+  \ under its name:\n        ATTRIBUTE     (str) -- NWI code (e.g. \"L1UBHx\", \"PFO1A\")\n        WETLAND_TYPE\
   \  (str) -- Cowardin type (e.g. \"Lake\", \"Freshwater\n                                Forested/Shrub Wetland\"\
   , \"Estuarine and\n                                Marine Wetland\")\n        ACRES         (float) -- polygon\
   \ area in acres (from the source)\n        and QAQC_CODE, GlobalID, OBJECTID, Shape_Length, Shape_Area.\n    An\

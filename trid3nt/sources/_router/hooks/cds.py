@@ -50,7 +50,6 @@ _ERA5_CDS_VARIABLES: frozenset[str] = frozenset(
 _ERA5_DERIVED_WIND_SPEED = "10m_wind_speed"
 _ERA5_WIND_SPEED_COMPONENTS = ("10m_u_component_of_wind", "10m_v_component_of_wind")
 _ERA5_ALLOWED_VARIABLES: frozenset[str] = _ERA5_CDS_VARIABLES | {_ERA5_DERIVED_WIND_SPEED}
-_ERA5_MAX_DATE_RANGE_DAYS = 366
 
 
 _GTSM_DATASET = "sis-water-level-change-timeseries-cmip6"
@@ -58,7 +57,6 @@ _GTSM_OUTPUT_TO_CDS_VARIABLE: dict[str, str] = {
     "water_level": "total_water_level",
     "surge_only": "storm_surge_residual",
 }
-_GTSM_MAX_DATE_RANGE_DAYS = 366
 
 
 
@@ -139,10 +137,6 @@ def era5_validate(spec: SourceSpec, params: dict[str, Any]) -> None:
         raise router_input_error(sc, f"start_date must be <= end_date; got start={d0}, end={d1}", sfx)
     if d0.year < 1940 or d1.year > _dt.date.today().year + 1:
         raise router_input_error(sc, f"date range [{d0}, {d1}] outside ERA5 coverage (1940 -> present)", sfx)
-    n_days = (d1 - d0).days + 1
-    if n_days > _ERA5_MAX_DATE_RANGE_DAYS:
-        raise router_input_error(
-            sc, f"date range {n_days} days exceeds hard cap {_ERA5_MAX_DATE_RANGE_DAYS}; call in chunks and aggregate", sfx)
 
 
 def _era5_build_request(variable: str, bbox: tuple[float, float, float, float], d0: _dt.date, d1: _dt.date) -> dict[str, Any]:
@@ -311,10 +305,6 @@ def gtsm_validate(spec: SourceSpec, params: dict[str, Any]) -> None:
         raise router_input_error(sc, f"start_date must be <= end_date; got start={d0}, end={d1}", sfx)
     if d0.year < 1950 or d1.year > _dt.date.today().year + 1:
         raise router_input_error(sc, f"date range [{d0}, {d1}] outside GTSM coverage (1950 -> present)", sfx)
-    n_days = (d1 - d0).days + 1
-    if n_days > _GTSM_MAX_DATE_RANGE_DAYS:
-        raise router_input_error(
-            sc, f"date range {n_days} days exceeds hard cap {_GTSM_MAX_DATE_RANGE_DAYS}; call in chunks and aggregate", sfx)
 
 
 def _gtsm_build_request(output: str, d0: _dt.date, d1: _dt.date) -> dict[str, Any]:

@@ -191,11 +191,9 @@ def test_river_parse_empty_yields_header_only_fgb(monkeypatch):
 
 
 
-def test_river_oversized_bbox_rejected_km2():
+def test_large_bbox_is_accepted():
     oversized = (-81.9, 25.5, -80.1, 27.0)  # ~25,000 km^2
-    with pytest.raises(RouterInputError) as ei:
-        _validated(bbox=list(oversized))
-    assert "km^2" in str(ei.value)
+    assert _validated(bbox=list(oversized))["bbox"]
 
 
 

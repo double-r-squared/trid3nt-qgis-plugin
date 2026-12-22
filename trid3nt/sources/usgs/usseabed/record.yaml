@@ -69,8 +69,6 @@ access:
       required: true
       quantize: round_6dp
       error_suffix: BBOX_INVALID
-  gates:
-    max_bbox_deg2: 2.0
   hooks:
     build_request: usseabed.build_request
     parse_response: usseabed.parse_response

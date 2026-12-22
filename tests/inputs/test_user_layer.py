@@ -264,16 +264,11 @@ async def test_ingest_bad_kind_rejected(fake_persistence):
 
 
 @pytest.mark.asyncio
-async def test_ingest_object_too_large_rejected(monkeypatch, fake_persistence):
-    case_id = _case()
-    _mock_s3_object(monkeypatch, b"x", size=iul.MAX_INGEST_BYTES + 1)
-    with pytest.raises(iul.ObjectTooLargeError):
-        await iul.ingest_user_layer(
-            case_id=case_id,
-            name="Huge",
-            kind="raster",
-            s3_uri="s3://cache/user-uploads/x/huge.tif",
-        )
+async def test_large_object_reaches_the_raster_reader(monkeypatch, fake_persistence):
+    _mock_s3_object(monkeypatch, b"x", size=201 * 1024 * 1024)
+    with pytest.raises(iul.UnreadableLayerError):
+        await iul.ingest_user_layer(case_id=_case(), name="Huge", kind="raster",
+                                    s3_uri="s3://cache/user-uploads/x/huge.tif")
 
 
 @pytest.mark.asyncio

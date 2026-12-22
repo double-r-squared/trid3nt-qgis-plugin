@@ -20,14 +20,12 @@ import numpy as np
 from trid3nt_contracts.execution import LayerURI
 from trid3nt_contracts.tool_registry import AtomicToolMetadata
 
-from trid3nt.settings import setting
 from trid3nt.tools import register_tool
 from trid3nt.routines import OpsError
 
 __all__ = [
     "HydrologyPrimitivesError",
     "HydrologyInputError",
-    "HydrologyDemTooLargeError",
     "HydrologyDependencyError",
     "HydrologyUpstreamError",
     "RasterWriteError",
@@ -48,12 +46,6 @@ class HydrologyInputError(HydrologyPrimitivesError):
     """Bad inputs (malformed bbox/pour point, bad threshold, unreadable URI)."""
 
     error_code = "HYDROLOGY_INPUT_INVALID"
-    retryable = False
-
-class HydrologyDemTooLargeError(HydrologyInputError):
-    """The DEM carries more cells than the CPU-bound D8 clamp admits."""
-
-    error_code = "HYDROLOGY_DEM_TOO_LARGE"
     retryable = False
 
 class HydrologyDependencyError(HydrologyPrimitivesError):
@@ -186,7 +178,7 @@ def _dem_bbox_4326(dem_path: str) -> tuple[float, float, float, float]:
 
 
 def _open_dem(dem_path: str) -> tuple[Any, Any]:
-    """``(grid, dem)`` for a DEM raster, held to the D8 cell clamp."""
+    """``(grid, dem)`` for a DEM raster."""
     Grid = _import_pysheds()
     try:
         grid = Grid.from_raster(dem_path)
@@ -195,15 +187,6 @@ def _open_dem(dem_path: str) -> tuple[Any, Any]:
         raise HydrologyInputError(
             f"could not open DEM raster {dem_path!r}: {exc}"
         ) from exc
-    rows, cols = int(grid.shape[0]), int(grid.shape[1])
-    ceiling = setting("DEM_MAX_CELLS")
-    if rows * cols > ceiling:
-        raise HydrologyDemTooLargeError(
-            f"DEM {dem_path!r} carries {rows * cols:,} cells "
-            f"({rows:,} x {cols:,}), past the D8 clamp of "
-            f"{ceiling:,}. Fetch the DEM over a smaller area, or "
-            "resample it coarser, and pass that layer instead."
-        )
     return grid, dem
 
 

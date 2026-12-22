@@ -2,8 +2,8 @@
 
 Offline. The driver read is replaced by recorded NHDPlus HR features (three
 waterbodies, four flowlines from the Des Moines box), so what is covered is the
-query the row makes, the columns it publishes and the ceiling that refuses
-rather than truncating, beside the words a template's need selects them by.
+query the row makes, the columns it publishes and the full set of features
+returned, beside the words a template's need selects them by.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from urllib.parse import parse_qs, urlsplit
 import geopandas as gpd
 import pytest
 
-from trid3nt.sources._router.errors import RouterInputError
 from trid3nt.sources._router.executors import vector_ogr
 from trid3nt.sources._router.spec import compose_specs_from_tree
 from trid3nt.runtime.match import Need, match, sources_with_coverage
@@ -97,15 +96,14 @@ def test_every_feature_the_driver_read_reaches_the_file(
     assert sorted(out.nhdplusid) == sorted(frame.nhdplusid)
 
 
-def test_a_read_that_reaches_the_ceiling_refuses_rather_than_truncating(
-        specs, monkeypatch):
+def test_driver_read_has_no_feature_ceiling(specs, monkeypatch):
+    import pyogrio
     frame = _driver(monkeypatch, "waterbodies.geojson")
-    spec = specs["usgs.nhdplus_hr.nhdwaterbody.features"]
-    spec = spec.model_copy(update={"gates": spec.gates.model_copy(
-        update={"max_features": len(frame)})})
-    with pytest.raises(RouterInputError) as excinfo:
-        vector_ogr.execute(spec, {"bbox": _BOX})
-    assert excinfo.value.error_code.endswith("RESULT_TOO_LARGE")
+    def read(*args, **kwargs):
+        assert "max_features" not in kwargs
+        return frame
+    monkeypatch.setattr(pyogrio, "read_dataframe", read)
+    assert vector_ogr.execute(specs["usgs.nhdplus_hr.nhdwaterbody.features"], {"bbox": _BOX})
 
 
 def test_an_empty_box_refuses_by_name(specs, monkeypatch):

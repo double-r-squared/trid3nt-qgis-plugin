@@ -45,12 +45,6 @@ def _probe_point_fn():
     return probe_point
 
 
-def _max_ingest_bytes() -> int:
-    from trid3nt.inputs.user_layer import MAX_INGEST_BYTES
-
-    return MAX_INGEST_BYTES
-
-
 def _bind_case(case_id: str) -> None:
     """Make the case folder of ``case_id`` this request's object store; a case no folder holds is a 404."""
     from trid3nt_server.server.dispatch.case_script import bind_case_store
@@ -161,14 +155,6 @@ async def _handle_probe_point_post(raw_body: bytes) -> bytes:
 
 
 async def _upload_body(request: web.Request) -> bytes:
-    """The upload's bytes, refused at the cap BEFORE the body is read into
-    memory and refused empty, because the route has nothing to stage without
-    them."""
-    cap = _max_ingest_bytes()
-    declared = request.content_length or 0
-    if declared > cap:
-        raise HttpError(
-            413, f"upload is {declared} bytes, exceeds the {cap}-byte cap")
     try:
         body = await request.read()
     except Exception as exc:  # noqa: BLE001 -- a half-sent upload is the client's
@@ -181,7 +167,7 @@ async def _upload_body(request: web.Request) -> bytes:
 @failure("layer upload failed")
 async def _ingest_layer_file(request: web.Request) -> web.Response:
     """``POST /api/ingest-layer-file?case_id=&filename=``: stage the client's raw upload bytes in the case's cache."""
-    from trid3nt.inputs.user_layer import ImportLayerError, ObjectTooLargeError
+    from trid3nt.inputs.user_layer import ImportLayerError
 
     body = await _upload_body(request)
     filename = request.query.get("filename", "").strip()
@@ -193,8 +179,6 @@ async def _ingest_layer_file(request: web.Request) -> web.Response:
     _bind_case(case_id)
     try:
         s3_uri = await asyncio.to_thread(_upload_layer_file_fn(), filename, body)
-    except ObjectTooLargeError as exc:
-        raise HttpError(413, str(exc)) from exc
     except ImportLayerError as exc:
         raise HttpError(400, str(exc)) from exc
     return json_reply({"s3_uri": s3_uri})

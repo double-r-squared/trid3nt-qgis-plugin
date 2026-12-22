@@ -107,12 +107,9 @@ access:
     to: copernicus.cop_dem_glo_30
     pass_args:
       bbox: bbox
-  gates:
-    max_bbox_km2: 5000000
   ingest:
     access: tile_mosaic
     tile_mosaic:
-      max_tiles: 150
       retry_hint: 'No other dataset was substituted: switching is the user''s decision. Retry with source="copernicus"
         for the global Copernicus GLO-30 30 m DEM, a RADAR (TanDEM-X) surface at a coarser spacing than 3DEP''s lidar-derived
         terrain, fine for an overview or hillshade but not for site-scale analysis; or retry later for 3DEP.'

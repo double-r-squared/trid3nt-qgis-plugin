@@ -1,7 +1,6 @@
 """openaq_measurements hooks: OpenAQ v3 latest global air-quality measurements.
 
-The MAIN FETCH is the paginated locations sweep, walking pages until a short page or the
-station cap. PHASE E fans out one latest-reading request per station and EXPANDS into
+The MAIN FETCH is the paginated locations sweep, walking pages until a short page. PHASE E fans out one latest-reading request per station and EXPANDS into
 one point per station and parameter."""
 
 # Each latest value is joined to its parameter and units through the station's own
@@ -28,7 +27,6 @@ _LOCATIONS_URL = f"{_OPENAQ_BASE}/locations"
 _VALID_PARAMETERS = frozenset({"pm25", "pm10", "pm1", "no2", "no", "nox", "o3", "so2", "co", "co2", "bc", "ch4", "nh3"})
 _DEFAULT_PARAMETERS = ("pm25", "pm10", "no2", "o3", "so2", "co")
 _LOCATIONS_PAGE_SIZE = 200
-_MAX_LOCATIONS = 2000
 
 
 def _validate_parameters(sc: str, raw: Any) -> list[str]:
@@ -83,12 +81,9 @@ def _results(body: bytes) -> list[dict[str, Any]]:
 
 @_hooks.register_hook("openaq_measurements.next_page")
 def next_page(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]) -> "_hooks.RequestPlan | None":
-    """Next locations page until a short page or the 2000-station cap."""
+    """Next locations page until a short page."""
     last = _results(bodies[-1]) if bodies else []
     if len(last) < _LOCATIONS_PAGE_SIZE:
-        return None
-    total = sum(len(_results(b)) for b in bodies)
-    if total >= _MAX_LOCATIONS:
         return None
     api_key = credential_value(spec)
     return _locations_plan(spec, params, api_key, len(bodies) + 1)
@@ -102,10 +97,6 @@ def parse_response(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]
         for st in _results(b):
             if isinstance(st, dict) and isinstance(st.get("id"), int):
                 stations.append(st)
-                if len(stations) >= _MAX_LOCATIONS:
-                    break
-        if len(stations) >= _MAX_LOCATIONS:
-            break
     # Intermediate features: raw station stashed in properties (never serialized; the
     # enrich_merge output is the measurement rows).
     return [{"type": "Feature", "geometry": None, "properties": {"_station": st}} for st in stations]

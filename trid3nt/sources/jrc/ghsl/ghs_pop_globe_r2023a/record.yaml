@@ -61,7 +61,6 @@ access:
       - -60.0
       - 180.0
       - 84.0
-      max_pixels: 60000000
       negative_is_nodata: true
       url_template: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/GHS_POP_E2020_GLOBE_R2023A_4326_3ss/V1-0/tiles/GHS_POP_E2020_GLOBE_R2023A_4326_3ss_V1_0_R{r}_C{c}.zip
       member_template: GHS_POP_E2020_GLOBE_R2023A_4326_3ss_V1_0_R{r}_C{c}.tif

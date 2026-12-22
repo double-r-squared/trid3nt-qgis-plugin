@@ -22,7 +22,6 @@ caveats:
   area only'
 - streamcalc differs from streamorde on a minor divergence path (the side branch where a river splits, down to where
   it rejoins); drop_minor_divergences keeps the lines where they agree
-- more than 100000 lines in the box refuses by name rather than truncating
 - CONUS, Alaska, Hawaii and Puerto Rico (NHDPlus HR)
 intents: []
 search_intents: []

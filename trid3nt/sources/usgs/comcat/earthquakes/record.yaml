@@ -15,7 +15,6 @@ provenance: measured
 window:
   series: true
   earliest: '1900-01-01'
-  max_span_days: 366.0
 reach_km: null
 footprint:
 - - - -180.0
@@ -60,13 +59,18 @@ access:
       max: 12.0
   ingest:
     access: http_json
+    pagination:
+      style: offset
+      page_size: 20000
+      offset_base: 1
     request:
       params:
         format: geojson
         starttime: '{start_date}'
         endtime: '{end_date}'
         orderby: time
-        limit: '20000'
+        limit: '{page_size}'
+        offset: '{offset}'
         minlongitude: '{bbox[0]}'
         minlatitude: '{bbox[1]}'
         maxlongitude: '{bbox[2]}'
@@ -76,7 +80,6 @@ access:
         start: start_date
         end: end_date
         default_days: 30
-        max_span_days: 366
         format: '%Y-%m-%dT%H:%M:%S'
     body:
       format: geojson
@@ -85,9 +88,6 @@ access:
         kind: point
         lon: geometry.coordinates.0
         lat: geometry.coordinates.1
-      row_cap: 20000
-      row_cap_path: metadata.count
-      row_cap_hint: Narrow the bbox, shorten the window, or raise min_magnitude.
       produced:
         id:
           from: id

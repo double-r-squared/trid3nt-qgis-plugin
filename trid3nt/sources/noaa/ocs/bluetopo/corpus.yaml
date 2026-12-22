@@ -22,8 +22,7 @@ docstring: "Fetch the NOAA BlueTopo bathymetric surface (the measured sea floor)
   ``. ``coverage_fraction`` is the share of the AOI that carries a\n    PAINTED bed cell, measured off the merged\
   \ grid, which is BELOW 1.0 for any AOI that includes land or water the\n    programme does not publish, by construction.\
   \ the cell is the finest the tiles carry; ``metadata_uri`` holds the\n    tile-scheme row of every tile that painted,\
-  \ as the scheme states it.\n\n**Errors:**\n    - ``BLUETOPO_INPUT_INVALID``: bad bbox / too many tiles for one\n\
-  \      request (retryable=False).\n    - ``BLUETOPO_COVERAGE_GAP``: no delivered tile intersects the AOI\n   \
+  \ as the scheme states it.\n\n**Errors:**\n    - ``BLUETOPO_INPUT_INVALID``: bad bbox (retryable=False).\n    - ``BLUETOPO_COVERAGE_GAP``: no delivered tile intersects the AOI\n   \
   \   (retryable=False). BlueTopo has nothing here; the honest answer is to\n      supply a bed or take a declared\
   \ alternative rung.\n    - ``BLUETOPO_DATUM_MISMATCH``: a tile states a vertical datum other than\n      NAVD88,\
   \ mean sea level for some (retryable=False).\n    - ``BLUETOPO_UPSTREAM_ERROR``: tile-scheme read / tile read\

@@ -16,7 +16,6 @@ vertical_datum: record
 provenance: measured
 window:
   series: true
-  max_span_days: 1830.0
   cadence: daily samples
 reach_km: 20
 footprint:
@@ -56,11 +55,11 @@ access:
     end_date:
       type: iso_date
       required: true
-      max_range_days: 1830
   hooks:
     resolve_build: usbr_hydromet.resolve_build
     resolve_parse: usbr_hydromet.resolve_parse
     build_request: usbr_hydromet.build_request
+    next_page: usbr_hydromet.next_page
     parse_response: usbr_hydromet.parse_response
   normalize:
     crs: EPSG:4326

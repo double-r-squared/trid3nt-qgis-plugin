@@ -15,11 +15,12 @@ docstring: "Fetch NHDPlus HR NHDWaterbody polygons in a box from the published 4
 caveats:
 - every feature type the layer holds comes back; nothing is filtered by FType and no column is dropped
 - a feature intersecting the box comes back WHOLE and in the package's own geometry, so it reaches past the box
-- the packages are USGS's Beta staged product, published between 2017-12-15 and 2021-05-17; the NHDPlus HR web service may
-  carry later edits
-- a box in the corner of a unit's stated extent can meet a package that holds nothing there; the empty package adds nothing
-- more than 50000 features in the box refuses by name rather than truncating
-- 'the i-suffixed packages the publisher also lists (0418i, 0419i, 0424i, 0426i, 0428i) are not read: the NHDArea of 0419i is the same 67 features as 0419'
+- the packages are USGS's Beta staged product, published between 2017-12-15 and 2021-05-17; the NHDPlus HR web service
+  may carry later edits
+- a box in the corner of a unit's stated extent can meet a package that holds nothing there; the empty package adds
+  nothing
+- 'the i-suffixed packages the publisher also lists (0418i, 0419i, 0424i, 0426i, 0428i) are not read: the NHDArea
+  of 0419i is the same 67 features as 0419'
 - CONUS, Alaska (4-digit units and the 8-digit units of 1902), Hawaii and Puerto Rico
 intents: []
 search_intents: []

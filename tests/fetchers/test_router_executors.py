@@ -3,7 +3,7 @@
 Each executor runs against LOCAL synthetic fixtures with the network
 monkeypatched: the raster round trip through band, dtype, CRS, nodata and bounds;
 the vector write with its honest header-only empty and its cap; the station series
-with its typed empty; and the tile-grid math, mosaic, fast path and ceiling."""
+with its typed empty; and the tile-grid math, mosaic, fast path and large extents."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def _raster_spec() -> SourceSpec:
     })
 
 
-def _vector_spec(properties=None, page_size=2, max_features=5) -> SourceSpec:
+def _vector_spec(properties=None, page_size=2) -> SourceSpec:
     ingest = {"pagination": {"page_size": page_size}, "query_template": {"f": "geojson"}}
     if properties is not None:
         ingest["properties"] = properties
@@ -55,7 +55,6 @@ def _vector_spec(properties=None, page_size=2, max_features=5) -> SourceSpec:
         "shape": "vector-fgb",
         "endpoints": {"data": {"url": "http://example.test/FeatureServer/0/query"}},
         "params": {"bbox": {"type": "bbox", "required": True}},
-        "gates": {"max_features": max_features},
         "ingest": ingest,
         "output": {"layer_type": "vector", "ext": "fgb", "style": {"kind": "reference"}},
         "cache": {"ttl_class": "semi-static-7d"},
@@ -85,14 +84,13 @@ def _station_spec() -> SourceSpec:
     })
 
 
-def _mosaic_spec(max_bbox_deg2=8.0, tile_deg2=0.5) -> SourceSpec:
+def _mosaic_spec(tile_deg2=0.5) -> SourceSpec:
     return SourceSpec.model_validate({
         "name": "fetch_demo_mosaic",
         "source_class": "demo_mosaic",
         "shape": "raster-cog",
         "endpoints": {"data": {"url": "http://example.test/tiles"}},
         "params": {"bbox": {"type": "bbox", "required": True}},
-        "gates": {"max_bbox_deg2": max_bbox_deg2},
         "ingest": {
             "access": "direct_window",
             "tile_deg2": tile_deg2,
@@ -288,11 +286,10 @@ def test_features_to_fgb_empty_is_header_only_not_error():
     assert len(gdf) == 0
 
 
-def test_max_features_caps_the_driver_read(monkeypatch):
-    """The cap is the read's, not a page loop's: the driver stops at max_features."""
+def test_driver_read_has_no_default_feature_limit(monkeypatch):
     from trid3nt.sources._router.executors import vector_ogr
 
-    spec = _vector_spec(page_size=2, max_features=5)
+    spec = _vector_spec(page_size=2)
     spec = spec.model_copy(update={"ingest": {**(spec.ingest or {}),
                                               "access": "ogr", "ogr": {"driver": "ESRIJSON"}}})
     seen: dict = {}
@@ -305,7 +302,7 @@ def test_max_features_caps_the_driver_read(monkeypatch):
     import pyogrio
     monkeypatch.setattr(pyogrio, "read_dataframe", _fake_read)
     vector_ogr.fetch_from_endpoint(spec, spec.endpoints["data"], {"bbox": [-101, 39, -100, 41]})
-    assert seen["max_features"] == 5
+    assert "max_features" not in seen
 
 
 def _station_record(sid, lon, lat, values):
@@ -421,12 +418,16 @@ def test_mosaic_execute_multi_tile_merges(monkeypatch):
         assert src.bounds.right == pytest.approx(-99.0, abs=1e-2)
 
 
-def test_mosaic_hard_ceiling_redirects_with_typed_error():
-    spec = _mosaic_spec(max_bbox_deg2=1.0)
-    with pytest.raises(RouterInputError) as ei:
-        tiled_mosaic.execute(spec, {"bbox": [-100.0, 40.0, -96.0, 44.0]})  # 16 deg^2 > 1
-    assert ei.value.error_code == "DEMO_MOSAIC_INPUT_ERROR"
-    assert ei.value.retryable is False
+def test_large_mosaic_reads_every_tile(monkeypatch):
+    seen = []
+    def fetch(spec, params):
+        seen.append(tuple(params["bbox"]))
+        return _synthetic_raster(bbox=seen[-1], n=16)
+
+    monkeypatch.setattr(raster_cog, "fetch_source_array", fetch)
+    bbox = (-100.0, 40.0, -96.0, 44.0)
+    tiled_mosaic.execute(_mosaic_spec(), {"bbox": bbox})
+    assert seen == tiled_mosaic.plan_tile_grid(bbox, 0.5)
 
 
 
@@ -781,3 +782,17 @@ def test_a_wqp_well_carries_its_published_depth_through_to_the_layer(monkeypatch
     assert depths == [(75.0, "ft"), (90.0, "ft"), (None, "")]
     assert {"depth", "depth_unit"} <= set(_out_columns(spec, apply_ingest_transforms(found, spec)))
     assert found[0]["properties"]["WellDepthMeasure/MeasureValue"] == "75.0"
+
+
+@pytest.mark.parametrize("name", [
+    "noaa.ncei.great_lakes_bathymetry", "noaa.ncei.tsunami_inundation_dem", "copernicus.cop_dem_glo_30",
+])
+def test_a_stated_pixel_density_has_no_local_upper_bound(name):
+    from trid3nt.sources._router.registration import get_spec
+    from trid3nt.sources._router.router import validate_params
+
+    spec = get_spec(name)
+    params = {"bbox": [-84.0, 45.0, -83.9, 45.1], "px_per_deg": 15000.0}
+    if "max_px_per_side" in spec.params:
+        params["max_px_per_side"] = 6000
+    assert validate_params(spec, params)["px_per_deg"] == 15000.0

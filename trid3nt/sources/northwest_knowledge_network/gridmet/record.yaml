@@ -15,7 +15,6 @@ provenance: modelled
 window:
   series: true
   earliest: '1979-01-01'
-  max_span_days: 366.0
   cadence: daily (lags ~3 days from real time)
 reach_km: null
 footprint:
@@ -66,7 +65,6 @@ access:
     end_date:
       type: iso_date
       required: true
-      max_range_days: 366
       max_future_days: 1
   gates:
     conus_only: true

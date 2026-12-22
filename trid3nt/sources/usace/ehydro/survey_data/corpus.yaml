@@ -23,7 +23,7 @@ docstring: "Fetch USACE eHydro CHANNEL SURVEY soundings for a bbox -> the measur
   \ (the water the survey is read\n      over), ``usgs.three_dep.one_3_arcsec`` (the banks the survey does not measure).\n    - Upstream data\
   \ source: USACE eHydro\n      (https://navigation.usace.army.mil/Survey/Hydro).\n\nCache: ``ttl_class=\"semi-static-7d\"\
   ``; districts publish a given channel every\nfew weeks to months.\n\nErrors:\n    - ``EHYDRO_BBOX_INVALID`` / ``EHYDRO_INPUT_INVALID``:\
-  \ a malformed bbox, a\n      bbox over the area gate, or an unparseable ``since``; also a package\n      that carries no\
+  \ a malformed bbox, or an unparseable ``since``; also a package\n      that carries no\
   \ ``Z_depth``.\n    - ``EHYDRO_EMPTY``: no survey intersects the bbox, none since the stated\n      date, none covering\
   \ enough of it to add a bed, or every package refused.\n    - ``EHYDRO_UPSTREAM_ERROR``: the index or the survey package\
   \ failed.\n\nTier-1 free. No API key."

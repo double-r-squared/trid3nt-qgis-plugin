@@ -49,8 +49,6 @@ access:
           goes-17: noaa-goes17
         prefix: GLM-L2-LCFA/{year}/{doy:03d}/{hour:02d}/
         start_pattern: _s(\d{14})
-        max_files: 180
-        max_window_minutes: 20
       read:
         netcdf:
           dimension: number_of_groups

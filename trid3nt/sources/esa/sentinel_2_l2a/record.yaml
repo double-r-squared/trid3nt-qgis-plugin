@@ -33,8 +33,6 @@ access:
     max_cloud_cover:
       type: float
       default: 30.0
-  gates:
-    max_bbox_deg2: 0.5
   ingest:
     access: stac
     render: rgb

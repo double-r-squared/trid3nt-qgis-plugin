@@ -34,7 +34,6 @@ _IEM_NETWORK_GEOJSON = "https://mesonet.agron.iastate.edu/geojson/network/{state
 _IEM_OBHISTORY_URL = "https://mesonet.agron.iastate.edu/api/1/obhistory.json"
 
 _MAX_STATIONS = 50
-_MAX_DATE_RANGE_DAYS = 14
 _RAWS_NAME_MARKER = "RAWS"
 
 # The two stamps of an observation row that are text; every other field of one is a number.
@@ -74,9 +73,6 @@ def _resolve_dates(sc: str, params: dict[str, Any]) -> tuple[_date, _date]:
         raise router_input_error(sc, f"start_time={start_d} is in the future; RAWS is an observational archive (no forecasts)")
     if start_d > end_d:
         raise router_input_error(sc, f"start_time={start_d} must be on or before end_time={end_d}")
-    n_days = (end_d - start_d).days + 1
-    if n_days > _MAX_DATE_RANGE_DAYS:
-        raise router_input_error(sc, f"Date range of {n_days} days exceeds maximum ({_MAX_DATE_RANGE_DAYS}); split into smaller windows or reduce the date range")
     return start_d, end_d
 
 

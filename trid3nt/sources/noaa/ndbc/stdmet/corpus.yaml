@@ -12,7 +12,7 @@ docstring: "Fetch a NOAA NDBC buoy's measured SEA STATE - wave height, peak peri
   \ NOT use for a bbox of stations -- this reads ONE buoy by name.\n\nParameters:\n    station: the buoy's own NDBC\
   \ id (e.g. \"44097\" for Block Island, RI). A\n        fixed coastal platform, or a buoy the listing reports no\
   \ met payload\n        for, measures no sea state and refuses.\n    start_date: ISO date, inclusive start of the\
-  \ window.\n    end_date: ISO date, inclusive end. Capped at 366 days from start_date.\n\nReturns:\n    ``LayerURI``\
+  \ window.\n    end_date: ISO date, inclusive end.\n\nReturns:\n    ``LayerURI``\
   \ for a FlatGeobuf in EPSG:4326 with one Point feature:\n    the buoy's activestations.xml record under NDBC's\
   \ own names (``id``, ``name``,\n    ``owner``, ``elev``, ``pgm``, ...), ``wave_height_m``,\n    ``peak_period_s``,\
   \ ``wave_direction_deg_true`` (each the window's latest\n    reading), ``n_timesteps``, ``time_start`` / ``time_end``\

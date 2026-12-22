@@ -175,10 +175,8 @@ def test_river_bbox_no_gauges_is_an_empty_answer():
     assert isinstance(e, RouterEmptyError) and e.error_code == "NWS_RIVER_FORECAST_NO_GAUGES"
 
 
-def test_river_bbox_too_large():
-    e = _err("noaa.nwps.gauges", {"bbox": [-170.0, -80.0, 170.0, 80.0]},
-             {"nwps/v1/gauges": {"gauges": []}})
-    assert isinstance(e, RouterInputError) and e.error_code == "NWS_RIVER_FORECAST_BBOX_TOO_LARGE"
+def test_large_river_bbox_passes_validation():
+    assert R.validate_params(_spec("noaa.nwps.gauges"), {"bbox": [-170.0, -80.0, 170.0, 80.0]})["bbox"]
 
 
 def test_river_missing_selector_input_error():

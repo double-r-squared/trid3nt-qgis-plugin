@@ -155,7 +155,5 @@ def test_no_tiles_no_coverage(spec, monkeypatch):
     assert getattr(ei.value, "error_code", "") == "FLOOD_EXTENT_NO_COVERAGE"
 
 
-def test_too_large_bbox_input_error(spec):
-    with pytest.raises(Exception) as ei:
-        _router.route(spec, {"bbox": [-90.0, 20.0, -80.0, 30.0], "date": "2026-07-17"})  # 100 deg^2
-    assert "FLOOD_EXTENT" in getattr(ei.value, "error_code", "")
+def test_large_bbox_is_accepted(spec):
+    assert _router.validate_params(spec, {'bbox': [-90.0, 20.0, -80.0, 30.0], 'date': '2026-07-17'})["bbox"]

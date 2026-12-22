@@ -19,7 +19,6 @@ caveats:
 - every polygon intersecting the box comes back WHOLE and unsimplified, so a large lake reaches well past the box
 - 'the NHD `elevation` column is deliberately not published: it mixes feet, metres and nulls across bodies and states
   no datum, so it is not a stage'
-- the box is the run's own; more than 50000 polygons in it refuses by name rather than truncating
 - CONUS, Alaska, Hawaii and Puerto Rico (NHDPlus HR)
 intents: []
 search_intents: []

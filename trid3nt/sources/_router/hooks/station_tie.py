@@ -37,7 +37,6 @@ __all__ = [
     "GEODETIC_FRAMES",
     "TIDAL_FRAMES",
     "REACH_KM",
-    "MAX_STATIONS",
     "distance_km",
     "msl_note",
     "search_note",
@@ -56,10 +55,6 @@ TIDAL_FRAMES = frozenset({"MLLW", "MLW", "MTL", "LMSL", "MHW", "MHHW"})
 #: How far a tie may stand from the question: a datum relation measured at a
 #: station hundreds of kilometres away is not this place's measurement.
 REACH_KM = 500.0
-
-#: How many in-reach stations' datums pages are read before giving up, nearest
-#: first; a dense coast has many stations and one page is one small JSON.
-MAX_STATIONS = 10
 
 #: IUGG mean Earth radius, the sphere the great-circle distances are on.
 _EARTH_RADIUS_KM = 6371.0088
@@ -139,10 +134,10 @@ def _carrying_tie(spec: SourceSpec, lon: float, lat: float,
         if found <= REACH_KM:
             scored.append((found, row))
     scored.sort(key=lambda pair: pair[0])
-    near = [str(row["id"]) for _dist, row in scored[:MAX_STATIONS]]
+    near = [str(row["id"]) for _dist, row in scored]
     checked: list[str] = []
     failure: Exception | None = None
-    for distance, row in scored[:MAX_STATIONS]:
+    for distance, row in scored:
         station_id = str(row["id"])
         try:
             heights, epoch, units = _datums_page(spec, station_id)

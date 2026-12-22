@@ -11,7 +11,7 @@ from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
 
-from ..errors import RouterError, router_input_error
+from ..errors import RouterError, router_upstream_error
 from ..hooks import resolve_hook
 from .http_json import _features, _get, _plans, fetch_bodies
 from .vector_fgb import features_to_fgb_bytes
@@ -21,13 +21,6 @@ logger = logging.getLogger(
 )
 
 __all__ = ["DetailResult", "pre_resolve", "execute", "fetch_detail_set"]
-
-#: Ceiling on the offset-paging loop against a non-terminating response.
-_MAX_PAGES = 200
-
-#: Default cap on distinct detail fetches when ``ingest.chained.max_detail_fetches`` is omitted.
-_DEFAULT_MAX_DETAIL_FETCHES = 3000
-
 
 @dataclass(frozen=True)
 class DetailResult:
@@ -66,19 +59,16 @@ def _fetch_main(spec: SourceSpec, params: dict[str, Any]) -> list[bytes]:
         return fetch_bodies(spec, params)
     bodies = [_get(spec, plan) for plan in _plans(spec, params)]
     nxt = resolve_hook(spec.hooks.next_page)
-    page = 1
+    seen = set()
     while True:
-        if page > _MAX_PAGES:
-            raise router_input_error(
-                spec.error_code_prefix,
-                f"query exceeds the {_MAX_PAGES}-page safety cap; narrow the bbox / window.",
-                "RESULT_TOO_LARGE",
-            )
         plan = nxt(spec, params, bodies)
         if plan is None:
             break
+        key = repr(plan)
+        if key in seen:
+            raise router_upstream_error(spec.error_code_prefix, "pagination repeated a request")
+        seen.add(key)
         bodies.append(_get(spec, plan))
-        page += 1
     return bodies
 
 
@@ -87,7 +77,7 @@ def _fetch_main(spec: SourceSpec, params: dict[str, Any]) -> list[bytes]:
 
 
 def fetch_detail_set(
-    spec: SourceSpec, ref_plans: list[tuple[str, Any]], cap: int
+    spec: SourceSpec, ref_plans: list[tuple[str, Any]], cap: int | None
 ) -> dict[str, DetailResult]:
     """Fetch the ``(ref_key, RequestPlan)`` set deduped by key and bounded by ``cap``; a per-ref failure records its error and proceeds."""
     results: dict[str, DetailResult] = {}
@@ -96,7 +86,7 @@ def fetch_detail_set(
     for ref_key, plan in ref_plans:
         if ref_key in results:
             continue
-        if fetched >= cap:
+        if cap is not None and fetched >= cap:
             capped = True
             results[ref_key] = DetailResult(error="detail-fetch cap reached")
             continue
@@ -121,7 +111,7 @@ def _enrich(spec: SourceSpec, params: dict[str, Any], features: list[dict[str, A
     plan_for = resolve_hook(spec.hooks.enrich_plan)
     merge = resolve_hook(spec.hooks.enrich_merge)  # type: ignore[arg-type]
     ref_plans = list(plan_for(spec, params, features))
-    cap = int(_chained_block(spec).get("max_detail_fetches", _DEFAULT_MAX_DETAIL_FETCHES))
+    cap = _chained_block(spec).get("max_detail_fetches")
     results = fetch_detail_set(spec, ref_plans, cap) if ref_plans else {}
     return merge(spec, params, features, results)
 

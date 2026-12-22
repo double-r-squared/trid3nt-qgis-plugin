@@ -102,8 +102,6 @@ access:
     end_date:
       type: iso_date
       schema_optional: true
-  gates:
-    max_bbox_deg2: 100.0
   ingest:
     access: library_delegate
     delegate:

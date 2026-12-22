@@ -1,9 +1,7 @@
 """HTTP-route wiring for ``/api/ingest-layer`` and ``/api/ingest-layer-file``.
 
 Dispatch only - the ingestion logic is covered where it lives. Both routes are
-served UNCONDITIONALLY; a missing or invalid field is a typed 400 with the core
-never invoked; a typed core error is an honest 404 or 400; an oversized
-``Content-Length`` is a 413 WITHOUT the body being read."""
+served UNCONDITIONALLY; a missing or invalid field is a typed 400 with the core never invoked."""
 
 from __future__ import annotations
 
@@ -11,14 +9,13 @@ import json
 
 import pytest
 
-from door_client import drive, drive_raw
+from door_client import drive
 
 from trid3nt_server.server.protocol.http import layers
 from trid3nt.inputs.user_layer import (
     CaseNotFoundError,
     ImportLayerInputError,
     ObjectNotFoundError,
-    ObjectTooLargeError,
 )
 
 
@@ -28,18 +25,6 @@ def _post(path: str, body: bytes) -> tuple:
 
 def _get(path: str) -> tuple:
     return ("GET", path, None)
-
-
-def _post_declaring(path: str, content_length: int) -> bytes:
-    """A raw request declaring ``content_length`` but carrying NO body -- used
-    to prove the 413 fires BEFORE the body is read."""
-    return (
-        f"POST {path} HTTP/1.1\r\n"
-        "Host: agent.local\r\n"
-        "Connection: close\r\n"
-        f"Content-Length: {content_length}\r\n"
-        "\r\n"
-    ).encode()
 
 
 def _drive(spec: tuple):
@@ -206,18 +191,9 @@ def test_ingest_layer_post_object_not_found_404(monkeypatch, case_id):
     assert _status(out) == 404
 
 
-def test_ingest_layer_post_object_too_large_400(monkeypatch, case_id):
-    async def _fake_ingest(**kwargs):
-        raise ObjectTooLargeError("too large")
-
-    monkeypatch.setattr(layers, "_ingest_layer_fn", lambda: _fake_ingest)
-    body = json.dumps(
-        {"case_id": case_id, "name": "x", "kind": "raster", "s3_uri": "s3://b/k"}
-    ).encode()
-    out = _drive(_post("/api/ingest-layer", body))
-    assert _status(out) == 400
-    assert "too large" in _body_json(out)["error"]
-    assert b"Traceback" not in out.body
+def test_transport_allows_large_layer_uploads():
+    from trid3nt_server.server.protocol.http.app import build_app
+    assert build_app()._client_max_size == 0
 
 
 def test_ingest_layer_post_typed_input_error_400(monkeypatch, case_id):
@@ -271,23 +247,16 @@ def test_ingest_layer_file_empty_body_400(monkeypatch, case_id):
     assert _status(out) == 400
 
 
-def test_ingest_layer_file_oversized_413_before_read(monkeypatch, case_id):
-    """A Content-Length beyond the cap is rejected BEFORE the (absent) body
-    is read -- ``_post_declaring`` sends NO body bytes at all, so a bug that
-    tried to read first would raise/hang instead of cleanly 413ing."""
+def test_large_declared_length_does_not_preempt_the_read():
+    import asyncio
 
-    def _never(filename, data):  # pragma: no cover
-        raise AssertionError("upload fn must not run on an oversized body")
+    class Upload:
+        content_length = 201 * 1024 * 1024
 
-    monkeypatch.setattr(layers, "_upload_layer_file_fn", lambda: _never)
-    from trid3nt.inputs.user_layer import MAX_INGEST_BYTES
+        async def read(self):
+            return b"layer"
 
-    out = drive_raw(
-        _post_declaring(
-            f"/api/ingest-layer-file?case_id={case_id}&filename=huge.tif", MAX_INGEST_BYTES + 1
-        )
-    )
-    assert _status(out) == 413
+    assert asyncio.run(layers._upload_body(Upload())) == b"layer"
 
 
 

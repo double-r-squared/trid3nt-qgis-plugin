@@ -20,8 +20,7 @@ from shapely.geometry import box
 
 from trid3nt.entries import CATALOGS
 from trid3nt.sources import catalog
-from trid3nt.sources._fetch_common import PixelBudgetExceededError
-from trid3nt.sources._router.errors import RouterEmptyError, RouterInputError, RouterUpstreamError
+from trid3nt.sources._router.errors import RouterEmptyError, RouterUpstreamError
 from trid3nt.sources._router.registration import get_spec
 from trid3nt.tools import RegisteredTool
 from trid3nt_contracts.execution import LayerURI
@@ -139,19 +138,16 @@ def test_the_sidecar_names_the_tnm_item_that_painted_exactly_as_the_query_return
     assert held["items"] == [{"title": "USGS 1/3 arc-second 0", "downloadURL": _TILE_URL, "vendor": {"kept": True}}]
 
 
-def test_a_bbox_past_the_continent_ceiling_refuses_by_its_own_code():
-    with pytest.raises(RouterInputError, match="5000000") as raised:
-        dem(bbox=(-125.0, 24.0, -66.0, 50.0))
-    assert raised.value.error_code == "DEM_INPUT_INVALID"
+def test_a_continent_scale_bbox_passes_validation():
+    from trid3nt.sources._router.router import validate_params
+    bbox = [-125.0, 24.0, -66.0, 50.0]
+    assert validate_params(get_spec("usgs.three_dep.one_3_arcsec"), {"bbox": bbox})["bbox"] == bbox
 
 
-def test_a_grid_past_the_pixel_budget_refuses_naming_the_bbox_that_fits(tnm, fake_s3):
-    tnm((-125.0, 45.0, -116.0, 50.0), cell_deg=0.0001, sparse=True)
-    with pytest.raises(PixelBudgetExceededError) as raised:
-        dem(bbox=_WA_STATE_BBOX)
-    message = str(raised.value)
-    assert "resolution_m" not in message and "its native" in message and "km on its long axis" in message
-    assert fake_s3.store == {}
+def test_a_fine_statewide_grid_keeps_its_native_cell():
+    from trid3nt.sources._tile_mosaic import _grid
+    transform, width, height = _grid([10.0], "EPSG:32610", _WA_STATE_BBOX)
+    assert min(width, height) > 12000 and transform.a == 10.0
 
 
 def test_the_same_state_over_coarse_tiles_serves(tnm, fake_s3):

@@ -6,7 +6,7 @@ reads what it asked for. The read folds the background class into the dataset's
 nodata, the pre-resolve puts the dataset alias, the parsed vintage, the coverage
 identifier, the resolution asked for and the quantized bbox into the cache key, and
 the envelope writes the roughness sidecar a solver builder later reads. Covered with
-those, the pixel-budget refusal the row's own max_px states."""
+those, the native spacing over a large bbox."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from rasterio.io import MemoryFile
 
 from trid3nt_contracts.execution import LayerURI
 from trid3nt.sources._fetch_common import (
-    PixelBudgetExceededError,
     round_bbox_to_resolution,
 )
 from trid3nt.sources._router import router as _router
@@ -131,7 +130,7 @@ def test_spec_identity(spec):
     assert "qgis_provider" not in spec.ingest
     assert spec.endpoints["data"].url == "https://www.mrlc.gov/geoserver/mrlc_display/wcs"
     wcs = spec.ingest["wcs"]
-    assert wcs["version"] == "1.0.0" and wcs["max_px"] == 4000
+    assert wcs["version"] == "1.0.0" and "max_px" not in wcs
     assert wcs["nodata_sentinel"] == 0
     assert 2021 in {int(k) for k in wcs["coverage_by_year"]}
     assert spec.ingest["serialize"] == {"nodata": 255, "dtype": "uint8"}
@@ -147,17 +146,11 @@ def test_pre_resolve_alias_and_vintage(spec):
     assert r2["vintage_year"] == 2019
 
 
-def test_past_budget_refuses_before_the_service_is_asked(spec, monkeypatch):
-    """A ~8-degree-wide AOI at 30 m blows the 4000 px/axis budget the row states:
-    REFUSED naming the budget and the spacing that fits, never handed back
-    coarser than asked, and no request leaves the box."""
+def test_large_request_reaches_wcs_at_native_spacing(spec, monkeypatch):
     wa = [-124.8, 45.5, -116.9, 49.0]
-    asked = _patch_wcs(monkeypatch, b"")
-    with pytest.raises(PixelBudgetExceededError) as ei:
-        lch.read(spec, {"bbox": wa, "coverage": "c"}, timeout_s=1.0)
-    assert "4000 px/axis" in str(ei.value)
-    assert "resolution_m" not in str(ei.value) and "km on its long axis" in str(ei.value)
-    assert asked == {}
+    asked = _patch_wcs(monkeypatch, _classified_nlcd(wa))
+    lch.read(spec, {"bbox": wa, "coverage": "c"}, timeout_s=1.0)
+    assert int(asked["WIDTH"]) > 4000
 
 
 def test_pre_resolve_bad_dataset(spec):
@@ -172,13 +165,9 @@ def test_pre_resolve_esa_not_implemented(spec):
     assert "LANDCOVER" in getattr(ei.value, "error_code", "")
 
 
-def test_route_continent_scale_ceiling(spec):
-    """A continent-scale bbox (> 5e6 km^2) is refused by the gates.max_bbox_km2
-    ceiling (the twin's BboxInvalidError, now a typed router input error)."""
-    whole_conus = [-125.0, 24.0, -66.0, 50.0]  # ~8e6 km^2
-    with pytest.raises(Exception) as ei:
-        _router.route(spec, {"bbox": whole_conus, "dataset": "nlcd_2021"})
-    assert "LANDCOVER" in getattr(ei.value, "error_code", "")
+def test_continent_scale_bbox_passes_validation(spec):
+    bbox = [-125.0, 24.0, -66.0, 50.0]
+    assert _router.validate_params(spec, {"bbox": bbox})["bbox"] == bbox
 
 
 def test_full_route_asks_the_wcs_and_folds_the_background(spec, monkeypatch):

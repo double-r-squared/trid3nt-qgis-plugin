@@ -32,8 +32,7 @@ _COLUMNS: dict[str, tuple[str, str, str]] = {
     _PARAM_GAGE_HEIGHT: ("gage_height_ft", "stage_series", "gage_height_cd"),
     _PARAM_TEMPERATURE: ("water_temp_c", "temp_series", "water_temp_cd"),
 }
-_MAX_BBOX_SQ_DEG = 24.5
-_MAX_WINDOW_DAYS = 120
+_MAX_BBOX_SQ_DEG = 25.0
 
 _VALID_STATE_CODES: frozenset[str] = frozenset(
     {
@@ -72,10 +71,6 @@ def _resolve_window(sc: str, sfx: str, start_date: Any, end_date: Any, period: A
         raise router_input_error(sc, f"end_date={end_date!r} is not a valid ISO date (YYYY-MM-DD): {exc}", sfx)
     if d0 > d1:
         raise router_input_error(sc, f"start_date must be <= end_date; got start={d0}, end={d1}", sfx)
-    n_days = (d1 - d0).days + 1
-    if n_days > _MAX_WINDOW_DAYS:
-        raise router_input_error(
-            sc, f"hydrograph window {n_days} days exceeds the {_MAX_WINDOW_DAYS}-day cap; request a shorter window or call in chunks", sfx)
     return (d0.isoformat(), d1.isoformat())
 
 
@@ -119,10 +114,10 @@ def resolve(spec: SourceSpec, params: dict[str, Any]) -> dict[str, Any]:
         area = max(0.0, bbox[2] - bbox[0]) * max(0.0, bbox[3] - bbox[1])
         if area > _MAX_BBOX_SQ_DEG:
             raise router_input_error(
-                sc, f"bbox area {area:.1f} deg^2 exceeds the USGS NWIS bBox limit (~25 deg^2); "
+                sc, f"bbox area {area:.1f} deg^2 exceeds the USGS NWIS bBox limit (25 deg^2); "
                     "a whole-state bbox (e.g. Washington ~28 deg^2) will 400. For a state-level "
                     "query pass state_code (e.g. state_code='WA') instead -- stateCd has no area "
-                    f"limit -- or re-issue with a smaller bbox (<= ~{_MAX_BBOX_SQ_DEG:.0f} deg^2).",
+                    f"limit -- or re-issue with a smaller bbox (<= {_MAX_BBOX_SQ_DEG:.0f} deg^2).",
                 "BBOX_TOO_LARGE")
         resolved_bbox = [float(v) for v in bbox]
     else:

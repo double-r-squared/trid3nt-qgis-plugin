@@ -50,8 +50,6 @@ access:
       values:
       - osm
       - msft
-  gates:
-    max_bbox_km2: 5000.0
   hooks:
     delegate: buildings.features
   ingest:

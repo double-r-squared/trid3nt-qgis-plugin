@@ -7,8 +7,7 @@ bbox-clipped grid, last source wins. Only the tile PICK is a row's own."""
 
 # Raw heterogeneous tiles are NEVER merged directly (a mixed-CRS merge raises on orientation): each
 # source is reprojected from its own CRS and the LAST painted wins, so source order is precedence.
-# ``painted`` is what a caller reconciles a promised footprint against. A grid past the pixel
-# budget REFUSES naming the spacing that fits. Tiles paint coarsest cell first, so where two overlap the
+# ``painted`` is what a caller reconciles a promised footprint against. Tiles paint coarsest cell first, so where two overlap the
 # finer measured cell wins. A tile whose header names a vertical frame other than the one the caller
 # declares refuses by name; a header that names none is the declared frame's.
 
@@ -20,7 +19,7 @@ import logging
 import math
 from typing import Any
 
-from ._fetch_common import FetchError, PixelBudgetExceededError, UpstreamAPIError
+from ._fetch_common import FetchError, UpstreamAPIError
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +27,6 @@ __all__ = [
     "VSICURL_ENV",
     "MosaicEmpty",
     "DatumMismatch",
-    "MAX_GRID_PX",
     "stated_datums",
     "target_grid",
     "mosaic",
@@ -69,8 +67,6 @@ VSICURL_ENV = dict(
 #: Absolute cap (metres) on an elevation: any |z| at or above it is an unflagged fill sentinel, masked to NaN.
 SENTINEL_ABS = 9000.0
 
-#: Pixel budget per axis: past it the request refuses rather than coarsening.
-MAX_GRID_PX = 12000
 
 
 def own_utm(bbox: tuple[float, float, float, float]) -> str:
@@ -118,12 +114,12 @@ def _cells(sources: list[str], target_crs: str) -> list[float | None]:
 
 
 def target_grid(sources: list[str], target_crs: str,
-                bbox: tuple[float, float, float, float], *, source: str = "") -> Any:
-    return _grid(_cells(sources, target_crs), target_crs, bbox, source)
+                bbox: tuple[float, float, float, float]) -> Any:
+    return _grid(_cells(sources, target_crs), target_crs, bbox)
 
 
 def _grid(cells: list[float | None], target_crs: str,
-          bbox: tuple[float, float, float, float], source: str) -> Any:
+          bbox: tuple[float, float, float, float]) -> Any:
     from rasterio.transform import from_origin
     from rasterio.warp import transform_bounds
 
@@ -139,18 +135,6 @@ def _grid(cells: list[float | None], target_crs: str,
     if finest is None:
         raise MosaicEmpty(
             f"no tile of {len(cells)} stated a readable cell over {bbox!r}")
-    # Cells, the bounds and the budget are in the target's own units; the refusal speaks metres.
-    per_unit = _metres_per_unit(target_crs)
-
-    # The budget is measured on the PROJECTED grid, so it holds at a UTM zone edge.
-    long_axis = max(t_east - t_west, t_north - t_south)
-    if int(math.ceil(long_axis / finest)) > MAX_GRID_PX:
-        raise PixelBudgetExceededError(
-            f"{source or 'this source'}: bbox={tuple(bbox)} at its native "
-            f"{finest * per_unit:g} m cell needs {int(math.ceil(long_axis / finest))} "
-            f"px on its long axis in {target_crs}, past the {MAX_GRID_PX} px/axis "
-            f"budget. Nothing was coarsened: ask for a bbox of at most "
-            f"{int(MAX_GRID_PX * finest * per_unit / 1000)} km on its long axis.")
     width = max(1, int(math.ceil((t_east - t_west) / finest)))
     height = max(1, int(math.ceil((t_north - t_south) / finest)))
     return from_origin(t_west, t_north, finest, finest), width, height
@@ -269,7 +253,7 @@ def painted_mosaic(sources: list[str], target_crs: str,
         raise MosaicEmpty(f"{source or 'this source'}: no tile to merge")
 
     cells = _cells(sources, target_crs)
-    dst_transform, width, height = _grid(cells, target_crs, bbox, source)
+    dst_transform, width, height = _grid(cells, target_crs, bbox)
     finest = min((cell for cell in cells if cell), default=1.0)
     order = sorted(range(len(sources)), key=lambda i: -round((cells[i] or 0.0) / finest, 2))
     grid = np.full((height, width), np.nan, dtype="float32")

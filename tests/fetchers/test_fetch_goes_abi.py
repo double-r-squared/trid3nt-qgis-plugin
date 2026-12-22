@@ -173,3 +173,10 @@ def test_observation_tags_carry_the_instant_and_the_subpoint(tmp_path):
         "scan_time_utc": "2026-09-14T20:41:17.0Z",
         "satellite_subpoint_lon": "-137.0",
     }
+
+
+def test_archive_search_includes_the_last_hour_of_a_multi_month_window():
+    start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    end = start + timedelta(days=32)
+    hours = core._hours_in_window(start, end)
+    assert len(hours) == 32 * 24 + 1 and hours[-1] == end

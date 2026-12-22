@@ -6,13 +6,11 @@ before handing params to the cache shim."""
 
 from __future__ import annotations
 
-from trid3nt.inputs.geometry import MAX_PX_PER_AXIS, METRES_PER_DEGREE
+from trid3nt.inputs.geometry import METRES_PER_DEGREE
 
 import math
 
 __all__ = [
-    "MAX_PX_PER_AXIS",
-    "MAX_TILES",
     "NHDPLUS_DOMAIN",
     "FetchError",
     "UpstreamAPIError",
@@ -20,14 +18,9 @@ __all__ = [
     "KeyRequiredError",
     "KeyRejectedError",
     "BboxInvalidError",
-    "PixelBudgetExceededError",
     "bbox_pixel_dims",
-    "enforce_pixel_budget",
     "round_bbox_to_resolution",
 ]
-
-#: Source tiles one fetch may download before it refuses and asks for a narrower bbox.
-MAX_TILES = 64
 
 #: The NHDPlus v2.1 CONUS domain (EPSG:4326) the National Water Model and NLDI are built on; not the US land envelope.
 NHDPLUS_DOMAIN: tuple[float, float, float, float] = (-130.0, 20.0, -60.0, 55.0)
@@ -86,12 +79,6 @@ class KeyRejectedError(KeyAskError):
 
 class BboxInvalidError(FetchError):
     error_code = "BBOX_INVALID"
-    retryable = False
-
-class PixelBudgetExceededError(FetchError):
-    """The asked resolution over this bbox needs more pixels per axis than the source serves; a fetcher never coarsens, so the request REFUSES."""
-
-    error_code = "PIXEL_BUDGET_EXCEEDED"
     retryable = False
 
 _DEFAULT_USER_AGENT = (
@@ -178,31 +165,12 @@ def bbox_pixel_dims(
     native_cell_m: float,
     *,
     px_min: int = 16,
-    px_max: int = 4096,
+    px_max: int | None = 4096,
 ) -> tuple[int, int]:
     """``(width_px, height_px)`` for ``bbox`` at ``native_cell_m``, each axis clamped to ``[px_min, px_max]``."""
     width_m, height_m = _bbox_axes_m(bbox)
-    width_px = max(px_min, min(px_max, int(round(width_m / native_cell_m)) or px_min))
-    height_px = max(px_min, min(px_max, int(round(height_m / native_cell_m)) or px_min))
-    return width_px, height_px
-
-
-def enforce_pixel_budget(
-    bbox: tuple[float, float, float, float],
-    resolution_m: float,
-    *,
-    budget_px: int,
-    source: str,
-) -> None:
-    """Raise ``PixelBudgetExceededError`` unless ``bbox`` at ``resolution_m`` fits ``budget_px`` on its long axis;
-    the message names the budget, the asked resolution and the one that fits."""
-    long_axis_m = max(_bbox_axes_m(bbox))
-    fits_res = int(math.ceil(long_axis_m / budget_px))
-    if resolution_m >= fits_res:
-        return
-    raise PixelBudgetExceededError(
-        f"{source}: bbox={tuple(bbox)} at its {resolution_m:g} m cell needs "
-        f"{int(math.ceil(long_axis_m / resolution_m))} px on its long axis, past the "
-        f"{budget_px} px/axis budget this source serves. Nothing was coarsened: "
-        f"ask for a bbox of at most {int(budget_px * resolution_m / 1000)} km on its long axis."
-    )
+    width = max(px_min, round(width_m / native_cell_m))
+    height = max(px_min, round(height_m / native_cell_m))
+    if px_max is None:
+        return width, height
+    return min(px_max, width), min(px_max, height)

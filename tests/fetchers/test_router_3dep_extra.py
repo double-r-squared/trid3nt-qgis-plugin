@@ -49,6 +49,7 @@ def _patch_tnm_read(monkeypatch, values: Any = None, nodata: Any = None, exc: Ex
     import pfdf.data.usgs.tnm.dem as dem_mod
 
     def fake_read(bbox, resolution="1/3 arc-second", *, max_tiles=10, timeout=None):
+        assert max_tiles == 500
         if exc is not None:
             raise exc
         return _FakeRaster(values, nodata)
@@ -102,11 +103,9 @@ def test_3dep_rejects_unknown_resolution():
         _vp(bbox=list(_FORT_MYERS), resolution="1/3 arc-second")
 
 
-def test_3dep_rejects_bad_max_tiles():
-    with pytest.raises(RouterInputError):
-        _vp(bbox=list(_FORT_MYERS), max_tiles=0)
-    with pytest.raises(RouterInputError):
-        _vp(bbox=list(_FORT_MYERS), max_tiles=10_000)
+def test_3dep_has_no_tile_budget_parameter():
+    assert "max_tiles" not in SPEC.params
+    assert "max_tiles" not in _vp(bbox=list(_FORT_MYERS))
 
 
 

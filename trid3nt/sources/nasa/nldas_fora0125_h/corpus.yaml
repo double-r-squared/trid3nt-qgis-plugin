@@ -13,8 +13,8 @@ docstring: "NASA NLDAS-2 hourly land-surface forcing -- the AOI-mean forcing ser
   \ series, not a raster.\n\n**Requires an Earthdata Login.** GES DISC answers an unauthenticated request\nwith\
   \ its sign-in page. Without a ``~/.netrc`` entry for\n``urs.earthdata.nasa.gov`` this returns a typed refusal\
   \ naming the file and the\nhost -- it never substitutes another dataset.\n\n**Parameters:**\n- ``bbox`` (list[float]):\
-  \ ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326,\n  capped at 2.0 deg^2.\n- ``start_date`` (str): ISO ``YYYY-MM-DD``\
-  \ inclusive.\n- ``end_date`` (str): ISO ``YYYY-MM-DD`` inclusive. Capped at 92 days from\n  ``start_date``; must\
+  \ ``(min_lon, min_lat, max_lon, max_lat)`` EPSG:4326.\n- ``start_date`` (str): ISO ``YYYY-MM-DD``\
+  \ inclusive.\n- ``end_date`` (str): ISO ``YYYY-MM-DD`` inclusive. Must\
   \ be before today.\n- ``variables`` (list[str], optional): any of ``prcp``, ``temp``, ``wind_u``,\n  ``wind_v``,\
   \ ``rlds``, ``rsds``, ``humidity``, ``psurf``, ``pet``. Omitted ->\n  ``prcp`` and ``temp``. An unknown name is\
   \ refused by name.\n\n**Returns:** a JSON dict with ``source``, ``bbox``, ``start`` / ``end``,\n``n_hours``, ``n_cells``,\

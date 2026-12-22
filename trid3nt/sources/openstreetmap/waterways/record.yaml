@@ -57,8 +57,6 @@ access:
     waterway_type:
       type: str
       schema_optional: true
-  gates:
-    max_bbox_km2: 5000.0
   hooks:
     delegate: river_geometry.delegate
     delegate_validate: river_geometry.validate

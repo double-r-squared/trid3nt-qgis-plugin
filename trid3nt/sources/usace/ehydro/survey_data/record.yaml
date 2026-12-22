@@ -100,8 +100,6 @@ access:
     since:
       type: iso_date
       schema_optional: true
-  gates:
-    max_bbox_deg2: 1.0
   ingest:
     access: features
     features:
