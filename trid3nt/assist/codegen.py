@@ -690,9 +690,25 @@ def check_study_lines(version: str, name: str, values: Mapping[str, Any], form: 
     return replace(draft, text=text)
 
 
+def assessment_script(c, *, run_id: str, bbox, classifications: Mapping[str, Any]) -> Path:
+    """Write a standalone Pelicun assessment beside the upstream case script."""
+    path = c.root / _script_name("assessment")
+    body = "\n".join(["# %% Pelicun assessment", *_CASE_HEADER,
+                      "from trid3nt.engines.pelicun.assessment import assess", "",
+                      f"run_id = {_literal(run_id)}", f"bbox = {_literal(bbox)}", "classifications = {",
+                      *(f"    {_literal(key)}: {_literal(value)}," for key, value in classifications.items()),
+                      "}", "", 'if __name__ == "__main__":',
+                      "    result = assess(c, run_id=run_id, bbox=bbox, classifications=classifications)", ""])
+    if path.exists() and path.read_text() != body:
+        raise DeclarationError("Edit the existing assessment.py in this case.", error_code="CASE_SCRIPT_CHANGED")
+    Source(path, _bytes(path), body.encode()).write()
+    return path
+
+
 def _script_name(template: str) -> str:
     """The script a reviewed run of ``template`` publishes: a bare study has its own, everything else ``case.py``."""
-    return {"optimize": "optimize.py", "tradeoff": "tradeoff.py", "assimilate": "assimilate.py"}.get(
+    return {"optimize": "optimize.py", "tradeoff": "tradeoff.py", "assimilate": "assimilate.py",
+            "assessment": "assessment.py"}.get(
         template, "case.py")
 
 

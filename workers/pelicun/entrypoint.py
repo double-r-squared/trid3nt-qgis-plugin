@@ -1,4 +1,4 @@
-"""Run one staged Pelicun flood assessment and save the native loss sample.
+"""Run one staged Pelicun assessment and save the native loss sample.
 
 The run directory holds the manifest, asset and demand files. The image
 provides the Hazus curves and has no network or object-store client.
@@ -61,8 +61,7 @@ def _staged_path(directory: Path, case: dict, field: str, suffix: str) -> Path:
     raise CaseError("PELICUN_INPUT_UNSTAGED", f"Stage the file named by case.{field}.")
 
 
-def _asset(path: Path) -> tuple[float, list[str]]:
-    asset = _json_object(path, "PELICUN_ASSET_INVALID", "Provide a Pelicun asset object.")
+def _asset(asset: dict) -> tuple[float, list[str]]:
     if asset.keys() - {_HEIGHT, *_CURVES}:
         raise CaseError("PELICUN_ASSET_UNKNOWN_FIELD", "Use only the declared asset fields.")
     height = asset.get(_HEIGHT)
@@ -139,6 +138,78 @@ def _assess(directory: Path, depths: list[float], curves: list[str]) -> dict:
     }
 
 
+def _earthquake(directory: Path, assets: dict, path: Path) -> dict:
+    import pandas as pd
+    from dlml import get_file
+    from pelicun.assessment import Assessment
+    from pelicun.auto import auto_populate
+    from pelicun.base import load_default_options
+
+    dataset = "seismic/building/portfolio/Hazus v6.1"
+    sample_size = load_default_options()["Sampling"]["SampleSize"]
+    groups = {}
+    with path.open(newline="") as stream:
+        demands = {row["fd_id"]: float(row["PGA"]) for row in csv.DictReader(stream)}
+    if not assets or demands.keys() != assets.keys() or not all(
+            math.isfinite(x) and x >= 0 for x in demands.values()):
+        raise CaseError("PELICUN_DEMAND_INVALID", "Provide PGA in g for every asset.")
+    for key, asset in assets.items():
+        try:
+            config, cmp = auto_populate({
+                "GeneralInformation": asset, "assetType": "Buildings",
+                "Applications": {"DL": {"ApplicationData": {"lifeline_facility": True}}},
+            }, get_file(dataset, "pelicun_config.py"))
+        except (ValueError, KeyError) as exc:
+            raise CaseError("PELICUN_ASSET_INVALID", "Check Hazus structure, height, occupancy and design level.") from exc
+        dl = config["DL"]
+        _, buildings = groups.setdefault(dl["Asset"]["OccupancyType"], (dl["Options"], []))
+        buildings.append((key, cmp))
+
+    rows = []
+    warnings = 0
+    for occupancy, (options, buildings) in groups.items():
+        assessment = Assessment({**options, "LogFile": str(directory / _REPORT)})
+        columns = {}
+        components = []
+        for loc, (key, cmp) in enumerate(buildings, 1):
+            columns[f"PGA-{loc}-1"] = ["g", *([demands[key]] * sample_size)]
+            components.append(cmp.assign(Location=loc))
+        assessment.demand.load_sample(pd.DataFrame(columns, index=["Units", *range(sample_size)]))
+        marginals = pd.concat(components).groupby(level=0).agg(
+            {"Units": "first", "Location": lambda values: ",".join(map(str, values)),
+             "Direction": "first", "Theta_0": "first"})
+        assessment.asset.load_cmp_model({"marginals": marginals})
+        assessment.asset.generate_cmp_sample()
+        assessment.damage.load_model_parameters([str(get_file(dataset, "fragility.csv"))],
+                                                assessment.asset.list_unique_component_ids())
+        assessment.damage.calculate()
+        probabilities = assessment.damage.ds_model.probabilities().droplevel(["cmp", "dir", "uid", "block"])
+        assessment.loss.decision_variables = ("Cost",)
+        assessment.loss.add_loss_map(pd.DataFrame({"Repair": f"LF.{occupancy}"}, index=marginals.index),
+                                     loss_map_policy=None)
+        assessment.loss.load_model_parameters([str(get_file(dataset, "consequence_repair.csv"))])
+        assessment.loss.calculate()
+        sample = assessment.loss.sample
+        ratios = sample.mean().groupby(level="loc").sum() if sample is not None else pd.Series(dtype=float)
+        for loc, (key, _) in enumerate(buildings, 1):
+            states = probabilities.loc[str(loc)].reindex(range(6), fill_value=0).fillna(0)
+            ratio = 0.0 if states[0] == 1 else ratios.loc[str(loc)]
+            if not math.isclose(states.sum(), 1) or not math.isfinite(ratio):
+                raise CaseError("PELICUN_LOSS_SAMPLE_INCOMPLETE", "Check the Hazus damage and loss models.")
+            rows.append([key, *states, ratio * assets[key]["ReplacementCost"]])
+        warnings += len(assessment.log.emitted)
+    if _COMPLETION not in (directory / _REPORT).read_text():
+        raise CaseError("PELICUN_NO_COMPLETION", "Pelicun did not report successful loss calculation.")
+    pending = directory / _PENDING_LOSSES
+    with pending.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["fd_id", *[f"DS{i}" for i in range(6)], "Cost"])
+        writer.writerows(rows)
+    pending.replace(directory / _LOSSES)
+    return {"engine_version": version("pelicun"), "dlml_version": version("simcenter-dlml"),
+            "realizations": sample_size, "assets": len(rows), "warning_count": warnings}
+
+
 def main() -> int:
     """Read the staged assessment and write a completion or refusal record."""
     directory = Path.cwd()
@@ -155,9 +226,15 @@ def main() -> int:
             raise CaseError("PELICUN_CASE_INVALID", "Declare case.module as pelicun.")
         if case.keys() - {"module", "asset", "demand"}:
             raise CaseError("PELICUN_CASE_UNKNOWN_FIELD", "Use only the declared Pelicun case fields.")
-        height, curves = _asset(_staged_path(directory, case, "asset", ".json"))
-        depths = _relative_depths(_staged_path(directory, case, "demand", ".csv"), height)
-        metrics.update(_assess(directory, depths, curves), status="ok", correct_end=True)
+        asset = _staged_path(directory, case, "asset", ".json")
+        demand = _staged_path(directory, case, "demand", ".csv")
+        model = _json_object(asset, "PELICUN_ASSET_INVALID", "Provide a Pelicun asset object.")
+        if "Buildings" in model:
+            result = _earthquake(directory, model["Buildings"], demand)
+        else:
+            height, curves = _asset(model)
+            result = _assess(directory, _relative_depths(demand, height), curves)
+        metrics.update(result, status="ok", correct_end=True)
     except Stopped:
         metrics.update(error_code="PELICUN_STOPPED", error="Pelicun was stopped before the assessment finished.",
                        stopped="SIGTERM")

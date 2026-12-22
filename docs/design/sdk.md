@@ -664,6 +664,28 @@ instructions, per-cycle `values` and `weights`, and an optional `state_par_link`
 forecast and analysis phi and ensembles, the parameter evolution, the phi trace and the state
 transfer. The reviewed chat run archives `assimilate.py` and its lock.
 
+## Pelicun damage and loss
+
+Use a completed `openquake_scenario_shaking` run in the same case. Read the
+NSI inventory with `from trid3nt.engines.pelicun.assessment import inventory`
+and `inventory(c, bbox)`. Select buildings by their string `fd_id`. Each entry
+in `classifications` gives the Hazus `StructureType`, `DesignLevel` and, where
+required, `HeightClass`. NSI material and neighborhood vintage alone do not
+establish these properties.
+
+```python
+from trid3nt.assist.codegen import assessment_script
+
+assessment_script(c, run_id=run_id, bbox=bbox, classifications=classifications)
+```
+
+Run `python assessment.py` beside `case.py`. The script reads the named
+run's published PGA points, fetches or replays the pinned NSI window and
+writes a separate [Pelicun assessment](pelicun.md) record with building points
+and a chart of total expected repair cost. It never launches the upstream run.
+A missing or incomplete scenario or missing PGA product refuses with
+`PELICUN_UPSTREAM_REQUIRED`.
+
 ## The session code path
 
 - The session is the one code path: the daemon holds no interpreter or container for model-written code, and the modules that carry a session request spawn no process.

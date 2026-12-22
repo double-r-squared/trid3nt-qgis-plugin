@@ -1,10 +1,29 @@
-# Pelicun flood loss engine
+# Pelicun damage and loss engine
 
 Pelicun 3.10.0 and SimCenter DLML 3.2 are BSD-3-Clause releases. The worker
 installs both with hash-pinned Python 3.11 wheels for Linux x86_64 and
 carries the Hazus v6.1 building portfolio flood data in the image.
 
-## Staged assessment
+## Earthquake assessment
+
+The [case script](sdk.md#pelicun-damage-and-loss) samples the nearest site
+by spherical distance inside the convex hull of the scenario sites. The
+demand is the published geometric mean PGA in g at that site. Each selected
+NSI point supplies its location, occupancy (`occtype` without the residential
+suffix), stories (`num_story`) and structural value (`val_struct` in USD).
+The script supplies the Hazus classification for each selected `fd_id`.
+
+For an earthquake the asset JSON holds a `Buildings` map by ID and the
+demand CSV pairs `fd_id` with `PGA`. The worker uses the DLML Hazus v6.1
+portfolio mapping for PGA (the lifeline facility option in Pelicun's
+regional simulation), grouped by occupancy for the repair consequence.
+The fixed demand repeats over the library's default sample size. DS0
+through DS5 are conditional damage probabilities. Cost is the mean repair
+ratio times structural value. The chart sums those costs over the selection.
+The result excludes contents, ground failure and variation between ground
+motion fields.
+
+## Staged flood assessment
 
 The local solver resolves `pelicun` by name. It mounts the run directory at
 `/data` with networking disabled. Its `manifest.json` names the staged files
@@ -54,5 +73,4 @@ require a release source.
 The isolated image test uses a synthetic single building and depths chosen
 at and between DLML table points. It reads both native loss columns and
 checks the missing-height refusal. Atlantic County is a later benchmark
-candidate for the SDK-side parity work. Archetype selection, NSI mapping,
-valuation, authoring, module wrapper, and templates belong to later work.
+candidate for the SDK-side parity work. Flood archetype selection and valuation remain separate from the earthquake assessment.
