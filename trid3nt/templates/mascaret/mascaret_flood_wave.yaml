@@ -1,0 +1,44 @@
+model: mascaret
+values:
+  FloodWave:
+    geometry: {ref: geometry}
+    initial_line: {ref: initial_line}
+    hydrograph: {ref: hydrograph}
+    rating_curve: {ref: rating_curve}
+    normal_depth: {ref: normal_depth}
+    reach: {ref: reach}
+  TIME_STEP:
+    value: 1.0
+    reason: the first step of a Courant-controlled run, which the engine has no default for; published example 22 (Beaucaire) states 1.0 s beside its variable step
+  VARIABLE_TIME_STEP_WITH_COURANT_NUMBER:
+    value: true
+    reason: the engine's default kernel is the transcritical one, which a step fixed by hand breaks; the step follows the engine's own Courant number, whose default stands
+  NOMBRE_DE_PAS_DE_PLANIMETRAGE:
+    value: 250
+    reason: the planimetry tables of published examples 14 and 22 hold 250 steps; the step is the supplied geometry's own height over this count
+  PERIOD_FOR_STORAGE:
+    value: 10
+    reason: the engine stores every step, and a Courant-controlled step is a fraction of the interval a wave is read at; one step in ten keeps the peak of a flood wave in the table and states the table's size
+outputs:
+  captions:
+    peaks: Peak water level and discharge at each section
+    profile: Bed and peak water level along the reach
+    attenuation: Peak discharge along the reach
+    hydrographs: Discharge hydrographs at five sections spread along the reach
+search:
+  summary: Route a flood wave down one 1D river reach and map its peak water level and discharge at every section.
+  routing: 'State geometry (the reach''s .geo), initial_line (its water line before the wave, as a .lig), hydrograph (the upstream
+    discharge law, seconds and m3/s), reach (its centreline in longitude and latitude, first profile upstream) and the downstream end:
+    rating_curve, or normal_depth true. The engine has no friction default: state MAIN_CHANNEL_COEFFICIENT and FLOODPLAIN_COEFFICIENT
+    (Strickler) and PAS_D_ESPACE_DE_LA_SERIE, the metres between computation sections. The run ends where the hydrograph does; the
+    transcritical kernel steps at the engine''s Courant number.'
+  not_for: a river network with confluences, weirs or storage areas, overland inundation depth over a floodplain map, a dam break,
+    sediment or water quality
+  returns: A point layer of the reach's sections with their bed elevation, peak water level, peak depth and peak discharge with its
+    time, charts of the bed and peak water level along the reach, of the peak discharge along it and of the discharge hydrographs at five evenly spaced sections.
+  queries:
+  - route a flood wave down my river reach
+  - how much does the flood peak attenuate between two stations on this reach
+  - 1D hydraulic model of a flood hydrograph through my surveyed cross sections
+  - peak water level along a river reach for an upstream discharge hydrograph
+  - how long does the flood wave take to travel downstream

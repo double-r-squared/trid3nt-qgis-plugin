@@ -41,6 +41,8 @@ EXPECTED_TEMPLATES = {
     "openquake_hazard_map",
     "swmm",
     "swmm_design_storm_flooding",
+    "mascaret",
+    "mascaret_flood_wave",
     "calibrate",
     "telemac2d",
     "telemac3d",

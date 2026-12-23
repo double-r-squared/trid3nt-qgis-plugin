@@ -315,11 +315,11 @@ def load_module_input(module: str, *, directory: Path) -> Mapping[str, Slot]:
     rows = json.loads(path.read_text())["keywords"]
     bounded = _bounds(module, directory=directory)
     unbounded_row: tuple[str, tuple] = ("", ())
-    return MappingProxyType({row["identifier"]: Slot(
-        keyword=row["keyword"], identifier=row["identifier"], type=row["type"],
-        size=row["size"], unbounded=row["unbounded"], desc=row["help"],
+    return MappingProxyType({_identifier(row): Slot(
+        keyword=row["keyword"], identifier=_identifier(row), type=row["type"],
+        size=row["size"], unbounded=row.get("unbounded", row["size"] == 0), desc=row["help"],
         rubrique=tuple(row["rubrique"]), level=row.get("level", 0),
-        is_file=row["is_file"],
+        is_file=row.get("is_file", "submit" in row),
         engine_default=row["default"] if "default" in row else UNSET,
         choices=row.get("choices"), mnemo=row.get("mnemo", ""),
         multi_select=row.get("multi_select", False),
@@ -329,9 +329,14 @@ def load_module_input(module: str, *, directory: Path) -> Mapping[str, Slot]:
         shape=row.get("shape", ""),
         layered=row.get("layered", False),
         source=row.get("source", ""),
-        unit=bounded.get(row["identifier"], unbounded_row)[0],
-        bounds=bounded.get(row["identifier"], unbounded_row)[1],
+        unit=bounded.get(_identifier(row), unbounded_row)[0],
+        bounds=bounded.get(_identifier(row), unbounded_row)[1],
     ) for row in rows})
+
+
+def _identifier(row: Mapping[str, Any]) -> str:
+    """The row's identifier; a dictionary that names none (MASCARET's) spells it from the keyword's words."""
+    return row.get("identifier") or "_".join(re.findall(r"[A-Z0-9]+", row["keyword"].upper()))
 
 
 class _Body(type):

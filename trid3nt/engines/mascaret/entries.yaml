@@ -1,0 +1,10 @@
+mascaret:
+  summary: Run an existing MASCARET 1D river deck in its native format.
+  routing: Supply the .xcas as steering and every file it names (geometry, laws, initial water line) as files, by the names the deck reads.
+    The deck is solved as written; keywords belong to a template.
+  returns: The MASCARET result file the deck names and its native verdict.
+  queries:
+  - run my existing MASCARET xcas deck
+  - solve a native 1D river model with its own laws and geometry
+  - run a bare MASCARET case
+  - check my native MASCARET input deck

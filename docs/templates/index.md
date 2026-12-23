@@ -2,7 +2,7 @@
 
 # Templates
 
-38 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
+40 registered templates, one per question. A template declares raw engine keywords over a module wrapper; `fill` sets the inputs and `run` solves it. The wrappers are in [`../modules.md`](../modules.md).
 
 ## [`artemis`](artemis.md)
 
@@ -45,6 +45,18 @@ Module `geoclaw`.
 A TSUNAMI from a sea-floor rupture across the open sea to a coast, and how far inland and how deep it floods, with the wave's arrival time and the water level at a gauge.
 
 Module `geoclaw`.
+
+## [`mascaret`](mascaret.md)
+
+Run an existing MASCARET 1D river deck in its native format.
+
+Module `mascaret`.
+
+## [`mascaret_flood_wave`](mascaret_flood_wave.md)
+
+Route a flood wave down one 1D river reach and map its peak water level and discharge at every section.
+
+Module `mascaret`.
 
 ## [`mf6_gwf`](mf6_gwf.md)
 

@@ -35,7 +35,7 @@ ENGINE_PATHS: dict[str, tuple[str, ...]] = {
                   "trid3nt/templates/openquake/"),
     "swmm": ("workers/swmm/", "trid3nt/engines/swmm/", "trid3nt/templates/swmm/"),
     "pelicun": ("workers/pelicun/", "trid3nt/engines/pelicun/"),
-    "mascaret": ("workers/telemac/", "trid3nt/engines/mascaret/"),
+    "mascaret": ("workers/telemac/", "trid3nt/engines/mascaret/", "trid3nt/templates/mascaret/"),
 }
 
 #: A commit list is a warning, not a changelog: past this many, the warning says how many and shows the newest.
