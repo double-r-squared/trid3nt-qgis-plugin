@@ -55,30 +55,32 @@ troubleshooting: [docs/site/install.md](docs/site/install.md).
 
 | Path | Machine | Steps | Needs QGIS? | Needs git/venv/docker? |
 |------|---------|-------|-------------|-------------------------|
-| **Daemon-only** | the box that runs the server | `git clone` + `make setup && make up` | No - `plugin/` is inert | Yes |
+| **Daemon-only** | the box that runs the server | `git clone` + `make setup`, name the model, `make up` | No - `plugin/` is inert | Yes |
 | **Client-only** | a laptop that just wants the dock | `make plugin-zip` on *any* checkout, copy `dist/trid3nt-plugin-<version>.zip` over, then QGIS: **Plugins > Install from ZIP**, then **Settings > Server URL** | Yes | No |
-| **Both** | one dev machine | `git clone` + `make setup && make up && make plugin` | Yes | Yes |
+| **Both** | one dev machine | the daemon-only steps, then `make plugin` | Yes | Yes |
 
 ```sh
 make setup     # one-time: write .env.local, fetch binaries, build the agent venv
+venvs/agent/bin/trid3nt settings MODEL_BASE_URL http://localhost:11434/v1
+venvs/agent/bin/trid3nt settings MODEL qwen3:8b-16k   # the daemon refuses to start without a model
 make up        # start the stack: the agent (make up MINIO=1 also starts MinIO)
 make plugin    # install the plugin into your QGIS profile, then reload it in QGIS
 make status    # health-check the services
 make test      # the six suite slices, zero failures
 ```
 
-Prerequisites: Linux x86_64, Python 3.12, [uv](https://astral.sh/uv), Docker (for
+Prerequisites: Linux x86_64, git, make, curl, unzip, Python 3.12, [uv](https://astral.sh/uv), Docker (for
 the container solvers; your user must be in the `docker` group), and an LLM
 endpoint. A client-only machine needs QGIS 3.28+ and nothing else.
 
 ## The LLM
 
 Pluggable: any OpenAI-compatible endpoint (Ollama, vLLM, llama.cpp, LM Studio;
-OpenAI, Groq, DeepSeek, OpenRouter) or Anthropic. Set it in `.env.local` -
-`MODEL_PROVIDER`, `TRID3NT_OPENAI_BASE_URL`, `TRID3NT_OPENAI_MODEL`,
-`TRID3NT_OPENAI_API_KEY` - and switch the model live from the dock's Settings
-without a restart. `scripts/use_openrouter.sh <KEY> [model]` writes the block for
-you. The full reference is [docs/site/configuration.md](docs/site/configuration.md).
+OpenAI, Groq, DeepSeek, OpenRouter) or Anthropic. The provider, endpoint and
+model are settings - `MODEL_PROVIDER`, `MODEL_BASE_URL`, `MODEL`, written with
+`trid3nt settings` or the dock's Settings, which switch the model live without a
+restart; the key is `TRID3NT_OPENAI_API_KEY` in `.env.local`.
+`scripts/use_openrouter.sh <KEY> [model]` writes both for OpenRouter. The full reference is [docs/site/configuration.md](docs/site/configuration.md).
 
 ## Service URLs
 

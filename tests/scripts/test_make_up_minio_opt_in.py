@@ -1,4 +1,4 @@
-"""``make up`` starts the agent alone; MinIO, the Case.link and remote-runner store, starts only when asked; `make env` names none of it."""
+"""``make up`` starts the agent alone; MinIO, the Case.link and remote-runner store, starts only when asked; `make env` names none of it, nor the model, which is a setting."""
 
 from __future__ import annotations
 
@@ -35,11 +35,12 @@ def test_the_minio_target_still_starts_it_and_makes_the_buckets():
     assert "start_minio.sh" in commands and "init_minio.sh" in commands
 
 
-def test_env_names_no_minio_no_cache_bucket_and_leaves_the_model_blank():
+def test_env_names_no_minio_no_cache_bucket_and_no_model_variable():
     commands = _dry_run("env")
-    for name in ("AWS_", "TRID3NT_CACHE_BUCKET", "minioadmin"):
+    for name in ("AWS_", "TRID3NT_CACHE_BUCKET", "minioadmin",
+                 "'MODEL_PROVIDER=", "TRID3NT_OPENAI_MODEL=", "TRID3NT_OPENAI_BASE_URL="):
         assert name not in commands
-    assert "'TRID3NT_OPENAI_MODEL=' " in commands
+    assert "'TRID3NT_OPENAI_API_KEY=" in commands
 
 
 def test_the_minio_target_prints_the_variables_it_needs():

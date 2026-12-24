@@ -3,7 +3,8 @@
 Every import statement in the three packages is read off the source, a relative one resolved against
 its own package, and so is every string that names a module of a higher package by its dotted path
 (an importlib target, a provider reference): none may reach up. The SDK also imports whole in a
-fresh interpreter where neither higher package can be imported at all.
+fresh interpreter where neither higher package can be imported at all, short of a module whose optional
+extra is not installed.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import ast
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -103,7 +105,11 @@ import trid3nt
 from trid3nt.entries import CATALOGS
 from trid3nt.tools import TOOL_REGISTRY
 failed = []
+optional = set(sys.argv[1:])
 def _seen(name):
+    error = sys.exc_info()[1]
+    if isinstance(error, ModuleNotFoundError) and error.name.partition(".")[0] in optional:
+        return
     failed.append((name, traceback.format_exc().strip().splitlines()[-1]))
 for info in pkgutil.walk_packages(trid3nt.__path__, "trid3nt.", onerror=_seen):
     if info.name.endswith("__main__"):
@@ -122,8 +128,15 @@ sys.exit(1 if failed else 0)
 """
 
 
+def _optional_modules() -> list[str]:
+    """The top-level module of every optional extra's requirement; a module importing one absent here is skipped."""
+    extras = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
+    return sorted({re.split(r"[\s@<>=!~\[;]", requirement, maxsplit=1)[0].replace("-", "_").lower()
+                   for requirements in extras.values() for requirement in requirements})
+
+
 def test_the_sdk_imports_whole_with_neither_higher_package_importable() -> None:
-    done = subprocess.run([sys.executable, "-c", _STANDALONE], cwd=REPO,
+    done = subprocess.run([sys.executable, "-c", _STANDALONE, *_optional_modules()], cwd=REPO,
                           capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stdout[-4000:] + done.stderr[-4000:]
     # A registration that swallows an import error logs its traceback and imports on, short of a row.

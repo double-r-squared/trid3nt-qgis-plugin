@@ -20,7 +20,7 @@ plugin's Settings (the user's `~/.trid3nt/settings.json`); no environment variab
 | Variable | Shipped value | What it does |
 |----------|---------------|--------------|
 | `TRID3NT_OPENAI_API_KEY` | `not-needed` | Bearer token for the endpoint. Ollama ignores it, but the OpenAI client requires a non-empty value; set a real key when pointing at a cloud API. |
-| `TRID3NT_OPENAI_EXTRA_SYSTEM` | `/no_think` | Optional text appended to the system prompt (generic seam, dormant unless set). Primary use: `/no_think` for Qwen3-family models, whose default thinking mode routes all tokens to the reasoning channel so content deltas arrive empty and the turn renders no text. **Required** while running Qwen3. |
+| `TRID3NT_OPENAI_EXTRA_SYSTEM` | `/no_think`, commented out | Optional text appended to the system prompt (generic seam, dormant unless set). Primary use: `/no_think` for Qwen3-family models, whose default thinking mode routes all tokens to the reasoning channel so content deltas arrive empty and the turn renders no text. **Required** while running Qwen3. |
 
 ## Published data releases
 

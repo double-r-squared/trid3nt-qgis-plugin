@@ -25,6 +25,13 @@ if ! python3 -c "import qgis.core" >/dev/null 2>&1; then
   exit 0
 fi
 
+# The session script is a dev tool; a clone carries no dev/.
+SESSION="$REPO_ROOT/dev/testing/headless_qgis.py"
+if [ ! -f "$SESSION" ]; then
+  echo "[headless_qgis] $SESSION is absent (dev/ is not on the remote) -- no session sidecar"
+  exit 0
+fi
+
 if [ -f "$PID_FILE" ]; then
   OLD_PID=$(cat "$PID_FILE")
   if kill -0 "$OLD_PID" 2>/dev/null; then
@@ -35,7 +42,7 @@ if [ -f "$PID_FILE" ]; then
 fi
 
 export QT_QPA_PLATFORM=offscreen
-setsid nohup python3 "$REPO_ROOT/dev/testing/headless_qgis.py" \
+setsid nohup python3 "$SESSION" \
   >>"$LOG_FILE" 2>&1 &
 QGIS_PID=$!
 echo "$QGIS_PID" > "$PID_FILE"

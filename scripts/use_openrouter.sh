@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # use_openrouter.sh -- point the TRID3NT agent at OpenRouter (or back to local
-# ollama) by editing .env.local in place, then restart the agent.
+# ollama): the endpoint and model are written as settings (trid3nt settings), the
+# key and context size into .env.local in place; then the agent restarts.
 #
 # Usage:
 #   scripts/use_openrouter.sh <OPENROUTER_API_KEY> [model] [num_ctx]
@@ -39,13 +40,19 @@ set_kv() {
   mv "$tmp" "$ENV_FILE"
 }
 
+# set_setting NAME VALUE -- the person's own setting, in $TRID3NT_HOME/settings.json (default ~/.trid3nt).
+set_setting() {
+  "$REPO_ROOT/venvs/agent/bin/trid3nt" settings "$1" "$2" > /dev/null
+}
+
 # One-time backup so --local (or manual restore) is always possible.
 [ -f "$ENV_FILE.bak" ] || cp "$ENV_FILE" "$ENV_FILE.bak"
 
 if [ "${1:-}" = "--local" ]; then
-  set_kv TRID3NT_OPENAI_BASE_URL "$LOCAL_BASE"
+  set_setting MODEL_PROVIDER "openai"
+  set_setting MODEL_BASE_URL "$LOCAL_BASE"
+  set_setting MODEL          "$LOCAL_MODEL"
   set_kv TRID3NT_OPENAI_API_KEY  "not-needed"
-  set_kv TRID3NT_OPENAI_MODEL    "$LOCAL_MODEL"
   set_kv TRID3NT_OPENAI_NUM_CTX  "24576"
   echo "[use_openrouter] reverted to LOCAL ollama ($LOCAL_MODEL)"
 else
@@ -61,10 +68,10 @@ else
     sk-or-*) : ;;
     *) echo "[use_openrouter] WARNING: key does not start with 'sk-or-' - continuing anyway" >&2 ;;
   esac
-  set_kv MODEL_PROVIDER          "openai"
-  set_kv TRID3NT_OPENAI_BASE_URL  "https://openrouter.ai/api/v1"
+  set_setting MODEL_PROVIDER "openai"
+  set_setting MODEL_BASE_URL "https://openrouter.ai/api/v1"
+  set_setting MODEL          "$MODEL"
   set_kv TRID3NT_OPENAI_API_KEY   "$KEY"
-  set_kv TRID3NT_OPENAI_MODEL     "$MODEL"
   set_kv TRID3NT_OPENAI_NUM_CTX   "$NUM_CTX"
   echo "[use_openrouter] set OpenRouter: model=$MODEL num_ctx=$NUM_CTX key=${KEY:0:8}...(${#KEY} chars)"
 fi

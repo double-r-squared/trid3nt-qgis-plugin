@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# fetch_binaries.sh -- idempotent downloader for mf6, triangle, gridgen, minio, mc
+# fetch_binaries.sh -- idempotent downloader for mf6, triangle and gridgen; with `minio`, also minio and mc
 # (the TELEMAC steering tree is scripts/fetch_opentelemac.sh)
-# usage: bash scripts/fetch_binaries.sh
+# usage: bash scripts/fetch_binaries.sh [minio]
 set -e
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -78,38 +78,30 @@ echo "[fetch_binaries] verifying triangle + gridgen..."
 "$BIN_DIR/triangle" -h 2>&1 | grep -qi "delaunay"
 "$BIN_DIR/gridgen" 2>&1 | grep -q "GRIDGEN Version"
 
-# ---- MinIO server binary ----
-MINIO_BIN="$BIN_DIR/minio"
+# ---- MinIO server + mc client: only for `make minio` (bash scripts/fetch_binaries.sh minio) ----
+# dl.min.io stopped serving the community builds (HTTP 410), so a fetch can fail;
+# curl -f keeps an error page from landing as the binary, and a failure names the
+# path a binary placed by hand is read from.
+fetch_minio_binary() {
+  local name="$1" url="$2" bin="$BIN_DIR/$1"
+  if [ ! -f "$bin" ]; then
+    echo "[fetch_binaries] downloading $name..."
+    if ! curl -fL --progress-bar "$url" -o "$bin.part"; then
+      rm -f "$bin.part"
+      echo "[fetch_binaries] ERROR: $url did not serve $name (dl.min.io no longer serves community builds); place a $name binary at $bin yourself" >&2
+      exit 1
+    fi
+    mv "$bin.part" "$bin"
+    chmod +x "$bin"
+  else
+    echo "[fetch_binaries] $name already present, skipping download"
+  fi
+  "$bin" --version
+}
 
-if [ ! -f "$MINIO_BIN" ]; then
-  echo "[fetch_binaries] downloading minio server..."
-  curl -L --progress-bar \
-    "https://dl.min.io/server/minio/release/linux-amd64/minio" \
-    -o "$MINIO_BIN"
-  chmod +x "$MINIO_BIN"
-  echo "[fetch_binaries] minio installed at $MINIO_BIN"
-else
-  echo "[fetch_binaries] minio already present, skipping download"
+if [ "${1:-}" = "minio" ]; then
+  fetch_minio_binary minio "https://dl.min.io/server/minio/release/linux-amd64/minio"
+  fetch_minio_binary mc "https://dl.min.io/client/mc/release/linux-amd64/mc"
 fi
-
-echo "[fetch_binaries] verifying minio..."
-"$MINIO_BIN" --version
-
-# ---- MinIO mc client ----
-MC_BIN="$BIN_DIR/mc"
-
-if [ ! -f "$MC_BIN" ]; then
-  echo "[fetch_binaries] downloading mc client..."
-  curl -L --progress-bar \
-    "https://dl.min.io/client/mc/release/linux-amd64/mc" \
-    -o "$MC_BIN"
-  chmod +x "$MC_BIN"
-  echo "[fetch_binaries] mc installed at $MC_BIN"
-else
-  echo "[fetch_binaries] mc already present, skipping download"
-fi
-
-echo "[fetch_binaries] verifying mc..."
-"$MC_BIN" --version
 
 echo "[fetch_binaries] all binaries OK"

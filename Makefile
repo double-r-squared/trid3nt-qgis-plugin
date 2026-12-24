@@ -4,6 +4,8 @@ SCRIPTS   := $(REPO_ROOT)/scripts
 DEV       := $(REPO_ROOT)/dev
 RUN_DIR   := $(REPO_ROOT)/run
 LOG_DIR   := $(REPO_ROOT)/logs
+# uv on PATH, else the path its installer writes.
+UV        ?= $(or $(shell command -v uv 2>/dev/null),$(HOME)/.local/bin/uv)
 
 .PHONY: binaries minio agent venv status stop setup up down plugin env help plugin-zip plugin-repo
 .PHONY: test test-fetchers test-spatial test-engines test-server test-model-surface test-packages test-changed lint
@@ -55,23 +57,27 @@ lint:
 	  exit $$status; \
 	fi
 
-# One-time bootstrap: env template + binaries (minio/mf6/...) + the agent venv.
+# One-time bootstrap: env template + binaries (mf6/triangle/gridgen) + the agent venv.
 setup: env binaries venv
-	@echo "setup done. Edit .env.local (LLM endpoint + key), then: make up"
+	@echo "setup done. Name the model the daemon asks for (it refuses to start without one):"
+	@echo "  venvs/agent/bin/trid3nt settings MODEL_BASE_URL http://localhost:11434/v1"
+	@echo "  venvs/agent/bin/trid3nt settings MODEL <model>"
+	@echo "set the endpoint's key in .env.local, then: make up"
 
-# Create .env.local from the template on first run (never clobber an existing one).
+# Create .env.local from the template on first run (never clobber an existing one). The provider, endpoint and model
+# are settings (trid3nt settings), never variables; the file holds the key and the local paths.
 env:
 	@if [ -f $(REPO_ROOT)/.env.local ]; then echo ".env.local exists - not clobbering"; else \
 	printf '%s\n' \
-	  '# TRID3NT local env - fill in your LLM endpoint + key' \
-	  'MODEL_PROVIDER=openai' \
-	  'TRID3NT_OPENAI_BASE_URL=https://openrouter.ai/api/v1' \
-	  '# Choose a model: a local Ollama tag, or a free OpenRouter id ending in :free' \
-	  'TRID3NT_OPENAI_MODEL=' \
-	  'TRID3NT_OPENAI_API_KEY=sk-or-v1-REPLACE-ME' \
+	  '# TRID3NT local env - the LLM key and the local paths.' \
+	  '# The endpoint and model are settings: venvs/agent/bin/trid3nt settings MODEL_BASE_URL <url>; ... MODEL <name>' \
+	  '# not-needed for a local Ollama; a cloud endpoint takes its real key.' \
+	  'TRID3NT_OPENAI_API_KEY=not-needed' \
+	  '# Qwen3-family models answer in the reasoning channel unless the prompt ends with /no_think.' \
+	  '# TRID3NT_OPENAI_EXTRA_SYSTEM=/no_think' \
 	  'TRID3NT_DEV_PERSISTENCE_DIR=$(REPO_ROOT)/data/persistence' \
 	  > $(REPO_ROOT)/.env.local; \
-	echo "wrote .env.local - edit it and set your API key"; fi
+	echo "wrote .env.local - set the endpoint key there if it needs one"; fi
 
 # Start the backend stack the plugin talks to. MinIO is the Case.link / remote-runner transport and nothing else:
 # `make up MINIO=1` starts it (and creates its buckets) before the agent; a plain `make up` starts the agent alone.
@@ -103,6 +109,7 @@ binaries:
 
 minio:
 	@mkdir -p $(LOG_DIR) $(RUN_DIR)
+	@bash $(SCRIPTS)/fetch_binaries.sh minio
 	@bash $(SCRIPTS)/start_minio.sh
 	@bash $(SCRIPTS)/init_minio.sh
 	@echo "MinIO is up. To use it (Case.link, a remote runner) add to .env.local:"
@@ -124,11 +131,11 @@ agent:
 	@bash $(SCRIPTS)/start_headless_qgis.sh
 
 venv:
-	@~/.local/bin/uv venv --python 3.12 $(REPO_ROOT)/venvs/agent
-	@~/.local/bin/uv pip install --python $(REPO_ROOT)/venvs/agent/bin/python \
+	@$(UV) venv --allow-existing --python 3.12 $(REPO_ROOT)/venvs/agent
+	@$(UV) pip install --python $(REPO_ROOT)/venvs/agent/bin/python \
 	  --find-links $(REPO_ROOT)/wheels \
 	  -e $(REPO_ROOT)/contracts \
-	  -e $(REPO_ROOT)
+	  -e "$(REPO_ROOT)[dev]"
 
 status:
 	@echo "=== TRID3NT Local service status ==="

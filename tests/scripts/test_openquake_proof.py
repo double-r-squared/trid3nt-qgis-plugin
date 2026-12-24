@@ -1,9 +1,15 @@
 """A static site or a row of sites must fit on the proof sheet."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from dev.packet import render_all_layers_proof as proof
+if not (Path(__file__).resolve().parents[2] / "dev").is_dir():
+    pytest.skip("dev/ is absent: the dev tools are not on the remote",
+                allow_module_level=True)
+
+from dev.packet import render_all_layers_proof as proof  # noqa: E402
 
 
 @pytest.mark.parametrize("bounds", [(0., 0., 0., 0.), (0., 0., 1., 0.), (0., 0., 0., 1.)])

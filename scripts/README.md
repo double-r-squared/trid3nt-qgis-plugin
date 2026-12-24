@@ -19,7 +19,8 @@ a dev tool and lives under `dev/`, which git does not carry.
 | `extract_geoclaw_dictionary.py` | Regenerate the committed GeoClaw module dictionaries (`geoclaw` and `geoclaw_bouss`) from Clawpack's own Data classes (run with the spike venv interpreter; clawpack never enters `venvs/agent`). |
 | `extract_pestpp_dictionary.py` | Regenerate the committed PEST++ option dictionary from the 5.2.27 users manual at the release tag (`--manual` for a local copy, held to the tag's blob) read against the binary's own parse-only records in `tests/fixtures/pestpp/defaults` and its `da` and `mou` subdirectories (`--tool-names <tool>` prints the names study of one tool). |
 | `generate_us_state_envelopes.py` | Regenerate the committed US state envelope table (`trid3nt/sources/us_state_envelopes.py`) and the conterminous land envelope from the Census cartographic boundary file. |
-| `fetch_binaries.sh` | Idempotent downloader for `mf6`, `minio` and `mc`. |
+| `fetch_binaries.sh` | Idempotent, checksum- and version-checked downloader for `mf6`, `triangle` and `gridgen`; with `minio` (run by `make minio`), also `minio` and `mc`. |
+| `fetch_opentelemac.sh` | Install the sha256-pinned opentelemac v9.0.0 steering tree into `third_party/opentelemac`. |
 | `init_minio.sh` | Create the runs and cache buckets in the local MinIO; run by `make minio` and `make up MINIO=1` only. |
 | `install_plugin.sh` | THE plugin deploy step: sync the plugin into the live QGIS profile. |
 | `stac_draft_record.py` | Draft a source row from a STAC collection: what the collection states is filled verbatim, every other field is an open hole a person completes before the row loads; the publisher id is required. |
@@ -27,5 +28,6 @@ a dev tool and lives under `dev/`, which git does not carry.
 | `check_records.py` | Emit and verify publisher descriptions for ArcGIS source records. |
 | `test_changed.py` | Select the suite slices a change since a ref can reach (import graph, foundation and infrastructure rules, fail-safe on an unclassified path), print why, and run them; `make test-changed [SINCE=ref]`. |
 | `start_agent.sh` | Start the daemon for local dev, loading `.env.local`. |
+| `start_headless_qgis.sh` | Start the daemon's headless QGIS session beside it (`make agent`); skips when the HEADLESS_QGIS setting is off, PyQGIS is absent or the dev session script is not on this checkout. |
 | `start_minio.sh` | Start MinIO, writing its pid and log under `run/` and `logs/`. |
-| `use_openrouter.sh` | Point the daemon at OpenRouter, or back at a local Ollama. |
+| `use_openrouter.sh` | Point the daemon at OpenRouter, or back at a local Ollama: the endpoint and model as settings, the key in `.env.local`. |

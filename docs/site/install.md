@@ -9,8 +9,9 @@ There are three install paths, depending on what this machine is for. Pick one:
 | [Both](#both-one-dev-machine) | one dev machine doing everything | daemon-only steps + `make plugin` | Yes |
 
 Everything the daemon-only / both paths install lands inside the repo directory
-(`bin/`, `venvs/`, `data/`, `logs/`, `run/` are gitignored); nothing is installed
-system-wide except Docker and (optionally) Ollama.
+(`bin/`, `third_party/`, `venvs/`, `data/`, `logs/`, `run/` are gitignored), except the person's own settings and
+access token in `~/.trid3nt/` (`TRID3NT_HOME`); nothing is installed system-wide except Docker and (optionally)
+Ollama.
 
 ---
 
@@ -34,7 +35,8 @@ and one file.
    make plugin-zip
    ```
 
-   Writes `dist/trid3nt-plugin-<version>.zip` (e.g. `dist/trid3nt-plugin-0.3.2.zip`).
+   Writes `dist/trid3nt-plugin-<version>.zip` (the version is `plugin/metadata.txt`'s); it needs `make`, `rsync`
+   and `zip` on that machine.
 2. Copy that one file to the client machine (scp, USB, a tailnet file share --
    anything; the client never touches git).
 3. In QGIS: **Plugins > Manage and Install Plugins > Install from ZIP**, point it
@@ -130,18 +132,20 @@ yourself in a real terminal, then restart QGIS.
 ## Daemon-only install (from-scratch)
 
 Follow this on the machine that will actually run the server (`trid3nt_server`
-with `trid3nt` and `trid3nt_harness`, + MinIO + the solvers). If this machine will ALSO run QGIS, this is still the
+with `trid3nt` and `trid3nt_harness`, + the solvers). If this machine will ALSO run QGIS, this is still the
 right starting point -- see [Both](#both-one-dev-machine) for the one extra step.
 
 ### Prerequisites
 
 | Requirement | Why |
 |-------------|-----|
-| Linux x86_64 | binaries (mf6, MinIO) and docker images are linux-amd64 |
-| Python 3.12 | agent venv (managed by `uv`) |
-| [uv](https://astral.sh/uv) | venv + dependency management (`make venv` assumes `~/.local/bin/uv`) |
-| Docker | the TELEMAC solver and the OceanMesh2D meshing environment run in containers |
-| [Ollama](https://ollama.com) | local LLM serving (any OpenAI-compatible endpoint also works) |
+| Linux x86_64 | binaries (mf6, triangle, gridgen) and docker images are linux-amd64 |
+| git, make, curl, unzip, python3 | the clone and the `make` targets; `fetch_binaries.sh` unzips with `unzip` and `python3` |
+| Python 3.12 | agent venv (`uv` fetches it when the system has none) |
+| [uv](https://astral.sh/uv) | venv + dependency management (`make venv` takes `uv` from `PATH`, else `~/.local/bin/uv`) |
+| Docker | every solver runs in a container built from `workers/` |
+| An LLM endpoint | [Ollama](https://ollama.com) locally, or any OpenAI-compatible endpoint, or Anthropic |
+| rsync, zip | only for `make plugin-zip` and `make plugin` |
 
 !!! warning "Docker group"
     Your user must be in the `docker` group. If you were **just** added, the running shell has
@@ -149,68 +153,95 @@ right starting point -- see [Both](#both-one-dev-machine) for the one extra step
     (including the agent start) in `sg docker -c '...'`. See
     [Troubleshooting](troubleshooting.md#docker-permission-denied).
 
-### 1. Binaries (mf6, minio, mc)
+### 1. Clone and set up
 
 ```sh
-make binaries          # or: bash scripts/fetch_binaries.sh
+git clone <this repo> trid3nt-local && cd trid3nt-local
+make setup
 ```
 
-Idempotent downloader. Installs:
+`make setup` runs three targets, each safe to run again:
 
-- **MODFLOW 6.5.0** static linux binary -> `bin/mf6` (from the MODFLOW-USGS GitHub release; no
-  runtime deps)
-- **MinIO server** -> `bin/minio` and **mc client** -> `bin/mc` (from dl.min.io)
+- `make env` writes a starter `.env.local` (never over an existing one): the endpoint key
+  (`TRID3NT_OPENAI_API_KEY=not-needed`, right for a local Ollama) and the local persistence path.
+- `make binaries` installs, sha256- and version-checked, **MODFLOW 6.7.0** `bin/mf6` and **triangle** and
+  **gridgen** (MODFLOW-ORG executables release 29.0) `bin/triangle`, `bin/gridgen`.
+- `make venv` builds `venvs/agent` and installs `contracts/` and the server package editable, with the `dev`
+  extra the suite runs under. `wheels/` carries the PyPI-absent wheels it installs via `--find-links`
+  (`pfdf`, read as a DATA library by `usgs.statsgo` and the non-default 3DEP resolutions); do not delete it.
 
-- **triangle** and **gridgen** (MODFLOW-ORG executables release 29.0, sha256-pinned) -> `bin/triangle`, `bin/gridgen`
+### 2. Name the model
 
-Each binary is version-verified after download.
-
-The TELEMAC steering tree (the opentelemac v9.0.0 python scripts and keyword dictionaries; about
-1.2 GB downloaded once, 8 MB kept) is a separate step:
+The provider, endpoint and model are settings, never `.env.local` variables, and the daemon refuses to start
+without a model. Write them before the first start:
 
 ```sh
-bash scripts/fetch_opentelemac.sh    # -> third_party/opentelemac, sha256-pinned
+venvs/agent/bin/trid3nt settings MODEL_BASE_URL http://localhost:11434/v1   # Ollama; or the cloud endpoint
+venvs/agent/bin/trid3nt settings MODEL qwen3:8b-16k                         # the model that endpoint serves
 ```
 
-The vertical-datum seam converts NGVD 29, NAVD88 and EGM2008 heights on PROJ grids (GEOID18, GEOID12B,
-VERTCON 2, EGM2008; about 110 MB) it reads from disk and never fetches at run time:
+They land in `~/.trid3nt/settings.json` (`$TRID3NT_HOME/settings.json` when set); `MODEL_PROVIDER` is `openai`
+by default. A cloud endpoint's key goes in `.env.local` as `TRID3NT_OPENAI_API_KEY` -- create the account and the key
+with the provider yourself. `scripts/use_openrouter.sh <KEY> [model]` writes both for OpenRouter. Once the daemon runs,
+the dock's Settings switch the model live. Every variable and setting: [Configuration](configuration.md).
+
+### 3. Ollama + the default model (local LLM only)
+
+Install Ollama, then pull the base model and create the 16k-context variant named above:
 
 ```sh
-bash scripts/fetch_proj_grids.sh     # -> third_party/proj (TRID3NT_PROJ_GRIDS overrides), sha256-pinned
+ollama pull qwen3:8b
+printf 'FROM qwen3:8b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile.qwen3-16k
+ollama create qwen3:8b-16k -f /tmp/Modelfile.qwen3-16k
 ```
 
-### 2. Python venvs
+- Ollama's default `num_ctx` (4096) is too small for the system prompt + tool schemas + case
+  context; 16384 fits. See [Models](models.md).
+- A Qwen3-family model answers in its reasoning channel, so turns render no text, unless the system prompt ends
+  with `/no_think`: uncomment `TRID3NT_OPENAI_EXTRA_SYSTEM=/no_think` in `.env.local`. See
+  [Troubleshooting](troubleshooting.md#qwen3-thinking-mode-swallows-all-output).
 
-Agent venv (installs the contracts + server packages editable):
+### 4. Start and check
 
 ```sh
-make venv              # uv venv venvs/agent + uv pip install -e contracts -e .
+sg docker -c 'make up'    # agent (WS :8765, HTTP :8766), inside the docker group
+make status               # agent (8766) / ollama (11434) health, and minio (9000) where it runs
+make test                 # the six suite slices, zero failures
+make stop
 ```
 
-`wheels/` carries one PyPI-absent dependency (`pfdf`, read as a DATA library:
-`usgs.statsgo` and the non-default 3DEP resolutions go through it) that
-`make venv` installs via `--find-links`; do not delete it.
+Where the system `python3` imports PyQGIS, the plugin's Qt tests run under it and import `websockets` there:
+`sudo apt install python3-websockets` (or `python3 -m pip install --user websockets` where pip may write). Without
+PyQGIS those tests skip.
 
-### 3. Docker images
+The start script prints the access token path (`~/.trid3nt/access_token`, minted at first start); the plugin
+presents it. The daemon points docker at the `DOCKER_HOST` setting, else the rootless docker socket, since that
+is the engine holding the locally built worker images -- state the setting
+(`unix:///var/run/docker.sock`) for a rootful daemon. The start script is stop-then-start (kills a prior instance via
+its pidfile), writes `run/agent.pid` and logs to `logs/agent.log`; a crash before logging starts lands in
+`logs/agent_boot.log`. The ports are the `AGENT_PORT` setting and `TRID3NT_AGENT_HTTP_PORT`; `make status` checks the
+defaults. The headless QGIS session `make up` also starts is a dev tool (`dev/testing/headless_qgis.py`); a clone
+carries none, so `make up` skips it, and a source that borrows a QGIS layer answers once the plugin connects.
 
-The image is built locally from the worker Dockerfile; the build is one-time and
-cached.
+### 5. What each engine needs
 
-**TELEMAC** -- the solver (opentelemac v9.0.0 conda env):
+A run reaches an engine only when its pieces are on this machine; nothing below is fetched at run time.
 
-```sh
-sg docker -c 'docker build -t trid3nt-local/telemac:latest workers/telemac/'  # or: bash scripts/build_telemac_image.sh
-```
+- **Worker images**: each engine's image is built locally from its `workers/` Dockerfile, one-time and cached; the
+  build commands are in [workers/README.md](../../workers/README.md). TELEMAC:
+  `sg docker -c 'bash scripts/build_telemac_image.sh'`.
+- **TELEMAC steering tree** (opentelemac v9.0.0 scripts and keyword dictionaries; about 1.2 GB downloaded once,
+  8 MB kept): `bash scripts/fetch_opentelemac.sh` -> `third_party/opentelemac`, sha256-pinned.
+- **Vertical-datum grids** (GEOID18, GEOID12B, VERTCON 2, EGM2008; about 110 MB): `bash scripts/fetch_proj_grids.sh`
+  -> `third_party/proj` (`TRID3NT_PROJ_GRIDS` overrides), sha256-pinned.
+- **The OceanMesh2D mesher** is the `mesh` extra; it builds C++ extensions against CGAL:
 
-The mesher needs no image: oceanmesh is the `mesh` extra of the server venv. It builds C++
-extensions against CGAL, so install the build packages first:
+  ```sh
+  sudo apt install libcgal-dev libgmp-dev libmpfr-dev libeigen3-dev
+  uv pip install --python venvs/agent/bin/python -e '.[mesh]'
+  ```
 
-```sh
-sudo apt install libcgal-dev libgmp-dev libmpfr-dev libeigen3-dev
-venvs/agent/bin/python -m pip install -e '.[mesh]'    # or: uv pip install --python venvs/agent/bin/python -e '.[mesh]'
-```
-
-### 4. MinIO (optional)
+### 6. MinIO (optional)
 
 A daemon run reads and writes its case folder; nothing in the core loop needs an object store. MinIO is only the
 transport behind `Case.link` and a remote runner, so skip this step unless you use one of those.
@@ -219,62 +250,12 @@ transport behind `Case.link` and a remote runner, so skip this step unless you u
 make minio
 ```
 
-Starts the MinIO server on `:9000` (web console on `:9001`, user `trid3nt`) with data under
-`data/minio/`, then runs `scripts/init_minio.sh` to create its two buckets, `trid3nt-runs` and
-`trid3nt-cache`. Idempotent. It prints the four lines to add to `.env.local` (`AWS_ENDPOINT_URL`,
-`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`); `make env` does not write them, because nothing else reads them.
-
-### 5. Ollama + the default model
-
-Install Ollama, then pull the base model and create the 16k-context variant the agent uses by
-default:
-
-```sh
-ollama pull qwen3:8b
-printf 'FROM qwen3:8b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile.qwen3-16k
-ollama create qwen3:8b-16k -f /tmp/Modelfile.qwen3-16k
-```
-
-Why the custom variant and the `/no_think` requirement:
-
-- Ollama's default `num_ctx` (4096) is too small for the system prompt + tool schemas + case
-  context; 16384 fits comfortably. See [Models](models.md) for the full rationale.
-- Qwen3's default **thinking mode** routes all tokens to the reasoning channel, so the
-  OpenAI-compatible content deltas arrive **empty** and turns render no text. `.env.local`
-  ships `TRID3NT_OPENAI_EXTRA_SYSTEM=/no_think`, which appends `/no_think` to the system prompt
-  and disables thinking mode. Do not remove it while running a Qwen3-family model. See
-  [Troubleshooting](troubleshooting.md#qwen3-thinking-mode-swallows-all-output) if replies
-  render no text.
-
-### 6. Configure the environment
-
-`.env.local` at the repo root is the single configuration surface (loaded by
-`scripts/start_agent.sh`). `make env` writes the LLM block with `TRID3NT_OPENAI_MODEL` blank: choose a local Ollama tag
-or a free OpenRouter id (ending in `:free`) before the first start. The MinIO variables matter only when MinIO is
-started (step 4). See [Configuration](configuration.md) for every variable.
-
-### 7. Start services
-
-```sh
-make minio                                   # optional: MinIO + bucket init, for Case.link / a remote runner
-sg docker -c 'bash scripts/start_agent.sh'   # agent (WS :8765, HTTP :8766) -- inside the docker group
-```
-
-The daemon points docker at the `DOCKER_HOST` setting, else the rootless docker socket, since that
-is the engine holding the locally built worker images -- state the setting
-(`unix:///var/run/docker.sock`) for a rootful daemon. Each start script is stop-then-start (kills
-a prior instance via its pidfile), writes a PID to `run/*.pid`, and logs to `logs/*.log`. `make
-agent` also works but does not enter the docker group -- use the `sg docker -c` form so the agent
-can reach the docker socket for the container-backed engines. `make up` starts the agent alone, and
-`make up MINIO=1` runs `minio` first (same caveat: prefix with `sg docker -c` if your shell has not picked up
-the `docker` group yet).
-
-Check and stop:
-
-```sh
-make status    # agent (8766) / ollama (11434) health, and minio (9000) where it runs
-make stop      # stops the agent, and minio where it runs, via pidfiles
-```
+It fetches `bin/minio` and `bin/mc` when absent, starts the server on `:9000` (console `:9001`, user `trid3nt`) with
+data under `data/minio/`, and creates the buckets `trid3nt-runs` and `trid3nt-cache`. dl.min.io no longer serves the
+community builds, so the fetch can refuse: place a `minio` and an `mc` binary at `bin/minio` and `bin/mc` yourself and
+run `make minio` again. It prints the four lines to add to `.env.local` (`AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `AWS_REGION`); `make env` does not write them, because nothing else reads them.
+`make up MINIO=1` runs `make minio` before the agent.
 
 ---
 
@@ -307,7 +288,8 @@ enable **TRID3NT** in the Plugin Manager if it is not already.
 
 ## Data directories (gitignored)
 
-- `bin/` -- downloaded binaries (mf6, minio, mc)
+- `bin/` -- downloaded binaries (mf6, triangle, gridgen; minio and mc where `make minio` ran)
+- `third_party/` -- the opentelemac tree, the PROJ grids and the downloaded archives
 - `venvs/` -- Python virtual environments (agent)
 - `data/minio/` -- MinIO object storage (only where `make minio` ran)
 - `data/persistence/` -- agent FilePersistence store (cases, layers)

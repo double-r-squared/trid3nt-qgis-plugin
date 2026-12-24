@@ -181,7 +181,7 @@ dependencies = [
 embeddings = ["sentence-transformers>=3,<6"]
 # The suite runs against the installed package; the dev TOOLING that is not
 # product carries its own dev/requirements.txt.
-dev = ["pytest>=7"]
+dev = ["pytest>=8.2", "pytest-timeout>=2.3", "pytest-asyncio>=1.0"]
 # mesh: the CHLNDDEV oceanmesh port the om2d mesher runs. It is not on PyPI and its C++ extensions build
 # against CGAL, so the build box needs libcgal-dev libgmp-dev libmpfr-dev libeigen3-dev.
 mesh = [

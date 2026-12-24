@@ -24,6 +24,11 @@ def wrong_ambient(monkeypatch, tmp_path):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAWRONGWRONGWRONG0")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "wrong-secret")
     monkeypatch.setenv("AWS_PROFILE", "default")
+    # The named profile exists in a config of the test's own, never the developer's ~/.aws.
+    profile = tmp_path / "aws_config"
+    profile.write_text("[default]\n", encoding="utf-8")
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(profile))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(profile))
     monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
     monkeypatch.delenv("AWS_REGION", raising=False)
     monkeypatch.delenv("TRID3NT_RUNS_BUCKET", raising=False)
