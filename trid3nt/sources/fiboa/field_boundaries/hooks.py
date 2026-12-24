@@ -13,7 +13,6 @@ prune row groups. That pushdown is the library's, not a router transport."""
 from __future__ import annotations
 
 import json
-import logging
 from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
@@ -21,11 +20,9 @@ from trid3nt_contracts.source_spec import SourceSpec
 from trid3nt.sources._router.errors import RouterUpstreamError, router_input_error
 from trid3nt.sources._router.hooks import register_hook
 
-logger = logging.getLogger(__name__)
 
 __all__ = ["select_dataset", "read_fields"]
 
-_MAX_FEATURES = 50_000
 _USER_AGENT = (
     "trid3nt/0.1 (Hazard Modeling Agent; "
     "https://github.com/double-r-squared/trid3nt-qgis-plugin; agent@trid3nt.dev)"
@@ -185,9 +182,6 @@ def read_fields(spec: SourceSpec, params: dict[str, Any], *, timeout_s: float) -
     if len(gdf) > 0:
         gdf["geometry"] = gdf.geometry.intersection(clip_geom)
         gdf = gdf[~gdf.geometry.is_empty].copy()
-    if len(gdf) > _MAX_FEATURES:
-        logger.warning("field_boundaries: %d fields exceeds cap %d; truncating", len(gdf), _MAX_FEATURES)
-        gdf = gdf.iloc[:_MAX_FEATURES].copy()
 
     if len(gdf) == 0:
         return []

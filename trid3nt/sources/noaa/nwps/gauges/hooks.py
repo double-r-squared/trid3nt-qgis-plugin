@@ -20,9 +20,6 @@ from trid3nt.sources._router.errors import router_input_error, router_upstream_e
 
 __all__ = ["build_request", "parse_response", "enrich_plan", "enrich_merge"]
 
-_MAX_THRESHOLD_GAUGES = 60
-_MAX_SERIES_GAUGES = 12
-_MAX_OBS_SERIES_POINTS = 96
 
 
 def _detail_url(spec: SourceSpec, lid: str) -> str:
@@ -101,24 +98,24 @@ def parse_response(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes]
 
 @_hooks.register_hook("nws_river_forecast.enrich_plan")
 def enrich_plan(spec: SourceSpec, params: dict[str, Any], features: list[dict[str, Any]]) -> list[tuple[str, "_hooks.RequestPlan"]]:
-    """Two detail families under their own caps: the flood-category thresholds (bbox
-    mode only -- the detail body already carries them when a lid was named) and the
-    stageflow observed + forecast series, whose gauge zero comes from the detail body."""
+    """Two detail families per gauge: the flood-category thresholds (bbox mode only --
+    the detail body already carries them when a lid was named) and the stageflow
+    observed + forecast series, whose gauge zero comes from the detail body."""
     headers = {"User-Agent": spec.auth.user_agent}
     plans: list[tuple[str, "_hooks.RequestPlan"]] = []
     if params.get("include_thresholds") and not params.get("gauge_id"):
-        for lid in _lids(features, _MAX_THRESHOLD_GAUGES):
+        for lid in _lids(features):
             plans.append((f"thr:{lid}", _hooks.RequestPlan(url=_detail_url(spec, lid), headers=headers)))
     if params.get("include_series"):
-        for lid in _lids(features, _MAX_SERIES_GAUGES):
+        for lid in _lids(features):
             if not params.get("gauge_id"):
                 plans.append((f"zero:{lid}", _hooks.RequestPlan(url=_detail_url(spec, lid), headers=headers)))
             plans.append((f"ser:{lid}", _hooks.RequestPlan(url=_detail_url(spec, lid) + "/stageflow", headers=headers)))
     return plans
 
 
-def _lids(features: list[dict[str, Any]], cap: int) -> list[str]:
-    return [lid for lid in ((f.get("properties") or {}).get("lid") for f in features[:cap]) if lid]
+def _lids(features: list[dict[str, Any]]) -> list[str]:
+    return [lid for lid in ((f.get("properties") or {}).get("lid") for f in features) if lid]
 
 
 def _body(result: Any) -> bytes | None:
@@ -210,6 +207,6 @@ def enrich_merge(
             series = _parse_stageflow(_body(results[ser_key]))
             produced["fcst_crest_stage_ft"] = series["fcst_crest_stage_ft"]
             produced["fcst_crest_time"] = series["fcst_crest_time"]
-            produced["obs_series"] = json.dumps(series["observed"][-_MAX_OBS_SERIES_POINTS:])
+            produced["obs_series"] = json.dumps(series["observed"])
             produced["fcst_series"] = json.dumps(series["forecast"])
     return features

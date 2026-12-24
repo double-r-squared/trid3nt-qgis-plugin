@@ -35,3 +35,10 @@ def test_unstated_gradation_leaves_the_decks_single_class_and_stated_wins():
 
 def test_the_rain_record_is_required():
     assert get("telemac_rain_on_grid").fn.workflow.input("rain").slot.name == "rain"
+
+
+def test_every_stated_class_of_a_gradation_reaches_the_deck():
+    gradation = [{"d50_um": 10.0 * (i + 1), "fraction": 0.125} for i in range(8)]
+    stated, _ = _bed({"gradation": gradation, "presets": GRADATION_PRESETS})
+    assert len(stated["CLASSES_SEDIMENT_DIAMETERS"]) == 8
+    assert stated["CLASSES_INITIAL_FRACTION"] == [0.125] * 8

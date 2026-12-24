@@ -435,7 +435,7 @@ def read_through(
 
     if not metadata.source_class:
         raise ValueError(
-            f"cacheable tool {metadata.name!r} has no source_class — model_validator "
+            f"cacheable tool {metadata.name!r} has no source_class - model_validator "
             "should have caught this; refusing to write under cache/<None>/."
         )
 

@@ -7,6 +7,7 @@ checked against the control file before the manifest exists.
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import shutil
 from pathlib import Path
@@ -103,7 +104,7 @@ async def stage_study(source: Path, *, tool: str, control: str, name: str,
         raise PestppError(f"{control} is not in {source}", error_code="PESTPP_CONTROL_MISSING")
     run_id = new_ulid()
     rundir = new_rundir(run_id, stem="pestpp")
-    shutil.copytree(source, rundir, dirs_exist_ok=True)
+    await asyncio.to_thread(shutil.copytree, source, rundir, dirs_exist_ok=True)
     if control != CONTROL_FILENAME:
         (rundir / control).rename(rundir / CONTROL_FILENAME)
     count = int(agents or setting("CONTAINER_CORES"))

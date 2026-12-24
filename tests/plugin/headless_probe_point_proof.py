@@ -135,7 +135,6 @@ class _ProbeStub(http.server.BaseHTTPRequestHandler):
                             "layer_ids": ["f-1", "f-2", "f-3", "f-4"],
                         },
                     ],
-                    "truncated": False,
                     "computed_at": "2026-07-11T00:00:00+00:00",
                 },
             )

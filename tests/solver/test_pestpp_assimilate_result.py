@@ -122,3 +122,14 @@ def test_a_non_finite_member_refuses(tmp_path):
     with pytest.raises(PestppError) as refused:
         read_result(directory, run_id="one", manifest_uri="cache", bound=_bound())
     assert refused.value.error_code == "PESTPP_DA_NONFINITE"
+
+
+def test_an_inactive_observation_missing_from_an_ensemble_states_no_statistic(tmp_path):
+    directory = _copy(tmp_path)
+    path = directory / "pestpp.1.1.obs.csv"
+    _write(path, [{k: v for k, v in row.items() if k != "obs_b"} for row in _rows(path)])
+    result = read_result(directory, run_id="one", manifest_uri="cache", bound=_bound())
+    obs = next(row for row in result.observations if row["name"] == "obs_b" and row["cycle"] == 1)
+    assert obs["weight"] == 0.0
+    assert obs["analysis"] == {"mean": None, "spread": None, "min": None, "max": None, "values": {}}
+    assert obs["forecast"]["mean"] == pytest.approx(2.55)

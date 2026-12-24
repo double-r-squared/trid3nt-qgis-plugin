@@ -218,6 +218,29 @@ def test_river_series_are_stamp_value_lines_per_quantity_with_the_gauge_zero():
     assert row["gauge_datum_ft"] == 1.55 and row["vertical_datum"] == "NGVD29"
 
 
+def test_river_detail_families_reach_every_gauge_in_the_box():
+    from trid3nt.sources.noaa.nwps.gauges import hooks as nwps
+
+    features = [{"properties": {"lid": f"G{i:03d}"}} for i in range(75)]
+    plans = nwps.enrich_plan(_spec("noaa.nwps.gauges"),
+                             {"bbox": [-91.5, 30.0, -90.0, 31.0], "include_thresholds": True,
+                              "include_series": True}, features)
+    keys = [key for key, _ in plans]
+    every = [f"G{i:03d}" for i in range(75)]
+    assert [k[4:] for k in keys if k.startswith("thr:")] == every
+    assert [k[4:] for k in keys if k.startswith("ser:")] == every
+
+
+def test_river_observed_series_is_kept_whole():
+    observed = {"data": [{"validTime": f"2026-11-01T{i // 60:02d}:{i % 60:02d}:00Z", "primary": 1.0,
+                          "secondary": 2.0} for i in range(200)]}
+    gdf = _run("noaa.nwps.gauges",
+               {"bbox": [-91.5, 30.0, -90.0, 31.0], "include_series": True},
+               {"stageflow": {**_STAGEFLOW, "observed": observed}, "gauges/ABCI1": {**_datums(("NGVD29", 1.55))},
+                "v1/gauges": {"gauges": [_gauge("ABCI1")]}})
+    assert len(json.loads(gdf.iloc[0]["obs_series"])) == 200
+
+
 def test_river_gauge_zero_is_not_stated_when_the_record_lists_two_frames():
     gdf = _run("noaa.nwps.gauges",
                {"bbox": [-91.5, 30.0, -90.0, 31.0], "include_series": True},

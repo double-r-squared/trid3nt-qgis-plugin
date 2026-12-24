@@ -80,7 +80,7 @@ class UriResolutionError(RuntimeError):
         self.value = value
         super().__init__(
             f"{param_name}={value!r} does not match any layer this session "
-            f"produced — do NOT construct storage paths/URIs. Pass a layer "
+            f"produced - do NOT construct storage paths/URIs. Pass a layer "
             f"handle (the short L<n> handle or the layer_id) from a prior "
             f"tool result instead. {inventory}"
         )
@@ -181,7 +181,7 @@ class SessionUriRegistry:
         tool_name: str | None = None,
         announce: bool = True,
     ) -> None:
-        """Register/merge one ``handle → URI`` association."""
+        """Register/merge one ``handle -> URI`` association."""
         if not handle:
             return
         rec = self._records.get(handle)

@@ -85,7 +85,7 @@ def _ensemble(path: Path) -> dict[str, dict[str, float]]:
 def _summary(values: Mapping[str, float]) -> dict[str, Any]:
     held = list(values.values())
     if not held:
-        return {"mean": 0.0, "spread": 0.0, "min": 0.0, "max": 0.0, "values": dict(values)}
+        return {"mean": None, "spread": None, "min": None, "max": None, "values": {}}
     return {"mean": statistics.fmean(held), "spread": statistics.pstdev(held),
             "min": min(held), "max": max(held), "values": dict(values)}
 

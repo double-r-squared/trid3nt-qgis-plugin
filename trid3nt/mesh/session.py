@@ -116,7 +116,6 @@ class MeshSession:
         _, display_uri = self._display_face()
         recipe_uri = self._stage(self.recipe_path)
         has_bed = mesh.has_bed
-        declared.pop("engine_compat", None)
         provenance = {"mesher": self.mesher.name,
                       "recipe": self.recipe.to_json(),
                       "deterministic": self.mesher.deterministic,

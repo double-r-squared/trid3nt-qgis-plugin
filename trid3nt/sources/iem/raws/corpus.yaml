@@ -20,8 +20,7 @@ docstring: "Fetch RAWS fire-weather station observations as a point FlatGeobuf.\
   \ VIIRS/MODIS thermal anomalies).\n  - Fire perimeter polygons -- use ``nifc.wfigs.interagency_perimeters_current`` (NIFC\n \
   \   current perimeters) or ``mtbs.burn_severity_boundaries`` (historical).\n\n**Parameters:**\n\n    bbox: ``(min_lon,\
   \ min_lat, max_lon, max_lat)`` in EPSG:4326. Required.\n        All IEM-archived RAWS stations within this bbox\
-  \ are queried.\n        Maximum ``_MAX_STATIONS`` (50) stations; tool warns and truncates\n        if the bbox\
-  \ contains more.\n        Example for the Caldor Fire area (Sierra Nevada, CA):\n        ``(-121.0, 38.5, -119.5,\
+  \ are queried.\n        Example for the Caldor Fire area (Sierra Nevada, CA):\n        ``(-121.0, 38.5, -119.5,\
   \ 39.5)``.\n    start_time: Start date as ISO-8601 string (``\"YYYY-MM-DD\"`` or\n        ``\"YYYY-MM-DDTHH:MM:SSZ\"\
   `` -- time component is ignored; the tool\n        requests full calendar days). Defaults to 1 day before ``end_time``\n\
   \        (or 1 day before today when both are omitted). RAWS data at IEM\n        extends back to the early 2000s\
@@ -29,8 +28,7 @@ docstring: "Fetch RAWS fire-weather station observations as a point FlatGeobuf.\
   \        describe this sky, in km. Default ``60.0`` -- RAWS sit on ridges and in\n        clearings for fire weather,\
   \ tens of kilometres from the water or the\n        town the question is about, so a box the size of the area\
   \ asked about\n        usually holds no station. ``0.0`` restricts discovery to inside the\n        bbox itself.\
-  \ Stations are ordered by distance from ``bbox`` before the\n        50-station cap, so widening this never displaces\
-  \ a nearer station.\n    end_time: End date as ISO-8601 string. Defaults to today (UTC).\n\n**Returns:**\n\n    ``LayerURI`` pointing at a FlatGeobuf\
+  \ Stations are ordered by distance from ``bbox``.\n    end_time: End date as ISO-8601 string. Defaults to today (UTC).\n\n**Returns:**\n\n    ``LayerURI`` pointing at a FlatGeobuf\
   \ in the case's cache:\n    ``s3://cache/cache/dynamic-1h/raws_weather/<key>.fgb``\n    - ``layer_type=\"\
   vector\"``, ``role=\"context\"``, ``units=\"mixed\"``.\n    - Geometry: Point at each RAWS station's coordinates,\
   \ EPSG:4326.\n    - Properties per observation: every field the IEM network record of\n      the station states\
@@ -49,7 +47,7 @@ caveats:
 - 'The station-discovery box is the request bbox GROWN by search_radius_km (default 60 km): RAWS are sited on ridges
   and in clearings for fire weather, routinely tens of kilometres from the water or the town the question is about,
   so a box the size of the area asked about holds no station at all. Stations are ordered by distance from the REQUESTED
-  bbox before the 50-station cap, so the nearest ones are always the ones fetched. The box is a BOX, so a station
+  bbox. The box is a BOX, so a station
   off one of its corners can stand up to 1.4 x the radius from the bbox.'
 - Iowa Mesonet RAWS fire-weather stations; multi-state per-state DCP-GeoJSON RAWS discovery (states overlapping
   the bbox) then per-station-per-day obhistory (best-effort); one point per observation row. No RAWS in bbox / no

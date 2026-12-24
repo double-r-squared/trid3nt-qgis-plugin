@@ -16,7 +16,7 @@ docstring: "Fetch ASOS/METAR surface weather observations as a point FlatGeobuf.
   \   used by fire agencies, often in non-airport locations).\n  - Tide gauge / coastal water-level observations\
   \ -- use\n    ``noaa.coops.tides`` for NOAA CO-OPS.\n\nParameters:\n    bbox: ``(min_lon, min_lat, max_lon,\
   \ max_lat)`` in EPSG:4326. Required.\n        All IEM-archived ASOS stations whose coordinates fall inside this\n\
-  \        bbox are queried. Maximum ``_MAX_STATIONS`` (100) stations.\n        Example for Fort Myers / Naples\
+  \        bbox are queried.\n        Example for Fort Myers / Naples\
   \ area:\n        ``(-82.5, 25.8, -81.0, 27.5)``.\n    start_time: Start of observation window as ISO-8601 date\
   \ or datetime\n        (e.g. ``\"2024-09-26\"`` or ``\"2024-09-26T00:00:00Z\"``).\n        Defaults to 24 hours\
   \ before ``end_time`` (or 24 hours before now\n        when both are omitted). Typical recent data available with\

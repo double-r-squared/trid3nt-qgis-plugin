@@ -96,13 +96,7 @@ def test_the_stations_are_ordered_by_distance_from_the_bbox_asked_about(spec):
     assert merged["_stations"][0]["distance_km"] == 0.0
 
 
-def test_the_cap_keeps_the_nearest_stations(spec, monkeypatch):
-    monkeypatch.setattr(raws, "_MAX_STATIONS", 2)
-    body = _network(
-        ("FAR", _REACH_BBOX[0], _REACH_BBOX[3] + 0.5),
-        ("NEAR", _REACH_BBOX[0], _REACH_BBOX[3] + 0.05),
-        ("INSIDE", 0.5 * (_REACH_BBOX[0] + _REACH_BBOX[2]),
-         0.5 * (_REACH_BBOX[1] + _REACH_BBOX[3])),
-    )
+def test_every_station_in_the_discovery_box_is_kept(spec):
+    body = _network(*((f"S{i:03d}", _REACH_BBOX[0], _REACH_BBOX[3] + 0.003 * i) for i in range(120)))
     merged = raws.resolve_parse(spec, _params(), [body])
-    assert [st["sid"] for st in merged["_stations"]] == ["INSIDE", "NEAR"]
+    assert [st["sid"] for st in merged["_stations"]] == [f"S{i:03d}" for i in range(120)]

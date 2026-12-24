@@ -7,6 +7,7 @@ correct end, and readable while the deck it staged is still held where it was st
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -152,7 +153,8 @@ async def run(value: Any, *, label: str = "run", engines: Sequence[str] = ()) ->
             raise FinishedRunError("RUN_ENGINE_UNTAKEN", f"{label} takes a run of {' or '.join(engines)}.")
         return value
     run_id = _named(value, label)
-    record = next((r for r in reversed(read_records()) if str(r.get("run_id") or "") == run_id), None)
+    records = await asyncio.to_thread(read_records)
+    record = next((r for r in reversed(records) if str(r.get("run_id") or "") == run_id), None)
     if record is None:
         raise FinishedRunError(
             "RUN_NOT_FINISHED",
@@ -166,8 +168,9 @@ async def run(value: Any, *, label: str = "run", engines: Sequence[str] = ()) ->
             f"{' or '.join(engines)}.")
     bucket = storage.cache_bucket()
     try:
-        manifest = json.loads(storage.client().get_object(
-            Bucket=bucket, Key=f"{engine}/{run_id}/manifest.json")["Body"].read())
+        manifest = json.loads(await asyncio.to_thread(
+            lambda: storage.client().get_object(
+                Bucket=bucket, Key=f"{engine}/{run_id}/manifest.json")["Body"].read()))
     except Exception as exc:  # noqa: BLE001 - any miss means the deck is not held
         raise FinishedRunError(
             "RUN_DECK_GONE",

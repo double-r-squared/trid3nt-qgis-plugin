@@ -14,7 +14,6 @@ import numpy as np
 import pytest
 
 from trid3nt.probe import (
-    MAX_PROBE_LAYERS,
     ProbePointCaseNotFoundError,
     ProbePointInputError,
     probe_point,
@@ -96,7 +95,6 @@ async def test_two_rasters_happy_path(monkeypatch, tmp_path: Path) -> None:
     assert result["status"] == "ok"
     assert result["point"] == {"lon": _PT_LON, "lat": _PT_LAT}
     assert result["case_id"] == case_id
-    assert result["truncated"] is False
     assert len(result["results"]) == 2
     a, b = result["results"]
     assert a["name"] == "Layer A"
@@ -211,17 +209,17 @@ async def test_series_and_single_layer_both_present(monkeypatch, tmp_path: Path)
 
 
 @pytest.mark.asyncio
-async def test_layer_cap_truncates_and_flags(monkeypatch, tmp_path: Path) -> None:
+async def test_every_raster_layer_is_probed(monkeypatch, tmp_path: Path) -> None:
     layers = [
         _flat_layer(
             tmp_path / f"layer{i}.tif", float(i), layer_id=f"l-{i}", name=f"Layer {i}"
         )
-        for i in range(MAX_PROBE_LAYERS + 5)
+        for i in range(45)
     ]
     case_id = _install_case(monkeypatch, layers)
     result = await probe_point(point=(_PT_LON, _PT_LAT), case_id=case_id)
-    assert result["truncated"] is True
-    assert len(result["results"]) == MAX_PROBE_LAYERS
+    assert "truncated" not in result
+    assert [r["name"] for r in result["results"]] == [f"Layer {i}" for i in range(45)]
 
 
 

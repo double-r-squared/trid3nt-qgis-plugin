@@ -85,7 +85,6 @@ def test_probe_point_post_happy_path(monkeypatch, case_id):
                 "layer_ids": ["f-1", "f-2"],
             },
         ],
-        "truncated": False,
         "computed_at": "2026-07-11T00:00:00+00:00",
     }
 

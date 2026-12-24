@@ -138,7 +138,7 @@ def _format_series_line(entry: Dict[str, Any]) -> str:
 def format_probe_result(result: Dict[str, Any]) -> List[str]:
     """The dock's compact note-block lines for one probe click, one per
     ``results`` entry. An empty ``results`` returns a single honest line
-    rather than an empty block, and a truncated reply appends another."""
+    rather than an empty block."""
     results = result.get("results") or []
     if not results:
         return ["No layers to probe at this point."]
@@ -150,10 +150,6 @@ def format_probe_result(result: Dict[str, Any]) -> List[str]:
             lines.append(_format_series_line(entry))
         else:
             lines.append(_format_single_line(entry))
-    if result.get("truncated"):
-        lines.append(
-            "(case has more raster layers than this probe samples -- some were skipped)"
-        )
     return lines
 
 

@@ -33,7 +33,6 @@ __all__ = ["resolve_build", "resolve_parse", "build_request", "parse_response", 
 _IEM_NETWORK_GEOJSON = "https://mesonet.agron.iastate.edu/geojson/network/{state}_DCP.geojson"
 _IEM_OBHISTORY_URL = "https://mesonet.agron.iastate.edu/api/1/obhistory.json"
 
-_MAX_STATIONS = 50
 _RAWS_NAME_MARKER = "RAWS"
 
 # The two stamps of an observation row that are text; every other field of one is a number.
@@ -162,10 +161,6 @@ def resolve_parse(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes])
                 "distance_km": round(_km_from_bbox(asked, lon, lat), 3),
             })
     stations.sort(key=lambda st: st["distance_km"])
-    if len(stations) > _MAX_STATIONS:
-        logger.info("raws_weather: %d stations in the discovery box; keeping the "
-                    "%d nearest the requested bbox", len(stations), _MAX_STATIONS)
-        stations = stations[:_MAX_STATIONS]
     if not stations:
         raise router_empty_error(
             sc,

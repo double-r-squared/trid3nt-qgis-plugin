@@ -6,7 +6,6 @@ Every chart tool and engine postprocessor routes its spec through
 
 from __future__ import annotations
 
-import logging
 import math
 import os
 import tempfile
@@ -27,12 +26,6 @@ __all__ = [
     "build_budget_partition_chart",
     "generate_chart",
 ]
-
-logger = logging.getLogger("trid3nt.render.charts")
-
-
-#: Maximum inline rows in a Vega-Lite spec's ``data.values``, so the wire envelope and its function_response stay small.
-_MAX_ROWS = 2000
 
 #: Maximum raster cells sampled for a histogram; sampling caps read cost, and a fixed RNG seed keeps the chart stable across calls.
 _RASTER_SAMPLE_CAP = 500_000
@@ -138,22 +131,10 @@ def build_chart_payload(
 ) -> dict[str, Any]:
     """Wrap a Vega-Lite spec in a validated ``ChartEmissionPayload`` dict.
 
-    Forces the v5 ``$schema`` and caps inline ``data.values`` at ``_MAX_ROWS``.
+    Forces the v5 ``$schema``; inline ``data.values`` pass through whole.
     """
     spec = dict(vega_lite_spec)
     spec.setdefault("$schema", _VEGA_LITE_V5_SCHEMA)
-
-    data = spec.get("data")
-    if isinstance(data, dict) and isinstance(data.get("values"), list):
-        values = data["values"]
-        if len(values) > _MAX_ROWS:
-            spec = {**spec, "data": {**data, "values": values[:_MAX_ROWS]}}
-            logger.warning(
-                "chart inline data clipped from %d to %d rows (title=%r)",
-                len(values),
-                _MAX_ROWS,
-                title,
-            )
 
     payload = ChartEmissionPayload(
         chart_id=new_ulid(),
@@ -334,20 +315,20 @@ def _ensure_interactive(spec: dict[str, Any]) -> bool:
 
 
 def _records_from_layer(layer_uri: str, storage_client: object | None) -> list[dict[str, Any]]:
-    """Raw rows for inline chart data, capped at ``_MAX_ROWS``: vector -> one row
-    per feature, geometry dropped; raster -> one ``{"value": cell}`` per valid cell.
+    """Raw rows for inline chart data: vector -> one row per feature, geometry
+    dropped; raster -> one ``{"value": cell}`` per sampled valid cell.
     """
     with tempfile.TemporaryDirectory() as tmpdir:
         local = _materialize_uri(layer_uri, tmpdir, "layer", storage_client)
         if _layer_type(local) == "raster":
             values = _sample_raster_values(local)
-            rows = [{"value": float(v)} for v in values[:_MAX_ROWS]]
+            rows = [{"value": float(v)} for v in values]
         else:
             gdf = _read_geodataframe(local)
             cols = [c for c in gdf.columns if c != "geometry"]
             rows = [
                 {c: _json_safe(row[c]) for c in cols}
-                for _, row in gdf.head(_MAX_ROWS).iterrows()
+                for _, row in gdf.iterrows()
             ]
     if not rows:
         raise ChartToolError("NO_DATA", f"Layer {layer_uri!r} yielded zero chartable rows.")
@@ -400,7 +381,7 @@ def generate_chart(
             interactive; an ``image`` mark is rejected.
         title: non-empty. caption: one optional line under the chart.
         records: inline rows, injected as ``data.values``; wins over
-            ``layer_uri``. Capped at 2000 rows.
+            ``layer_uri``.
         layer_uri: layer read for rows when ``records`` is absent - vector
             attributes, or sampled raster ``{"value": ...}``.
 

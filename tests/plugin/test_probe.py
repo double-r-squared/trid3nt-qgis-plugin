@@ -66,7 +66,6 @@ class _ProbeStubBase(unittest.TestCase):
             "point": {"lon": -85.42, "lat": 29.95},
             "case_id": "01CASE",
             "results": [],
-            "truncated": False,
             "computed_at": "2026-07-11T00:00:00+00:00",
         }
         _ProbeStub.status = 200
@@ -238,16 +237,6 @@ class TestFormatProbeResult(unittest.TestCase):
                 "flood depth: 0.1 -> 0.2 m (2 steps, peak 0.2)",
             ],
         )
-
-    def test_truncated_appends_honest_line(self):
-        lines = probe.format_probe_result(
-            {
-                "results": [{"layer_id": "l-1", "name": "A", "value": 1.0}],
-                "truncated": True,
-            }
-        )
-        self.assertEqual(lines[-1], "(case has more raster layers than this probe samples -- some were skipped)")
-
 
 class TestProbeLocationLabel(unittest.TestCase):
     def test_formats_five_decimals(self):

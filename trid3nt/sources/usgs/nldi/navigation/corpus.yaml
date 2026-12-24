@@ -30,9 +30,7 @@ docstring: "Walk the NHDPlus stream network from a seed in the requested directi
   \ branch)\n        - ``\"UT\"`` -- upstream tributaries (full upstream subnetwork)\n        - ``\"DM\"`` (default)\
   \ -- downstream main stem (trunk only)\n        - ``\"DD\"`` -- downstream including diversions (anastomosing\n\
   \          splits, distributaries).\n    distance_km: traversal cutoff in km along the network from the\n    \
-  \    seed. Range ``[0, 1000]``; default ``50.0``. Larger values\n        risk hitting the ``_MAX_FLOWLINES=5000``\
-  \ cap on the response\n        (especially with UT) -- the payload estimator gates this via\n        the chat\
-  \ warning.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the case's cache\n    ``s3://cache/cache/static-30d/nhdplus_nldi/<key>.fgb``.\n\
+  \    seed. Range ``[0, 1000]``; default ``50.0``.\n\nReturns:\n    ``LayerURI`` pointing at a FlatGeobuf in the case's cache\n    ``s3://cache/cache/static-30d/nhdplus_nldi/<key>.fgb``.\n\
   \    ``layer_type=\"vector\"``, ``role=\"context\"`` ``units=None``. Geometry\n    is LineString in EPSG:4326.\
   \ Single property per feature:\n    ``nhdplus_comid`` (int) -- the join key downstream tools (NWM,\n    NWIS,\
   \ NHDPlus VAA tables) consume.\n\nRendering: the returned flowlines are a VECTOR layer that renders\nINLINE on\
@@ -56,7 +54,6 @@ caveats:
 - nwis_site starts at the reach NLDI's own NWIS index (feature source nwissite) lists the gauge on, never a snap
   of its point; a site the index does not hold -> NHDPLUS_NLDI_EMPTY
 - a seed at a network terminus / stub reach -> zero flowlines -> NHDPLUS_NLDI_EMPTY (retryable=false)
-- flowline count capped at 5000 (UT traversals truncate)
 intents:
 - trace the river network upstream from this gauge
 - show me all tributaries feeding into this confluence

@@ -22,8 +22,6 @@ __all__ = ["resolve_build", "resolve_parse", "build_request", "parse_response"]
 _IEM_ASOS_CGI = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 _IEM_NETWORK_GEOJSON = "https://mesonet.agron.iastate.edu/geojson/network/{state}_ASOS.geojson"
 
-_MAX_STATIONS = 100
-
 # The service's own name for every variable it holds.
 _ALL_DATA_FIELDS = ("all",)
 
@@ -140,10 +138,6 @@ def resolve_parse(spec: SourceSpec, params: dict[str, Any], bodies: list[bytes])
                 continue
             seen.add(str(sid))
             station_ids.append(str(sid))
-            if len(station_ids) >= _MAX_STATIONS:
-                break
-        if len(station_ids) >= _MAX_STATIONS:
-            break
     if not station_ids:
         raise router_empty_error(
             sc,

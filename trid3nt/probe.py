@@ -26,7 +26,6 @@ __all__ = [
     "ProbePointError",
     "ProbePointInputError",
     "ProbePointCaseNotFoundError",
-    "MAX_PROBE_LAYERS",
     "detect_frame_sequences",
     "layers_from_case",
     "parse_frame_token",
@@ -36,10 +35,6 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
-
-#: Max raster layers opened per probe click; the response carries ``truncated: true`` when the case has more.
-MAX_PROBE_LAYERS = 40
-
 
 class ProbePointError(RuntimeError):
     """Base class for probe_point_at failures."""
@@ -340,10 +335,7 @@ async def probe_point(
     )
 
     raster_layers = [l for l in layers if l.get("layer_type") == "raster"]
-    truncated = len(raster_layers) > MAX_PROBE_LAYERS
-    capped = raster_layers[:MAX_PROBE_LAYERS]
-
-    sequences = detect_frame_sequences(capped)
+    sequences = detect_frame_sequences(raster_layers)
     stem_by_layer_id: dict[int, str] = {}
     for stem, members in sequences.items():
         for m in members:
@@ -353,7 +345,7 @@ async def probe_point(
     emitted_stems: set[str] = set()
     # Called directly on the agent's asyncio loop with no executor: sync boto3 / rasterio work goes to threads so the WS heartbeat is not stalled.
     with tempfile.TemporaryDirectory(prefix="trid3nt_probe_point_") as tmpdir:
-        for idx, layer in enumerate(capped):
+        for idx, layer in enumerate(raster_layers):
             stem = stem_by_layer_id.get(id(layer))
             if stem is not None:
                 if stem in emitted_stems:
@@ -392,19 +384,17 @@ async def probe_point(
                 results.append(entry)
 
     logger.info(
-        "probe_point: case=%s point=(%.5f, %.5f) rasters=%d results=%d truncated=%s",
+        "probe_point: case=%s point=(%.5f, %.5f) rasters=%d results=%d",
         resolved_case,
         q_lon,
         q_lat,
         len(raster_layers),
         len(results),
-        truncated,
     )
     return {
         "status": "ok",
         "point": {"lon": q_lon, "lat": q_lat},
         "case_id": resolved_case,
         "results": results,
-        "truncated": truncated,
         "computed_at": datetime.now(timezone.utc).isoformat(),
     }

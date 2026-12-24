@@ -386,7 +386,7 @@ def _ensure_raster_has_overviews(layer_uri: str) -> str:
 
     has_ovr = _raster_has_overviews(raster_bytes)
     if has_ovr is not False:
-        # True (overviews present) or None (cannot determine) → publish as-is.
+        # True (overviews present) or None (cannot determine) -> publish as-is.
         return layer_uri
 
     logger.warning(

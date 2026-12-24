@@ -39,7 +39,7 @@ async def _emit_case_list(
     digest = _case_list_digest(cases)
     if not force and _SESSION_CASE_LIST_HASH.get(state.session_id) == digest:
         logger.debug(
-            "case-list unchanged session=%s user=%s count=%d — skipping emit",
+            "case-list unchanged session=%s user=%s count=%d - skipping emit",
             state.session_id,
             user_id,
             len(cases),

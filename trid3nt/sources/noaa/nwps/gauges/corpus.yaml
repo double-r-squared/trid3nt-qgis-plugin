@@ -10,14 +10,12 @@ docstring: "Fetch NWS river-forecast gauges + flood categories as a Point FlatGe
   \ record and NWM (``noaa.nwm.channel_rt``) is modeled\nreach flow; this tool is the NWS forecast + flood-category\
   \ source.\n\nArgs:\n    bbox: ``(west, south, east, north)`` in EPSG:4326. REQUIRED unless\n        ``gauge_id``\
   \ is given.\n    include_thresholds: when True, fetch each gauge's flood-category\n        threshold stages (``flood.categories.action.stage``\
-  \ /\n        ``minor`` / ``moderate`` / ``major``, ft) via a per-gauge\n        detail call (bounded to the first\
-  \ ~60 gauges). OFF by default to\n        keep the tool a single HTTP request. Always ON in ``gauge_id``\n   \
+  \ /\n        ``minor`` / ``moderate`` / ``major``, ft) via a per-gauge\n        detail call. OFF by default to\n        keep the tool a single HTTP request. Always ON in ``gauge_id``\n   \
   \     mode (the detail body carries the thresholds for free).\n    gauge_id: Optional NWS location id (lid, e.g.\
   \ ``\"CIDI4\"`` - NOT a\n        USGS site number) selecting a SINGLE gauge via the NWPS detail\n        endpoint;\
   \ ``bbox`` is then optional/ignored. Use a bbox query\n        first to discover lids.\n    include_series: when\
-  \ True, fetch each gauge's ``/stageflow`` observed\n        + forecast time series (bounded to the first ~12 gauges)\
-  \ and add:\n        ``fcst_crest_stage_ft`` / ``fcst_crest_time`` (the forecast CREST\n        - the max forecast\
-  \ stage and when it occurs) plus\n        ``obs_series`` (most-recent ~96 observed points) and ``fcst_series``\
+  \ True, fetch each gauge's ``/stageflow`` observed\n        + forecast time series and add:\n        ``fcst_crest_stage_ft`` / ``fcst_crest_time`` (the forecast CREST\n        - the max forecast\
+  \ stage and when it occurs) plus\n        ``obs_series`` (every observed point NWPS returns) and ``fcst_series``\
   \ (full forecast),\n        JSON of NWPS's own readings (``validTime``, ``primary`` stage ft, ``secondary`` flow\
   \ kcfs), plus the gauge zero\n        ``gauge_datum_ft`` (ft) and its frame ``vertical_datum``. OFF by default.\n\
   \nReturns:\n    A vector ``LayerURI`` (FlatGeobuf, Point, EPSG:4326).\n\nRaises:\n    NwsRiverForecastInputError:\

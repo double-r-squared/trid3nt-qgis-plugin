@@ -432,7 +432,7 @@ def _decode_parts_blob(blob: Any) -> list[Part] | None:
     if isinstance(blob, (bytes, bytearray)):
         try:
             raw = _json.loads(blob.decode("utf-8"))
-        except Exception:  # noqa: BLE001 -- malformed → text fallback
+        except Exception:  # noqa: BLE001 -- malformed -> text fallback
             return None
     elif isinstance(blob, str):
         try:

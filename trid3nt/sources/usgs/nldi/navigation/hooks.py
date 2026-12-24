@@ -7,7 +7,6 @@ typed empty."""
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from trid3nt_contracts.source_spec import SourceSpec
@@ -18,11 +17,6 @@ from trid3nt.sources._router.hooks import register_hook
 from trid3nt.sources._router.hooks.dataretrieval import retrieve
 
 __all__ = ["validate", "features"]
-
-logger = logging.getLogger(__name__)
-
-#: The flowline cap for the navigate service.
-_NLDI_MAX_FLOWLINES = 5000
 
 
 def _nldi_snap(spec: SourceSpec, lon: float, lat: float) -> int:
@@ -177,11 +171,4 @@ def features(spec: SourceSpec, params: dict[str, Any], *,
         if not isinstance(geom, dict) or geom.get("type") != "LineString":
             continue
         feats.append({"type": "Feature", "geometry": geom, "properties": feat.get("properties") or {}})
-
-    if len(feats) > _NLDI_MAX_FLOWLINES:
-        logger.warning(
-            "nldi: %d flowlines > cap %d; truncating",
-            len(feats), _NLDI_MAX_FLOWLINES,
-        )
-        feats = feats[:_NLDI_MAX_FLOWLINES]
     return feats

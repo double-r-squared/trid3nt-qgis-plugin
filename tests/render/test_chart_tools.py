@@ -2,8 +2,8 @@
 
 Synthetic in-memory data, no network and no model. The SHAPE is the caller's
 Vega-Lite spec plus inline records, so every mark is forced interactive, an image
-mark is rejected as the anti-PNG honesty floor and a mark-less spec raises. The
-inline row cap holds, the summarizer strips the spec, and the emit persists."""
+mark is rejected as the anti-PNG honesty floor and a mark-less spec raises. Inline
+rows pass through whole, the summarizer strips the spec, and the emit persists."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ import pytest
 
 from trid3nt.render.charts import (
     ChartToolError,
-    _MAX_ROWS,
     build_chart_payload,
     is_chart_emission_result,
 )
@@ -211,24 +210,24 @@ class TestCulledShapeReplication:
         assert _assert_valid_interactive_chart(payload) == "bar"
 
 
-class TestRowCap:
-    def test_inline_rows_capped(self):
-        big = [{"label": str(i), "count": i} for i in range(_MAX_ROWS + 500)]
+class TestInlineRows:
+    def test_inline_rows_pass_through_whole(self):
+        big = [{"label": str(i), "count": i} for i in range(2500)]
         payload = generate_chart(vega_lite_spec=_bar_spec(), title="big", records=big)
-        assert len(payload["vega_lite_spec"]["data"]["values"]) == _MAX_ROWS
+        assert payload["vega_lite_spec"]["data"]["values"] == big
 
     def test_schema_injected(self):
         payload = generate_chart(vega_lite_spec=_bar_spec(), title="t",
                                  records=[{"label": "a", "count": 1}])
         assert "$schema" in payload["vega_lite_spec"]
 
-    def test_build_chart_payload_still_caps_direct(self):
-        big = [{"x": i, "count": i} for i in range(_MAX_ROWS + 10)]
+    def test_build_chart_payload_keeps_every_row(self):
+        big = [{"x": i, "count": i} for i in range(2010)]
         spec = {"data": {"values": big}, "mark": "bar",
                 "encoding": {"x": {"field": "x", "type": "ordinal"},
                              "y": {"field": "count", "type": "quantitative"}}}
         payload = build_chart_payload(vega_lite_spec=spec, title="big")
-        assert len(payload["vega_lite_spec"]["data"]["values"]) == _MAX_ROWS
+        assert len(payload["vega_lite_spec"]["data"]["values"]) == 2010
 
 
 class TestChartEmissionDiscriminator:

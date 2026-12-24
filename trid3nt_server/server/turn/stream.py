@@ -579,7 +579,7 @@ async def _stream_model_reply(
                     summary["layer_handles_note"] = (
                         "These layers are already on the user's map. Pass the "
                         "short handle (the L<n> value above) or the layer name "
-                        "(the key) for any *_uri tool parameter — the server "
+                        "(the key) for any *_uri tool parameter - the server "
                         "resolves handles to the exact stored URIs. Do "
                         "NOT construct or echo s3:// paths or any other "
                         "storage URI."

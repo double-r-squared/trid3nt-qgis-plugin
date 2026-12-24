@@ -55,7 +55,6 @@ GRADATION_PRESETS: dict[str, list[list[float]]] = {
 GRAIN_UM_MIN, GRAIN_UM_MAX = 5.0, 2000.0
 # A mixture sorts; fewer classes than this is one class.
 _MIXTURE_MIN_CLASSES = 2
-_MIXTURE_MAX_CLASSES = 6
 # mg/L -> kg/m3, the unit the source concentration keyword reads.
 _MGL_TO_KGM3 = 1.0e-3
 
@@ -225,7 +224,7 @@ def _classes(gradation: Any, presets: Mapping[str, Any]
             pairs.append((_windowed(um), fraction))
     if len(pairs) < _MIXTURE_MIN_CLASSES:
         return None
-    pairs = sorted(pairs)[:_MIXTURE_MAX_CLASSES]
+    pairs = sorted(pairs)
     total = sum(fraction for _, fraction in pairs)
     return [(um, fraction / total if total > 0.0 else 1.0 / len(pairs))
             for um, fraction in pairs]
